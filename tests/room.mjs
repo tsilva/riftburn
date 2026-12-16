@@ -48,7 +48,7 @@ test('client waits for server membership, sends changed controls and reconnects'
     message(data){this.onmessage({data:JSON.stringify(data)})}
   }
   const link=connectRoom({suit:()=>2,hidden:()=>false,controls:()=>[1,0,0,0,0,1,0,0],
-    receive:(id,s)=>id==='a'&&accepted},Socket);
+    receive:(id,s)=>id==='a'&&accepted},{Socket});
   const first=ws;
   const state={p:[[0,'a'],[1,'b'],[2,'']]};
   ws.message({id:'a'});ws.message(state);assert(!link.ready);
@@ -67,4 +67,40 @@ test('all 32 human slots have unique identities',()=>{
   const {p}=match.step(.05);
   assert.equal(p.length,32);
   for(const k of [0,1,6])assert.equal(new Set(p.map(row=>row[k])).size,32);
+});
+
+test('names are sent once per connection, never in the address',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  let ws;
+  class Socket {
+    constructor(url){assert.equal(url,endpoint+'?suit=0&join=1');ws=this}
+    sent=[];
+    send(data){this.sent.push(JSON.parse(data))}
+    close(){}
+  }
+  const link=connectRoom({suit:()=>0},{Socket,nickname:'FROST9'});
+  for(let i=0;i<2;i++){
+    assert.deepEqual(ws.sent,[]);
+    ws.onmessage({data:JSON.stringify({id:'player'+i})});
+    assert.deepEqual(ws.sent,[{nickname:'FROST9'}]);
+    ws.onclose();t.mock.timers.tick(2000)
+  }
+  link.leave()
+});
+
+test('same-name players remain distinct across roster changes and legacy clients',()=>{
+  const match=createMatch();
+  const peers=Array.from({length:32},(_,i)=>['id'+i,{suit:i%4,nickname:'LONGNAME'}]);
+  match.roster(peers);
+  const state=match.step(.05);
+  assert.equal(state.p[0][7],'LONGNAME');
+  assert.equal(state.p[1][7],'LONGNAM2');
+  assert.equal(new Set(state.p.map(p=>p[7])).size,32);
+  assert.equal(new Set(state.p.map(p=>p[6])).size,32);
+  assert(state.p.every(p=>p[7].length<=8));
+  match.roster(peers.slice(1));
+  assert.equal(match.step(.05).p.find(p=>p[1]==='id1')[7],'LONGNAM2');
+  const malformed=createMatch();
+  malformed.roster(['BOT','YOU','<script>','bad name',123,undefined].map((nickname,i)=>['m'+i,{nickname,suit:1}]));
+  assert(malformed.step(.05).p.every(p=>/^[A-Z0-9]{1,8}$/.test(p[7])&&!['BOT','YOU'].includes(p[7])))
 });

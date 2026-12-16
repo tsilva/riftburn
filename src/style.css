@@ -2,3 +2,18 @@
 aside{position:fixed;right:12px;bottom:12px;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#180d0aee;border:1px solid #aa5a34;font:14px/1.35 system-ui;color:#ffe8b5;max-width:min(400px,90vw)}
 aside button{background:#46251a;border:1px solid #cb8456;color:inherit;padding:5px 12px;cursor:pointer;font:inherit}
 aside button:hover,aside button:focus{background:#833c1d}
+#join{box-sizing:border-box;width:min(410px,94vw);padding:clamp(18px,4vw,32px);border:2px solid #a36940;border-top:4px solid #ff9a49;background:linear-gradient(145deg,#321613,#120d10 68%);color:#fff1ce;box-shadow:0 0 0 5px #160c0a,0 18px 70px #000b;font:bold 16px monospace;text-transform:uppercase}
+#join::backdrop{background:#080207bb}
+#join .arena-label{font-size:13px;letter-spacing:4px;color:#ffb35a}
+#join h1{font:900 36px/1.1 monospace;letter-spacing:1px;margin:6px 0 24px;text-shadow:0 4px #7c2816}
+#join label{letter-spacing:1px;font-size:14px}
+#join .name-field,#join .join-buttons{display:flex;gap:8px;margin-top:8px}
+#join input,#join button{font:inherit;text-transform:uppercase;color:inherit;border:1px solid #855233;padding:12px;background:#351d19}
+#join input{box-sizing:border-box;min-width:0;flex:1;background:#0e090a;letter-spacing:3px;font-size:22px;user-select:text;touch-action:auto}
+#join input::selection{background:#993614;color:#fff4d2}
+#join button{cursor:pointer;letter-spacing:1px}
+#join svg{display:block;width:24px;color:#ffb953}
+#join [type=submit]{flex:1;background:linear-gradient(#c73716,#88130a);border-color:#ff8c44}
+#join :focus-visible{outline:2px solid #ffbd62;outline-offset:1px}
+#join button:hover{filter:brightness(1.35)}
+#join p{font:14px/1.4 system-ui;text-transform:none;color:#dfc4ae;margin:10px 0 24px}

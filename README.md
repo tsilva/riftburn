@@ -8,9 +8,9 @@
 
 # Riftburn
 
-Race to ten frags in The Crucible. Take the stairs to the upper walkways, jump across to the middle deck or drop into the pit for a shortcut. [Play Riftburn](https://riftburn.tsilva.eu/) on a desktop browser. Press **Enter** on **Join Arena**. You get a random suit when you enter The Crucible and keep it through respawns. The leaderboard in the upper right highlights your random nickname and ranks everyone by frags.
+Race to ten frags in The Crucible. Take the stairs to the upper walkways, jump across to the middle deck or drop into the pit for a shortcut. [Play Riftburn](https://riftburn.tsilva.eu/) on a desktop browser. Select **Join Arena** and type a public nickname of up to eight letters or digits. Press **Enter** to accept the suggested name or use the die to roll another. You get a random suit when you enter The Crucible and keep it through respawns. The leaderboard in the upper right highlights your nickname and ranks everyone by frags.
 
-Human players have colored armor and floating nameplates. The crowned skeletons from the title screen appear as **BOT** on the leaderboard. They fill vacant positions until four fighters are playing, then step aside as people join. The first player to ten frags wins. A new online round starts automatically. Press **Esc** and choose **End Match** to leave. Opening the menu keeps the online match running.
+Human players wear colored armor with floating nameplates. Their hands and weapons change as they collect and switch gear. The crowned skeletons from the title screen appear as **BOT** on the leaderboard. They fill vacant positions until four fighters are playing, then step aside as people join. The first player to ten frags wins. A new online round starts automatically. Press **Esc** and choose **End Match** to leave. Opening the menu keeps the online match running.
 
 **Solo Match** starts a private round with three bots. It works without connecting to the public room.
 
@@ -61,11 +61,11 @@ Choose **Options** before the match to change bot skill, mouse speed, sound, mus
 
 Run `pnpm install --frozen-lockfile --ignore-scripts` with pnpm 10.33.0. Use `pnpm test` to check arena connectivity, movement between floors, combat and scoring. Run `pnpm build --mode test` to check the web build.
 
-Run `npm run dev -- --port auto` to try the game locally. Open the printed address in two tabs and select **Join Arena** in both. The two scoreboards should show the same names in matching colors.
+Run `npm run dev -- --port auto` to try the game locally. Open the printed address to check the menu and **Solo Match**. For a live multiplayer check, join from the public site on two devices. The two scoreboards should show the same names in matching colors.
 
 ## Online privacy
 
-**Join Arena** connects everyone to one server over a secure WebSocket. The server assigns nicknames and colors and runs the same round for everyone, even when the first player leaves. Up to 32 people can play together. If the arena is full or the connection drops, the game shows the connection status and retries. Rejoining gives you a new player slot and score. Choose **Solo Match** to play offline.
+**Join Arena** connects everyone to one server over a secure WebSocket. Your nickname appears in the arena, leaderboard and kill feed. Names are uppercase. The server adds a number for duplicates and reserves BOT and YOU. It assigns unique colors and keeps the round going when the first player leaves. Up to 32 people can play together. If the arena is full or the connection drops, the game shows the connection status and retries. Rejoining gives you a new player slot and score. Choose **Solo Match** to play offline.
 
 On the hosted game, visit measurement and error reporting are optional. **Allow** turns on Google Analytics and Sentry for the current page. Choose **No thanks** or start playing to leave both off. The offline game contains neither service.
 

@@ -36,7 +36,8 @@ export class Crucible {
   clients=new Map();
   sync(){
     if(this.clients.size){
-      this.match.roster(Array.from(this.clients.values(),p=>[p.id,{suit:p.suit}]));
+      const active=[...this.clients.values()].filter(p=>!p.pending);
+      if(active.length)this.match.roster(active.map(p=>[p.id,{suit:p.suit,nickname:p.nickname}]));
     }else{
       clearInterval(this.timer);
       this.match=null;
@@ -49,11 +50,13 @@ export class Crucible {
   }
   frame(){
     const now=Date.now();
-    for(const [ws,c] of this.clients)if(now-c.last>22000)this.remove(ws,4000);
+    for(const [ws,c] of this.clients)if(now-c.last>(c.pending?5000:22000))this.remove(ws,4000);
     if(!this.clients.size)return;
+    if(![...this.clients.values()].some(p=>!p.pending))return;
     const state=JSON.stringify(this.match.step((now-this.last)/1000));
     this.last=now;
-    for(const ws of this.clients.keys()){
+    for(const [ws,c] of this.clients){
+      if(c.pending)continue;
       try{ws.send(state)}catch{this.remove(ws)}
     }
   }
@@ -65,14 +68,14 @@ export class Crucible {
       ws.send('{"full":true}');ws.close(4001);
       return response;
     }
-    const suit=Number(new URL(request.url).searchParams.get('suit'));
-    const c={id:crypto.randomUUID(),suit:[0,1,2,3].includes(suit)?suit:0,last:Date.now(),input:0};
+    const params=new URL(request.url).searchParams,suit=Number(params.get('suit'));
+    const c={id:crypto.randomUUID(),pending:params.get('join')==='1',suit:[0,1,2,3].includes(suit)?suit:0,last:Date.now(),input:0};
     this.clients.set(ws,c);
     if(!this.match){
       this.match=createMatch();this.last=c.last;
       this.timer=setInterval(()=>this.frame(),50);
     }
-    this.sync();
+    if(!c.pending)this.sync();
     ws.addEventListener('message',({data})=>{
       if(!this.clients.has(ws))return;
       if(typeof data!=='string'||data.length>180)return this.remove(ws,4002);
@@ -81,6 +84,10 @@ export class Crucible {
       c.last=c.input=now;
       let command;
       try{command=JSON.parse(data)}catch{return this.remove(ws,4002)}
+      if(c.pending){
+        c.nickname=command?.nickname;
+        c.pending=false;c.input=0;this.sync();return
+      }
       this.match.input(c.id,command);
     });
     for(const event of ['close','error'])ws.addEventListener(event,()=>this.remove(ws));

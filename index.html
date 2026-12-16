@@ -6,5 +6,23 @@
 <link rel="canonical" href="https://riftburn.tsilva.eu/">
 <link rel="stylesheet" href="/src/style.css"></head>
 <body><canvas id="screen" tabindex="0" aria-label="Riftburn deathmatch. Enter to play. Arrow keys select, Enter confirms."></canvas>
+<dialog id="join" aria-labelledby="join-title">
+  <form autocomplete="off">
+    <div class="arena-label">The Crucible</div>
+    <h1 id="join-title">Join arena</h1>
+    <label for="nickname">Nickname</label>
+    <div class="name-field">
+      <input id="nickname" type="text" maxlength="8" autocapitalize="characters" spellcheck="false" autofocus aria-describedby="hint">
+      <button type="button" data-random aria-label="Random nickname" title="Random nickname">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="8" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="8" cy="16" r="1.6"/><circle cx="16" cy="16" r="1.6"/></svg>
+      </button>
+    </div>
+    <p id="hint">Visible to everyone. Use up to 8 letters or digits.</p>
+    <div class="join-buttons">
+      <button type="button" data-cancel>Back</button>
+      <button type="submit">Enter arena</button>
+    </div>
+  </form>
+</dialog>
 <script type="module" src="/src/game.js"></script>
 </body></html>

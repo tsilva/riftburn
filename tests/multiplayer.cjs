@@ -67,3 +67,26 @@ require('./simulation.cjs')(`
  assert(arena.receive('peer2',JSON.parse(JSON.stringify(arena.snapshot()))));
  console.log('Online movement, loadout, jump, score, identities, validation, migration and restart passed')
 `);
+
+require('./simulation.cjs')(`
+ startMatch();room={};
+ arena.roster('me',[['other',{suit:3,nickname:'WRAITH8'}]]);
+ const remotePlayer=players.find(p=>p.peer==='other');
+ for(const k of ranks.slice(1)){
+  remotePlayer.ammo[k]=0;
+  takeWeapon(remotePlayer,k);
+  const snapshot=JSON.parse(JSON.stringify(arena.snapshot()));
+  assert(arena.receive('me',snapshot));
+  const visible=players.find(p=>p.peer==='other');
+  assert.equal(visible.gun,k);
+  assert.equal(visible.name,'WRAITH8');
+  assert.equal(visible.id,3);
+  const index=players.indexOf(visible);players[index]=remotePlayer
+ }
+ const bad=JSON.parse(JSON.stringify(arena.snapshot()));
+ bad.p.find(row=>row[1]==='other')[7]='BOT';
+ assert(!arena.receive('me',bad));
+ for(const row of bad.p)row.pop();
+ assert(arena.receive('me',bad));
+ console.log('Custom names and remote equipment survive snapshot updates')
+`);
