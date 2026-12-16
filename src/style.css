@@ -1,1 +1,4 @@
 *{box-sizing:border-box}body{margin:0;overflow:hidden;background:#070406;color:#ffddaa;user-select:none;touch-action:none}canvas{width:100vw;height:100dvh;display:block;image-rendering:pixelated;outline:none}
+aside{position:fixed;right:12px;bottom:12px;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#180d0aee;border:1px solid #aa5a34;font:14px/1.35 system-ui;color:#ffe8b5;max-width:min(400px,90vw)}
+aside button{background:#46251a;border:1px solid #cb8456;color:inherit;padding:5px 12px;cursor:pointer;font:inherit}
+aside button:hover,aside button:focus{background:#833c1d}

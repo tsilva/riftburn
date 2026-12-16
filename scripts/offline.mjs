@@ -7,6 +7,8 @@ const cover = readFileSync('src/cover.png').toString('base64');
 const sounds = JSON.parse(read('src/sounds.json'));
 assert.equal(Object.keys(sounds).length, 21);
 const code = read('src/game.js')
+  .replace("import {offerMonitoring} from './monitoring.js';", '')
+  .replace('if (import.meta.env.PROD) offerMonitoring();', '')
   .replace("import coverURL from './cover.png';", () => 'const coverURL="data:image/png;base64,' + cover + '";')
   .replace("import samples from './sounds.json';", () => '/* ' + read('public/Freedoom.txt') + '*/\nconst samples=' + JSON.stringify(sounds) + ';');
 new Script(code);

@@ -40,6 +40,10 @@ Choose **Options** before the match to change bot skill, mouse speed, sound, mus
 
 Run `pnpm install --frozen-lockfile --ignore-scripts` with pnpm 10.33.0. Use `pnpm test` to check arena connectivity, movement between floors, combat and scoring. Run `pnpm build --mode test` to check the web build.
 
+## Online privacy
+
+On the hosted game, visit measurement and error reporting are optional. **Allow** turns on Google Analytics and Sentry for the current page. Choose **No thanks** or start playing to leave both off. The offline game contains neither service.
+
 ## Credits
 
 The 21 sound effects come from [FreeDM 0.13.0](https://github.com/freedoom/freedoom/releases/tag/v0.13.0). The [Freedoom copyright and license](public/Freedoom.txt) travel with both builds.

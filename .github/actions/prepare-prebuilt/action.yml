@@ -1,0 +1,28 @@
+name: Prepare Riftburn
+description: Install the frozen web build tools on the approved runner
+inputs:
+  promote:
+    description: Production build
+    required: true
+  next:
+    description: Must be false
+    required: true
+  asset-mode:
+    description: Full asset graph
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        MODE: ${{ inputs.asset-mode }}
+        NEXT: ${{ inputs.next }}
+        PROMOTE: ${{ inputs.promote }}
+      run: |
+        set -euo pipefail
+        [[ "$MODE" == all && "$NEXT" == false && "$PROMOTE" == true ]]
+        [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+    - uses: tsilva/.github/.github/actions/setup-node-pnpm@26219cba248efa0beeeac90f6384d8ce663d89b4
+      with:
+        node-version: '24'
+        reuse-hosted-node: 'true'

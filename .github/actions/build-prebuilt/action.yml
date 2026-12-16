@@ -1,0 +1,38 @@
+name: Build Riftburn
+description: Stage the Vite graph and encrypt maps for the trusted uploader
+inputs:
+  promote:
+    description: Production build
+    required: true
+  next:
+    description: Must be false
+    required: true
+  asset-mode:
+    description: Full asset graph
+    required: true
+  assets:
+    description: Require immutable assets
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        MODE: ${{ inputs.asset-mode }}
+        NEXT: ${{ inputs.next }}
+        PROMOTE: ${{ inputs.promote }}
+        ASSETS: ${{ inputs.assets }}
+        VERCEL_ENV: production
+        VERCEL_TARGET_ENV: production
+        RIFTBURN_RELEASE: gha-${{ github.run_id }}-${{ github.run_attempt }}
+      run: |
+        set -euo pipefail
+        [[ "$MODE" == all && "$NEXT" == false && "$PROMOTE" == true && "$ASSETS" == true ]]
+        vercel build --prod --non-interactive
+        test -s .vercel/output/static/index.html
+        test ! -e .vercel/output/functions || test -z "$(find .vercel/output/functions -mindepth 1 -print -quit)"
+        node .github/staging/assets.mjs
+    - uses: tsilva/.github/.github/actions/production-delivery@26219cba248efa0beeeac90f6384d8ce663d89b4
+      with:
+        output-directory: ${{ github.workspace }}/.vercel/output
+        inject-debug-ids: 'true'

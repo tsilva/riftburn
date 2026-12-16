@@ -1,3 +1,4 @@
+import {offerMonitoring} from './monitoring.js';
 import coverURL from './cover.png';
 import samples from './sounds.json';
 // FreeDM 0.13.0 audio credits and license are in public/Freedoom.txt.
@@ -1059,3 +1060,5 @@ function loop(time){
  requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop);
+
+if (import.meta.env.PROD) offerMonitoring();

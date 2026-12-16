@@ -21,6 +21,30 @@ jobs:
       - run: pnpm test
       - run: pnpm offline
       - run: pnpm build --mode test
+      - name: Check out the registered publisher and packager
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: tsilva/.github
+          ref: 26219cba248efa0beeeac90f6384d8ce663d89b4
+          persist-credentials: false
+          path: .delivery-tools
+          sparse-checkout: |
+            .github/actions/publish-r2-assets
+            .github/actions/r2-prebuilt
+      - name: Verify the fixture and package the pinned publisher
+        run: |
+          set -euo pipefail
+          pnpm build --mode fixture
+          node tests/package.mjs .delivery-tools
+          cp .delivery-tools/.github/actions/publish-r2-assets/riftburn-worker.mjs riftburn-worker.mjs
+          echo "34ddaa9addee2fabec5254518d001e242bda2ea47b975e0442bc4dac6b14037d  riftburn-worker.mjs" | sha256sum --check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: riftburn-publisher
+          path: riftburn-worker.mjs
+          retention-days: 1
+          if-no-files-found: error
   secret-scanning:
     uses: tsilva/.github/.github/workflows/secret-scanning.yml@26219cba248efa0beeeac90f6384d8ce663d89b4
     with:
