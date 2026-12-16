@@ -8,6 +8,7 @@ const sounds = JSON.parse(read('src/sounds.json'));
 assert.equal(Object.keys(sounds).length, 21);
 const code = read('src/game.js')
   .replace("import {connectRoom} from './room.js';", 'const connectRoom=null;')
+  .replace("import {touchControls} from './touch.js';", () => read('src/touch.js').replaceAll('export ', ''))
   .replace("import {model} from './models.js';", () => read('src/models.js').replaceAll('export ', ''))
   .replace("import {createEnvironment} from './environments.js';", () => read('src/environments.js').replaceAll('export ', ''))
   .replace("import {badgeAnchor,badgeBoxes} from './badges.js';", () => read('src/badges.js').replaceAll('export ', ''))

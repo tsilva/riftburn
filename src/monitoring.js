@@ -13,14 +13,14 @@ export function offerMonitoring() {
   const dismiss = () => {
     panel.remove();
     document.removeEventListener('keydown', onPlay);
-    document.querySelector('canvas').removeEventListener('mousedown', dismiss);
+    document.querySelector('canvas').removeEventListener('pointerdown', dismiss);
   };
   const onPlay = event => {
     if (!panel.contains(event.target) && ['Enter','Space','Escape'].includes(event.code)) dismiss();
   };
   panel.addEventListener('keydown', event => event.stopPropagation());
   document.addEventListener('keydown', onPlay);
-  document.querySelector('canvas').addEventListener('mousedown', dismiss);
+  document.querySelector('canvas').addEventListener('pointerdown', dismiss);
   decline.onclick = dismiss;
   accept.onclick = () => {
     dismiss();

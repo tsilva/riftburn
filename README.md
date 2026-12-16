@@ -8,9 +8,9 @@
 
 # Riftburn
 
-Everyone online plays in one room. Every two minutes the action moves from **The Crucible** to **Frost Vault** to **Cinder Spire**, then back to the start. [Play Riftburn](https://riftburn.tsilva.eu/) on a desktop browser. Select **Join Arena** and type a public nickname of up to eight letters or digits. Press **Enter** to accept the suggested name or use the die to roll another. You get a random suit when you join and keep it across respawns and maps. The leaderboard in the upper right highlights your nickname and ranks everyone by frags.
+Everyone online plays in one room. Every two minutes the action moves from **The Crucible** to **Frost Vault** to **Cinder Spire**, then back to the start. [Play Riftburn](https://riftburn.tsilva.eu/) on desktop or in landscape on a phone or tablet. Select **Join Arena** and type a public nickname of up to eight letters or digits. Press **Enter** to accept the suggested name or use the die to roll another. You get a random suit when you join and keep it across respawns and maps. The leaderboard in the upper right highlights your nickname and ranks everyone by frags.
 
-Human players wear colored armor. The nickname badge above each visible player matches their leaderboard color. Their hands and weapons change as they collect and switch gear. The crowned skeletons from the title screen appear as **BOT** on the leaderboard. The shared arena always has at least eight fighters while occupied. Each person who joins replaces a bot until all eight are human. More people can join up to the 32-player limit. Bots return when fewer than eight people remain. When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone starts the next map together with fresh scores and starting gear. Press **Esc** and choose **End Match** to leave. Opening the menu keeps the online match running.
+Human players wear colored armor. The nickname badge above each visible player matches their leaderboard color. Their hands and weapons change as they collect and switch gear. The crowned skeletons from the title screen appear as **BOT** on the leaderboard. The shared arena always has at least eight fighters while occupied. Each person who joins replaces a bot until all eight are human. More people can join up to the 32-player limit. Bots return when fewer than eight people remain. When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
 
 **Solo Match** starts a private race to ten frags with three bots. It works without connecting to the public room.
 
@@ -45,9 +45,15 @@ With Node.js 24 or newer, run this from the repository root.
 node scripts/offline.mjs
 ```
 
-Open `offline/Riftburn.html` in a desktop browser and press **Enter** to start a match. The file includes all three maps, title art and sound effects. You can copy it to another computer and play without an internet connection or a server.
+Open `offline/Riftburn.html` in a browser and select **Solo Match** to start a match. The file includes all three maps, title art and sound effects. You can copy it to another computer and play without an internet connection or a server.
 
 ## Controls
+
+On a touchscreen, rotate to landscape. Drag the left stick to move and push it to the edge to sprint. Drag the view to aim, or hold and drag the target button to aim while firing. Tap the up arrow to jump and the paired arrows to cycle through weapons with ammo. Tap the minimap to hide it and the map icon to bring it back.
+
+Rotating to portrait blocks input and freezes solo play. Online rounds continue while the rotation prompt is visible.
+
+### Keyboard and mouse
 
 | Action | Input |
 | --- | --- |

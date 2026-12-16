@@ -1,4 +1,4 @@
-*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#070406;color:#ffddaa;user-select:none;touch-action:none}canvas{width:100vw;height:100dvh;display:block;image-rendering:pixelated;outline:none}
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#070406;color:#ffddaa;user-select:none;touch-action:none}canvas{width:100%;height:100%;display:block;image-rendering:pixelated;outline:none}
 aside{position:fixed;right:12px;bottom:12px;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#180d0aee;border:1px solid #aa5a34;font:14px/1.35 system-ui;color:#ffe8b5;max-width:min(400px,90vw)}
 aside button{background:#46251a;border:1px solid #cb8456;color:inherit;padding:5px 12px;cursor:pointer;font:inherit}
 aside button:hover,aside button:focus{background:#833c1d}
@@ -17,3 +17,49 @@ aside button:hover,aside button:focus{background:#833c1d}
 #join :focus-visible{outline:2px solid #ffbd62;outline-offset:1px}
 #join button:hover{filter:brightness(1.35)}
 #join p{font:14px/1.4 system-ui;text-transform:none;color:#dfc4ae;margin:10px 0 24px}
+
+html,body{overscroll-behavior:none}
+#stage{position:fixed;inset:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);-webkit-touch-callout:none;-webkit-user-select:none}
+#rotate{width:100%;height:100%;max-width:none;max-height:none;padding:20px;margin:0;border:0;text-align:center;background:radial-gradient(ellipse at 50% 40%,#45150c,#16090a 44%,#080506 75%);color:#fff1ce}
+#rotate[open]{display:flex;flex-direction:column;align-items:center;justify-content:center}
+#rotate::backdrop{background:#080506}
+#rotate svg{width:min(30vw,130px);filter:drop-shadow(0 4px 12px #fa4a1466)}
+#rotate h2{margin:32px 0 8px;font:900 clamp(20px,6vw,32px) monospace;text-shadow:0 3px #8e2711;text-transform:uppercase}
+#rotate p{margin:0;color:#ffbd77;font:16px/1.5 system-ui}
+#pad{
+  --unit:clamp(44px,min(14vh,9vw),72px);
+  --gap:clamp(6px,2vh,14px);
+  position:absolute;inset:0 0 calc(14% + var(--gap));pointer-events:none
+}
+#pad button{
+  position:absolute;display:grid;place-items:center;padding:0;pointer-events:auto;
+  width:var(--unit);aspect-ratio:1;border:2px solid #ffc684b0;border-radius:50%;
+  color:#fff1cf;background:#1a0c0eb3;box-shadow:0 2px 3px #0008,inset 0 0 0 3px #15070461;
+  touch-action:none;-webkit-tap-highlight-color:transparent
+}
+#pad svg{pointer-events:none;width:56%;fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round}
+#pad [data-pad=stick]{
+  width:calc(2.2 * var(--unit));bottom:var(--gap);left:5%;
+  background:radial-gradient(#0002,#0e060985);border-color:#ffdb9a87
+}
+#pad [data-pad=stick] span{pointer-events:none;width:42%;aspect-ratio:1;background:radial-gradient(#feba6caa,#773c2499);border:2px solid #ffe6b7cd;border-radius:50%;box-shadow:0 2px 6px #0006}
+#pad [data-pad=fire]{right:4%;bottom:calc(.29 * var(--unit));width:calc(1.46 * var(--unit));background:#98250ba6;border-color:#ff9968}
+#pad [data-pad=jump],#pad [data-pad=swap]{right:calc(4% + 1.65 * var(--unit))}
+#pad [data-pad=jump]{bottom:calc(1.12 * var(--unit))}
+#pad [data-pad=swap]{bottom:0}
+#pad [data-pad=pause],#pad [data-pad=map]{left:calc(50% - min(24vh,15vw));top:var(--gap);transform:translateX(-100%);width:clamp(42px,10vh,54px);border-radius:8px}
+#pad [data-pad=map][aria-pressed=true]{left:0;top:0;transform:none;width:min(35vh,23vw);height:min(38vh,25vw);opacity:0}
+#pad [data-pad=map][aria-pressed=false]{left:var(--gap);transform:none}
+#pad button.pressed{background:#c23311bf;border-color:#ffdc91}
+#pad [data-pad=stick].pressed{background:#2c11094d}
+#pad [data-pad=stick].sprint{border-color:#ff8c43;box-shadow:0 0 10px #ff5f2770}
+@media (orientation:landscape) and (max-height:480px){
+  #join{width:min(520px,90vw);padding:12px 18px;max-height:calc(100dvh - 16px);overflow:auto;touch-action:pan-y}
+  #join .arena-label{display:none}
+  #join h1{font-size:24px;margin:0 0 8px}
+  #join p{font-size:13px;margin:6px 0}
+  #join button,#join input{padding:8px;min-height:44px}
+  #join .name-field{margin-top:4px}
+  aside{width:40vw;right:max(12px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));font-size:12px}
+  aside button{min-height:36px}
+}
