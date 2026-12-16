@@ -1,0 +1,47 @@
+name: Publish immutable assets
+on:
+  workflow_call:
+    inputs:
+      manifest:
+        type: string
+        required: true
+      artifact-id:
+        type: string
+        required: true
+      incremental:
+        type: boolean
+        required: true
+    outputs:
+      receipt:
+        value: ${{ jobs.publish.outputs.receipt }}
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+
+jobs:
+  publish:
+    if: >-
+      github.repository_id == '1499240245' && github.ref == 'refs/heads/main' &&
+      github.workflow_ref == 'tsilva/riftburn/.github/workflows/production-delivery.yml@refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    environment:
+      name: Production
+      deployment: false
+    outputs:
+      receipt: ${{ steps.verify.outputs.receipt }}
+    steps:
+      - id: store
+        uses: tsilva/.github/.github/actions/publish-r2-assets@26219cba248efa0beeeac90f6384d8ce663d89b4
+        with:
+          artifact-id: ${{ inputs.artifact-id }}
+          manifest: ${{ inputs.manifest }}
+          incremental: ${{ inputs.incremental }}
+          verification: storage
+      - id: verify
+        uses: tsilva/.github/.github/actions/publish-r2-assets/verify-vite@26219cba248efa0beeeac90f6384d8ce663d89b4
+        with:
+          manifest: ${{ inputs.manifest }}
+          storage: ${{ steps.store.outputs.receipt }}
+          manifest-path: ${{ steps.store.outputs.manifest-path }}

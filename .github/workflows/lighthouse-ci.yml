@@ -1,0 +1,13 @@
+name: Production Lighthouse
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  audit:
+    uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@26219cba248efa0beeeac90f6384d8ce663d89b4
+    with:
+      url: https://riftburn.tsilva.eu/

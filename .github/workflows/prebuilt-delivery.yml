@@ -1,0 +1,112 @@
+name: Stage and publish the verified release
+on:
+  workflow_call:
+    inputs:
+      previous-release:
+        type: string
+        required: true
+    secrets:
+      VERCEL_TOKEN:
+        required: true
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  stage:
+    uses: tsilva/.github/.github/workflows/r2-prebuilt.yml@26219cba248efa0beeeac90f6384d8ce663d89b4
+    with:
+      promote: true
+      assets: true
+      asset-mode: all
+      next: false
+      previous-release: ${{ inputs.previous-release }}
+    secrets:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+  verify:
+    needs: stage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment:
+      name: Production
+      deployment: false
+    permissions: {}
+    steps:
+      - uses: tsilva/.github/.github/actions/r2-prebuilt/verify@26219cba248efa0beeeac90f6384d8ce663d89b4
+        env:
+          PROMOTE: 'true'
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          PUBLIC_MANIFEST: ${{ needs.stage.outputs.manifest }}
+          RUNTIME_MANIFEST: ${{ needs.stage.outputs.runtime-manifest }}
+          DEPLOYMENT_URL: ${{ needs.stage.outputs.deployment-url }}
+          DEPLOYMENT_ID: ${{ needs.stage.outputs.deployment }}
+
+  upload:
+    needs: stage
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: tsilva/.github/.github/workflows/production-sentry-upload.yml@26219cba248efa0beeeac90f6384d8ce663d89b4
+    with:
+      artifact_id: ${{ needs.stage.outputs.sentry-artifact }}
+
+  publish-assets:
+    needs: stage
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: ./.github/workflows/public-asset-publish.yml
+    with:
+      artifact-id: ${{ needs.stage.outputs.public-assets }}
+      manifest: ${{ needs.stage.outputs.manifest }}
+      incremental: ${{ needs.stage.outputs.incremental == 'true' }}
+
+  promote:
+    needs: [stage, verify, upload, publish-assets]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment:
+      name: Production
+      deployment: false
+    outputs:
+      release: ${{ steps.identity.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - id: identity
+        name: Require this release's full publisher receipt
+        env:
+          MANIFEST: ${{ needs.stage.outputs.manifest }}
+          MAPS: ${{ needs.stage.outputs.sentry-artifact }}
+          ASSETS: ${{ needs.stage.outputs.public-assets }}
+          RECEIPT: ${{ needs.publish-assets.outputs.receipt }}
+        run: python3 .github/scripts/verify_edge.py receipt
+      - name: Promote the verified prebuilt deployment
+        run: python3 .github/scripts/production_delivery.py promote
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          DEPLOYMENT_ID: ${{ needs.stage.outputs.deployment }}
+          MANIFEST: ${{ needs.stage.outputs.manifest }}
+
+  verify-pages:
+    needs: [stage, promote]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Check the original promotion through Cloudflare
+        run: python3 .github/scripts/verify_edge.py live
+        env:
+          MANIFEST: ${{ needs.stage.outputs.manifest }}
+          RELEASE: ${{ needs.promote.outputs.release }}
