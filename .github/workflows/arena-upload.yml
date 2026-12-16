@@ -1,0 +1,122 @@
+name: Publish the verified arena
+on:
+  workflow_call:
+    inputs:
+      identity:
+        type: string
+        required: true
+permissions: {}
+jobs:
+  publish:
+    if: >-
+      github.repository == 'tsilva/riftburn' && github.repository_id == '1499240245' &&
+      github.repository_owner_id == '26742' && github.actor_id == '26742' &&
+      github.triggering_actor == 'tsilva' && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      github.workflow_ref == 'tsilva/riftburn/.github/workflows/arena-delivery.yml@refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment:
+      name: Production
+      deployment: false
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - name: Require successful CI for the current main commit
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo=repos/tsilva/riftburn
+          test "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          run=$(gh api "$repo/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&event=push" |
+            jq -er --arg sha "$GITHUB_SHA" '.workflow_runs | max_by(.run_number) |
+              select(.head_sha==$sha and .head_branch=="main" and .event=="push" and
+                .repository.id==1499240245 and .head_repository.id==1499240245 and
+                .path==".github/workflows/ci.yml" and .status=="completed" and .conclusion=="success") | .id')
+          [[ "$run" =~ ^[0-9]+$ ]]
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.verify.outputs.run }}
+          name: riftburn-arena
+          path: artifact
+      - name: Publish only the prebuilt module to the arena Worker
+        shell: python3 -I {0}
+        env:
+          READER: ${{ inputs.identity }}
+        run: |
+          import hashlib, json, os, pathlib, re, secrets, urllib.error, urllib.parse, urllib.request
+
+          class RejectRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args):
+                  raise RuntimeError()
+
+          def call(url, token=None, data=None, method=None, content="application/json"):
+              headers = {"Content-Type": content}
+              if token:
+                  headers["Authorization"] = "Bearer " + token
+              req = urllib.request.Request(url, data, headers, method=method)
+              with urllib.request.build_opener(RejectRedirect()).open(req, timeout=30) as resp:
+                  return json.load(resp)
+
+          phase = "artifact"
+          try:
+              path = pathlib.Path("artifact/arena.mjs")
+              if path.is_symlink() or not 0 < path.stat().st_size < 500000:
+                  raise ValueError()
+              module = path.read_bytes()
+              print("Arena SHA256", hashlib.sha256(module).hexdigest())
+              phase = "GitHub OIDC"
+              url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+              parsed = urllib.parse.urlsplit(url)
+              if parsed.scheme != "https" or not parsed.hostname.endswith(".actions.githubusercontent.com"):
+                  raise ValueError()
+              vault = "https://app.infisical.com"
+              url += ("&" if parsed.query else "?") + urllib.parse.urlencode({"audience": vault})
+              jwt = call(url, os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"])["value"]
+              phase = "Infisical OIDC"
+              reader = os.environ["READER"]
+              if not re.fullmatch("[0-9a-f-]{36}", reader):
+                  raise ValueError()
+              login = json.dumps({"identityId": reader, "jwt": jwt}).encode()
+              access = call(vault + "/api/v1/auth/oidc-auth/login", data=login)["accessToken"]
+              phase = "Riftburn production credential"
+              project = "b5012b75-518f-48a1-a517-c71d2f005294"
+              key = "RIFTBURN_WORKER_TOKEN"
+              query = urllib.parse.urlencode(dict(projectId=project, environment="prod", secretPath="/",
+                  type="shared", viewSecretValue="true", expandSecretReferences="false", includeImports="false"))
+              secret = call(vault + "/api/v4/secrets/" + key + "?" + query, access)["secret"]
+              if (secret["secretKey"], secret["workspace"], secret["environment"], secret["type"]) != (key, project, "prod", "shared"):
+                  raise ValueError()
+              token = secret["secretValue"]
+              if not token or any(c.isspace() for c in token):
+                  raise ValueError()
+              worker = "https://api.cloudflare.com/client/v4/accounts/83e1ce4a70ea388693e8525a772ccefa/workers/scripts/riftburn-arena"
+              phase = "Cloudflare binding check"
+              current = call(worker + "/settings", token)["result"]["bindings"]
+              binding = dict(name="ROOM", type="durable_object_namespace", class_name="Crucible")
+              if current and (len(current) != 1 or any(current[0].get(k) != v for k,v in binding.items())):
+                  raise ValueError()
+              metadata = dict(main_module="arena.mjs", bindings=[binding], compatibility_date="2026-10-01")
+              if not current:
+                  metadata["migrations"] = dict(new_tag="v1", new_sqlite_classes=["Crucible"])
+              phase = "Cloudflare arena upload"
+              boundary = secrets.token_hex(24)
+              def part(field, mime, payload):
+                  return (f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; filename="{field}"\r\n'
+                          f'Content-Type: {mime}\r\n\r\n').encode() + payload + b'\r\n'
+              body = part("metadata", "application/json", json.dumps(metadata).encode())
+              body += part("arena.mjs", "application/javascript+module", module) + f"--{boundary}--\r\n".encode()
+              result = call(worker, token, body, "PUT", "multipart/form-data; boundary=" + boundary)
+              if result.get("success") is not True:
+                  raise ValueError()
+              print("Published riftburn-arena")
+          except urllib.error.HTTPError as error:
+              raise SystemExit(f"{phase} failed with HTTP {error.code}. Response withheld.") from None
+          except Exception:
+              raise SystemExit(f"{phase} failed. Details withheld.") from None
