@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {verifyRegistration,verifySync} from '../.github/staging/require-sync.mjs';
@@ -39,4 +40,35 @@ test('sync evidence must be unique, complete, successful and from this run attem
   assert.throws(()=>check([]));
   assert.throws(()=>check([job],2));
   assert.throws(()=>check([job,job]));
+});
+
+const read = path => readFileSync(new URL('../'+path,import.meta.url),'utf8');
+
+test('only the homepage has a day at the edge and browsers must revalidate',()=>{
+  const {r2} = JSON.parse(read('.github/scripts/production-delivery.json'));
+  assert.deepEqual(r2.cachedRoutes,{'/':86400});
+  const {headers} = JSON.parse(read('vercel.json'));
+  const edge = 'Cloudflare-CDN-Cache-Control';
+  assert.deepEqual(headers.filter(r=>r.headers.some(h=>h.key===edge)).map(r=>r.source),['/']);
+  const values = route => Object.fromEntries(headers.find(r=>r.source===route).headers.map(h=>[h.key,h.value]));
+  assert.equal(values('/')[edge],'public, max-age='+r2.cachedRoutes['/']);
+  assert.equal(values('/')['Cache-Control'],'public, max-age=0, must-revalidate');
+  assert.equal(values('/index.html')['Cache-Control'],'no-store');
+});
+
+test('read-only audits cannot start sync or publication and live verification requires a successful purge',()=>{
+  const workflow = read('.github/workflows/production-delivery.yml');
+  const release = read('.github/workflows/prebuilt-delivery.yml');
+  const job = (file,name) => file.split('\n  '+name+':\n')[1].split(/\n  [\w-]+:\n/)[0];
+  assert.match(job(workflow,'cache'),/audit: .*github.event_name == 'schedule' \|\| inputs.cache_audit/);
+  for(const name of ['checks','scan']) {
+    assert.match(job(workflow,name),/github.event_name == 'workflow_dispatch' && !inputs.cache_audit/);
+    assert.match(job(workflow,name),/github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner/);
+  }
+  for(const name of ['sync','publish']) assert.match(job(workflow,name),/needs: \[checks, scan\]/);
+  assert.match(job(release,'promote'),/mode: cache-gate[\s\S]+Promote the verified prebuilt deployment/);
+  assert.match(job(release,'refresh-pages'),/needs: promote[\s\S]+refresh-riftburn\.yml@[a-f0-9]{40}\b/);
+  const live = job(release,'verify-pages');
+  assert.match(live,/needs: \[stage, promote, refresh-pages\]/);
+  assert.match(live,/needs\.refresh-pages\.result[\s\S]+test "\$REFRESH" = success[\s\S]+verify_edge\.py live/);
 });
