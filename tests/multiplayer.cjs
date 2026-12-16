@@ -61,7 +61,9 @@ require('./simulation.cjs')(`
  assert.equal(new Set(players.map(p=>p.name)).size,8);
  assert.equal(new Set(players.map(p=>palette(p)[0])).size,8);
  const target=players.find(p=>p!==me);target.immune=0;
- me.kills=9;damage(target,me,180);assert.equal(winner,me);
+ me.kills=9;damage(target,me,180);
+ assert.equal(me.kills,10);assert.equal(winner,null);
+ finishArena();assert.equal(winner,me);assert.equal(champion,tag);
  assert.equal(mode,'play');
  resetArena();assert(!winner);assert.equal(me.name,tag);assert.equal(me.kills,0);
  assert(arena.receive('peer2',JSON.parse(JSON.stringify(arena.snapshot()))));
@@ -89,4 +91,39 @@ require('./simulation.cjs')(`
  for(const row of bad.p)row.pop();
  assert(arena.receive('me',bad));
  console.log('Custom names and remote equipment survive snapshot updates')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();room={};
+ arena.roster('one',[['two',{suit:2,nickname:'PILOT'}]]);
+ const snapshots=[];
+ for(const [id,layout] of layouts.entries()){
+  resetArena();assert.equal(mapId,id);
+  assert.equal(map.length,N);
+  assert(map.every(row=>row.length===N));
+  assert(starts.every(p=>free(p.x,p.y)));
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+   if(!x||!y||x===N-1||y===N-1)assert(wall(x,y));
+   if(wall(x,y))continue;
+   const pt={x:x+.5,y:y+.5};
+   if(!dist(me,pt))continue;
+   assert(route(me,pt).length&&route(pt,me).length,layout.name+' tile '+x+','+y)
+  }
+  for(const d of drops)assert(free(d.x,d.y)&&d.t===0);
+  assert(caches.every(d=>locations.some(p=>dist(p,d)===0)));
+  snapshots.push(JSON.parse(JSON.stringify(arena.snapshot())))
+ }
+ for(const snap of snapshots){
+  const before=mapId;
+  assert(!arena.receive('two',{...snap,m:layouts.length}));
+  assert(!arena.receive('two',{...snap,left:-1}));
+  assert(!arena.receive('two',{...snap,p:[]}));
+  assert.equal(mapId,before);
+  particles=[{}];corpses=[{}];land=1;
+  assert(arena.receive('two',snap));
+  assert.equal(mapId,snap.m);assert.equal(me.name,'PILOT');
+  assert.equal(cameraZ,ground(me.x,me.y));
+  assert(!particles.length&&!corpses.length&&!land)
+ }
+ console.log('All maps have connected routes, valid spawns, pickups and atomic snapshot transitions')
 `);

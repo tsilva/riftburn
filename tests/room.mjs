@@ -104,3 +104,39 @@ test('same-name players remain distinct across roster changes and legacy clients
   malformed.roster(['BOT','YOU','<script>','bad name',123,undefined].map((nickname,i)=>['m'+i,{nickname,suit:1}]));
   assert(malformed.step(.05).p.every(p=>/^[A-Z0-9]{1,8}$/.test(p[7])&&!['BOT','YOU'].includes(p[7])))
 });
+
+test('one deadline across late joins, intermission, departures and a full map cycle',()=>{
+  let now=1000;
+  const match=createMatch(()=>now);
+  const a=['a',{suit:2,nickname:'ORBIT'}],b=['b',{suit:3,nickname:'DAWN'}];
+  match.roster([a]);
+  const first=match.step(.05);
+  assert.equal(first.left,120);
+  assert.equal(first.m,0);
+  for(let i=0;i<3;i++){
+    const start=now;
+    now=start+87321;
+    match.roster([a,b]);
+    const joined=match.step(.05);
+    assert.deepEqual([joined.m,joined.r,joined.left],[i,i+1,33]);
+    now=start+119999;
+    assert.equal(match.step(.05).left,1);
+    now++;
+    const end=match.step(.05);
+    assert.deepEqual([end.left,end.nextIn,end.w,end.champion],[0,5,-1,null]);
+    now+=3999;
+    const frozen=match.step(.05);
+    assert.deepEqual(frozen.p,end.p);
+    assert.equal(frozen.nextIn,2);
+    match.roster([a]);
+    now+=1000;
+    assert.equal(match.step(.05).nextIn,1);
+    match.roster([a,b]);
+    now++;
+    const next=match.step(.05);
+    assert.deepEqual([next.r,next.m,next.left,next.nextIn],[i+2,(i+1)%3,120,0]);
+    assert.deepEqual(next.p.filter(p=>p[1]).map(p=>[p[1],p[2],p[7]]),[['a',2,'ORBIT'],['b',3,'DAWN']]);
+    assert(next.p.every(p=>p[3][6]===1&&p[3][7]===0&&p[3][8]===0&&p[3][18]===2));
+    assert(!next.o.length&&!next.f.length);
+  }
+});

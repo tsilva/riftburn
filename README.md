@@ -8,11 +8,11 @@
 
 # Riftburn
 
-Race to ten frags in The Crucible. Take the stairs to the upper walkways, jump across to the middle deck or drop into the pit for a shortcut. [Play Riftburn](https://riftburn.tsilva.eu/) on a desktop browser. Select **Join Arena** and type a public nickname of up to eight letters or digits. Press **Enter** to accept the suggested name or use the die to roll another. You get a random suit when you enter The Crucible and keep it through respawns. The leaderboard in the upper right highlights your nickname and ranks everyone by frags.
+Everyone online plays in one room. Every two minutes the action moves from **The Crucible** to **Frost Vault** to **Cinder Spire**, then back to the start. [Play Riftburn](https://riftburn.tsilva.eu/) on a desktop browser. Select **Join Arena** and type a public nickname of up to eight letters or digits. Press **Enter** to accept the suggested name or use the die to roll another. You get a random suit when you join and keep it across respawns and maps. The leaderboard in the upper right highlights your nickname and ranks everyone by frags.
 
-Human players wear colored armor with floating nameplates. Their hands and weapons change as they collect and switch gear. The crowned skeletons from the title screen appear as **BOT** on the leaderboard. They fill vacant positions until four fighters are playing, then step aside as people join. The first player to ten frags wins. A new online round starts automatically. Press **Esc** and choose **End Match** to leave. Opening the menu keeps the online match running.
+Human players wear colored armor with floating nameplates. Their hands and weapons change as they collect and switch gear. The crowned skeletons from the title screen appear as **BOT** on the leaderboard. They fill vacant positions until four fighters are playing, then step aside as people join. When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone starts the next map together with fresh scores and starting gear. Press **Esc** and choose **End Match** to leave. Opening the menu keeps the online match running.
 
-**Solo Match** starts a private round with three bots. It works without connecting to the public room.
+**Solo Match** starts a private race to ten frags with three bots. It works without connecting to the public room.
 
 Blue vests add 50 armor, up to 200. You can run or jump over a vest to collect it. At full armor the vest stays available for others.
 
@@ -39,7 +39,7 @@ With Node.js 24 or newer, run this from the repository root.
 node scripts/offline.mjs
 ```
 
-Open `offline/Riftburn.html` in a desktop browser and press **Enter** to start a match. The file includes the arena, title art and sound effects. You can copy it to another computer and play without an internet connection or a server.
+Open `offline/Riftburn.html` in a desktop browser and press **Enter** to start a match. The file includes all three maps, title art and sound effects. You can copy it to another computer and play without an internet connection or a server.
 
 ## Controls
 
@@ -55,7 +55,7 @@ Open `offline/Riftburn.html` in a desktop browser and press **Enter** to start a
 | Pause and resume | P or Esc |
 | Fullscreen | F |
 
-Choose **Options** before the match to change bot skill, mouse speed, sound, music or screen shake. Use **Rematch** after a win or loss to reset the scores and play again.
+Choose **Options** before the match to change bot skill, mouse speed, sound, music or screen shake. After a solo win or loss, choose **Next Map** to advance with fresh scores.
 
 ## Development
 

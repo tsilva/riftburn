@@ -12,8 +12,7 @@ module.exports = () => {
   // Run the simulation without starting the canvas, Web Audio or animation loop.
   return [
     block('const TAU', 'function surface'),
-    block('const map=', 'const rgb'),
-    block('const lights', 'function sprite('),
+    block('const roundSeconds=', 'const rgb'),
     block('let cameraZ=', 'let frame,depth')
   ].join('\n');
 };

@@ -1,18 +1,32 @@
 // The build inlines the same rules as Solo Match without the rendering loop.
-export function createMatch(){
+export function createMatch(now=Date.now){
   const gold='#ffb549',fire='#ff4a21',sound=()=>{};
   // GAME_SIMULATION
   // Use a neutral listener for spatial effects. Every human is remote.
   me={x:10.5,y:10.5};room={};
+  // Wall time drives the deadline even when physics has to skip a slow frame.
+  let deadline;
+  function begin(time){
+    resetArena();
+    deadline=time+roundSeconds*1000;
+  }
   return {
     roster(peers){
       arena.roster(null,peers);
-      if(!roundId)resetArena();
+      if(!roundId)begin(now());
     },
     input:arena.input,
     step(elapsed){
-      if(winner&&Date.now()>=restartAt)resetArena();
-      for(let t=Math.min(.12,elapsed);t>0&&!winner;t-=1/90)tick(Math.min(t,1/90));
+      const time=now();
+      if(time>=deadline+breakSeconds*1000){
+        begin(time);
+      }else if(time>=deadline){
+        if(!nextIn)finishArena();
+        nextIn=Math.ceil((deadline+breakSeconds*1000-time)/1000);
+      }else{
+        secondsLeft=Math.ceil((deadline-time)/1000);
+        for(let t=Math.min(.12,elapsed);t>0;t-=1/90)tick(Math.min(t,1/90));
+      }
       return arena.snapshot();
     }
   };

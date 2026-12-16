@@ -83,8 +83,10 @@ function skull(x,y,s,c=bone,eye='#29100a'){
  rect(-1,2,2,1,eye);g.restore()
 }
 
-// The Crucible. Each tile is one square in the navigation mesh.
-const map=[
+// Single room rotation. Each tile is one square in the navigation mesh.
+const roundSeconds=120,breakSeconds=5;
+const layouts=[
+ {name:'The Crucible',levels:['PIT','ALTAR','GALLERY'],tiles:[
 "PPP##W#PB#W#BP#W##PPP",
 "P...................P",
 "W..h..i...a...i..h..W",
@@ -105,21 +107,86 @@ const map=[
 "#..PP..P.....P..PP..#",
 "W..h..i...a...i..h..W",
 "P...................P",
-"PPP##W#PB#W#BP#W##PPP"];
-let N=map.length,wall=(x,y)=>'#BPWT'.includes(map[floor(y)]?.[floor(x)]||'#');
-// Floor heights are sampled on a half-tile grid, including individual treads.
-const D=N*2,terrain=new Float64Array(D*D),steps=new Uint8Array(D*D);
-for(let j=0;j<D;j++)for(let i=0;i<D;i++){
- const x=(i+.5)/2,y=(j+.5)/2,v=min(y,N-y),u=min(x,N-x),idx=j*D+i;
- if(u>=8&&v>=8)terrain[idx]=.72;
- if(u>=9&&v>=6&&v<8){steps[idx]=1;terrain[idx]=.18*(1+floor((v-6)*2))}
- if(u<5&&v>=7||u<6&&v>=9)terrain[idx]=1.44;
- if(u<3&&v>=3&&v<7){steps[idx]=1;terrain[idx]=.18*(1+floor((v-3)*2))}
+"PPP##W#PB#W#BP#W##PPP"]},
+ {name:'Frost Vault',levels:['CRYPT','BRIDGE','VAULT'],tiles:[
+"WW#PP#WW#BBB#WW#PP#WW",
+"W....i.........i....W",
+"#..h...P..a..P...h..#",
+"P..PP..W.....W..PP..P",
+"W......T.....T......W",
+"W.i......~~~......i.W",
+"#....a..P...P..a....#",
+"B..WT...P...P...TW..B",
+"#......i.....i......#",
+"P..~..P..P.P..P..~..P",
+"W.a...i...n...i...a.W",
+"P..~..P..P.P..P..~..P",
+"#......i.....i......#",
+"B..WT...P...P...TW..B",
+"#....a..P...P..a....#",
+"W.i......~~~......i.W",
+"W......T.....T......W",
+"P..PP..W.....W..PP..P",
+"#..h...P..a..P...h..#",
+"W....i.........i....W",
+"WW#PP#WW#BBB#WW#PP#WW"]},
+ {name:'Cinder Spire',levels:['MOAT','STAIRS','CITADEL'],
+  starts:[[9,19],[11,1],[1,9],[19,11],[2,2],[18,2],[18,18],[2,18],[9,12],[11,8],[8,9],[12,11]],tiles:[
+"BBB#W#PBBB#BBBP#W#BBB",
+"B.....i...a...i.....B",
+"B..h..BBB...BBB..h..B",
+"#...P...........P...#",
+"W..PP.i.T...T.i.PP..W",
+"#.......~...~.......#",
+"P.B.i..~~...~~..i.B.P",
+"B.B...~P.....P~...B.B",
+"B.B.T~~.B...B.~~T.B.B",
+"B...................B",
+"#a..i.....n.....i..a#",
+"B...................B",
+"B.B.T~~.B...B.~~T.B.B",
+"B.B...~P.....P~...B.B",
+"P.B.i..~~...~~..i.B.P",
+"#.......~...~.......#",
+"W..PP.i.T...T.i.PP..W",
+"#...P...........P...#",
+"B..h..BBB...BBB..h..B",
+"B.....i...a...i.....B",
+"BBB#W#PBBB#BBBP#W#BBB"]}
+];
+const N=21,D=N*2,indexAt=(x,y)=>floor(x*2)+D*floor(y*2);
+let mapId,map,terrain,steps,levelNames,locations,drops,caches,legacyDropCount;
+const nextMap=()=>(mapId+1)%layouts.length;
+const wall=(x,y,tiles=map)=>'#BPWT'.includes(tiles[floor(y)]?.[floor(x)]||'#');
+// Treads run along y (1) or x (2). Both physics and rendering sample this grid.
+function elevations(id){
+ const terrain=new Float64Array(D*D),steps=new Uint8Array(D*D);
+ for(let j=0;j<D;j++)for(let i=0;i<D;i++){
+  const x=(i+.5)/2,y=(j+.5)/2,v=min(y,N-y),u=min(x,N-x),idx=j*D+i;
+  if(id===0){
+   if(u>=8&&v>=8)terrain[idx]=.72;
+   if(u>=9&&v>=6&&v<8){steps[idx]=1;terrain[idx]=.18*(1+floor((v-6)*2))}
+   if(u<5&&v>=7||u<6&&v>=9)terrain[idx]=1.44;
+   if(u<3&&v>=3&&v<7){steps[idx]=1;terrain[idx]=.18*(1+floor((v-3)*2))}
+  }else if(id===1){
+   // Two opposed vaults overlook the crossbridge. Climb from either flank.
+   if(v<5&&u>=7)terrain[idx]=1.44;
+   if(v<3&&u>=3&&u<7){steps[idx]=2;terrain[idx]=.18*(1+floor((u-3)*2))}
+   if(v>=8&&u>=8)terrain[idx]=.72;
+   if(v>=9&&u>=6&&u<8){steps[idx]=2;terrain[idx]=.18*(1+floor((u-6)*2))}
+  }else{
+   // Four long stairways climb to a single exposed central stronghold.
+   const edge=min(u,v);
+   if(edge>=7)terrain[idx]=1.44;
+   else if(edge>=3&&max(u,v)>=9){
+    steps[idx]=u<v?2:1;terrain[idx]=.18*(1+floor((edge-3)*2))
+   }
+  }
+ }
+ return {terrain,steps}
 }
-const indexAt=(x,y)=>floor(x*2)+D*floor(y*2);
 function ground(x,y){return terrain[indexAt(x,y)]||0}
 const levelOf=z=>z>1.08?2:z>.36?1:0;
-const levelNames=['PIT','ALTAR','GALLERY'];
 function canWalk(i,j){
  let x=i%N+.5,y=floor(i/N)+.5,X=j%N+.5,Y=floor(j/N)+.5;
  let a=ground(x,y);
@@ -236,18 +303,29 @@ for(let j=0;j<3;j++){
  }
 }
 const sky=grain(g,11);g=ctx;
-const lights=[],drops=[],pads=[];
-for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
- let k=map[y][x],pos={x:x+.5,y:y+.5};
- if('hai~nT'.includes(k)){
- if('hai'.includes(k))drops.push({...pos,k,t:0});
- lights.push({...pos,k})
+// Only the renderer needs a light field. Bake it once per visited map.
+function lighting(layout){
+ const lm=new Float32Array(336*336),torches=[];
+ for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
+  const k=layout.tiles[y][x];
+  if(!'~inT'.includes(k))continue;
+  const cx=x+.5,cy=y+.5;
+  if(k==='T'){
+   const dx=Math.sign(10-x),dy=Math.sign(10-y);
+   for(const [a,b] of [[0,dy],[dx,0],[0,-dy],[-dx,0]]){
+    if(wall(x+a,y+b))continue;
+    torches.push({x:cx+a*.63,y:cy+b*.63});break
+   }
+  }
+  for(let j=max(0,cy*16-53);j<min(336,cy*16+54);j++)
+   for(let i=max(0,cx*16-53);i<min(336,cx*16+54);i++)
+    lm[j*336+i]+=(k==='T'?1.5:k==='~'?.65:.72)*max(0,1-hypot(cx-i/16,cy-j/16)/3.3)**2
  }
-}
-const lm=new Float32Array(336*336);
-for(let i=0;i<lm.length;i++){
- let x=(i%336)/16,y=floor(i/336)/16;
- for(let l of lights)if('~inT'.includes(l.k))lm[i]+=(l.k=='T'?1.5:l.k=='~'?.65:.72)*max(0,1-hypot(l.x-x,l.y-y)/3.3)**2
+ if(layout===layouts[0]){
+  for(let x of [7,13])for(let y of [4,16])torches.push({x:x+(x<10?1.13:-.13),y:y+.5});
+  for(let x of [4,16])for(let y of [4,16])torches.push({x:x+.5,y:y+(y<10?1.13:-.13)})
+ }
+ return {lm,torches}
 }
 
 function sprite(w,h,draw,noise=0){
@@ -447,21 +525,35 @@ const weaponsArt=weapons.map((_,k)=>sprite(180,120,()=>{
 
 let cameraZ=0,land=0,look=0,showMap=true,mode='menu',page='home',sel=0,keys={},mouse=false,held=false,players=[],me,clock=0,feed=[],particles=[],orbs=[],corpses=[],flash=0,ouch=0,hit=0,kick=0,swap=0,notice='',noteTime=0,walk=0,velocity=0,winner=null,deathBy='',yawHit=0;
 const opts={skill:1,sens:3,sound:4,music:2,shake:1},limit=10;
-const starts=[[10,17],[10,3],[3,10],[17,10],[2,2],[18,2],[18,18],[2,18],[10,6],[10,14],[6,10],[14,10]].map(([x,y])=>({x:x+.5,y:y+.5}));
+let starts;
+const defaultStarts=[[10,17],[10,3],[3,10],[17,10],[2,2],[18,2],[18,18],[2,18],[10,6],[10,14],[6,10],[14,10]];
 // Slot rank is independent of the original sprite and sound indices.
 const ranks=[1,5,0,4,3,2], rank=k=>ranks.indexOf(k)+1;
 const weaponNames=['SCATTER','PULSE','NOVA','LANCE','ARC','REAPERS'];
 const tierColors=['#d2d7d9','#81ff9a','#4addff','#c48aff','#ffac3a','#ff4863'];
 const capacities=[10,48,3,5,8,36], packs=[5,24,1,3,5,20];
 const cooldown=[.5,.22,.85,.61,.48,.16], power=[60,14,230,110,70,17];
-const locations=[];
-for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
- const pt={x:x+.5,y:y+.5};
- if('.n'.includes(map[y][x])&&!steps[indexAt(pt.x,pt.y)]&&starts.every(s=>dist(s,pt)>1.65))locations.push(pt)
+const armorCap=200,legacySlots=3;
+function prepareMap(id){
+ const layout=layouts[id];
+ if(layout.geometry)return layout.geometry;
+ const {terrain,steps}=elevations(id),drops=[],locations=[];
+ const starts=(layout.starts??defaultStarts).map(([x,y])=>({x:x+.5,y:y+.5}));
+ for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
+  const pt={x:x+.5,y:y+.5},k=layout.tiles[y][x];
+  if('hai'.includes(k))drops.push({...pt,k,t:0});
+  if('.n'.includes(k)&&!steps[indexAt(pt.x,pt.y)]&&starts.every(s=>dist(s,pt)>1.65))locations.push(pt)
+ }
+ const legacyDropCount=drops.length+legacySlots;
+ const caches=Array.from({length:5},()=>({k:'w',x:0,y:0,t:0,gun:1}));
+ drops.push(...caches);
+ return layout.geometry={starts,map:layout.tiles,levelNames:layout.levels,terrain,steps,drops,locations,legacyDropCount,caches}
 }
-const armorCap=200,legacySlots=3,legacyDropCount=drops.length+legacySlots;
-const caches=Array.from({length:5},()=>({k:'w',x:0,y:0,t:0,gun:1}));
-drops.push(...caches);
+function activateMap(id){
+ mapId=id;
+ ({starts,map,levelNames,terrain,steps,drops,locations,legacyDropCount,caches}=prepareMap(id))
+}
+activateMap(0);
 function rollGun(n=rand()*100){
  return ranks[n<45?1:n<73?2:n<89?3:n<97?4:5]
 }
@@ -496,7 +588,7 @@ function takeWeapon(p,k){
 }
 let smirk=0,pain=0;
 
-let room=null,suit=0,restartAt=0,jumpSeq=0,roundId=0;
+let room=null,suit=0,jumpSeq=0,roundId=0,secondsLeft=roundSeconds,nextIn=0,champion=null;
 const signals='ASH ONYX ION ECHO LYNX BOLT NEON DUSK RUNE WOLF MOTH FLUX KITE APEX VEX ROOK ZINC FANG DASH EMBER TIDE DART JET JOLT MOSS JINX HALO GLINT FINCH HAZE VIPER SPARK TALON LUNA FUSE GHOST BLAZE AXIS DRIFT TUSK SLATE VALE OXIDE CIRCA VOLT ORBIT SPIRE FROST'.split(' ');
 const humanColors=Array.from({length:32},(_,i)=>{
  const h=(i*137.508+178)%360;
@@ -530,7 +622,7 @@ function fragNotice(victim){
 const human=p=>p===me||!!p.peer;
 
 function disconnect(){
- room?.leave();room=null;restartAt=0;
+ room?.leave();room=null;
 }
 function online(nickname){
  disconnect();startMatch();room=connectRoom(arena,{nickname})
@@ -541,10 +633,18 @@ function allocate(slot,peer,skin,nickname){
  return p
 }
 function resetArena(){
- roundId++;clock=0;winner=null;restartAt=0;feed=[];orbs=[];corpses=[];particles=[];
- resetLoot();
+ activateMap(roundId?nextMap():0);
+ roundId++;clock=0;winner=null;champion=null;secondsLeft=roundSeconds;nextIn=0;
+ feed=[];orbs=[];corpses=[];particles=[];
  for(const p of players){p.kills=p.deaths=0;spawn(p,starts[p.slot%starts.length])}
- notify('NEW ROUND')
+ resetLoot()
+}
+function finishArena(){
+ const [first,second]=rankedPlayers();
+ const tied=second&&first.kills===second.kills&&first.deaths===second.deaths;
+ winner=tied?null:first;
+ champion=winner?.name??null;
+ secondsLeft=0;nextIn=breakSeconds
 }
 function drive(p,dt,f,l,sprint){
  const speed=(sprint?6.6:4.65)/max(1,hypot(f,l)),k=1-Math.exp(-14*dt);
@@ -602,7 +702,8 @@ const arena={
   if(p&&p!==me){p.cmd=data;p.at=Date.now();p.pressed=p.pressed||!!data[6]}
  },
  snapshot(){
-  return {r:roundId,t:quant(clock),w:winner?.slot??-1,
+  return {r:roundId,t:quant(clock),m:mapId,left:secondsLeft,nextIn,champion,
+    w:players.includes(winner)?winner.slot:-1,
     p:players.map(p=>[p.slot,p.peer||'',p.id,packed.map(k=>quant(p[k])),p.ammo,+p.air,p.tag??-1,p.peer?p.name:'']),
     // Preserve the original wire format for players with the old page open.
     d:drops.slice(0,legacyDropCount).map(d=>quant(max(0,d.t))),
@@ -612,12 +713,19 @@ const arena={
     f:feed.map(h=>[h.p.slot,h.q.slot,quant(h.t)])}
  },
  receive(self,s){
-  const validCrate=v=>ranks.slice(1).includes(v[2])&&locations.some(p=>p.x===v[0]&&p.y===v[1]);
+  const id=s?.m??0,left=s?.left??roundSeconds,wait=s?.nextIn??0;
+  if(!Number.isInteger(id)||id<0||id>=layouts.length||
+    !Number.isInteger(left)||left<0||left>roundSeconds||
+    !Number.isInteger(wait)||wait<0||wait>breakSeconds||((left===0)!==(wait>0))||
+    (s?.champion!=null&&s.champion!=='BOT'&&!validName(s.champion)))return false;
+  // Validate against the incoming map before touching the current world.
+  const level=prepareMap(id);
+  const validCrate=v=>ranks.slice(1).includes(v[2])&&level.locations.some(p=>p.x===v[0]&&p.y===v[1]);
   const extra=s?.moreLoot??[];
   if(!s||!Number.isSafeInteger(s.r)||!Number.isFinite(s.t)||s.t<0||s.t>1e6||
     !Array.isArray(s.loot)||s.loot.length!==legacySlots||!s.loot.every(v=>finiteList(v,3)&&validCrate(v))||
     !Array.isArray(extra)||(extra.length&&extra.length!==caches.length-legacySlots)||!extra.every(v=>finiteList(v,4)&&validCrate(v)&&v[3]>=0)||
-    !Array.isArray(s.p)||s.p.length>32||!finiteList(s.d,legacyDropCount)||!Array.isArray(s.o)||s.o.length>96||
+    !Array.isArray(s.p)||s.p.length>32||!finiteList(s.d,level.legacyDropCount)||!Array.isArray(s.o)||s.o.length>96||
     !Array.isArray(s.f)||s.f.length>3||!s.o.every(o=>finiteList(o,8))||!s.f.every(f=>finiteList(f,3)))return false;
   const next=[],seen=new Set();
   for(const row of s.p){
@@ -625,7 +733,7 @@ const arena={
    const [slot,peer,id,v,ammo,air,tag,nickname=signals[tag]]=row;
    if(!Number.isInteger(slot)||slot<0||slot>=32||seen.has(slot)||typeof peer!=='string'||peer.length>160||
      (!peer&&slot>3)||(peer&&(!Number.isInteger(tag)||!signals[tag]||!validName(nickname)||next.some(q=>q.name===nickname||q.peer===peer||q.tag===tag)))||![0,1,2,3].includes(id)||!finiteList(v,packed.length)||!finiteList(ammo,6)||
-     v[0]<0||v[0]>=N||v[1]<0||v[1]>=N||!free(v[0],v[1],.2)||v[2]<0||v[2]>5||
+     v[0]<0||v[0]>=N||v[1]<0||v[1]>=N||!free(v[0],v[1],.2,level.map)||v[2]<0||v[2]>5||
      v[14]<0||!Number.isInteger(v[18])||v[18]<2||v[18]>63||!(v[18]&2)||![0,1,2,3,4,5].includes(v[6]))return false;
    seen.add(slot);
    const p={slot,peer,id,tag,name:peer?nickname:'BOT',ammo:ammo.slice(),air:!!air,path:[],roam:0,think:0,react:.3,strafe:1};
@@ -634,7 +742,9 @@ const arena={
   const local=next.find(p=>p.peer===self);
   if(!local||next.filter(p=>p.peer===self).length!==1)return false;
   const bySlot=i=>next.find(p=>p.slot===i);
-  const first=me.peer!==self||me.slot!==local.slot||roundId!==s.r||!me.synced;
+  const first=me.peer!==self||me.slot!==local.slot||roundId!==s.r||mapId!==id||!me.synced;
+  if(id!==mapId)activateMap(id);
+  secondsLeft=left;nextIn=wait;champion=s.champion??null;
   for(const p of next){
    const old=players.find(q=>q.slot===p.slot&&q.peer===p.peer);
    if(first||!old)continue;
@@ -662,7 +772,11 @@ const arena={
     if(old.dead&&!p.dead){smirk=pain=0;cameraZ=p.z;look=0;sound('respawn')}
    }else if(p.hp<old.hp){spray(p.x,p.y,p.z+.52,'#e32812',5,1.9)}
   }
-  if(first){cameraZ=local.z;look=0;particles=[];corpses=[];notify('YOU ARE '+local.name)}
+  if(first){
+   cameraZ=local.z;look=land=smirk=pain=ouch=kick=hit=walk=swap=velocity=flash=0;
+   particles=[];corpses=[];held=false;
+   notify(me.synced?'MOST FRAGS WINS':'YOU ARE '+local.name)
+  }
   local.synced=true;me=local;players=next;roundId=s.r;clock=s.t;
   s.d.forEach((t,i)=>drops[i].t=t);
   s.loot.forEach(([x,y,gun],i)=>Object.assign(caches[i],{x,y,gun}));
@@ -679,7 +793,7 @@ const arena={
 };
 function predict(dt){
  me.angle=wrap(me.angle+dt*2.7*(+!!keys.ArrowRight-!!keys.ArrowLeft));
- if(!me.dead&&!winner){
+ if(!me.dead&&!winner&&!nextIn){
   drive(me,dt,+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown),+!!keys.KeyD-!!keys.KeyA,keys.ShiftLeft||keys.ShiftRight);
   gravity(me,dt)
  }
@@ -697,7 +811,8 @@ function spawn(p,start){
  if(starts.includes(pos)&&abs(pos.x-10.5)>7&&abs(pos.y-10.5)>7)p.angle=pos.y<10.5?Math.PI/2:-Math.PI/2;
  if(p===me){smirk=pain=0;cameraZ=p.z;look=land=0;ouch=kick=hit=walk=swap=velocity=noteTime=0;flash=.2;if(!start)sound('respawn')}
 }
-function startMatch(){
+function startMatch(id=0){
+ activateMap(id);nextIn=0;champion=null;secondsLeft=roundSeconds;
  suit=floor(rand()*4);
  clock=0;feed=[];orbs=[];particles=[];corpses=[];winner=null;
  players=['YOU','BOT','BOT','BOT'].map((name,id)=>({name,id,slot:id,kills:0,deaths:0}));
@@ -722,7 +837,7 @@ function sight(a,b){
  }
  return true
 }
-function free(x,y,r=.235){return !(wall(x-r,y-r)||wall(x+r,y-r)||wall(x-r,y+r)||wall(x+r,y+r))}
+function free(x,y,r=.235,tiles=map){return !(wall(x-r,y-r,tiles)||wall(x+r,y-r,tiles)||wall(x-r,y+r,tiles)||wall(x+r,y+r,tiles))}
 function move(p,dx,dy){
  for(let q of players)if(p!==q&&!q.dead&&abs(p.z-q.z)<.87){
  let d=dist(q,p);if(d>0&&d<.62){let f=(.62-d)*.13/d;dx+=(p.x-q.x)*f;dy+=(p.y-q.y)*f}
@@ -791,7 +906,7 @@ function damage(q,p,value){
  feed.unshift({t:3.1,p,q});if(feed.length>3)feed.pop();
  spray(q.x,q.y,q.z+.55,'#ac100b',24,4);spray(q.x,q.y,q.z+.45,gold,9,2);
  leaveRemains(q,10);sound(p.gun===2?'gib':'fall',max(.1,1-dist(q,me)/14),q);
- if(p.kills>=limit){winner=p;if(room)restartAt=Date.now()+5500;else menu('end');sound('begin')}
+ if(!room&&p.kills>=limit){winner=p;menu('end');sound('begin')}
  }
 }
 function selectGun(k){
@@ -1003,14 +1118,20 @@ function pickupArt(k){
 const pickupSprites=weapons.map((_,k)=>k===ranks[0]?null:pickupArt(k));
 
 const testColor=(r,g,b)=>(255<<24)|(min(255,b|0)<<16)|(min(255,g|0)<<8)|min(255,r|0);
+function themedColor(c){
+ const r=c&255,g=(c>>8)&255,b=(c>>16)&255;
+ return mapId===1?testColor(b*.7+7,g*.9+r*.4,r*1.14+12):testColor(r*1.1,g*.76+r*.35,b*.6+3)
+}
 function shade(c,v,l){
+ if(mapId===1)return testColor((c&255)*v*.72+4,((c>>8)&255)*v*(1.15+l*.46)+8,((c>>16)&255)*v*(1.45+l*.68)+14);
+ if(mapId===2)return testColor((c&255)*v*(1.27+l*.79)+9,((c>>8)&255)*v*(1.06+l*.4)+4,((c>>16)&255)*v*.72+5);
  return testColor((c&255)*v*(1.14+l*1.03)+7,((c>>8)&255)*v*(1+l*.03)+3,((c>>16)&255)*v*.96+6)
 }
-const torches=[];
-for(let x of [8,12])for(let y of [8,12])torches.push({x:x+.5,y:y+(y<10?1.13:-.13)});
-for(let x of [7,13])for(let y of [4,16])torches.push({x:x+(x<10?1.13:-.13),y:y+.5});
-for(let x of [4,16])for(let y of [4,16])torches.push({x:x+.5,y:y+(y<10?1.13:-.13)});
 function world(){
+ const layout=layouts[mapId];
+ const {lm,torches}=layout.lighting??=lighting(layout);
+ const horizon=mapId?(layout.sky??=sky.map(themedColor)):sky;
+ const pool=mapId?(layout.pool??=tex['~'].map(themedColor)):tex['~'];
  g=ctx;
  let w=W,h=H-50,f=max(w*.51,h*.77),m=me;
  if(fw!==w||fh!==h){
@@ -1024,7 +1145,7 @@ function world(){
  depth.fill(100);
  for(let y=0;y<h;y++){
  let row=clamp(floor(216-(mid-y)*vscale),0,255)*1536;
- for(let x=0;x<w;x++)buf[y*w+x]=sky[row+(skyStart+floor(angles[x]*1536/TAU))%1536]
+ for(let x=0;x<w;x++)buf[y*w+x]=horizon[row+(skyStart+floor(angles[x]*1536/TAU))%1536]
  }
  // Walk the height field front to back. Each column has a visible bottom
  // boundary. A floor span and its exposed riser can only move it upward.
@@ -1080,12 +1201,13 @@ function world(){
    const v=1.15/(1+t*.113)*(.82+l*.62+max(0,m.burst)*4);
    let c=tex[grate?'d':'f'][j];
    if(tread){
-    let edge=by<10?r&31:31-(r&31);
+    const horizontal=steps[idx]===2,along=horizontal?u:r;
+    let edge=(horizontal?bx:by)<10?along&31:31-(along&31);
     if(edge<3)c=0x007eaddc;else if(edge<5)c=0x0015151d;
-    if((u&63)<3)c=0x002b2630
+    if(((horizontal?r:u)&63)<3)c=0x002b2630
    }else if(top>1.08)c=(c&0xfefefe)+0x00180c00;
    const at=y*w+x;
-   buf[at]=kind==='~'?tex['~'][(j+64*floor(clock*11))&4095]:shade(c,v,l);
+   buf[at]=kind==='~'?pool[(j+64*floor(clock*11))&4095]:shade(c,v,l);
    depth[at]=t
   }
   low=min(low,y1)
@@ -1116,7 +1238,7 @@ function world(){
  for(let p of torches)project(p,ground(p.x,p.y)+.96,.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});
  for(let i=0;i<100;i++){
  let x=2+(i*79.34)%17,y=2+(i*21.127)%17,z=(i*.478+clock*.33)%3;
- if(abs(m.x-x)<7&&abs(m.y-y)<7)project({x:x+.14*sin(clock+i),y},z,.012,null,{color:i%2?'#ff8b38bc':'#ff421c9f'})
+ if(abs(m.x-x)<7&&abs(m.y-y)<7)project({x:x+.14*sin(clock+i),y},z,.012,null,{color:mapId===1?'#98ebffaa':i%2?'#ff8b38bc':'#ff421c9f'})
  }
  for(let p of particles)project(p,p.z,p.size,null,{color:p.c});
  list.sort((a,b)=>b.d-a.d);
@@ -1183,7 +1305,7 @@ function world(){
  g.save();g.translate(w/2,h*.51);if(hit>0)g.rotate(Math.PI/4);
  for(let i=0;i<4;i++){g.rotate(Math.PI/2);rect(-1,-10,3,7,'#100714cc');rect(0,-9,1,5,hit>0?'#ff3e1b':'#fff4d8')}
  rect(0,0,1,1,'#ffefbb');g.restore();
- }else{
+ }else if(!nextIn){
  rect(0,0,w,h,'#42000a7f');heavy('FRAGGED BY '+deathBy,w/2,h/2-18,2,bone,'center');txt('RESPAWN IN '+Math.ceil(m.dead),w/2,h/2+10,1,gold,'center',0,2)
  }
  g.restore();hud(h)
@@ -1349,9 +1471,20 @@ function hud(h){
   const k=ranks[j];if(k===p.gun)bevel(x-7,y-2,14,15,'#b57836','#682719','#321614');
   txt(j+1,x,y,1.5,k===p.gun?gold:p.ammo[k]?tierColors[j]:p.owned&(1<<k)?dim:'#44393d','center',1)
  }
- txt('LIMIT',380,12,1,dim,'center',0,2);txt(limit,380,24,2,gold,'center',1);g.restore();
- let sec=floor(clock)%60;
- txt(floor(clock/60)+':'+String(sec).padStart(2,'0'),W/2,11,1,bone,'center',1,2);
+ txt(room?'MAP':'LIMIT',380,12,1,dim,'center',0,2);
+ txt(room?mapId+1:limit,380,24,2,gold,'center',1);g.restore();
+ const title=layouts[mapId].name,upcoming=layouts[nextMap()].name;
+ const seconds=room?secondsLeft:floor(clock);
+ const timer=floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+ const urgent=room&&seconds<=10;
+ const accent=urgent?'#ff583e':mapId===1?'#8fe6ff':gold;
+ const center=players.length>16?min(W/2,W-295):W/2;
+ if(!room||room.ready){
+  rect(center-78,7,156,21,'#10090deb');rect(center-78,7,156,1,accent);
+  txt(title,center-26,14,1,bone,'center',1,2);
+  rect(center+23,12,1,12,'#805b43');
+  txt(timer,center+50,12,1.5,accent,'center',1)
+ }
  const order=rankedPlayers();
  if(!room||room.ready){
   const feedY=leaderboard(order);
@@ -1365,15 +1498,23 @@ function hud(h){
  }
  if(noteTime>0&&!p.dead)heavy(notice,W/2,33,2,gold,'center');
  else if(!p.dead&&p.armor>=armorCap&&drops.some(d=>d.k==='a'&&d.t<=0&&inReach(p,d)))heavy('ARMOR FULL',W/2,33,2,'#55dfed','center');
- if(showMap)automap();if(showMap&&clock<3.4){rect(110,7,116,15,'#12080dba');txt('FIRST TO 10 FRAGS',116,11,1,bone)}if(!showMap&&clock<3.4){rect(7,8,128,26,'#14080cb8');txt('THE CRUCIBLE',14,12,1,bone,'left',1,2);txt('FIRST TO 10 FRAGS',14,23,1,gold)}
+ if(showMap)automap();
+ if(!room&&clock<3.4)heavy('FIRST TO 10 FRAGS',W/2,52,1,gold,'center');
  if(room){
   const label=room.status;
-  const status=room.ready?'The Crucible. You are '+me.name+'. Armor '+me.armor+'. Frags. '+order.map(q=>q.name+' '+q.kills).join(', '):'The Crucible. '+label;
+  const phase=nextIn?'Next map '+upcoming+' in '+nextIn:timer+' remaining';
+  const status=room.ready?title+'. '+phase+'. You are '+me.name+'. Armor '+me.armor+'. Frags. '+order.map(q=>q.name+' '+q.kills).join(', '):label;
   if(screenEl.getAttribute('aria-label')!==status)screenEl.setAttribute('aria-label',status);
   if(!room.ready){
    rect(0,h/2-27,W,53,'#0a0409ed');heavy(label,W/2,h/2-17,2,gold,'center');
    txt('ESC FOR MENU',W/2,h/2+7,1,bone,'center',1,2)
-  }else if(winner){rect(0,h/2-27,W,53,'#0a0409db');heavy(winner===me?'VICTORY':winner.name+' WINS',W/2,h/2-17,2,gold,'center');txt('NEXT ROUND SOON',W/2,h/2+7,1,bone,'center',1,2)}
+  }else if(nextIn){
+   const result=winner===me?'VICTORY':champion?champion+' WINS':'DRAW';
+   rect(0,h/2-38,W,76,'#0a0409e8');
+   txt(title+' / TIME UP',W/2,h/2-29,1,dim,'center',1,2);
+   heavy(result,W/2,h/2-13,3,gold,'center');
+   txt('NEXT / '+upcoming+' IN '+nextIn,W/2,h/2+20,1,bone,'center',1,2)
+  }
  }
  if(keys.Tab&&mode==='play'){rect(0,0,W,h,'#0e050bd1');scores(max(8,h/2-players.length*14-13))}
 }
@@ -1391,7 +1532,7 @@ function automap(){
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
   if(wall(x,y)){rect(x*4,y*4,4,4,'#140f17');rect(x*4,y*4,4,1,'#7f6051');continue}
   let idx=indexAt(x+.5,y+.5),z=terrain[idx];
-  rect(x*4,y*4,4,4,map[y][x]=='~'?'#d34412':steps[idx]?'#976438':['#483239','#956036','#326376'][levelOf(z)]);
+  rect(x*4,y*4,4,4,map[y][x]=='~'?(mapId===1?'#67cfe4':'#d34412'):steps[idx]?'#976438':['#483239','#956036','#326376'][levelOf(z)]);
   if(steps[idx])for(let t of [0,2])rect(x*4,y*4+t,4,1,'#ffcb71')
  }
  for(const d of caches)if(d.t<=0){rect(d.x*4-2,d.y*4-2,5,5,black);rect(d.x*4-1,d.y*4-1,3,3,tierColors[rank(d.gun)-1])}
@@ -1468,7 +1609,7 @@ function music(){
 }
 const sparks=Array.from({length:94},()=>[rng(),rng(),rng(),rng()]);
 let tNow=0,from='home',buttons=[];
-const names={home:[...(connectRoom?['JOIN ARENA']:[]),'SOLO MATCH','CONTROLS','OPTIONS'],pause:['RESUME','CONTROLS','OPTIONS','END MATCH'],end:['REMATCH','MAIN MENU'],options:['BOT SKILL','MOUSE SPEED','SOUND FX','MUSIC','SHAKE','BACK'],controls:['BACK']};
+const names={home:[...(connectRoom?['JOIN ARENA']:[]),'SOLO MATCH','CONTROLS','OPTIONS'],pause:['RESUME','CONTROLS','OPTIONS','END MATCH'],end:['NEXT MAP','MAIN MENU'],options:['BOT SKILL','MOUSE SPEED','SOUND FX','MUSIC','SHAKE','BACK'],controls:['BACK']};
 const settings=['skill','sens','sound','music','shake'],bounds=[3,6,6,6,2];
 function change(delta){
  let key=settings[sel];if(!key)return;
@@ -1496,10 +1637,10 @@ joinDialog.querySelector('form').onsubmit=e=>{
  joinDialog.close();screenEl.focus();online(name)
 };
 function action(){
- audioInit();let s=names[page][sel];if(s!=='START MATCH'&&s!=='REMATCH'&&page!=='options')sound('menu');
+ audioInit();let s=names[page][sel];if(s!=='SOLO MATCH'&&s!=='NEXT MAP'&&page!=='options')sound('menu');
  if(s==='RESUME')play();
  else if(s==='JOIN ARENA')askName();
- else if(s==='SOLO MATCH'||s==='REMATCH'){disconnect();startMatch()}
+ else if(s==='SOLO MATCH'||s==='NEXT MAP'){disconnect();startMatch(s==='NEXT MAP'?nextMap():0)}
  else if(s==='END MATCH'||s==='MAIN MENU'){disconnect();menu()}
  else if(s==='BACK')menu(from);
  else if(s==='CONTROLS'||s==='OPTIONS'){from=page;menu(s.toLowerCase())}
@@ -1552,17 +1693,17 @@ function drawMenu(){
  }
  txt('DEATHMATCH',170,126,2,'#ffb453','center',0,3);
  names.home.forEach((s,i)=>row(i,42,157+i*32,209,s));
- if(connectRoom)txt('THE CRUCIBLE / ONE GLOBAL ROOM',43,298,1,bone,'left',1);
+ if(connectRoom)txt('ONE ROOM / '+layouts.length+' MAPS / 2 MIN EACH',43,298,1,bone,'left',1);
 
  badge(42,321,15,'<');badge(60,321,15,'>');txt('SELECT',82,325,1,dim,'left',0,1.5);
  badge(140,321,40,'ENTER');txt('CONFIRM',187,325,1,dim,'left',0,1.5);
  }else if(page==='end'){
  heavy(winner===me?'VICTORY':winner.name+' WINS',320,42,4,gradient(42,28,bone,fire),'center');
- txt('THE CRUCIBLE  /  FIRST TO 10',320,84,1,gold,'center',0,2);
+ txt(layouts[mapId].name+'  /  NEXT  '+layouts[nextMap()].name,320,84,1,gold,'center',0,2);
  g.restore();scores(y0+111*S);g.save();g.translate(x0,y0);g.scale(S,S);
  names.end.forEach((s,i)=>row(i,231,263+i*32,188,s));
  }else if(page==='pause'){
- heavy(room?'ARENA MENU':'PAUSED',320,66,4,bone,'center');txt(room?'MATCH CONTINUES':'THE CRUCIBLE',320,112,1,gold,'center',0,3);
+ heavy(room?'ARENA MENU':'PAUSED',320,66,4,bone,'center');txt(room?layouts[mapId].name+' / MATCH CONTINUES':layouts[mapId].name,320,112,1,gold,'center',0,3);
  names.pause.forEach((s,i)=>row(i,226,147+i*35,211,s))
  }else{
  rect(20,25,310,310,'#0f0609e6');rect(20,25,310,1,'#b74317');rect(20,335,310,1,'#862814');
@@ -1570,8 +1711,8 @@ function drawMenu(){
  if(page==='controls'){
  let rows=[['MOVE','W A S D'],['LOOK','MOUSE / ARROWS'],['CENTER VIEW','Q'],['FIRE','CLICK / J'],['JUMP','SPACE'],['SPRINT','SHIFT'],['WEAPON','1-6 / WHEEL'],['SCORES','HOLD TAB'],['MAP','M'],['PAUSE','ESC / P'],['FULLSCREEN','F']];
  rows.forEach(([a,b],i)=>{txt(a,40,82+i*16,1,dim,'left',1,2);txt(b,308,82+i*16,1,bone,'right',1,2)});
- txt('FIRST TO 10 FRAGS WINS',40,265,1,gold,'left',1,2);
- txt('GRAB NUMBERED CRATES / 6 IS RAREST',40,280,1,bone);
+ txt(connectRoom?'ONLINE 2 MIN / SOLO 10 FRAGS':'SOLO / FIRST TO 10 FRAGS',40,265,1,gold,'left',1,2);
+ txt('PICK UP WEAPONS / 6 IS RAREST',40,280,1,bone);
  row(0,34,292,200,'BACK')
  }else{
  txt('SOUND FX / FREEDOOM 0.13.0',41,73,1,dim);
