@@ -140,3 +140,24 @@ test('one deadline across late joins, intermission, departures and a full map cy
     assert(!next.o.length&&!next.f.length);
   }
 });
+
+test('badges stay legible at range, stack and disappear behind cover',async()=>{
+  const {badgeAnchor,badgeBoxes}=await import('../src/badges.js');
+  const w=640,h=310,depth=new Float32Array(w*h).fill(100);
+  const far=badgeAnchor(320,150,12,30,depth,w,h);
+  assert(far);
+  assert.equal(badgeAnchor(320,150,12,30,depth,w,h,[{X:320,Y:150,s:80}]),undefined);
+  depth.fill(2);
+  assert.equal(badgeAnchor(320,150,80,5,depth,w,h),undefined);
+  depth.fill(100,0,130*w);
+  const helmet=badgeAnchor(320,150,80,5,depth,w,h);
+  assert(helmet);
+  const add=(anchor,name)=>({anchor,q:{name}});
+  const labels=[add(far,'FROST123'),add(far,'STONE'),add(helmet,'GLASS'),add({x:1,y:0},'EMBER')];
+  const boxes=badgeBoxes(labels,w,h);
+  assert.equal(boxes.length,labels.length);
+  for(const a of boxes){
+    assert(a.x>=0&&a.x+a.w<=w&&a.y>=0&&a.y+a.h<=h);
+    for(const b of boxes)if(a!==b)assert(a.x>=b.x+b.w||b.x>=a.x+a.w||a.y>=b.y+b.h||b.y>=a.y+a.h);
+  }
+});

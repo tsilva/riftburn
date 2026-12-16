@@ -10,7 +10,7 @@
 
 Everyone online plays in one room. Every two minutes the action moves from **The Crucible** to **Frost Vault** to **Cinder Spire**, then back to the start. [Play Riftburn](https://riftburn.tsilva.eu/) on a desktop browser. Select **Join Arena** and type a public nickname of up to eight letters or digits. Press **Enter** to accept the suggested name or use the die to roll another. You get a random suit when you join and keep it across respawns and maps. The leaderboard in the upper right highlights your nickname and ranks everyone by frags.
 
-Human players wear colored armor with floating nameplates. Their hands and weapons change as they collect and switch gear. The crowned skeletons from the title screen appear as **BOT** on the leaderboard. They fill vacant positions until four fighters are playing, then step aside as people join. When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone starts the next map together with fresh scores and starting gear. Press **Esc** and choose **End Match** to leave. Opening the menu keeps the online match running.
+Human players wear colored armor. The nickname badge above each visible player matches their leaderboard color. Their hands and weapons change as they collect and switch gear. The crowned skeletons from the title screen appear as **BOT** on the leaderboard. They fill vacant positions until four fighters are playing, then step aside as people join. When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone starts the next map together with fresh scores and starting gear. Press **Esc** and choose **End Match** to leave. Opening the menu keeps the online match running.
 
 **Solo Match** starts a private race to ten frags with three bots. It works without connecting to the public room.
 
@@ -18,13 +18,13 @@ Your spawn shield lasts 2.5 seconds or until you fire. Bots give you time to rea
 
 ## Learning the maps
 
-- **The Crucible** has a raised altar and twin galleries. Take the outer stairs for a view over the courtyard or drop behind a pillar for cover.
-- **Frost Vault** has a high western ridge above a frozen channel. Cross the narrow ice bridge or drop to the winding path below.
-- **Cinder Spire** has an L-shaped steel gantry around a foundry. Circle the furnaces on the lower floor or take the side stairs to the loading dock.
+- **The Crucible** has a raised altar and twin galleries. Use the pillars for cover or follow the side passages into the northern cloister and southern nave.
+- **Frost Vault** has a high western ridge above a frozen channel. Cross the narrow ice bridge or follow the frozen channel through the eastern caves.
+- **Cinder Spire** has an L-shaped steel gantry around a foundry. Head north through the freight depot or use the service corridors to reach the loading dock.
 
 ## Finding weapons
 
-Every life starts with Pulse. Follow the colored squares on the minimap to floating weapons. Each weapon has its own shape and a glowing outline that matches its map marker. Up to five weapons can appear at once. Each pickup respawns in a new location after 6 to 10 seconds. The first time you pick up a weapon each life, you equip it automatically. Ammo packs refill only weapons you own.
+Every life starts with Pulse. Follow the colored squares on the minimap to floating weapons. Each weapon has its own shape and a glowing outline that matches its map marker. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. The first time you pick up a weapon each life, you equip it automatically. Ammo packs refill only weapons you own.
 
 | Slot | Weapon | Chance per spawn |
 | --- | --- | --- |

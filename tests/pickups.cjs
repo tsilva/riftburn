@@ -13,7 +13,7 @@ require('./simulation.cjs')(`
  }
  me.ammo[1]=0;assert(replenish(me));fresh(me);
  const remaining=players;players=[me];
- const vest=drops.find(d=>d.k==='a'&&d.y===18.5);
+ const vest=drops.find(d=>d.k==='a'&&d.y===inset+18.5);
  Object.assign(me,{x:vest.x,y:vest.y-.7,z:ground(vest.x,vest.y)});
  tick(.01);assert.equal(me.armor,75);assert.equal(notice,'ARMOR +50');
  tick(.01);assert.equal(me.armor,75);
@@ -35,7 +35,8 @@ require('./simulation.cjs')(`
  spawn(me);fresh(me);
  const positions=new Set();
  for(let i=0;i<100;i++){
-  resetLoot();assert.equal(caches.length,5);
+  resetLoot();assert.equal(caches.length,10);
+  assert.equal(caches.filter(d=>max(abs(d.x-N/2),abs(d.y-N/2))>=10).length,6);
   for(const d of caches){
    assert(free(d.x,d.y));assert(!steps[indexAt(d.x,d.y)]);
    assert(starts.every(p=>dist(p,d)>1.65));assert(caches.every(q=>q===d||dist(d,q)>4));
@@ -49,7 +50,7 @@ require('./simulation.cjs')(`
  resetLoot();assert(arena.receive('second',snap));
  assert.deepEqual(arena.snapshot().loot,snap.loot);
  assert.deepEqual(arena.snapshot().moreLoot,snap.moreLoot);
- assert.equal(snap.loot.length+snap.moreLoot.length,5);
+ assert.equal(snap.loot.length+snap.moreLoot.length,10);
  assert(!arena.receive('second',{...snap,moreLoot:[[0,0,6,0]]}));
  const legacy={...snap};delete legacy.moreLoot;
  assert(arena.receive('second',legacy));assert(caches.slice(3).every(d=>d.t>0));

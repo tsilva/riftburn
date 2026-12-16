@@ -1,6 +1,6 @@
 require('./simulation.cjs')(`
  console.log(map.map(s=>s.length))
- startMatch();let reachable=0;for(let x=1;x<N-1;x++)for(let y=1;y<N-1;y++)if(!wall(x,y)){if(x!=10||y!=17)assert(route(me,{x,y}).length);reachable++}
+ startMatch();let reachable=0;for(let x=1;x<N-1;x++)for(let y=1;y<N-1;y++)if(!wall(x,y)){if(x!==floor(me.x)||y!==floor(me.y))assert(route(me,{x,y}).length);reachable++}
  console.log(reachable,'walkable tiles, all connected');
 
  // Verify the exact frag threshold and rematch with player and bot wins.
@@ -16,7 +16,7 @@ require('./simulation.cjs')(`
  }
  for(let k=0;k<6;k++){
  startMatch();
- Object.assign(players[1],{x:10.5,y:15.5,immune:0,armor:0});
+ Object.assign(players[1],{x:10.5+inset,y:15.5+inset,immune:0,armor:0});
  me.cool=0;me.gun=k;me.owned|=1<<k;me.ammo[k]=packs[k];
  let before=me.ammo[k];shoot(me,me.angle);assert.equal(me.ammo[k],before-1);
  if(k===2)for(let t=0;t<40;t++)tick(.01);

@@ -100,6 +100,12 @@ require('./simulation.cjs')(`
  for(const [id,layout] of layouts.entries()){
   resetArena();assert.equal(mapId,id);
   assert.equal(map.length,N);
+  assert.equal(new Set(starts.map(p=>p.x+','+p.y)).size,32);
+  assert(map.join('').replace(/[#PBWT]/g,'').length>=800);
+  for(const [x,y] of layout.wings){
+   const wing={x:x+.5,y:y+.5};
+   assert(route(wing,starts[0]).length&&route(starts[0],wing).length)
+  }
   assert(map.every(row=>row.length===N));
   assert(starts.every(p=>free(p.x,p.y)&&!steps[indexAt(p.x,p.y)]));
   for(const start of starts){

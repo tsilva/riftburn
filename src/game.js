@@ -1,5 +1,6 @@
 import {connectRoom} from './room.js';
 import {model} from './models.js';
+import {badgeAnchor,badgeBoxes} from './badges.js';
 import {createEnvironment} from './environments.js';
 import {offerMonitoring} from './monitoring.js';
 import coverURL from './cover.png';
@@ -87,76 +88,129 @@ function skull(x,y,s,c=bone,eye='#29100a'){
 // Single room rotation. Each tile is one square in the navigation mesh.
 const roundSeconds=120,breakSeconds=5;
 const layouts=[
- {name:'The Crucible',levels:['PIT','ALTAR','GALLERY'],tiles:[
-"PPP##W#PB#W#BP#W##PPP",
-"P...................P",
-"W..h..i...a...i..h..W",
-"#..PP..P.....P..PP..#",
-"B..PP..B.....B..PP..B",
-"#......P.i...P......#",
-"P.i..a.........a..i.P",
-"PP.PPP..P...P..PPP.PP",
-"B..B...PT...TP...B..B",
-"#....h.~.....~.i....#",
-"W.a....~..n..~....a.W",
-"#....i.~.....~.h....#",
-"B..B...PT...TP...B..B",
-"PP.PPP..P...P..PPP.PP",
-"P.i..a.........a..i.P",
-"#......P.i...P......#",
-"B..PP..B.....B..PP..B",
-"#..PP..P.....P..PP..#",
-"W..h..i...a...i..h..W",
-"P...................P",
-"PPP##W#PB#W#BP#W##PPP"]},
+ {name:'The Crucible',levels:['PIT','ALTAR','GALLERY'],
+  wings:[[2,34],[32,2],[2,4],[30,34],[34,19],[17,3],[3,19],[16,32],[31,11],[5,11],[31,26],[10,2],[4,26],[23,31],[23,6],[7,32],[26,2],[30,17],[12,34],[2,14]],tiles:[
+"#BWP#############BWP#####BW######BWP#",
+"#.......##PB##P##..........B##......#",
+"#.h.....#B.....P#.i.................W",
+"#...........h..##..P....P.........a.#",
+"#...PB..............aBT....P##..P...#",
+"P.......P#P........P..B.Ph.B##...i..P",
+"W....a..W##..##PW..........###......#",
+"B.......B#B..#####B#B...B#B###B..#B##",
+"#.......PPP..W#PB#W#B...##PPP##..B###",
+"##PB..PBP...................P#P..#PB#",
+"####..#PW..h..i...a...i..h..W#......W",
+"##....i.#..PP..PP....P..PP..##....h.#",
+"#B.........PPPBB.....B..PP......P...#",
+"##..T.B........P.i...P..............P",
+"#B......P.i..P.........a..i.P#.iBP..#",
+"##......PP.PPP..P...P.PPPP.PP#......B",
+"#B..####B..B...PT...TP...B..B#......#",
+"##..#..........~.....~.i........#..B#",
+"#B..W.....a....~..n..~....a.....#..##",
+"#......##....i.~.....~......#.......#",
+"#...i..#B..B...PT...TP...B..B..a....#",
+"P......BPP.PPPP.P...P..PPP.PP.....i.P",
+"W...B..PP.i..a.........P..i.....PP..#",
+"B.h............P.i...P........B.....B",
+"#..........PP..B.....BBPPP..B...T...#",
+"#......B#..PP..P....PP..PP..#.....h.#",
+"#B##..##W..h..i...a...i..h..W.......W",
+"####..##P...................P###..###",
+"#B#P..W#PPP##W..B#W#..#W##PPP###..###",
+"P........##B............P##BP##B..###",
+"W......i.B##............W##....P..###",
+"B...P.........BP.....P..B#P.......B##",
+"#..............B........#BW....B..W##",
+"#..a.TP..#PB...P..a..P.........B#####",
+"#........B##.h....T...i......h.P#####",
+"#........###............###....######",
+"#B#P##W#######W##B#P##W####P##W######"]},
  {name:'Frost Vault',levels:['FLOE','BRIDGE','RIDGE'],
+  wings:[[2,34],[3,2],[31,2],[33,30],[2,18],[18,34],[17,3],[34,16],[5,26],[2,10],[25,30],[25,6],[10,2],[33,23],[11,34],[30,12],[33,7],[15,30],[23,2],[30,18]],
   starts:[[4,9],[18,10],[10,2],[8,18],[2,1],[3,19],[18,4],[15,18],[12,9],[8,6],[2,13],[13,13]],tiles:[
-"PP##WW###PPPWW###WWPP",
-"P....hi....~~~....aPP",
-"#....PP....~~..WW...P",
-"W....WP..~~~...PP...#",
-"W...i...~~~.i..B....W",
-"#...B...~~....a..h..W",
-"P.a..T...~.P....P..PP",
-"P....P..~~.TPh...PPPP",
-"#.Pi...B...~....i..PW",
-"W..........n.......aW",
-"W..........i........#",
-"#....T..P...~~..B...#",
-"P.h..W..PP..~~~....iP",
-"P...i.....i...~~h.PPP",
-"#....P..a.....~~..WPP",
-"#....P....PP...~~...P",
-"W...h..W..PT...~~~..W",
-"P......P.....i..~~..#",
-"PP..a..i....h...~~..#",
-"PPP.......PP...~~~.PP",
-"PP###WW##PPPWW####PPP"]},
+"###########PWP####P#######PPWP#######",
+"#####PP##PP....PP..###P.PP......#####",
+"##W.........h..PP..#PP#.PP.i..a.#####",
+"#PP..a.......W............T.....PPP##",
+"W.PP............T........hW.~~.....P#",
+"P.PWW...PP#..i...a.#PP#......~PP...##",
+"P...PP..P##........####P...##PP.T..##",
+"#...PP..###P#P...P#####P...P#P.~...P#",
+"#......#PP##WW...PPPWW##...PPP..~.PP#",
+"#..h...#P....hi....~~~....aPP#P#~.PP#",
+"#...T........PP....~~..WW...P##P.~W##",
+"P.i..PP......WB..~~~...PP...#PPP.~PP#",
+"W....PP#W...i...~~~.i..B.........~..#",
+"P......##..WB...~~....a..h.......~i.P",
+"####..W#P.a..T...~.P....P..PPPP.T~..#",
+"#P#P..#PP....P..~~.TPh...PPPPPa.W~.h#",
+"#.......#.Pi...B.W.~....i..PW.W.~~..W",
+"#.h................n.......a....~.PP#",
+"#..i..B............i...........~..PP#",
+"P..W...PP....T..P...~~..B...#..~....P",
+"W...a..PP.h..W..PP..~~W....iPP.~.##P#",
+"P.......P...i.....i...~~h.PPPP.~.P###",
+"##....WP#....P..B.....~~..WPPP..~.PP#",
+"#P...........P....PP...~~.....i.~.PP#",
+"##.........Wh..W..PT.B.~~B.....h.~.P#",
+"#..............P.....i..~~..#P...~.##",
+"#.PP...PPP..a..i....h...~~..#P..~..##",
+"P.Pi...PPPP.......PP...~~~.PP#PP~.P##",
+"W......#PP###WW...PPWW##...PPPP#~.#P#",
+"P....PP######P#...##PP##.......~~...P",
+"P....PPPP##PP....PP.........h.~...PP#",
+"#..........PP....PPi.........W.PP.PP#",
+"#.h............W....WP##.....W.PT...W",
+"#......##PP.a.T..h..#####PP.......a.#",
+"#.....PP##W.PP......P######PPi......P",
+"P.....PP###PPPPPPPPP#######PP.......P",
+"###P#P#######################PP#W##P#"]},
  {name:'Cinder Spire',levels:['MILL','DOCK','GANTRY'],
+  wings:[[33,34],[2,4],[31,4],[4,31],[33,19],[18,34],[18,2],[2,16],[10,3],[25,30],[24,6],[34,10],[4,10],[4,22],[10,32],[33,25],[28,34],[26,2],[32,14],[2,26]],
   starts:[[18,13],[2,2],[2,12],[11,18],[8,2],[18,2],[7,14],[15,11],[7,6],[17,7],[3,18],[14,2]],tiles:[
-"BBBPPPWWWWPBBBPWWWWPB",
-"B....i....a.....i...B",
-"B....P.....PPP.....hP",
-"W....P....i....B....P",
-"P.a..BBP....h..B..a.W",
-"P.....i..PP..WWT....W",
-"B....~...PP....~.PP.P",
-"W....~.h....a..~....B",
-"W....~.P.WTWP..~..i.B",
-"P..i...P.WTWP..~....P",
-"P......P.WTWP....B..W",
-"B.h......~~~..i..B..W",
-"B...a.ii.....PP.....P",
-"P....P....P..PP.h...B",
-"W....P..i.P......P..B",
-"W....BBB..PWWP...P..P",
-"P.i.......~~......i.W",
-"P....a....~~........W",
-"B......Ph....i....a.P",
-"B......P............B",
-"BPPWWPPBBPWWPBPPWWPPB"]}
+"##PP##BWP#PP##########BWP#P###BWP#PP#",
+"W...........W###W#P#W#.....###......W",
+"B.h.......a.P#P............W##.a....P",
+"#..BBBB.....###.h........i.###..PP..#",
+"#.......PP......BB..P#..T..PP#..TP..P",
+"P....i............i.P#.a............P",
+"P...........B##.....B#............h.B",
+"####..##..#######..####..#####WWW...#",
+"###P..BW..BPPPWWW..BBBP..WWPB#...B..#",
+"##P#..P#B....i....a.....i........B.iW",
+"B......PB....P.....PPP.....h........P",
+"#....h.#W....P....i....B....P#......#",
+"#.T.P.....a..BBP....h..B..a.W#PW#..P#",
+"P...P.........i..PP..WWT....W#.....##",
+"P...P..PB....~...PPB...~.PP.P#.....W#",
+"#.i....#W....~.h....a.B~....B#..#####",
+"P......WW....~.P.WTWP..~....B#..P####",
+"W..#W#P#P..i...P.WTWP..~....P#..W#P##",
+"B..W####P.....BP.WTWP....B..W.......P",
+"#..#####B.h......~~~..i..B....i...a.#",
+"#..PP#P#B...a.iiB....PP........WWW..P",
+"P......#P....P....P..PP.h.......~~~.P",
+"P.h....PW....P..i.P......P..B..TP...B",
+"#..WW..#W....BBB..PWWP.B.P..P.h.Pi..#",
+"P...T.....i.......~~......i.W.......#",
+"W....a.......a....~~.B......W#P#..P##",
+"B......PB......Ph....i....a.P##P..###",
+"#####..#B......P............B###..###",
+"####P..WBPPWWP..BPWWPBPP..PPB#PW..B##",
+"##W#P..#P#W#P#..P#W###............W##",
+"P..................W##.h...i...B..P##",
+"#....i.B........h..###..BBB..T.B..###",
+"P..PP..B...P##..W........~...P....P##",
+"W..PP..BT..###.iW........~~~~P....P##",
+"B.h......a.W##.....WP#.i.....P.a..###",
+"#..........###########............###",
+"##BPP#PW##B###########PW##BPP#PW#####"]}
 ];
-const N=21,D=N*2,indexAt=(x,y)=>floor(x*2)+D*floor(y*2);
+// The old 21-tile courtyards sit eight tiles inside the new perimeter.
+const N=layouts[0].tiles.length,centerTile=floor(N/2),inset=centerTile-10;
+const D=N*2,indexAt=(x,y)=>floor(x*2)+D*floor(y*2);
 let mapId,map,terrain,steps,levelNames,locations,drops,caches,legacyDropCount;
 const nextMap=()=>(mapId+1)%layouts.length;
 const wall=(x,y,tiles=map)=>'#BPWT'.includes(tiles[floor(y)]?.[floor(x)]||'#');
@@ -164,16 +218,16 @@ const wall=(x,y,tiles=map)=>'#BPWT'.includes(tiles[floor(y)]?.[floor(x)]||'#');
 function elevations(id){
  const terrain=new Float64Array(D*D),steps=new Uint8Array(D*D);
  for(let j=0;j<D;j++)for(let i=0;i<D;i++){
-  const x=(i+.5)/2,y=(j+.5)/2,v=min(y,N-y),u=min(x,N-x),idx=j*D+i;
+  const x=(i+.5)/2-inset,y=(j+.5)/2-inset,v=min(y,21-y),u=min(x,21-x),idx=j*D+i;
   if(id===0){
    if(u>=8&&v>=8)terrain[idx]=.72;
    if(u>=9&&v>=6&&v<8){steps[idx]=1;terrain[idx]=.18*(1+floor((v-6)*2))}
-   if(u<5&&v>=7||u<6&&v>=9)terrain[idx]=1.44;
-   if(u<3&&v>=3&&v<7){steps[idx]=1;terrain[idx]=.18*(1+floor((v-3)*2))}
+   if(u>=0&&(u<5&&v>=7||u<6&&v>=9))terrain[idx]=1.44;
+   if(u>=0&&u<3&&v>=3&&v<7){steps[idx]=1;terrain[idx]=.18*(1+floor((v-3)*2))}
   }else if(id===1){
    // The western ridge overlooks a winding ice channel. Its broken bridge
    // descends east in two flights, with exits off both sides of the span.
-   if(x<6&&y>=6&&y<14)terrain[idx]=1.44;
+   if(x>=0&&x<6&&y>=6&&y<14)terrain[idx]=1.44;
    if(x>=2&&x<4&&v>=2&&v<6){steps[idx]=1;terrain[idx]=.18*(1+floor((v-2)*2))}
    if(y>=9&&y<11){
     if(x>=6&&x<8){steps[idx]=2;terrain[idx]=.72+.18*floor((8-x)*2)}
@@ -186,7 +240,7 @@ function elevations(id){
    if(y<5||x>=16)terrain[idx]=1.44;
    else if(x>=2&&x<5&&y<9){steps[idx]=1;terrain[idx]=.18*(1+floor((9-y)*2))}
    else if(x>=12&&y>=16&&y<18){steps[idx]=2;terrain[idx]=.18*(1+floor((x-12)*2))}
-   else if(x<6&&y>=11&&y<15)terrain[idx]=.72;
+   else if(x>=0&&x<6&&y>=11&&y<15)terrain[idx]=.72;
    else if(x>=6&&x<8&&y>=12&&y<14){steps[idx]=2;terrain[idx]=.18*floor((8-x)*2)}
   }
  }
@@ -293,7 +347,7 @@ g=surface(1536,256);
 rect(0,0,1536,256,gradient(25,190,'#230d25','#800d26','#ff310c','#ff921a','#ffd269'));
 for(let i=0;i<1850;i++){
  let x=rng()*1536,y=rng()*170,w=4+rng()*64;
- poly(rng()<.5?'#370b2336':'#ff521617',x,y,x+w,y-2,x+w*1.6,y-2,x+w*.4,y+2+rng()*6)
+ poly(rng()<.5?'#370b2lightSize':'#ff521617',x,y,x+w,y-2,x+w*1.6,y-2,x+w*.4,y+2+rng()*6)
 }
 for(let j of [192,920,1350]){glow(j,135,94,'#ff8b16');circ(j,135,29,'#ffe488');circ(j-3,130,26,'#460f22')}
 for(let j=0;j<3;j++){
@@ -321,26 +375,27 @@ function environment(ice){
  }finally{g=previous;seed=previousSeed}
 }
 // Only the renderer needs a light field. Bake it once per visited map.
+const lightSize=N*16;
 function lighting(layout){
- const lm=new Float32Array(336*336),torches=[];
+ const lm=new Float32Array(lightSize*lightSize),torches=[];
  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
   const k=layout.tiles[y][x];
   if(!'~inT'.includes(k))continue;
   const cx=x+.5,cy=y+.5;
   if(k==='T'){
-   const dx=Math.sign(10-x),dy=Math.sign(10-y);
+   const dx=Math.sign(centerTile-x),dy=Math.sign(centerTile-y);
    for(const [a,b] of [[0,dy],[dx,0],[0,-dy],[-dx,0]]){
     if(wall(x+a,y+b))continue;
     torches.push({x:cx+a*.63,y:cy+b*.63});break
    }
   }
-  for(let j=max(0,cy*16-53);j<min(336,cy*16+54);j++)
-   for(let i=max(0,cx*16-53);i<min(336,cx*16+54);i++)
-    lm[j*336+i]+=(k==='T'?1.5:k==='~'?.65:.72)*max(0,1-hypot(cx-i/16,cy-j/16)/3.3)**2
+  for(let j=max(0,cy*16-53);j<min(lightSize,cy*16+54);j++)
+   for(let i=max(0,cx*16-53);i<min(lightSize,cx*16+54);i++)
+    lm[j*lightSize+i]+=(k==='T'?1.5:k==='~'?.65:.72)*max(0,1-hypot(cx-i/16,cy-j/16)/3.3)**2
  }
  if(layout===layouts[0]){
-  for(let x of [7,13])for(let y of [4,16])torches.push({x:x+(x<10?1.13:-.13),y:y+.5});
-  for(let x of [4,16])for(let y of [4,16])torches.push({x:x+.5,y:y+(y<10?1.13:-.13)})
+  for(let x of [7,13])for(let y of [4,16])torches.push({x:inset+x+(x<10?1.13:-.13),y:inset+y+.5});
+  for(let x of [4,16])for(let y of [4,16])torches.push({x:inset+x+.5,y:inset+y+(y<10?1.13:-.13)})
  }
  return {lm,torches}
 }
@@ -555,14 +610,17 @@ function prepareMap(id){
  const layout=layouts[id];
  if(layout.geometry)return layout.geometry;
  const {terrain,steps}=elevations(id),drops=[],locations=[];
- const starts=(layout.starts??defaultStarts).map(([x,y])=>({x:x+.5,y:y+.5}));
+ const court=(layout.starts??defaultStarts).map(([x,y])=>({x:x+inset+.5,y:y+inset+.5}));
+ const wings=layout.wings.map(([x,y])=>({x:x+.5,y:y+.5}));
+ const starts=[...court.slice(0,4),...wings.slice(0,4),...court.slice(4),...wings.slice(4)];
  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
   const pt={x:x+.5,y:y+.5},k=layout.tiles[y][x];
   if('hai'.includes(k))drops.push({...pt,k,t:0});
   if('.n'.includes(k)&&!steps[indexAt(pt.x,pt.y)]&&starts.every(s=>dist(s,pt)>1.65))locations.push(pt)
  }
  const legacyDropCount=drops.length+legacySlots;
- const caches=Array.from({length:5},()=>({k:'w',x:0,y:0,t:0,gun:1}));
+ // Keep weapons available in the center and in the connected wings.
+ const caches=Array.from({length:10},(_,i)=>({k:'w',x:0,y:0,t:0,gun:1,outer:i>=4}));
  drops.push(...caches);
  return layout.geometry={starts,map:layout.tiles,levelNames:layout.levels,terrain,steps,drops,locations,legacyDropCount,caches}
 }
@@ -575,9 +633,10 @@ function rollGun(n=rand()*100){
  return ranks[n<45?1:n<73?2:n<89?3:n<97?4:5]
 }
 function relocate(d){
- const valid=locations.filter(p=>dist(p,d)>2.5&&caches.every(q=>q===d||!q.x||dist(q,p)>4)&&
+ const region=locations.filter(p=>(max(abs(p.x-N/2),abs(p.y-N/2))>=10)===d.outer);
+ const valid=region.filter(p=>dist(p,d)>2.5&&caches.every(q=>q===d||!q.x||dist(q,p)>4)&&
   players.every(q=>q.dead||dist(q,p)>2));
- const spot=choice(valid.length?valid:locations);
+ const spot=choice(valid.length?valid:region);
  Object.assign(d,spot,{gun:rollGun(),t:0})
 }
 function resetLoot(){
@@ -822,10 +881,15 @@ function predict(dt){
 
 function spawn(p,start){
  let pos=start||starts.slice().sort((a,b)=>safety(b)-safety(a))[0];
- function safety(o){return min(...players.filter(q=>q!==p&&!q.dead).map(q=>dist(o,q)-(sight(o,q)?3:0)))}
- Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp:100,armor:25,vx:0,vy:0,dead:0,angle:atan2(10.5-pos.y,10.5-pos.x),cool:.28,immune:human(p)?spawnShield:start?.7:1.35,gun:1,owned:2,ammo:[0,48,0,0,0,0],pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:0,think:0,strafe:1,react:.6});
+ function safety(o){
+  const rivals=players.filter(q=>q!==p&&!q.dead);
+  const nearest=min(...rivals.map(q=>dist(o,q)));
+  const risk=min(...rivals.map(q=>dist(o,q)-(sight(o,q)?6:0)));
+  return min(10,risk)-max(0,nearest-10)*.3
+ }
+ Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp:100,armor:25,vx:0,vy:0,dead:0,angle:atan2(N/2-pos.y,N/2-pos.x),cool:.28,immune:human(p)?spawnShield:start?.7:1.35,gun:1,owned:2,ammo:[0,48,0,0,0,0],pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:0,think:0,strafe:1,react:.6});
  // Corner spawns look along the staircase, clear of the corner buttresses.
- if(mapId===0&&starts.includes(pos)&&abs(pos.x-10.5)>7&&abs(pos.y-10.5)>7)p.angle=pos.y<10.5?Math.PI/2:-Math.PI/2;
+ if(mapId===0&&abs(pos.x-N/2)===8&&abs(pos.y-N/2)===8)p.angle=pos.y<N/2?Math.PI/2:-Math.PI/2;
  if(p===me){smirk=pain=0;cameraZ=p.z;look=land=0;ouch=kick=hit=walk=swap=velocity=noteTime=0;flash=.2;if(!start)sound('respawn')}
 }
 function startMatch(id=0){
@@ -863,14 +927,24 @@ function move(p,dx,dy){
  if(free(p.x+dx,p.y)&&ground(p.x+dx,p.y)<=ceiling)p.x+=dx;
  if(free(p.x,p.y+dy)&&ground(p.x,p.y+dy)<=ceiling)p.y+=dy
 }
+// A drop is a one-way edge. Bake directed neighbors once per map and reuse
+// the two search buffers for each bot instead of sampling every tread again.
+function navigation(){
+ return Array.from({length:N*N},(_,i)=>wall(i%N,floor(i/N))?[]:
+  [i+1,i-1,i+N,i-N].filter(j=>!wall(j%N,floor(j/N))&&canWalk(i,j)))
+}
+const queue=new Int16Array(N*N),prevTile=new Int16Array(N*N);
 function route(a,b){
- let s=(a.x|0)+(a.y|0)*N,t=(b.x|0)+(b.y|0)*N,q=[s],pred=[];pred[s]=-1;
- for(let k=0;k<q.length;k++){
- let i=q[k];if(i==t)break;
- for(let j of [i+1,i-1,i+N,i-N])if(pred[j]===undefined&&!wall(j%N,j/N|0)&&canWalk(i,j)){pred[j]=i;q.push(j)}
+ const s=floor(a.x)+floor(a.y)*N,t=floor(b.x)+floor(b.y)*N;
+ const links=layouts[mapId].links??=navigation();
+ prevTile.fill(-1);prevTile[s]=s;queue[0]=s;
+ for(let k=0,end=1;k<end&&prevTile[t]===-1;k++){
+  const i=queue[k];
+  for(const j of links[i])if(prevTile[j]===-1){prevTile[j]=i;queue[end++]=j}
  }
- let path=[];if(pred[t]!==undefined)for(let i=t;i!=s;i=pred[i])path.unshift({x:i%N+.5,y:floor(i/N)+.5});
- return path
+ const path=[];
+ if(prevTile[t]!==-1)for(let i=t;i!==s;i=prevTile[i])path.push({x:i%N+.5,y:floor(i/N)+.5});
+ return path.reverse()
 }
 const challenge=[
  {reaction:.4,spread:.64,pause:.14,damage:.62,cap:52},
@@ -890,9 +964,28 @@ function bot(p,dt){
  if(p.target&&human(p.target))p.react+=skill.reaction
  }
  if(!p.target&&(p.roam<0||!p.path.length)){
- let loot=drops.filter(d=>d.t<=0&&((p.hp<70&&d.k=='h')||(p.armor<20&&d.k=='a')||d.k=='w'||(p.ammo[1]<12&&d.k=='i'))).sort((a,b)=>dist(p,a)-dist(p,b));
- let goal=loot.length&&dist(p,loot[0])<6?loot[0]:choice(players.filter(t=>t!==p&&!t.dead))||choice(starts);
- p.path=route(p,goal);p.roam=.8+rand()
+ // A supply behind a thin wall can be a whole corridor away. Only take
+ // short detours, and ignore items this bot cannot use.
+ const useful=d=>d.t<=0&&dist(p,d)<6&&(
+  (p.hp<70&&d.k==='h')||(p.armor<20&&d.k==='a')||
+  (d.k==='w'&&p.ammo[d.gun]<capacities[d.gun])||(p.ammo[1]<12&&d.k==='i'));
+ const loot=drops.filter(useful).sort((a,b)=>dist(p,a)-dist(p,b));
+ p.path=[];
+ for(const d of loot.slice(0,3)){
+  const path=route(p,d);
+  if(path.length>7)continue;
+  if(!path.length&&!inReach(p,d))path.push({x:d.x,y:d.y});
+  if(path.length){p.path=path;break}
+ }
+ if(!p.path.length){
+  const rivals=players.filter(t=>t!==p&&!t.dead).sort((a,b)=>priority(a)-priority(b));
+  const goal=rivals[0]||choice(starts);
+  p.path=route(p,goal)
+ }
+ // Recenter inside the cell before turning through a narrow doorway.
+ const ax=floor(p.x)+.5,ay=floor(p.y)+.5;
+ if(p.path.length&&hypot(ax-p.x,ay-p.y)>.26)p.path.unshift({x:ax,y:ay});
+ p.roam=2.2+rand()
  }
  if(rand()<.18)p.strafe*=-1
  }
@@ -1157,6 +1250,22 @@ function shade(c,v,l){
  if(mapId===2)return testColor((c&255)*v*(1.12+l*.6)+7,((c>>8)&255)*v*(1.08+l*.14)+5,((c>>16)&255)*v+8);
  return testColor((c&255)*v*(1.14+l*1.03)+7,((c>>8)&255)*v*(1+l*.03)+3,((c>>16)&255)*v*.96+6)
 }
+function drawBadges(labels,width,height){
+ const boxes=badgeBoxes(labels,width,height);
+ for(const {x,y,w,h,anchor,q} of boxes){
+  const tip=clamp(anchor.x,x+5,x+w-5);
+  if(anchor.y>y+h+7)line(tip,y+h,anchor.x,anchor.y-2,palette(q)[1]);
+ }
+ for(const {x,y,w,h,anchor,q} of boxes){
+  const [accent,rim]=palette(q),tip=clamp(anchor.x,x+5,x+w-5);
+  rect(x-1,y-1,w+2,h+2,'#090710');
+  rect(x,y,w,h,'#10101bef');
+  rect(x,y,w,1,rim);rect(x+3,y+4,3,7,accent);
+  txt(q.name,x+10,y+4,1,'#fff7e2','left',1);
+  poly('#090710',tip-5,y+h,tip+5,y+h,tip,y+h+5);
+  poly(rim,tip-3,y+h,tip+3,y+h,tip,y+h+3)
+ }
+}
 function world(){
  const layout=layouts[mapId];
  const {lm,torches}=layout.lighting??=lighting(layout);
@@ -1190,7 +1299,7 @@ function world(){
  let base=terrain[idx],top=base,end=min(rx,ry);
  if(solid){
   let ht=kind==='T'?2.45:kind==='P'?1.85:kind==='B'?2.24:kind==='W'?1.93:1.55;
-  const border=bx===0||bx===20||by===0||by===20;
+  const border=bx===0||bx===N-1||by===0||by===N-1;
   if(ice)ht=kind==='T'?2.8:1.55+((bx*13+by*7)%7)*.14;
   else if(mill)ht=kind==='T'?3.85:kind==='W'?2.6:kind==='B'?1.68:1.95;
   else if(border)ht+=.65;
@@ -1202,7 +1311,7 @@ function world(){
   if(y1<low){
    let ax=m.x+d*dx,ay=m.y+d*dy,u=floor((side?ax:ay)*64)&63;
    if(side?sy>0:sx<0)u=63-u;
-   let lt=lm[clamp(floor(ax*16),0,335)+clamp(floor(ay*16),0,335)*336]||0;
+   let lt=lm[clamp(floor(ax*16),0,lightSize-1)+clamp(floor(ay*16),0,lightSize-1)*lightSize]||0;
    let v=(side?1.14:.86)/(1+d*.083)*(1+lt*.58+max(0,m.burst)*5/(1+d));
    const col=tex[kind],inc=front/f;
    for(let y=y1;y<low;y++){
@@ -1230,15 +1339,15 @@ function world(){
  if(eye>top&&low>0){
   const height=(eye-top)*f,y1=max(0,round(mid+height/end));
   const tread=steps[idx]&&!solid;
-  const grate=ice?top>.36:mill?top>.36&&(bx===17||by===3||top<1):!solid&&((abs(bx-10)<2&&abs(by-10)<2)||(abs(by-10)<2&&abs(bx-10)===4));
+  const grate=ice?top>.36:mill?top>.36&&(bx===inset+17||by===inset+3||top<1):!solid&&((abs(bx-centerTile)<2&&abs(by-centerTile)<2)||(abs(by-centerTile)<2&&abs(bx-centerTile)===4));
   for(let y=y1;y<low;y++){
    let t=height/(y+.5-mid),u=floor((m.x+t*dx)*64),r=floor((m.y+t*dy)*64);
-   let j=(u&63)+((r&63)<<6),l=lm[(u>>2)+(r>>2)*336]||0;
+   let j=(u&63)+((r&63)<<6),l=lm[(u>>2)+(r>>2)*lightSize]||0;
    const v=1.15/(1+t*.113)*(.82+l*.62+max(0,m.burst)*4);
    let c=tex[grate?'d':'f'][j];
    if(tread){
     const horizontal=steps[idx]===2,along=horizontal?u:r;
-    const reverse=ice?horizontal||by>=10:mill?!horizontal||bx<8:by>=10;
+    const reverse=ice?horizontal||by>=centerTile:mill?!horizontal||bx<inset+8:by>=centerTile;
     const edge=reverse?31-(along&31):along&31;
     if(edge<3)c=ice?0x00ffffce:mill?0x0021a2ed:0x007eaddc;else if(edge<5)c=0x0015151d;
     if(((horizontal?r:u)&63)<3)c=0x002b2630
@@ -1254,7 +1363,7 @@ function world(){
  }
  }
  g.putImageData(frame,0,0);
- let list=[];
+ const list=[],labels=[],fighters=[];
  function project(p,z,size,img,extra={}){
  let x=p.x-m.x,y=p.y-m.y,d=x*cs+y*sn;if(d<.09)return;
  let X=w/2+f*(y*cs-x*sn)/d,Y=mid+f*(eye-z)/d,s=f*size/d;
@@ -1273,8 +1382,8 @@ function world(){
  }
  for(let o of orbs)project(o,o.z,.88,items.orb);
  if(!ice)for(let p of torches)project(p,ground(p.x,p.y)+.96,.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});
- for(let i=0;i<(ice?190:100);i++){
-  const x=2+(i*79.34)%17,y=2+(i*21.127)%17;
+ for(let i=0;i<(ice?470:240);i++){
+  const x=1+(i*79.34)%(N-2),y=1+(i*21.127)%(N-2);
   const z=ice?4-(i*.478+clock*.79)%4:(i*.478+clock*.33)%3;
   if(abs(m.x-x)<7&&abs(m.y-y)<7)project({x:x+(ice?.38:.14)*sin(clock+i),y},z,ice?.022:.012,null,{color:ice?'#d7faffdb':i%2?'#ff8b38bc':'#ff421c9f'})
  }
@@ -1310,12 +1419,7 @@ function world(){
  g.drawImage(img,round(X-wide*.5),round(Y-s*.5),max(1,round(wide)),max(1,round(s)));
  g.restore();
  let center=depth[floor(Y)*w+floor(X)];
- if(q?.peer&&s>22&&center>=d&&Y-s*.5>13){
-  const b=Y-s*.5-10, w=q.name.length*7+10;
-  rect(X-w/2,b-2,w,11,'#090815eb');rect(X-w/2,b-2,2,11,palette(q)[0]);
-  txt(q.name,X+1,b,1,palette(q)[1],'center',1);
-  poly(palette(q)[1],X-3,b+9,X+3,b+9,X,b+12)
- }
+ if(q)fighters.push({X,Y,s,d,q});
  if(X>=0&&X<w&&Y>=0&&Y<h&&center>=d){
   if(light)glow(X,Y-s*.1,min(s*1.1,h*.54),light);
 
@@ -1323,6 +1427,13 @@ function world(){
  }
  }
  let vig=g.createRadialGradient(w/2,h/2,h*.33,w/2,h/2,w*.59);vig.addColorStop(0,'#09030700');vig.addColorStop(1,'#0e0309b0');rect(0,0,w,h,vig);
+ for(let i=0;i<fighters.length;i++){
+  const {X,Y,s,d,q}=fighters[i];
+  if(!q.peer)continue;
+  const anchor=badgeAnchor(X,Y,s,d,depth,w,h,fighters.slice(i+1));
+  if(anchor)labels.push({anchor,q})
+ }
+ if(labels.length)drawBadges(labels,w,h);
  if(!m.dead){
  let size=h/310,ox=round(w/2+sin(walk)*velocity*1.6*size),oy=round(h-size*(115-abs(cos(walk))*velocity*1.3-kick*31-swap*260+sin(clock*2)*1.5));
  if(m.burst>0){
@@ -1569,29 +1680,46 @@ function scores(y){
  let t=y+17+i*28;rect(x-127,t,254,26,p===me?'#771b17bf':'#100d10de');skull(x-110,t+14,.89,palette(p)[1]);heavy((p===me&&p.peer?'YOU ':'' )+p.name,x-90,t+6,p.peer&&(p===me||p.name.length>6)?1:2,palette(p)[1]);heavy(p.kills,x+32,t+6,2,bone,'center');heavy(p.deaths,x+96,t+6,2,dim,'center')
  });g.restore()
 }
-function automap(){
+const tilePixels=3,mapPixels=N*tilePixels;
+function mapFloor(){
  const floors=[['#483239','#956036','#326376'],['#1a3355','#376a92','#7495af'],['#393640','#8c4532','#ac6a21']][mapId];
- g.save();g.translate(11,11);
- rect(-4,-4,92,104,'#0e0a0cdb');
- rect(-3,-3,90,1,'#a78261');rect(-3,98,90,1,'#664235');
- for(let y=0;y<N;y++)for(let x=0;x<N;x++){
-  if(wall(x,y)){rect(x*4,y*4,4,4,'#140f17');rect(x*4,y*4,4,1,'#7f6051');continue}
-  let idx=indexAt(x+.5,y+.5),z=terrain[idx];
-  rect(x*4,y*4,4,4,map[y][x]=='~'?(mapId===1?'#67cfe4':'#d34412'):steps[idx]?'#976438':floors[levelOf(z)]);
-  if(steps[idx])for(let t of [0,2]){if(steps[idx]===2)rect(x*4+t,y*4,1,4,'#ffcb71');else rect(x*4,y*4+t,4,1,'#ffcb71')}
+ const previous=g;g=surface(mapPixels,mapPixels);
+ rect(0,0,mapPixels,mapPixels,'#140f17');
+ for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
+  const px=x*tilePixels,py=y*tilePixels;
+  if(wall(x,y)){
+   if(!wall(x,y+1))rect(px,py+tilePixels-1,tilePixels,1,'#856955');
+   continue
+  }
+  const i=indexAt(x+.5,y+.5);
+  rect(px,py,tilePixels,tilePixels,map[y][x]==='~'?(mapId===1?'#67cfe4':'#d34412'):floors[levelOf(terrain[i])]);
+  if(steps[i]===2)rect(px+1,py,1,tilePixels,'#ffcb71');
+  if(steps[i]===1)rect(px,py+1,tilePixels,1,'#ffcb71')
  }
- for(const d of caches)if(d.t<=0){rect(d.x*4-2,d.y*4-2,5,5,black);rect(d.x*4-1,d.y*4-1,3,3,tierColors[rank(d.gun)-1])}
- for(let d of drops)if(d.k!=='w'&&d.t<=0)rect(d.x*4-1,d.y*4-1,2,2,({a:'#6fefff',h:'#ff6861',i:'#d8c7ae',n:gold})[d.k]);
- for(let q of players)if(q!==me&&!q.dead){
-  let x=round(q.x*4),y=round(q.y*4);
+ const result=g.canvas;g=previous;return result
+}
+function automap(){
+ const scale=tilePixels;
+ g.save();g.translate(11,11);
+ rect(-4,-4,mapPixels+8,mapPixels+20,'#0e0a0cdb');
+ rect(-3,-3,mapPixels+6,1,'#a78261');rect(-3,mapPixels+14,mapPixels+6,1,'#664235');
+ const base=layouts[mapId].mini??=mapFloor();
+ g.drawImage(base,0,0);
+ for(const d of drops)if(d.t<=0){
+  const x=floor(d.x*scale),y=floor(d.y*scale);
+  if(d.k==='w'){rect(x-2,y-2,5,5,black);rect(x-1,y-1,3,3,tierColors[rank(d.gun)-1])}
+  else rect(x-1,y-1,2,2,({a:'#6fefff',h:'#ff6861',i:'#d8c7ae'})[d.k])
+ }
+ for(const q of players)if(q!==me&&!q.dead){
+  const x=floor(q.x*scale),y=floor(q.y*scale);
   rect(x-2,y-2,5,5,black);rect(x-1,y-1,3,3,palette(q)[1]);
   if(q.peer){rect(x-2,y-2,5,1,bone);rect(x,y-3,1,1,bone)}
   if(abs(q.z-me.z)>.48)rect(x-1,y+(q.z>me.z?-3:3),3,1,bone)
  }
- let index=indexAt(me.x,me.y),layer=levelOf(terrain[index]);
- txt(steps[index]?'STAIRS':levelNames[layer],1,88,1,bone,'left',1);
- txt(me.air?'AIR':'L'+(layer+1),83,88,1,layer===2?'#9cf6ff':gold,'right',1);
- g.translate(me.x*4,me.y*4);g.rotate(me.angle);poly(black,6,0,-4,-4,-2,0,-4,4);poly('#fff9dc',5,0,-3,-3,-1,0,-3,3);g.restore()
+ const index=indexAt(me.x,me.y),layer=levelOf(terrain[index]);
+ txt(steps[index]?'STAIRS':levelNames[layer],1,mapPixels+4,1,bone,'left',1);
+ txt(me.air?'AIR':'L'+(layer+1),mapPixels-1,mapPixels+4,1,layer===2?'#9cf6ff':gold,'right',1);
+ g.translate(me.x*scale,me.y*scale);g.rotate(me.angle);poly(black,6,0,-4,-4,-2,0,-4,4);poly('#fff9dc',5,0,-3,-3,-1,0,-3,3);g.restore()
 }
 
 let ac,bus,noise,beat=0,nextBeat=0;
