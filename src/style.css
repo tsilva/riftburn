@@ -43,11 +43,22 @@ html,body{overscroll-behavior:none}
   background:radial-gradient(#0002,#0e060985);border-color:#ffdb9a87
 }
 #pad [data-pad=stick] span{pointer-events:none;width:42%;aspect-ratio:1;background:radial-gradient(#feba6caa,#773c2499);border:2px solid #ffe6b7cd;border-radius:50%;box-shadow:0 2px 6px #0006}
-#pad [data-pad=fire]{right:4%;bottom:calc(.29 * var(--unit));width:calc(1.46 * var(--unit));background:#98250ba6;border-color:#ff9968}
-#pad [data-pad=jump],#pad [data-pad=swap]{right:calc(4% + 1.65 * var(--unit))}
-#pad [data-pad=jump]{bottom:calc(1.12 * var(--unit))}
-#pad [data-pad=swap]{bottom:0}
-#pad [data-pad=pause],#pad [data-pad=map]{left:calc(50% - min(24vh,15vw));top:var(--gap);transform:translateX(-100%);width:clamp(42px,10vh,54px);border-radius:8px}
+#pad [data-pad=turn]{
+  right:4%;bottom:0;width:calc(2.65 * var(--unit));height:var(--unit);aspect-ratio:auto;
+  grid-template-columns:1fr auto 1fr;font:900 clamp(11px,3.3vh,16px) monospace;
+  text-transform:uppercase;border-radius:100px
+}
+#pad [data-pad=turn] svg{width:63%;stroke-width:2.5}
+#pad [data-pad=turn].pressed{background:#1a0c0eb3}
+#pad [data-pad=turn][data-dir=left]{background:linear-gradient(90deg,#d7390de6,#1a0c0eb3 70%)}
+#pad [data-pad=turn][data-dir=right]{background:linear-gradient(270deg,#d7390de6,#1a0c0eb3 70%)}
+#pad [data-pad=fire]{right:4%;bottom:calc(1.12 * var(--unit));width:calc(1.33 * var(--unit));background:#98250ba6;border-color:#ff9968}
+#pad [data-pad=jump]{right:calc(4% + 1.49 * var(--unit));bottom:calc(1.22 * var(--unit))}
+#pad [data-pad=swap]{bottom:calc(.58 * var(--unit));right:calc(4% + 2.8 * var(--unit))}
+#pad [data-pad=pause],#pad [data-pad=fullscreen],#pad [data-pad=map]{left:calc(50% - min(24vh,15vw));top:var(--gap);transform:translateX(-100%);width:clamp(42px,10vh,54px);border-radius:8px}
+#pad [data-pad=fullscreen]{left:calc(50% + min(24vh,15vw));transform:none}
+#pad [hidden],#pad [data-pad=fullscreen][aria-pressed=true] svg:first-child,
+#pad [data-pad=fullscreen][aria-pressed=false] svg:last-child{display:none}
 #pad [data-pad=map][aria-pressed=true]{left:0;top:0;transform:none;width:min(35vh,23vw);height:min(38vh,25vw);opacity:0}
 #pad [data-pad=map][aria-pressed=false]{left:var(--gap);transform:none}
 #pad button.pressed{background:#c23311bf;border-color:#ffdc91}

@@ -49,7 +49,9 @@ Open `offline/Riftburn.html` in a browser and select **Solo Match** to start a m
 
 ## Controls
 
-On a touchscreen, rotate to landscape. Drag the left stick to move and push it to the edge to sprint. Drag the view to aim, or hold and drag the target button to aim while firing. Tap the up arrow to jump and the paired arrows to cycle through weapons with ammo. Tap the minimap to hide it and the map icon to bring it back.
+On a touchscreen, rotate to landscape. Starting a match requests fullscreen. Use the corners icon beside the timer to exit or re-enter fullscreen on supported browsers.
+
+Hold either side of **TURN** to rotate in place. Slide across the control to change direction. Drag the left stick to move or strafe, and push it to the edge to sprint. Drag the view to aim, or hold and drag the target button to aim while firing. Tap the up arrow to jump and the paired arrows to cycle through weapons with ammo. Tap the minimap to hide it and the map icon to bring it back.
 
 Rotating to portrait blocks input and freezes solo play. Online rounds continue while the rotation prompt is visible.
 

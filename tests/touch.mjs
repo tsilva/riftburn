@@ -2,34 +2,49 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {touchControls} from '../src/touch.js';
 
-function setup(coarse=true,vertical=false){
+function setup(coarse=true,vertical=false,fullscreen=true){
  const view=new EventTarget(),stage=new EventTarget(),rotate=new EventTarget();
  const orientation=new EventTarget();
  orientation.matches=vertical;
  view.matchMedia=query=>query.includes('portrait')?orientation:{matches:coarse};
  view.navigator={maxTouchPoints:0};
- stage.ownerDocument={defaultView:view,getElementById:()=>rotate};
+ const doc=stage.ownerDocument=Object.assign(new EventTarget(),{
+  defaultView:view,getElementById:()=>rotate,documentElement:{}
+ });
+ if(fullscreen){
+  doc.documentElement.requestFullscreen=function(){
+   if(fullscreen==='deny')return Promise.reject(new Error('Denied'));
+   doc.fullscreenElement=this;
+   doc.dispatchEvent(new Event('fullscreenchange'))
+  };
+  doc.exitFullscreen=()=>{
+   doc.fullscreenElement=null;
+   doc.dispatchEvent(new Event('fullscreenchange'))
+  }
+ }
  rotate.open=false;
  rotate.showModal=()=>rotate.open=true;
  rotate.close=()=>rotate.open=false;
  const buttons={};
- for(const kind of ['stick','fire','swap','jump','map','pause']){
+ for(const kind of ['stick','turn','fire','swap','jump','map','pause','fullscreen']){
   const classes=new Set();
-  buttons[kind]={
+  buttons[kind]=Object.assign(new EventTarget(),{
    dataset:{pad:kind},firstElementChild:{style:{}},clientWidth:100,
    getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),
    setAttribute(key,value){this[key]=value},
    classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),
     toggle:(k,on)=>on?classes.add(k):classes.delete(k)}
-  }
+  })
  }
- const pad={querySelector:s=>s.includes('stick')?buttons.stick:buttons.map};
+ const pad={querySelector:s=>buttons[/data-pad=(\w+)/.exec(s)[1]]};
  stage.querySelector=()=>pad;
  stage.setPointerCapture=()=>{};
  const state={playing:true,fire:false,map:true,jumps:0,swaps:0};
  const controller=touchControls(stage,{
   playing:()=>state.playing,
   pause(){state.playing=false;controller.sync()},
+  turn(dir){state.turn=dir},
+  hint(message){state.hint=message},
   move(x,y,run){state.motion=[x,y,run]},
   fire(down){state.fire=down},
   toggleMap(){return state.map=!state.map},
@@ -104,4 +119,46 @@ test('portrait blocks play, drops held inputs and restores controls only during 
 test('desktop windows stay playable in portrait without overlay buttons',()=>{
  const {pad,controller}=setup(false,true);
  assert(pad.hidden&&!controller.enabled&&!controller.blocked)
+});
+
+test('turn in place, reverse while moving, and stop on release or interrupted input',()=>{
+ const {pointer,state,turn}=setup();
+ pointer('pointerdown',1,'turn',5);
+ assert.equal(state.turn,-1);
+ assert.equal(state.motion,undefined);
+ assert.equal(state.fire,false);
+ pointer('pointermove',1,null,50);
+ assert.equal(state.turn,0);
+ pointer('pointermove',1,null,95);
+ pointer('pointerdown',2,'stick',100);
+ assert.equal(state.turn,1);
+ assert.deepEqual(state.motion,[1,0,true]);
+ pointer('pointerup',1);
+ assert.equal(state.turn,0);
+ assert.deepEqual(state.motion,[1,0,true]);
+ pointer('pointerdown',3,'turn',90);
+ pointer('pointercancel',3);
+ assert.equal(state.turn,0);
+ pointer('pointerdown',4,'turn',20);
+ turn(true);
+ assert.equal(state.turn,0)
+});
+
+test('fullscreen entry, idempotent retries, button exit, denial and unsupported devices',async()=>{
+ const {controller,buttons}=setup();
+ const full=buttons.fullscreen;
+ assert(!full.hidden);
+ await controller.fullscreen(true);
+ await controller.fullscreen(true);
+ assert.equal(full['aria-label'],'Exit fullscreen');
+ full.dispatchEvent(new Event('click'));
+ assert.equal(full['aria-label'],'Enter fullscreen');
+ const denied=setup(true,false,'deny');
+ await denied.controller.fullscreen(true);
+ assert.equal(denied.state.hint,'FULLSCREEN UNAVAILABLE');
+ assert(denied.state.playing);
+ const unavailable=setup(true,false,false);
+ assert(unavailable.buttons.fullscreen.hidden);
+ await unavailable.controller.fullscreen(true);
+ assert(unavailable.state.playing)
 });

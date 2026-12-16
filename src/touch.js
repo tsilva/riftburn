@@ -2,8 +2,31 @@
 export function touchControls(stage,actions){
  const pad=stage.querySelector('#pad'),stick=pad.querySelector('[data-pad=stick]');
  const map=pad.querySelector('[data-pad=map]'),knob=stick.firstElementChild;
- const view=stage.ownerDocument.defaultView;
- const rotate=stage.ownerDocument.getElementById('rotate');
+ const doc=stage.ownerDocument,view=doc.defaultView;
+ const full=pad.querySelector('[data-pad=fullscreen]');
+ const root=doc.documentElement;
+ const request=root.requestFullscreen||root.webkitRequestFullscreen;
+ const exit=doc.exitFullscreen||doc.webkitExitFullscreen;
+ const isFull=()=>!!(doc.fullscreenElement||doc.webkitFullscreenElement);
+ full.hidden=!(request&&exit&&(doc.fullscreenEnabled??doc.webkitFullscreenEnabled??true));
+ function showFullState(){
+  full.setAttribute('aria-pressed',String(isFull()));
+  full.setAttribute('aria-label',isFull()?'Exit fullscreen':'Enter fullscreen')
+ }
+ async function fullscreen(enter=!isFull()){
+  if(full.hidden||enter===isFull())return;
+  try{
+   if(enter)await request.call(root,{navigationUI:'hide'});
+   else await exit.call(doc)
+  }catch{
+   // A denied or unsupported request must leave the match playable.
+   if(enabled)actions.hint('FULLSCREEN UNAVAILABLE')
+  }
+ }
+ full.addEventListener('click',()=>fullscreen());
+ for(const event of ['fullscreenchange','webkitfullscreenchange'])doc.addEventListener(event,showFullState);
+ showFullState();
+ const rotate=doc.getElementById('rotate');
  const portrait=view.matchMedia('(orientation: portrait)');
  const contacts=new Map();
  let enabled=view.matchMedia('(pointer: coarse)').matches||
@@ -18,13 +41,21 @@ export function touchControls(stage,actions){
   const axis=v=>Math.abs(v)>Math.max(limit*.22,distance*.38)?Math.sign(v):0;
   actions.move(axis(x),axis(y),running)
  }
+ const dial=pad.querySelector('[data-pad=turn]');
+ function steer(x){
+  const offset=x/Math.max(1,dial.clientWidth);
+  const dir=Math.abs(offset)<.07?0:Math.sign(offset);
+  dial.dataset.dir=dir<0?'left':dir>0?'right':'';
+  actions.turn(dir)
+ }
  function end(id){
   const c=contacts.get(id);
   if(!c)return;
   contacts.delete(id);
   c.button?.classList.remove('pressed');
   if(c.kind==='fire')actions.fire(false);
-  if(c.kind==='stick')moveStick(0,0)
+  if(c.kind==='stick')moveStick(0,0);
+  if(c.kind==='turn')steer(0)
  }
  function reset(){
   for(const id of contacts.keys())end(id)
@@ -47,18 +78,19 @@ export function touchControls(stage,actions){
  stage.addEventListener('pointerdown',e=>{
   if(pad.hidden||e.button!==0)return;
   const button=e.target.closest('[data-pad]');
-  if(!button&&e.pointerType==='mouse')return;
+  if(button===full||(!button&&e.pointerType==='mouse'))return;
   e.preventDefault();
   const kind=button?.dataset.pad||'look';
   if([...contacts.values()].some(c=>c.kind===kind))return;
   stage.setPointerCapture(e.pointerId);
   contacts.set(e.pointerId,{kind,button,x:e.clientX,y:e.clientY});
   button?.classList.add('pressed');
-  if(kind==='stick'){
-   const box=stick.getBoundingClientRect();
+  if(kind==='stick'||kind==='turn'){
+   const box=button.getBoundingClientRect();
    const c=contacts.get(e.pointerId);
    c.x=box.left+box.width/2;c.y=box.top+box.height/2;
-   moveStick(e.clientX-c.x,e.clientY-c.y)
+   if(kind==='stick')moveStick(e.clientX-c.x,e.clientY-c.y);
+   else steer(e.clientX-c.x)
   }else if(kind==='fire')actions.fire(true);
   else if(kind==='map')map.setAttribute('aria-pressed',String(actions.toggleMap()));
   else if(kind==='jump')actions.jump();
@@ -70,6 +102,7 @@ export function touchControls(stage,actions){
   if(!c)return;
   const x=e.clientX-c.x,y=e.clientY-c.y;
   if(c.kind==='stick')moveStick(x,y);
+  if(c.kind==='turn')steer(x);
   if(c.kind==='look'||c.kind==='fire'){
    actions.look(x,y);
    c.x=e.clientX;c.y=e.clientY
@@ -79,5 +112,5 @@ export function touchControls(stage,actions){
   stage.addEventListener(type,e=>end(e.pointerId))
  }
  sync();
- return {sync,reset,get enabled(){return enabled},get blocked(){return rotate.open}}
+ return {sync,reset,fullscreen,get enabled(){return enabled},get blocked(){return rotate.open}}
 }

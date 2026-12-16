@@ -1653,7 +1653,7 @@ function hud(h){
    txt(e.q.name,W-68,y+3,1,palette(e.q)[1],'left',1)
   }
  }
- if(noteTime>0&&!p.dead)heavy(notice,W/2,33,2,gold,'center');
+ if(noteTime>0&&!p.dead)heavy(notice,W/2,33,pad.enabled&&notice.length>11?1:2,gold,'center');
  else if(!p.dead&&p.armor>=armorCap&&drops.some(d=>d.k==='a'&&d.t<=0&&inReach(p,d)))heavy('ARMOR FULL',W/2,33,2,'#55dfed','center');
  if(p.immune>0&&!p.dead&&!nextIn&&(!room||room.ready)){
   const width=round(96*clamp(p.immune/spawnShield));
@@ -1822,13 +1822,18 @@ joinDialog.querySelector('form').onsubmit=e=>{
   nameInput.setCustomValidity('Use 1 to 8 letters or digits. BOT and YOU are reserved.');
   nameInput.reportValidity();return
  }
- joinDialog.close();screenEl.focus();online(name)
+ joinDialog.close();screenEl.focus();
+ if(pad.enabled)pad.fullscreen(true);
+ online(name)
 };
 function action(){
  audioInit();let s=names[page][sel];if(s!=='SOLO MATCH'&&s!=='NEXT MAP'&&page!=='options')sound('menu');
  if(s==='RESUME')play();
  else if(s==='JOIN ARENA')askName();
- else if(s==='SOLO MATCH'||s==='NEXT MAP'){disconnect();startMatch(s==='NEXT MAP'?nextMap():0)}
+ else if(s==='SOLO MATCH'||s==='NEXT MAP'){
+  if(pad.enabled&&s==='SOLO MATCH')pad.fullscreen(true);
+  disconnect();startMatch(s==='NEXT MAP'?nextMap():0)
+ }
  else if(s==='END MATCH'||s==='MAIN MENU'){disconnect();menu()}
  else if(s==='BACK')menu(from);
  else if(s==='CONTROLS'||s==='OPTIONS'){from=page;menu(s.toLowerCase())}
@@ -1899,9 +1904,9 @@ function drawMenu(){
  heavy(page,40,45,3,bone);
  if(page==='controls'){
  let rows=pad.enabled?[
-  ['MOVE','LEFT STICK'],['SPRINT','PUSH TO EDGE'],['LOOK','DRAG VIEW'],
+  ['MOVE / STRAFE','LEFT STICK'],['SPRINT','PUSH TO EDGE'],['TURN','HOLD L / R'],['LOOK','DRAG VIEW'],
   ['FIRE','HOLD TARGET'],['AIM / FIRE','DRAG TARGET'],['JUMP','UP ARROW'],
-  ['WEAPON','TWO ARROWS'],['MAP','TAP MAP'],['MENU','PAUSE ICON']
+  ['WEAPON','TWO ARROWS'],['MAP','TAP MAP'],['MENU','PAUSE ICON'],['FULLSCREEN','CORNERS ICON']
  ]:[['MOVE','W A S D'],['LOOK','MOUSE / ARROWS'],['CENTER VIEW','Q'],['FIRE','CLICK / J'],['JUMP','SPACE'],['SPRINT','SHIFT'],['WEAPON','1-6 / WHEEL'],['SCORES','HOLD TAB'],['MAP','M'],['PAUSE','ESC / P'],['FULLSCREEN','F']];
  rows.forEach(([a,b],i)=>{txt(a,40,82+i*16,1,dim,'left',1,2);txt(b,308,82+i*16,1,bone,'right',1,2)});
  txt(connectRoom?'ONLINE 2 MIN / SOLO 10 FRAGS':'SOLO / FIRST TO 10 FRAGS',40,265,1,gold,'left',1,2);
@@ -1929,7 +1934,7 @@ document.addEventListener('keydown',e=>{
  let k=e.code;
  if(['Space','Tab','ArrowLeft','ArrowUp','ArrowDown','ArrowRight','Enter'].includes(k))e.preventDefault();
  if(e.repeat)return;
- if(k==='KeyF'){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{});return}
+ if(k==='KeyF'){pad.fullscreen();return}
  if(k==='Escape'||k==='KeyP'){back();return}
  if(mode==='menu'){
  if(k==='Enter'||k==='Space'){action();return}
@@ -1986,7 +1991,8 @@ addEventListener('wheel',e=>{
  if(mode==='play'&&!pad.blocked)cycleWeapon(e.deltaY>0?1:-1)
 });
 pad=touchControls(document.getElementById('stage'),{
- playing:()=>mode==='play',pause,release,
+ playing:()=>mode==='play',pause,release,hint:notify,
+ turn(dir){keys.ArrowLeft=dir<0;keys.ArrowRight=dir>0},
  move(x,y,run){
   keys.KeyW=y<0;keys.KeyS=y>0;keys.KeyA=x<0;keys.KeyD=x>0;keys.ShiftLeft=run
  },
