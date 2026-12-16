@@ -102,7 +102,7 @@ test('same-name players remain distinct across roster changes and legacy clients
   assert.equal(match.step(.05).p.find(p=>p[1]==='id1')[7],'LONGNAM2');
   const malformed=createMatch();
   malformed.roster(['BOT','YOU','<script>','bad name',123,undefined].map((nickname,i)=>['m'+i,{nickname,suit:1}]));
-  assert(malformed.step(.05).p.every(p=>/^[A-Z0-9]{1,8}$/.test(p[7])&&!['BOT','YOU'].includes(p[7])))
+  assert(malformed.step(.05).p.filter(p=>p[1]).every(p=>/^[A-Z0-9]{1,8}$/.test(p[7])&&!['BOT','YOU'].includes(p[7])))
 });
 
 test('one deadline across late joins, intermission, departures and a full map cycle',()=>{
@@ -160,4 +160,44 @@ test('badges stay legible at range, stack and disappear behind cover',async()=>{
     assert(a.x>=0&&a.x+a.w<=w&&a.y>=0&&a.y+a.h<=h);
     for(const b of boxes)if(a!==b)assert(a.x>=b.x+b.w||b.x>=a.x+a.w||a.y>=b.y+b.h||b.y>=a.y+a.h);
   }
+});
+
+test('online bots fill eight seats, step aside for humans and return without resetting the match',()=>{
+  let now=0;
+  const match=createMatch(()=>now);
+  const people=Array.from({length:32},(_,i)=>['id'+i,{suit:i%4,nickname:'ACE'+i}]);
+  const check=peers=>{
+    match.roster(peers);
+    const state=match.step(.05);
+    const bots=state.p.filter(p=>!p[1]),humans=state.p.filter(p=>p[1]);
+    assert.equal(state.p.length,Math.max(8,peers.length));
+    assert.equal(bots.length,Math.max(0,8-peers.length));
+    assert.equal(new Set(state.p.map(p=>p[0])).size,state.p.length);
+    assert(bots.every(p=>p[0]<8&&p[2]>=0&&p[2]<4&&p[7]===''));
+    assert.deepEqual(humans.map(p=>p[1]).sort(),peers.map(([id])=>id).sort());
+    return state
+  };
+  for(let n=1;n<=9;n++)assert.equal(check(people.slice(0,n)).r,1);
+  check(people);
+  now=42000;
+  // A human in a high slot must stay put when lower slots become vacant.
+  const remaining=people.slice(-3);
+  const survivor=state=>state.p.find(p=>p[1]==='id31');
+  const before=check(remaining);
+  assert.equal(survivor(before)[0],31);
+  assert.equal(before.left,78);
+  match.input('id31',[0,0,0,0,0,1,1,0]);
+  for(let i=0;i<8;i++)match.step(.05);
+  const after=check([...remaining,...people.slice(0,6)]);
+  assert.equal(survivor(after)[0],31);
+  assert.equal(survivor(after)[7],'ACE31');
+  assert(survivor(after)[4][1]<48);
+  assert.equal(after.left,78);
+  assert.equal(after.r,1);
+  const solo=check(people.slice(-1));
+  assert.equal(survivor(solo)[0],31);
+  now=125000;
+  const rotated=check(people.slice(-1));
+  assert.equal(rotated.r,2);
+  assert.equal(survivor(rotated)[0],31);
 });

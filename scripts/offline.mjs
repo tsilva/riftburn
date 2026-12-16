@@ -17,6 +17,7 @@ const code = read('src/game.js')
   .replace("import samples from './sounds.json';", () => '/* ' + read('public/Freedoom.txt') + '*/\nconst samples=' + JSON.stringify(sounds) + ';');
 new Script(code);
 const page = read('index.html')
+  .replace('/src/favicon.svg?inline', 'data:image/svg+xml;base64,' + readFileSync('src/favicon.svg').toString('base64'))
   .replace('<link rel="stylesheet" href="/src/style.css">', () => '<style>' + read('src/style.css') + '</style>')
   .replace('<script type="module" src="/src/game.js"></script>', () => '<script>\n' + code + '\n</script>');
 assert(!page.includes('="/src/'));

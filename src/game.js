@@ -86,7 +86,7 @@ function skull(x,y,s,c=bone,eye='#29100a'){
 }
 
 // Single room rotation. Each tile is one square in the navigation mesh.
-const roundSeconds=120,breakSeconds=5;
+const roundSeconds=120,breakSeconds=5,arenaMinimum=8;
 const layouts=[
  {name:'The Crucible',levels:['PIT','ALTAR','GALLERY'],
   wings:[[2,34],[32,2],[2,4],[30,34],[34,19],[17,3],[3,19],[16,32],[31,11],[5,11],[31,26],[10,2],[4,26],[23,31],[23,6],[7,32],[26,2],[30,17],[12,34],[2,14]],tiles:[
@@ -755,13 +755,19 @@ const arena={
   players=players.filter(p=>p===me||!p.peer||known.has(p.peer));
   for(const [id,data] of peers){
    if(players.some(p=>p.peer===id))continue;
-   const bot=players.find(p=>!p.peer);
-   if(bot)players.splice(players.indexOf(bot),1);
+   // Fill vacant seats first, then replace one bot per additional human.
+   if(players.length>=arenaMinimum){
+    const botIndex=players.findIndex(p=>!p.peer);
+    if(botIndex>=0)players.splice(botIndex,1)
+   }
    let i=0;while(players.some(p=>p.slot===i))i++;
    if(i>=32)break;
    const joined=allocate(i,id,data.suit,data.nickname);players.push(joined);notify(joined.name+' JOINED')
   }
-  for(let i=0;players.length<4&&i<4;i++)if(!players.some(p=>p.slot===i))players.push(allocate(i,null,i));
+  for(let i=0;players.length<arenaMinimum&&i<arenaMinimum;i++){
+   // Bot slots are distinct even when they share one of the four sprites.
+   if(!players.some(p=>p.slot===i))players.push(allocate(i,null,i%4))
+  }
   orbs=orbs.filter(o=>players.includes(o.owner));
   feed=feed.filter(h=>players.includes(h.p)&&players.includes(h.q));
   for(const p of players)if(p.target&&!players.includes(p.target))p.target=null
@@ -808,7 +814,7 @@ const arena={
    if(!Array.isArray(row))return false;
    const [slot,peer,id,v,ammo,air,tag,nickname=signals[tag]]=row;
    if(!Number.isInteger(slot)||slot<0||slot>=32||seen.has(slot)||typeof peer!=='string'||peer.length>160||
-     (!peer&&slot>3)||(peer&&(!Number.isInteger(tag)||!signals[tag]||!validName(nickname)||next.some(q=>q.name===nickname||q.peer===peer||q.tag===tag)))||![0,1,2,3].includes(id)||!finiteList(v,packed.length)||!finiteList(ammo,6)||
+     (!peer&&slot>=arenaMinimum)||(peer&&(!Number.isInteger(tag)||!signals[tag]||!validName(nickname)||next.some(q=>q.name===nickname||q.peer===peer||q.tag===tag)))||![0,1,2,3].includes(id)||!finiteList(v,packed.length)||!finiteList(ammo,6)||
      v[0]<0||v[0]>=N||v[1]<0||v[1]>=N||!free(v[0],v[1],.2,level.map)||v[2]<0||v[2]>5||
      v[14]<0||!Number.isInteger(v[18])||v[18]<2||v[18]>63||!(v[18]&2)||![0,1,2,3,4,5].includes(v[6]))return false;
    seen.add(slot);

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <title>Riftburn</title>
+  <rect width="16" height="16" rx="3" fill="#190c18"/>
+  <path fill="#f34116" d="M1 2h2v3h2v4H2V7H1zm14 0h-2v3h-2v4h3V7h1zM4 3l2 1 2-4 2 4 2-1v4H4z"/>
+  <path fill="#ffb331" d="M1 2h1v3h1v2H2V6H1zm14 0h-1v3h-1v2h1V6h1zM7 3h2v2H7z"/>
+  <path fill="#b94b26" d="M5 5h6v1h2v6h-2v3H5v-3H3V6h2z"/>
+  <path fill="#ffe2a1" d="M5 5h6v1h1v5h-2v3H6v-3H4V6h1z"/>
+  <path fill="#281323" d="M4 7h1v1h2v2H4zm8 0h-1v1H9v2h3zM7 10h2v2H7zm0 3h2v2H7z"/>
+  <path fill="#ff300b" d="M5 8h2v1H5zm4 0h2v1H9z"/>
+</svg>

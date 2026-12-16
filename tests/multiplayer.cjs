@@ -21,7 +21,7 @@ require('./simulation.cjs')(`
  arena.roster('host',[['second',{suit:0}]]);
  const other=players.find(p=>p.peer==='second');
  assert.notEqual(other.name,me.name);
- assert.equal(others(),2);
+ assert.equal(others(),6);
  function others(){return players.filter(p=>!p.peer).length}
  assert.notEqual(palette(other)[0],palette(me)[0]);
  assert.equal(new Set(humanColors.map(c=>c[0])).size,humanColors.length);
@@ -35,6 +35,9 @@ require('./simulation.cjs')(`
  const snap=JSON.parse(JSON.stringify(arena.snapshot()));
  assert(!arena.receive('second',{...snap,p:[snap.p[0],snap.p[0]]}));
  assert(!arena.receive('second',{...snap,d:[]}));
+ const invalidBot=JSON.parse(JSON.stringify(snap));
+ invalidBot.p.find(row=>!row[1])[0]=8;
+ assert(!arena.receive('second',invalidBot));
  assert(!arena.receive('second',{...snap,p:[...snap.p,[null]]}));
  assert(!arena.receive('unregistered',snap));
  assert(arena.receive('second',snap));
@@ -52,10 +55,10 @@ require('./simulation.cjs')(`
  };
  frag(botTarget,1);assert.equal(notice,'FRAGGED A BOT');assert(smirk>0);
  frag(rival,2);assert.equal(notice,'FRAGGED '+rival.name);
- assert.deepEqual(rankedPlayers().map(p=>p.name).filter(n=>n==='BOT'),['BOT','BOT']);
+ assert.deepEqual(rankedPlayers().map(p=>p.name).filter(n=>n==='BOT'),Array(6).fill('BOT'));
  arena.roster('second',[]);
- assert.equal(others(),3);assert.equal(me.name,tag);assert.equal(me.slot,slot);
- assert.equal(players.length,4);
+ assert.equal(others(),7);assert.equal(me.name,tag);assert.equal(me.slot,slot);
+ assert.equal(players.length,8);
  arena.roster('second',Array.from({length:7},(_,i)=>['peer'+i,{suit:0}]));
  assert.equal(players.length,8);
  assert.equal(new Set(players.map(p=>p.name)).size,8);
