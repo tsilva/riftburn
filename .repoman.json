@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "ci": {"commands": [{"id": "test", "command": "pnpm test"}]},
+  "websites": {
+    "riftburn.tsilva.eu": {
+      "url": "https://riftburn.tsilva.eu/",
+      "ga4-expectation": "required",
+      "ga4-verification-path": "/",
+      "sentry-expectation": "required",
+      "sentry-verification-path": "/"
+    }
+  }
+}

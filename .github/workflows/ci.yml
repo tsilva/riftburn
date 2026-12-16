@@ -1,0 +1,27 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  game:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: tsilva/.github/.github/actions/setup-node-pnpm@26219cba248efa0beeeac90f6384d8ce663d89b4
+        with:
+          node-version: '24'
+      - run: pnpm test
+      - run: pnpm offline
+      - run: pnpm build --mode test
+  secret-scanning:
+    uses: tsilva/.github/.github/workflows/secret-scanning.yml@26219cba248efa0beeeac90f6384d8ce663d89b4
+    with:
+      current_files: true

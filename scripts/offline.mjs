@@ -1,0 +1,18 @@
+import {readFileSync, mkdirSync, writeFileSync} from 'node:fs';
+import {Script} from 'node:vm';
+import assert from 'node:assert/strict';
+
+const read = file => readFileSync(file, 'utf8');
+const cover = readFileSync('src/cover.png').toString('base64');
+const sounds = JSON.parse(read('src/sounds.json'));
+assert.equal(Object.keys(sounds).length, 21);
+const code = read('src/game.js')
+  .replace("import coverURL from './cover.png';", () => 'const coverURL="data:image/png;base64,' + cover + '";')
+  .replace("import samples from './sounds.json';", () => '/* ' + read('public/Freedoom.txt') + '*/\nconst samples=' + JSON.stringify(sounds) + ';');
+new Script(code);
+const page = read('index.html')
+  .replace('<link rel="stylesheet" href="/src/style.css">', () => '<style>' + read('src/style.css') + '</style>')
+  .replace('<script type="module" src="/src/game.js"></script>', () => '<script>\n' + code + '\n</script>');
+assert(!page.includes('="/src/'));
+mkdirSync('offline', {recursive:true});
+writeFileSync('offline/Riftburn.html', page);

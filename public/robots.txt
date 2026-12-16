@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://riftburn.tsilva.eu/sitemap.xml

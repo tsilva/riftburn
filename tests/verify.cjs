@@ -1,0 +1,38 @@
+require('./simulation.cjs')(`
+ console.log(map.map(s=>s.length))
+ startMatch();let reachable=0;for(let x=1;x<N-1;x++)for(let y=1;y<N-1;y++)if(!wall(x,y)){if(x!=10||y!=17)assert(route(me,{x,y}).length);reachable++}
+ console.log(reachable,'walkable tiles, all connected');
+
+ // Verify the exact frag threshold and rematch with player and bot wins.
+ for(let scorer of [0,2]){
+ startMatch();
+ const killer=players[scorer],target=players[1];
+ for(let i=0;i<10;i++){
+ target.immune=0;damage(target,killer,200);assert.equal(killer.kills,i+1);
+ if(i<9){assert(!winner);spawn(target)}
+ }
+ assert.equal(winner,killer);assert.equal(page,'end');assert.equal(mode,'menu');
+ startMatch();assert(!winner);assert.equal(mode,'play');assert(players.every(p=>!p.kills&&!p.deaths&&!p.dead));assert(!orbs.length&&!feed.length&&!corpses.length)
+ }
+ for(let k=0;k<6;k++){
+ startMatch();
+ Object.assign(players[1],{x:10.5,y:15.5,immune:0,armor:0});
+ me.cool=0;me.gun=k;
+ let before=me.ammo[k];shoot(me,me.angle);assert.equal(me.ammo[k],before-1);
+ if(k===2)for(let t=0;t<40;t++)tick(.01);
+ assert(players[1].hp<100);
+ }
+ console.log('Player win, bot win, rematches, and six weapon hit checks passed.');
+ for(let level=0;level<3;level++){
+ opts.skill=level;startMatch();
+ for(let t=0;t<60*300&&!winner;t++){
+ let v=players.filter(p=>p!==me&&!p.dead&&sight(me,p)).sort((a,b)=>dist(a,me)-dist(b,me))[0]
+ if(v)me.angle=atan2(v.y-me.y,v.x-me.x);
+ keys={KeyW:!v,KeyJ:!!v,ArrowRight:!v&&t%70<17};
+ tick(1/60);
+ for(let p of players){assert(free(p.x,p.y));assert(p.hp>=0&&p.hp<=100);assert(p.ammo.every(n=>n>=0))}
+ }
+ console.log('Difficulty',level,clock.toFixed(2),players.map(p=>p.kills),winner?.name);assert(winner)
+ }
+
+`);
