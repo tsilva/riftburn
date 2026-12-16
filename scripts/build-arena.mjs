@@ -1,0 +1,8 @@
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import simulation from './simulation.cjs';
+
+const worker=readFileSync('arena/worker.mjs','utf8');
+const marker='  // GAME_SIMULATION';
+if(worker.split(marker).length!==2)throw Error('Missing simulation marker');
+mkdirSync('arena-build',{recursive:true});
+writeFileSync('arena-build/arena.mjs',worker.replace(marker,simulation));

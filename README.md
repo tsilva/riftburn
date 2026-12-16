@@ -63,8 +63,7 @@ Run `npm run dev -- --port auto` to try the game locally. Open the printed addre
 
 ## Online privacy
 
-**Join Arena** uses [Trystero](https://github.com/dmotz/trystero) to discover peers on public relays. Game updates travel directly over WebRTC or between tabs on the same origin. Players may see each other’s IP addresses. The oldest active peer runs the simulation, and another takes over when it leaves. The room supports up to 32 slots and works best in small groups. It has no paid relay or dedicated server. Networks that block direct connections can separate players. If discovery fails, the game remains playable with bots. **Solo Match** skips peer discovery.
-
+**Join Arena** connects everyone to one server over a secure WebSocket. The server assigns nicknames and colors and runs the same round for everyone, even when the first player leaves. Up to 32 people can play together. If the arena is full or the connection drops, the game shows the connection status and retries. Rejoining gives you a new player slot and score. Choose **Solo Match** to play offline.
 
 On the hosted game, visit measurement and error reporting are optional. **Allow** turns on Google Analytics and Sentry for the current page. Choose **No thanks** or start playing to leave both off. The offline game contains neither service.
 

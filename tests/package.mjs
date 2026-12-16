@@ -31,12 +31,12 @@ async function fake(url,opts){
 assert.equal(new URL(url).origin,project.publisher);
 return serve(new Request(url,{...opts,headers:{...opts.headers,'Content-Length':String(Buffer.byteLength(opts.body))}}),bucket,async token=>token==='fixture');
 }
-// Cover, CSS, main game, optional diagnostics, and lazy multiplayer transport.
-for (const n of [5,0]){
+// Cover, CSS, main game and optional diagnostics.
+for (const n of [4,0]){
  const receipt=await publishSiteAssets(pub,project,digest,fake,async()=>'fixture',{mode:'storage'});
  console.log(receipt.uploaded,receipt.reused,receipt.uploadedBytes);assert.equal(receipt.uploaded,n);
 }
-assert.equal(objects.size,6);
+assert.equal(objects.size,5);
 assert((await readFile(root+'/index.html','utf8')).includes(digest));
 assert.equal((await readdir(root+'/assets')).length,0);
 console.log('Versioned graph, isolated publisher, manifest and repeat publication passed');

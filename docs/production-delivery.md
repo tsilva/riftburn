@@ -29,3 +29,11 @@ The `r2` section in `.github/scripts/production-delivery.json` selects this prof
 4. Reconcile R2 locally on demand outside deployment. Build a per-project index of deployment IDs and complete manifests. Protect live, staged, retained and rollback releases, in-flight uploads and a grace window for old tabs. Dry-run the unreferenced set, including orphan manifests. Stop on partial inventory, missing records or changed state. Recheck references immediately before any separately authorized deletion. Keep delete access out of CI.
 
 The [Production Delivery skill](https://github.com/tsilva/private-skills/tree/main/skills/private-skills_production-delivery) maintains this scaffold.
+
+## Shared multiplayer arena
+
+CI builds and tests the standalone arena module from the browser game rules. Run `pnpm arena` locally to inspect the module. The client never chooses a room or takes over the simulation. The Worker routes all upgrades to one named SQLite Durable Object. Its round stays in memory and ends when the last connection leaves. Deployments can disconnect players and reset the match.
+
+For a compatible server update, dispatch **Arena delivery** on main after the exact commit passes CI, then verify the WebSocket before dispatching **Production delivery**. The pinned reusable uploader retrieves only the CI artifact and the Worker-specific deployment credential via GitHub OIDC. Keep the workflow pin and the Infisical identity's bound claims in sync. Rotate the scoped credential in Infisical before expiry. The server requires no runtime secrets. Roll back by restoring the known-good game and Worker sources, passing CI and repeating delivery.
+
+Run `node tests/live-room.mjs` concurrently on two machines with Node 22 or newer. Both should report the same slots and matching frame digests at common round times. Verify that **Join Arena** shows both nicknames and that leaving on one machine keeps the other in the same round. This test briefly occupies two public player slots.

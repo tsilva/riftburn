@@ -45,6 +45,13 @@ jobs:
           path: riftburn-worker.mjs
           retention-days: 1
           if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: riftburn-arena
+          path: arena-build/arena.mjs
+          retention-days: 1
+          if-no-files-found: error
   secret-scanning:
     uses: tsilva/.github/.github/workflows/secret-scanning.yml@26219cba248efa0beeeac90f6384d8ce663d89b4
     with:

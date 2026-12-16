@@ -1,0 +1,20 @@
+name: Arena delivery
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: riftburn-arena-production
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    if: >-
+      github.ref == 'refs/heads/main' && github.repository_id == '1499240245' &&
+      github.actor_id == '26742' && github.triggering_actor == 'tsilva'
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: tsilva/riftburn/.github/workflows/arena-upload.yml@475fcc883acfc618b78a99f9245cc65bfd55d29e
+    with:
+      identity: ae099f78-8703-4bc8-aaea-37de38fa8287

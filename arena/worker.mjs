@@ -1,0 +1,90 @@
+// The build inlines the same rules as Solo Match without the rendering loop.
+export function createMatch(){
+  const gold='#ffb549',fire='#ff4a21',sound=()=>{};
+  // GAME_SIMULATION
+  // Use a neutral listener for spatial effects. Every human is remote.
+  me={x:10.5,y:10.5};room={};
+  return {
+    roster(peers){
+      arena.roster(null,peers);
+      if(!roundId)resetArena();
+    },
+    input:arena.input,
+    step(elapsed){
+      if(winner&&Date.now()>=restartAt)resetArena();
+      for(let t=Math.min(.12,elapsed);t>0&&!winner;t-=1/90)tick(Math.min(t,1/90));
+      return arena.snapshot();
+    }
+  };
+}
+
+const name='the-crucible';
+export default {
+  fetch(request,env){
+    const url=new URL(request.url);
+    if(url.pathname==='/health')return Response.json({room:name,protocol:1},{headers:{'Cache-Control':'no-store'}});
+    if(url.pathname!=='/ws')return new Response(null,{status:404});
+    const origin=request.headers.get('Origin');
+    if(origin&&origin!=='https://riftburn.tsilva.eu')return new Response(null,{status:403});
+    if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')
+      return new Response(null,{status:426});
+    return env.ROOM.get(env.ROOM.idFromName(name)).fetch(request);
+  }
+};
+
+export class Crucible {
+  clients=new Map();
+  sync(){
+    if(this.clients.size){
+      this.match.roster(Array.from(this.clients.values(),p=>[p.id,{suit:p.suit}]));
+    }else{
+      clearInterval(this.timer);
+      this.match=null;
+    }
+  }
+  remove(ws,code=1000){
+    if(!this.clients.delete(ws))return;
+    try{ws.close(code)}catch{}
+    this.sync();
+  }
+  frame(){
+    const now=Date.now();
+    for(const [ws,c] of this.clients)if(now-c.last>22000)this.remove(ws,4000);
+    if(!this.clients.size)return;
+    const state=JSON.stringify(this.match.step((now-this.last)/1000));
+    this.last=now;
+    for(const ws of this.clients.keys()){
+      try{ws.send(state)}catch{this.remove(ws)}
+    }
+  }
+  fetch(request){
+    const [client,ws]=Object.values(new WebSocketPair());
+    const response=new Response(null,{status:101,webSocket:client});
+    ws.accept();
+    if(this.clients.size>=32){
+      ws.send('{"full":true}');ws.close(4001);
+      return response;
+    }
+    const suit=Number(new URL(request.url).searchParams.get('suit'));
+    const c={id:crypto.randomUUID(),suit:[0,1,2,3].includes(suit)?suit:0,last:Date.now(),input:0};
+    this.clients.set(ws,c);
+    if(!this.match){
+      this.match=createMatch();this.last=c.last;
+      this.timer=setInterval(()=>this.frame(),50);
+    }
+    this.sync();
+    ws.addEventListener('message',({data})=>{
+      if(!this.clients.has(ws))return;
+      if(typeof data!=='string'||data.length>180)return this.remove(ws,4002);
+      const now=Date.now();
+      if(now-c.input<15)return;
+      c.last=c.input=now;
+      let command;
+      try{command=JSON.parse(data)}catch{return this.remove(ws,4002)}
+      this.match.input(c.id,command);
+    });
+    for(const event of ['close','error'])ws.addEventListener(event,()=>this.remove(ws));
+    ws.send(JSON.stringify({id:c.id}));
+    return response;
+  }
+}

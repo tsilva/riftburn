@@ -1,34 +1,70 @@
-import {test} from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import {attachRoom} from '../src/room.js';
+import {connectRoom,endpoint} from '../src/room.js';
+import worker,{createMatch,Crucible} from '../arena-build/arena.mjs';
 
-test('same-browser peers do not report a failed connection after a normal host exit',async t=>{
-  let channel;
-  globalThis.window={};
-  t.after(()=>delete globalThis.window);
-  window.BroadcastChannel=class {
-    constructor(){channel=this}
-    postMessage(){}
-    close(){}
-  };
-  const listeners={};
-  const room={
-    getSelf:async()=>({peerId:'self'}),getPeers:()=>({}),
-    makeAction:()=>({onMessage(){},async send(){}}),
-    onPeerJoin(){},onPeerLeave(){},onError(fn){listeners.error=fn},async leave(){}
-  };
-  const link=await attachRoom(room,{suit:()=>0,hidden:()=>false,roster(){}});
-  t.after(()=>link.leave());
-  const peerId='earlier-player';
-  const timeout=()=>listeners.error({code:'peer-connect-failed',peerId});
-  channel.onmessage({data:[peerId,null,0,[Date.now()-4000,1,0]]});
-  assert.equal(link.host,false);
-  timeout();
-  channel.onmessage({data:[peerId,null,-1]});
-  assert.equal(link.host,true);
-  assert.equal(link.status,'1 ONLINE');
-  timeout();
-  assert.equal(link.status,'1 ONLINE');
-  listeners.error({code:'peer-connect-failed',peerId:'different-peer'});
-  assert.equal(link.status,'PEER UNREACHABLE');
+test('device, query and region cannot select a different arena',async()=>{
+  const seen=[];
+  const ROOM={idFromName:name=>name,get:id=>({fetch(){seen.push(id)}})};
+  for(const query of ['?suit=0','?room=elsewhere&suit=2']){
+    const req=new Request('https://arena.example/ws'+query,{headers:{Upgrade:'websocket',Origin:'https://riftburn.tsilva.eu'}});
+    await worker.fetch(req,{ROOM});
+    req.headers.set('Origin','https://other.example');
+    assert.equal(worker.fetch(req,{ROOM}).status,403);
+  }
+  assert.deepEqual(seen,['the-crucible','the-crucible']);
+});
+
+test('one simulation accepts controls, survives the first departure and resets when empty',()=>{
+  const room=new Crucible();
+  const a={send(data){this.state=JSON.parse(data)}},b={...a};
+  room.match=createMatch();room.last=Date.now()-50;
+  for(const [ws,id] of [[a,'a'],[b,'b']])room.clients.set(ws,{id,suit:1,last:Date.now()});
+  room.sync();room.frame();
+  assert.deepEqual(a.state,b.state);
+  const player=s=>s.p.find(x=>x[1]==='b');
+  const start=player(a.state);
+  room.match.input('b',[1,0,0,1.57,0,1,1,0]);
+  for(let i=0;i<8;i++){room.last-=50;room.frame()}
+  assert.deepEqual(a.state,b.state);
+  assert(player(a.state)[3][1]>start[3][1]);
+  assert(player(a.state)[4][1]<48);
+  const prev=b.state;
+  room.remove(a);room.last-=50;room.frame();
+  assert.equal(player(b.state)[6],start[6]);
+  assert.equal(b.state.p.filter(p=>p[1]).length,1);
+  assert(b.state.t>prev.t);
+  room.remove(b);assert.equal(room.match,null);
+});
+
+test('client waits for server membership, sends changed controls and reconnects',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  let ws,accepted=false;
+  class Socket {
+    constructor(url){assert.equal(url,endpoint+'?suit=2');ws=this}
+    readyState=1;bufferedAmount=0;sent=[];
+    send(data){this.sent.push(data)}
+    close(){this.onclose?.()}
+    message(data){this.onmessage({data:JSON.stringify(data)})}
+  }
+  const link=connectRoom({suit:()=>2,hidden:()=>false,controls:()=>[1,0,0,0,0,1,0,0],
+    receive:(id,s)=>id==='a'&&accepted},Socket);
+  const first=ws;
+  const state={p:[[0,'a'],[1,'b'],[2,'']]};
+  ws.message({id:'a'});ws.message(state);assert(!link.ready);
+  accepted=true;ws.message(state);assert(link.ready);assert.equal(link.status,'2 ONLINE');
+  link.update(0);link.update(60);assert.equal(ws.sent.length,1);
+  t.mock.timers.tick(5001);assert(!link.ready);assert.equal(link.status,'RECONNECTING');
+  t.mock.timers.tick(800);assert.notEqual(first,ws);
+  first.message(state);assert(!link.ready);
+  ws.message({id:'a'});ws.message(state);assert(link.ready);
+  link.leave();const last=ws;t.mock.timers.tick(20000);assert.equal(last,ws);
+});
+
+test('all 32 human slots have unique identities',()=>{
+  const match=createMatch();
+  match.roster(Array.from({length:32},(_,i)=>['id'+i,{suit:0}]));
+  const {p}=match.step(.05);
+  assert.equal(p.length,32);
+  for(const k of [0,1,6])assert.equal(new Set(p.map(row=>row[k])).size,32);
 });
