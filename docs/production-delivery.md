@@ -1,5 +1,22 @@
 # Production delivery
 
+## Website release
+
+Run **Production delivery** on main as the owner after the exact push passes CI.
+The separate arena workflow is unnecessary for website-only releases. Select
+`full_handoff` for a cold transfer or recovery. A routine dispatch can use a
+previous promoted index, but still verifies every public object. Both paths
+match early artifact IDs, transfer mode and manifest to the completed stage
+before promotion. Failed staging may leave unused immutable assets or maps.
+
+Only the canonical homepage is a candidate for a one-day Cloudflare lifetime.
+Browsers revalidate it. The isolated purge targets that URL after promotion,
+including when restoring a known-good release. Prove the purge while the
+page still bypasses caching before adding its host to the shared eligibility
+rule. Keep the arena, query strings, cookies, authorization and range
+requests outside shared HTML caching. Keep old manifests through the cache
+and rollback windows.
+
 ## Delivery standards
 
 Apply these requirements when setting up or reviewing a site. Check the actual workflow and provider configuration. The scaffold automates a subset of the checks.

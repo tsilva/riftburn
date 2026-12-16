@@ -32,7 +32,7 @@ runs:
         test -s .vercel/output/static/index.html
         test ! -e .vercel/output/functions || test -z "$(find .vercel/output/functions -mindepth 1 -print -quit)"
         node .github/staging/assets.mjs
-    - uses: tsilva/.github/.github/actions/production-delivery@26219cba248efa0beeeac90f6384d8ce663d89b4
+    - uses: tsilva/.github/.github/actions/production-delivery@28f2ae357ce4a939337feec443686567e77a7459
       with:
         output-directory: ${{ github.workspace }}/.vercel/output
         inject-debug-ids: 'true'

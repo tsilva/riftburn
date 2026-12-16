@@ -14,15 +14,33 @@ permissions:
 
 jobs:
   stage:
-    uses: tsilva/.github/.github/workflows/r2-prebuilt.yml@26219cba248efa0beeeac90f6384d8ce663d89b4
+    uses: tsilva/.github/.github/workflows/r2-prebuilt.yml@28f2ae357ce4a939337feec443686567e77a7459
     with:
       promote: true
+      parallel-preparation: true
       assets: true
       asset-mode: all
       next: false
       previous-release: ${{ inputs.previous-release }}
     secrets:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+  handoff:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      maps: ${{ steps.early.outputs.sentry-artifact }}
+      assets: ${{ steps.early.outputs.public-assets }}
+      manifest: ${{ steps.early.outputs.manifest }}
+      incremental: ${{ steps.early.outputs.incremental }}
+    steps:
+      - id: early
+        uses: tsilva/.github/.github/actions/r2-prebuilt/observe@07d82597e9356dc62fcf76355a9f7afe85c689c7
+        with:
+          assets: 'true'
 
   verify:
     needs: stage
@@ -33,7 +51,7 @@ jobs:
       deployment: false
     permissions: {}
     steps:
-      - uses: tsilva/.github/.github/actions/r2-prebuilt/verify@26219cba248efa0beeeac90f6384d8ce663d89b4
+      - uses: tsilva/.github/.github/actions/r2-prebuilt/verify@28f2ae357ce4a939337feec443686567e77a7459
         env:
           PROMOTE: 'true'
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -43,29 +61,29 @@ jobs:
           DEPLOYMENT_ID: ${{ needs.stage.outputs.deployment }}
 
   upload:
-    needs: stage
+    needs: handoff
     permissions:
       contents: read
       actions: read
       id-token: write
     uses: tsilva/.github/.github/workflows/production-sentry-upload.yml@26219cba248efa0beeeac90f6384d8ce663d89b4
     with:
-      artifact_id: ${{ needs.stage.outputs.sentry-artifact }}
+      artifact_id: ${{ needs.handoff.outputs.maps }}
 
   publish-assets:
-    needs: stage
+    needs: handoff
     permissions:
       contents: read
       actions: read
       id-token: write
     uses: ./.github/workflows/public-asset-publish.yml
     with:
-      artifact-id: ${{ needs.stage.outputs.public-assets }}
-      manifest: ${{ needs.stage.outputs.manifest }}
-      incremental: ${{ needs.stage.outputs.incremental == 'true' }}
+      artifact-id: ${{ needs.handoff.outputs.assets }}
+      manifest: ${{ needs.handoff.outputs.manifest }}
+      incremental: ${{ needs.handoff.outputs.incremental == 'true' }}
 
   promote:
-    needs: [stage, verify, upload, publish-assets]
+    needs: [stage, handoff, verify, upload, publish-assets]
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     environment:
@@ -84,6 +102,11 @@ jobs:
           MANIFEST: ${{ needs.stage.outputs.manifest }}
           MAPS: ${{ needs.stage.outputs.sentry-artifact }}
           ASSETS: ${{ needs.stage.outputs.public-assets }}
+          INCREMENTAL: ${{ needs.stage.outputs.incremental }}
+          EARLY_MAPS: ${{ needs.handoff.outputs.maps }}
+          EARLY_ASSETS: ${{ needs.handoff.outputs.assets }}
+          EARLY_MANIFEST: ${{ needs.handoff.outputs.manifest }}
+          EARLY_INCREMENTAL: ${{ needs.handoff.outputs.incremental }}
           RECEIPT: ${{ needs.publish-assets.outputs.receipt }}
         run: python3 .github/scripts/verify_edge.py receipt
       - name: Promote the verified prebuilt deployment
@@ -94,8 +117,17 @@ jobs:
           DEPLOYMENT_ID: ${{ needs.stage.outputs.deployment }}
           MANIFEST: ${{ needs.stage.outputs.manifest }}
 
+  refresh-pages:
+    needs: promote
+    permissions:
+      actions: read
+      id-token: write
+    uses: tsilva/.github/.github/workflows/refresh-riftburn.yml@b3c89446ad1c89ee7bfe3e235b001939885967dc
+
   verify-pages:
-    needs: [stage, promote]
+    needs: [stage, promote, refresh-pages]
+    if: >-
+      always() && !cancelled() && needs.promote.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     permissions:
@@ -105,6 +137,10 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: .github/scripts
+      - name: Require this release's targeted purge
+        env:
+          REFRESH: ${{ needs.refresh-pages.result }}
+        run: test "$REFRESH" = success
       - name: Check the original promotion through Cloudflare
         run: python3 .github/scripts/verify_edge.py live
         env:

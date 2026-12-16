@@ -22,7 +22,7 @@ runs:
         set -euo pipefail
         [[ "$MODE" == all && "$NEXT" == false && "$PROMOTE" == true ]]
         [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
-    - uses: tsilva/.github/.github/actions/setup-node-pnpm@26219cba248efa0beeeac90f6384d8ce663d89b4
+    - uses: tsilva/.github/.github/actions/setup-node-pnpm@28f2ae357ce4a939337feec443686567e77a7459
       with:
         node-version: '24'
         reuse-hosted-node: 'true'

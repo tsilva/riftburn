@@ -8,6 +8,6 @@ permissions:
   contents: read
 jobs:
   audit:
-    uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@26219cba248efa0beeeac90f6384d8ce663d89b4
+    uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@28f2ae357ce4a939337feec443686567e77a7459
     with:
       url: https://riftburn.tsilva.eu/

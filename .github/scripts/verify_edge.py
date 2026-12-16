@@ -22,6 +22,9 @@ def receipt(env):
     for name in ("ASSETS", "MAPS", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"):
         require(re.fullmatch(r"[1-9][0-9]*", env[name]), "Missing " + name)
     require(env["ASSETS"] != env["MAPS"], "Conflicting artifact IDs")
+    for key in ("ASSETS", "MAPS", "MANIFEST", "INCREMENTAL"):
+        require(env[key] and env[key] == env["EARLY_" + key], "Staging and handoff disagree on " + key)
+    require(env["INCREMENTAL"] in ("true", "false"), "Missing transfer mode")
     result = json.loads(env["RECEIPT"])
     require(result["mode"] == "full" and result["manifestSha256"] == env["MANIFEST"]
             and re.fullmatch("[a-f0-9]{64}", env["MANIFEST"]), "Incorrect publication receipt")
@@ -72,9 +75,12 @@ class Bundles(HTMLParser):
     def __init__(self):
         super().__init__()
         self.urls = set()
+        self.manifests = []
 
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
+        if tag == "meta" and values.get("name") == "release-manifest":
+            self.manifests.append(values.get("content"))
         if tag == "script" and "src" in values:
             url = values["src"]
             # Cloudflare can append its script or a versioned beacon at the edge.
@@ -91,11 +97,11 @@ class Bundles(HTMLParser):
             self.urls.add(values.get("href"))
 
 
-def page(site, path, ttl, release, assets):
+def page(site, path, ttl, release, assets, manifest):
     url = site + path
     headers, body = warm(url) if ttl else get(url)
     if ttl:
-        require(int(headers.get("age", "-1")) in range(ttl + 1), "Unexpected edge age")
+        require(int(headers.get("age", "-1")) in range(ttl), "Unexpected edge age")
     else:
         require(headers.get("cf-cache-status") in ("DYNAMIC", "BYPASS"), "Unexpected cached page")
     policy = {item.strip().lower() for item in headers.get("cache-control", "").split(",")}
@@ -113,6 +119,7 @@ def page(site, path, ttl, release, assets):
     require(headers.get("content-type", "").startswith("text/html"), "Expected HTML")
     parser = Bundles()
     parser.feed(text)
+    require(parser.manifests == [manifest], "Wrong or ambiguous release manifest")
     require(parser.urls and None not in parser.urls, "Missing application bundles")
     for ref in parser.urls:
         if ref not in assets:
@@ -141,7 +148,7 @@ def live(config, release, digest):
         assets[url] = sha
     routes = {"/": 0, **policy["cachedRoutes"]}
     with ThreadPoolExecutor(max_workers=4) as pool:
-        checks = [pool.submit(page, site, path, ttl, release, assets) for path, ttl in routes.items()]
+        checks = [pool.submit(page, site, path, ttl, release, assets, manifest) for path, ttl in routes.items()]
         used = set().union(*(check.result() for check in checks))
         # Small sites prove every HIT. Large sites verify all entry bundles here
         # and already verified every asset through the publisher before promotion.

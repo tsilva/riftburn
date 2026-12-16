@@ -33,14 +33,14 @@ jobs:
       receipt: ${{ steps.verify.outputs.receipt }}
     steps:
       - id: store
-        uses: tsilva/.github/.github/actions/publish-r2-assets@26219cba248efa0beeeac90f6384d8ce663d89b4
+        uses: tsilva/.github/.github/actions/publish-r2-assets@28f2ae357ce4a939337feec443686567e77a7459
         with:
           artifact-id: ${{ inputs.artifact-id }}
           manifest: ${{ inputs.manifest }}
           incremental: ${{ inputs.incremental }}
           verification: storage
       - id: verify
-        uses: tsilva/.github/.github/actions/publish-r2-assets/verify-vite@26219cba248efa0beeeac90f6384d8ce663d89b4
+        uses: tsilva/.github/.github/actions/publish-r2-assets/verify-vite@28f2ae357ce4a939337feec443686567e77a7459
         with:
           manifest: ${{ inputs.manifest }}
           storage: ${{ steps.store.outputs.receipt }}

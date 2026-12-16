@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: tsilva/.github/.github/actions/setup-node-pnpm@26219cba248efa0beeeac90f6384d8ce663d89b4
+      - uses: tsilva/.github/.github/actions/setup-node-pnpm@28f2ae357ce4a939337feec443686567e77a7459
         with:
           node-version: '24'
       - run: pnpm test
@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: tsilva/.github
-          ref: 26219cba248efa0beeeac90f6384d8ce663d89b4
+          ref: 28f2ae357ce4a939337feec443686567e77a7459
           persist-credentials: false
           path: .delivery-tools
           sparse-checkout: |
@@ -53,6 +53,6 @@ jobs:
           retention-days: 1
           if-no-files-found: error
   secret-scanning:
-    uses: tsilva/.github/.github/workflows/secret-scanning.yml@26219cba248efa0beeeac90f6384d8ce663d89b4
+    uses: tsilva/.github/.github/workflows/secret-scanning.yml@28f2ae357ce4a939337feec443686567e77a7459
     with:
       current_files: true

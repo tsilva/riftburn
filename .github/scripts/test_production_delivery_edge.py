@@ -21,7 +21,9 @@ class EdgeTests(unittest.TestCase):
         self.url = f"https://assets.example.test/site-assets/{self.sha}/app.js?v={self.sha}"
         self.manifest = json.dumps({"objects": [{"url": self.url, "sha256": self.sha}]}).encode()
         self.digest = hashlib.sha256(self.manifest).hexdigest()
-        self.html = f'<html data-release="gha-15-1"><script src="{self.url}"></script></html>'.encode()
+        manifest = f"https://assets.example.test/site-assets/{self.digest}/publication.json?v={self.digest}"
+        self.html = (f'<html data-dpl-id="gha-15-1"><meta name="release-manifest" content="{manifest}">'
+                     f'<script src="{self.url}"></script></html>').encode()
         self.headers = {"cf-cache-status": "HIT", "content-type": "text/html",
                         "cache-control": "max-age=0, must-revalidate", "age": "1"}
         self.bypass = "DYNAMIC"
@@ -49,7 +51,8 @@ class EdgeTests(unittest.TestCase):
 
     def test_stale_mixed_missing_and_wrong_bytes(self):
         good = self.html
-        for html in (good.replace(b"gha-15", b"gha-14"), good.replace(b"app.js", b"other.js"),
+        for html in (good.replace(self.digest.encode(), b"b" * 64), good + good,
+                     good.replace(b"release-manifest", b"unrecognized"), good.replace(b"gha-15", b"gha-14"), good.replace(b"app.js", b"other.js"),
                      good + b"gha-12-1", b"challenge"):
             self.html = html
             with self.assertRaises(ValueError):
@@ -73,7 +76,7 @@ class EdgeTests(unittest.TestCase):
                 self.check()
 
     def test_cache_policy(self):
-        for changed in ({"age": "601"}, {"cf-cache-status": "MISS"}, {"set-cookie": "x"},
+        for changed in ({"age": "600"}, {"age": "601"}, {"cf-cache-status": "MISS"}, {"set-cookie": "x"},
                         {"cache-control": "public,max-age=31536000,immutable"}):
             with patch.dict(self.headers, changed), self.assertRaises(ValueError):
                 self.check()
@@ -84,7 +87,11 @@ class EdgeTests(unittest.TestCase):
     def test_promotion_receipt(self):
         result = dict(mode="full", manifestSha256=self.digest, assets=2, uploaded=1, reused=1, publicChecks=2)
         env = dict(ASSETS="888", MAPS="777", GITHUB_RUN_ID="15", GITHUB_RUN_ATTEMPT="1",
-                   MANIFEST=self.digest, RECEIPT=json.dumps(result))
+                   MANIFEST=self.digest, RECEIPT=json.dumps(result), INCREMENTAL="false",
+                   EARLY_MANIFEST=self.digest, EARLY_MAPS="777", EARLY_ASSETS="888", EARLY_INCREMENTAL="false")
+        for key in ("EARLY_MANIFEST", "EARLY_MAPS", "EARLY_ASSETS", "EARLY_INCREMENTAL"):
+            with self.assertRaises(ValueError):
+                edge.receipt(env | {key: "mismatch"})
         self.assertEqual(edge.receipt(env), "gha-15-1")
         for changed in ({"assets": 3}, {"uploaded": -1}, {"publicChecks": 0}, {"mode": "storage"},
                         {"manifestSha256": "b" * 64}, {"reused": True}):

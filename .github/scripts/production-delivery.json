@@ -28,9 +28,9 @@
   "r2": {
     "framework": "vite",
     "trigger": "owner",
-    "sharedRevision": "26219cba248efa0beeeac90f6384d8ce663d89b4",
+    "sharedRevision": "28f2ae357ce4a939337feec443686567e77a7459",
     "sentryRevision": "26219cba248efa0beeeac90f6384d8ce663d89b4",
-    "purgeRevision": null,
+    "purgeRevision": "b3c89446ad1c89ee7bfe3e235b001939885967dc",
     "assetDomain": "assets-riftburn.tsilva.eu",
     "cachedRoutes": {}
   }
