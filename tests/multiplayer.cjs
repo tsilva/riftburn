@@ -13,7 +13,7 @@ require('./simulation.cjs')(`
  arena.input('second',[1,0,0,Math.PI/2,0,1,1,0]);
  for(let i=0;i<30;i++)tick(.01);
  assert(other.y>old);
- assert(other.ammo[1]<72);
+ assert(other.ammo[1]<48);
  arena.input('second',[1,0,0,Math.PI/2,0,1,0,1]);
  tick(.01);assert(other.air);
  const snap=JSON.parse(JSON.stringify(arena.snapshot()));

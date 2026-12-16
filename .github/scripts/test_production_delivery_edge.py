@@ -59,6 +59,19 @@ class EdgeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check()
 
+    def test_known_cloudflare_injections_only(self):
+        original = self.html
+        for src in ("/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=fixture",
+                    "https://static.cloudflareinsights.com/beacon.min.js/v123"):
+            self.html = original + f'<script src="{src}"></script>'.encode()
+            self.check()
+        for src in ("/cdn-cgi/unrecognized.js", "https://example.test/beacon.min.js/v123",
+                    "https://static.cloudflareinsights.com/other.js",
+                    "https://cdn.example.test/cdn-cgi/challenge-platform/scripts/jsd/main.js"):
+            self.html = original + f'<script src="{src}"></script>'.encode()
+            with self.assertRaises(ValueError):
+                self.check()
+
     def test_cache_policy(self):
         for changed in ({"age": "601"}, {"cf-cache-status": "MISS"}, {"set-cookie": "x"},
                         {"cache-control": "public,max-age=31536000,immutable"}):

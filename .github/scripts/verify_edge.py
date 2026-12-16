@@ -77,7 +77,14 @@ class Bundles(HTMLParser):
         values = dict(attrs)
         if tag == "script" and "src" in values:
             url = values["src"]
-            if url == "/cdn-cgi/challenge-platform/scripts/jsd/main.js":
+            # Cloudflare can append its script or a versioned beacon at the edge.
+            # Only these specific script paths are outside the application manifest.
+            resource = urlsplit(url)
+            if (not resource.scheme and not resource.netloc
+                    and resource.path == "/cdn-cgi/challenge-platform/scripts/jsd/main.js"):
+                return
+            if (resource.scheme == "https" and resource.netloc == "static.cloudflareinsights.com"
+                    and re.fullmatch(r"/beacon[.]min[.]js/[a-zA-Z0-9_-]+", resource.path)):
                 return
             self.urls.add(url)
         if tag == "link" and values.get("rel", "").lower() in ("stylesheet", "modulepreload"):
@@ -106,7 +113,12 @@ def page(site, path, ttl, release, assets):
     require(headers.get("content-type", "").startswith("text/html"), "Expected HTML")
     parser = Bundles()
     parser.feed(text)
-    require(parser.urls and parser.urls <= assets.keys(), "Missing or unrecognized application bundles")
+    require(parser.urls and None not in parser.urls, "Missing application bundles")
+    for ref in parser.urls:
+        if ref not in assets:
+            parsed = urlsplit(ref)
+            host = (parsed.hostname or "local")[:80]
+            raise ValueError(f"Unrecognized application bundle at {host} ({parsed.path[:100]!r})")
     return parser.urls
 
 

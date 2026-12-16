@@ -1,7 +1,7 @@
 // One public mesh. Only its elected host simulates damage, bots, loot and the round.
 export async function connectRoom(api) {
   const {joinRoom,getRelaySockets}=await import('trystero');
-  const room=joinRoom({appId:location.host,identity:'none',maxReceiveBytes:24576,trickleIce:true},'the-crucible-v1');
+  const room=joinRoom({appId:location.host,identity:'none',maxReceiveBytes:24576,trickleIce:true},'the-crucible-v2');
   let failed=false;
   room.onError(({code})=>{ if(code==='peer-connect-failed')failed=true });
   return attachRoom(room,api,()=>Object.values(getRelaySockets()).some(s=>s.readyState===1),()=>failed);
@@ -15,7 +15,7 @@ export async function attachRoom(room,api,connected=()=>true,failed=()=>false) {
   let host=self, last=0, ping=0, closed=false, seq=0, lastSeen=-1, pending=false;
   // Same-browser peers may have no routable ICE candidate. Use the same ephemeral
   // room identity for both transports to avoid double-joining when ICE completes.
-  const local=typeof window!=='undefined'&&window.BroadcastChannel?new BroadcastChannel('riftburn-crucible-v1'):null;
+  const local=typeof window!=='undefined'&&window.BroadcastChannel?new BroadcastChannel('riftburn-crucible-v2'):null;
   const near=new Set(), actions=[hello,control,state],handlers=[];
   const listen=(action,fn)=>{handlers[actions.indexOf(action)]=fn;action.onMessage((d,info)=>{
     if(!near.has(info.peerId))fn(d,info)

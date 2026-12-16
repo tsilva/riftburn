@@ -14,6 +14,21 @@ Human players have colored armor and floating nameplates. Bots fill vacant posit
 
 **Solo Match** starts a private round with three bots. It works without connecting to the public room.
 
+## Finding weapons
+
+Every life starts with Pulse. Follow the colored squares on the minimap to numbered crates. Three crates can be active at once. After a pickup, the crate moves to a new location and returns in 12 to 22 seconds. The first time you pick up a weapon each life, you equip it automatically. Ammo packs refill only weapons you own.
+
+| Slot | Weapon | Chance per crate |
+| --- | --- | --- |
+| 1 | Pulse | Starter |
+| 2 | Reapers | 45% |
+| 3 | Scatter | 28% |
+| 4 | Arc | 16% |
+| 5 | Lance | 8% |
+| 6 | Nova | 3% |
+
+Higher slots hit harder. The pilot portrait grins after a frag and shows more wounds as health falls. Health packs heal the portrait too.
+
 ## Play offline
 
 With Node.js 24 or newer, run this from the repository root.

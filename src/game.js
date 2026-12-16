@@ -240,7 +240,7 @@ const lights=[],drops=[],pads=[];
 for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
  let k=map[y][x],pos={x:x+.5,y:y+.5};
  if('hai~nT'.includes(k)){
- if(k!=='~'&&k!=='T')drops.push({...pos,k,t:0});
+ if('hai'.includes(k))drops.push({...pos,k,t:0});
  lights.push({...pos,k})
  }
 }
@@ -407,6 +407,53 @@ const weaponsArt=weapons.map((_,k)=>sprite(180,120,()=>{
 let cameraZ=0,land=0,look=0,showMap=true,mode='menu',page='home',sel=0,keys={},mouse=false,held=false,players=[],me,clock=0,feed=[],particles=[],orbs=[],corpses=[],flash=0,ouch=0,hit=0,kick=0,swap=0,notice='',noteTime=0,walk=0,velocity=0,winner=null,deathBy='',yawHit=0;
 const opts={skill:1,sens:3,sound:4,music:2,shake:1},limit=10;
 const starts=[[10,17],[10,3],[3,10],[17,10],[2,2],[18,2],[18,18],[2,18],[10,6],[10,14],[6,10],[14,10]].map(([x,y])=>({x:x+.5,y:y+.5}));
+// Slot rank is independent of the original sprite and sound indices.
+const ranks=[1,5,0,4,3,2], rank=k=>ranks.indexOf(k)+1;
+const weaponNames=['SCATTER','PULSE','NOVA','LANCE','ARC','REAPERS'];
+const tierColors=['#d2d7d9','#81ff9a','#4addff','#c48aff','#ffac3a','#ff4863'];
+const capacities=[10,48,3,5,8,36], packs=[5,24,1,3,5,20];
+const cooldown=[.5,.22,.85,.61,.48,.16], power=[60,14,230,110,70,17];
+const locations=[];
+for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
+ const pt={x:x+.5,y:y+.5};
+ if('.n'.includes(map[y][x])&&!steps[indexAt(pt.x,pt.y)]&&starts.every(s=>dist(s,pt)>1.65))locations.push(pt)
+}
+const caches=Array.from({length:3},()=>({k:'w',x:0,y:0,t:0,gun:1}));
+drops.push(...caches);
+function rollGun(n=rand()*100){
+ return ranks[n<45?1:n<73?2:n<89?3:n<97?4:5]
+}
+function relocate(d){
+ const valid=locations.filter(p=>dist(p,d)>2.5&&caches.every(q=>q===d||!q.x||dist(q,p)>4)&&
+  players.every(q=>q.dead||dist(q,p)>2));
+ const spot=choice(valid.length?valid:locations);
+ Object.assign(d,spot,{gun:rollGun(),t:0})
+}
+function resetLoot(){
+ for(const d of drops)d.t=0;
+ for(const d of caches){d.x=0;d.y=0}
+ for(const d of caches)relocate(d)
+}
+function replenish(p){
+ let changed=false;
+ for(const k of ranks)if((p.owned&(1<<k))&&p.ammo[k]<capacities[k]){
+  p.ammo[k]=min(capacities[k],p.ammo[k]+(k===1?24:max(1,floor(packs[k]*.4))));changed=true
+ }
+ return changed
+}
+function takeWeapon(p,k){
+ if(p.ammo[k]>=capacities[k])return;
+ const first=!(p.owned&(1<<k));
+ p.owned|=1<<k;
+ p.ammo[k]=min(capacities[k],p.ammo[k]+packs[k]);
+ if(first||!p.ammo[p.gun]){
+  p.gun=k;p.cool=max(p.cool,.19);
+  if(p===me){swap=.22;smirk=.65;sound('change')}
+ }
+ return (first?'GOT ':'AMMO ')+weaponNames[k]
+}
+let smirk=0,pain=0;
+
 let room=null,connecting=false,netEpoch=0,suit=0,netMessage='',restartAt=0,jumpSeq=0,roundId=0;
 const signals='ASH ONYX ION ECHO LYNX BOLT NEON DUSK RUNE WOLF MOTH FLUX KITE APEX VEX ROOK ZINC FANG DASH EMBER TIDE DART JET JOLT MOSS JINX HALO GLINT FINCH HAZE VIPER SPARK TALON LUNA FUSE GHOST BLAZE AXIS DRIFT TUSK SLATE VALE OXIDE CIRCA VOLT ORBIT SPIRE FROST'.split(' ');
 const humanColors=Array.from({length:32},(_,i)=>{
@@ -438,13 +485,13 @@ function online(){
 }
 function allocate(slot,peer,skin){
  const p={slot,peer,id:skin,suit:skin,name:botNames[slot],kills:0,deaths:0};
- spawn(p,starts[slot%starts.length]);if(peer){p.gun=0;giveName(p)}
+ spawn(p,starts[slot%starts.length]);if(peer)giveName(p)
  return p
 }
 function resetArena(){
  roundId++;clock=0;winner=null;restartAt=0;feed=[];orbs=[];corpses=[];particles=[];
- for(const d of drops)d.t=0;
- for(const p of players){p.kills=p.deaths=0;spawn(p,starts[p.slot%starts.length]);if(p.peer)p.gun=0}
+ resetLoot();
+ for(const p of players){p.kills=p.deaths=0;spawn(p,starts[p.slot%starts.length])}
  notify('NEW ROUND')
 }
 function drive(p,dt,f,l,sprint){
@@ -461,11 +508,11 @@ function remote(p,dt){
  const [f,l,sprint,angle,pitch,gun,fire,jumps]=b;
  p.angle=angle;p.pitch=pitch;
  if(p.lastJump!==jumps){if(p.lastJump!==undefined)jump(p);p.lastJump=jumps}
- if(gun!==p.gun&&p.ammo[gun]>0){p.gun=gun;p.cool=max(p.cool,.19)}
- drive(p,dt,f,l,sprint);
+ if(gun!==p.gun&&p.ammo[gun]>0&&p.previousRequest!==gun){p.gun=gun;p.cool=max(p.cool,.19)}
+ p.previousRequest=gun;drive(p,dt,f,l,sprint);
  if(fire||p.pressed){shoot(p,angle);p.pressed=false}
 }
-const packed=['x','y','z','angle','hp','armor','gun','kills','deaths','dead','immune','cool','hurt','burst','anim','vx','vy','vz'];
+const packed=['x','y','z','angle','hp','armor','gun','kills','deaths','dead','immune','cool','hurt','burst','anim','vx','vy','vz','owned'];
 const quant=v=>round(v*1000)/1000;
 const finiteList=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(v=>Number.isFinite(v)&&abs(v)<1e6);
 const arena={
@@ -501,12 +548,13 @@ const arena={
  snapshot(){
   return {r:roundId,t:quant(clock),w:winner?.slot??-1,
     p:players.map(p=>[p.slot,p.peer||'',p.id,packed.map(k=>quant(p[k])),p.ammo,+p.air,signals.indexOf(p.name)]),
-    d:drops.map(d=>quant(max(0,d.t))),
+    d:drops.map(d=>quant(max(0,d.t))),loot:caches.map(d=>[d.x,d.y,d.gun]),
     o:orbs.map(o=>[o.owner.slot,...['x','y','z','vx','vy','vz','t'].map(k=>quant(o[k]))]),
     f:feed.map(h=>[h.p.slot,h.q.slot,quant(h.t)])}
  },
  receive(self,s){
   if(!s||!Number.isSafeInteger(s.r)||!Number.isFinite(s.t)||s.t<0||s.t>1e6||
+    !Array.isArray(s.loot)||s.loot.length!==3||!s.loot.every(v=>finiteList(v,3)&&ranks.slice(1).includes(v[2])&&locations.some(p=>p.x===v[0]&&p.y===v[1]))||
     !Array.isArray(s.p)||s.p.length>32||!finiteList(s.d,drops.length)||!Array.isArray(s.o)||s.o.length>96||
     !Array.isArray(s.f)||s.f.length>3||!s.o.every(o=>finiteList(o,8))||!s.f.every(f=>finiteList(f,3)))return false;
   const next=[],seen=new Set();
@@ -516,7 +564,7 @@ const arena={
    if(!Number.isInteger(slot)||slot<0||slot>=32||seen.has(slot)||typeof peer!=='string'||peer.length>160||
      (!peer&&slot>3)||(peer&&(!Number.isInteger(tag)||!signals[tag]||next.some(q=>q.name===signals[tag]||q.peer===peer)))||![0,1,2,3].includes(id)||!finiteList(v,packed.length)||!finiteList(ammo,6)||
      v[0]<0||v[0]>=N||v[1]<0||v[1]>=N||!free(v[0],v[1],.2)||v[2]<0||v[2]>5||
-     v[14]<0||![0,1,2,3,4,5].includes(v[6]))return false;
+     v[14]<0||!Number.isInteger(v[18])||v[18]<2||v[18]>63||!(v[18]&2)||![0,1,2,3,4,5].includes(v[6]))return false;
    seen.add(slot);
    const p={slot,peer,id,name:peer?signals[tag]:botNames[slot],ammo:ammo.slice(),air:!!air,path:[],roam:0,think:0,react:.3,strafe:1};
    packed.forEach((k,i)=>p[k]=v[i]);next.push(p)
@@ -537,19 +585,21 @@ const arena={
     if(p===local)kick=[1,.25,.72,.95,.45,.18][p.gun]
    }
    if(p===local){
-    if(p.hp<old.hp){ouch=.26;sound('hurt')}
-    if(p.kills>old.kills){hit=.3;notify('FRAG');sound('frag')}
+    if(p.hp<old.hp){pain=.32;ouch=.26;sound('hurt')}
+    if(p.kills>old.kills){smirk=1.35;hit=.3;notify('FRAG');sound('frag')}
     if(!p.dead&&!old.dead){
       p.angle=old.angle;
       if(dist(old,p)<1.1){p.x+=.55*(old.x-p.x);p.y+=.55*(old.y-p.y)}
-      if(old.gun!==p.gun&&swap>0)p.gun=old.gun
+      if((p.owned&~old.owned)!==0){swap=.22;flash=.16;smirk=.65;notify('GOT '+weaponNames[p.gun]);sound('power')}
+      else if(old.gun!==p.gun&&swap>0&&p.ammo[old.gun]>0&&old.owned===p.owned)p.gun=old.gun
     }
-    if(old.dead&&!p.dead){cameraZ=p.z;look=0;sound('respawn')}
+    if(old.dead&&!p.dead){smirk=pain=0;cameraZ=p.z;look=0;sound('respawn')}
    }else if(p.hp<old.hp){spray(p.x,p.y,p.z+.52,'#e32812',5,1.9)}
   }
   if(first){cameraZ=local.z;look=0;particles=[];corpses=[];notify('YOU ARE '+local.name)}
   local.synced=true;me=local;players=next;roundId=s.r;clock=s.t;
   drops.forEach((d,i)=>d.t=s.d[i]);
+  caches.forEach((d,i)=>{[d.x,d.y,d.gun]=s.loot[i]});
   orbs=s.o.map(([i,x,y,z,vx,vy,vz,t])=>({owner:bySlot(i),x,y,z,vx,vy,vz,t})).filter(o=>o.owner);
   feed=s.f.map(([p,q,t])=>({p:bySlot(p),q:bySlot(q),t})).filter(h=>h.p&&h.q);
   if(me.dead)deathBy=feed.find(h=>h.q===me)?.p.name||'ARENA';
@@ -571,15 +621,15 @@ function predict(dt){
 function spawn(p,start){
  let pos=start||starts.slice().sort((a,b)=>safety(b)-safety(a))[0];
  function safety(o){return min(...players.filter(q=>q!==p&&!q.dead).map(q=>dist(o,q)-(sight(o,q)?3:0)))}
- Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp:100,armor:25,vx:0,vy:0,dead:0,angle:atan2(10.5-pos.y,10.5-pos.x),cool:.28,immune:start?.7:1.35,gun:p.id&&!p.peer&&p!==me?choice([0,1,3,4,5]):0,ammo:[18,72,3,7,22,96],hurt:0,anim:0,target:null,path:[],roam:0,burst:0,think:0,strafe:1,react:.6});
+ Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp:100,armor:25,vx:0,vy:0,dead:0,angle:atan2(10.5-pos.y,10.5-pos.x),cool:.28,immune:start?.7:1.35,gun:1,owned:2,ammo:[0,48,0,0,0,0],pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:0,think:0,strafe:1,react:.6});
  // Corner spawns look along the staircase, clear of the corner buttresses.
  if(starts.includes(pos)&&abs(pos.x-10.5)>7&&abs(pos.y-10.5)>7)p.angle=pos.y<10.5?Math.PI/2:-Math.PI/2;
- if(p===me){cameraZ=p.z;look=land=0;ouch=kick=hit=walk=swap=velocity=noteTime=0;flash=.2;if(!start)sound('respawn')}
+ if(p===me){smirk=pain=0;cameraZ=p.z;look=land=0;ouch=kick=hit=walk=swap=velocity=noteTime=0;flash=.2;if(!start)sound('respawn')}
 }
 function startMatch(){
- clock=0;feed=[];orbs=[];particles=[];corpses=[];winner=null;drops.forEach(d=>d.t=0);
+ clock=0;feed=[];orbs=[];particles=[];corpses=[];winner=null;
  players=['YOU','RAGE','VOID','HEX'].map((name,id)=>({name,id,slot:id,kills:0,deaths:0}));
- me=players[0];me.id=suit;players.forEach((p,i)=>spawn(p,starts[i]));play();sound('begin')
+ me=players[0];me.id=suit;players.forEach((p,i)=>spawn(p,starts[i]));resetLoot();play();sound('begin')
 }
 function release(){keys={};mouse=held=false}
 function capture(){try{screenEl.requestPointerLock()?.catch(()=>{})}catch{}}
@@ -627,7 +677,7 @@ function bot(p,dt){
  p.target=targets[0];p.react=.14+rand()*.3+.16*(2-opts.skill);p.roam=0
  }
  if(!p.target&&(p.roam<0||!p.path.length)){
- let loot=drops.filter(d=>d.t<=0&&((p.hp<70&&d.k=='h')||(p.armor<20&&d.k=='a')||d.k=='n')).sort((a,b)=>dist(p,a)-dist(p,b));
+ let loot=drops.filter(d=>d.t<=0&&((p.hp<70&&d.k=='h')||(p.armor<20&&d.k=='a')||d.k=='w'||(p.ammo[1]<12&&d.k=='i'))).sort((a,b)=>dist(p,a)-dist(p,b));
  let goal=loot.length&&dist(p,loot[0])<6?loot[0]:choice(players.filter(t=>t!==p&&!t.dead))||choice(starts);
  p.path=route(p,goal);p.roam=.8+rand()
  }
@@ -637,7 +687,7 @@ function bot(p,dt){
  if(t&&!t.dead&&sight(p,t)){
  let d=dist(p,t),a=atan2(t.y-p.y,t.x-p.x),f=clamp((d-3)*.52,-.65,.78),u=p.strafe*.63;
  p.angle=a;dx=f*cos(a)-u*sin(a);dy=f*sin(a)+u*cos(a);
- if(p.gun===4&&d>7.8&&p.ammo[1]>0)p.gun=1;
+ p.gun=ranks.slice().reverse().find(k=>p.ammo[k]>0&&(k!==4||d<7.8)&&(k!==2||d>1.8))??1;
  if(p.cool<=0&&p.react<=0&&clock>1.3){
  let err=(rand()-.5)*[.48,.29,.16][opts.skill];
  shoot(p,a+err);p.cool+=[.23,.1,.02][opts.skill]*([1,5].includes(p.gun)?.35:1)
@@ -656,13 +706,13 @@ function notify(s){notice=s;noteTime=1.5}
 function damage(q,p,value){
  if(winner||q.dead||q.immune>0)return;
  let v=round(value),save=min(q.armor,round(v*.42));q.armor-=save;q.hp-=v-save;q.hurt=.12;
- if(q===me){ouch=min(.52,ouch+.12+v*.005);yawHit=atan2(p.y-q.y,p.x-q.x);if(q.hp>0)sound('hurt')}
+ if(q===me){pain=.32;ouch=min(.52,ouch+.12+v*.005);yawHit=atan2(p.y-q.y,p.x-q.x);if(q.hp>0)sound('hurt')}
  if(p===me&&p!==q){hit=.17;if(q.hp>0)sound('hit')}
  spray(q.x,q.y,q.z+.52,'#e32812',5,1.9);
  if(q.hp<=0){
  q.hp=0;q.deaths++;q.dead=2.1;p.kills+=q===p?-1:1;
  if(q===me)deathBy=p===q?'NOVA BLAST':p.name;
- if(p===me&&q!==me){notify('FRAGGED '+q.name);sound('frag');hit=.3}
+ if(p===me&&q!==me){smirk=1.35;notify('FRAGGED '+q.name);sound('frag');hit=.3}
  feed.unshift({t:3.1,p,q});if(feed.length>3)feed.pop();
  spray(q.x,q.y,q.z+.55,'#ac100b',24,4);spray(q.x,q.y,q.z+.45,gold,9,2);
  corpses.push({x:q.x,y:q.y,z:ground(q.x,q.y),t:10,id:q.id});sound(p.gun===2?'gib':'fall',max(.1,1-dist(q,me)/14),q);
@@ -671,6 +721,7 @@ function damage(q,p,value){
 }
 function selectGun(k){
  if(!me||me.dead||me.gun===k)return;
+ if(!(me.owned&(1<<k))){notify('FIND '+weaponNames[k]);return}
  if(me.ammo[k]<=0){notify('NO AMMO');return}
  me.gun=k;swap=.23;me.cool=max(me.cool,.19);sound('change')
 }
@@ -687,11 +738,11 @@ function shoot(p,a){
  const k=p.gun;
  if(p.dead||p.cool>0||winner)return;
  if(p.ammo[k]<=0){
- let j=p.ammo.findIndex(v=>v>0);
+ let j=ranks.slice().reverse().find(v=>p.ammo[v]>0)??-1;
  if(j<0){if(p===me)notify('FIND AMMO');p.cool=.4;return}
  if(p===me)selectGun(j);else p.gun=j;return
  }
- p.ammo[k]--;p.cool=[.72,.108,.9,1.08,.46,.082][k];p.burst=k===5?.06:.095;p.immune=0;
+ p.ammo[k]--;p.cool=cooldown[k];p.burst=k===5?.06:.095;p.immune=0;
  const vol=p===me?1:max(.045,.5-dist(p,me)*.037);
  sound(['blast','pulse','nova','lance','arc','twins'][k],vol,p);
  if(p===me)kick=[1,.25,.72,.95,.45,.18][k];
@@ -714,7 +765,7 @@ function shoot(p,a){
   if(!aim){traceBeam(p,impact(),'#e38aff');return}
   let end=aim;
   for(let q of targets)if(onLine(q,a)&&abs(q.z-p.z-(aim.z-p.z)*dist(q,p)/max(.1,dist(aim,p)))<.5){
-   damage(q,p,human(p)?98:62);end=q
+   damage(q,p,human(p)?power[k]:83);end=q
   }
   traceBeam(p,end,'#e38aff');return
  }
@@ -729,22 +780,22 @@ function shoot(p,a){
    traceBeam(p,end,'#61ff93',true);return
   }
   const chain=players.filter(q=>q!==p&&q!==aim&&!q.dead&&dist(aim,q)<4.2&&sight(aim,q)).sort((a,b)=>dist(aim,a)-dist(aim,b))[0];
-  traceBeam(p,aim,'#61ff93',true);damage(aim,p,human(p)?48:32);
-  if(chain){traceBeam(aim,chain,'#61ff93',true);damage(chain,p,human(p)?32:21)}
+  traceBeam(p,aim,'#61ff93',true);damage(aim,p,human(p)?power[k]:50);
+  if(chain){traceBeam(aim,chain,'#61ff93',true);damage(chain,p,human(p)?40:27)}
   return
  }
  const dealt=new Map();
  for(let i=0;i<(k?1:10);i++){
   let angle=a+(k?(rand()-.5)*(k===5?.095:.021):(i-4.5)*.021+(rand()-.5)*.016);
   let q=targets.find(q=>onLine(q,angle));
-  if(q)dealt.set(q,(dealt.get(q)||0)+(human(p)?(k===5?13:k?16:12):(k===5?8:k?11:8)));
+  if(q)dealt.set(q,(dealt.get(q)||0)+power[k]*(k===0?.1:1)*(human(p)?1:.78));
   else if(i===0)impact()
  }
  for(let [q,n] of dealt)damage(q,p,n)
 }
 function tick(dt){
  clock+=dt;flash=max(0,flash-dt);ouch=max(0,ouch-dt);kick=max(0,kick-3.8*dt);swap=max(0,swap-dt);hit-=dt;noteTime-=dt;
- for(let d of drops)d.t-=dt;
+ for(let d of drops){if(d.t>0&&(d.t-=dt)<=0&&d.k==='w')relocate(d)}
  for(let p of players){
  if(winner)return;
  if(p.dead){gravity(p,dt);p.dead-=dt;if(p.dead<=0)spawn(p);continue}
@@ -760,11 +811,12 @@ function tick(dt){
  let msg;
  if(d.k=='h'&&p.hp<100){msg='HEALTH +'+min(40,100-p.hp);p.hp=min(100,p.hp+40)}
  if(d.k=='a'&&p.armor<100){msg='ARMOR +'+min(50,100-p.armor);p.armor=min(100,p.armor+50)}
- if(d.k=='i'&&p.ammo.some((v,i)=>v<[18,72,0,7,22,96][i])){
- p.ammo=p.ammo.map((v,i)=>min([36,144,9,14,44,192][i],v+[10,40,0,4,12,52][i]));msg='AMMO'
+ if(d.k==='i'&&replenish(p))msg='AMMO';
+ if(d.k==='w')msg=takeWeapon(p,d.gun);
+ if(msg){
+  d.t=d.k==='w'?12+rand()*10:9;
+  if(p===me){flash=.16;notify(msg);sound(d.k==='w'?'power':d.k==='i'?'ammo':'pick')}
  }
- if(d.k=='n'&&p.ammo[2]<9){msg='NOVA +'+min(9-p.ammo[2],4);p.ammo[2]=min(9,p.ammo[2]+4);if(!human(p))p.gun=2}
- if(msg){d.t=d.k=='n'?15:9;if(p===me){flash=.16;notify(msg);sound(d.k==='n'?'power':d.k==='i'?'ammo':'pick')}}
  }
  }
  for(let o of orbs){
@@ -774,7 +826,7 @@ function tick(dt){
  const origin={x:o.x,y:o.y,z:o.z-.53};
  for(let q of players){
  let distance=hypot(dist(q,o),o.z-q.z-.54);
- if(!q.dead&&distance<2.65&&sight(origin,q))damage(q,o.owner,(1-distance/2.65)*(q===o.owner?74:150))
+ if(!q.dead&&distance<2.65&&sight(origin,q))damage(q,o.owner,(1-distance/2.65)*(q===o.owner?74:power[2]))
  }
  spray(o.x,o.y,o.z,'#ff6212',36,4);spray(o.x,o.y,o.z,'#fff478',20,3);sound('explode',max(.08,1-dist(o,me)/15),o);o.t=0
  }
@@ -785,6 +837,16 @@ function tick(dt){
 }
 
 let frame,depth,angles,fw,fh;
+const crates=ranks.map((k,i)=>sprite(56,44,()=>{
+ const c=tierColors[i];
+ bevel(2,7,52,34,c,'#211d26','#070510');
+ bevel(5,11,46,26,'#695866','#100f16',c);
+ rect(3,14,3,20,c);rect(50,14,3,20,c);
+ rect(8,3,13,5,c);rect(35,3,13,5,c);
+ for(let j=0;j<=i;j++)rect(10+j*6,33,4,2,c);
+ txt(i+1,28,14,2,c,'center',1);
+}));
+
 const testColor=(r,g,b)=>(255<<24)|(min(255,b|0)<<16)|(min(255,g|0)<<8)|min(255,r|0);
 function shade(c,v,l){
  return testColor((c&255)*v*(1.14+l*1.03)+7,((c>>8)&255)*v*(1+l*.03)+3,((c>>16)&255)*v*.96+6)
@@ -887,7 +949,11 @@ function world(){
  }
  for(let q of players)if(q!==m&&!q.dead)project(q,q.z+.55,1.1,q.peer?model(q.id,q.angle-atan2(m.y-q.y,m.x-q.x),q.anim,q.air,q.burst>0,palette(q)):bots[q.id][floor(q.anim)%4],{q,shadow:true});
  for(let p of corpses)project(p,p.z+.054,.11,bots[p.id][1],{aspect:5.2,shadow:true});
- for(let d of drops)if(d.t<=0&&dist(m,d)>.44)project(d,ground(d.x,d.y)+.19+.035*sin(clock*3+d.x),d.k=='i'?.225:.31,items[d.k],{light:({h:'#ff312933',a:'#14eaff55',i:'#ffab3733',n:'#ff770099'})[d.k],shadow:true});
+ for(let d of drops)if(d.k!=='w'&&d.t<=0&&dist(m,d)>.44)project(d,ground(d.x,d.y)+.19+.035*sin(clock*3+d.x),d.k=='i'?.225:.31,items[d.k],{light:({h:'#ff312933',a:'#14eaff55',i:'#ffab3733',n:'#ff770099'})[d.k],shadow:true});
+ for(const d of caches)if(d.t<=0&&dist(m,d)>.35){
+  const n=rank(d.gun);
+  project(d,ground(d.x,d.y)+.38+.045*sin(clock*3+d.x),.54,crates[n-1],{light:tierColors[n-1]+'55',shadow:true})
+ }
  for(let o of orbs)project(o,o.z,.88,items.orb);
  for(let p of torches)project(p,ground(p.x,p.y)+.96,.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});
  for(let i=0;i<100;i++){
@@ -971,17 +1037,82 @@ const bar=sprite(640,50,()=>{
  for(let i of [x+3,x+w-5])for(let j of [3,46])stud(i,j)
  }
 },17);
+// Rook, an original 44-pixel pilot portrait. The eyes and jaw react separately.
+function portrait(p){
+ const [trim,bright,shade]=palette(p);
+ const cut='#31151c',low='#763734',mid='#bd6745',skin='#e6995c',hi='#ffcb85';
+ const bleed='#8a081a',red='#f1271a',dark='#100c19';
+ const painFace=pain>0||p.dead,grin=!painFace&&smirk>0,tense=p.burst>0||p.hp<28;
+ const gaze=painFace?Math.sign(sin(yawHit-p.angle))*2:sin(clock*2.35)>.69?1:sin(clock*2.35)<-.69?-1:0;
+ const blink=clock%3.2>.11&&!p.dead?0:1;
+ g.save();g.translate(298,5);g.beginPath();g.rect(0,0,44,40);g.clip();
+ rect(0,0,44,40,gradient(0,40,painFace?'#9a1209':shade,dark));
+ g.translate(22+(painFace?gaze:0),p.dead?5:painFace?1:0);
+ mirror(()=>{
+  poly(shade,0,36,12,30,18,31,23,37,23,41,0,41);
+  poly(trim,10,35,16,31,22,35,15,34,11,38);
+  rect(15,14,5,13,dark);rect(16,16,3,8,trim);rect(17,17,1,5,bright);
+  poly(dark,-1,3,10,3,16,10,15,27,12,34,6,40,-1,40);
+  poly(low,-1,5,10,6,14,12,13,27,10,33,5,38,-1,38);
+  poly(mid,-1,7,9,7,12,13,11,25,8,32,5,35,-1,36);
+  poly(skin,-1,9,9,10,10,17,6,20,10,22,8,28,4,29,-1,26);
+  poly(hi,6,21,11,20,9,23,5,24);
+  poly(cut,9,25,13,21,11,27,7,32);
+  poly(cut,1,17,12,14,11,20,6,22,2,20);
+  poly(dark,0,4,11,4,16,10,14,18,11,14,9,10,0,11);
+ });
+ // Swept silver crest and a team-colored brow band.
+ poly(dark,-15,11,-18,4,-12,6,-14,0,-6,3,-4,-1,8,1,15,5,11,10);
+ poly('#847b79',-13,5,-11,2,-5,5,-4,1,6,2,12,5,5,8,-7,8);
+ poly('#ead7b9',-10,2,-3,6,0,6,-4,2,6,5,10,4,4,2,-6,1);
+ rect(-13,8,26,4,shade);rect(-12,8,24,2,trim);rect(-11,8,13,1,bright);
+ rect(5,7,5,5,dark);rect(6,8,3,3,bright);
+ for(const side of [-1,1]){
+  const angry=painFace?2:grin?-1:1;
+  g.save();g.scale(side,1);
+  poly(cut,1,15+angry,10,13,12,15,3,18+angry,1,18);
+  if(p.dead){line(3,17,9,20,dark,2);line(9,17,3,20,dark,2)}
+  else if(blink||(painFace&&side===-1)||p.hp<25&&side===1){
+   line(3,19,10,17,dark,2);line(4,21,9,20,low)
+  }else{
+   poly('#fff5cc',2,18,10,16,9,19,4,20);
+   rect(5+gaze*side,17,3,3,'#20121c');rect(5+gaze*side,18,1,1,bright);
+   rect(3,20,4,1,low)
+  }
+  g.restore()
+ }
+ poly(low,-1,17,-4,25,0,27,4,25,2,21,0,17);
+ poly(hi,-1,19,-2,24,1,24,0,19);rect(-3,25,2,1,cut);rect(1,25,2,1,cut);
+ poly(low,-10,28,-6,26,0,28,7,26,10,29,6,35,1,37,-6,35);
+ if(grin){
+  poly(dark,-10,26,-4,29,5,29,10,26,6,33,1,35,-6,33);
+  poly('#fff4ca',-8,28,-4,30,4,30,8,28,5,32,-5,32);
+  rect(0,30,1,2,'#9b6849');rect(-3,33,6,1,'#da5951')
+ }else if(painFace||tense){
+  poly(dark,-8,32,-6,28,5,28,8,32,4,35,-5,35);
+  rect(-5,29,10,2,bone);rect(-4,33,8,1,painFace?'#ec4f41':bone)
+ }else{
+  poly(cut,-8,32,-4,29,6,29,8,32,4,31,-4,31);rect(-4,32,7,1,skin)
+ }
+ rect(-3,36,6,1,skin);rect(-10,22,1,5,low);
+ // The damage layers clear as soon as the corresponding health returns.
+ if(p.hp<85){line(-12,21,-6,25,bleed,2);rect(-10,24,2,3,bleed);rect(-10,23,2,1,red)}
+ if(p.hp<65){poly(bleed,3,10,9,10,8,13,6,15,6,21,4,18,4,13);rect(5,12,1,5,red);rect(7,22,2,5,bleed)}
+ if(p.hp<45){rect(-2,25,2,5,bleed);rect(-2,27,1,2,red);poly(bleed,-8,30,-4,31,-4,38,-6,37,-6,34,-8,33);rect(-7,32,2,2,red)}
+ if(p.hp<25){poly(bleed,4,16,11,14,12,20,9,24,9,31,7,27,6,21);rect(7,18,4,1,cut);rect(9,21,1,6,red);rect(3,33,2,6,bleed);rect(-12,13,2,7,red)}
+ g.restore()
+}
 function hud(h){
  let p=me;rect(0,h,W,50,gradient(h,50,'#4e4340','#282428','#181419'));for(let x=8;x<W;x+=19){rect(x,h+6,10,38,'#0e0b0e');rect(x+3,h+12,4,26,'#7f210e');rect(x+4,h+14,2,22,'#bb4713')}g.save();g.translate(W/2,h);g.scale(min(1,W/640),1);g.translate(-320,0);g.drawImage(bar,0,0);
  for(let [x,n,label,c] of [[63,p.ammo[p.gun],weapons[p.gun],gold],[177,p.hp,'HEALTH','#ff522f'],[463,p.armor,'ARMOR','#55dfed'],[577,p.kills,'FRAGS',bone]]){
  txt(n,x+1,12,3,black,'center',2,1,3);txt(n,x,10,3,gradient(10,21,'#fff5ce',c,c),'center',2,1,3);
  txt(label,x,35,1,'#d4c3a9','center',0,2)
  }
- g.save();g.translate(320,25);g.scale(1.34,1.34);if(p.dead)skull(0,0,1.6);else {helm(0,2,...(ouch>.05?colors[1]:palette(p)));if(p.hp<55){line(-7,-3,-4,-1,black);line(-4,-1,-5,2,black);rect(-5,6,2,p.hp<25?7:4,'#a5100d')}if(p.hp<25){line(4,-4,2,0,black);rect(5,6,1,5,fire)}};g.restore();
+ portrait(p);
  for(let j=0;j<weapons.length;j++){
   let x=244+(j%3)*16,y=j<3?10:27;
-  if(j===p.gun)bevel(x-7,y-2,14,15,'#b57836','#682719','#321614');
-  txt(j+1,x,y,1.5,j===p.gun?gold:p.ammo[j]?'#c3aea0':'#54494a','center',1)
+  const k=ranks[j];if(k===p.gun)bevel(x-7,y-2,14,15,'#b57836','#682719','#321614');
+  txt(j+1,x,y,1.5,k===p.gun?gold:p.ammo[k]?tierColors[j]:p.owned&(1<<k)?dim:'#44393d','center',1)
  }
  txt('LIMIT',380,12,1,dim,'center',0,2);txt(limit,380,24,2,gold,'center',1);g.restore();
  let sec=floor(clock)%60;
@@ -1018,7 +1149,8 @@ function automap(){
   rect(x*4,y*4,4,4,map[y][x]=='~'?'#d34412':steps[idx]?'#976438':['#483239','#956036','#326376'][levelOf(z)]);
   if(steps[idx])for(let t of [0,2])rect(x*4,y*4+t,4,1,'#ffcb71')
  }
- for(let d of drops)if(d.t<=0)rect(d.x*4-1,d.y*4-1,2,2,({a:'#6fefff',h:'#ff6861',i:'#d8c7ae',n:gold})[d.k]);
+ for(const d of caches)if(d.t<=0){rect(d.x*4-2,d.y*4-2,5,5,black);rect(d.x*4-1,d.y*4-1,3,3,tierColors[rank(d.gun)-1])}
+ for(let d of drops)if(d.k!=='w'&&d.t<=0)rect(d.x*4-1,d.y*4-1,2,2,({a:'#6fefff',h:'#ff6861',i:'#d8c7ae',n:gold})[d.k]);
  for(let q of players)if(q!==me&&!q.dead){
   let x=round(q.x*4),y=round(q.y*4);
   rect(x-2,y-2,5,5,black);rect(x-1,y-1,3,3,palette(q)[1]);
@@ -1178,7 +1310,8 @@ function drawMenu(){
  if(page==='controls'){
  let rows=[['MOVE','W A S D'],['LOOK','MOUSE / ARROWS'],['CENTER VIEW','Q'],['FIRE','CLICK / J'],['JUMP','SPACE'],['SPRINT','SHIFT'],['WEAPON','1-6 / WHEEL'],['SCORES','HOLD TAB'],['MAP','M'],['PAUSE','ESC / P'],['FULLSCREEN','F']];
  rows.forEach(([a,b],i)=>{txt(a,40,82+i*16,1,dim,'left',1,2);txt(b,308,82+i*16,1,bone,'right',1,2)});
- txt('FIRST TO 10 FRAGS WINS',40,268,1,gold,'left',1,2);
+ txt('FIRST TO 10 FRAGS WINS',40,265,1,gold,'left',1,2);
+ txt('GRAB NUMBERED CRATES / 6 IS RAREST',40,280,1,bone);
  row(0,34,292,200,'BACK')
  }else{
  txt('SOUND FX / FREEDOOM 0.13.0',41,73,1,dim);
@@ -1206,7 +1339,7 @@ document.addEventListener('keydown',e=>{
  }
  keys[k]=true;if(k==='KeyM')showMap=!showMap;
  if(k==='Space'){jump(me);jumpSeq++}if(k==='KeyJ')held=true;if(k==='KeyQ')look=0;
- if(/^Digit[1-6]$/.test(k))selectGun(+k.slice(-1)-1)
+ if(/^Digit[1-6]$/.test(k))selectGun(ranks[+k.slice(-1)-1])
 });
 document.addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('mousemove',e=>{
@@ -1235,11 +1368,12 @@ addEventListener('blur',()=>{release();pause()});
 addEventListener('pagehide',()=>{if(room||connecting){disconnect();menu()}});
 addEventListener('wheel',e=>{
  if(mode!=='play')return;
- for(let i=1;i<=weapons.length;i++){let k=(me.gun+(e.deltaY>0?i:-i)+weapons.length)%weapons.length;if(me.ammo[k]>0){selectGun(k);break}}
+ for(let i=1;i<=weapons.length;i++){let k=ranks[(rank(me.gun)-1+(e.deltaY>0?i:-i)+weapons.length)%weapons.length];if(me.ammo[k]>0){selectGun(k);break}}
 });
 let last=0,lastMenu=-99;
 function loop(time){
  let delta=min(.09,(time-last)/1000);last=time;tNow=time/1000;
+ smirk=max(0,smirk-delta);pain=max(0,pain-delta);
  if(room&&room.host&&winner){if(!restartAt)restartAt=Date.now()+5500;if(Date.now()>=restartAt)resetArena()}
  if(mode==='play'||room){
   while(delta>0&&(mode==='play'||room)){
