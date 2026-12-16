@@ -1,5 +1,4 @@
 // Orthographic, articulated armour. Bake only the angle and pose currently needed.
-export const suits = ['CINDER','HAVOC','FROST','WRAITH'];
 const cache = new Map();
 export function model(suit, theta, step, air, firing, palette) {
   const turn = Math.round(theta * 8 / Math.PI) & 15;

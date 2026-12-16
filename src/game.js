@@ -1,5 +1,5 @@
 import {connectRoom} from './room.js';
-import {model,suits} from './models.js';
+import {model} from './models.js';
 import {offerMonitoring} from './monitoring.js';
 import coverURL from './cover.png';
 import samples from './sounds.json';
@@ -625,6 +625,7 @@ function spawn(p,start){
  if(p===me){smirk=pain=0;cameraZ=p.z;look=land=0;ouch=kick=hit=walk=swap=velocity=noteTime=0;flash=.2;if(!start)sound('respawn')}
 }
 function startMatch(){
+ suit=floor(rand()*4);
  clock=0;feed=[];orbs=[];particles=[];corpses=[];winner=null;
  players=['YOU','RAGE','VOID','HEX'].map((name,id)=>({name,id,slot:id,kills:0,deaths:0}));
  me=players[0];me.id=suit;players.forEach((p,i)=>spawn(p,starts[i]));resetLoot();play();sound('begin')
@@ -1287,12 +1288,6 @@ function drawMenu(){
  }
  txt('DEATHMATCH',170,126,2,'#ffb453','center',0,3);
  names.home.forEach((s,i)=>row(i,42,157+i*32,209,s));
- const mx=288;
- rect(mx-31,158,63,94,'#0a070ace');rect(mx-31,158,63,1,'#c45b33');rect(mx-31,251,63,1,'#873f2a');
- const avatar=model(suit,.38*sin(tNow*1.6),0,false,false,colors[suit]);
- g.drawImage(avatar,mx-34,164,68,68);
- txt(suits[suit],mx,237,1,colors[suit][1],'center',1,1.3);
- badge(mx-31,259,16,'<');badge(mx+16,259,16,'>');txt('SUIT',mx,263,1,bone,'center');
  if(connectRoom)txt('THE CRUCIBLE / ONE GLOBAL ROOM',43,298,1,bone,'left',1);
 
  badge(42,321,15,'<');badge(60,321,15,'>');txt('SELECT',82,325,1,dim,'left',0,1.5);
@@ -1333,7 +1328,6 @@ document.addEventListener('keydown',e=>{
  if(k==='Escape'||k==='KeyP'){back();return}
  if(mode==='menu'){
  if(k==='Enter'||k==='Space'){action();return}
- if(page==='home'&&['ArrowLeft','ArrowRight'].includes(k)){suit=(suit+(k==='ArrowLeft'?3:1))%4;sound('menu');return}
  let dir=['ArrowUp','KeyW','ArrowLeft','KeyA'].includes(k)?-1:['ArrowDown','KeyS','ArrowRight','KeyD'].includes(k)?1:0;
  if(dir){let n=names[page].length;if(page==='options'&&sel<5&&['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(k))change(dir);else sel=(sel+dir+n)%n;audioInit();sound('menu')}
  return
@@ -1355,7 +1349,7 @@ screenEl.addEventListener('mousedown',e=>{
  if(e.button!==0)return;
  if(mode==='menu'){
  let r=locate(e);
- if(!r&&page==='home'){let [x,y]=point(e);if(x>=256&&x<=320&&y>=158&&y<=275){suit=(suit+(x<288?3:1))%4;sound('menu');return}if(y>=318&&y<=338){if(x>=140&&x<235)action();else if(x>=42&&x<130)sel=(sel+(x<60?names.home.length-1:1))%names.home.length}}
+ if(!r&&page==='home'){let [x,y]=point(e);if(y>=318&&y<=338){if(x>=140&&x<235)action();else if(x>=42&&x<130)sel=(sel+(x<60?names.home.length-1:1))%names.home.length}}
  if(r){
  sel=r.i;
  if(page==='options'&&sel<5&&point(e)[0]>=206&&point(e)[0]<259){change(-1);audioInit();sound('menu')}else action()

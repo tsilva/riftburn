@@ -8,7 +8,7 @@
 
 # Riftburn
 
-Race to ten frags in The Crucible. Take the stairs to the upper walkways, jump across to the middle deck or drop into the pit for a shortcut. [Play Riftburn](https://riftburn.tsilva.eu/) on a desktop browser. Choose a suit with the left and right arrows, then press **Enter** on **Join Arena**. Everyone joins The Crucible. The display above your crosshair shows your random nickname and the number of people connected.
+Race to ten frags in The Crucible. Take the stairs to the upper walkways, jump across to the middle deck or drop into the pit for a shortcut. [Play Riftburn](https://riftburn.tsilva.eu/) on a desktop browser. Press **Enter** on **Join Arena**. You get a random suit when you enter The Crucible and keep it through respawns. The display above your crosshair shows your random nickname and the number of people connected.
 
 Human players have colored armor and floating nameplates. Bots fill vacant positions until four fighters are playing, then step aside as people join. The first player to ten frags wins. A new online round starts automatically. Press **Esc** and choose **End Match** to leave. Opening the menu keeps the online match running.
 

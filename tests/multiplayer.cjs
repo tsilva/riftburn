@@ -1,6 +1,18 @@
 require('./simulation.cjs')(`
  const colors=Array.from({length:4},()=>['#000','#fff']);
  const fire='#ff3212';
+ // The simulation harness seeds the random stream, so this sequence is repeatable.
+ const assigned=new Set();
+ for(let i=0;i<32;i++){
+  startMatch();
+  const skin=arena.suit();
+  assigned.add(skin);
+  assert.equal(me.id,skin);
+  spawn(me);
+  assert.equal(me.id,skin);
+  assert.equal(arena.suit(),skin);
+ }
+ assert.deepEqual([...assigned].sort(),[0,1,2,3]);
  startMatch();room={host:true};
  arena.roster('host',[['second',{suit:0}]]);
  const other=players.find(p=>p.peer==='second');
