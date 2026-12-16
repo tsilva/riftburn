@@ -101,7 +101,15 @@ require('./simulation.cjs')(`
   resetArena();assert.equal(mapId,id);
   assert.equal(map.length,N);
   assert(map.every(row=>row.length===N));
-  assert(starts.every(p=>free(p.x,p.y)));
+  assert(starts.every(p=>free(p.x,p.y)&&!steps[indexAt(p.x,p.y)]));
+  for(const start of starts){
+   const actor={};spawn(actor,start);
+   assert(free(actor.x+cos(actor.angle)*1.25,actor.y+sin(actor.angle)*1.25,.1))
+  }
+  assert(drops.filter(d=>d.k==='h').length>=6);
+  assert(terrain.includes(.72)&&terrain.includes(1.44));
+  assert(steps.includes(1));
+  if(id)assert(steps.includes(2));
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
    if(!x||!y||x===N-1||y===N-1)assert(wall(x,y));
    if(wall(x,y))continue;
@@ -126,4 +134,25 @@ require('./simulation.cjs')(`
   assert(!particles.length&&!corpses.length&&!land)
  }
  console.log('All maps have connected routes, valid spawns, pickups and atomic snapshot transitions')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();room={};
+ arena.roster('one',[['two',{suit:2,nickname:'PILOT'}]]);
+ const other=players.find(q=>q.peer==='two'),enemy=players.find(q=>!q.peer);
+ for(const player of [me,other]){
+  spawn(player);assert.equal(player.immune,2.5);
+  damage(player,enemy,230);assert.equal(player.hp,100);
+  player.cool=0;shoot(player,player.angle);assert.equal(player.immune,0);
+  for(const [skill,hp] of [[0,48],[1,28],[2,2]]){
+   opts.skill=skill;player.hp=100;player.armor=0;
+   damage(player,enemy,230);assert.equal(player.hp,hp)
+  }
+ }
+ me.hp=100;me.armor=0;opts.skill=1;
+ damage(me,other,70);assert.equal(me.hp,30);
+ const health=drops.find(d=>d.k==='h');
+ Object.assign(me,{x:health.x,y:health.y,z:ground(health.x,health.y)});
+ tick(.01);assert.equal(me.hp,70);assert.equal(health.t,7);
+ console.log('Shield cancellation, solo and remote bot damage limits, human damage and recovery passed')
 `);

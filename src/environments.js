@@ -1,0 +1,225 @@
+// Bake small pixel-art texture sets once, on first visit. The gallery and
+// foundry share the raycaster's tile alphabet, but no surface artwork.
+export function createEnvironment(ice,draw){
+ const {paint,rect,poly,gradient,line,bevel,glow,circ,stud,txt,rng}=draw;
+ const {floor,sin,cos,abs}=Math;
+ const pick=n=>floor(rng()*n);
+ function fissure(x,y,steps){
+  for(let i=0;i<steps;i++){
+   const u=x+pick(13)-6,v=y+2+pick(6);
+   line(x+1,y,u+1,v,'#13234e9a');
+   line(x,y,u,v,'#d7ffff92');
+   if(i%4===0)line(x,y,x-9,y+3,'#b1fdff77');
+   x=u;y=v
+  }
+ }
+ function iceTile(k){
+  if('fd~'.includes(k)){
+   const river=k==='~',snow=k==='d';
+   rect(0,0,64,64,river?'#165383':snow?'#8aacc9':'#426493');
+   for(let j=0;j<90;j++){
+    const x=pick(80)-12,y=pick(70)-5;
+    poly(j%2?'#99ffff26':'#051e4d24',x,y,x+8+pick(19),y-3,x+4,y+pick(6))
+   }
+   for(let j=0;j<(snow?1:3);j++)fissure(pick(64),-2,14);
+   if(river){
+    for(let i=0;i<12;i++){
+     const x=pick(64),y=pick(64);
+     line(x,y,x+pick(16),y-2,'#8de7ff77')
+    }
+   }
+   if(snow)for(let i=0;i<90;i++)rect(pick(64),pick(64),pick(6)+1,1,'#ecffff4b');
+   return
+  }
+  rect(0,0,64,128,gradient(0,128,'#83cef1','#24509c','#111d4a','#3962a3'));
+  // Long fractured prisms with a bright edge and a deep blue shadow.
+  for(let x=-3;x<64;){
+   const w=7+pick(18),y=25+pick(60),dx=pick(11)-5;
+   poly('#14254c90',x,0,x+w,0,x+w+dx,y,x+w-5,128,x-3,128,x+dx,y);
+   poly(gradient(0,115,'#a8f5ff','#3361a4','#172452'),x,0,x+w-2,0,x+dx+w-3,y,x+dx,y);
+   poly('#91cffe66',x,0,x+dx,y,x-3,128,x+w-4,128,x+dx+3,y);
+   poly('#5dd7ff5e',x+w-2,0,x+dx+w-3,y,x+dx,y);
+   line(x,0,x+dx,y,'#b9ffffcc');line(x+dx,y,x-3,128,'#417dcd');
+   x+=w
+  }
+  fissure(8+pick(38),10,20);
+  if(k==='W'||k==='P'){
+   for(let i=0;i<7;i++){
+    const x=pick(64),y=24+pick(94);
+    poly('#081f4d84',x-24,y,x+8,y-7,x+32,y-17,x+29,y-8,x+4,y-2);
+    line(x-21,y,x+7,y-7,'#adffffac')
+   }
+  }
+  if(k==='B'||k==='T'){
+   // An inset, six-armed ice seal cut into a dark monolith.
+   poly('#0c1941',4,22,32,8,60,22,60,96,32,116,4,96);
+   for(const side of [-1,1]){
+    for(const n of [24,28]){
+     const x=32+n*side;
+     line(32,38-n,x,48-n,'#81b5fe',2);line(x,48-n,x,72+n,'#81b5fe',2);
+     line(x,72+n,32,84+n,'#81b5fe',2)
+    }
+   }
+   glow(32,60,38,'#00cbffe0');
+   for(let j=0;j<6;j++){
+    const a=j*Math.PI/3,b=cos(a),c=sin(a);
+    line(32,60,32+21*b,60+28*c,'#bdffff',2);
+    for(const s of [-1,1])line(32+11*b,60+15*c,32+16*b+s*5*c,60+21*c-s*6*b,'#a9ffff',2)
+   }
+   circ(32,60,5,'#ffffff')
+  }
+  for(let i=0;i<64;i+=4){
+   const h=7+pick(8);
+   rect(i,0,4,h,'#ceeaff');rect(i,h-3,4,3,'#91cee9');
+   poly('#d7ffffc9',i,h-3,i+4,h-3,i+2,h+pick(18))
+  }
+  rect(0,0,64,5,'#f5ffff')
+ }
+ function caution(y){
+  rect(0,y,64,10,'#16161a');
+  for(let x=-8;x<64;x+=16)poly('#ffb233',x,y+9,x+6,y+1,x+14,y+1,x+8,y+9);
+  rect(0,y+9,64,1,'#070d15')
+ }
+ function millTile(k){
+  const grey='#343c47',rim='#848b89',iron='#10121c';
+  if(k==='~'){
+   rect(0,0,64,64,'#df380a');
+   for(let i=0;i<120;i++){
+    const x=pick(72)-7,y=pick(64),l=3+pick(19);
+    poly(['#ff9416','#ffdb5b','#ffffae','#ac1a04'][pick(4)],x,y,x+l,y-3,x+l-4,y,x+2,y+2)
+   }
+   return
+  }
+  bevel(0,0,64,128,rim,grey,iron);
+  if(k==='f'||k==='d'){
+   bevel(0,0,64,64,rim,grey,iron);
+   if(k==='d'){
+    rect(5,5,54,54,'#18121b');
+    for(let j=7;j<58;j+=5){
+     rect(6,j,52,2,'#c4491b');rect(6,j+2,52,1,'#896757')
+    }
+    for(let j=4;j<64;j+=14)bevel(j,4,4,55,rim,grey,iron)
+   }else{
+    for(let j=5;j<60;j+=6)for(let i=5;i<60;i+=8){
+     const x=i+(j%12===5?0:4);
+     line(x,j+2,x+3,j-1,'#11161d',2);line(x,j+1,x+3,j-2,'#71777d')
+    }
+   }
+   for(const x of [3,60])for(const y of [3,60])stud(x,y);
+   return
+  }
+  for(let j=4;j<128;j+=40){
+   bevel(3,j,58,38,'#a17154','#613d35','#190f18');
+   for(let i=0;i<27;i++)rect(4+pick(55),j+3,1+pick(3),pick(29),'#210e0925');
+   for(const x of [6,57])for(const y of [j+3,j+34])stud(x,y)
+  }
+  if(k==='P'){
+   for(const x of [1,22,43]){
+    for(let j=0;j<20;j++){
+     const t=sin(Math.PI*j/20);
+     rect(x+j,0,1,128,'rgb('+(28+128*t)+','+(25+80*t)+','+(29+49*t)+')')
+    }
+    rect(x+4,0,2,128,'#edc3a366');
+    for(const y of [18,94])bevel(x-1,y,22,12,'#b18c74','#453f41',iron)
+   }
+  }else if(k==='B'){
+   for(let i=6;i<60;i+=8)bevel(i,17,5,94,'#ce703d','#913b21','#2c1719');
+   bevel(4,38,56,48,'#ec9c57','#af4d24','#47170d');
+   txt('07',32,46,3,'#ffe7b0','center',2);
+   txt('CINDER',32,72,1,'#ffdea2','center',1);
+   caution(104)
+  }else if(k==='W'||k==='T'){
+   bevel(2,10,60,108,rim,iron,'#05080f');
+   rect(8,17,48,94,gradient(20,90,'#931513','#ff7100','#fffdaa','#db1500'));
+   for(let i=16;i<112;i+=10)bevel(6,i,52,6,'#a07155','#322934',iron);
+   for(let x=6;x<64;x+=16)bevel(x,12,5,102,'#6c6860',grey,iron);
+   if(k==='T'){caution(12);caution(100)}
+  }else{
+   for(let j=0;j<2;j++)for(const s of [-1,1]){
+    line(32+29*s,10+j*53,32-29*s,63+j*53,iron,10);
+    line(32+29*s,10+j*53,32-29*s,63+j*53,'#64616a',5)
+   }
+   caution(57)
+  }
+  for(const y of [0,118]){
+   bevel(0,y,64,10,rim,grey,iron);
+   for(let x=5;x<64;x+=18)stud(x,y+5)
+  }
+ }
+ function polarSky(){
+  rect(0,0,1536,256,gradient(25,190,'#030822','#100e3c','#075273','#52cbd3','#f1f7ff'));
+  for(let i=0;i<1800;i++)rect(pick(1536),pick(175),1,1+pick(2),'#dbffff98');
+  for(let band=0;band<2;band++)for(let x=0;x<1536;x++){
+   const a=x*Math.PI/768;
+   const y=129+band*14+15*sin(a*7)+9*cos(a*14)+3*sin(a*37);
+   const length=33+10*sin(a*27)+pick(23);
+   rect(x,y-length,1,length,gradient(y-length,length,'#03edba00',band?'#7d71ee42':'#2ae89d9e','#22ffdc00'))
+  }
+  for(const x of [266,894,1450]){
+   glow(x,123,75,'#68eaffac');circ(x,123,23,'#ddffff');
+   for(let j=0;j<20;j++){
+    const a=pick(360),r=pick(16);
+    circ(x+sin(a)*r,123+cos(a)*r,1+pick(5),'#84c4ef52')
+   }
+  }
+  for(let layer=0;layer<3;layer++){
+   for(let x=-90;x<1536;x+=42+pick(38)){
+    const y=112+layer*26+pick(47),w=43+pick(59);
+    poly(['#618fc8','#2e5690','#162d60'][layer],x-w,231,x,y,x+w,231);
+    poly(['#355292','#1b3366','#0c1a39'][layer],x,y,x+w,231,x-14,231,x+6,y+34,x-3,y+22);
+    const v=w/(231-y);
+    poly('#c0f1ff',x,y,x+12*v,y+12,x+6*v,y+9,x+5*v,y+19,x-2*v,y+8,x-22*v,y+28,x-18*v,y+18);
+    for(let i=0;i<13;i++){
+     const n=pick(40)+10;
+     line(x-n*v,y+n,x-n*v+pick(14),y+n-pick(11),'#a4d6ff80')
+    }
+   }
+  }
+  rect(0,222,1536,34,'#0c1a39');
+  for(let x=0;x<1536;x+=3+pick(5)){
+   const h=14+pick(28)+sin(x*.057)*11;
+   for(let j=0;j<4;j++)poly('#061627',x,221-h+j*6,x-3-j,239-h+j*7,x+3+j,239-h+j*7)
+  }
+ }
+ function factorySky(){
+  rect(0,0,1536,256,gradient(32,183,'#0c111d','#22263a','#714459','#df5f33','#ffca62'));
+  for(let i=0;i<1500;i++){
+   const x=pick(1536),y=pick(164),w=6+pick(90);
+   poly(i%2?'#140e2238':'#e7806225',x,y,x+w,y-4,x+w+25,y-3,x+12,y+pick(5))
+  }
+  for(let x=0;x<1536;x+=35+pick(55)){
+   const y=143+pick(56);
+   rect(x,y,76,110,'#562e3a');
+   for(let i=0;i<6;i++)rect(x+pick(66),y-pick(46),3+pick(8),65,'#562e3a');
+   for(let i=0;i<24;i++)rect(x+pick(52),y+pick(42),3,2,'#ffb04e')
+  }
+  for(let base=-68;base<1536;base+=192){
+   const y=89+pick(41);
+   // Steel truss cranes, hanging hook and cables.
+   for(let i=0;i<10;i++){
+    const x=base+i*12;
+    line(x,y,x+12,y+10,'#191725',2);line(x,y+10,x+12,y,'#191725',2);
+    line(base+24,y+12*i,base+36,y+12*i+12,'#191725',2)
+   }
+   for(const h of [0,10])rect(base,y+h,124,3,'#211b25');
+   for(const x of [24,36])rect(base+x,y-18,4,162,'#211b25');
+   line(base+27,y-17,base+113,y,'#211b25',2);rect(base+94,y+12,1,29,'#171725');
+   rect(base+92,y+41,5,7,'#171725');rect(base+23,y-20,5,3,'#ff4536');
+   const x=base+148,t=98+pick(51);
+   for(let i=0;i<19;i++)circ(x-i*3,t-i*4,4+pick(6)+i*.55,'#23192965');
+   rect(x-10,t,20,135,'#281921');
+   for(let i=1;i<6;i++)rect(x-10,t+i*16,20,6,'#673633');
+   rect(x-12,t,24,5,'#120e1c');rect(x-8,t-2,16,2,'#ffffac');
+   glow(x,t,32,'#ff5417c9');
+   for(let i=0;i<3;i++){
+    const u=base+i*61,h=159+pick(42);
+    rect(u,h,62,100,'#191722');rect(u,h-4,62,2,'#191722');
+    for(let j=0;j<60;j+=7)rect(u+j,h-4,1,6,'#191722');
+    for(let j=0;j<8;j++)rect(u+pick(42),h+pick(31)+4,8,2,'#ec7338')
+   }
+  }
+ }
+ const tex={};
+ for(const k of '#PWBTfd~')tex[k]=paint(64,128,()=>ice?iceTile(k):millTile(k),ice?15:24);
+ return {tex,horizon:paint(1536,256,ice?polarSky:factorySky,8)}
+}

@@ -9,6 +9,7 @@ assert.equal(Object.keys(sounds).length, 21);
 const code = read('src/game.js')
   .replace("import {connectRoom} from './room.js';", 'const connectRoom=null;')
   .replace("import {model} from './models.js';", () => read('src/models.js').replaceAll('export ', ''))
+  .replace("import {createEnvironment} from './environments.js';", () => read('src/environments.js').replaceAll('export ', ''))
   .replace("import {offerMonitoring} from './monitoring.js';", '')
   .replace('if (import.meta.env.PROD) offerMonitoring();', '')
   .replace("import coverURL from './cover.png';", () => 'const coverURL="data:image/png;base64,' + cover + '";')

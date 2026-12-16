@@ -1,5 +1,6 @@
 import {connectRoom} from './room.js';
 import {model} from './models.js';
+import {createEnvironment} from './environments.js';
 import {offerMonitoring} from './monitoring.js';
 import coverURL from './cover.png';
 import samples from './sounds.json';
@@ -96,9 +97,9 @@ const layouts=[
 "P.i..a.........a..i.P",
 "PP.PPP..P...P..PPP.PP",
 "B..B...PT...TP...B..B",
-"#....i.~.....~.i....#",
+"#....h.~.....~.i....#",
 "W.a....~..n..~....a.W",
-"#....i.~.....~.i....#",
+"#....i.~.....~.h....#",
 "B..B...PT...TP...B..B",
 "PP.PPP..P...P..PPP.PP",
 "P.i..a.........a..i.P",
@@ -108,51 +109,52 @@ const layouts=[
 "W..h..i...a...i..h..W",
 "P...................P",
 "PPP##W#PB#W#BP#W##PPP"]},
- {name:'Frost Vault',levels:['CRYPT','BRIDGE','VAULT'],tiles:[
-"WW#PP#WW#BBB#WW#PP#WW",
-"W....i.........i....W",
-"#..h...P..a..P...h..#",
-"P..PP..W.....W..PP..P",
-"W......T.....T......W",
-"W.i......~~~......i.W",
-"#....a..P...P..a....#",
-"B..WT...P...P...TW..B",
-"#......i.....i......#",
-"P..~..P..P.P..P..~..P",
-"W.a...i...n...i...a.W",
-"P..~..P..P.P..P..~..P",
-"#......i.....i......#",
-"B..WT...P...P...TW..B",
-"#....a..P...P..a....#",
-"W.i......~~~......i.W",
-"W......T.....T......W",
-"P..PP..W.....W..PP..P",
-"#..h...P..a..P...h..#",
-"W....i.........i....W",
-"WW#PP#WW#BBB#WW#PP#WW"]},
- {name:'Cinder Spire',levels:['MOAT','STAIRS','CITADEL'],
-  starts:[[9,19],[11,1],[1,9],[19,11],[2,2],[18,2],[18,18],[2,18],[9,12],[11,8],[8,9],[12,11]],tiles:[
-"BBB#W#PBBB#BBBP#W#BBB",
-"B.....i...a...i.....B",
-"B..h..BBB...BBB..h..B",
-"#...P...........P...#",
-"W..PP.i.T...T.i.PP..W",
-"#.......~...~.......#",
-"P.B.i..~~...~~..i.B.P",
-"B.B...~P.....P~...B.B",
-"B.B.T~~.B...B.~~T.B.B",
-"B...................B",
-"#a..i.....n.....i..a#",
-"B...................B",
-"B.B.T~~.B...B.~~T.B.B",
-"B.B...~P.....P~...B.B",
-"P.B.i..~~...~~..i.B.P",
-"#.......~...~.......#",
-"W..PP.i.T...T.i.PP..W",
-"#...P...........P...#",
-"B..h..BBB...BBB..h..B",
-"B.....i...a...i.....B",
-"BBB#W#PBBB#BBBP#W#BBB"]}
+ {name:'Frost Vault',levels:['FLOE','BRIDGE','RIDGE'],
+  starts:[[4,9],[18,10],[10,2],[8,18],[2,1],[3,19],[18,4],[15,18],[12,9],[8,6],[2,13],[13,13]],tiles:[
+"PP##WW###PPPWW###WWPP",
+"P....hi....~~~....aPP",
+"#....PP....~~..WW...P",
+"W....WP..~~~...PP...#",
+"W...i...~~~.i..B....W",
+"#...B...~~....a..h..W",
+"P.a..T...~.P....P..PP",
+"P....P..~~.TPh...PPPP",
+"#.Pi...B...~....i..PW",
+"W..........n.......aW",
+"W..........i........#",
+"#....T..P...~~..B...#",
+"P.h..W..PP..~~~....iP",
+"P...i.....i...~~h.PPP",
+"#....P..a.....~~..WPP",
+"#....P....PP...~~...P",
+"W...h..W..PT...~~~..W",
+"P......P.....i..~~..#",
+"PP..a..i....h...~~..#",
+"PPP.......PP...~~~.PP",
+"PP###WW##PPPWW####PPP"]},
+ {name:'Cinder Spire',levels:['MILL','DOCK','GANTRY'],
+  starts:[[18,13],[2,2],[2,12],[11,18],[8,2],[18,2],[7,14],[15,11],[7,6],[17,7],[3,18],[14,2]],tiles:[
+"BBBPPPWWWWPBBBPWWWWPB",
+"B....i....a.....i...B",
+"B....P.....PPP.....hP",
+"W....P....i....B....P",
+"P.a..BBP....h..B..a.W",
+"P.....i..PP..WWT....W",
+"B....~...PP....~.PP.P",
+"W....~.h....a..~....B",
+"W....~.P.WTWP..~..i.B",
+"P..i...P.WTWP..~....P",
+"P......P.WTWP....B..W",
+"B.h......~~~..i..B..W",
+"B...a.ii.....PP.....P",
+"P....P....P..PP.h...B",
+"W....P..i.P......P..B",
+"W....BBB..PWWP...P..P",
+"P.i.......~~......i.W",
+"P....a....~~........W",
+"B......Ph....i....a.P",
+"B......P............B",
+"BPPWWPPBBPWWPBPPWWPPB"]}
 ];
 const N=21,D=N*2,indexAt=(x,y)=>floor(x*2)+D*floor(y*2);
 let mapId,map,terrain,steps,levelNames,locations,drops,caches,legacyDropCount;
@@ -169,18 +171,23 @@ function elevations(id){
    if(u<5&&v>=7||u<6&&v>=9)terrain[idx]=1.44;
    if(u<3&&v>=3&&v<7){steps[idx]=1;terrain[idx]=.18*(1+floor((v-3)*2))}
   }else if(id===1){
-   // Two opposed vaults overlook the crossbridge. Climb from either flank.
-   if(v<5&&u>=7)terrain[idx]=1.44;
-   if(v<3&&u>=3&&u<7){steps[idx]=2;terrain[idx]=.18*(1+floor((u-3)*2))}
-   if(v>=8&&u>=8)terrain[idx]=.72;
-   if(v>=9&&u>=6&&u<8){steps[idx]=2;terrain[idx]=.18*(1+floor((u-6)*2))}
-  }else{
-   // Four long stairways climb to a single exposed central stronghold.
-   const edge=min(u,v);
-   if(edge>=7)terrain[idx]=1.44;
-   else if(edge>=3&&max(u,v)>=9){
-    steps[idx]=u<v?2:1;terrain[idx]=.18*(1+floor((edge-3)*2))
+   // The western ridge overlooks a winding ice channel. Its broken bridge
+   // descends east in two flights, with exits off both sides of the span.
+   if(x<6&&y>=6&&y<14)terrain[idx]=1.44;
+   if(x>=2&&x<4&&v>=2&&v<6){steps[idx]=1;terrain[idx]=.18*(1+floor((v-2)*2))}
+   if(y>=9&&y<11){
+    if(x>=6&&x<8){steps[idx]=2;terrain[idx]=.72+.18*floor((8-x)*2)}
+    if(x>=8&&x<14)terrain[idx]=.72;
+    if(x>=14&&x<16){steps[idx]=2;terrain[idx]=.18*floor((16-x)*2)}
    }
+  }else{
+   // A high L-shaped gantry wraps the foundry. A separate loading dock
+   // breaks up the floor-level circuit around the two furnace stacks.
+   if(y<5||x>=16)terrain[idx]=1.44;
+   else if(x>=2&&x<5&&y<9){steps[idx]=1;terrain[idx]=.18*(1+floor((9-y)*2))}
+   else if(x>=12&&y>=16&&y<18){steps[idx]=2;terrain[idx]=.18*(1+floor((x-12)*2))}
+   else if(x<6&&y>=11&&y<15)terrain[idx]=.72;
+   else if(x>=6&&x<8&&y>=12&&y<14){steps[idx]=2;terrain[idx]=.18*floor((8-x)*2)}
   }
  }
  return {terrain,steps}
@@ -231,7 +238,7 @@ function bevel(x,y,w,h,top,body,bot){
  rect(x,y,w,h,bot);rect(x,y,w-1,h-1,top);rect(x+1,y+1,w-2,h-2,body)
 }
 function stud(x,y){rect(x-1,y-1,3,3,'#140f12');rect(x-1,y-1,2,2,'#766962');rect(x-1,y-1,1,1,'#dfba91')}
-const tex={};
+const cathedral={};
 for(let kind of '#PWBTf~d'){
  g=surface(64,128);rect(0,0,64,128,'#211b20');
  for(let y=0;y<128;y+=8)for(let x=-(y%16?12:0);x<64;x+=24){
@@ -280,7 +287,7 @@ for(let kind of '#PWBTf~d'){
  let v=sin(x*.26+sin(.4*y))+sin(y*.43+sin(x*.32))+rng();
  rect(x,y,1,1,v>1.8?'#fff575':v>.9?'#ff9a19':v>0?'#f84a08':v>-.4?'#c2260b':'#651411')
  }
- tex[kind]=grain(g,24)
+ cathedral[kind]=grain(g,24)
 }
 g=surface(1536,256);
 rect(0,0,1536,256,gradient(25,190,'#230d25','#800d26','#ff310c','#ff921a','#ffd269'));
@@ -302,7 +309,17 @@ for(let j=0;j<3;j++){
  }
  }
 }
-const sky=grain(g,11);g=ctx;
+layouts[0].art={tex:cathedral,horizon:grain(g,11)};g=ctx;
+function environment(ice){
+ const previous=g,previousSeed=seed;
+ seed=ice?81729:43176;
+ function paint(w,h,draw,noise){
+  g=surface(w,h);draw();return grain(g,noise)
+ }
+ try{
+  return createEnvironment(ice,{paint,rect,poly,gradient,line,bevel,glow,circ,stud,txt,rng})
+ }finally{g=previous;seed=previousSeed}
+}
 // Only the renderer needs a light field. Bake it once per visited map.
 function lighting(layout){
  const lm=new Float32Array(336*336),torches=[];
@@ -526,14 +543,14 @@ const weaponsArt=weapons.map((_,k)=>sprite(180,120,()=>{
 let cameraZ=0,land=0,look=0,showMap=true,mode='menu',page='home',sel=0,keys={},mouse=false,held=false,players=[],me,clock=0,feed=[],particles=[],orbs=[],corpses=[],flash=0,ouch=0,hit=0,kick=0,swap=0,notice='',noteTime=0,walk=0,velocity=0,winner=null,deathBy='',yawHit=0;
 const opts={skill:1,sens:3,sound:4,music:2,shake:1},limit=10;
 let starts;
-const defaultStarts=[[10,17],[10,3],[3,10],[17,10],[2,2],[18,2],[18,18],[2,18],[10,6],[10,14],[6,10],[14,10]];
+const defaultStarts=[[10,17],[10,3],[3,10],[17,10],[2,2],[18,2],[18,18],[2,18],[10,5],[10,15],[6,10],[14,10]];
 // Slot rank is independent of the original sprite and sound indices.
 const ranks=[1,5,0,4,3,2], rank=k=>ranks.indexOf(k)+1;
 const weaponNames=['SCATTER','PULSE','NOVA','LANCE','ARC','REAPERS'];
 const tierColors=['#d2d7d9','#81ff9a','#4addff','#c48aff','#ffac3a','#ff4863'];
 const capacities=[10,48,3,5,8,36], packs=[5,24,1,3,5,20];
 const cooldown=[.5,.22,.85,.61,.48,.16], power=[60,14,230,110,70,17];
-const armorCap=200,legacySlots=3;
+const armorCap=200,legacySlots=3,spawnShield=2.5;
 function prepareMap(id){
  const layout=layouts[id];
  if(layout.geometry)return layout.geometry;
@@ -806,9 +823,9 @@ function predict(dt){
 function spawn(p,start){
  let pos=start||starts.slice().sort((a,b)=>safety(b)-safety(a))[0];
  function safety(o){return min(...players.filter(q=>q!==p&&!q.dead).map(q=>dist(o,q)-(sight(o,q)?3:0)))}
- Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp:100,armor:25,vx:0,vy:0,dead:0,angle:atan2(10.5-pos.y,10.5-pos.x),cool:.28,immune:start?.7:1.35,gun:1,owned:2,ammo:[0,48,0,0,0,0],pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:0,think:0,strafe:1,react:.6});
+ Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp:100,armor:25,vx:0,vy:0,dead:0,angle:atan2(10.5-pos.y,10.5-pos.x),cool:.28,immune:human(p)?spawnShield:start?.7:1.35,gun:1,owned:2,ammo:[0,48,0,0,0,0],pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:0,think:0,strafe:1,react:.6});
  // Corner spawns look along the staircase, clear of the corner buttresses.
- if(starts.includes(pos)&&abs(pos.x-10.5)>7&&abs(pos.y-10.5)>7)p.angle=pos.y<10.5?Math.PI/2:-Math.PI/2;
+ if(mapId===0&&starts.includes(pos)&&abs(pos.x-10.5)>7&&abs(pos.y-10.5)>7)p.angle=pos.y<10.5?Math.PI/2:-Math.PI/2;
  if(p===me){smirk=pain=0;cameraZ=p.z;look=land=0;ouch=kick=hit=walk=swap=velocity=noteTime=0;flash=.2;if(!start)sound('respawn')}
 }
 function startMatch(id=0){
@@ -855,13 +872,22 @@ function route(a,b){
  let path=[];if(pred[t]!==undefined)for(let i=t;i!=s;i=pred[i])path.unshift({x:i%N+.5,y:floor(i/N)+.5});
  return path
 }
+const challenge=[
+ {reaction:.4,spread:.64,pause:.14,damage:.62,cap:52},
+ {reaction:.24,spread:.4,pause:.07,damage:.74,cap:72},
+ {reaction:.07,spread:.2,pause:.015,damage:.96,cap:98}
+];
 function bot(p,dt){
+ const skill=challenge[opts.skill];
  p.think-=dt;p.roam-=dt;p.react-=dt;
  if(p.think<=0){
  p.think=.12+rand()*.1;
- let targets=players.filter(t=>t!==p&&!t.dead&&t.immune<.35&&sight(p,t)).sort((a,b)=>dist(p,a)-dist(p,b));
+ // Prefer a nearby alternative to piling onto a player another bot is chasing.
+ const priority=t=>dist(p,t)+(human(t)&&players.some(q=>q!==p&&!q.dead&&q.target===t)?2.5:0);
+ const targets=players.filter(t=>t!==p&&!t.dead&&t.immune<.35&&sight(p,t)).sort((a,b)=>priority(a)-priority(b));
  if(p.target!==targets[0]){
- p.target=targets[0];p.react=.14+rand()*.3+.16*(2-opts.skill);p.roam=0
+ p.target=targets[0];p.react=.14+rand()*.3+.16*(2-opts.skill);p.roam=0;
+ if(p.target&&human(p.target))p.react+=skill.reaction
  }
  if(!p.target&&(p.roam<0||!p.path.length)){
  let loot=drops.filter(d=>d.t<=0&&((p.hp<70&&d.k=='h')||(p.armor<20&&d.k=='a')||d.k=='w'||(p.ammo[1]<12&&d.k=='i'))).sort((a,b)=>dist(p,a)-dist(p,b));
@@ -876,8 +902,10 @@ function bot(p,dt){
  p.angle=a;dx=f*cos(a)-u*sin(a);dy=f*sin(a)+u*cos(a);
  p.gun=ranks.slice().reverse().find(k=>p.ammo[k]>0&&(k!==4||d<7.8)&&(k!==2||d>1.8))??1;
  if(p.cool<=0&&p.react<=0&&clock>1.3){
- let err=(rand()-.5)*[.48,.29,.16][opts.skill];
- shoot(p,a+err);p.cool+=[.23,.1,.02][opts.skill]*([1,5].includes(p.gun)?.35:1)
+ const spread=human(t)?skill.spread:[.48,.29,.16][opts.skill];
+ const err=(rand()-.5)*spread;
+ shoot(p,a+err);p.cool+=[.23,.1,.02][opts.skill]*([1,5].includes(p.gun)?.35:1);
+ if(human(t))p.cool+=skill.pause
  }
  }else{
  while(p.path.length&&dist(p,p.path[0])<.17)p.path.shift();
@@ -895,6 +923,12 @@ function leaveRemains(p,t){
 }
 function damage(q,p,value){
  if(winner||q.dead||q.immune>0)return;
+ // Keep bot duels and human duels intact. Limit sudden damage from a bot
+ // against a player, including blasts that land after the bot has respawned.
+ if(!human(p)&&human(q)){
+  const skill=challenge[opts.skill];
+  value=min(skill.cap,value*skill.damage)
+ }
  let v=round(value),save=min(q.armor,round(v*.42));q.armor-=save;q.hp-=v-save;q.hurt=.12;
  if(q===me){pain=.32;ouch=min(.52,ouch+.12+v*.005);yawHit=atan2(p.y-q.y,p.x-q.x);if(q.hp>0)sound('hurt')}
  if(p===me&&p!==q){hit=.17;if(q.hp>0)sound('hit')}
@@ -1015,7 +1049,7 @@ function tick(dt){
  if(d.k==='i'&&replenish(p))msg='AMMO';
  if(d.k==='w')msg=takeWeapon(p,d.gun);
  if(msg){
-  d.t=d.k==='w'?6+rand()*4:9;
+  d.t=d.k==='w'?6+rand()*4:d.k==='h'?7:9;
   if(p===me){flash=.16;notify(msg);sound(d.k==='w'?'power':d.k==='i'?'ammo':'pick')}
  }
  }
@@ -1118,20 +1152,17 @@ function pickupArt(k){
 const pickupSprites=weapons.map((_,k)=>k===ranks[0]?null:pickupArt(k));
 
 const testColor=(r,g,b)=>(255<<24)|(min(255,b|0)<<16)|(min(255,g|0)<<8)|min(255,r|0);
-function themedColor(c){
- const r=c&255,g=(c>>8)&255,b=(c>>16)&255;
- return mapId===1?testColor(b*.7+7,g*.9+r*.4,r*1.14+12):testColor(r*1.1,g*.76+r*.35,b*.6+3)
-}
 function shade(c,v,l){
- if(mapId===1)return testColor((c&255)*v*.72+4,((c>>8)&255)*v*(1.15+l*.46)+8,((c>>16)&255)*v*(1.45+l*.68)+14);
- if(mapId===2)return testColor((c&255)*v*(1.27+l*.79)+9,((c>>8)&255)*v*(1.06+l*.4)+4,((c>>16)&255)*v*.72+5);
+ if(mapId===1)return testColor((c&255)*v*.95+5,((c>>8)&255)*v*(1.03+l*.24)+10,((c>>16)&255)*v*1.03+18);
+ if(mapId===2)return testColor((c&255)*v*(1.12+l*.6)+7,((c>>8)&255)*v*(1.08+l*.14)+5,((c>>16)&255)*v+8);
  return testColor((c&255)*v*(1.14+l*1.03)+7,((c>>8)&255)*v*(1+l*.03)+3,((c>>16)&255)*v*.96+6)
 }
 function world(){
  const layout=layouts[mapId];
  const {lm,torches}=layout.lighting??=lighting(layout);
- const horizon=mapId?(layout.sky??=sky.map(themedColor)):sky;
- const pool=mapId?(layout.pool??=tex['~'].map(themedColor)):tex['~'];
+ const ice=mapId===1,mill=mapId===2;
+ const {tex,horizon}=layout.art??=environment(ice);
+ const pool=tex['~'],flow=ice?0:64*floor(clock*(mill?6:11));
  g=ctx;
  let w=W,h=H-50,f=max(w*.51,h*.77),m=me;
  if(fw!==w||fh!==h){
@@ -1159,7 +1190,10 @@ function world(){
  let base=terrain[idx],top=base,end=min(rx,ry);
  if(solid){
   let ht=kind==='T'?2.45:kind==='P'?1.85:kind==='B'?2.24:kind==='W'?1.93:1.55;
-  if(bx===0||bx===20||by===0||by===20)ht+=.65;
+  const border=bx===0||bx===20||by===0||by===20;
+  if(ice)ht=kind==='T'?2.8:1.55+((bx*13+by*7)%7)*.14;
+  else if(mill)ht=kind==='T'?3.85:kind==='W'?2.6:kind==='B'?1.68:1.95;
+  else if(border)ht+=.65;
   // Keep the entire footprint of a solid pillar level across tread boundaries.
   base=ground(bx+.5,by+.5);top=base+ht
  }
@@ -1167,7 +1201,7 @@ function world(){
   const front=max(.00001,d),y1=max(0,round(mid+(eye-top)*f/front));
   if(y1<low){
    let ax=m.x+d*dx,ay=m.y+d*dy,u=floor((side?ax:ay)*64)&63;
-   if(side?sy<0:sx>0)u=63-u;
+   if(side?sy>0:sx<0)u=63-u;
    let lt=lm[clamp(floor(ax*16),0,335)+clamp(floor(ay*16),0,335)*336]||0;
    let v=(side?1.14:.86)/(1+d*.083)*(1+lt*.58+max(0,m.burst)*5/(1+d));
    const col=tex[kind],inc=front/f;
@@ -1175,16 +1209,18 @@ function world(){
     let z=eye-(y+.5-mid)*inc,c;
     if(solid&&z>=base){
      c=col[(clamp(floor((top-z)*128/(top-base)),0,127)<<6)+u];
-     if(!((kind=='T'||kind=='W')&&(c&255)>178&&((c>>16)&255)<94))c=shade(c,v,lt)
+     const lit=ice?(kind==='T'||kind==='B')&&((c>>8)&255)>210:
+       (kind==='T'||kind==='W')&&(c&255)>178&&((c>>16)&255)<94;
+     if(!lit)c=shade(c,v,lt)
     }else{
      let lip=solid?base:top,drop=lip-z,j=clamp(floor(drop*66),0,127);
-     const trim=lip>1.08?0x00ffd351:0x002f9bff;
+     const trim=ice?0x00fdef95:mill?0x001d9df0:lip>1.08?0x00ffd351:0x002f9bff;
      c=shade(tex['#'][(j<<6)+u],v*.76,lt);
      if(j===0||j===1)c=shade(0x00c5d0e0,v,lt);
      if(j===2||j===3)c=shade(trim,1.08,0);
      if(j===4||j===5)c=0xff151015;
-     if(j>6&&j%16<2)c=shade(0x00292b34,v,lt);
-     if(j>7&&(u<4||u>=60))c=shade(tex.P[(j<<6)+u],v,lt)
+     if(!ice&&j>6&&j%16<2)c=shade(0x00292b34,v,lt);
+     if(!ice&&j>7&&(u<4||u>=60))c=shade(tex.P[(j<<6)+u],v,lt)
     }
     const at=y*w+x;buf[at]=c;depth[at]=front
    }
@@ -1194,7 +1230,7 @@ function world(){
  if(eye>top&&low>0){
   const height=(eye-top)*f,y1=max(0,round(mid+height/end));
   const tread=steps[idx]&&!solid;
-  const grate=!solid&&((abs(bx-10)<2&&abs(by-10)<2)||(abs(by-10)<2&&abs(bx-10)===4));
+  const grate=ice?top>.36:mill?top>.36&&(bx===17||by===3||top<1):!solid&&((abs(bx-10)<2&&abs(by-10)<2)||(abs(by-10)<2&&abs(bx-10)===4));
   for(let y=y1;y<low;y++){
    let t=height/(y+.5-mid),u=floor((m.x+t*dx)*64),r=floor((m.y+t*dy)*64);
    let j=(u&63)+((r&63)<<6),l=lm[(u>>2)+(r>>2)*336]||0;
@@ -1202,12 +1238,13 @@ function world(){
    let c=tex[grate?'d':'f'][j];
    if(tread){
     const horizontal=steps[idx]===2,along=horizontal?u:r;
-    let edge=(horizontal?bx:by)<10?along&31:31-(along&31);
-    if(edge<3)c=0x007eaddc;else if(edge<5)c=0x0015151d;
+    const reverse=ice?horizontal||by>=10:mill?!horizontal||bx<8:by>=10;
+    const edge=reverse?31-(along&31):along&31;
+    if(edge<3)c=ice?0x00ffffce:mill?0x0021a2ed:0x007eaddc;else if(edge<5)c=0x0015151d;
     if(((horizontal?r:u)&63)<3)c=0x002b2630
-   }else if(top>1.08)c=(c&0xfefefe)+0x00180c00;
+   }else if(!mapId&&top>1.08)c=(c&0xfefefe)+0x00180c00;
    const at=y*w+x;
-   buf[at]=kind==='~'?pool[(j+64*floor(clock*11))&4095]:shade(c,v,l);
+   buf[at]=kind==='~'?pool[(j+flow)&4095]:shade(c,v,l);
    depth[at]=t
   }
   low=min(low,y1)
@@ -1235,10 +1272,11 @@ function world(){
   project(d,ground(d.x,d.y)+.41+.045*sin(clock*3+d.x),.56,pickupSprites[d.gun],{light:tierColors[n-1]+'2b',shadow:true})
  }
  for(let o of orbs)project(o,o.z,.88,items.orb);
- for(let p of torches)project(p,ground(p.x,p.y)+.96,.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});
- for(let i=0;i<100;i++){
- let x=2+(i*79.34)%17,y=2+(i*21.127)%17,z=(i*.478+clock*.33)%3;
- if(abs(m.x-x)<7&&abs(m.y-y)<7)project({x:x+.14*sin(clock+i),y},z,.012,null,{color:mapId===1?'#98ebffaa':i%2?'#ff8b38bc':'#ff421c9f'})
+ if(!ice)for(let p of torches)project(p,ground(p.x,p.y)+.96,.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});
+ for(let i=0;i<(ice?190:100);i++){
+  const x=2+(i*79.34)%17,y=2+(i*21.127)%17;
+  const z=ice?4-(i*.478+clock*.79)%4:(i*.478+clock*.33)%3;
+  if(abs(m.x-x)<7&&abs(m.y-y)<7)project({x:x+(ice?.38:.14)*sin(clock+i),y},z,ice?.022:.012,null,{color:ice?'#d7faffdb':i%2?'#ff8b38bc':'#ff421c9f'})
  }
  for(let p of particles)project(p,p.z,p.size,null,{color:p.c});
  list.sort((a,b)=>b.d-a.d);
@@ -1498,6 +1536,12 @@ function hud(h){
  }
  if(noteTime>0&&!p.dead)heavy(notice,W/2,33,2,gold,'center');
  else if(!p.dead&&p.armor>=armorCap&&drops.some(d=>d.k==='a'&&d.t<=0&&inReach(p,d)))heavy('ARMOR FULL',W/2,33,2,'#55dfed','center');
+ if(p.immune>0&&!p.dead&&!nextIn&&(!room||room.ready)){
+  const width=round(96*clamp(p.immune/spawnShield));
+  rect(W/2-51,h-28,102,21,'#041323de');
+  txt('SPAWN SHIELD',W/2,h-24,1,'#91faff','center',1);
+  rect(W/2-48,h-14,96,3,'#244754');rect(W/2-48,h-14,width,3,'#67efff')
+ }
  if(showMap)automap();
  if(!room&&clock<3.4)heavy('FIRST TO 10 FRAGS',W/2,52,1,gold,'center');
  if(room){
@@ -1526,14 +1570,15 @@ function scores(y){
  });g.restore()
 }
 function automap(){
+ const floors=[['#483239','#956036','#326376'],['#1a3355','#376a92','#7495af'],['#393640','#8c4532','#ac6a21']][mapId];
  g.save();g.translate(11,11);
  rect(-4,-4,92,104,'#0e0a0cdb');
  rect(-3,-3,90,1,'#a78261');rect(-3,98,90,1,'#664235');
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
   if(wall(x,y)){rect(x*4,y*4,4,4,'#140f17');rect(x*4,y*4,4,1,'#7f6051');continue}
   let idx=indexAt(x+.5,y+.5),z=terrain[idx];
-  rect(x*4,y*4,4,4,map[y][x]=='~'?(mapId===1?'#67cfe4':'#d34412'):steps[idx]?'#976438':['#483239','#956036','#326376'][levelOf(z)]);
-  if(steps[idx])for(let t of [0,2])rect(x*4,y*4+t,4,1,'#ffcb71')
+  rect(x*4,y*4,4,4,map[y][x]=='~'?(mapId===1?'#67cfe4':'#d34412'):steps[idx]?'#976438':floors[levelOf(z)]);
+  if(steps[idx])for(let t of [0,2]){if(steps[idx]===2)rect(x*4+t,y*4,1,4,'#ffcb71');else rect(x*4,y*4+t,4,1,'#ffcb71')}
  }
  for(const d of caches)if(d.t<=0){rect(d.x*4-2,d.y*4-2,5,5,black);rect(d.x*4-1,d.y*4-1,3,3,tierColors[rank(d.gun)-1])}
  for(let d of drops)if(d.k!=='w'&&d.t<=0)rect(d.x*4-1,d.y*4-1,2,2,({a:'#6fefff',h:'#ff6861',i:'#d8c7ae',n:gold})[d.k]);

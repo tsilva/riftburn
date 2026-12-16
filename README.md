@@ -14,7 +14,13 @@ Human players wear colored armor with floating nameplates. Their hands and weapo
 
 **Solo Match** starts a private race to ten frags with three bots. It works without connecting to the public room.
 
-Blue vests add 50 armor, up to 200. You can run or jump over a vest to collect it. At full armor the vest stays available for others.
+Your spawn shield lasts 2.5 seconds or until you fire. Bots give you time to react, and a single bot hit cannot defeat you at full health. Health packs restore up to 40 health and return after seven seconds. Blue vests add 50 armor, up to 200. You can run or jump over a vest to collect it. At full armor the vest stays available for others.
+
+## Learning the maps
+
+- **The Crucible** has a raised altar and twin galleries. Take the outer stairs for a view over the courtyard or drop behind a pillar for cover.
+- **Frost Vault** has a high western ridge above a frozen channel. Cross the narrow ice bridge or drop to the winding path below.
+- **Cinder Spire** has an L-shaped steel gantry around a foundry. Circle the furnaces on the lower floor or take the side stairs to the loading dock.
 
 ## Finding weapons
 
@@ -55,7 +61,7 @@ Open `offline/Riftburn.html` in a desktop browser and press **Enter** to start a
 | Pause and resume | P or Esc |
 | Fullscreen | F |
 
-Choose **Options** before the match to change bot skill, mouse speed, sound, music or screen shake. After a solo win or loss, choose **Next Map** to advance with fresh scores.
+Choose **Options** before the match to change solo bot skill, mouse speed, sound, music or screen shake. After a solo win or loss, choose **Next Map** to advance with fresh scores.
 
 ## Development
 
