@@ -418,7 +418,8 @@ for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
  const pt={x:x+.5,y:y+.5};
  if('.n'.includes(map[y][x])&&!steps[indexAt(pt.x,pt.y)]&&starts.every(s=>dist(s,pt)>1.65))locations.push(pt)
 }
-const caches=Array.from({length:3},()=>({k:'w',x:0,y:0,t:0,gun:1}));
+const armorCap=200,legacySlots=3,legacyDropCount=drops.length+legacySlots;
+const caches=Array.from({length:5},()=>({k:'w',x:0,y:0,t:0,gun:1}));
 drops.push(...caches);
 function rollGun(n=rand()*100){
  return ranks[n<45?1:n<73?2:n<89?3:n<97?4:5]
@@ -546,14 +547,20 @@ const arena={
  snapshot(){
   return {r:roundId,t:quant(clock),w:winner?.slot??-1,
     p:players.map(p=>[p.slot,p.peer||'',p.id,packed.map(k=>quant(p[k])),p.ammo,+p.air,signals.indexOf(p.name)]),
-    d:drops.map(d=>quant(max(0,d.t))),loot:caches.map(d=>[d.x,d.y,d.gun]),
+    // Preserve the original wire format for players with the old page open.
+    d:drops.slice(0,legacyDropCount).map(d=>quant(max(0,d.t))),
+    loot:caches.slice(0,legacySlots).map(d=>[d.x,d.y,d.gun]),
+    moreLoot:caches.slice(legacySlots).map(d=>[d.x,d.y,d.gun,quant(max(0,d.t))]),
     o:orbs.map(o=>[o.owner.slot,...['x','y','z','vx','vy','vz','t'].map(k=>quant(o[k]))]),
     f:feed.map(h=>[h.p.slot,h.q.slot,quant(h.t)])}
  },
  receive(self,s){
+  const validCrate=v=>ranks.slice(1).includes(v[2])&&locations.some(p=>p.x===v[0]&&p.y===v[1]);
+  const extra=s?.moreLoot??[];
   if(!s||!Number.isSafeInteger(s.r)||!Number.isFinite(s.t)||s.t<0||s.t>1e6||
-    !Array.isArray(s.loot)||s.loot.length!==3||!s.loot.every(v=>finiteList(v,3)&&ranks.slice(1).includes(v[2])&&locations.some(p=>p.x===v[0]&&p.y===v[1]))||
-    !Array.isArray(s.p)||s.p.length>32||!finiteList(s.d,drops.length)||!Array.isArray(s.o)||s.o.length>96||
+    !Array.isArray(s.loot)||s.loot.length!==legacySlots||!s.loot.every(v=>finiteList(v,3)&&validCrate(v))||
+    !Array.isArray(extra)||(extra.length&&extra.length!==caches.length-legacySlots)||!extra.every(v=>finiteList(v,4)&&validCrate(v)&&v[3]>=0)||
+    !Array.isArray(s.p)||s.p.length>32||!finiteList(s.d,legacyDropCount)||!Array.isArray(s.o)||s.o.length>96||
     !Array.isArray(s.f)||s.f.length>3||!s.o.every(o=>finiteList(o,8))||!s.f.every(f=>finiteList(f,3)))return false;
   const next=[],seen=new Set();
   for(const row of s.p){
@@ -586,6 +593,7 @@ const arena={
     if(p.hp<old.hp){pain=.32;ouch=.26;sound('hurt')}
     if(p.kills>old.kills){smirk=1.35;hit=.3;notify('FRAG');sound('frag')}
     if(!p.dead&&!old.dead){
+      if(p.armor>old.armor){flash=.16;notify('ARMOR +'+(p.armor-old.armor));sound('pick')}
       p.angle=old.angle;
       if(dist(old,p)<1.1){p.x+=.55*(old.x-p.x);p.y+=.55*(old.y-p.y)}
       if((p.owned&~old.owned)!==0){swap=.22;flash=.16;smirk=.65;notify('GOT '+weaponNames[p.gun]);sound('power')}
@@ -596,8 +604,13 @@ const arena={
   }
   if(first){cameraZ=local.z;look=0;particles=[];corpses=[];notify('YOU ARE '+local.name)}
   local.synced=true;me=local;players=next;roundId=s.r;clock=s.t;
-  drops.forEach((d,i)=>d.t=s.d[i]);
-  caches.forEach((d,i)=>{[d.x,d.y,d.gun]=s.loot[i]});
+  s.d.forEach((t,i)=>drops[i].t=t);
+  s.loot.forEach(([x,y,gun],i)=>Object.assign(caches[i],{x,y,gun}));
+  for(let i=legacySlots;i<caches.length;i++){
+    const d=caches[i],row=extra[i-legacySlots];
+    if(row)[d.x,d.y,d.gun,d.t]=row;
+    else d.t=1; // Hide extra crates until the upgraded server sends them.
+  }
   orbs=s.o.map(([i,x,y,z,vx,vy,vz,t])=>({owner:bySlot(i),x,y,z,vx,vy,vz,t})).filter(o=>o.owner);
   feed=s.f.map(([p,q,t])=>({p:bySlot(p),q:bySlot(q),t})).filter(h=>h.p&&h.q);
   if(me.dead)deathBy=feed.find(h=>h.q===me)?.p.name||'ARENA';
@@ -792,6 +805,14 @@ function shoot(p,a){
  }
  for(let [q,n] of dealt)damage(q,p,n)
 }
+function inReach(p,d){
+ const armor=d.k==='a';
+ if(dist(d,p)>=(armor ? .8 : .59))return false;
+ const z=ground(d.x,d.y);
+ // Collect armor throughout a jump, but never through a raised floor.
+ if(armor&&p.air&&abs(ground(p.x,p.y)-z)<.55)return abs(p.z-z)<1.05;
+ return abs(p.z-z)<.55
+}
 function tick(dt){
  clock+=dt;flash=max(0,flash-dt);ouch=max(0,ouch-dt);kick=max(0,kick-3.8*dt);swap=max(0,swap-dt);hit-=dt;noteTime-=dt;
  for(let d of drops){if(d.t>0&&(d.t-=dt)<=0&&d.k==='w')relocate(d)}
@@ -806,14 +827,17 @@ function tick(dt){
  if(mouse||keys.KeyJ||held){shoot(p,p.angle);held=false}
  }else if(p.peer)remote(p,dt);else bot(p,dt);
  gravity(p,dt);
- for(let d of drops)if(d.t<=0&&dist(d,p)<.59&&abs(p.z-ground(d.x,d.y))<.55){
+ for(let d of drops)if(d.t<=0&&inReach(p,d)){
  let msg;
  if(d.k=='h'&&p.hp<100){msg='HEALTH +'+min(40,100-p.hp);p.hp=min(100,p.hp+40)}
- if(d.k=='a'&&p.armor<100){msg='ARMOR +'+min(50,100-p.armor);p.armor=min(100,p.armor+50)}
+ if(d.k==='a'&&p.armor<armorCap){
+  const gain=min(50,armorCap-p.armor);
+  p.armor+=gain;msg='ARMOR +'+gain
+ }
  if(d.k==='i'&&replenish(p))msg='AMMO';
  if(d.k==='w')msg=takeWeapon(p,d.gun);
  if(msg){
-  d.t=d.k==='w'?12+rand()*10:9;
+  d.t=d.k==='w'?6+rand()*4:9;
   if(p===me){flash=.16;notify(msg);sound(d.k==='w'?'power':d.k==='i'?'ammo':'pick')}
  }
  }
@@ -1120,11 +1144,12 @@ function hud(h){
  rect(W-116,8+i*14,109,12,'#10090db5');txt(e.p.name,W-70,11+i*14,1,palette(e.p)[1],'right',1);skull(W-60,15+i*14,.53,dim);txt(e.q.name,W-48,11+i*14,1,palette(e.q)[1],'left',1)
  }
  if(noteTime>0&&!p.dead)heavy(notice,W/2,33,2,gold,'center');
+ else if(!p.dead&&p.armor>=armorCap&&drops.some(d=>d.k==='a'&&d.t<=0&&inReach(p,d)))heavy('ARMOR FULL',W/2,33,2,'#55dfed','center');
  if(showMap)automap();if(showMap&&clock<3.4){rect(110,7,116,15,'#12080dba');txt('FIRST TO 10 FRAGS',116,11,1,bone)}if(!showMap&&clock<3.4){rect(7,8,128,26,'#14080cb8');txt('THE CRUCIBLE',14,12,1,bone,'left',1,2);txt('FIRST TO 10 FRAGS',14,23,1,gold)}
  if(room){
   const label=room.status;
   if(p.peer)txt(p.name,W/2+30,11,1,palette(p)[1],'left',1);
-  const status='The Crucible. '+label+'. You are '+me.name+'. '+players.map(q=>q.name+' '+q.kills).join(', ');
+  const status='The Crucible. '+label+'. You are '+me.name+'. Armor '+me.armor+'. '+players.map(q=>q.name+' '+q.kills).join(', ');
   if(screenEl.getAttribute('aria-label')!==status)screenEl.setAttribute('aria-label',status);
   txt(label,W/2,22,1,room?.ready?'#79f8cf':gold,'center',1);
   if(!room.ready){

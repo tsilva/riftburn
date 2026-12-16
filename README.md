@@ -14,9 +14,11 @@ Human players have colored armor and floating nameplates. Bots fill vacant posit
 
 **Solo Match** starts a private round with three bots. It works without connecting to the public room.
 
+Blue vests add 50 armor, up to 200. You can run or jump over a vest to collect it. At full armor the vest stays available for others.
+
 ## Finding weapons
 
-Every life starts with Pulse. Follow the colored squares on the minimap to numbered crates. Three crates can be active at once. After a pickup, the crate moves to a new location and returns in 12 to 22 seconds. The first time you pick up a weapon each life, you equip it automatically. Ammo packs refill only weapons you own.
+Every life starts with Pulse. Follow the colored squares on the minimap to numbered crates. Five crates can be active at once. After a pickup, the crate moves to a new location and returns in 6 to 10 seconds. The first time you pick up a weapon each life, you equip it automatically. Ammo packs refill only weapons you own.
 
 | Slot | Weapon | Chance per crate |
 | --- | --- | --- |
