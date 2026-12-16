@@ -52,7 +52,7 @@ test('client waits for server membership, sends changed controls and reconnects'
   const first=ws;
   const state={p:[[0,'a'],[1,'b'],[2,'']]};
   ws.message({id:'a'});ws.message(state);assert(!link.ready);
-  accepted=true;ws.message(state);assert(link.ready);assert.equal(link.status,'2 ONLINE');
+  accepted=true;ws.message(state);assert(link.ready);assert.equal(link.status,'');
   link.update(0);link.update(60);assert.equal(ws.sent.length,1);
   t.mock.timers.tick(5001);assert(!link.ready);assert.equal(link.status,'RECONNECTING');
   t.mock.timers.tick(800);assert.notEqual(first,ws);

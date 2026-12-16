@@ -256,24 +256,57 @@ function sprite(w,h,draw,noise=0){
 }
 function mirror(fn){for(let sign of [1,-1]){g.save();g.scale(sign,1);fn(sign);g.restore()}}
 const black='#0d0911',steel='#817c7a',shine='#d3c4a8',iron='#3c3740';
-function helm(x,y,a,b,c,eyes){
- g.save();g.translate(x,y);
+// The arena's bots wear the crown, ribbed horns and mantle from the title art.
+function crownedSkull(){
+ const ivory='#ffe1a5',ochre='#c39267',rust='#74402f',rim='#f8b457';
  mirror(()=>{
- poly(black,-1,-10,5,-10,10,-4,9,10,5,8,2,12,-1,12);
- poly(a,-1,-9,4,-9,8,-4,8,-1,-1,2);
- poly(b,0,-8,3,-8,6,-5,2,-5,1,-1,0,1);
- poly(c,4,-6,8,-4,8,0,2,1);
- poly(shine,4,-6,8,-4,4,-5,2,-3);
- poly(black,5,-6,12,-8,14,-15,15,-9,13,-4,8,0);
- poly('#b88a5e',6,-5,13,-8,14,-13,14,-7,11,-4,8,-2);
- poly('#ffdf97',6,-5,12,-8,14,-13,13,-7);
- poly(a,8,1,7,9,4,7,4,4);poly(eyes,1,3,7,0,5,3,2,4);rect(3,2,2,1,'#fff9c7');
- poly(steel,0,3,4,6,2,10,-1,10);rect(1,6,1,4,black)
- });rect(-1,-10,2,10,b);g.restore()
+  // A curling ridged horn on each side, lit along the outside edge.
+  const horn=[[11,20,7],[20,18,6],[27,14,5],[30,9,4],[29,5,3],[25,2,2],[20,1,1],[16,3,0]];
+  for(let i=horn.length-2;i>=0;i--){
+   const [x,y,r]=horn[i],[u,v]=horn[i+1];
+   line(x,y,u,v,black,r*2+2);circ(x,y,r+1,black);
+   line(x,y,u,v,'#492729',r*1.7);circ(x,y,r,'#321a20');
+   circ(x-1,y-1,r*.79,'#85452e');circ(x-1,y,r*.67,'#3f2324');
+   line(x-r*.68,y-r*.56,x+r*.23,y-r*.88,rim,1)
+  }
+  poly(black,-1,8,11,8,16,16,15,28,12,39,7,36,5,42,-1,42);
+  poly(rust,0,10,9,10,13,16,12,27,8,30,7,37,2,40,-1,40);
+  poly(ochre,0,16,10,14,11,22,12,26,6,27,4,32,-1,31);
+  poly(ivory,1,19,6,15,10,15,8,18,2,21);
+  poly(black,1,22,5,19,12,17,10,23,6,25,2,24);
+  poly('#d5220b',3,22,9,19,8,23,5,24);
+  rect(4,21,4,2,'#ff7608');rect(5,21,2,2,'#fff78a');
+  glow(6,22,7,'#ff3700ae');
+  poly(black,-1,22,3,28,1,29,-1,28);
+  poly(ivory,4,25,10,23,13,25,10,25,6,28);
+  poly('#321319',4,28,10,26,8,33,6,31);
+  poly(black,-1,30,8,29,7,35,3,38,-1,37);
+  for(let j=0;j<3;j++){
+   rect(j*2.5,30-j*.5,2,j===2?4:3,ivory);
+   rect(j*2.5,34-j*.5,2,2,ochre)
+  }
+  poly(ochre,0,37,6,36,9,31,7,38,3,40,-1,40);
+  rect(0,37,4,1,ivory);
+  // Iron diadem and long blade-shaped temple guards.
+  poly(black,-1,2,6,9,11,4,13,11,17,9,15,23,18,34,13,31,11,38,11,16,6,15,-1,19);
+  poly('#51404a',0,4,6,12,11,7,12,13,15,12,13,21,16,31,13,29,12,34,12,15,6,14,-1,18);
+  poly('#a68777',1,5,6,13,11,8,9,14,5,14,0,18);
+  line(0,17,6,13,'#ffdfaa');line(12,15,15,27,'#c79a79');
+  poly(black,0,4,4,11,0,16,-1,14);
+  rect(0,10,1,3,'#ea6327')
+ })
 }
 const colors=[['#c46e1c','#ffdc78','#782917','#ff3300'],['#e42b1b','#ff9763','#891322','#ffff68'],['#119aab','#6ffdfc','#154169','#48ffee'],['#9742d1','#f491ff','#531c7b','#ffcf22']];
-const bots=colors.map(([a,b,c,e])=>[-1,0,1,0].map(p=>sprite(80,96,()=>{
- g.translate(40,0);
+const bots=colors.map(([,accent])=>[-1,0,1,0].map(p=>sprite(88,108,()=>{
+ const a='#53404a',b='#b59078',c='#241b28';
+ g.translate(44,11);
+ mirror(s=>{
+  const hem=s*p*3;
+  poly(black,4,26,25,25,34,50,42+hem,81,28,74,25,85,11,68);
+  poly('#730d1b',6,29,24,28,37+hem,75,27,68,25,79,10,61);
+  poly('#d42519',23,30,31,54,34+hem,68,29,60);
+  poly('#390e1a',18,37,27,56,30,70,21,61)
+ });
  mirror(s=>{
  let d=p*s*5;
  g.save();g.translate(0,-max(0,d));
@@ -299,10 +332,18 @@ const bots=colors.map(([a,b,c,e])=>[-1,0,1,0].map(p=>sprite(80,96,()=>{
  poly(shine,20,26,23,18,23,25);poly(steel,25,28,33,21,29,30);
  poly(iron,19,42,30,39,27,54,17,57);rect(23,43,4,7,a);
  });
- helm(0,17,a,b,c,e);
+ // Torn crimson sash, with a chain over the breastplate.
+ poly('#470611',-25,28,-15,27,23,46,15,61,9,56,11,68,-7,51);
+ poly('#b71b1b',-22,28,-17,27,20,46,14,58,8,52,9,62,-5,47);
+ poly('#fe4721',-20,29,4,42,18,45,11,48,1,45);
+ for(let j=0;j<9;j++){
+  const x=22-j*4,y=29+j*2;
+  circ(x,y,3,black);circ(x,y,2,steel);rect(x-1,y,2,1,black)
+ }
+ g.save();g.translate(0,-7);crownedSkull();g.restore();
  poly(black,-23,41,-16,35,15,39,23,47,18,57,-19,52);
- rect(-17,39,30,9,iron);rect(-16,39,27,2,steel);rect(-11,44,22,2,a);
- circ(5,46,9,black);circ(5,46,7,steel);circ(5,46,6,iron);circ(5,46,5,black);circ(5,46,3,e);
+ rect(-17,39,30,9,iron);rect(-16,39,27,2,steel);rect(-11,44,22,2,accent);
+ circ(5,46,9,black);circ(5,46,7,steel);circ(5,46,6,iron);circ(5,46,5,black);circ(5,46,3,'#ff681d');
  for(let j=0;j<3;j++){rect(-21+j,43+j*3,9,2,steel);rect(14,46+j*3,6,2,steel)}
 },16)));
 const items={
@@ -470,7 +511,10 @@ function giveName(p){
  const names=signals.filter(n=>!players.some(q=>q!==p&&q.name===n));
  p.name=choice(names)
 }
-const botNames=['BOT','RAGE','VOID','HEX'];
+const rankedPlayers=()=>players.slice().sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths||a.slot-b.slot);
+function fragNotice(victim){
+ return victim?'FRAGGED '+(victim.peer?victim.name:'A BOT'):'FRAG'
+}
 const human=p=>p===me||!!p.peer;
 
 function disconnect(){
@@ -480,7 +524,7 @@ function online(){
  disconnect();startMatch();room=connectRoom(arena)
 }
 function allocate(slot,peer,skin){
- const p={slot,peer,id:skin,suit:skin,name:botNames[slot],kills:0,deaths:0};
+ const p={slot,peer,id:skin,suit:skin,name:'BOT',kills:0,deaths:0};
  spawn(p,starts[slot%starts.length]);if(peer)giveName(p)
  return p
 }
@@ -531,6 +575,7 @@ const arena={
   }
   for(let i=0;players.length<4&&i<4;i++)if(!players.some(p=>p.slot===i))players.push(allocate(i,null,i));
   orbs=orbs.filter(o=>players.includes(o.owner));
+  feed=feed.filter(h=>players.includes(h.p)&&players.includes(h.q));
   for(const p of players)if(p.target&&!players.includes(p.target))p.target=null
  },
  controls(){
@@ -571,7 +616,7 @@ const arena={
      v[0]<0||v[0]>=N||v[1]<0||v[1]>=N||!free(v[0],v[1],.2)||v[2]<0||v[2]>5||
      v[14]<0||!Number.isInteger(v[18])||v[18]<2||v[18]>63||!(v[18]&2)||![0,1,2,3,4,5].includes(v[6]))return false;
    seen.add(slot);
-   const p={slot,peer,id,name:peer?signals[tag]:botNames[slot],ammo:ammo.slice(),air:!!air,path:[],roam:0,think:0,react:.3,strafe:1};
+   const p={slot,peer,id,name:peer?signals[tag]:'BOT',ammo:ammo.slice(),air:!!air,path:[],roam:0,think:0,react:.3,strafe:1};
    packed.forEach((k,i)=>p[k]=v[i]);next.push(p)
   }
   const local=next.find(p=>p.peer===self);
@@ -582,7 +627,7 @@ const arena={
    const old=players.find(q=>q.slot===p.slot&&q.peer===p.peer);
    if(first||!old)continue;
    if(!old.dead&&p.dead){
-    corpses.push({x:p.x,y:p.y,z:ground(p.x,p.y),id:p.id,t:8});
+    leaveRemains(p,8);
     spray(p.x,p.y,p.z+.52,fire,18,3);sound('fall',.42,p)
    }
    if(p.burst>0&&p.cool>old.cool+.016){
@@ -591,7 +636,10 @@ const arena={
    }
    if(p===local){
     if(p.hp<old.hp){pain=.32;ouch=.26;sound('hurt')}
-    if(p.kills>old.kills){smirk=1.35;hit=.3;notify('FRAG');sound('frag')}
+    if(p.kills>old.kills){
+     const event=s.f.find(([killer,victim])=>killer===p.slot&&victim!==killer);
+     smirk=1.35;hit=.3;notify(fragNotice(event&&bySlot(event[1])));sound('frag')
+    }
     if(!p.dead&&!old.dead){
       if(p.armor>old.armor){flash=.16;notify('ARMOR +'+(p.armor-old.armor));sound('pick')}
       p.angle=old.angle;
@@ -609,7 +657,7 @@ const arena={
   for(let i=legacySlots;i<caches.length;i++){
     const d=caches[i],row=extra[i-legacySlots];
     if(row)[d.x,d.y,d.gun,d.t]=row;
-    else d.t=1; // Hide extra crates until the upgraded server sends them.
+    else d.t=1; // Hide additional pickups until the server sends them.
   }
   orbs=s.o.map(([i,x,y,z,vx,vy,vz,t])=>({owner:bySlot(i),x,y,z,vx,vy,vz,t})).filter(o=>o.owner);
   feed=s.f.map(([p,q,t])=>({p:bySlot(p),q:bySlot(q),t})).filter(h=>h.p&&h.q);
@@ -640,7 +688,7 @@ function spawn(p,start){
 function startMatch(){
  suit=floor(rand()*4);
  clock=0;feed=[];orbs=[];particles=[];corpses=[];winner=null;
- players=['YOU','RAGE','VOID','HEX'].map((name,id)=>({name,id,slot:id,kills:0,deaths:0}));
+ players=['YOU','BOT','BOT','BOT'].map((name,id)=>({name,id,slot:id,kills:0,deaths:0}));
  me=players[0];me.id=suit;players.forEach((p,i)=>spawn(p,starts[i]));resetLoot();play();sound('begin')
 }
 function release(){keys={};mouse=held=false}
@@ -715,6 +763,9 @@ function spray(x,y,z,c,n,power){
  for(let i=0;i<n;i++)particles.push({x,y,z,c,vx:(rand()-.5)*power,vy:(rand()-.5)*power,vz:rand()*power*.8,t:.15+rand()*.35,size:.015+rand()*.04})
 }
 function notify(s){notice=s;noteTime=1.5}
+function leaveRemains(p,t){
+ corpses.push({x:p.x,y:p.y,z:ground(p.x,p.y),id:p.id,peer:p.peer,slot:p.slot,t})
+}
 function damage(q,p,value){
  if(winner||q.dead||q.immune>0)return;
  let v=round(value),save=min(q.armor,round(v*.42));q.armor-=save;q.hp-=v-save;q.hurt=.12;
@@ -724,10 +775,10 @@ function damage(q,p,value){
  if(q.hp<=0){
  q.hp=0;q.deaths++;q.dead=2.1;p.kills+=q===p?-1:1;
  if(q===me)deathBy=p===q?'NOVA BLAST':p.name;
- if(p===me&&q!==me){smirk=1.35;notify('FRAGGED '+q.name);sound('frag');hit=.3}
+ if(p===me&&q!==me){smirk=1.35;notify(fragNotice(q));sound('frag');hit=.3}
  feed.unshift({t:3.1,p,q});if(feed.length>3)feed.pop();
  spray(q.x,q.y,q.z+.55,'#ac100b',24,4);spray(q.x,q.y,q.z+.45,gold,9,2);
- corpses.push({x:q.x,y:q.y,z:ground(q.x,q.y),t:10,id:q.id});sound(p.gun===2?'gib':'fall',max(.1,1-dist(q,me)/14),q);
+ leaveRemains(q,10);sound(p.gun===2?'gib':'fall',max(.1,1-dist(q,me)/14),q);
  if(p.kills>=limit){winner=p;if(room)restartAt=Date.now()+5500;else menu('end');sound('begin')}
  }
 }
@@ -860,15 +911,84 @@ function tick(dt){
 }
 
 let frame,depth,angles,fw,fh;
-const crates=ranks.map((k,i)=>sprite(56,44,()=>{
- const c=tierColors[i];
- bevel(2,7,52,34,c,'#211d26','#070510');
- bevel(5,11,46,26,'#695866','#100f16',c);
- rect(3,14,3,20,c);rect(50,14,3,20,c);
- rect(8,3,13,5,c);rect(35,3,13,5,c);
- for(let j=0;j<=i;j++)rect(10+j*6,33,4,2,c);
- txt(i+1,28,14,2,c,'center',1);
-}));
+// Side views use the same metalwork, gems and silhouettes as the held art.
+// Index by weapon ID, since tier order differs from sprite order.
+function pickupArt(k){
+ const ice='#d4e4ed',metal='#838397',deep='#3d3449',amber='#ff953e';
+ const art=sprite(80,40,()=>{
+  g.save();g.translate(40,20);g.rotate(-.11);g.translate(-40,-20);
+  if(k===5){
+   // Paired Reapers.
+   for(const [x,y] of [[24,3],[6,14]]){
+    g.save();g.translate(x,y);
+    poly(black,0,1,44,1,48,5,47,12,24,12,20,19,14,19,13,24,1,23,6,12,0,10);
+    poly('#98412b',8,9,20,10,12,22,4,21);
+    rect(2,3,42,6,metal);rect(4,3,38,2,ice);
+    rect(2,6,41,4,'#6c2b21');rect(14,7,26,2,amber);
+    for(let i=0;i<4;i++)line(20+i*4,4,18+i*4,9,deep,2);
+    bevel(39,2,7,9,ice,deep,black);rect(43,5,3,4,'#ff4328');
+    skull(11,10,.65,'#ffda88');g.restore()
+   }
+  }else if(k===0){
+   // Scatter's twin polished tubes and copper stock.
+   poly(black,1,25,18,14,25,14,28,10,77,10,77,23,56,24,49,28,33,25,24,27,17,25,4,33);
+   poly('#963522',3,25,20,15,24,19,14,24,5,30);
+   line(5,25,19,17,'#ffac58',2);line(7,28,14,24,'#552029',2);
+   for(const y of [12,18]){
+    bevel(28,y,47,5,ice,metal,deep);rect(44,y+2,29,1,ice);rect(70,y,3,5,deep)
+   }
+   bevel(19,14,19,11,ice,deep,black);rect(20,15,14,2,metal);
+   skull(28,20,.62,'#ffe5ac');rect(65,8,4,3,fire);
+   bevel(41,21,17,5,amber,'#9b4531',black);
+   for(let x=45;x<57;x+=4)rect(x,22,2,3,'#472024')
+  }else if(k===4){
+   // Arc's gold claws cradle a luminous green core.
+   poly(black,3,16,19,8,34,11,47,5,70,7,77,15,60,12,54,18,60,26,77,25,66,34,47,33,32,28,28,36,16,35,18,28,3,24);
+   poly('#266356',5,17,20,10,37,12,44,26,28,25,25,33,19,33,21,26,5,22);
+   for(let x=10;x<30;x+=5)line(x,16,x+2,23,'#74fbb7',2);
+   for(const sign of [-1,1]){
+    g.save();g.translate(0,20);g.scale(1,sign);
+    poly('#b88a4d',25,4,47,7,57,9,73,6,65,12,46,13,29,9);
+    line(42,10,63,11,'#ffe8ae',2);g.restore()
+   }
+   circ(49,20,12,black);circ(49,20,10,'#0fa878');circ(49,20,8,'#39ff93');
+   circ(47,18,5,'#dcffbf');glow(49,20,16,'#23ff923d')
+  }else if(k===3){
+   // Lance's serrated spine and violet skull medallion.
+   poly(black,2,17,10,7,26,9,34,13,76,13,79,18,76,22,35,24,24,36,14,34,18,26,3,25);
+   poly('#704e85',4,17,11,10,27,11,35,16,74,15,74,21,32,21,22,33,17,32,21,23,4,23);
+   for(let j=0;j<5;j++){
+    const x=30+j*8;
+    poly(black,x,17,x+9,6,x+8,15,x+5,18);
+    poly('#dbb4fa',x+2,15,x+8,8,x+6,14);
+    rect(x,21,4,4,'#ac78cd')
+   }
+   rect(24,17,52,3,'#d145ff');rect(29,17,46,1,'#ffe6ff');
+   circ(21,18,12,black);circ(21,18,10,metal);circ(21,18,8,'#672074');
+   skull(21,19,.85,'#ffeaff')
+  }else if(k===2){
+   // Nova's oversized, vented drum.
+   poly(black,2,13,11,8,22,8,25,4,43,4,46,8,66,8,69,5,76,5,78,30,67,30,63,27,45,28,39,34,30,34,27,28,23,36,13,35,15,27,3,24);
+   bevel(5,12,62,14,ice,deep,black);bevel(25,6,17,5,ice,metal,black);
+   rect(9,15,48,6,'#ab331c');rect(11,16,45,2,'#ffdc62');
+   poly('#645465',18,24,28,24,21,34,15,33);
+   bevel(20,10,27,18,ice,metal,black);bevel(23,12,21,14,'#713126',deep,black);
+   skull(33,19,1,'#ffc252','#7c120a');
+   for(let x=47;x<67;x+=5){
+    bevel(x,9,5,19,metal,black,deep);rect(x+1,12,3,12,'#ff6428');rect(x+1,13,2,8,'#fff479')
+   }
+   bevel(67,7,9,22,ice,deep,black);rect(72,10,2,16,amber);rect(7,13,4,10,metal)
+  }
+  g.restore()
+ });
+ // A thin luminous contour keeps the silhouettes legible against dark stone.
+ const out=surface(84,44);
+ for(const [x,y] of [[0,2],[4,2],[2,0],[2,4]])out.drawImage(art,x,y);
+ out.globalCompositeOperation='source-in';out.fillStyle=tierColors[rank(k)-1];out.fillRect(0,0,84,44);
+ out.globalCompositeOperation='source-over';out.drawImage(art,2,2);
+ return out.canvas
+}
+const pickupSprites=weapons.map((_,k)=>k===ranks[0]?null:pickupArt(k));
 
 const testColor=(r,g,b)=>(255<<24)|(min(255,b|0)<<16)|(min(255,g|0)<<8)|min(255,r|0);
 function shade(c,v,l){
@@ -971,11 +1091,14 @@ function world(){
  list.push({X,Y,s,d,img,baseY:mid+f*(eye-ground(p.x,p.y))/d,...extra})
  }
  for(let q of players)if(q!==m&&!q.dead)project(q,q.z+.55,1.1,q.peer?model(q.id,q.angle-atan2(m.y-q.y,m.x-q.x),q.anim,q.air,q.burst>0,palette(q)):bots[q.id][floor(q.anim)%4],{q,shadow:true});
- for(let p of corpses)project(p,p.z+.054,.11,bots[p.id][1],{aspect:5.2,shadow:true});
+ for(const p of corpses){
+  const image=p.peer?model(p.id,0,0,false,false,palette(p)):bots[p.id][1];
+  project(p,p.z+.054,.11,image,{aspect:5.2,shadow:true})
+ }
  for(let d of drops)if(d.k!=='w'&&d.t<=0&&dist(m,d)>.44)project(d,ground(d.x,d.y)+.19+.035*sin(clock*3+d.x),d.k=='i'?.225:.31,items[d.k],{light:({h:'#ff312933',a:'#14eaff55',i:'#ffab3733',n:'#ff770099'})[d.k],shadow:true});
  for(const d of caches)if(d.t<=0&&dist(m,d)>.35){
   const n=rank(d.gun);
-  project(d,ground(d.x,d.y)+.38+.045*sin(clock*3+d.x),.54,crates[n-1],{light:tierColors[n-1]+'55',shadow:true})
+  project(d,ground(d.x,d.y)+.41+.045*sin(clock*3+d.x),.56,pickupSprites[d.gun],{light:tierColors[n-1]+'2b',shadow:true})
  }
  for(let o of orbs)project(o,o.z,.88,items.orb);
  for(let p of torches)project(p,ground(p.x,p.y)+.96,.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});
@@ -1060,10 +1183,16 @@ const bar=sprite(640,50,()=>{
  for(let i of [x+3,x+w-5])for(let j of [3,46])stud(i,j)
  }
 },17);
-// Rook, an original 44-pixel pilot portrait. The eyes and jaw react separately.
+// Keep suit geometry separate from the player's unique multiplayer color.
+const complexion=[
+ ['#31151c','#763734','#bd6745','#e6995c','#ffcb85'],
+ ['#240f19','#51232b','#894231','#bb6945','#f59e63'],
+ ['#351a2c','#834047','#bd6b60','#e7a285','#ffdbb0'],
+ ['#251530','#67304b','#a35359','#d27f61','#ffbf80']
+];
 function portrait(p){
- const [trim,bright,shade]=palette(p);
- const cut='#31151c',low='#763734',mid='#bd6745',skin='#e6995c',hi='#ffcb85';
+ const [trim,bright,shade,visor]=palette(p);
+ const [cut,low,mid,skin,hi]=complexion[p.id];
  const bleed='#8a081a',red='#f1271a',dark='#100c19';
  const painFace=pain>0||p.dead,grin=!painFace&&smirk>0,tense=p.burst>0||p.hp<28;
  const gaze=painFace?Math.sign(sin(yawHit-p.angle))*2:sin(clock*2.35)>.69?1:sin(clock*2.35)<-.69?-1:0;
@@ -1084,12 +1213,55 @@ function portrait(p){
   poly(cut,1,17,12,14,11,20,6,22,2,20);
   poly(dark,0,4,11,4,16,10,14,18,11,14,9,10,0,11);
  });
- // Swept silver crest and a team-colored brow band.
- poly(dark,-15,11,-18,4,-12,6,-14,0,-6,3,-4,-1,8,1,15,5,11,10);
- poly('#847b79',-13,5,-11,2,-5,5,-4,1,6,2,12,5,5,8,-7,8);
- poly('#ead7b9',-10,2,-3,6,0,6,-4,2,6,5,10,4,4,2,-6,1);
- rect(-13,8,26,4,shade);rect(-12,8,24,2,trim);rect(-11,8,13,1,bright);
- rect(5,7,5,5,dark);rect(6,8,3,3,bright);
+ // Open faceplates leave the eyes and mouth free to animate.
+ mirror(()=>{
+  poly(dark,-1,0,10,0,17,6,18,16,13,22,12,14,9,11,-1,13);
+  poly(shade,-1,1,10,1,16,7,16,15,13,18,11,11,-1,11);
+  poly(trim,-1,1,9,1,14,6,12,8,1,9,-1,8);
+  line(2,2,9,2,bright);
+  if(p.id===0){
+   // Center stripe, swept brow and plated ear guards.
+   poly(bright,0,0,3,0,3,7,0,11,-1,10);
+   rect(0,1,1,7,bone);
+   line(3,10,13,8,visor);
+   bevel(14,13,6,14,bright,shade,dark);rect(15,15,3,7,trim);
+   poly(dark,12,21,18,24,17,29,8,36,9,31);
+   poly(trim,14,24,16,26,10,32);
+   line(12,21,9,26,'#52242d',1)
+  }else if(p.id===1){
+   // Heavy riveted brow, broad jaw and a cropped beard.
+   bevel(12,7,9,19,steel,dark,black);bevel(13,10,7,13,bright,shade,black);
+   for(let y=13;y<22;y+=3)rect(14,y,4,1,trim);
+   poly(dark,-1,2,12,2,17,6,15,12,-1,12);
+   bevel(0,4,15,7,bright,trim,shade);
+   rect(0,9,14,1,visor);stud(11,7);
+   poly('#341c24',0,35,6,33,12,24,13,27,11,35,6,40,-1,40);
+   poly('#75403b',7,34,11,30,9,35,4,39);
+   rect(4,36,1,2,steel);rect(9,31,1,2,steel);
+   poly(dark,0,14,10,11,13,14,3,17)
+  }else if(p.id===2){
+   // Tall coolant fins and a swept silver fringe.
+   bevel(15,4,6,22,bright,shade,black);
+   rect(16,6,2,15,visor);rect(18,9,2,11,trim);
+   poly(dark,1,6,14,4,15,14,11,19,12,10,5,14);
+   poly('#e7d8ce',1,5,13,4,14,11,10,8,3,14,6,9,0,10);
+   poly('#887785',2,5,12,4,4,8,-1,10);
+   poly(shade,11,21,17,17,17,28,8,35);
+   poly(trim,12,23,16,21,15,27,10,31);
+   line(11,29,14,25,bright)
+  }else{
+   // Split antennae, pointed brow and dark cheek markings.
+   poly(dark,8,9,16,-2,19,-2,18,12,14,19);
+   poly(trim,11,8,17,0,16,11,14,15);
+   line(13,7,16,2,bright,2);
+   poly(shade,-1,3,9,2,11,9,0,16);
+   poly(trim,-1,4,10,4,0,13);
+   poly(dark,4,21,12,18,10,24,7,27,8,23);
+   poly(dark,12,22,19,18,16,32,8,38);
+   poly(trim,14,24,17,21,15,31,10,35);
+   rect(0,7,2,3,visor)
+  }
+ });
  for(const side of [-1,1]){
   const angry=painFace?2:grin?-1:1;
   g.save();g.scale(side,1);
@@ -1104,9 +1276,15 @@ function portrait(p){
   }
   g.restore()
  }
+ if(p.id===2&&!p.dead){
+  // The lens follows the eye, including its blink.
+  rect(2,15,11,1,bright);rect(2,16,1,5,trim);rect(12,16,2,5,trim);
+  rect(3,21,9,1,shade);rect(3,16,9,5,trim+'55');rect(4,16,4,1,bone)
+ }
  poly(low,-1,17,-4,25,0,27,4,25,2,21,0,17);
  poly(hi,-1,19,-2,24,1,24,0,19);rect(-3,25,2,1,cut);rect(1,25,2,1,cut);
  poly(low,-10,28,-6,26,0,28,7,26,10,29,6,35,1,37,-6,35);
+ if(p.id===1)poly('#3c1b20',-10,30,-6,26,0,27,6,26,10,30,5,29,-5,29);
  if(grin){
   poly(dark,-10,26,-4,29,5,29,10,26,6,33,1,35,-6,33);
   poly('#fff4ca',-8,28,-4,30,4,30,8,28,5,32,-5,32);
@@ -1117,13 +1295,35 @@ function portrait(p){
  }else{
   poly(cut,-8,32,-4,29,6,29,8,32,4,31,-4,31);rect(-4,32,7,1,skin)
  }
- rect(-3,36,6,1,skin);rect(-10,22,1,5,low);
+ rect(-3,36,6,1,p.id===1?low:skin);rect(-10,22,1,5,low);
  // The damage layers clear as soon as the corresponding health returns.
  if(p.hp<85){line(-12,21,-6,25,bleed,2);rect(-10,24,2,3,bleed);rect(-10,23,2,1,red)}
  if(p.hp<65){poly(bleed,3,10,9,10,8,13,6,15,6,21,4,18,4,13);rect(5,12,1,5,red);rect(7,22,2,5,bleed)}
  if(p.hp<45){rect(-2,25,2,5,bleed);rect(-2,27,1,2,red);poly(bleed,-8,30,-4,31,-4,38,-6,37,-6,34,-8,33);rect(-7,32,2,2,red)}
  if(p.hp<25){poly(bleed,4,16,11,14,12,20,9,24,9,31,7,27,6,21);rect(7,18,4,1,cut);rect(9,21,1,6,red);rect(3,33,2,6,bleed);rect(-12,13,2,7,red)}
  g.restore()
+}
+// A second column keeps every fighter visible in a full 32-player room.
+function leaderboard(order){
+ const perColumn=16,width=103,columns=Math.ceil(order.length/perColumn);
+ const left=W-7-columns*width,top=7,rows=min(order.length,perColumn);
+ for(let col=0;col<columns;col++){
+  const x=left+col*width,group=order.slice(col*perColumn,(col+1)*perColumn);
+  rect(x,top,width-2,16+group.length*13,'#0e090deb');
+  rect(x,top,width-2,1,'#a78261');
+  txt('PLAYER',x+6,top+4,1,gold,'left',1);
+  txt('FRAGS',x+96,top+4,1,gold,'right',1);
+  group.forEach((q,i)=>{
+   const y=top+14+i*13,accent=palette(q)[1];
+   if(q===me)rect(x+1,y,width-4,12,'#752316');
+   else if(i%2)rect(x+1,y,width-4,12,'#ffffff0d');
+   rect(x+3,y+1,3,10,accent);
+   if(q===me)poly('#fff3bc',x+8,y+2,x+13,y+6,x+8,y+10);
+   txt(q.name,x+16,y+2,1,q===me?'#fff5cf':accent,'left',1);
+   txt(q.kills,x+95,y+2,1,bone,'right',1)
+  })
+ }
+ return top+20+rows*13
 }
 function hud(h){
  let p=me;rect(0,h,W,50,gradient(h,50,'#4e4340','#282428','#181419'));for(let x=8;x<W;x+=19){rect(x,h+6,10,38,'#0e0b0e');rect(x+3,h+12,4,26,'#7f210e');rect(x+4,h+14,2,22,'#bb4713')}g.save();g.translate(W/2,h);g.scale(min(1,W/640),1);g.translate(-320,0);g.drawImage(bar,0,0);
@@ -1140,18 +1340,24 @@ function hud(h){
  txt('LIMIT',380,12,1,dim,'center',0,2);txt(limit,380,24,2,gold,'center',1);g.restore();
  let sec=floor(clock)%60;
  txt(floor(clock/60)+':'+String(sec).padStart(2,'0'),W/2,11,1,bone,'center',1,2);
- for(let [i,e] of feed.entries()){
- rect(W-116,8+i*14,109,12,'#10090db5');txt(e.p.name,W-70,11+i*14,1,palette(e.p)[1],'right',1);skull(W-60,15+i*14,.53,dim);txt(e.q.name,W-48,11+i*14,1,palette(e.q)[1],'left',1)
+ const order=rankedPlayers();
+ if(!room||room.ready){
+  const feedY=leaderboard(order);
+  for(const [i,e] of feed.entries()){
+   const y=feedY+i*14;
+   rect(W-110,y,101,12,'#10090db5');
+   txt(e.p.name,W-68,y+3,1,palette(e.p)[1],'right',1);
+   skull(W-59,y+7,.53,dim);
+   txt(e.q.name,W-50,y+3,1,palette(e.q)[1],'left',1)
+  }
  }
  if(noteTime>0&&!p.dead)heavy(notice,W/2,33,2,gold,'center');
  else if(!p.dead&&p.armor>=armorCap&&drops.some(d=>d.k==='a'&&d.t<=0&&inReach(p,d)))heavy('ARMOR FULL',W/2,33,2,'#55dfed','center');
  if(showMap)automap();if(showMap&&clock<3.4){rect(110,7,116,15,'#12080dba');txt('FIRST TO 10 FRAGS',116,11,1,bone)}if(!showMap&&clock<3.4){rect(7,8,128,26,'#14080cb8');txt('THE CRUCIBLE',14,12,1,bone,'left',1,2);txt('FIRST TO 10 FRAGS',14,23,1,gold)}
  if(room){
   const label=room.status;
-  if(p.peer)txt(p.name,W/2+30,11,1,palette(p)[1],'left',1);
-  const status='The Crucible. '+label+'. You are '+me.name+'. Armor '+me.armor+'. '+players.map(q=>q.name+' '+q.kills).join(', ');
+  const status=room.ready?'The Crucible. You are '+me.name+'. Armor '+me.armor+'. Frags. '+order.map(q=>q.name+' '+q.kills).join(', '):'The Crucible. '+label;
   if(screenEl.getAttribute('aria-label')!==status)screenEl.setAttribute('aria-label',status);
-  txt(label,W/2,22,1,room?.ready?'#79f8cf':gold,'center',1);
   if(!room.ready){
    rect(0,h/2-27,W,53,'#0a0409ed');heavy(label,W/2,h/2-17,2,gold,'center');
    txt('ESC FOR MENU',W/2,h/2+7,1,bone,'center',1,2)
@@ -1162,7 +1368,7 @@ function hud(h){
 function scores(y){
  g.save();const scale=min(1,(H-77-y)/(players.length*28+22));g.translate(W/2,y);g.scale(scale,scale);g.translate(-W/2,-y);
  let x=W/2;txt('FIGHTER',x-115,y,1,dim,'left',1,2);txt('FRAGS',x+32,y,1,dim,'center',1,2);txt('DEATHS',x+96,y,1,dim,'center',1,2);
- players.slice().sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths).forEach((p,i)=>{
+ rankedPlayers().forEach((p,i)=>{
  let t=y+17+i*28;rect(x-127,t,254,26,p===me?'#771b17bf':'#100d10de');skull(x-110,t+14,.89,palette(p)[1]);heavy((p===me&&p.peer?'YOU ':'' )+p.name,x-90,t+6,p.peer&&p===me?1:2,palette(p)[1]);heavy(p.kills,x+32,t+6,2,bone,'center');heavy(p.deaths,x+96,t+6,2,dim,'center')
  });g.restore()
 }

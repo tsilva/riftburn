@@ -34,7 +34,7 @@ export function connectRoom(api,Socket=WebSocket){
       if(!api.receive(self,state))return;
       if(!ready){previous='';last=sent=-Infinity}
       ready=true;attempt=0;
-      label=state.p.filter(p=>p[1]).length+' ONLINE';
+      label='';
       clearTimeout(timer);timer=setTimeout(timeout,5000);
     };
   }

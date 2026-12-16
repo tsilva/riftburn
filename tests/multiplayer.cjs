@@ -13,6 +13,10 @@ require('./simulation.cjs')(`
   assert.equal(arena.suit(),skin);
  }
  assert.deepEqual([...assigned].sort(),[0,1,2,3]);
+ startMatch();
+ assert(players.slice(1).every(p=>p.name==='BOT'));
+ players[1].immune=0;damage(players[1],me,200);
+ assert.equal(notice,'FRAGGED A BOT');
  startMatch();room={host:true};
  arena.roster('host',[['second',{suit:0}]]);
  const other=players.find(p=>p.peer==='second');
@@ -36,6 +40,19 @@ require('./simulation.cjs')(`
  assert(arena.receive('second',snap));
  assert.equal(me.name,other.name);
  const tag=me.name,slot=me.slot;
+ const botTarget=players.find(p=>!p.peer),rival=players.find(p=>p.peer==='host');
+ assert.equal(botTarget.name,'BOT');
+ const frag=(victim,count)=>{
+  const update=JSON.parse(JSON.stringify(snap));
+  update.p.find(row=>row[1]==='second')[3][packed.indexOf('kills')]=count;
+  update.f=[[slot,victim.slot,3]];
+  assert(arena.receive('second',update));
+  assert.equal(rankedPlayers()[0],me);
+  assert.equal(me.kills,count);
+ };
+ frag(botTarget,1);assert.equal(notice,'FRAGGED A BOT');assert(smirk>0);
+ frag(rival,2);assert.equal(notice,'FRAGGED '+rival.name);
+ assert.deepEqual(rankedPlayers().map(p=>p.name).filter(n=>n==='BOT'),['BOT','BOT']);
  arena.roster('second',[]);
  assert.equal(others(),3);assert.equal(me.name,tag);assert.equal(me.slot,slot);
  assert.equal(players.length,4);

@@ -8,9 +8,9 @@
 
 # Riftburn
 
-Race to ten frags in The Crucible. Take the stairs to the upper walkways, jump across to the middle deck or drop into the pit for a shortcut. [Play Riftburn](https://riftburn.tsilva.eu/) on a desktop browser. Press **Enter** on **Join Arena**. You get a random suit when you enter The Crucible and keep it through respawns. The display above your crosshair shows your random nickname and the number of people connected.
+Race to ten frags in The Crucible. Take the stairs to the upper walkways, jump across to the middle deck or drop into the pit for a shortcut. [Play Riftburn](https://riftburn.tsilva.eu/) on a desktop browser. Press **Enter** on **Join Arena**. You get a random suit when you enter The Crucible and keep it through respawns. The leaderboard in the upper right highlights your random nickname and ranks everyone by frags.
 
-Human players have colored armor and floating nameplates. Bots fill vacant positions until four fighters are playing, then step aside as people join. The first player to ten frags wins. A new online round starts automatically. Press **Esc** and choose **End Match** to leave. Opening the menu keeps the online match running.
+Human players have colored armor and floating nameplates. The crowned skeletons from the title screen appear as **BOT** on the leaderboard. They fill vacant positions until four fighters are playing, then step aside as people join. The first player to ten frags wins. A new online round starts automatically. Press **Esc** and choose **End Match** to leave. Opening the menu keeps the online match running.
 
 **Solo Match** starts a private round with three bots. It works without connecting to the public room.
 
@@ -18,9 +18,9 @@ Blue vests add 50 armor, up to 200. You can run or jump over a vest to collect i
 
 ## Finding weapons
 
-Every life starts with Pulse. Follow the colored squares on the minimap to numbered crates. Five crates can be active at once. After a pickup, the crate moves to a new location and returns in 6 to 10 seconds. The first time you pick up a weapon each life, you equip it automatically. Ammo packs refill only weapons you own.
+Every life starts with Pulse. Follow the colored squares on the minimap to floating weapons. Each weapon has its own shape and a glowing outline that matches its map marker. Up to five weapons can appear at once. Each pickup respawns in a new location after 6 to 10 seconds. The first time you pick up a weapon each life, you equip it automatically. Ammo packs refill only weapons you own.
 
-| Slot | Weapon | Chance per crate |
+| Slot | Weapon | Chance per spawn |
 | --- | --- | --- |
 | 1 | Pulse | Starter |
 | 2 | Reapers | 45% |
@@ -29,7 +29,7 @@ Every life starts with Pulse. Follow the colored squares on the minimap to numbe
 | 5 | Lance | 8% |
 | 6 | Nova | 3% |
 
-Higher slots hit harder. The pilot portrait grins after a frag and shows more wounds as health falls. Health packs heal the portrait too.
+Higher slots hit harder. Each of the four suits has a matching portrait in your armor color. Your pilot grins after a frag and shows more wounds as health falls. Health packs heal the portrait too.
 
 ## Play offline
 

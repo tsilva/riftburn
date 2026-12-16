@@ -61,6 +61,15 @@ export function model(suit, theta, step, air, firing, palette) {
   body(0,25,11,12,8,6,metal);
   for (let i=-1;i<=1;i++) body(i*3,25,15,1.5,6,1,black);
   if(suit===0) body(0,10,0,6,11,23,light);
+  if(suit===1){
+    body(0,12,12,26,6,4,armor);
+    for(const s of [-1,1])body(s*10,12,15,3,3,2,edge);
+  }
+  if(suit===2){
+    for(const s of [-1,1])body(s*13,14,0,4,19,7,light);
+    body(6,18,15,8,6,3,visor)
+  }
+  if(suit===3)body(0,13,12,5,8,4,armor);
   body(0,45,21,28,9,10,metal);
   body(5,44,28,11,11,21,sole);
   body(5,41,28,9,3,21,edge);
