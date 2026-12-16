@@ -37,10 +37,10 @@ def get(url, headers=None):
     connection = http.client.HTTPSConnection(target.hostname, timeout=12)
     try:
         path = target.path + ("?" + target.query if target.query else "")
-        connection.request("GET", path, headers=headers or {})
+        connection.request("GET", path, headers={"User-Agent": "Riftburn-Release-Verification/1.0 (+https://github.com/tsilva/riftburn)", **(headers or {})})
         response = connection.getresponse()
         require(response.status == 200 and not response.getheader("cf-mitigated"),
-                "Unexpected response for " + target.path)
+                f"Unexpected HTTP {response.status} for " + target.path)
         body = response.read(16 * 1024 * 1024 + 1)
         require(0 < len(body) <= 16 * 1024 * 1024, "Unexpected response size")
         return response.headers, body

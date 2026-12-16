@@ -1,0 +1,40 @@
+require('./simulation.cjs')(`
+ const colors=Array.from({length:4},()=>['#000','#fff']);
+ const fire='#ff3212';
+ startMatch();room={host:true};
+ arena.roster('host',[['second',{suit:0}]]);
+ const other=players.find(p=>p.peer==='second');
+ assert.notEqual(other.name,me.name);
+ assert.equal(others(),2);
+ function others(){return players.filter(p=>!p.peer).length}
+ assert.notEqual(palette(other)[0],palette(me)[0]);
+ assert.equal(new Set(humanColors.map(c=>c[0])).size,humanColors.length);
+ const old=other.y;
+ arena.input('second',[1,0,0,Math.PI/2,0,1,1,0]);
+ for(let i=0;i<30;i++)tick(.01);
+ assert(other.y>old);
+ assert(other.ammo[1]<72);
+ arena.input('second',[1,0,0,Math.PI/2,0,1,0,1]);
+ tick(.01);assert(other.air);
+ const snap=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert(!arena.receive('second',{...snap,p:[snap.p[0],snap.p[0]]}));
+ assert(!arena.receive('second',{...snap,d:[]}));
+ assert(!arena.receive('second',{...snap,p:[...snap.p,[null]]}));
+ assert(!arena.receive('unregistered',snap));
+ assert(arena.receive('second',snap));
+ assert.equal(me.name,other.name);
+ const tag=me.name,slot=me.slot;
+ arena.roster('second',[]);
+ assert.equal(others(),3);assert.equal(me.name,tag);assert.equal(me.slot,slot);
+ assert.equal(players.length,4);
+ arena.roster('second',Array.from({length:7},(_,i)=>['peer'+i,{suit:0}]));
+ assert.equal(players.length,8);
+ assert.equal(new Set(players.map(p=>p.name)).size,8);
+ assert.equal(new Set(players.map(p=>palette(p)[0])).size,8);
+ const target=players.find(p=>p!==me);target.immune=0;
+ me.kills=9;damage(target,me,180);assert.equal(winner,me);
+ assert.equal(mode,'play');
+ resetArena();assert(!winner);assert.equal(me.name,tag);assert.equal(me.kills,0);
+ assert(arena.receive('peer2',JSON.parse(JSON.stringify(arena.snapshot()))));
+ console.log('Online movement, loadout, jump, score, identities, validation, migration and restart passed')
+`);
