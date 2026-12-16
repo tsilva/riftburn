@@ -109,6 +109,10 @@ jobs:
           EARLY_INCREMENTAL: ${{ needs.handoff.outputs.incremental }}
           RECEIPT: ${{ needs.publish-assets.outputs.receipt }}
         run: python3 .github/scripts/verify_edge.py receipt
+      - name: Require this attempt's registered cache preflight
+        uses: tsilva/.github/.github/actions/release-audit@28f2ae357ce4a939337feec443686567e77a7459
+        with:
+          mode: cache-gate
       - name: Promote the verified prebuilt deployment
         run: python3 .github/scripts/production_delivery.py promote
         env:

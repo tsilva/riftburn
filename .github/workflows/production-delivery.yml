@@ -1,7 +1,14 @@
 name: Production delivery
+run-name: ${{ (github.event_name == 'schedule' || inputs.cache_audit) && 'Audit public HTML cache' || 'Production delivery' }}
 on:
+  schedule:
+    - cron: '38 3 * * *'
   workflow_dispatch:
     inputs:
+      cache_audit:
+        description: Only verify cache policy and the live release, without a purge
+        type: boolean
+        default: false
       full_handoff:
         description: Transfer all files even if a prior verified index is available
         type: boolean
@@ -10,15 +17,30 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: production-secret-delivery
+  group: ${{ (github.event_name == 'schedule' || inputs.cache_audit) && 'cache-audit' || 'production-secret-delivery' }}
   cancel-in-progress: false
 
 jobs:
+  cache:
+    if: >-
+      github.ref == 'refs/heads/main' && github.repository_id == '1499240245' &&
+      github.repository == 'tsilva/riftburn' &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_dispatch' && github.actor_id == github.repository_owner_id &&
+        github.triggering_actor == github.repository_owner))
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: tsilva/.github/.github/workflows/cache-contract.yml@28f2ae357ce4a939337feec443686567e77a7459
+    with:
+      audit: ${{ github.event_name == 'schedule' || inputs.cache_audit }}
+
   checks:
     name: Require exact CI and identify the previous promotion
     if: >-
       github.ref == 'refs/heads/main' && github.repository_id == '1499240245' &&
-      github.repository == 'tsilva/riftburn' && github.event_name == 'workflow_dispatch' &&
+      github.repository == 'tsilva/riftburn' && github.event_name == 'workflow_dispatch' && !inputs.cache_audit &&
       github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner
     permissions:
       contents: read
@@ -44,7 +66,7 @@ jobs:
   scan:
     if: >-
       github.ref == 'refs/heads/main' && github.repository_id == '1499240245' &&
-      github.repository == 'tsilva/riftburn' && github.event_name == 'workflow_dispatch' &&
+      github.repository == 'tsilva/riftburn' && github.event_name == 'workflow_dispatch' && !inputs.cache_audit &&
       github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner
     uses: tsilva/.github/.github/workflows/secret-scanning.yml@28f2ae357ce4a939337feec443686567e77a7459
     with:

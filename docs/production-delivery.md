@@ -9,13 +9,25 @@ previous promoted index, but still verifies every public object. Both paths
 match early artifact IDs, transfer mode and manifest to the completed stage
 before promotion. Failed staging may leave unused immutable assets or maps.
 
-Only the canonical homepage is a candidate for a one-day Cloudflare lifetime.
+Only the canonical homepage has a one-day Cloudflare lifetime.
 Browsers revalidate it. The isolated purge targets that URL after promotion,
 including when restoring a known-good release. Prove the purge while the
 page still bypasses caching before adding its host to the shared eligibility
 rule. Keep the arena, query strings, cookies, authorization and range
 requests outside shared HTML caching. Keep old manifests through the cache
 and rollback windows.
+
+Use **Production delivery** with `cache_audit` for the same read-only
+check that runs daily. This checks the last real promotion and does not
+publish, synchronize settings or purge. Lighthouse scoring remains separate.
+
+Promotion requires the current attempt's successful policy check and a
+warm HIT for the existing release. After the targeted purge, require a
+HIT for the promoted version in a matching location before the old entry
+would have expired. Verify the manifest digest, all four bypass classes
+and actual asset responses. If verification fails after promotion, check
+the alias and restore the known-good source via a fresh owner release
+with full transfer. Never fall back to an older workflow without a purge.
 
 ## Delivery standards
 
