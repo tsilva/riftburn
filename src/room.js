@@ -2,12 +2,10 @@
 export async function connectRoom(api) {
   const {joinRoom,getRelaySockets}=await import('trystero');
   const room=joinRoom({appId:location.host,identity:'none',maxReceiveBytes:24576,trickleIce:true},'the-crucible-v2');
-  let failed=false;
-  room.onError(({code})=>{ if(code==='peer-connect-failed')failed=true });
-  return attachRoom(room,api,()=>Object.values(getRelaySockets()).some(s=>s.readyState===1),()=>failed);
+  return attachRoom(room,api,()=>Object.values(getRelaySockets()).some(s=>s.readyState===1));
 }
 
-export async function attachRoom(room,api,connected=()=>true,failed=()=>false) {
+export async function attachRoom(room,api,connected=()=>true) {
   let self;
   try { self=(await room.getSelf()).peerId } catch(error) { await room.leave(); throw error }
   const peers=new Map(), born=Date.now();
@@ -15,7 +13,7 @@ export async function attachRoom(room,api,connected=()=>true,failed=()=>false) {
   let host=self, last=0, ping=0, closed=false, seq=0, lastSeen=-1, pending=false;
   // Same-browser peers may have no routable ICE candidate. Use the same ephemeral
   // room identity for both transports to avoid double-joining when ICE completes.
-  const local=typeof window!=='undefined'&&window.BroadcastChannel?new BroadcastChannel('riftburn-crucible-v2'):null;
+  const local=typeof window!=='undefined'&&window.BroadcastChannel?new window.BroadcastChannel('riftburn-crucible-v2'):null;
   const near=new Set(), actions=[hello,control,state],handlers=[];
   const listen=(action,fn)=>{handlers[actions.indexOf(action)]=fn;action.onMessage((d,info)=>{
     if(!near.has(info.peerId))fn(d,info)
@@ -30,12 +28,22 @@ export async function attachRoom(room,api,connected=()=>true,failed=()=>false) {
     if(closed||!Array.isArray(data))return;
     const [peerId,target,index,msg]=data;
     if((target&&target!==self)||peerId===self||typeof peerId!=='string'||peerId.length>160)return;
-    if(index===-1){near.delete(peerId);peers.delete(peerId);elect();return}
+    if(index===-1){recentlyLocal.set(peerId,Date.now()+90000);near.delete(peerId);peers.delete(peerId);elect();return}
     if(index===0)near.add(peerId);
     if(near.has(peerId)&&[0,1,2].includes(index))handlers[index]?.(msg,{peerId})
   };
+  // An ICE attempt can time out even after the same peer joined locally.
+  // Never label a healthy session or a normal departure as a connection failure.
+  const recentlyLocal=new Map();
+  let failedUntil=0;
+  room.onError(({code,peerId})=>{
+    if(closed||code!=='peer-connect-failed'||near.has(peerId)||peers.has(peerId))return;
+    if((recentlyLocal.get(peerId)||0)>Date.now())return;
+    failedUntil=Date.now()+6000;
+  });
   function elect(){
     const now=Date.now();
+    for(const [id,end] of recentlyLocal)if(end<=now)recentlyLocal.delete(id);
     for(const [id,p] of peers)if(now-p.stamp>12000){peers.delete(id);near.delete(id)}
     const eligible=[...peers].filter(([,p])=>now-p.stamp<4500&&!p.hidden);
     if(!api.hidden()||!eligible.length)eligible.push([self,{born}]);
@@ -52,6 +60,7 @@ export async function attachRoom(room,api,connected=()=>true,failed=()=>false) {
   listen(hello,(data,{peerId})=>{
     if(closed||!Array.isArray(data)||data.length!==3||!Number.isSafeInteger(data[0])||
        !Number.isInteger(data[1])||data[1]<0||data[1]>3||![0,1].includes(data[2]))return;
+    failedUntil=0;
     const prev=peers.get(peerId);
     if(prev&&Date.now()-prev.stamp<150)return;
     peers.set(peerId,{born:prev?.born??data[0],suit:data[1],hidden:data[2],stamp:Date.now(),input:prev?.input??0});
@@ -73,7 +82,7 @@ export async function attachRoom(room,api,connected=()=>true,failed=()=>false) {
   return {
     get host(){return host===self},
     get ready(){return host===self||lastSeen>=0},
-    get status(){return peers.size?(lastSeen<0&&host!==self?'SYNCING':(1+peers.size)+' ONLINE'):failed()?'LINK FAILED':connected()?'1 ONLINE':'CONNECTING'},
+    get status(){return peers.size?(lastSeen<0&&host!==self?'SYNCING':(1+peers.size)+' ONLINE'):Date.now()<failedUntil?'PEER UNREACHABLE':connected()?'1 ONLINE':'CONNECTING'},
     update(time){
       if(closed)return;
       if(time-ping>=1000||!ping){ping=time;announce();elect()}
