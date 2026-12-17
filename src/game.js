@@ -1,7 +1,8 @@
 import {touchControls} from './touch.js';
 import {connectRoom,readHighScores} from './room.js';
 import {model} from './models.js';
-import {createWeaponView} from './weapon-view.js';
+import {pickupFrames} from './armory.js';
+import {createWeaponView,firingFrame} from './weapon-view.js';
 import arsenalURL from './arsenal.webp?inline';
 import {badgeAnchor,badgeBoxes} from './badges.js';
 import {createEnvironment} from './environments.js';
@@ -1323,84 +1324,8 @@ function tick(dt){
 }
 
 let frame,depth,angles,fw,fh;
-// Side views use the same metalwork, gems and silhouettes as the held art.
-// Index by weapon ID, since tier order differs from sprite order.
-function pickupArt(k){
- const ice='#d4e4ed',metal='#838397',deep='#3d3449',amber='#ff953e';
- const art=sprite(80,40,()=>{
-  g.save();g.translate(40,20);g.rotate(-.11);g.translate(-40,-20);
-  if(k===5){
-   // Paired Reapers.
-   for(const [x,y] of [[24,3],[6,14]]){
-    g.save();g.translate(x,y);
-    poly(black,0,1,44,1,48,5,47,12,24,12,20,19,14,19,13,24,1,23,6,12,0,10);
-    poly('#98412b',8,9,20,10,12,22,4,21);
-    rect(2,3,42,6,metal);rect(4,3,38,2,ice);
-    rect(2,6,41,4,'#6c2b21');rect(14,7,26,2,amber);
-    for(let i=0;i<4;i++)line(20+i*4,4,18+i*4,9,deep,2);
-    bevel(39,2,7,9,ice,deep,black);rect(43,5,3,4,'#ff4328');
-    skull(11,10,.65,'#ffda88');g.restore()
-   }
-  }else if(k===0){
-   // Scatter's twin polished tubes and copper stock.
-   poly(black,1,25,18,14,25,14,28,10,77,10,77,23,56,24,49,28,33,25,24,27,17,25,4,33);
-   poly('#963522',3,25,20,15,24,19,14,24,5,30);
-   line(5,25,19,17,'#ffac58',2);line(7,28,14,24,'#552029',2);
-   for(const y of [12,18]){
-    bevel(28,y,47,5,ice,metal,deep);rect(44,y+2,29,1,ice);rect(70,y,3,5,deep)
-   }
-   bevel(19,14,19,11,ice,deep,black);rect(20,15,14,2,metal);
-   skull(28,20,.62,'#ffe5ac');rect(65,8,4,3,fire);
-   bevel(41,21,17,5,amber,'#9b4531',black);
-   for(let x=45;x<57;x+=4)rect(x,22,2,3,'#472024')
-  }else if(k===4){
-   // Arc's gold claws cradle a luminous green core.
-   poly(black,3,16,19,8,34,11,47,5,70,7,77,15,60,12,54,18,60,26,77,25,66,34,47,33,32,28,28,36,16,35,18,28,3,24);
-   poly('#266356',5,17,20,10,37,12,44,26,28,25,25,33,19,33,21,26,5,22);
-   for(let x=10;x<30;x+=5)line(x,16,x+2,23,'#74fbb7',2);
-   for(const sign of [-1,1]){
-    g.save();g.translate(0,20);g.scale(1,sign);
-    poly('#b88a4d',25,4,47,7,57,9,73,6,65,12,46,13,29,9);
-    line(42,10,63,11,'#ffe8ae',2);g.restore()
-   }
-   circ(49,20,12,black);circ(49,20,10,'#0fa878');circ(49,20,8,'#39ff93');
-   circ(47,18,5,'#dcffbf');glow(49,20,16,'#23ff923d')
-  }else if(k===3){
-   // Lance's serrated spine and violet skull medallion.
-   poly(black,2,17,10,7,26,9,34,13,76,13,79,18,76,22,35,24,24,36,14,34,18,26,3,25);
-   poly('#704e85',4,17,11,10,27,11,35,16,74,15,74,21,32,21,22,33,17,32,21,23,4,23);
-   for(let j=0;j<5;j++){
-    const x=30+j*8;
-    poly(black,x,17,x+9,6,x+8,15,x+5,18);
-    poly('#dbb4fa',x+2,15,x+8,8,x+6,14);
-    rect(x,21,4,4,'#ac78cd')
-   }
-   rect(24,17,52,3,'#d145ff');rect(29,17,46,1,'#ffe6ff');
-   circ(21,18,12,black);circ(21,18,10,metal);circ(21,18,8,'#672074');
-   skull(21,19,.85,'#ffeaff')
-  }else if(k===2){
-   // Nova's oversized, vented drum.
-   poly(black,2,13,11,8,22,8,25,4,43,4,46,8,66,8,69,5,76,5,78,30,67,30,63,27,45,28,39,34,30,34,27,28,23,36,13,35,15,27,3,24);
-   bevel(5,12,62,14,ice,deep,black);bevel(25,6,17,5,ice,metal,black);
-   rect(9,15,48,6,'#ab331c');rect(11,16,45,2,'#ffdc62');
-   poly('#645465',18,24,28,24,21,34,15,33);
-   bevel(20,10,27,18,ice,metal,black);bevel(23,12,21,14,'#713126',deep,black);
-   skull(33,19,1,'#ffc252','#7c120a');
-   for(let x=47;x<67;x+=5){
-    bevel(x,9,5,19,metal,black,deep);rect(x+1,12,3,12,'#ff6428');rect(x+1,13,2,8,'#fff479')
-   }
-   bevel(67,7,9,22,ice,deep,black);rect(72,10,2,16,amber);rect(7,13,4,10,metal)
-  }
-  g.restore()
- });
- // A thin luminous contour keeps the silhouettes legible against dark stone.
- const out=surface(84,44);
- for(const [x,y] of [[0,2],[4,2],[2,0],[2,4]])out.drawImage(art,x,y);
- out.globalCompositeOperation='source-in';out.fillStyle=tierColors[rank(k)-1];out.fillRect(0,0,84,44);
- out.globalCompositeOperation='source-over';out.drawImage(art,2,2);
- return out.canvas
-}
-const pickupSprites=weapons.map((_,k)=>k===ranks[0]?null:pickupArt(k));
+// Starter Pulse is never dropped. Bake every rarity contour once.
+const pickupSprites=weapons.map((_,k)=>k===ranks[0]?null:pickupFrames(k,tierColors[rank(k)-1],surface));
 
 // Bake the four directional plates and the rift animation outside the frame loop.
 function plate(dx,dy){
@@ -1602,17 +1527,24 @@ function world(){
  let x=p.x-m.x,y=p.y-m.y,d=x*cs+y*sn;if(d<.09)return;
  let X=w/2+f*(y*cs-x*sn)/d,Y=mid+f*(eye-z)/d,s=f*size/d;
  if(X+s<0||X-s>=w||Y+s<0||Y-s>=h)return;
+ // Skip building animated player poses outside the field of view.
+ if(!img&&extra.q?.peer){
+  const q=extra.q,shot=q.immune>0?-1:firingFrame(q.gun,q.burst);
+  img=model(q.id,q.angle-atan2(-y,-x),q.anim,q.air,shot,palette(q),q.gun,q.ammo[5]%2?-1:1)
+ }
  list.push({X,Y,s,d,img,baseY:mid+f*(eye-ground(p.x,p.y))/d,...extra})
  }
- for(let q of players)if(q!==m&&!q.dead)project(q,q.z+.55,1.1,q.peer?model(q.id,q.angle-atan2(m.y-q.y,m.x-q.x),q.anim,q.air,q.burst>0,palette(q),q.gun):bots[q.id][floor(q.anim)%4],{q,shadow:true});
+ for(const q of players)if(q!==m&&!q.dead){
+  project(q,q.z+.55,1.1,q.peer?null:bots[q.id][floor(q.anim)%4],{q,shadow:true})
+ }
  for(const p of corpses){
-  const image=p.peer?model(p.id,0,0,false,false,palette(p),p.gun):bots[p.id][1];
+  const image=p.peer?model(p.id,0,0,false,-1,palette(p),p.gun):bots[p.id][1];
   project(p,p.z+.054,.11,image,{aspect:5.2,shadow:true})
  }
  for(let d of drops)if(d.k!=='w'&&d.t<=0&&dist(m,d)>.44)project(d,ground(d.x,d.y)+.19+.035*sin(clock*3+d.x),d.k=='i'?.225:.31,items[d.k],{light:({h:'#ff312933',a:'#14eaff55',i:'#ffab3733',n:'#ff770099'})[d.k],shadow:true});
  for(const d of caches)if(d.t<=0&&dist(m,d)>.35){
   const n=rank(d.gun);
-  project(d,ground(d.x,d.y)+.41+.045*sin(clock*3+d.x),.56,pickupSprites[d.gun],{light:tierColors[n-1]+'2b',shadow:true})
+  project(d,ground(d.x,d.y)+.41+.045*sin(clock*3+d.x),.56,pickupSprites[d.gun][floor(clock*10+d.x)&7],{light:tierColors[n-1]+'2b',shadow:true})
  }
  for(const [x,y] of layout.portals){
   const gate=travel[x+y*N];

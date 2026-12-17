@@ -1,10 +1,11 @@
+import {equipment,sideWeapon,pumpTravel} from './armory.js';
 // Orthographic sprite rig. Project each joint, then paint from back to front.
 // The same coordinates drive both the forearms and the held equipment.
 const cache=new Map();
-export function model(suit,theta,step,air,firing,palette,gun=1){
+export function model(suit,theta,step,air,shot,palette,gun=1,hand=1){
  const turn=Math.round(theta*8/Math.PI)&15;
  const phase=air?4:Math.floor(step)&3;
- const key=[suit,palette[0],turn,phase,gun,+firing].join('/');
+ const key=[suit,palette[0],turn,phase,gun,shot,gun===5&&shot>=0?hand:0].join('/');
  if(cache.has(key))return cache.get(key);
  const c=document.createElement('canvas');
  c.width=152;c.height=112;
@@ -154,84 +155,112 @@ export function model(suit,theta,step,air,firing,palette,gun=1){
   poly(steel,-6,8,-3,5,3,5,6,8,4,12,-4,12);
   for(let x=-3;x<=3;x+=3)rect(x-1,7,2,5,ink)
  },3);
- // Weapon IDs are the simulation's sprite indices, not the numbered hotkeys.
- const dual=gun===5,heavy=gun===2,reach=[35,23,32,36,31,22][gun];
- const energy=['#ff7134','#5bf6ff','#ffad25','#e073ff','#58ff9b','#ff812b'][gun];
- const kick=firing?3:0;
- function mount(side,t,cross=0,up=0){
-  return [(dual?side*14:6-t*.31)+cross,43+bob+up-t*(firing ? .15 : .06),17+t-kick]
+ // A single profile drives the side silhouette and the hand placement.
+ // Project its grip and bore independently, then cap the exposed barrel.
+ const dual=gun===5,{grip,bore,reach,fire}=equipment[gun];
+ const recoil=[2,4,4,3,2,2,1,1][shot]??0;
+ const active=side=>!dual||side===hand;
+ const pump=gun===0?pumpTravel(shot):0;
+ function mount(side,t,cross=0,down=0){
+  const kick=active(side)?recoil:0;
+  const x=dual?side*14:6-t*.2;
+  return [x+cross,41+bob+down+(dual?side*1.5:0)-t*(.055+.036*kick),20+t-kick]
  }
  for(const s of [-1,1]){
-  const shoulder=[s*21,38+bob,1],elbow=[s*22,53+bob,8-kick];
-  const palm=dual?mount(s,3,0,6):s===1?mount(1,2,2,7):mount(1,gun===1?8:16,-4,heavy?10:7);
-  link(shoulder,elbow,11,iron,shade);
-  link(elbow,palm,11,shade,paint);
+  const shoulder=[s*21,38+bob,1],elbow=[s*22,53+bob,8-(active(s)?recoil:0)];
+  const support=gun===0?(55-pump-grip)*reach/(bore-grip):gun===1?8:16;
+  const palm=dual||s===1?mount(s,1,0,10):mount(s,support,-5,gun===2?12:9);
+  link(shoulder,elbow,11,iron,shade);link(elbow,palm,11,shade,paint);
   part(elbow,()=>{
-   disk(0,0,8,ink);disk(0,0,6,iron);disk(0,-1,4,paint);
-   rect(-3,-4,5,2,rim);bolt(0,1)
+   disk(0,0,8,ink);disk(0,-1,7,paint);disk(0,0,5,shade);
+   rect(-4,-6,8,2,rim);rect(-3,-3,6,6,rubber);
+   for(let j=-2;j<=2;j+=2)rect(-2,j,4,1,steel)
   },1);
   part(palm,()=>{
-   rect(-6,-5,12,11,ink);rect(-5,-4,10,8,iron);
-   for(let y=-3;y<=3;y+=3){
-    rect(-4,y,8,2,steel);rect(-3,y,4,1,silver)
-   }
-   rect(-5,5,10,2,paint)
+   rect(-6,-5,12,11,ink);rect(-5,-4,10,9,iron);
+   for(let y=-3;y<=1;y+=2)rect(-4,y,8,1,steel);
+   rect(-5,2,10,4,paint);rect(-4,2,8,1,rim)
   },6)
  }
  for(const side of dual?[-1,1]:[1]){
+  const frame=active(side)?shot:-1;
   const at=(t,x=0,y=0)=>mount(side,t,x,y);
-  const rail=(a,b,x,y,w,base,edge)=>link(at(a,x,y),at(b,x,y),w,base,edge);
-  const ring=(t,r,color,core)=>{
-   part(at(t),()=>{
-    disk(0,0,r+2,ink);disk(0,0,r,color);disk(0,0,r-2,ink);disk(0,0,r-4,core);
-    rect(-2,-r,4,1,silver)
-   },cs*2)
-  };
-  link(at(2,0,0),at(0,0,7),6,iron,steel);
-  rail(-4,8,0,0,dual?9:12,iron,steel);
-  if(gun===0){
-   // Scatter: paired chrome tubes and a copper band.
-   for(const s of [-1,1]){
-    rail(6,reach,s*4,0,6,steel,silver);
-    part(at(reach,s*4),()=>{disk(0,0,5,ink);disk(0,0,4,silver);disk(0,0,3,ink);rect(-1,1,2,1,energy)},cs*2)
+  const [gx,gy]=project(at(0)),[mx,my]=project(at(reach));
+  const dx=(mx-gx)/(bore-grip),dy=(my-gy)/(bore-grip);
+  const height=dual||gun===1 ? .63 : .72;
+  const front=dual?cs:cs-.2*sn;
+  // Anchor the profile to the projected hand. The muzzle is a separate
+  // layer so a rear view never puts it in front of the player's back.
+  part(at(0),()=>{
+   g.imageSmoothingEnabled=false;
+   g.transform(dx,dy,0,height,0,0);
+   g.drawImage(sideWeapon(gun,frame),-grip,-20)
+  },4);
+  // At shallow angles the long side collapses. Show the top of the
+  // receiver behind the bore to keep the weapon attached to the grip.
+  if(front>.68){
+   const radius=gun===2?8:gun===0||gun===4?7:5;
+   part(at(1),()=>{
+    rect(-radius-1,-radius-1,2*radius+2,2*radius+4,ink);
+    rect(-radius,-radius,2*radius,2*radius+1,iron);
+    rect(-radius,-radius,2*radius,2,steel);
+    rect(1-radius,1-radius,2*radius-2,1,fire)
+   },2);
+   if(gun!==4){
+    const from=at(2,0,-radius+1),to=at(reach-2,0,-radius+1);
+    link(from,to,3,steel,gun===0?silver:fire)
    }
-   rail(9,21,0,4,5,'#873a24','#ffa544');
-   part(at(30,0,-5),()=>rect(-1,-2,3,4,'#ff4328'))
-  }else if(gun===2){
-   // Nova: broad banded drum with hot vents.
-   rail(4,reach,0,0,18,iron,steel);
-   for(let t=10;t<=26;t+=5)ring(t,10,steel,'#ff7619');
-   for(const s of [-1,1])rail(10,25,s*9,0,3,'#ec561e','#ffdb5c');
-   ring(reach,11,silver,'#8e2513');
-   part(at(reach+1),()=>{disk(0,0,5,ink);disk(0,0,3,energy);disk(-1,-1,1,white)},3*cs)
-  }else if(gun===3){
-   // Lance: serrated violet spine.
-   rail(6,reach,0,0,7,'#67377f','#e6a3ff');
-   for(let t=9;t<=31;t+=5)part(at(t,0,-4),()=>shard(0,1,6),cs);
-   for(const s of [-1,1])rail(5,reach-2,4*s,0,2,'#ac3cd5',energy);
-   ring(reach,6,'#a55bcb',energy);
-   part(at(9,0,-1),()=>{disk(0,0,8,ink);disk(0,0,6,'#75259b');skull(0,0)})
-  }else if(gun===4){
-   // Arc: gilded claws and suspended energy sphere.
-   rail(6,20,0,0,13,'#124435','#498975');
-   for(const s of [-1,1]){
-    link(at(10),at(24,s*8,-7),4,'#b78d49','#ffe49a');
-    link(at(24,s*8,-7),at(33,s*9,-3),4,'#b78d49','#fff1ac')
-   }
-   part(at(26),()=>{
-    disk(0,0,11,ink);disk(0,0,9,'#15955f');disk(0,0,7,energy);disk(-2,-2,4,'#dcffbf')
-   },2*cs)
-  }else{
-   // Pulse is a single cyan sidearm. The Reapers have two ember-red frames.
-   rail(4,reach,0,0,dual?8:10,dual?'#942c1c':iron,silver);
-   rail(5,reach-2,0,-3,2,energy,white);
-   for(let t=8;t<reach-2;t+=4)part(at(t),()=>rect(-3,-5,6,2,ink));
-   ring(reach,dual?5:6,steel,energy)
   }
-  if(firing&&cs>-.75)part(at(reach+4),()=>{
-   poly(energy,-10,0,-4,-3,-5,-11,0,-5,7,-9,4,-2,11,2,3,3,2,10,-3,4);
+  if(front>.08){
+   const cap=(pos,r,accent,hole)=>{
+    part(pos,()=>{
+     g.scale(Math.max(.24,front),1);
+     disk(0,0,r+1,ink);disk(0,0,r,steel);disk(0,-1,r-1,silver);
+     disk(0,0,r-1,accent);disk(0,0,hole,ink);rect(-1,1,2,1,fire)
+    },3)
+   };
+   if(gun===0){
+    for(const s of [-1,1])cap(at(reach,s*4),4,iron,2.4);
+    part(at(reach,0,-6),()=>rect(-1,-1,2,3,'#ff401e'),4)
+   }else if(gun===4&&front>.55){
+    const gap=8+recoil;
+    for(const s of [-1,1]){
+     link(at(8,s*4,2),at(22,s*gap,-5),4,'#b96526','#ffe391');
+     link(at(22,s*gap,-5),at(reach,s*6,-1),3,'#ffb343','#fff0bc')
+    }
+    part(at(22),()=>{
+     disk(0,0,8,ink);disk(0,0,7,'#058257');disk(0,-1,6-recoil*.5,fire);
+     disk(-2,-3,2,white)
+    },6)
+   }else if(gun===2){
+    cap(at(reach),9,fire,5);
+    part(at(reach),()=>{
+     for(let i=0;i<6;i++){
+      const a=i*Math.PI/3+Math.max(0,frame)*Math.PI/48;
+      rect(7*front*Math.cos(a)-1,7*Math.sin(a)-1,2,2,'#ffdf67')
+     }
+    },4)
+   }else if(gun!==4){
+    cap(at(reach),gun===3?5:4,fire,2);
+    part(at(reach,0,-6),()=>rect(-2,-1,4,2,fire),4)
+   }
+  }
+  if(frame>=0&&frame<3&&cs>-.75)part(at(reach+3),()=>{
+   const r=[9,12,6][frame]*(dual ? .74 : 1);
+   g.scale(r/10,r/10);
+   poly(fire,-10,0,-4,-3,-5,-11,0,-5,7,-9,4,-2,11,2,3,3,2,10,-3,4);
    disk(0,0,5,white)
-  },4)
+  },5);
+  if(gun===0&&frame>=8){
+   for(let j=0;j<2;j++){
+    const t=frame-8-j;
+    if(t<0)continue;
+    part(at(4,8+t*4,-3-t*(8-j*2)+.98*t*t),()=>{
+     g.rotate(t*.85+j);rect(-4,-2,8,4,ink);rect(-3,-1,6,2,'#ff4120');
+     rect(-4,-1,2,2,'#ffe173')
+    },4)
+   }
+  }
  }
  for(const layer of layers.sort((a,b)=>a.z-b.z)){
   g.save();g.translate(layer.x,layer.y);layer.draw();g.restore()

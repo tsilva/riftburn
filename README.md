@@ -40,7 +40,7 @@ The white arrow on the minimap shows your position and facing. Skulls mark oppon
 
 ## Finding weapons
 
-Every life starts with Pulse. Follow the colored gun icons on the minimap to floating weapons. Each weapon has its own shape and a glowing outline that matches its map marker. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. The first time you pick up a weapon each life, you equip it automatically. Ammo packs refill only weapons you own.
+Every life starts with Pulse. Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. Look for the same details on pickups and in other players’ hands, such as Scatter’s twin barrels and Arc’s green core. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. The first time you pick up a weapon each life, you equip it automatically. Ammo packs refill only weapons you own.
 
 | Slot | Weapon | Chance per spawn |
 | --- | --- | --- |

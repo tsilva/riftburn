@@ -1,9 +1,19 @@
+import {equipment} from './armory.js';
 // Two rows per slot in arsenal.webp. The first 16 cells form the shot,
 // the last eight loop at rest. Source cells include their own recoil.
 const cellWidth=224,cellHeight=160,columns=12;
 const slotByGun=[2,0,5,4,3,1];
 const shotDuration=[.5,.32,.74,.66,.5,.32];
-const flashColors=['#ff921c','#18edff','#ff5514','#d76cff','#36ff93','#ff5422'];
+
+// The arena supplies the same countdown as solo physics. Negative values
+// carry recovery motion after the flash has ended. -1 is the idle pose.
+function shotAge(gun,burst){
+ return Math.max(0,(gun===5 ? .06 : .095)-burst)
+}
+export function firingFrame(gun,burst){
+ const age=shotAge(gun,burst);
+ return age>=shotDuration[gun]?-1:Math.floor(16*age/shotDuration[gun])
+}
 
 export function tintArmor(pixels,palette){
  const colors=palette.slice(0,3).map(hex=>Number.parseInt(hex.slice(1),16));
@@ -42,9 +52,10 @@ export function createWeaponView(url,surface){
   // Never start a cycle from residual cooldown on a switch or respawn.
   if(swap>0||player.immune>0)firing=false;
   else if(burst>0)firing=true;
-  const age=Math.max(0,(gun===5?.06:.095)-burst);
-  if(age>=shotDuration[gun])firing=false;
-  const frame=firing?Math.floor(16*age/shotDuration[gun]):16+Math.floor(time*10)%8;
+  const age=shotAge(gun,burst);
+  const shot=firingFrame(gun,burst);
+  if(shot<0)firing=false;
+  const frame=firing?shot:16+Math.floor(time*10)%8;
   const mirror=gun===5&&firing&&ammo[gun]%2===1;
   const top=bottom-cellHeight*scale;
   g.save();
@@ -52,7 +63,7 @@ export function createWeaponView(url,surface){
   g.scale(mirror?-scale:scale,scale);
   if(firing&&age<.105){
    const radius=(gun===1||gun===5?42:68)*(1-age/.105);
-   glow(gun===5?-42:0,gun===5?67:52,radius,flashColors[gun]+'aa');
+   glow(gun===5?-42:0,gun===5?67:52,radius,equipment[gun].fire+'aa');
   }
   g.drawImage(strip.canvas,frame%columns*cellWidth,Math.floor(frame/columns)*cellHeight,
    cellWidth,cellHeight,-cellWidth/2,0,cellWidth,cellHeight);
