@@ -1,0 +1,11 @@
+{
+  "project_name": "Riftburn",
+  "assets": [
+    {
+      "key": "root-logo",
+      "path": "../logo.png",
+      "width": 1024,
+      "height": 1004
+    }
+  ]
+}

@@ -11,6 +11,10 @@
     {
       "path": "image-assets/sources/social-source.png",
       "sha256": "63d3a1b2d205b112d837ff9e22e1045c4a361e032c81a9c87b4092e572391ee3"
+    },
+    {
+      "path": "image-assets/sources/logo-source.png",
+      "sha256": "4f8abe4ebdaa116874babc6448253d7b39e2f4da6e7a210871d0c277de75f8e6"
     }
   ],
   "exports": [
@@ -43,6 +47,12 @@
       "path": "public/og-image.png",
       "sha256": "357975720bd6713bd977c9d7fc5ee0d4f8cc17b5f93feb83ab047111b042d9a6",
       "source": "image-assets/sources/social-source.png"
+    },
+    {
+      "role": "readme-logo",
+      "path": "logo.png",
+      "sha256": "457849eec3ae22c5d2a3c6ab11f958b83f3b411e6ba3868e5f4d32943bc48c21",
+      "source": "image-assets/sources/logo-source.png"
     }
   ]
 }

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src/cover.png" width="420" alt="Riftburn arena" />
+  <img src="logo.png" width="280" alt="Riftburn logo" />
   <br />
   <!-- repo-tagline:start -->
   <strong>🔥 Join a retro deathmatch or fight bots solo 💀</strong>
