@@ -5,25 +5,23 @@ on:
       previous-release:
         type: string
         required: true
-    secrets:
-      VERCEL_TOKEN:
-        required: true
 permissions:
   contents: read
   actions: read
 
 jobs:
   stage:
-    uses: tsilva/.github/.github/workflows/r2-prebuilt.yml@28f2ae357ce4a939337feec443686567e77a7459
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: tsilva/.github/.github/workflows/broker-r2.yml@feb9facffbb9eed86b38c1e653ab34165bb43b6c
     with:
       promote: true
-      parallel-preparation: true
       assets: true
       asset-mode: all
       next: false
       previous-release: ${{ inputs.previous-release }}
-    secrets:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
 
   handoff:
     runs-on: ubuntu-24.04
@@ -45,20 +43,14 @@ jobs:
   verify:
     needs: stage
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
-    environment:
-      name: Production
-      deployment: false
     permissions: {}
+    timeout-minutes: 2
     steps:
-      - uses: tsilva/.github/.github/actions/r2-prebuilt/verify@28f2ae357ce4a939337feec443686567e77a7459
+      - name: Require broker verification of the deployed function inventory
         env:
-          PROMOTE: 'true'
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          PUBLIC_MANIFEST: ${{ needs.stage.outputs.manifest }}
-          RUNTIME_MANIFEST: ${{ needs.stage.outputs.runtime-manifest }}
-          DEPLOYMENT_URL: ${{ needs.stage.outputs.deployment-url }}
-          DEPLOYMENT_ID: ${{ needs.stage.outputs.deployment }}
+          ID: ${{ needs.stage.outputs.deployment }}
+          DIGEST: ${{ needs.stage.outputs.digest }}
+        run: '[[ "$ID" =~ ^dpl_[a-zA-Z0-9]+$ && "$DIGEST" =~ ^[a-f0-9]{64}$ ]]'
 
   upload:
     needs: handoff
@@ -82,7 +74,7 @@ jobs:
       manifest: ${{ needs.handoff.outputs.manifest }}
       incremental: ${{ needs.handoff.outputs.incremental == 'true' }}
 
-  promote:
+  receipts:
     needs: [stage, handoff, verify, upload, publish-assets]
     runs-on: ubuntu-24.04
     timeout-minutes: 8
@@ -113,13 +105,32 @@ jobs:
         uses: tsilva/.github/.github/actions/release-audit@28f2ae357ce4a939337feec443686567e77a7459
         with:
           mode: cache-gate
-      - name: Promote the verified prebuilt deployment
-        run: python3 .github/scripts/production_delivery.py promote
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          DEPLOYMENT_ID: ${{ needs.stage.outputs.deployment }}
-          MANIFEST: ${{ needs.stage.outputs.manifest }}
+
+  promotion:
+    needs: [stage, receipts]
+    if: "!cancelled() && needs.stage.result == 'success' && needs.receipts.result == 'success'"
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@feb9facffbb9eed86b38c1e653ab34165bb43b6c
+    with:
+      operation: promote
+      deployment: ${{ needs.stage.outputs.deployment }}
+      previous: ${{ needs.stage.outputs.previous }}
+      digest: ${{ needs.stage.outputs.digest }}
+      manifest: ${{ needs.stage.outputs.manifest }}
+
+  promote:
+    needs: [promotion, receipts]
+    if: "!cancelled() && needs.promotion.result == 'success' && needs.receipts.result == 'success'"
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 4
+    outputs:
+      release: ${{ needs.receipts.outputs.release }}
+    steps:
+      - run: echo "Verified release promoted to the registered Production domains."
 
   refresh-pages:
     needs: promote

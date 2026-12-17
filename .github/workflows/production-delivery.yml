@@ -79,15 +79,12 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/production-delivery.yml@2a5c200eb8c50e055d6bcbc3efee9f6f0f434011
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@feb9facffbb9eed86b38c1e653ab34165bb43b6c
     with:
-      sync_only: true
-    secrets:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      operation: sync
 
   publish:
-    # Only public tool preparation overlaps sync. The stage verifies its exact result.
-    needs: [checks, scan]
+    needs: [checks, scan, sync]
     permissions:
       contents: read
       actions: read
@@ -95,5 +92,3 @@ jobs:
     uses: ./.github/workflows/prebuilt-delivery.yml
     with:
       previous-release: ${{ needs.checks.outputs.base }}
-    secrets:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

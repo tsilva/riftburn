@@ -65,8 +65,12 @@ test('read-only audits cannot start sync or publication and live verification re
     assert.match(job(workflow,name),/github.event_name == 'workflow_dispatch' && !inputs.cache_audit/);
     assert.match(job(workflow,name),/github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner/);
   }
-  for(const name of ['sync','publish']) assert.match(job(workflow,name),/needs: \[checks, scan\]/);
-  assert.match(job(release,'promote'),/mode: cache-gate[\s\S]+Promote the verified prebuilt deployment/);
+  assert.match(job(workflow,'sync'),/needs: \[checks, scan\]/);
+  assert.match(job(workflow,'publish'),/needs: \[checks, scan, sync\]/);
+  assert.match(job(release,'receipts'),/mode: cache-gate/);
+  assert.match(job(release,'promotion'),/needs: \[stage, receipts\][\s\S]+needs\.receipts\.result == 'success'[\s\S]+operation: promote/);
+  assert.match(job(release,'promote'),/needs\.promotion\.result == 'success'/);
+  assert.doesNotMatch(release + workflow, /VERCEL_TOKEN/);
   assert.match(job(release,'refresh-pages'),/needs: promote[\s\S]+refresh-riftburn\.yml@[a-f0-9]{40}\b/);
   const live = job(release,'verify-pages');
   assert.match(live,/needs: \[stage, promote, refresh-pages\]/);

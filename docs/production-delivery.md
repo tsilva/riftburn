@@ -2,6 +2,11 @@
 
 ## Website release
 
+The pinned broker reads `VERCEL_TOKEN` through GitHub OIDC from the isolated
+`riftburn-vercel-broker` Infisical project (`prod`, root). The build receives
+only public settings after synchronization. Staging and promotion each verify
+the registered function inventory, manifest and exact release revision.
+
 Run **Production delivery** on main as the owner after the exact push passes CI.
 The separate arena workflow is unnecessary for website-only releases. Select
 `full_handoff` for a cold transfer or recovery. A routine dispatch can use a
