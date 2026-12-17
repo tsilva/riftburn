@@ -211,3 +211,81 @@ require('./simulation.cjs')(`
  assert.equal(messages(),'');
  console.log('Room activity ignores initial rosters, reconnects, bot names and round resets')
 `);
+
+require('./simulation.cjs')(`
+ startMatch();
+ const firstBot=players[1],second=players[2];
+ function frag(p,time){
+  clock=time;spawn(p,starts[p.slot]);p.immune=0;damage(p,me,250)
+ }
+ frag(firstBot,1);assert.equal(streak,1);assert.equal(medal,null);
+ frag(second,3);assert.equal(medal.title,'DOUBLE KILL');
+ frag(firstBot,6);assert.equal(medal.title,'TRIPLE KILL');
+ frag(second,7);assert.equal(medal.title,'SLAUGHTER');
+ frag(firstBot,14);assert.equal(medal.title,'RAMPAGE');
+ for(let i=6;i<=8;i++)frag(firstBot,i*4);
+ assert.equal(medal.title,'UNSTOPPABLE');
+ me.hp=1;me.armor=0;me.immune=0;damage(me,firstBot,40);
+ assert.equal(streak,0);assert.equal(medal,null);assert.equal(revengeTarget,firstBot.slot);
+ spawn(me);frag(second,36);assert.equal(revengeTarget,firstBot.slot);
+ frag(firstBot,42);assert.equal(medal.title,'REVENGE');assert.equal(revengeTarget,null);
+ assert.equal(me.kills,10);assert.equal(winner,me);
+ startMatch();assert.equal(medal,null);assert.equal(streak,0);
+ me.hp=1;me.armor=0;me.immune=0;damage(me,me,5);
+ assert.equal(revengeTarget,null);assert.equal(me.kills,-1);
+ console.log('Solo streaks, multikills, revenge, suicide and normal win scoring passed')
+`);
+
+require('./simulation.cjs')(`
+ const fire='#ff3212';startMatch();room={};
+ arena.roster('self',[['other',{suit:2,nickname:'VIPER'}]]);
+ const state=JSON.parse(JSON.stringify(arena.snapshot()));
+ const self=state.p[0],other=state.p.find(r=>r[1]==='other');
+ function accept(){assert(arena.receive('self',state))}
+ accept();state.t=1;self[3][7]=3;state.f=[[self[0],other[0],3.08]];
+ accept();assert.equal(streak,3);assert.equal(medal.title,'TRIPLE KILL');
+ const award=medal;
+ accept();assert.equal(streak,3);assert.equal(medal,award);
+ state.t=2;self[3][8]=1;self[3][9]=2;state.f=[[other[0],self[0],3.08]];
+ accept();assert.equal(revengeTarget,'other');assert.equal(streak,0);
+ state.t=5;self[3][9]=0;state.f=[];accept();
+ assert.equal(revengeTarget,'other');
+ state.t=6;self[3][7]++;state.f=[[self[0],other[0],3.09]];
+ accept();assert.equal(medal.title,'REVENGE');assert.equal(revengeTarget,null);
+ state.t=7;self[3][8]++;self[3][9]=2;state.f=[[other[0],self[0],3.08]];
+ accept();assert.equal(revengeTarget,'other');
+ other[1]='replacement';state.f=[];accept();assert.equal(revengeTarget,null);
+ self[3][9]=0;state.t=12;
+ for(let i=0;i<3;i++){state.t+=4;self[3][7]++;accept()}
+ assert.equal(medal.title,'KILLING SPREE');
+ state.r++;accept();assert.equal(streak,0);assert.equal(medal,null);
+ self[5]=2;accept();assert(me.air&&me.boost);
+ assert.equal(arena.snapshot().p[0][5],2);
+ self[5]=1;accept();assert(me.air&&!me.boost);
+ console.log('Snapshot awards, slot reuse, hidden feed events and airborne compatibility passed')
+`);
+
+require('./simulation.cjs')(`
+ const fire='#ff3212';
+ startMatch();room={};
+ arena.roster('self',[['other',{suit:2,nickname:'VIPER'}]]);
+ const initial=JSON.parse(JSON.stringify(arena.snapshot()));
+ const opponents=players.slice(1);
+ const attacker=opponents.find(p=>p.peer);
+ for(const p of [me,...opponents.filter(p=>!p.peer).slice(0,3)]){p.immune=p.armor=0;damage(p,attacker,300)}
+ const crowded=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert.equal(crowded.f.length,3);
+ assert.equal(crowded.p[0][8],attacker.slot);
+ assert(!crowded.f.some(([,victim])=>victim===me.slot));
+ assert(arena.receive('self',initial));assert(arena.receive('self',crowded));
+ assert.equal(revengeTarget,'other');assert.equal(deathBy,'VIPER');
+ const comeback=JSON.parse(JSON.stringify(initial));
+ comeback.t=3;comeback.p[0][3][8]=1;assert(arena.receive('self',comeback));
+ comeback.t=4;comeback.p[0][3][7]=1;
+ const victim=comeback.p.find(row=>row[1]==='other');
+ victim[3][8]=1;victim[3][9]=2;victim[8]=33;
+ assert(!arena.receive('self',comeback));assert.equal(revengeTarget,'other');
+ victim[8]=me.slot;
+ assert(arena.receive('self',comeback));assert.equal(medal.title,'REVENGE');
+ console.log('Revenge survives simultaneous kills that overflow the public feed')
+`);

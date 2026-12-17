@@ -20,7 +20,13 @@ Human players wear colored armor. The nickname badge above each visible player m
 
 Your spawn shield lasts 2.5 seconds or until you fire. Bots give you time to react, and a single bot hit cannot defeat you at full health. Health packs restore up to 40 health and return after seven seconds. Blue vests add 50 armor, up to 200. You can run or jump over a vest to collect it. At full armor the vest stays available for others.
 
+## Streaks and revenge
+
+Land consecutive frags within three seconds of each other for **Double Kill**, **Triple Kill** and **Slaughter**. Stay alive for three, five or eight frags to earn **Killing Spree**, **Rampage** and **Unstoppable**. A skull on a red badge marks the fighter who last killed you when you can see them. Frag them to claim **Revenge**. These awards leave the score unchanged. Turn off the voice under **Options → Announcer** to keep just the visual awards.
+
 ## Learning the maps
+
+Each map has two **gold jump ramps** and a pair of **cyan portals**. Run onto a ramp to launch in the arrow's direction, then steer in the air. Walk into a portal to emerge at its partner with your heading and speed intact. Leave the exit tile and step back in to return. The minimap marks both routes.
 
 - **The Crucible** has a raised altar and twin galleries. Use the pillars for cover or follow the side passages into the northern cloister and southern nave.
 - **Frost Vault** has a high western ridge above a frozen channel. Cross the narrow ice bridge or follow the frozen channel through the eastern caves.
@@ -38,6 +44,8 @@ Every life starts with Pulse. Follow the colored squares on the minimap to float
 | 4 | Arc | 16% |
 | 5 | Lance | 8% |
 | 6 | Nova | 3% |
+
+**Rocket jump** with the Nova by looking sharply down and firing at the floor just in front of you. The blast launches you up and away from the impact. It costs ammo and deals splash damage, so check your health first.
 
 Higher slots hit harder. Each of the four suits has a matching portrait in your armor color. Your pilot grins after a frag and shows more wounds as health falls. Health packs heal the portrait too.
 
@@ -90,3 +98,5 @@ On the hosted game, visit measurement and error reporting are optional. **Allow*
 ## Credits
 
 The 21 sound effects come from [FreeDM 0.13.0](https://github.com/freedoom/freedoom/releases/tag/v0.13.0). The [Freedoom copyright and license](public/Freedoom.txt) travel with both builds.
+
+The seven announcer clips were synthesized offline with meSpeak 2.0.2 (US English) and processed with FFmpeg. Both builds include the resulting audio.

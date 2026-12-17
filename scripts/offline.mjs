@@ -15,6 +15,7 @@ const code = read('src/game.js')
   .replace("import {offerMonitoring} from './monitoring.js';", '')
   .replace('if (import.meta.env.PROD) offerMonitoring();', '')
   .replace("import coverURL from './cover.png';", () => 'const coverURL="data:image/png;base64,' + cover + '";')
+  .replace("import calls from './announcer.json';", () => 'const calls=' + read('src/announcer.json') + ';')
   .replace("import samples from './sounds.json';", () => '/* ' + read('public/Freedoom.txt') + '*/\nconst samples=' + JSON.stringify(sounds) + ';');
 new Script(code);
 const page = read('index.html')
