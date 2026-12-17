@@ -67,3 +67,40 @@ simulate(`
  assert(arena.receive('self',snap));assert.equal(events.length,2);
  console.log('Positional shots, cover, stereo, mono, mute, culling and online listener passed')
 `);
+
+// Drive the actual music controller with a delayed decode and a virtual clock.
+async function testScore(){
+ const {createScore}=await import('../src/soundtrack.js');
+ const assert=require('node:assert/strict');
+ let finish,loads=0;
+ const tracks=[],levels=[],bus={};
+ const ac={
+  currentTime:0,
+  decodeAudioData(bytes){
+   assert.equal(bytes.byteLength,3);
+   return new Promise(resolve=>{finish=resolve})
+  },
+  createBufferSource(){
+   const track={connect(){},start(t,offset){this.offset=offset},stop(t){this.stopTime=t}};
+   tracks.push(track);return track
+  },
+  createGain(){
+   return {gain:{setTargetAtTime(v){levels.push(v)}},connect(b){assert.equal(b,bus)}}
+  }
+ };
+ const update=createScore(async()=>{loads++;return {default:'data:audio/mpeg;base64,AQID'}});
+ update(ac,bus,0);assert.equal(loads,0);
+ update(ac,bus,2);update(ac,bus,2);assert.equal(loads,1);
+ update(ac,bus,0);
+ await Promise.resolve();
+ finish({duration:12});await Promise.resolve();
+ update(ac,bus,0);assert.equal(tracks.length,0);
+ update(ac,bus,2);update(ac,bus,4);
+ assert.equal(tracks.length,1);assert(tracks[0].loop);assert.equal(levels[1],levels[0]*2);
+ ac.currentTime=14;update(ac,bus,0);
+ assert.equal(levels.at(-1),0);assert(tracks[0].stopTime<14.1);
+ ac.currentTime=60;update(ac,bus,3);
+ assert.equal(tracks[1].offset,2);assert.equal(loads,1);
+ console.log('Music loads on demand, loops, pauses during decode, adjusts volume and resumes in time')
+}
+testScore().catch(error=>{console.error(error);process.exitCode=1});

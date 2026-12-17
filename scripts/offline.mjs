@@ -6,7 +6,12 @@ const read = file => readFileSync(file, 'utf8');
 const cover = readFileSync('src/cover.png').toString('base64');
 const sounds = JSON.parse(read('src/sounds.json'));
 assert.equal(Object.keys(sounds).length, 21);
+const score = read('src/soundtrack.js').replace('export ', '')
+  .replace("import('./black-foundry.mp3?inline')", () =>
+    'Promise.resolve({default:"data:audio/mpeg;base64,' + readFileSync('src/black-foundry.mp3').toString('base64') + '"})');
+assert(!score.includes('import('));
 const code = read('src/game.js')
+  .replace("import {createScore} from './soundtrack.js';", () => score)
   .replace("import {connectRoom,readHighScores} from './room.js';", 'const connectRoom=null,readHighScores=null;')
   .replace("import {touchControls} from './touch.js';", () => read('src/touch.js').replaceAll('export ', ''))
   .replace("import {pickupFrames} from './armory.js';", () => read('src/armory.js').replaceAll('export ', ''))

@@ -10,15 +10,27 @@ Human players wear colored armor. The nickname badge above each visible player m
 
 **Solo Match** starts a private race to ten frags with four bots. It works without connecting to a public arena. If the arena service is unavailable after four connection attempts, choose **Solo Match** to keep playing or **Join Arena** to try again.
 
-The number before a bot’s name on the scoreboard shows its intelligence rank. Rows still sort by frags. In solo and online matches, the game picks an enemy type for each bot at the start of a round, when it joins and whenever it respawns. A bot keeps its score across respawns.
+## Enemy tiers
 
-These are the base chances for each spawn. Only one Bastion and one crowned Skeleton can be alive per arena. While either is alive, its share goes to the remaining types in proportion to their chances.
+Every round starts with Imps. Bots can only attack up close for the first 20 seconds. The number beside a bot’s name is its intelligence rank. The scoreboard still sorts by frags.
 
-1. **Imp (45%)** wanders until it sees you, then rushes straight at you. It can only claw you up close. One Pulse hit drops it.
-2. **Ravager (28%)** rushes in bursts and circles you at close range. Sidestep the charge.
-3. **Veil (16%)** backs away to line up accurate shots and changes direction after firing. Use cover to close the gap.
-4. **Bastion (8%)** locks onto a player and flies over walls to follow them. It keeps firing as it moves. Break its line of sight to interrupt a volley.
-5. **Crowned Skeleton (3%)** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Take cover during its four-shot bursts and change direction when it fires a Nova rocket.
+| Rank | Enemy | Attack | Eligible after | Base chance |
+| --- | --- | --- | --- | --- |
+| 1 | Imp | Melee | Start | 45% |
+| 2 | Ravager | Melee | 8 seconds | 28% |
+| 3 | Veil | Ranged | 20 seconds | 16% |
+| 4 | Bastion | Ranged | 40 seconds | 8% |
+| 5 | Crowned Skeleton | Ranged | 60 seconds | 3% |
+
+The game picks from eligible types when a bot joins or respawns. A living bot keeps its type. Its score carries over to its next life. Each arena allows one living Bastion and one living Skeleton. Locked or occupied types share their chances proportionally among the remaining types.
+
+The timer resets on every new map. If you join an online round in progress, the arena keeps its current tier and looks for a spawn point away from opponents and their lines of sight.
+
+- **Imp** wanders and claws nearby targets. One Pulse hit drops it. During the first eight seconds, it rushes the nearest visible unshielded fighter. After that it favors players.
+- **Ravager** charges, slashes at arm’s length and circles while it recovers. Sidestep the charge. Both melee enemies leave guns and ammo alone.
+- **Veil** backs away to line up accurate shots and changes direction after firing. Use cover to close the gap.
+- **Bastion** locks onto a player and flies over walls to follow them. Break its line of sight to interrupt a volley.
+- **Crowned Skeleton** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Take cover during its four-shot bursts and change direction when it fires a Nova rocket.
 
 Your spawn shield lasts 2.5 seconds or until you fire. Bots give you time to react, and a single bot hit cannot defeat you at full health. Health packs restore up to 40 health and return after seven seconds. Blue vests add 50 armor, up to 200. You can run or jump over a vest to collect it. At full armor the vest stays available for others.
 
@@ -65,7 +77,7 @@ With Node.js 24 or newer, run this from the repository root.
 node scripts/offline.mjs
 ```
 
-Open `offline/Riftburn.html` in a browser and select **Solo Match** to start a match. The file includes all three maps, title art and sound effects. You can copy it to another computer and play without an internet connection or a server.
+Open `offline/Riftburn.html` in a browser and select **Solo Match** to start a match. The file includes all three maps, title art, sound effects and music. You can copy it to another computer and play without an internet connection or a server.
 
 ## Controls
 
@@ -88,6 +100,8 @@ Rotating to portrait blocks input and freezes solo play. Online rounds continue 
 | Show scores | Hold Tab |
 | Pause and resume | P or Esc |
 | Fullscreen | F |
+
+The original industrial metal track **Black Foundry** loops during play. Use **Options → Music** to adjust it independently of sound effects or turn it off. Opening the menu pauses the music.
 
 Choose **Options** before the match to change solo bot skill, mouse speed, sound, music or screen shake. After a solo win or loss, choose **Next Map** to advance with fresh scores.
 

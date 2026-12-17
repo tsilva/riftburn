@@ -55,9 +55,9 @@ require('./simulation.cjs')(`
 require('./simulation.cjs')(`
  for(const skill of [0,1,2])for(let map=0;map<layouts.length;map++){
   opts.skill=skill;
-  let imp;
-  for(let n=0;n<20&&!imp;n++){startMatch(map);imp=players.find(p=>p.id===impId)}
-  assert(imp);
+  startMatch(map);
+  assert(players.slice(1).every(p=>p.id===impId));
+  const imp=players[1];
   assert.equal(players.length,5);
   assert(free(imp.x,imp.y)&&sight(me,imp));
   assert.equal(imp.hp,14);assert.equal(imp.armor,0);assert.equal(imp.immune,0);
@@ -163,7 +163,7 @@ for(let id=0;id<3;id++)require('./simulation.cjs')(`
 require('./simulation.cjs')(`
  startMatch();
  const [pilot,king,heavy]=players;
- players=[pilot];pilot.id=skeletonId;
+ players=[pilot];pilot.id=skeletonId;clock=60;
  const counts=byDifficulty.map(()=>0);
  for(let i=0;i<100;i++)counts[byDifficulty.indexOf(rollBot(null,(i+.5)/100))]++;
  assert.deepEqual(counts,[45,28,16,8,3]);
@@ -188,6 +188,7 @@ require('./simulation.cjs')(`
   const skin=me.id,seen=new Set();
   for(let n=0;n<200;n++){
    if(online&&n%20===0)resetArena();
+   clock=60;secondsLeft=roundSeconds-60;
    for(const p of players)if(p!==me){p.dead=.01;p.kills=3;p.deaths=4}
    tick(.02);assert.equal(me.id,skin);
    const live=players.filter(p=>p!==me);
@@ -226,4 +227,64 @@ require('./simulation.cjs')(`
  fireAtTarget(king,pilot,3,-Math.PI/2);
  assert(orbs[0].vx>0&&orbs[0].vy<0);
  console.log('Skeleton prioritizes wounded players, dodges, fires bursts and leads rockets')
+`);
+
+require('./simulation.cjs')(`
+ for(const online of [false,true]){
+  room=null;startMatch();
+  if(online){room={};arena.roster('me',[]);resetArena()}
+  for(const [elapsed,count] of [[0,1],[7.99,1],[8,2],[19.99,2],[20,3],[39.99,3],[40,4],[59.99,4],[60,5]]){
+   clock=online?2:elapsed;secondsLeft=roundSeconds-floor(elapsed);
+   const bots=players.filter(p=>!human(p));
+   for(const p of bots)p.dead=.001;
+   const picks=new Set();
+   for(let i=0;i<100;i++)picks.add(rollBot(null,(i+.5)/100));
+   assert.deepEqual([...picks],byDifficulty.slice(0,count));
+   tick(.002);assert(bots.every(p=>picks.has(p.id)))
+  }
+  if(online){
+   resetArena();
+   assert(players.filter(p=>!human(p)).every(p=>p.id===impId));
+   arena.roster('me',Array.from({length:7},(_,i)=>['peer'+i,{suit:1}]));
+   arena.roster('me',[]);
+   assert(players.filter(p=>!human(p)).every(p=>p.id===impId))
+  }
+ }
+ console.log('Solo and server clocks unlock one tier at a time and reset on map change')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();clock=12;
+ const beast=players[1];players=[me,beast];beast.id=me.id=ravagerId;
+ const x=10.5+inset,y=15.5+inset;
+ spawn(me,{x,y:y-3});spawn(beast,{x,y});
+ assert(!melee(me)&&melee(beast));
+ me.immune=beast.immune=me.cool=beast.cool=0;
+ shoot(beast,-Math.PI/2);assert.equal(beast.ammo[1],48);
+ shoot(me,Math.PI/2);assert.equal(me.ammo[1],47);
+ for(let i=0;i<150&&me.hp===100;i++)tick(.02);
+ assert(me.hp<100&&dist(me,beast)<=1.1);assert.equal(beast.ammo[1],48);
+ assert(beast.burst>0);const hp=me.hp;
+ swipe(beast,me);assert.equal(me.hp,hp);
+ beast.cool=0;me.z=beast.z+1;swipe(beast,me);assert.equal(me.hp,hp);
+ me.z=beast.z;me.immune=1;swipe(beast,me);assert.equal(me.hp,hp);
+ for(const d of [caches[0],drops.find(d=>d.k==='i')]){
+  spawn(beast,{x:d.x,y:d.y});beast.ammo[1]=1;tick(.01);
+  assert.equal(d.t,0);assert.equal(beast.owned,2);assert.equal(beast.ammo[1],1)
+ }
+ console.log('Ravager closes for claws, respects cooldown and elevation, and leaves guns for shooters')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();
+ const [pilot,imp,rival]=players;
+ players=[pilot,imp,rival];
+ const x=3.5,y=1.5;
+ spawn(imp,{x,y});spawn(pilot,{x:x+.7,y});spawn(rival,{x:x-1.6,y});
+ bot(imp,.01);assert.equal(imp.target,rival);
+ pilot.immune=0;imp.think=0;bot(imp,.01);assert.equal(imp.target,pilot);
+ spawn(pilot,{x:x+2,y});pilot.immune=0;
+ imp.think=0;bot(imp,.01);assert.equal(imp.target,rival);
+ clock=8;imp.think=0;bot(imp,.01);assert.equal(imp.target,pilot);
+ console.log('Opening Imps ignore shields and choose nearby fighters before prioritizing players')
 `);

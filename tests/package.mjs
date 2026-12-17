@@ -32,15 +32,19 @@ async function fake(url,opts){
 assert.equal(new URL(url).origin,project.publisher);
 return serve(new Request(url,{...opts,headers:{...opts.headers,'Content-Length':String(Buffer.byteLength(opts.body))}}),bucket,async token=>token==='fixture');
 }
-// Game and social covers, CSS, main game and optional diagnostics.
-for (const n of [5,0]){
+// Game and social covers, CSS, main game, lazy soundtrack and optional diagnostics.
+for (const n of [6,0]){
  const receipt=await publishSiteAssets(pub,project,digest,fake,async()=>'fixture',{mode:'storage'});
  console.log(receipt.uploaded,receipt.reused,receipt.uploadedBytes);assert.equal(receipt.uploaded,n);
 }
-assert.equal(objects.size,6);
+assert.equal(objects.size,7);
 const html=await readFile(root+'/index.html','utf8');
 assert(html.includes(digest));
 const inventory=JSON.parse(publication).objects;
+const music=inventory.filter(item=>item.key.includes('/assets/black-foundry-'));
+assert.equal(music.length,1);
+assert.equal(music[0].contentType,'text/javascript');
+assert(!html.includes('rel="modulepreload" href="'+music[0].url+'"'));
 const asset=file=>inventory.find(item=>item.key==='site-assets/'+item.sha256+'/'+file);
 const meta=Object.fromEntries([...html.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]+)"/g)]
   .map(([,key,value])=>[key,value]));

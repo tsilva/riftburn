@@ -11,6 +11,7 @@ import {offerMonitoring} from './monitoring.js';
 import coverURL from './cover.png';
 import samples from './sounds.json';
 import calls from './announcer.json';
+import {createScore} from './soundtrack.js';
 // FreeDM 0.13.0 audio credits and license are in public/Freedoom.txt.
 
 'use strict';
@@ -565,7 +566,18 @@ function botImage(p,fallen=false){
  const row=p.id-1,index=row*12+frame;
  if(!fiendFrames[index]){
   const cell=surface(112,112);
-  cell.drawImage(fiends,frame*112,row*112,112,112,0,0,112,112);
+  if(p.id===ravagerId&&firing){
+   // A forward lunge and three curved claw trails replace the cannon flash.
+   const swing=frame-8,push=[3,8,6,1][swing];
+   cell.drawImage(fiends,(swing+2)*112,0,112,112,-push,-push,112+2*push,112+2*push);
+   cell.globalAlpha=[.6,1,.85,.38][swing];
+   for(let j=0;j<3;j++){
+    const x=12+j*6+swing*10,y=32+j*3+swing*6;
+    cell.beginPath();cell.moveTo(x,y);cell.quadraticCurveTo(x+7,y+24,x+42,y+32);
+    cell.quadraticCurveTo(x+9,y+29,x,y);
+    cell.fillStyle='#ff632e';cell.fill();cell.strokeStyle='#ffecb7';cell.stroke()
+   }
+  }else cell.drawImage(fiends,frame*112,row*112,112,112,0,0,112,112);
   fiendFrames[index]=cell.canvas
  }
  return fiendFrames[index]
@@ -594,7 +606,7 @@ const ranks=[1,5,0,4,3,2], rank=k=>ranks.indexOf(k)+1;
 const weaponNames=['SCATTER','PULSE','NOVA','LANCE','ARC','REAPERS'];
 const weaponSounds=['blast','pulse','nova','lance','arc','twins'];
 function shotSound(p,listener){
- sound(p.id===impId?'hit':weaponSounds[p.gun],p===listener?1:.36,p,listener)
+ sound(melee(p)?'hit':weaponSounds[p.gun],p===listener?1:.36,p,listener)
 }
 const tierColors=['#d2d7d9','#81ff9a','#4addff','#c48aff','#ffac3a','#ff4863'];
 const capacities=[10,48,3,5,8,36], packs=[5,24,1,3,5,20];
@@ -771,7 +783,9 @@ function online(nickname,random){
 }
 function allocate(slot,peer,skin,nickname,random){
  const p={slot,peer,id:skin,suit:skin,name:'BOT',kills:0,deaths:0};
- spawn(p,starts[slot%starts.length]);if(peer)giveName(p,nickname,random)
+ // A late join gets the same cover and distance check as a respawn.
+ spawn(p,peer&&clock>0?undefined:starts[slot%starts.length]);
+ if(peer)giveName(p,nickname,random)
  return p
 }
 function resetArena(){
@@ -1037,18 +1051,20 @@ function predict(dt){
 // The first four IDs also select human suit colors.
 const skeletonId=0,ravagerId=1,bastionId=2,veilId=3,impId=4,impTag=-2;
 const botRoles=[
- {label:'5 SKELETON',weight:3,unique:true,armor:140,speed:1.55,accuracy:2.55},
- {label:'2 RAVAGER',weight:28,armor:10,speed:1.18,accuracy:.86},
- {label:'4 BASTION',weight:8,unique:true,armor:65,accuracy:2.1},
- {label:'3 VEIL',weight:16,armor:15,speed:1,accuracy:1.54},
- {label:'1 IMP',weight:45,armor:0}
+ {label:'5 SKELETON',unlock:60,weight:3,unique:true,armor:140,speed:1.55,accuracy:2.55},
+ {label:'2 RAVAGER',unlock:8,weight:28,armor:10,speed:1.18,reach:1.03,damage:30,recovery:1.08},
+ {label:'4 BASTION',unlock:40,weight:8,unique:true,armor:65,accuracy:2.1},
+ {label:'3 VEIL',unlock:20,weight:16,armor:15,speed:1,accuracy:1.54},
+ {label:'1 IMP',unlock:0,weight:45,armor:0,reach:.83,damage:12,recovery:.96}
 ];
 const byDifficulty=[impId,ravagerId,veilId,bastionId,skeletonId];
-// Bots keep their score and seat across lives. Only the server (or solo
-// simulation) rolls a new opponent. A human suit never reserves a boss.
+// Use the server's round timer even when physics skips a slow frame.
+const roundElapsed=()=>room?roundSeconds-secondsLeft:clock;
+// Bots keep their score and seat across lives. A human suit never reserves a boss.
 function rollBot(except=null,roll=rand()){
- const pool=byDifficulty.filter(id=>!botRoles[id].unique||
-  !players.some(q=>q!==except&&!human(q)&&!q.dead&&q.id===id));
+ const elapsed=roundElapsed();
+ const pool=byDifficulty.filter(id=>botRoles[id].unlock<=elapsed&&
+  (!botRoles[id].unique||!players.some(q=>q!==except&&!human(q)&&!q.dead&&q.id===id)));
  let pick=roll*pool.reduce((total,id)=>total+botRoles[id].weight,0);
  for(const id of pool)if((pick-=botRoles[id].weight)<0)return id;
  return impId
@@ -1059,6 +1075,7 @@ function rollRoster(){
  for(const p of bots){p.id=null;p.dead=0}
  for(const p of bots)p.id=rollBot()
 }
+const melee=p=>!human(p)&&!!botRoles[p.id]?.reach;
 const crowned=p=>!human(p)&&p.id===skeletonId;
 function fighterLabel(p){
  return human(p)?p.name:botRoles[p.id].label??p.name
@@ -1075,7 +1092,7 @@ function spawn(p,start){
  const imp=p.id===impId;
  const hp=imp?power[1]:100,armor=human(p)?25:botRoles[p.id??skeletonId].armor;
  const immune=human(p)?spawnShield:imp?0:start?.7:1.35;
- Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp,armor,salvo:0,rush:0,dodge:0,vx:0,vy:0,dead:0,angle:atan2(N/2-pos.y,N/2-pos.x),cool:.28,immune,gun:1,owned:2,ammo:[0,48,0,0,0,0],pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:imp?-1:0,think:0,strafe:1,react:.6});
+ Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp,armor,salvo:0,rush:0,dodge:0,vx:0,vy:0,dead:0,angle:atan2(N/2-pos.y,N/2-pos.x),cool:.28,immune,gun:1,owned:2,ammo:[0,48,0,0,0,0],pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:-1,think:0,strafe:1,react:.6});
  // Corner spawns look along the staircase, clear of the corner buttresses.
  if(mapId===0&&abs(pos.x-N/2)===8&&abs(pos.y-N/2)===8)p.angle=pos.y<N/2?Math.PI/2:-Math.PI/2;
  if(p===me){smirk=pain=0;cameraZ=p.z;look=land=0;ouch=kick=hit=walk=swap=velocity=noteTime=0;flash=.2;if(!start)sound('respawn')}
@@ -1159,15 +1176,23 @@ const challenge=[
  {reaction:.24,spread:.4,pause:.07,damage:.74,cap:72},
  {reaction:.07,spread:.2,pause:.015,damage:.96,cap:98}
 ];
+function swipe(p,t){
+ const role=botRoles[p.id];
+ if(p.cool>0||clock<=1.3||t.immune>0||dist(p,t)>role.reach||abs(t.z-p.z)>=.56||!sight(p,t))return;
+ p.cool=role.recovery;p.burst=.095;p.immune=0;
+ shotSound(p,me);damage(t,p,role.damage)
+}
 function impBrain(p,dt){
  // No pathfinding or memory. A lost line of sight ends the chase.
- if(p.target&&(p.target.dead||!sight(p,p.target))){p.target=null;p.roam=0}
+ if(p.target&&(p.target.dead||p.target.immune>0||!sight(p,p.target))){p.target=null;p.roam=0}
  if(p.think<=0){
   p.think=.14;
+  // Fight the nearest visible rival before the first Ravagers unlock.
+  const opening=roundElapsed()<botRoles[ravagerId].unlock;
   let best=Infinity;
   for(const q of players){
-   if(q===p||q.dead)continue;
-   const cost=dist(p,q)+(human(q)?0:2*N);
+   if(q===p||q.dead||q.immune>0)continue;
+   const cost=dist(p,q)+(opening||human(q)?0:2*N);
    if(cost<best&&sight(p,q)){p.target=q;best=cost}
   }
  }
@@ -1177,13 +1202,16 @@ function impBrain(p,dt){
   p.angle=atan2(t.y-y,t.x-x);
   const step=min(max(0,d-.61),dt*(3.25+.3*opts.skill));
   move(p,step*cos(p.angle),step*sin(p.angle));
-  if(p.cool<=0&&clock>1.3&&t.immune<=0&&dist(p,t)<=.83&&abs(t.z-p.z)<.56&&sight(p,t)){
-   p.cool=.96;p.burst=.095;
-   shotSound(p,me);damage(t,p,12)
-  }
+  swipe(p,t)
  }else{
-  if(p.roam<=0){p.angle=rand()*TAU;p.roam=.7+rand()*1.7}
-  move(p,dt*cos(p.angle),dt*sin(p.angle));
+  if(p.roam<=0){
+   // Roam faster through empty corridors. Turn inward at the outskirts,
+   // without tracking anyone behind cover or planning a route.
+   const a=rand()*TAU;
+   p.angle=atan2(sin(a)+.9*(.5-y/N),cos(a)+.9*(.5-x/N));
+   p.roam=.8+rand()*2.2
+  }
+  move(p,1.65*dt*cos(p.angle),1.65*dt*sin(p.angle));
   if(dist({x,y},p)<dt*.2)p.roam=0
  }
  p.anim+=dt*4+hypot(p.x-x,p.y-y)*2
@@ -1291,7 +1319,8 @@ function bot(p,dt){
  const useful=d=>d.t<=0&&dist(p,d)<6&&(
   (p.hp<70&&d.k==='h')||(p.armor<20&&d.k==='a')||
   (d.k==='w'&&p.ammo[d.gun]<capacities[d.gun])||(p.ammo[1]<12&&d.k==='i'));
- const loot=drops.filter(useful).sort((a,b)=>dist(p,a)-dist(p,b));
+ // Ravagers keep pursuing around corners instead of detouring to supplies.
+ const loot=melee(p)?[]:drops.filter(useful).sort((a,b)=>dist(p,a)-dist(p,b));
  p.path=[];
  for(const d of loot.slice(0,3)){
   const path=route(p,d);
@@ -1330,16 +1359,19 @@ function bot(p,dt){
  }else if(p.id===ravagerId){
   // Commit to a short rush, then circle at close range before the next one.
   if(!p.rush&&p.react<=0&&d>2.6)p.rush=2.1;
-  const rushing=p.rush>1.65&&d>1.5;
-  f=rushing?1.8:clamp((d-1.6)*.6,-.6,.72);
-  u=p.strafe*(rushing ? .08 : .72)
+  const rushing=p.rush>1.65&&d>1.1;
+  const recovering=p.cool>.48;
+  f=rushing?1.8:recovering?-.32:clamp((d-.7)*2,-.55,.84);
+  u=p.strafe*(rushing ? .08 : recovering ? .85 : .22)
  }else if(p.id===veilId){
   // Kite at the edge of Arc range. Sidestep after each shot.
   f=clamp((d-6.8)*.52,-.96,.68);
   u=p.strafe*(d<5 ? .35 : .74)
  }
  p.angle=a;dx=f*cos(a)-u*sin(a);dy=f*sin(a)+u*cos(a);
- fireAtTarget(p,t,d,a)
+ if(p.id===ravagerId){
+  if(p.react<=0)swipe(p,t)
+ }else fireAtTarget(p,t,d,a)
  }else{
  while(p.path.length&&dist(p,p.path[0])<.17)p.path.shift();
  if(p.path.length){let n=p.path[0];p.angle=atan2(n.y-p.y,n.x-p.x);dx=cos(p.angle);dy=sin(p.angle)}
@@ -1401,7 +1433,7 @@ function traceBeam(a,b,c,arc=false){
 }
 function shoot(p,a){
  const k=p.gun;
- if(p.dead||p.cool>0||winner||p.id===impId)return;
+ if(p.dead||p.cool>0||winner||melee(p))return;
  if(p.ammo[k]<=0){
  let j=ranks.slice().reverse().find(v=>p.ammo[v]>0)??-1;
  if(j<0){if(p===me)notify('FIND AMMO');p.cool=.4;return}
@@ -1491,6 +1523,7 @@ function tick(dt){
  if(human(p)||p.id!==bastionId)gravity(p,dt);
  if(p.id===impId)continue;
  for(let d of drops)if(d.t<=0&&inReach(p,d)){
+ if(melee(p)&&(d.k==='i'||d.k==='w'))continue;
  let msg;
  if(d.k=='h'&&p.hp<100){msg='HEALTH +'+min(40,100-p.hp);p.hp=min(100,p.hp+40)}
  if(d.k==='a'&&p.armor<armorCap){
@@ -2172,23 +2205,16 @@ function automap(){
  poly(black,9,0,-6,-6,-4,0,-6,6);poly('#fffef3',6,0,-4,-4,-2,0,-4,4);g.restore()
 }
 
-let ac,bus,muffled,noise,beat=0,nextBeat=0;
+let ac,bus,muffled;
+const updateScore=createScore();
 function audioInit(){
  if(!window.AudioContext)return;
  if(!ac){
  ac=new AudioContext();bus=ac.createGain();bus.gain.value=.44;
  muffled=ac.createBiquadFilter();muffled.type='lowpass';muffled.frequency.value=1500;muffled.connect(bus);
  let comp=ac.createDynamicsCompressor();bus.connect(comp);comp.connect(ac.destination);loadEffects();
- noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);let v=noise.getChannelData(0);for(let i=0;i<v.length;i++)v[i]=rand()*2-1;
  }
  if(ac.state==='suspended')ac.resume().catch(()=>{})
-}
-function tone(type,f,end,len,vol,delay=0){
- if(!ac||vol<=0)return;let t=ac.currentTime+delay,s,gain=ac.createGain();
- if(type==='noise'){
- s=ac.createBufferSource();s.buffer=noise;let filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.setValueAtTime(f,t);filter.frequency.exponentialRampToValueAtTime(end,t+len);s.connect(filter);filter.connect(gain)
- }else{s=ac.createOscillator();s.type=type;s.frequency.setValueAtTime(f,t);s.frequency.exponentialRampToValueAtTime(end,t+len);s.connect(gain)}
- gain.connect(bus);gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(vol,t+.004);gain.gain.exponentialRampToValueAtTime(.0001,t+len);s.start(t);s.stop(t+len+.01)
 }
 const soundBank=new Map();
 const voices=new Map();
@@ -2252,15 +2278,9 @@ function sound(name,vol=1,where=null,listener=me){
  src.start(t,0,len)
 }
 function music(){
- if(!ac||!opts.music||mode!='play'||ac.state!=='running')return;
- let t=ac.currentTime;if(nextBeat<t-.2)nextBeat=t;
- if(t+.04<nextBeat)return;
- let v=opts.music*.053,b=beat%16,delay=max(0,nextBeat-t),f=[55,55,65.41,51.91][floor(beat/16)%4]*[1,1,1,2,1,1,1.5,1.19,1,1,1,1,1.06,1.5,1,1.19][b];
- if(![2,5,10,14].includes(b)){tone('sawtooth',f,f*.987,.21,v*.6,delay);tone('square',f*1.5,f*1.49,.14,v*.2,delay)}
- if([0,3,7,8,10].includes(b))tone('sine',135,31,.27,v*2.9,delay);
- if(b%8==4)tone('noise',3200,210,.3,v*1.6,delay);
- if(b%2==0)tone('noise',9300,3000,.055,v*.42,delay);
- nextBeat+=.118;beat++
+ if(!ac)return;
+ const active=mode==='play'&&!pad.blocked&&!document.hidden&&ac.state==='running';
+ updateScore(ac,bus,active?opts.music:0)
 }
 const sparks=Array.from({length:94},()=>[rng(),rng(),rng(),rng()]);
 let tNow=0,from='home',buttons=[];
@@ -2556,9 +2576,12 @@ screenEl.addEventListener('pointerup',e=>{
 });
 document.addEventListener('mouseup',()=>mouse=false);
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)pause()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-addEventListener('blur',()=>{release();pause()});
-addEventListener('pagehide',()=>{if(room){disconnect();menu()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();music()}});
+addEventListener('blur',()=>{release();pause();music()});
+addEventListener('pagehide',()=>{
+ if(room){disconnect();menu()}
+ if(ac)updateScore(ac,bus,0)
+});
 function cycleWeapon(dir){
  for(let i=1;i<=weapons.length;i++){
   const k=ranks[(rank(me.gun)-1+dir*i+weapons.length)%weapons.length];
@@ -2590,7 +2613,7 @@ let last=0,lastMenu=-99;
 function loop(time){
  let delta=min(.09,(time-last)/1000);last=time;tNow=time/1000;
  if(pad.blocked){
-  room?.update(time);
+  music();room?.update(time);
   requestAnimationFrame(loop);return
  }
  smirk=max(0,smirk-delta);pain=max(0,pain-delta);
@@ -2602,8 +2625,8 @@ function loop(time){
   }
   room?.update(time);
   if(mode==='play'||page==='end')callMedal();
-  if(mode==='play')music();
  }
+ music();
  if(menuCanvas!==(mode==='menu')){
   menuCanvas=mode==='menu';resize();lastMenu=-99
  }
