@@ -27,9 +27,11 @@ check that runs daily. This checks the last real promotion and does not
 publish, synchronize settings or purge. Lighthouse scoring remains separate.
 
 Promotion requires the current attempt's successful policy check and a
-warm HIT for the existing release. After the targeted purge, require a
-HIT for the promoted version in a matching location before the old entry
-would have expired. Verify the manifest digest, all four bypass classes
+warm HIT for the existing release. After the targeted purge, prefer a
+HIT for the promoted version at the same edge before the old entry expires.
+If all locations change, require two consecutive rounds of browser HITs
+for the promoted version before expiry. A stale response rules out this
+fallback. Verify the manifest digest, all four bypass classes
 and actual asset responses. If verification fails after promotion, check
 the alias and restore the known-good source via a fresh owner release
 with full transfer. Never fall back to an older workflow without a purge.
@@ -72,7 +74,7 @@ The `r2` section in `.github/scripts/production-delivery.json` selects this prof
 - Staging overlaps submission and artifact transfers. Deployment verification, source-map upload and storage publication run independently. Start independent public probes only after confirmed storage completion for this attempt. The scaffold runs full CDN verification on both initial and routine releases. A storage receipt alone cannot authorize promotion. If challenged, require a trusted independent receipt for the exact repository, commit, run, attempt and digest or fail. Always run full public CDN checks for first, risky or ambiguous releases. Limit routine verification only with proven change scope, unchanged packaging, routing, cache rules, dependencies and publication, complete storage checks and live bundle verification.
 - Emit a single release identity `gha-<run>-<attempt>` on every checked route, including a valid comment for cached robots or sitemap responses. Use the exact absolute manifest URLs for application script, stylesheet and module preload references. The default probe expects a JS or CSS bundle on every HTML route. Review an explicit adapter for different markup or third-party scripts. Reject challenge pages and mixed releases.
 - Allowlist anonymous public GET and HEAD routes with explicit bounded edge freshness. Bypass shared caching for private, authenticated or personalized responses, webhooks, provider verification, unsafe methods and unreviewed query, cookie or range variants. Keep APIs uncached unless explicitly reviewed for freshness and privacy. Revalidate mutable pages in the browser. Purge affected keys after promotion and rollback. Use a dedicated hostname purge only if a narrower purge cannot invalidate all variants safely. Keep immutable assets and unrelated sites outside the purge. Never purge the entire zone for a release. Verify the effective cache keys and variants after invalidation. A purge acknowledgement alone is insufficient.
-- Verify the exact release and matching bundles over HTTPS on the canonical hostname after each rollout and rollback. Prove a warm anonymous Cloudflare HIT for expected entries and bypass for excluded traffic. The live check requires warm Cloudflare HITs and correct bytes for the manifest and up to 32 assets, or all referenced bundles on larger sites. It checks every configured route, the homepage, anonymous cache age, release identity, query and cookie bypasses. Also exercise authentication, range, unsafe methods, personalized routes, API and provider exclusions with safe fixtures before rollout and after policy changes. Check each alias and previous-release lazy imports. Keep browser scoring on the separate daily and manual Lighthouse workflow.
+- Verify the exact release and matching bundles over HTTPS on the canonical hostname after each rollout and rollback. Prove a warm anonymous Cloudflare HIT for expected entries and bypass for excluded traffic. The live check requires warm Cloudflare HITs and correct bytes for the manifest and up to 32 assets, or all referenced bundles on larger sites. It checks every configured route, the homepage, anonymous cache age, release identity, query and cookie bypasses. If a fresh HIT lacks an Age header, the page check retries within its four-request limit and still requires an explicit age below the route TTL. Also exercise authentication, range, unsafe methods, personalized routes, API and provider exclusions with safe fixtures before rollout and after policy changes. Check each alias and previous-release lazy imports. Keep browser scoring on the separate daily and manual Lighthouse workflow.
 
 ## Release checklist
 

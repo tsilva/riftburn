@@ -75,6 +75,17 @@ class EdgeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.check()
 
+    def test_page_waits_for_explicit_age_on_a_new_edge(self):
+        first = self.headers.copy()
+        del first["age"]
+        with patch.object(edge, "get", side_effect=[(first, self.html), (self.headers, self.html)]) as get, \
+                patch.object(edge.time, "sleep"):
+            self.assertEqual(edge.warm("https://example.test/", require_age=True), (self.headers, self.html))
+            self.assertEqual(get.call_count, 2)
+        self.headers = first
+        with self.assertRaisesRegex(ValueError, "No warm Cloudflare HIT"):
+            self.check()
+
     def test_cache_policy(self):
         for changed in ({"age": "600"}, {"age": "601"}, {"cf-cache-status": "MISS"}, {"set-cookie": "x"},
                         {"cache-control": "public,max-age=31536000,immutable"}):

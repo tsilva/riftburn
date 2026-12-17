@@ -51,12 +51,16 @@ def get(url, headers=None):
         connection.close()
 
 
-def warm(url):
+def warm(url, *, require_age=False):
     for delay in (0, 0.5, 1, 2):
         time.sleep(delay)
         headers, body = get(url)
         require("set-cookie" not in headers, "Cookie on public cache entry")
         if headers.get("cf-cache-status") == "HIT":
+            # A newly filled edge can return a HIT before publishing its Age.
+            # Wait for explicit evidence instead of assuming the age is zero.
+            if require_age and "age" not in headers:
+                continue
             return headers, body
     raise ValueError("No warm Cloudflare HIT for " + urlsplit(url).path)
 
@@ -99,7 +103,7 @@ class Bundles(HTMLParser):
 
 def page(site, path, ttl, release, assets, manifest):
     url = site + path
-    headers, body = warm(url) if ttl else get(url)
+    headers, body = warm(url, require_age=True) if ttl else get(url)
     if ttl:
         require(int(headers.get("age", "-1")) in range(ttl), "Unexpected edge age")
     else:
