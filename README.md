@@ -14,9 +14,16 @@ Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** 
 
 **High Scores** on the title screen shows the five best rounds across all online arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. More frags win, then fewer deaths, then the earlier entry. Bots and solo matches cannot take a spot. Nicknames are shared, so anyone using the same name can improve its record.
 
-Human players wear colored armor. The nickname badge above each visible player matches their leaderboard color. Your gloves and forearm plates match your suit. Each weapon has its own firing animation, from the alternating Reapers to Scatter’s pump and shell ejection. The crowned skeletons from the title screen appear as **BOT** on the leaderboard. Each active arena has at least eight fighters. Each person who joins replaces a bot until all eight are human. Bots return when fewer than eight people remain. When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
+Human players wear colored armor. The nickname badge above each visible player matches their leaderboard color. Your gloves and forearm plates match your suit. Each weapon has its own firing animation, from the alternating Reapers to Scatter’s pump and shell ejection. Online arenas also include the original crowned skeleton, marked **BOT**. Each active arena has at least eight fighters. Each person who joins replaces a bot until all eight are human. Bots return when fewer than eight people remain. When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
 
-**Solo Match** starts a private race to ten frags with three bots. It works without connecting to a public arena. If the arena service is unavailable after four connection attempts, choose **Solo Match** to keep playing or **Join Arena** to try again.
+**Solo Match** starts a private race to ten frags with four bots. It works without connecting to a public arena. If the arena service is unavailable after four connection attempts, choose **Solo Match** to keep playing or **Join Arena** to try again.
+
+The number before a bot’s name on the scoreboard shows its intelligence rank. The rows still sort by frags. Each solo match includes all four opponents.
+
+1. **Imp** wanders until it sees you, then rushes straight at you. It can only claw you up close. One Pulse hit drops it.
+2. **Ravager** rushes in bursts and circles you at close range. Sidestep the charge.
+3. **Veil** backs away to line up accurate shots and changes direction after firing. Use cover to close the gap.
+4. **Bastion** locks onto a player and flies over walls to follow them. It keeps firing as it moves. Break its line of sight to interrupt a volley.
 
 Your spawn shield lasts 2.5 seconds or until you fire. Bots give you time to react, and a single bot hit cannot defeat you at full health. Health packs restore up to 40 health and return after seven seconds. Blue vests add 50 armor, up to 200. You can run or jump over a vest to collect it. At full armor the vest stays available for others.
 

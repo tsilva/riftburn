@@ -3,6 +3,7 @@ import {connectRoom,readHighScores} from './room.js';
 import {model} from './models.js';
 import {pickupFrames} from './armory.js';
 import {createWeaponView,firingFrame} from './weapon-view.js';
+import fiendsURL from './fiends.webp?inline';
 import arsenalURL from './arsenal.webp?inline';
 import {badgeAnchor,badgeBoxes} from './badges.js';
 import {createEnvironment} from './environments.js';
@@ -461,7 +462,7 @@ function sprite(w,h,draw,noise=0){
 }
 function mirror(fn){for(let sign of [1,-1]){g.save();g.scale(sign,1);fn(sign);g.restore()}}
 const black='#0d0911',steel='#817c7a',shine='#d3c4a8',iron='#3c3740';
-// The arena's bots wear the crown, ribbed horns and mantle from the title art.
+// The original sentry wears the crown and mantle from the title art.
 function crownedSkull(){
  const ivory='#ffe1a5',ochre='#c39267',rust='#74402f',rim='#f8b457';
  mirror(()=>{
@@ -501,8 +502,9 @@ function crownedSkull(){
   rect(0,10,1,3,'#ea6327')
  })
 }
-const colors=[['#c46e1c','#ffdc78','#782917','#ff3300'],['#e42b1b','#ff9763','#891322','#ffff68'],['#119aab','#6ffdfc','#154169','#48ffee'],['#9742d1','#f491ff','#531c7b','#ffcf22']];
-const bots=colors.map(([,accent])=>[-1,0,1,0].map(p=>sprite(88,108,()=>{
+const colors=[['#c46e1c','#ffdc78','#782917','#ff3300'],['#e42b1b','#ff9763','#891322','#ffff68'],['#119aab','#6ffdfc','#154169','#48ffee'],['#9742d1','#f491ff','#531c7b','#ffcf22'],['#80be29','#c0ff64','#28723e','#ffff86']];
+const sentryAccent=colors[0][1];
+const sentry=[-1,0,1,0].map(p=>sprite(88,108,()=>{
  const a='#53404a',b='#b59078',c='#241b28';
  g.translate(44,11);
  mirror(s=>{
@@ -547,10 +549,27 @@ const bots=colors.map(([,accent])=>[-1,0,1,0].map(p=>sprite(88,108,()=>{
  }
  g.save();g.translate(0,-7);crownedSkull();g.restore();
  poly(black,-23,41,-16,35,15,39,23,47,18,57,-19,52);
- rect(-17,39,30,9,iron);rect(-16,39,27,2,steel);rect(-11,44,22,2,accent);
+ rect(-17,39,30,9,iron);rect(-16,39,27,2,steel);rect(-11,44,22,2,sentryAccent);
  circ(5,46,9,black);circ(5,46,7,steel);circ(5,46,6,iron);circ(5,46,5,black);circ(5,46,3,'#ff681d');
  for(let j=0;j<3;j++){rect(-21+j,43+j*3,9,2,steel);rect(14,46+j*3,6,2,steel)}
-},16)));
+},16));
+// One row per new bot, eight movement cells followed by four recoil cells.
+// Reuse the same countdown and animation clock in solo and arena snapshots.
+const fiends=new Image(),fiendFrames=[];
+fiends.src=fiendsURL;
+function botImage(p,fallen=false){
+ if(!p.id||!fiends.complete||!fiends.naturalWidth)return sentry[fallen?1:floor(p.anim)%4];
+ const age=(p.gun===5 ? .06 : .095)-p.burst;
+ const firing=p.immune<=0&&age>=0&&age<.2;
+ const frame=fallen?0:firing?8+floor(age*20):floor(p.anim)%8;
+ const row=p.id-1,index=row*12+frame;
+ if(!fiendFrames[index]){
+  const cell=surface(112,112);
+  cell.drawImage(fiends,frame*112,row*112,112,112,0,0,112,112);
+  fiendFrames[index]=cell.canvas
+ }
+ return fiendFrames[index]
+}
 const items={
  h:sprite(32,26,()=>{bevel(1,5,30,20,shine,'#958b7d',black);bevel(3,6,26,16,'#fffcef','#ded8b9',iron);rect(13,7,6,14,'#de111b');rect(9,11,14,6,'#de111b');rect(10,2,12,3,steel)}),
  a:sprite(32,30,()=>{g.translate(16,0);mirror(()=>{poly('#091929',-1,4,4,4,8,0,15,3,14,13,11,14,10,27,-1,30);poly('#0e6288',-1,6,5,6,9,2,14,4,13,11,9,13,9,25,-1,28);poly('#12cde5',0,8,12,4,10,13,0,17);poly('#9dfaff',1,8,13,4,11,7,1,11);for(let y of [19,23])line(0,y,8,y-3,'#40d9ea',2)})}),
@@ -575,7 +594,7 @@ const ranks=[1,5,0,4,3,2], rank=k=>ranks.indexOf(k)+1;
 const weaponNames=['SCATTER','PULSE','NOVA','LANCE','ARC','REAPERS'];
 const weaponSounds=['blast','pulse','nova','lance','arc','twins'];
 function shotSound(p,listener){
- sound(weaponSounds[p.gun],p===listener?1:.36,p,listener)
+ sound(p.id===impId?'hit':weaponSounds[p.gun],p===listener?1:.36,p,listener)
 }
 const tierColors=['#d2d7d9','#81ff9a','#4addff','#c48aff','#ffac3a','#ff4863'];
 const capacities=[10,48,3,5,8,36], packs=[5,24,1,3,5,20];
@@ -841,8 +860,7 @@ const arena={
    players.push(allocate(i,id,data.suit,data.nickname,data.random))
   }
   for(let i=0;players.length<arenaMinimum&&i<arenaMinimum;i++){
-   // Bot slots are distinct even when they share one of the four sprites.
-   if(!players.some(p=>p.slot===i))players.push(allocate(i,null,i%4))
+   if(!players.some(p=>p.slot===i))players.push(allocate(i,null,i%botRoles.length))
   }
   orbs=orbs.filter(o=>players.includes(o.owner));
   feed=feed.filter(h=>players.includes(h.p)&&players.includes(h.q));
@@ -874,7 +892,10 @@ const arena={
       const spot=landingPoint(p);
       air=v.slice(0,3);v[0]=quant(spot.x);v[1]=quant(spot.y);v[2]=5
      }
-     const row=[p.slot,p.peer||'',p.id,v,p.ammo,air,p.tag??-1,p.peer?p.name:''];
+     // Older clients only accept four skins and ignore bot tags. They
+     // display a sentry. Newer clients recognize the reserved Imp tag.
+     const imp=p.id===impId;
+     const row=[p.slot,p.peer||'',imp?sentryId:p.id,v,p.ammo,air,imp?impTag:p.tag??-1,p.peer?p.name:''];
      // Keep the killer available during respawn if a busy fight pushes
      // this death out of the three-entry feed. Old clients ignore the tail.
      if(p.dead&&p.killedBy&&!feed.some(h=>h.q===p))row.push(p.killedBy.slot);
@@ -919,6 +940,7 @@ const arena={
    }else if(!Number.isInteger(air)||air<0||air>5)return false;
    const lift=sky?3:air>=3?air-2:0;
    const p={slot,peer,id,tag,killer,name:peer?nickname:'BOT',ammo:ammo.slice(),air:!!air,boost:air===2,lift,path:[],roam:0,think:0,react:.3,strafe:1};
+   if(!peer&&id===sentryId&&tag===impTag)p.id=impId;
    packed.forEach((k,i)=>p[k]=v[i]);
    if(sky)[p.x,p.y,p.z]=air;
    next.push(p)
@@ -1011,6 +1033,18 @@ function predict(dt){
  ouch=max(0,ouch-dt);kick=max(0,kick-3.8*dt);hit-=dt;noteTime-=dt;swap=max(0,swap-dt);flash=max(0,flash-dt)
 }
 
+// The first four IDs also select human suit colors.
+const sentryId=0,ravagerId=1,bastionId=2,veilId=3,impId=4,impTag=-2;
+const botRoles=[
+ {armor:25,speed:1,accuracy:1},
+ {label:'2 RAVAGER',armor:10,speed:1.18,accuracy:.86},
+ {label:'4 BASTION',armor:65,accuracy:2.1},
+ {label:'3 VEIL',armor:15,speed:1,accuracy:1.54},
+ {label:'1 IMP',armor:0}
+];
+function fighterLabel(p){
+ return human(p)?p.name:botRoles[p.id].label??p.name
+}
 function spawn(p,start){
  p.boost=false;p.lift=0;p.killedBy=null;
  let pos=start||starts.slice().sort((a,b)=>safety(b)-safety(a))[0];
@@ -1020,7 +1054,10 @@ function spawn(p,start){
   const risk=min(...rivals.map(q=>dist(o,q)-(sight(o,q)?6:0)));
   return min(10,risk)-max(0,nearest-10)*.3
  }
- Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp:100,armor:25,vx:0,vy:0,dead:0,angle:atan2(N/2-pos.y,N/2-pos.x),cool:.28,immune:human(p)?spawnShield:start?.7:1.35,gun:1,owned:2,ammo:[0,48,0,0,0,0],pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:0,think:0,strafe:1,react:.6});
+ const imp=p.id===impId;
+ const hp=imp?power[1]:100,armor=human(p)?25:botRoles[p.id??sentryId].armor;
+ const immune=human(p)?spawnShield:imp?0:start?.7:1.35;
+ Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp,armor,salvo:0,rush:0,vx:0,vy:0,dead:0,angle:atan2(N/2-pos.y,N/2-pos.x),cool:.28,immune,gun:1,owned:2,ammo:[0,48,0,0,0,0],pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:imp?-1:0,think:0,strafe:1,react:.6});
  // Corner spawns look along the staircase, clear of the corner buttresses.
  if(mapId===0&&abs(pos.x-N/2)===8&&abs(pos.y-N/2)===8)p.angle=pos.y<N/2?Math.PI/2:-Math.PI/2;
  if(p===me){smirk=pain=0;cameraZ=p.z;look=land=0;ouch=kick=hit=walk=swap=velocity=noteTime=0;flash=.2;if(!start)sound('respawn')}
@@ -1030,8 +1067,16 @@ function startMatch(id=0){
  activateMap(id);nextIn=0;champion=null;secondsLeft=roundSeconds;
  suit=floor(rand()*4);
  clock=0;feed=[];orbs=[];particles=[];corpses=[];winner=null;
- players=['YOU','BOT','BOT','BOT'].map((name,id)=>({name,id,slot:id,kills:0,deaths:0}));
- me=players[0];me.id=suit;players.forEach((p,i)=>spawn(p,starts[i]));resetLoot();play();sound('begin')
+ players=['YOU','BOT','BOT','BOT','BOT'].map((name,id)=>({name,id,slot:id,kills:0,deaths:0}));
+ me=players[0];me.id=suit;
+ for(const p of players){
+  if(p.id!==impId){spawn(p,starts[p.slot]);continue}
+  // Give the player an easy first target just right of the crosshair.
+  const c=cos(me.angle),s=sin(me.angle);
+  const x=me.x+3*c-.95*s,y=me.y+3*s+.95*c;
+  spawn(p,free(x,y)&&sight(me,{x,y,z:ground(x,y)})?{x,y}:starts[p.slot])
+ }
+ resetLoot();play();sound('begin')
 }
 let pad;
 function release(){pad?.reset();keys={};mouse=held=false}
@@ -1095,9 +1140,106 @@ const challenge=[
  {reaction:.24,spread:.4,pause:.07,damage:.74,cap:72},
  {reaction:.07,spread:.2,pause:.015,damage:.96,cap:98}
 ];
-function bot(p,dt){
+function impBrain(p,dt){
+ // No pathfinding or memory. A lost line of sight ends the chase.
+ if(p.target&&(p.target.dead||!sight(p,p.target))){p.target=null;p.roam=0}
+ if(p.think<=0){
+  p.think=.14;
+  let best=Infinity;
+  for(const q of players){
+   if(q===p||q.dead)continue;
+   const cost=dist(p,q)+(human(q)?0:2*N);
+   if(cost<best&&sight(p,q)){p.target=q;best=cost}
+  }
+ }
+ const t=p.target,x=p.x,y=p.y;
+ if(t){
+  const d=dist(p,t);
+  p.angle=atan2(t.y-y,t.x-x);
+  const step=min(max(0,d-.61),dt*(3.25+.3*opts.skill));
+  move(p,step*cos(p.angle),step*sin(p.angle));
+  if(p.cool<=0&&clock>1.3&&t.immune<=0&&dist(p,t)<=.83&&abs(t.z-p.z)<.56&&sight(p,t)){
+   p.cool=.96;p.burst=.095;
+   shotSound(p,me);damage(t,p,12)
+  }
+ }else{
+  if(p.roam<=0){p.angle=rand()*TAU;p.roam=.7+rand()*1.7}
+  move(p,dt*cos(p.angle),dt*sin(p.angle));
+  if(dist({x,y},p)<dt*.2)p.roam=0
+ }
+ p.anim+=dt*4+hypot(p.x-x,p.y-y)*2
+}
+
+// Stay above the six-unit clearance plane until the entire approach is
+// clear. The same airborne representation carries Sky Lift players online.
+function clearApproach(p,t,d){
+ if(d>10||!free(p.x,p.y))return false;
+ const steps=Math.ceil(d*5);
+ for(let i=1;i<=steps;i++){
+  const u=i/steps;
+  if(!free(p.x+(t.x-p.x)*u,p.y+(t.y-p.y)*u))return false
+ }
+ return true
+}
+function flyBastion(p,dt){
+ // Keep the same human through cover and portal trips. Only hunt a bot
+ // while there are no living players. Disconnected targets clear in roster().
+ if(!p.target||p.target.dead||(!human(p.target)&&p.think<=0)){
+  p.think=.2;
+  const cost=q=>dist(p,q)+(human(q)?0:2*N);
+  const target=players.filter(q=>q!==p&&!q.dead).sort((a,b)=>cost(a)-cost(b))[0];
+  if(p.target!==target){
+   p.target=target;p.salvo=0;p.react=.18+challenge[opts.skill].reaction
+  }
+ }
+ p.air=true;p.lift=3;p.anim+=dt*10;
+ const t=p.target;
+ if(!t)return;
+ const d=dist(p,t),a=atan2(t.y-p.y,t.x-p.x);
+ p.angle=a;
+ const stride=dt*(5.8+opts.skill*.65);
+ // Close even while firing. Don't stop on a ledge above the target.
+ const clear=clearApproach(p,t,d);
+ const aligned=clear&&abs(p.z-t.z)<1.2&&sight(p,t);
+ const step=aligned?clamp(d-2.65,-stride*.55,stride):min(d,stride);
+ const x=clamp(p.x+step*cos(a),1.25,N-1.25),y=clamp(p.y+step*sin(a),1.25,N-1.25);
+ const open=free(x,y),floorZ=ground(x,y);
+ const retreat=step<0;
+ const allowed=!retreat||open&&floorZ<=t.z+.7&&sight({x,y,z:p.z,lift:3},t);
+ const hover=(allowed?floorZ:ground(p.x,p.y))+.38+.06*sin(p.anim*.6);
+ const goal=clear&&(open||!allowed)?max(hover,t.z+.28):max(6.6,t.z);
+ const z=clamp(p.z+clamp(goal-p.z,-7*dt,7*dt),0,13.8);
+ if(allowed&&(z>=6||open&&floorZ<=z)){p.x=x;p.y=y}
+ p.z=max(z,ground(p.x,p.y));
+ if(d>11||abs(p.z-t.z)>max(1.4,d*.75)||t.immune>0||!sight(p,t))return;
+ // Recharge the starter after a full magazine, even above inaccessible loot.
+ if(!p.ammo[1]&&p.cool<=0)p.ammo[1]=capacities[1];
+ fireAtTarget(p,t,dist(p,t),atan2(t.y-p.y,t.x-p.x))
+}
+
+function fireAtTarget(p,t,d,a){
  const skill=challenge[opts.skill];
+ p.gun=ranks.slice().reverse().find(k=>p.ammo[k]>0&&(k!==4||d<7.8)&&(k!==2||d>1.8))??1;
+ if(p.cool>0||p.react>0||clock<=1.3)return;
+ const spread=human(t)?skill.spread:[.48,.29,.16][opts.skill];
+ const err=(rand()-.5)*spread/botRoles[p.id].accuracy;
+ shoot(p,a+err);
+ if(p.id===bastionId&&(p.gun===1||p.gun===5)){
+  p.salvo=(p.salvo+1)%3;
+  p.cool=p.ammo[p.gun]?(p.salvo ? .15 : .46)+skill.pause:.9;
+  return
+ }
+ p.cool+=[.23,.1,.02][opts.skill]*([1,5].includes(p.gun)?.35:1);
+ if(human(t))p.cool+=skill.pause;
+ if(p.id===veilId){p.cool+=.19;p.strafe*=-1}
+}
+
+function bot(p,dt){
+ const skill=challenge[opts.skill],role=botRoles[p.id];
+ p.rush=max(0,p.rush-dt);
  p.think-=dt;p.roam-=dt;p.react-=dt;
+ if(p.id===impId)return impBrain(p,dt);
+ if(p.id===bastionId)return flyBastion(p,dt);
  if(p.think<=0){
  p.think=.12+rand()*.1;
  // Prefer a nearby alternative to piling onto a player another bot is chasing.
@@ -1105,7 +1247,9 @@ function bot(p,dt){
  const targets=players.filter(t=>t!==p&&!t.dead&&t.immune<.35&&sight(p,t)).sort((a,b)=>priority(a)-priority(b));
  if(p.target!==targets[0]){
  p.target=targets[0];p.react=.14+rand()*.3+.16*(2-opts.skill);p.roam=0;
- if(p.target&&human(p.target))p.react+=skill.reaction
+ if(p.target&&human(p.target))p.react+=skill.reaction;
+ if(p.id===veilId)p.react+=.18;
+ p.salvo=0
  }
  if(!p.target&&(p.roam<0||!p.path.length)){
  // A supply behind a thin wall can be a whole corridor away. Only take
@@ -1133,23 +1277,31 @@ function bot(p,dt){
  }
  if(rand()<.18)p.strafe*=-1
  }
- let dx=0,dy=0,speed=2.1+opts.skill*.37,t=p.target;
+ let dx=0,dy=0,speed=(2.1+opts.skill*.37)*role.speed,t=p.target;
  if(t&&!t.dead&&sight(p,t)){
  let d=dist(p,t),a=atan2(t.y-p.y,t.x-p.x),f=clamp((d-3)*.52,-.65,.78),u=p.strafe*.63;
- p.angle=a;dx=f*cos(a)-u*sin(a);dy=f*sin(a)+u*cos(a);
- p.gun=ranks.slice().reverse().find(k=>p.ammo[k]>0&&(k!==4||d<7.8)&&(k!==2||d>1.8))??1;
- if(p.cool<=0&&p.react<=0&&clock>1.3){
- const spread=human(t)?skill.spread:[.48,.29,.16][opts.skill];
- const err=(rand()-.5)*spread;
- shoot(p,a+err);p.cool+=[.23,.1,.02][opts.skill]*([1,5].includes(p.gun)?.35:1);
- if(human(t))p.cool+=skill.pause
+ if(p.id===ravagerId){
+  // Commit to a short rush, then circle at close range before the next one.
+  if(!p.rush&&p.react<=0&&d>2.6)p.rush=2.1;
+  const rushing=p.rush>1.65&&d>1.5;
+  f=rushing?1.8:clamp((d-1.6)*.6,-.6,.72);
+  u=p.strafe*(rushing ? .08 : .72)
+ }else if(p.id===veilId){
+  // Kite at the edge of Arc range. Sidestep after each shot.
+  f=clamp((d-6.8)*.52,-.96,.68);
+  u=p.strafe*(d<5 ? .35 : .74)
  }
+ p.angle=a;dx=f*cos(a)-u*sin(a);dy=f*sin(a)+u*cos(a);
+ fireAtTarget(p,t,d,a)
  }else{
  while(p.path.length&&dist(p,p.path[0])<.17)p.path.shift();
  if(p.path.length){let n=p.path[0];p.angle=atan2(n.y-p.y,n.x-p.x);dx=cos(p.angle);dy=sin(p.angle)}
  }
  let x=p.x,y=p.y;move(p,dx*dt*speed,dy*dt*speed);
- if(dist({x,y},p)<dt*.1){p.strafe*=-1;p.roam=0}p.anim+=dt*8
+ const moved=dist({x,y},p);
+ if(moved<dt*.1){p.strafe*=-1;p.roam=0}
+ if(p.id===sentryId||p.id===veilId)p.anim+=dt*8;
+ else p.anim+=moved*4
 }
 function spray(x,y,z,c,n,power){
  for(let i=0;i<n;i++)particles.push({x,y,z,c,vx:(rand()-.5)*power,vy:(rand()-.5)*power,vz:rand()*power*.8,t:.15+rand()*.35,size:.015+rand()*.04})
@@ -1201,7 +1353,7 @@ function traceBeam(a,b,c,arc=false){
 }
 function shoot(p,a){
  const k=p.gun;
- if(p.dead||p.cool>0||winner)return;
+ if(p.dead||p.cool>0||winner||p.id===impId)return;
  if(p.ammo[k]<=0){
  let j=ranks.slice().reverse().find(v=>p.ammo[v]>0)??-1;
  if(j<0){if(p===me)notify('FIND AMMO');p.cool=.4;return}
@@ -1281,7 +1433,8 @@ function tick(dt){
  drive(p,dt,f,l,keys.ShiftLeft||keys.ShiftRight);
  if(mouse||keys.KeyJ||held){shoot(p,p.angle);held=false}
  }else if(p.peer)remote(p,dt);else bot(p,dt);
- gravity(p,dt);
+ if(human(p)||p.id!==bastionId)gravity(p,dt);
+ if(p.id===impId)continue;
  for(let d of drops)if(d.t<=0&&inReach(p,d)){
  let msg;
  if(d.k=='h'&&p.hp<100){msg='HEALTH +'+min(40,100-p.hp);p.hp=min(100,p.hp+40)}
@@ -1535,10 +1688,10 @@ function world(){
  list.push({X,Y,s,d,img,baseY:mid+f*(eye-ground(p.x,p.y))/d,...extra})
  }
  for(const q of players)if(q!==m&&!q.dead){
-  project(q,q.z+.55,1.1,q.peer?null:bots[q.id][floor(q.anim)%4],{q,shadow:true})
+  project(q,q.z+.55,1.1,q.peer?null:botImage(q),{q,shadow:true})
  }
  for(const p of corpses){
-  const image=p.peer?model(p.id,0,0,false,-1,palette(p),p.gun):bots[p.id][1];
+  const image=p.peer?model(p.id,0,0,false,-1,palette(p),p.gun):botImage(p,true);
   project(p,p.z+.054,.11,image,{aspect:5.2,shadow:true})
  }
  for(let d of drops)if(d.k!=='w'&&d.t<=0&&dist(m,d)>.44)project(d,ground(d.x,d.y)+.19+.035*sin(clock*3+d.x),d.k=='i'?.225:.31,items[d.k],{light:({h:'#ff312933',a:'#14eaff55',i:'#ffab3733',n:'#ff770099'})[d.k],shadow:true});
@@ -1601,7 +1754,7 @@ function world(){
  if(X>=0&&X<w&&Y>=0&&Y<h&&center>=d){
   if(light)glow(X,Y-s*.1,min(s*1.1,h*.54),light);
 
-  if(q&&q.burst>0&&!q.peer){glow(X,Y,s*.55,'#ff7600de');g.drawImage(items.orb,X-s*.17,Y-s*.17,s*.34,s*.34)}
+  if(q&&q.burst>0&&!q.peer&&q.id===sentryId){glow(X,Y,s*.55,'#ff7600de');g.drawImage(items.orb,X-s*.17,Y-s*.17,s*.34,s*.34)}
  }
  }
  let vig=g.createRadialGradient(w/2,h/2,h*.33,w/2,h/2,w*.59);vig.addColorStop(0,'#09030700');vig.addColorStop(1,'#0e0309b0');rect(0,0,w,h,vig);
@@ -1773,7 +1926,7 @@ function leaderboard(order){
    else if(i%2)rect(x+1,y,width-4,12,'#ffffff0d');
    rect(x+3,y+1,3,10,accent);
    if(q===me)poly('#fff3bc',x+8,y+2,x+13,y+6,x+8,y+10);
-   txt(q.name,x+16,y+2,1,q===me?'#fff5cf':accent,'left',1);
+   txt(fighterLabel(q),x+16,y+2,1,q===me?'#fff5cf':accent,'left',1);
    txt(q.kills,x+95,y+2,1,bone,'right',1)
   })
  }
@@ -1847,7 +2000,7 @@ function hud(h){
  if(room){
   const label=room.status;
   const phase=nextIn?'Next map '+upcoming+' in '+nextIn:timer+' remaining';
-  const status=room.ready?title+'. '+phase+'. You are '+me.name+'. Armor '+me.armor+'. Frags. '+order.map(q=>q.name+' '+q.kills).join(', '):label;
+  const status=room.ready?title+'. '+phase+'. You are '+me.name+'. Armor '+me.armor+'. Frags. '+order.map(q=>fighterLabel(q)+' '+q.kills).join(', '):label;
   if(screenEl.getAttribute('aria-label')!==status)screenEl.setAttribute('aria-label',status);
   if(!room.ready){
    rect(0,h/2-27,W,53,'#0a0409ed');heavy(label,W/2,h/2-17,2,gold,'center');
@@ -1867,7 +2020,8 @@ function scores(y){
  g.save();const scale=min(1,(H-77-y)/(players.length*28+22));g.translate(W/2,y);g.scale(scale,scale);g.translate(-W/2,-y);
  let x=W/2;txt('FIGHTER',x-115,y,1,dim,'left',1,2);txt('FRAGS',x+32,y,1,dim,'center',1,2);txt('DEATHS',x+96,y,1,dim,'center',1,2);
  rankedPlayers().forEach((p,i)=>{
- let t=y+17+i*28;rect(x-127,t,254,26,p===me?'#771b17bf':'#100d10de');skull(x-110,t+14,.89,palette(p)[1]);heavy((p===me&&p.peer?'YOU ':'' )+p.name,x-90,t+6,p.peer&&(p===me||p.name.length>6)?1:2,palette(p)[1]);heavy(p.kills,x+32,t+6,2,bone,'center');heavy(p.deaths,x+96,t+6,2,dim,'center')
+ const name=fighterLabel(p);
+ let t=y+17+i*28;rect(x-127,t,254,26,p===me?'#771b17bf':'#100d10de');skull(x-110,t+14,.89,palette(p)[1]);heavy((p===me&&p.peer?'YOU ':'' )+name,x-90,t+6,(p.peer&&p===me)||name.length>6?1:2,palette(p)[1]);heavy(p.kills,x+32,t+6,2,bone,'center');heavy(p.deaths,x+96,t+6,2,dim,'center')
  });g.restore()
 }
 const tilePixels=3,mapPixels=N*tilePixels;
