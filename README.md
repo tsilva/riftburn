@@ -14,7 +14,7 @@ Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** 
 
 Human players wear colored armor. The nickname badge above each visible player matches their leaderboard color. Their hands and weapons change as they collect and switch gear. The crowned skeletons from the title screen appear as **BOT** on the leaderboard. Each active arena has at least eight fighters. Each person who joins replaces a bot until all eight are human. Bots return when fewer than eight people remain. When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
 
-**Solo Match** starts a private race to ten frags with three bots. It works without connecting to a public arena.
+**Solo Match** starts a private race to ten frags with three bots. It works without connecting to a public arena. If the arena service is unavailable after four connection attempts, choose **Solo Match** to keep playing or **Join Arena** to try again.
 
 Your spawn shield lasts 2.5 seconds or until you fire. Bots give you time to react, and a single bot hit cannot defeat you at full health. Health packs restore up to 40 health and return after seven seconds. Blue vests add 50 armor, up to 200. You can run or jump over a vest to collect it. At full armor the vest stays available for others.
 

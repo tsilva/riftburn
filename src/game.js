@@ -735,7 +735,10 @@ function updateActivity(self,next){
  changes(next,players,'JOINED')
 }
 function online(nickname,random){
- disconnect();startMatch();room=connectRoom(arena,{nickname,random})
+ disconnect();startMatch();
+ room=connectRoom(arena,{nickname,random,onUnavailable(){
+  disconnect();menu('unavailable')
+ }})
 }
 function allocate(slot,peer,skin,nickname,random){
  const p={slot,peer,id:skin,suit:skin,name:'BOT',kills:0,deaths:0};
@@ -778,6 +781,7 @@ const packed=['x','y','z','angle','hp','armor','gun','kills','deaths','dead','im
 const quant=v=>round(v*1000)/1000;
 const finiteList=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(v=>Number.isFinite(v)&&abs(v)<1e6);
 const arena={
+ suspended:()=>!!(me.dead||nextIn),
  hidden:()=>!!document.hidden,suit:()=>suit,
  roster(self,peers){
   if(!me)return;
@@ -1712,7 +1716,8 @@ function hud(h){
   if(screenEl.getAttribute('aria-label')!==status)screenEl.setAttribute('aria-label',status);
   if(!room.ready){
    rect(0,h/2-27,W,53,'#0a0409ed');heavy(label,W/2,h/2-17,2,gold,'center');
-   txt(pad.enabled?'TAP PAUSE FOR MENU':'ESC FOR MENU',W/2,h/2+7,1,bone,'center',1,2)
+   const hint=pad.enabled?'TAP PAUSE FOR MENU':'ESC FOR MENU';
+   txt(label==='ALL ARENAS FULL'?'AUTO RETRY / '+hint:hint,W/2,h/2+7,1,bone,'center',1,2)
   }else if(nextIn){
    const result=winner===me?'VICTORY':champion?champion+' WINS':'DRAW';
    rect(0,h/2-38,W,76,'#0a0409e8');
@@ -1833,6 +1838,7 @@ function music(){
 const sparks=Array.from({length:94},()=>[rng(),rng(),rng(),rng()]);
 let tNow=0,from='home',buttons=[];
 const names={home:[...(connectRoom?['JOIN ARENA']:[]),'SOLO MATCH','CONTROLS','OPTIONS'],pause:['RESUME','CONTROLS','OPTIONS','END MATCH'],end:['NEXT MAP','MAIN MENU'],options:['BOT SKILL','MOUSE SPEED','SOUND FX','MUSIC','SHAKE','BACK'],controls:['BACK']};
+names.unavailable=['SOLO MATCH','JOIN ARENA','MAIN MENU'];
 const settings=['skill','sens','sound','music','shake'],bounds=[3,6,6,6,2];
 function change(delta){
  let key=settings[sel];if(!key)return;
@@ -1902,7 +1908,7 @@ function action(){
 }
 function back(){
  if(mode==='play'){pause();return}
- if(page==='pause')play();else if(page==='controls'||page==='options')menu(from);else if(page==='end')menu()
+ if(page==='pause')play();else if(page==='controls'||page==='options')menu(from);else if(page==='end'||page==='unavailable')menu()
 }
 function badge(x,y,w,label){
  bevel(x,y,w,14,'#bd8b61','#211215','#673826');
@@ -1952,6 +1958,11 @@ function drawMenu(){
   badge(42,321,15,'<');badge(60,321,15,'>');txt('SELECT',82,325,1,dim,'left',0,1.5);
   badge(140,321,40,'ENTER');txt('CONFIRM',187,325,1,dim,'left',0,1.5);
  }
+ }else if(page==='unavailable'){
+ rect(116,51,408,253,'#10090def');rect(116,51,408,2,fire);
+ heavy('ARENA UNAVAILABLE',320,79,3,gold,'center');
+ txt('PLAY SOLO OR TRY AGAIN',320,125,1,bone,'center',1,2);
+ names.unavailable.forEach((s,i)=>row(i,214,155+i*43,212,s))
  }else if(page==='end'){
  heavy(winner===me?'VICTORY':winner.name+' WINS',320,42,4,gradient(42,28,bone,fire),'center');
  txt(layouts[mapId].name+'  /  NEXT  '+layouts[nextMap()].name,320,84,1,gold,'center',0,2);

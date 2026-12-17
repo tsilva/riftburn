@@ -12,7 +12,7 @@ test('only the matchmaker can select an arena or inspect its occupancy',async()=
     req.headers.set('Origin','https://other.example');
     assert.equal(worker.fetch(req,{ROOM}).status,403);
   }
-  for(const path of ['/count','/play']){
+  for(const path of ['/count','/play','/vacant']){
     assert.equal(worker.fetch(new Request('https://arena.example'+path),{ROOM}).status,404);
   }
   assert.deepEqual(seen,['matchmaker','matchmaker']);
@@ -46,14 +46,15 @@ function matchmaking(){
     }
   };
   const restart=()=>new Crucible({storage},{ROOM});
-  const lobby=restart();
+  let lobby=restart();
+  const vacant=name=>lobby.fetch(new Request('https://arena.internal/vacant?id='+name));
   const join=(target=lobby)=>target.fetch(new Request('https://arena.example/ws?join=1&suit=2',
     {headers:{Upgrade:'websocket'}}));
-  return {rooms,probes,join,restart,offline};
+  return {rooms,probes,join,restart:()=>lobby=restart(),offline,vacant};
 }
 
 test('simultaneous arrivals fill ten independent rooms, reserving each slot once',async t=>{
-  const {join,rooms,probes}=matchmaking();
+  const {join,rooms,probes,vacant}=matchmaking();
   assert.equal(rooms.size,0);
   const first=Array.from({length:31},()=>join());
   await new Promise(resolve=>setImmediate(resolve));
@@ -72,8 +73,40 @@ test('simultaneous arrivals fill ten independent rooms, reserving each slot once
   assert.equal((await join()).status,101);
   assert.deepEqual(events,[{full:true},4001]);
   assert.equal(rooms.size,10);
+  probes.length=0;
+  await join();
+  assert.deepEqual(probes,[]);
   rooms.set('arena-9',31);
+  await vacant('arena-9');
   assert.equal(await join(),'arena-9');
+  assert.deepEqual(probes,['arena-9']);
+});
+
+test('a missed vacancy notice expires and partial rooms are always ranked live',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:100});
+  const {join,rooms,probes}=matchmaking();
+  await join();
+  rooms.set('arena-1',32);
+  assert.equal(await join(),'arena-2');
+  rooms.set('arena-1',31);
+  probes.length=0;
+  await join();
+  assert.deepEqual(probes,['arena-2']);
+  t.mock.timers.tick(5000);
+  assert.equal(await join(),'arena-1');
+});
+
+test('only the first departure from a full room notifies the lobby',async()=>{
+  const requests=[],tasks=[];
+  const ROOM={idFromName:name=>name,get:id=>{
+    assert.equal(id,'matchmaker');
+    return {fetch:async url=>requests.push(url)};
+  }};
+  const room=new Crucible({id:'arena-3',waitUntil:p=>tasks.push(p)},{ROOM});
+  for(let i=0;i<32;i++)room.clients.set(i,{pending:true});
+  room.remove(1);room.remove(2);room.remove(1);
+  await Promise.all(tasks);
+  assert.deepEqual(requests,['https://arena.internal/vacant?id=arena-3']);
 });
 
 test('fullest non-full room wins across departures, ties, eviction and idle cleanup',async()=>{
@@ -114,16 +147,36 @@ test('full arenas show a retry status until a seat becomes available',t=>{
     close(){this.onclose?.()}
     message(state){this.onmessage({data:JSON.stringify(state)})}
   }
-  const link=connectRoom({suit:()=>0,receive:()=>true},{Socket});
-  for(const ms of [750,1500,3000,6000,10000,10000]){
+  const link=connectRoom({suit:()=>0,receive:()=>true},{Socket,jitter:()=>.5});
+  for(const ms of [12500,22500,42500,42500,42500]){
     const last=socket;
     socket.message({full:true});
     assert.equal(link.status,'ALL ARENAS FULL');
-    t.mock.timers.tick(ms);
+    t.mock.timers.tick(ms-1);
+    assert.equal(last,socket);
+    t.mock.timers.tick(1);
     assert.notEqual(last,socket);
   }
   socket.message({id:'player'});socket.message({p:[]});
   assert(link.ready);assert.equal(link.status,'');
+  link.leave();
+});
+
+test('repeated handshake failures offer Solo once and stop automatic attempts',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  let attempts=0,fallback=0,ws;
+  class Socket{
+    constructor(){attempts++;ws=this}
+    close(){this.onclose?.()}
+  }
+  const link=connectRoom({suit:()=>0},{Socket,onUnavailable:()=>fallback++});
+  for(const delay of [750,1500,3000]){
+    ws.onerror();t.mock.timers.tick(delay);
+    assert.equal(fallback,0);
+  }
+  ws.onerror();ws.onclose();t.mock.timers.tick(60000);
+  assert.equal(attempts,4);assert.equal(fallback,1);assert(!link.ready);
+  assert.equal(link.status,'ARENA UNAVAILABLE');
   link.leave();
 });
 
@@ -171,6 +224,84 @@ test('client waits for server membership, sends changed controls and reconnects'
   first.message(state);assert(!link.ready);
   ws.message({id:'a'});ws.message(state);assert(link.ready);
   link.leave();const last=ws;t.mock.timers.tick(20000);assert.equal(last,ws);
+});
+
+function controlsLink(controls,extra={}){
+  const sent=[];
+  let socket;
+  class Socket{
+    constructor(){socket=this}
+    readyState=1;bufferedAmount=0;
+    send(data){sent.push(JSON.parse(data))}
+    close(){}
+    message(state){this.onmessage({data:JSON.stringify(state)})}
+  }
+  const link=connectRoom({suit:()=>0,hidden:()=>false,receive:()=>true,controls,...extra},{Socket});
+  socket.message({id:'player'});socket.message({p:[]});
+  return {link,sent};
+}
+
+test('all action edges and held-fire aim use the current 50 ms sample',t=>{
+  const state=[0,0,0,0,0,1,0,0];
+  const {link,sent}=controlsLink(()=>state.slice());
+  t.after(()=>link.leave());
+  link.update(0);
+  let time=0;
+  for(const [index,value] of [[0,1],[1,-1],[2,1],[7,1],[5,4],[6,1],[4,.01],[3,.01],[6,0],[1,0],[0,0],[2,0]]){
+    state[index]=value;
+    const before=sent.length;
+    link.update(time+49);assert.equal(sent.length,before);
+    link.update(time+=50);assert.equal(sent.length,before+1);
+    assert.deepEqual(sent.at(-1),state);
+  }
+});
+
+test('small turns coalesce across the yaw wrap, flicks and shots use exact aim',t=>{
+  const state=[1,0,0,3.14,0,1,0,0];
+  const {link,sent}=controlsLink(()=>state.slice());
+  t.after(()=>link.leave());
+  link.update(0);
+  state[3]=-3.14;link.update(50);
+  state[4]=.03;link.update(100);assert.equal(sent.length,1);
+  link.update(150);assert.deepEqual(sent.at(-1),state);
+  state[3]=-1;link.update(200);assert.deepEqual(sent.at(-1),state);
+  state[3]=-.999;state[4]=.041;state[6]=1;
+  link.update(250);assert.deepEqual(sent.at(-1),state);
+});
+
+test('held commands stay fresh, spawn resends unchanged controls and hidden tabs stop movement',t=>{
+  let paused=false,hidden=false;
+  const {link,sent}=controlsLink(()=>[1,0,1,0,0,1,1,0],{suspended:()=>paused,hidden:()=>hidden});
+  t.after(()=>link.leave());
+  for(let i=0;i<=1000;i+=50)link.update(i);
+  assert.equal(sent.length,3);
+  paused=true;
+  link.update(1050);
+  paused=false;link.update(1100);assert.equal(sent.length,4);
+  hidden=true;link.update(1150);assert.deepEqual(sent.at(-1),[0,0,0,0,0,1,0,0]);
+  link.update(11100);assert.equal(sent.length,5);
+  link.update(11150);assert.equal(sent.length,6);
+});
+
+test('four rounds at 60 fps stay below seven mixed messages/s with full combat input',t=>{
+  let time=0,yaw=0;
+  const {link,sent}=controlsLink(()=>{
+    if(time%125>=120)return [0,0,0,yaw,0,1,0,0];
+    if(time%2<1)yaw=Math.sin(time);
+    return [+(time%4<3),+(time%3<.5),0,yaw,0,1,+(time%2.6<.6),Math.floor(time/12)];
+  });
+  t.after(()=>link.leave());
+  for(let frame=0;frame<500*60;frame++){
+    const ms=Math.round(1000*frame/60);
+    time=ms/1000;link.update(ms);
+    if(frame%3===0&&time%125<120){
+      const last=sent.at(-1);
+      assert.equal(last[6],+(time%2.6<.6));
+      if(last[6])assert.equal(last[3],yaw);
+      if(last[0]||last[1])assert(Math.abs(last[3]-yaw)<.085);
+    }
+  }
+  assert(sent.length/500<7);
 });
 
 test('all 32 human slots have unique identities',()=>{

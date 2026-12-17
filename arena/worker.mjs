@@ -48,11 +48,17 @@ function full(){
 class Matchmaker {
   constructor(storage,namespace){
     this.storage=storage;
-    this.rooms=names.map(name=>{
-      const id=namespace.idFromName(name);
-      return ()=>namespace.get(id);
-    });
+    this.fullUntil=new Map();
+    this.revision=0;
+    this.ids=names.map(name=>namespace.idFromName(name));
+    this.rooms=this.ids.map(id=>()=>namespace.get(id));
     this.admissions=new Set();
+  }
+  vacant(id){
+    const i=this.ids.findIndex(key=>key.toString()===id);
+    if(i<0)return;
+    this.revision++;
+    this.fullUntil.delete(i);
   }
   async census(){
     // Let earlier upgrades reach their rooms before asking for live counts.
@@ -62,19 +68,24 @@ class Matchmaker {
     const counts=names.map(()=>0);
     // An unreachable room still owns its seats. Skip it for this batch and
     // check it again on the next join instead of blocking every other arena.
+    const now=Date.now(),revision=this.revision;
     const results=await Promise.allSettled(active.map(async i=>{
+      // Only a full room can be skipped without ranking partial rooms by
+      // stale counts. A vacancy clears the hint. Expiry covers lost notices.
+      if(this.fullUntil.get(i)>now){counts[i]=capacity;return}
       const reply=await this.rooms[i]().fetch('https://arena.internal/count');
       if(!reply.ok)throw Error('Arena unavailable');
       const count=await reply.json();
       if(!Number.isInteger(count)||count<0||count>capacity)throw Error('Invalid occupancy');
       counts[i]=count;
+      if(count===capacity&&this.revision===revision)this.fullUntil.set(i,now+5000);
     }));
     results.forEach((result,j)=>{
       if(result.status==='rejected')counts[active[j]]=capacity;
     });
     const occupied=active.filter(i=>counts[i]);
     if(occupied.length!==active.length)await this.storage.put('active',occupied);
-    return {counts,occupied};
+    return {counts,occupied,unreachable:results.some(r=>r.status==='rejected')};
   }
   async join(request){
     this.reading??=this.census().finally(()=>{this.reading=null});
@@ -84,7 +95,7 @@ class Matchmaker {
     for(let i=0;i<counts.length;i++){
       if(counts[i]<capacity&&(best<0||counts[i]>counts[best]))best=i;
     }
-    if(best<0)return full();
+    if(best<0)return batch.unreachable?new Response(null,{status:503}):full();
     if(counts[best]++===0){
       occupied.push(best);
       // Persist before forwarding, including other joins in this batch.
@@ -131,6 +142,13 @@ export class Crucible {
   }
   remove(ws,code=1000){
     if(!this.clients.delete(ws))return;
+    if(this.clients.size===capacity-1){
+      // Only the first departure from a full room needs to wake the lobby.
+      const rooms=this.env.ROOM;
+      const lobbyStub=rooms.get(rooms.idFromName(lobby));
+      this.ctx.waitUntil(lobbyStub.fetch('https://arena.internal/vacant?id='+this.ctx.id)
+        .catch(()=>{}));
+    }
     try{ws.close(code)}catch{}
     this.sync();
   }
@@ -147,7 +165,11 @@ export class Crucible {
     }
   }
   fetch(request){
-    const path=new URL(request.url).pathname;
+    const url=new URL(request.url),path=url.pathname;
+    if(path==='/vacant'){
+      this.lobby?.vacant(url.searchParams.get('id'));
+      return new Response(null,{status:204});
+    }
     if(path==='/ws'){
       this.lobby??=new Matchmaker(this.ctx.storage,this.env.ROOM);
       return this.lobby.join(request);
