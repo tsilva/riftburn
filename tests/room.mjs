@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {connectRoom,endpoint} from '../src/room.js';
+import {connectRoom,endpoint,readHighScores} from '../src/room.js';
 import {registerHooks} from 'node:module';
 
 // Node supplies the base classes only. tests/arena-runtime.mjs exercises
@@ -34,6 +34,38 @@ test('only the matchmaker can select an arena or inspect its occupancy',async()=
   assert.deepEqual(seen,Array(2).fill(['matchmaker','https://arena.internal/match']));
   assert.deepEqual(await worker.fetch(new Request('https://arena.example/health'),{ROOM}).json(),
     {arenas:10,capacity:32,protocol:1,transport:'split'});
+});
+
+test('high scores keep the best five distinct names across rooms and restarts',async()=>{
+  const data=new Map();
+  let writes=0;
+  const storage={
+    transaction:callback=>callback(storage),get:key=>data.get(key),
+    put(key,value){writes++;data.set(key,structuredClone(value))}
+  };
+  const lobby=new Crucible({storage});
+  const row=(name,kills,deaths=3,suit=0)=>({name,kills,deaths,suit});
+  assert.deepEqual(await lobby.readScores(),[]);
+  await lobby.recordScores([row('GOOSE',12),row('RAT',5),row('OWL',7),row('BEAN',9),row('FROG',4)]);
+  await lobby.recordScores([row('RAT',12,2,1),row('PIE',7),row('OWL',7,4),row('DOG',1)]);
+  const expected=[row('RAT',12,2,1),row('GOOSE',12),row('BEAN',9),row('OWL',7),row('PIE',7)];
+  await lobby.recordScores([row('RAT',12,2,3),row('GOOSE',8),row('ELF',7)]);
+  assert.equal(writes,2);
+  const restored=new Crucible({storage});
+  assert.deepEqual(await restored.readScores(),expected);
+  const ROOM={idFromName:name=>name,get:name=>{assert.equal(name,'matchmaker');return restored}};
+  const load=(url,options)=>{
+    assert.equal(options.credentials,'omit');
+    assert.equal(url,'https://riftburn-arena.eng-tiago-silva.workers.dev/scores');
+    return worker.fetch(new Request(url),{ROOM});
+  };
+  assert.deepEqual(await readHighScores(load),expected);
+  for(const path of ['/recordScores','/scores']){
+    assert.equal(worker.fetch(new Request('https://arena.example'+path,{method:'POST'}),{ROOM}).status,404);
+  }
+  for(const invalid of [null,[row('X',0)],[row('<script>',20)],[row('OWL',1,0,9)],Array(6).fill(row('F',7))])
+    await assert.rejects(readHighScores(async()=>Response.json(invalid)),/Invalid scores/);
+  await assert.rejects(readHighScores(async()=>new Response(null,{status:503})),/unavailable/);
 });
 
 function matchmaking(){

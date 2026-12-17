@@ -1,7 +1,7 @@
 import {DurableObject,RpcTarget} from 'cloudflare:workers';
 
 // The build inlines the same rules as Solo Match without the rendering loop.
-export function createMatch(now=Date.now){
+export function createMatch(now=Date.now,onFinish=()=>{}){
   const gold='#ffb549',fire='#ff4a21',sound=()=>{};
   // GAME_SIMULATION
   // Use a neutral listener for spatial effects. Every human is remote.
@@ -20,10 +20,15 @@ export function createMatch(now=Date.now){
     input:arena.input,
     step(elapsed){
       const time=now();
+      if(time>=deadline&&!nextIn){
+        finishArena();
+        const scores=rankedPlayers().filter(p=>p.peer&&p.kills>0)
+          .slice(0,5).map(({name,kills,deaths,id})=>({name,kills,deaths,suit:id}));
+        if(scores.length)onFinish(scores);
+      }
       if(time>=deadline+breakSeconds*1000){
         begin(time);
       }else if(time>=deadline){
-        if(!nextIn)finishArena();
         nextIn=Math.ceil((deadline+breakSeconds*1000-time)/1000);
       }else{
         secondsLeft=Math.ceil((deadline-time)/1000);
@@ -38,6 +43,27 @@ const capacity=32,arenaCount=10;
 const lobby='matchmaker';
 const names=Array.from({length:arenaCount},(_,i)=>'arena-'+(i+1));
 
+// Keep one best completed round per nickname. A stable sort preserves
+// the incumbent when two rounds have identical frags and deaths.
+function topFive(previous,round){
+  const sorted=previous.concat(round).sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths);
+  return sorted.filter((row,i)=>sorted.findIndex(r=>r.name===row.name)===i).slice(0,5);
+}
+
+async function highScores(url,rooms,ctx){
+  // A single public cache key per edge, independent of query and cookies.
+  const key=url.origin+'/scores';
+  const cache=globalThis.caches?.default;
+  const hit=await cache?.match(key).catch(()=>null);
+  if(hit)return hit;
+  const scores=await rooms.get(rooms.idFromName(lobby)).readScores();
+  const response=Response.json(scores,{headers:{
+    'Access-Control-Allow-Origin':'*','Cache-Control':'public, max-age=60'
+  }});
+  if(cache)ctx.waitUntil(cache.put(key,response.clone()).catch(()=>{}));
+  return response;
+}
+
 function full(){
   const [client,ws]=Object.values(new WebSocketPair());
   ws.accept();
@@ -45,7 +71,7 @@ function full(){
   return new Response(null,{status:101,webSocket:client});
 }
 
-// The lobby only reserves seats. It never holds a player's RPC session.
+// The lobby never holds a player's RPC session.
 class Matchmaker {
   constructor(storage,namespace){
     this.storage=storage;
@@ -181,8 +207,11 @@ function inputs(rooms){
 }
 
 export default {
-  fetch(request,env){
+  fetch(request,env,ctx){
     const url=new URL(request.url);
+    if(url.pathname==='/scores'&&request.method==='GET'){
+      return highScores(url,env.ROOM,ctx).catch(()=>new Response(null,{status:503,headers:{'Cache-Control':'no-store'}}));
+    }
     if(url.pathname==='/health')return Response.json({arenas:arenaCount,capacity,protocol:1,transport:'split'},{headers:{'Cache-Control':'no-store'}});
     if(url.pathname!=='/ws'&&url.pathname!=='/input')return new Response(null,{status:404});
     const origin=request.headers.get('Origin');
@@ -196,6 +225,22 @@ export default {
 
 export class Crucible extends DurableObject {
   clients=new Map();
+  async readScores(){
+    return await this.ctx.storage.get('highScores')??[];
+  }
+  async recordScores(round){
+    // Only arena objects call this RPC. No public submission endpoint.
+    return this.ctx.storage.transaction(async tx=>{
+      const previous=await tx.get('highScores')??[];
+      const scores=topFive(previous,round);
+      if(scores.some((row,i)=>row!==previous[i]))await tx.put('highScores',scores);
+    });
+  }
+  publishScores(scores){
+    const rooms=this.env.ROOM;
+    const lobbyStub=rooms.get(rooms.idFromName(lobby));
+    this.ctx.waitUntil(lobbyStub.recordScores(scores).catch(()=>console.warn('High scores unavailable')));
+  }
   sync(){
     if(this.clients.size){
       const active=[...this.clients.values()].filter(p=>!p.pending);
@@ -312,7 +357,7 @@ export class Crucible extends DurableObject {
     const room=Number(request.headers.get('X-Room'));
     this.clients.set(id,{id,room,pending:true,last:Date.now()});
     if(!this.match){
-      this.match=createMatch();this.last=Date.now();
+      this.match=createMatch(Date.now,scores=>this.publishScores(scores));this.last=Date.now();
       this.timer=setInterval(()=>this.frame(),50);
     }
     return Response.json({room,id});

@@ -1,5 +1,5 @@
 import {touchControls} from './touch.js';
-import {connectRoom} from './room.js';
+import {connectRoom,readHighScores} from './room.js';
 import {model} from './models.js';
 import {badgeAnchor,badgeBoxes} from './badges.js';
 import {createEnvironment} from './environments.js';
@@ -1521,13 +1521,13 @@ const complexion=[
  ['#351a2c','#834047','#bd6b60','#e7a285','#ffdbb0'],
  ['#251530','#67304b','#a35359','#d27f61','#ffbf80']
 ];
-function portrait(p){
+function portrait(p,still=false){
  const [trim,bright,shade,visor]=palette(p);
  const [cut,low,mid,skin,hi]=complexion[p.id];
  const bleed='#8a081a',red='#f1271a',dark='#100c19';
- const painFace=pain>0||p.dead,grin=!painFace&&smirk>0,tense=p.burst>0||p.hp<28;
- const gaze=painFace?Math.sign(sin(yawHit-p.angle))*2:sin(clock*2.35)>.69?1:sin(clock*2.35)<-.69?-1:0;
- const blink=clock%3.2>.11&&!p.dead?0:1;
+ const painFace=!still&&(pain>0||p.dead),grin=!still&&!painFace&&smirk>0,tense=p.burst>0||p.hp<28;
+ const gaze=still?0:painFace?Math.sign(sin(yawHit-p.angle))*2:sin(clock*2.35)>.69?1:sin(clock*2.35)<-.69?-1:0;
+ const blink=still||clock%3.2>.11&&!p.dead?0:1;
  g.save();g.translate(298,5);g.beginPath();g.rect(0,0,44,40);g.clip();
  rect(0,0,44,40,gradient(0,40,painFace?'#9a1209':shade,dark));
  g.translate(22+(painFace?gaze:0),p.dead?5:painFace?1:0);
@@ -1901,7 +1901,7 @@ function action(){
   if(pad.enabled&&s==='SOLO MATCH')pad.fullscreen(true);
   disconnect();startMatch(s==='NEXT MAP'?nextMap():0)
  }
- else if(s==='END MATCH'||s==='MAIN MENU'){disconnect();menu()}
+ else if(s==='END MATCH'||s==='MAIN MENU'){const online=!!room;disconnect();menu();if(online)loadRecords()}
  else if(s==='BACK')menu(from);
  else if(s==='CONTROLS'||s==='OPTIONS'){from=page;menu(s.toLowerCase())}
  else if(page==='options'){change(1);sound('menu')}
@@ -1936,6 +1936,75 @@ function row(i,x,y,w,label,size=2){
  }
  heavy(label,x+39,y+round((28-size*7)/2),size,selct?'#fff5d5':'#d7c2a8');
 }
+// Paint the table once per response. Even the portraits are static here.
+function recordsPanel(rows,message){
+ const previous=g,w=232,h=rows?.length?134:150;
+ g=surface(w,h);
+ rect(0,0,w,h,'#090407d9');
+ bevel(2,2,w-4,h-4,'#e28a40','#281419','#6e2819');
+ bevel(5,5,w-10,h-10,'#7f412a','#110a0de8','#974527');
+ for(const x of [5,w-6])for(const y of [5,h-6])stud(x,y);
+ rect(7,6,w-14,21,gradient(6,21,'#572219','#2c1010','#1b0c0d'));
+ for(const side of [1,-1]){
+  g.save();g.translate(w/2,0);g.scale(side,1);
+  rect(101,16,5,1,'#d56426');
+  poly(gold,99,13,102,16,99,19,96,16);
+  g.restore()
+ }
+ // A little two-handled gold cup.
+ g.save();g.translate(33,6);
+ for(const side of [1,-1]){
+  g.save();g.scale(side,1);
+  rect(4,3,6,2,gold);rect(8,5,2,3,'#ea8629');rect(5,8,4,2,'#be591b');
+  g.restore()
+ }
+ rect(-2,11,4,5,gold);rect(-5,15,10,2,'#ffd56c');rect(-6,17,12,2,'#bb5a20');
+ rect(-6,2,12,7,'#ffb733');rect(-4,9,8,2,'#ea7b17');rect(-2,11,4,1,'#b6511a');
+ rect(-7,1,14,2,'#fff2a1');rect(-4,3,2,5,'#ffeb85');rect(4,3,2,5,'#dd6815');
+ g.restore();
+ heavy('HIGH SCORES',127,9,2,gradient(9,14,'#fff9d8','#ffdd8a','#ff8629'),'center');
+ rect(7,27,w-14,1,'#995129');
+ if(rows?.length){
+  for(const [label,x,align] of [['RANK',22,'center'],['PLAYER',57,'left'],['FRAGS',176,'right'],['DEATHS',220,'right']])
+   txt(label,x,31,1,'#e49c61',align);
+  for(let i=0;i<5;i++){
+   const y=41+i*17,row=rows[i],color=i?bone:'#ffe486';
+   rect(8,y,w-16,16,i?(i%2?'#25171b':'#1b1115'):gradient(y,16,'#7e390b','#48200b'));
+   if(!i){rect(8,y,2,16,gold);rect(w-10,y,2,16,gold)}
+   txt('0'+(i+1),22,y+5,1,row?[gold,'#dce4ee','#ed975b',dim,dim][i]:'#79564b','center',1,2);
+   if(!row){txt('OPEN',57,y+5,1,'#a5816f','left',0,2);continue}
+   const table=g;
+   g=surface(44,40);g.translate(-298,-5);portrait({id:row.suit,hp:100},true);
+   const face=g.canvas;g=table;
+   bevel(34,y,18,16,colors[row.suit][1],ink,colors[row.suit][2]);
+   g.drawImage(face,35,y+1,16,14);
+   txt(row.name,57,y+3,1.5,color,'left',0,1);
+   txt(row.kills,176,y+1,row.kills>=100?1.5:2,i?'#ffb057':'#fff39b','right',1,1,2);
+   txt(row.deaths,220,y+1,2,'#ceb7aa','right');
+  }
+ }else{
+  skull(w/2,65,2.1,gold,'#70200c');
+  heavy(message||'SET THE RECORD',w/2,87,2,bone,'center');
+  if(!message)txt('FINISH A ROUND WITH A FRAG',w/2,109,1,gold,'center',0,2);
+  rect(7,127,w-14,1,'#883d24');
+  txt('ONLINE  /  ALL-TIME BEST',w/2,132,1,'#ffca73','center',1,1.4);
+ }
+ const panel=g.canvas;g=previous;
+ return panel;
+}
+let records;
+async function loadRecords(){
+ records??=recordsPanel(null,'LOADING SCORES');
+ try{
+  const rows=await readHighScores();
+  records=recordsPanel(rows);
+  screenEl.setAttribute('aria-description','All-time online high scores. '+rows.map((p,i)=>
+   (i+1)+'. '+p.name+', '+p.kills+' frags, '+p.deaths+' deaths.').join(' '));
+ }catch{
+  records=recordsPanel(null,'SCORES OFFLINE');
+ }
+}
+if(connectRoom)loadRecords();
 function drawMenu(){
  buttons=[];g=ctx;
  if(page==='pause'||page==='end'||((page==='options'||page==='controls')&&from==='pause')){world();rect(0,0,W,H,'#0e060ade')}
@@ -1953,6 +2022,7 @@ function drawMenu(){
  }
  txt('DEATHMATCH',170,126,2,'#ffb453','center',0,3);
  names.home.forEach((s,i)=>row(i,42,157+i*(pad.enabled?42:32),209,s));
+ if(records)g.drawImage(records,604-records.width,194);
  if(connectRoom)txt('AUTO MATCH / '+layouts.length+' MAPS / 2 MIN EACH',43,pad.enabled?330:298,1,bone,'left',1);
  if(!pad.enabled){
   badge(42,321,15,'<');badge(60,321,15,'>');txt('SELECT',82,325,1,dim,'left',0,1.5);

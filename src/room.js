@@ -1,6 +1,19 @@
 // The server chooses the room. No device discovery or client-hosted matches.
 export const endpoint='wss://riftburn-arena.eng-tiago-silva.workers.dev/ws';
 
+export async function readHighScores(request=fetch){
+  const url=endpoint.replace('wss:','https:').replace(/\/ws$/,'/scores');
+  const response=await request(url,{credentials:'omit',signal:AbortSignal.timeout(4000)});
+  if(!response.ok)throw Error('Scores unavailable');
+  const rows=await response.json();
+  if(!Array.isArray(rows)||rows.length>5||!rows.every(p=>
+    typeof p?.name==='string'&&/^[A-Z0-9]{1,8}$/.test(p.name)&&
+    Number.isInteger(p.kills)&&p.kills>0&&p.kills<1000&&
+    Number.isInteger(p.deaths)&&p.deaths>=0&&p.deaths<1000&&
+    [0,1,2,3].includes(p.suit)))throw Error('Invalid scores');
+  return rows;
+}
+
 // Preserve the full input sample on every action edge and while tracking a
 // target with fire held. Only non-firing camera changes may be coalesced.
 function needsUpdate(input,previous,elapsed){

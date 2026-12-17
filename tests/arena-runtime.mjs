@@ -1,12 +1,16 @@
-// Loopback only. Exercise the built Worker with real, in-memory Durable Objects.
+// Loopback only. Keep SQLite records across object eviction within this run.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 import {createInterface} from 'node:readline';
 import {connectRoom,endpoint} from '../src/room.js';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 
-const runtime=spawn(process.env.WORKERD||'workerd',['serve','tests/arena.capnp','--control-fd=3'],
+const storage=mkdtempSync(join(tmpdir(),'riftburn-test-'));
+const runtime=spawn(process.env.WORKERD||'workerd',['serve','tests/arena.capnp','--control-fd=3','--directory-path=storage='+storage],
   {stdio:['ignore','ignore','inherit','pipe']});
 const sockets=[];
 const links=[];
@@ -29,6 +33,16 @@ try{
   const {port}=JSON.parse(line);
   assert(Number.isInteger(port)&&port>0);
   const url='ws://127.0.0.1:'+port+'/ws';
+  const scoreURL='http://127.0.0.1:'+port+'/scores';
+  async function scores(){
+    const response=await fetch(scoreURL);
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get('access-control-allow-origin'),'*');
+    assert.equal(response.headers.get('cache-control'),'public, max-age=60');
+    return response.json();
+  }
+  assert.deepEqual(await scores(),[]);
+  assert.equal((await fetch(scoreURL,{method:'POST',body:'[]'})).status,404);
 
   class LocalSocket extends WebSocket {
     constructor(address){
@@ -98,7 +112,13 @@ try{
   await until(()=>first.every(ws=>ws.sockets[1]?.readyState===WebSocket.OPEN),'No input channel');
   const start=Date.now();
   const duration=process.argv.includes('--rotation')?135000:3000;
+  let finalScores;
   while(Date.now()-start<duration){
+    if(first[0].state.nextIn&&!finalScores){
+      finalScores=first[0].state.p.filter(p=>p[1]&&p[3][7]>0)
+        .sort((a,b)=>b[3][7]-a[3][7]||a[3][8]-b[3][8]||a[0]-b[0]).slice(0,5)
+        .map(p=>({name:p[7],kills:p[3][7],deaths:p[3][8],suit:p[2]}));
+    }
     for(const ws of first){
       assert(ws.link.ready);
       ws.turn=Math.sin(samples/20);
@@ -122,7 +142,12 @@ try{
   assert(first[0].sockets.length>=3);
   console.log('Input fallback and recovery passed. Primary samples',first[1].sockets[0].controls,
     'RPC samples by session',first[1].sockets.slice(1).map(s=>s.controls));
-  if(duration>125000)assert(first.every(ws=>ws.state.r===2&&ws.state.m===1));
+  if(duration>125000){
+    assert(first.every(ws=>ws.state.r===2&&ws.state.m===1));
+    assert(finalScores?.length>0);
+    assert.deepEqual(await scores(),finalScores);
+    console.log('Stored high scores match the final standings of round one');
+  }
   console.log('32 sessions received at least',Math.min(...first.map(ws=>ws.frames)),'frames over',duration/1000,'seconds');
 
   for(let i=1;i<10;i++){
@@ -149,6 +174,8 @@ try{
   for(const link of links)link.leave();
   for(const socket of sockets)socket.close();
   stop();
-  await exit;
-  process.removeListener('exit',stop);
+  try{await exit}finally{
+    process.removeListener('exit',stop);
+    rmSync(storage,{recursive:true,force:true});
+  }
 }

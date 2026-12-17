@@ -6,7 +6,7 @@ const config :Workerd.Config = (
     modules = [(name = "arena.mjs", esModule = embed "../arena-build/arena.mjs")],
     bindings = [(name = "ROOM", durableObjectNamespace = (className = "Crucible"))],
     durableObjectNamespaces = [(className = "Crucible", uniqueKey = "riftburnlocal", enableSql = true)],
-    durableObjectStorage = (inMemory = void)
-  ))],
+    durableObjectStorage = (localDisk = "storage")
+  )), (name = "storage", disk = (writable = true))],
   sockets = [(name = "http", address = "127.0.0.1:0", http = (), service = "game")]
 );
