@@ -32,9 +32,16 @@ with full transfer. Never fall back to an older workflow without a purge.
 ## Search and social previews
 
 The homepage serves its metadata before the game starts. Keep the 1200 × 630
-share image in `public/og-image.png` separate from the game cover. Staging
-rewrites the Open Graph, X, structured data and icon references to versioned
-CDN URLs before packaging. The manifest stays on the site origin.
+share image in `public/og-image.png` separate from the game cover. Cloudflare
+caches versioned `cover.png` paths on the R2 hostname. Staging publishes the
+game cover at `<digest>/cover.png` and the social cover at
+`<digest>/assets/cover.png`. Open Graph, X and structured data all use the
+same social cover URL.
+
+The page embeds the small favicon and the web manifest embeds its install
+icons. Keep the conventional `/favicon.ico` and `/apple-touch-icon.png` paths
+on the proxied site for direct requests. The Apple touch icon link gives
+crawlers a stable, fetchable URL. These unversioned paths revalidate.
 
 CI checks the packaged references in `tests/package.mjs`. After promotion,
 fetch the canonical homepage as Twitterbot and check that `twitter:image`

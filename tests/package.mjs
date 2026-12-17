@@ -32,16 +32,16 @@ async function fake(url,opts){
 assert.equal(new URL(url).origin,project.publisher);
 return serve(new Request(url,{...opts,headers:{...opts.headers,'Content-Length':String(Buffer.byteLength(opts.body))}}),bucket,async token=>token==='fixture');
 }
-// Cover, banner, four icons, CSS, main game and optional diagnostics.
-for (const n of [9,0]){
+// Game and social covers, CSS, main game and optional diagnostics.
+for (const n of [5,0]){
  const receipt=await publishSiteAssets(pub,project,digest,fake,async()=>'fixture',{mode:'storage'});
  console.log(receipt.uploaded,receipt.reused,receipt.uploadedBytes);assert.equal(receipt.uploaded,n);
 }
-assert.equal(objects.size,10);
+assert.equal(objects.size,6);
 const html=await readFile(root+'/index.html','utf8');
 assert(html.includes(digest));
 const inventory=JSON.parse(publication).objects;
-const asset=file=>inventory.find(item=>item.key.endsWith('/'+file));
+const asset=file=>inventory.find(item=>item.key==='site-assets/'+item.sha256+'/'+file);
 const meta=Object.fromEntries([...html.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]+)"/g)]
   .map(([,key,value])=>[key,value]));
 const game=JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/)[1]);
@@ -52,7 +52,10 @@ assert((await readFile(root+'/robots.txt','utf8')).includes('Sitemap: '+game.url
 assert((await readFile(root+'/sitemap.xml','utf8')).includes('<loc>'+game.url+'</loc>'));
 assert.equal(game.url,meta['og:url']);
 assert.equal(game.description,meta.description);
-const banner=asset('og-image.png');
+const banner=asset('assets/cover.png');
+assert(html.includes('rel="preload" as="image" href="'+asset('cover.png').url+'"'));
+assert.notEqual(asset('cover.png').sha256,banner.sha256);
+assert.equal(banner.sha256,sha256Of(await readFile('public/og-image.png')));
 assert.equal(game.image,banner.url);
 assert.equal(meta['og:image:type'],banner.contentType);
 assert.equal(meta['og:image'],game.image);
@@ -65,10 +68,18 @@ const image=await readFile(join(pub,banner.key));
 const dimensions=[image.readUInt32BE(16),image.readUInt32BE(20)];
 assert.deepEqual(dimensions,[1200,630]);
 assert.deepEqual(dimensions.map(String),[meta['og:image:width'],meta['og:image:height']]);
-for (const file of ['apple-touch-icon.png','favicon.ico']) assert(html.includes('href="'+asset(file).url+'"'));
+assert(html.includes('href="./apple-touch-icon.png"'));
+for (const file of ['apple-touch-icon.png','favicon.ico']) {
+  assert.deepEqual(await readFile(join(root,file)),await readFile(join('public',file)));
+}
+assert(html.includes('href="data:image/x-icon;base64,'+await readFile('public/favicon.ico','base64')+'"'));
 const app=JSON.parse(await readFile(root+'/site.webmanifest','utf8'));
 assert.equal(app.theme_color,meta['theme-color']);
-assert.deepEqual(app.icons.map(icon=>icon.src),[192,512].map(size=>asset('android-chrome-'+size+'.png').url));
+assert.deepEqual(app.icons.map(icon=>icon.sizes),['192x192','512x512']);
+for (const icon of app.icons) {
+  const file='android-chrome-'+icon.sizes.split('x')[0]+'.png';
+  assert.equal(icon.src,'data:image/png;base64,'+await readFile('public/'+file,'base64'));
+}
 assert.equal((await readdir(root+'/assets')).length,0);
 console.log('Versioned graph, isolated publisher, manifest and repeat publication passed');
 }finally{await rm(dir,{recursive:true})}

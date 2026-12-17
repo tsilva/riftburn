@@ -1,4 +1,4 @@
-import {readFileSync, mkdirSync, writeFileSync} from 'node:fs';
+import {readFileSync, mkdirSync, writeFileSync, renameSync, unlinkSync} from 'node:fs';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -14,20 +14,33 @@ export function stageAssets(root, directory, release) {
   function register(file) {
     const hash = createHash('sha256').update(readFileSync(join(root,file))).digest('hex');
     const url = 'https://assets-riftburn.tsilva.eu/site-assets/' + hash + '/' + file + '?v=' + hash;
-    assets[file] = {url, contentType:file.endsWith('.ico') ? 'image/x-icon' : 'image/png'};
+    assets[file] = {url, contentType:'image/png'};
     return url;
   }
   assert(html.includes(register('cover.png')));
-  // The packager removes these files from the origin. Update all consumers first.
-  for (const [file, prefix] of [['og-image.png','https://riftburn.tsilva.eu/'],
-    ['apple-touch-icon.png','./'], ['favicon.ico','./']]) {
-    const ref = '"' + prefix + file + '"';
-    assert(html.includes(ref), 'Missing reference to ' + file);
-    html = html.replaceAll(ref, JSON.stringify(register(file)));
+  // Cloudflare caches versioned cover.png paths on the R2 host. The game
+  // and social covers have separate digests and independent consumers.
+  const social = 'assets/cover.png';
+  const reference = '"https://riftburn.tsilva.eu/og-image.png"';
+  assert(html.includes(reference));
+  renameSync(join(root,'og-image.png'),join(root,social));
+  html = html.replaceAll(reference, JSON.stringify(register(social)));
+
+  // Keep the small icons with their consumers. Preserve stable root URLs
+  // for crawlers and devices which request a conventional favicon directly.
+  function inline(file, type) {
+    const bytes = readFileSync(join(root,file));
+    assert(bytes.length > 0 && bytes.length <= 16384);
+    return 'data:' + type + ';base64,' + bytes.toString('base64');
   }
+  const favicon = 'href="./favicon.ico"';
+  assert(html.includes(favicon) && html.includes('href="./apple-touch-icon.png"'));
+  html = html.replace(favicon, 'href="' + inline('favicon.ico','image/x-icon') + '"');
   for (const icon of app.icons) {
     assert.match(icon.src, /^android-chrome-(192|512)\.png$/);
-    icon.src = register(icon.src);
+    const file = icon.src;
+    icon.src = inline(file,'image/png');
+    unlinkSync(join(root,file));
   }
   writeFileSync(page,html);
   writeFileSync(manifest,JSON.stringify(app));
