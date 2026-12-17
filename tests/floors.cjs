@@ -83,3 +83,63 @@ require('./simulation.cjs')(`
  }
  console.log('Six ramps, two-way portals and Nova self-blast jumps passed on every map')
 `);
+
+require('./simulation.cjs')(`
+ const dt=1/90;
+ for(let id=0;id<3;id++){
+  startMatch(id);players=[me];
+  const fields=travel.filter(tile=>tile?.tier);
+  assert.deepEqual(fields.map(t=>t.tier).sort(),[1,1,1,2,2,3]);
+  const peaks=[];
+  for(const field of fields){
+   assert(free(field.x,field.y));
+   assert(!steps[indexAt(field.x,field.y)]);
+   const dx=[-1,1].find(i=>free(field.x+i,field.y));
+   const dy=dx?0:[-1,1].find(i=>free(field.x,field.y+i));
+   spawn(me,{x:field.x+(dx||0),y:field.y+dy});
+   // Strafe or backpedal into a lift. Camera yaw must not set the launch.
+   const heading=atan2(-dy,-(dx||0)),strafe=field.tier!==2;
+   me.angle=heading-(strafe?Math.PI/2:Math.PI);
+   for(let i=0;i<45&&!me.air;i++){drive(me,dt,strafe?0:-1,strafe?1:0,false);gravity(me,dt)}
+   assert.equal(me.lift,field.tier);
+   assert(abs(wrap(atan2(me.vy,me.vx)-heading))<.001);
+   const from={x:me.x,y:me.y};
+   me.angle+=Math.PI/3;
+   let peak=0;
+   for(let i=0;i<400;i++){
+    drive(me,dt,0,0,false);gravity(me,dt);
+    if(i===6)assert((me.x-from.x)*cos(heading)+(me.y-from.y)*sin(heading)>.38);
+    peak=max(peak,me.z-ground(field.x,field.y))
+   }
+   assert(!me.air&&!me.lift);assert(free(me.x,me.y));
+   peaks[field.tier]=peak
+  }
+  assert(peaks[1]>2&&peaks[2]>peaks[1]);
+  assert(abs(peaks[3]-9.34)<.05);
+  const sky=fields.find(tile=>tile.tier===3);
+  const center=floor(sky.x)+floor(sky.y)*N;
+  const entries=[[-1,0],[1,0],[0,-1],[0,1]].filter(([dx,dy])=>
+    free(sky.x-dx,sky.y-dy)&&canWalk(center-dx-dy*N,center));
+  let count=0;
+  for(let y=1.5;y<N-1;y++)for(let x=1.5;x<N-1;x++){
+   if(wall(x,y))continue;
+   // Sprint onto the pad from the best walkable approach for this target.
+   const score=([dx,dy])=>dx*(x-sky.x)+dy*(y-sky.y);
+   const [dx,dy]=entries.sort((a,b)=>score(b)-score(a))[0];
+   spawn(me,{x:sky.x-dx,y:sky.y-dy});
+   me.angle=atan2(dy,dx);
+   for(let i=0;i<32&&!me.air;i++){drive(me,dt,1,0,true);gravity(me,dt)}
+   assert.equal(me.lift,3);
+   for(let i=0;i<280&&me.air;i++){
+    // Countersteer to bleed off momentum as the landing tile approaches.
+    const ax=(x-me.x)*6-me.vx,ay=(y-me.y)*6-me.vy;
+    me.angle=atan2(ay,ax);
+    drive(me,dt,+(hypot(ax,ay)>.28),0,true);
+    gravity(me,dt)
+   }
+   assert(!me.air&&free(me.x,me.y)&&me.z===ground(me.x,me.y));
+   assert.equal(floor(me.x),floor(x));assert.equal(floor(me.y),floor(y));count++
+  }
+  console.log(layouts[id].name,count,'open landing tiles reached by steering')
+ }
+`);

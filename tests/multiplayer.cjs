@@ -289,3 +289,41 @@ require('./simulation.cjs')(`
  assert(arena.receive('self',comeback));assert.equal(medal.title,'REVENGE');
  console.log('Revenge survives simultaneous kills that overflow the public feed')
 `);
+
+require('./simulation.cjs')(`
+ for(let id=0;id<layouts.length;id++){
+  startMatch(id);room={};
+  arena.roster('self',[['other',{suit:2,nickname:'PILOT'}]]);
+  for(const field of travel.filter(t=>t?.tier)){
+   spawn(me,{x:field.x,y:field.y});traverse(me,field);
+   for(let i=0;i<60;i++)gravity(me,1/90);
+   const update=JSON.parse(JSON.stringify(arena.snapshot()));
+   assert(arena.receive('self',update));
+   assert(me.air&&me.lift===field.tier)
+  }
+  const sky=travel.find(t=>t?.tier===3);
+  spawn(me,{x:sky.x,y:sky.y});traverse(me,sky);
+  const y=map.findIndex((row,j)=>j>2&&row.split('').some((_,i)=>i>2&&i<N-3&&wall(i,j)));
+  const x=map[y].split('').findIndex((_,i)=>i>2&&i<N-3&&wall(i,y));
+  Object.assign(me,{x:x+.5,y:y+.5,z:10,vz:-7,cool:0});
+  assert(aloft(me)&&!free(me.x,me.y));
+  const above={x:me.x+1,y:me.y,z:10,lift:3};
+  assert(sight(above,me)&&sight(me,above));
+  const ammo=me.ammo[me.gun];shoot(me,me.angle);assert.equal(me.ammo[me.gun],ammo-1);
+  const target=landingPoint(me),snap=JSON.parse(JSON.stringify(arena.snapshot()));
+  const row=snap.p.find(r=>r[1]==='self');
+  assert(free(row[3][0],row[3][1],.2)&&row[3][2]===5);
+  const position=row[5];
+  for(const bad of [[1,1],[x,y,5.5],[1,1,15],[-1,y,10],[x,null,10],6]){
+   row[5]=bad;assert(!arena.receive('self',snap))
+  }
+  row[5]=position;assert(arena.receive('self',snap));
+  assert(aloft(me)&&me.x===x+.5&&me.y===y+.5&&me.z===10);
+  for(let i=0;i<200&&me.air;i++)predict(1/90);
+  assert(!me.air&&!me.lift&&free(me.x,me.y));
+  assert.equal(me.x,target.x);assert.equal(me.y,target.y);
+  assert.equal(me.z,ground(me.x,me.y));
+  traverse(me,sky);spawn(me);assert(!me.air&&!me.lift)
+ }
+ console.log('Gravity field snapshots, legacy positions and safe wall landings passed')
+`);

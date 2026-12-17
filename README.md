@@ -28,6 +28,10 @@ Land consecutive frags within three seconds of each other for **Double Kill**, *
 
 Each map has two **gold jump ramps** and a pair of **cyan portals**. Run onto a ramp to launch in the arrow's direction, then steer in the air. Walk into a portal to emerge at its partner with your heading and speed intact. Leave the exit tile and step back in to return. The minimap marks both routes.
 
+Step into a glowing **gravity field** to jump in the direction you're moving. Strafe onto a field to launch sideways while keeping an opponent in view. Each map has three green lifts, two stronger blue lifts and one violet **Sky Lift** near the center. Count the floating chevrons to tell the strengths apart.
+
+The Sky Lift takes you above the walls. Look down to see the arena, aim and shoot as usual. Release movement to coast, steer with the movement keys or left stick, and push back to slow down. Sprint for the longest jumps.
+
 The white arrow on the minimap shows your position and facing. Skulls mark opponents. Look for crosses to heal, shields for armor and paired cartridges for ammo. Pause to see the icon key. Gunfire gets quieter with distance, and walls muffle shots. Stereo sound helps you tell which side a shot came from.
 
 - **The Crucible** has a raised altar and twin galleries. Use the pillars for cover or follow the side passages into the northern cloister and southern nave.
@@ -99,6 +103,6 @@ On the hosted game, visit measurement and error reporting are optional. **Allow*
 
 ## Credits
 
-The 21 sound effects come from [FreeDM 0.13.0](https://github.com/freedoom/freedoom/releases/tag/v0.13.0). The [Freedoom copyright and license](public/Freedoom.txt) travel with both builds.
+The Pulse shot is an original synthesized effect. The other 20 sound effects come from [FreeDM 0.13.0](https://github.com/freedoom/freedoom/releases/tag/v0.13.0). The [Freedoom copyright and license](public/Freedoom.txt) travel with both builds.
 
 The seven announcer clips were synthesized offline with meSpeak 2.0.2 (US English) and processed with FFmpeg. Both builds include the resulting audio.

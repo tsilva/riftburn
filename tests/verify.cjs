@@ -30,7 +30,14 @@ require('./simulation.cjs')(`
  if(v)me.angle=atan2(v.y-me.y,v.x-me.x);
  keys={KeyW:!v,KeyJ:!!v,ArrowRight:!v&&t%70<17};
  tick(1/60);
- for(let p of players){assert(free(p.x,p.y));assert(p.hp>=0&&p.hp<=100);assert(p.ammo.every(n=>n>=0))}
+ for(let p of players){
+  if(aloft(p)){
+   const spot=landingPoint(p);
+   assert(p.z>=6&&p.z<=14&&p.x>=1&&p.y>=1&&p.x<N-1&&p.y<N-1);
+   assert(free(spot.x,spot.y))
+  }else assert(free(p.x,p.y));
+  assert(p.hp>=0&&p.hp<=100);assert(p.ammo.every(n=>n>=0))
+ }
  }
  console.log('Difficulty',level,clock.toFixed(2),players.map(p=>p.kills),winner?.name);assert(winner)
  }

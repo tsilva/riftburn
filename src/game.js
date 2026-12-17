@@ -92,6 +92,7 @@ const roundSeconds=120,breakSeconds=5,arenaMinimum=8;
 const layouts=[
  {name:'The Crucible',levels:['PIT','ALTAR','GALLERY'],
   ramps:[[6,17,1,0],[30,18,-1,0]],portals:[[6,7],[30,31]],
+  fields:[[6,3,1],[31,6,1],[5,30,1],[16,10,2],[20,27,2],[18,18,3]],
   wings:[[2,34],[32,2],[2,4],[30,34],[34,19],[17,3],[3,19],[16,32],[31,11],[5,11],[31,26],[10,2],[4,26],[23,31],[23,6],[7,32],[26,2],[30,17],[12,34],[2,14]],tiles:[
 "#BWP#############BWP#####BW######BWP#",
 "#.......##PB##P##..........B##......#",
@@ -132,6 +133,7 @@ const layouts=[
 "#B#P##W#######W##B#P##W####P##W######"]},
  {name:'Frost Vault',levels:['FLOE','BRIDGE','RIDGE'],
   ramps:[[6,17,1,0],[25,17,-1,0]],portals:[[7,4],[30,26]],
+  fields:[[6,7,1],[33,5,1],[6,31,1],[16,10,2],[22,23,2],[17,18,3]],
   wings:[[2,34],[3,2],[31,2],[33,30],[2,18],[18,34],[17,3],[34,16],[5,26],[2,10],[25,30],[25,6],[10,2],[33,23],[11,34],[30,12],[33,7],[15,30],[23,2],[30,18]],
   starts:[[4,9],[18,10],[10,2],[8,18],[2,1],[3,19],[18,4],[15,18],[12,9],[8,6],[2,13],[13,13]],tiles:[
 "###########PWP####P#######PPWP#######",
@@ -173,6 +175,7 @@ const layouts=[
 "###P#P#######################PP#W##P#"]},
  {name:'Cinder Spire',levels:['MILL','DOCK','GANTRY'],
   ramps:[[22,16,1,0],[11,25,0,-1]],portals:[[6,5],[30,21]],
+  fields:[[9,6,1],[31,8,1],[32,29,1],[16,12,2],[23,26,2],[19,20,3]],
   wings:[[33,34],[2,4],[31,4],[4,31],[33,19],[18,34],[18,2],[2,16],[10,3],[25,30],[24,6],[34,10],[4,10],[4,22],[10,32],[33,25],[28,34],[26,2],[32,14],[2,26]],
   starts:[[18,13],[2,2],[2,12],[11,18],[8,2],[18,2],[7,14],[15,11],[7,6],[17,7],[3,18],[14,2]],tiles:[
 "##PP##BWP#PP##########BWP#P###BWP#PP#",
@@ -252,6 +255,13 @@ function elevations(id){
  return {terrain,steps}
 }
 function ground(x,y){return terrain[indexAt(x,y)]||0}
+function wallHeight(kind,x,y){
+ if(mapId===1)return kind==='T'?2.8:1.55+((x*13+y*7)%7)*.14;
+ if(mapId===2)return kind==='T'?3.85:kind==='W'?2.6:kind==='B'?1.68:1.95;
+ const ht=kind==='T'?2.45:kind==='P'?1.85:kind==='B'?2.24:kind==='W'?1.93:1.55;
+ const border=x===0||x===N-1||y===0||y===N-1;
+ return ht+(border?.65:0)
+}
 const levelOf=z=>z>1.08?2:z>.36?1:0;
 function canWalk(i,j){
  let x=i%N+.5,y=floor(i/N)+.5,X=j%N+.5,Y=floor(j/N)+.5;
@@ -267,14 +277,46 @@ function jump(p){
  if(!p||p.dead||p.air)return;
  p.air=true;p.vz=5.45;if(p===me)sound('jump',.65)
 }
+const lifts=[
+ null,
+ {name:'LIFT',color:'#69ff82',speed:8.7,carry:6.8},
+ {name:'HIGH LIFT',color:'#4eacff',speed:10.1,carry:8.4},
+ {name:'SKY LIFT',color:'#e067ff',speed:14.98,carry:8.6}
+];
+// The tallest columns are below six units. Keep the fallback for older
+// clients consistent with where a player clears a wall on descent.
+const aloft=p=>p.lift===3&&p.z>=6;
+function jumpPitch(pitch,z){
+ return pitch+min(pitch,0)*clamp((z-5)/6)*.35-.07*min(z,5)
+}
+function landingPoint(p){
+ if(free(p.x,p.y))return p;
+ const x=floor(p.x),y=floor(p.y);
+ if(!wall(x,y))return {x:x+.5,y:y+.5};
+ let best=null,nearest=Infinity;
+ for(let r=1;r<N&&nearest>(r-.5)**2;r++){
+  for(let j=y-r;j<=y+r;j++)for(let i=x-r;i<=x+r;i++){
+   if((abs(i-x)!==r&&abs(j-y)!==r)||wall(i,j))continue;
+   const d=(i+.5-p.x)**2+(j+.5-p.y)**2;
+   if(d<nearest){nearest=d;best={x:i+.5,y:j+.5}}
+  }
+ }
+ return best
+}
 function gravity(p,dt){
- const z=ground(p.x,p.y);
+ let z=ground(p.x,p.y);
  if(!p.air&&abs(p.z-z)<.19)p.z=z;
  else{
-  p.air=true;p.vz-=15*dt;p.z+=p.vz*dt;
+  const flying=aloft(p);
+  // The lower Sky Lift arc still needs enough airtime to cross the arena.
+  p.air=true;p.vz-=(p.lift===3?11.9:15)*dt;p.z+=p.vz*dt;
+  if(flying&&!aloft(p)){
+   const spot=landingPoint(p);
+   p.x=spot.x;p.y=spot.y;z=ground(p.x,p.y)
+  }
   if(p.z<=z){
    if(p===me&&!p.dead&&p.vz<-3){land=min(.085,-p.vz*.011);sound('land',.42)}
-   p.z=z;p.air=false;p.boost=false;p.vz=0
+   p.z=z;p.air=false;p.boost=false;p.lift=0;p.vz=0
   }
  }
  if(p===me){
@@ -623,6 +665,7 @@ function prepareMap(id){
  const wings=layout.wings.map(([x,y])=>({x:x+.5,y:y+.5}));
  const starts=[...court.slice(0,4),...wings.slice(0,4),...court.slice(4),...wings.slice(4)];
  const travel=Array(N*N).fill(null);
+ for(const [x,y,tier] of layout.fields)travel[x+y*N]={x:x+.5,y:y+.5,tier};
  for(const [x,y,dx,dy] of layout.ramps){
   travel[x+y*N]={x:x+.5,y:y+.5,dx,dy};
   for(const u of [.25,.75])for(const v of [.25,.75]){
@@ -804,8 +847,15 @@ function finishArena(){
 }
 // Trigger only on crossing into a tile. Arriving at the center of the paired
 // portal therefore can't bounce us back, even after snapshot reconciliation.
-function traverse(p,tile){
- if(tile.exit){
+function traverse(p,tile,dx=p.vx,dy=p.vy){
+ if(tile.tier){
+  const lift=lifts[tile.tier];
+  // Use actual movement after collision, including strafing and backpedaling.
+  const scale=lift.carry/(hypot(dx,dy)||1);
+  p.vx=dx*scale;p.vy=dy*scale;
+  p.z=ground(p.x,p.y);p.air=true;p.lift=tile.tier;p.vz=lift.speed;
+  if(p===me){sound('jump');notify(lift.name)}
+ }else if(tile.exit){
   p.x=tile.exit.x;p.y=tile.exit.y;p.z=ground(p.x,p.y);
   if(p===me){cameraZ=p.z;flash=.2;sound('respawn');notify('RIFT CROSSING')}
  }else{
@@ -814,15 +864,22 @@ function traverse(p,tile){
  }
 }
 function drive(p,dt,f,l,sprint){
- const speed=(sprint?6.6:4.65)/max(1,hypot(f,l)),k=1-Math.exp(-(p.boost?1.2:14)*dt);
+ const lift=lifts[p.lift];
+ const speed=(lift?(sprint&&p.lift===3?14:lift.carry):sprint?6.6:4.65)/max(1,hypot(f,l));
+ // Turning the camera alone does not turn the jump. Coast when released.
+ const k=1-Math.exp(-(lift?(f||l?4:1):p.boost?1.2:14)*dt);
  p.vx+=((cos(p.angle)*f-sin(p.angle)*l)*speed-p.vx)*k;
  p.vy+=((sin(p.angle)*f+cos(p.angle)*l)*speed-p.vy)*k;
  const v=hypot(p.vx,p.vy);p.anim+=v*dt*2;
  if(p===me){velocity=v;walk+=v*dt*2.5}
- const before=floor(p.x)+floor(p.y)*N;
+ if(aloft(p)){
+  p.x=clamp(p.x+p.vx*dt,1.25,N-1.25);p.y=clamp(p.y+p.vy*dt,1.25,N-1.25);
+  return
+ }
+ const x=p.x,y=p.y,before=floor(x)+floor(y)*N;
  move(p,p.vx*dt,p.vy*dt);
  const after=floor(p.x)+floor(p.y)*N;
- if(!p.air&&before!==after&&travel[after])traverse(p,travel[after])
+ if(!p.air&&before!==after&&travel[after])traverse(p,travel[after],p.x-x,p.y-y)
 }
 function remote(p,dt){
  const b=p.cmd;
@@ -884,9 +941,16 @@ const arena={
  snapshot(){
   return {r:roundId,t:quant(clock),m:mapId,left:secondsLeft,nextIn,champion,
     w:players.includes(winner)?winner.slot:-1,
-    // Both airborne values are truthy for earlier clients.
+    // Older pages require a walkable position below z=5 and read air as a
+    // boolean. Only high flights need a separate exact position.
     p:players.map(p=>{
-     const row=[p.slot,p.peer||'',p.id,packed.map(k=>quant(p[k])),p.ammo,p.boost?2:+p.air,p.tag??-1,p.peer?p.name:''];
+     const v=packed.map(k=>quant(p[k]));
+     let air=p.lift?p.lift+2:p.boost?2:+p.air;
+     if(p.lift===3&&p.z>5){
+      const spot=landingPoint(p);
+      air=v.slice(0,3);v[0]=quant(spot.x);v[1]=quant(spot.y);v[2]=5
+     }
+     const row=[p.slot,p.peer||'',p.id,v,p.ammo,air,p.tag??-1,p.peer?p.name:''];
      // Keep the killer available during respawn if a busy fight pushes
      // this death out of the three-entry feed. Old clients ignore the tail.
      if(p.dead&&p.killedBy&&!feed.some(h=>h.q===p))row.push(p.killedBy.slot);
@@ -924,8 +988,16 @@ const arena={
      v[0]<0||v[0]>=N||v[1]<0||v[1]>=N||!free(v[0],v[1],.2,level.map)||v[2]<0||v[2]>5||
      v[14]<0||!Number.isInteger(v[18])||v[18]<2||v[18]>63||!(v[18]&2)||![0,1,2,3,4,5].includes(v[6]))return false;
    seen.add(slot);
-   const p={slot,peer,id,tag,killer,name:peer?nickname:'BOT',ammo:ammo.slice(),air:!!air,boost:air===2,path:[],roam:0,think:0,react:.3,strafe:1};
-   packed.forEach((k,i)=>p[k]=v[i]);next.push(p)
+   const sky=Array.isArray(air);
+   if(sky){
+    if(!finiteList(air,3)||air[2]<5||air[2]>14||air[0]<1||air[1]<1||air[0]>N-1||air[1]>N-1||
+       (air[2]<6&&!free(air[0],air[1],.2,level.map)))return false
+   }else if(!Number.isInteger(air)||air<0||air>5)return false;
+   const lift=sky?3:air>=3?air-2:0;
+   const p={slot,peer,id,tag,killer,name:peer?nickname:'BOT',ammo:ammo.slice(),air:!!air,boost:air===2,lift,path:[],roam:0,think:0,react:.3,strafe:1};
+   packed.forEach((k,i)=>p[k]=v[i]);
+   if(sky)[p.x,p.y,p.z]=air;
+   next.push(p)
   }
   const local=next.find(p=>p.peer===self);
   if(!local||next.filter(p=>p.peer===self).length!==1)return false;
@@ -939,7 +1011,8 @@ const arena={
   // Resolve the listener before playing any events, regardless of roster order.
   if(!first&&!local.dead&&!me.dead){
    local.angle=me.angle;
-   if(dist(me,local)<1.1){local.x+=.55*(me.x-local.x);local.y+=.55*(me.y-local.y)}
+   if(local.lift!==3&&me.lift!==3&&dist(me,local)<1.1){local.x+=.55*(me.x-local.x);local.y+=.55*(me.y-local.y)}
+   if(local.lift&&!me.lift){sound('jump');notify(lifts[local.lift].name)}
   }
   for(const p of next){
    const old=players.find(q=>q.slot===p.slot&&q.peer===p.peer);
@@ -1015,7 +1088,7 @@ function predict(dt){
 }
 
 function spawn(p,start){
- p.boost=false;p.killedBy=null;
+ p.boost=false;p.lift=0;p.killedBy=null;
  let pos=start||starts.slice().sort((a,b)=>safety(b)-safety(a))[0];
  function safety(o){
   const rivals=players.filter(q=>q!==p&&!q.dead);
@@ -1045,6 +1118,12 @@ function menu(p='home'){
  screenEl.setAttribute('aria-label','Riftburn '+p+(pad?.enabled?'. Tap to select.':'. Arrow keys select. Enter confirms.'))
 }
 function pause(){if(mode==='play')menu('pause')}
+// Use the rendered wall tops for shots across the arena during a high jump.
+function blocksShot(x,y,z){
+ const i=floor(x),j=floor(y);
+ if(i<0||i>=N||j<0||j>=N)return true;
+ return wall(i,j)?z<=ground(i+.5,j+.5)+wallHeight(map[j][i],i,j):z<=ground(x,y)
+}
 function sight(a,b){
  let x=floor(a.x*2),y=floor(a.y*2),X=floor(b.x*2),Y=floor(b.y*2),dx=b.x-a.x,dy=b.y-a.y,sx=dx<0?-1:1,sy=dy<0?-1:1;
  let tx=abs(.5/(dx||1e-10)),ty=abs(.5/(dy||1e-10)),rx=(dx<0?a.x*2-x:x+1-a.x*2)*tx,ry=(dy<0?a.y*2-y:y+1-a.y*2)*ty;
@@ -1052,7 +1131,10 @@ function sight(a,b){
  while(x!==X||y!==Y){
   let entry=min(rx,ry);
   if(rx<ry){x+=sx;rx+=tx}else{y+=sy;ry+=ty}
-  if(wall(x/2,y/2)||terrain[x+y*D]>=za+(zb-za)*(zb>za?entry:min(1,rx,ry)))return false
+  const z=za+(zb-za)*(zb>za?entry:min(1,rx,ry));
+  if(wall(x/2,y/2)){
+   if(!aloft(a)&&!aloft(b)||blocksShot(x/2,y/2,z))return false
+  }else if(terrain[x+y*D]>=z)return false
  }
  return true
 }
@@ -1205,18 +1287,20 @@ function shoot(p,a){
  shotSound(p,me);
  if(p===me)kick=[1,.25,.72,.95,.45,.18][k];
  const targets=players.filter(q=>q!==p&&!q.dead&&q.immune<=0&&sight(p,q)).sort((b,c)=>dist(b,p)-dist(c,p));
- const pitch=p===me?look:p.pitch||0;
+ const aimPitch=p===me?look:p.pitch||0;
+ const pitch=aloft(p)?jumpPitch(aimPitch,p.z):aimPitch;
  const onLine=(q,ang,assist=0)=>abs(wrap(atan2(q.y-p.y,q.x-p.x)-ang))<Math.atan(.34/max(.1,dist(p,q)))+(human(p)?.022:0)+assist;
  const aim=targets.find(q=>onLine(q,a,k===4?.12:0));
  if(k===2){
   // Looking sharply down deliberately bypasses auto-aim for rocket jumps.
-  const slope=pitch<=-.38?pitch:aim?(aim.z-p.z)/max(.3,dist(p,aim)):pitch;
+  const slope=aimPitch<=-.38?pitch:aim?(aim.z-p.z)/max(.3,dist(p,aim)):pitch;
   orbs.push({x:p.x,y:p.y,z:p.z+.54,vx:cos(a)*10,vy:sin(a)*10,vz:10*slope,owner:p,t:3});return
  }
  const impact=()=>{
   const dx=cos(a)*.045,dy=sin(a)*.045,dz=pitch*.045;
   let x=p.x,y=p.y,z=p.z+.54;
-  while(!wall(x+dx,y+dy)&&ground(x+dx,y+dy)<z+dz){x+=dx;y+=dy;z+=dz}
+  const high=aloft(p);
+  while(high?!blocksShot(x+dx,y+dy,z+dz):!wall(x+dx,y+dy)&&ground(x+dx,y+dy)<z+dz){x+=dx;y+=dy;z+=dz}
   spray(x-dx,y-dy,z,gold,k?3:7,1.2);return {x,y,z:z-.54}
  };
  if(k===3){
@@ -1233,7 +1317,7 @@ function shoot(p,a){
    let end={x:p.x,y:p.y,z:p.z};
    for(let i=0;i<78;i++){
     let x=end.x+.1*cos(a),y=end.y+.1*sin(a),z=end.z+pitch*.1;
-    if(wall(x,y)||ground(x,y)>z+.54)break;
+    if(aloft(p)?blocksShot(x,y,z+.54):wall(x,y)||ground(x,y)>z+.54)break;
     end={x,y,z}
    }
    traceBeam(p,end,'#61ff93',true);return
@@ -1291,17 +1375,18 @@ function tick(dt){
  }
  for(let o of orbs){
  o.x+=dt*o.vx;o.y+=dt*o.vy;o.z+=dt*o.vz;o.t-=dt;
- if(!free(o.x,o.y,.08)||ground(o.x,o.y)>=o.z||players.some(q=>!q.dead&&q!==o.owner&&dist(o,q)<.42&&abs(o.z-q.z-.54)<.58)||o.t<=0){
+ const blocked=o.z>5.5?blocksShot(o.x,o.y,o.z):!free(o.x,o.y,.08)||ground(o.x,o.y)>=o.z;
+ if(blocked||players.some(q=>!q.dead&&q!==o.owner&&dist(o,q)<.42&&abs(o.z-q.z-.54)<.58)||o.t<=0){
  if(ground(o.x,o.y)>=o.z){o.x-=dt*o.vx;o.y-=dt*o.vy;o.z-=dt*o.vz}
  const origin={x:o.x,y:o.y,z:o.z-.53};
  for(let q of players){
  let distance=hypot(dist(q,o),o.z-q.z-.54);
  if(!q.dead&&distance<2.65&&sight(origin,q)){
   damage(q,o.owner,(1-distance/2.65)*(q===o.owner?74:power[2]));
-  if(q===o.owner&&human(q)&&!q.dead&&distance<1.85&&o.vz<=-3.8&&o.z<=q.z+.25){
+  if(q===o.owner&&human(q)&&!q.dead&&q.z<4.6&&distance<1.85&&o.vz<=-3.8&&o.z<=q.z+.25){
    const scale=5/max(.25,dist(q,o));
    q.vx+=(q.x-o.x)*scale;q.vy+=(q.y-o.y)*scale;
-   q.air=q.boost=true;q.vz=min(8.4,sqrt(max(0,30*(4.6-q.z))));
+   q.lift=0;q.air=q.boost=true;q.vz=min(8.4,sqrt(max(0,30*(4.6-q.z))));
    if(q===me)notify('ROCKET JUMP')
   }
  }
@@ -1411,6 +1496,42 @@ function plate(dx,dy){
  g=previous;return pixels
 }
 const plates=[[1,0],[0,1],[-1,0],[0,-1]].map(([dx,dy])=>plate(dx,dy));
+const fieldArt=lifts.map((lift,tier)=>{
+ if(!lift)return null;
+ const c=lift.color;
+ const disc=sprite(64,64,()=>{
+  bevel(0,0,64,64,steel,iron,black);
+  for(const x of [4,59])for(const y of [4,59])stud(x,y);
+  circ(32,32,31,black);circ(32,32,29,c);circ(32,32,26,'#1c1425');
+  for(let i=0;i<16;i++){
+   const a=TAU*i/16;
+   line(32+cos(a)*22,32+sin(a)*22,32+cos(a)*26,32+sin(a)*26,c,3)
+  }
+  circ(32,32,19,c);circ(32,32,17,black);
+  glow(32,32,20,c+'bb');circ(32,32,6,'#ffffff')
+ });
+ const frames=Array.from({length:12},(_,i)=>sprite(48,80,()=>{
+  const t=i/12;
+  rect(4,0,40,80,gradient(0,80,c+'00',c+'14',c+'80'));
+  for(let j=0;j<20;j++){
+   const x=4+(j*13)%41,y=78-((j*.37+t)%1)*76;
+   rect(x,y,1,3+j%7,j%4?c+'aa':'#ffffffcc')
+  }
+  for(let j=0;j<3;j++){
+   const y=77-((t+j)/3)*71;
+   g.globalAlpha=clamp(y/25);
+   g.beginPath();g.ellipse(24,y,20,3.5,0,0,TAU);g.lineWidth=1.5;g.strokeStyle=c;g.stroke()
+  }
+  g.globalAlpha=1;
+  for(let j=0;j<tier;j++){
+   const y=49-j*12-round(2*sin(t*TAU));
+   poly('#20162c',10,y+6,24,y-5,38,y+6,38,y+14,24,y+4,10,y+14);
+   poly(c,11,y+7,24,y-3,37,y+7,37,y+12,24,y+2,11,y+12);
+   line(12,y+7,24,y-2,'#ffffff',1.5);line(24,y-2,36,y+7,'#ffffff',1.5)
+  }
+ }));
+ return {pixels:new Uint32Array(disc.getContext('2d').getImageData(0,0,64,64).data.buffer),frames}
+});
 const portals=Array.from({length:12},(_,i)=>{
  const previous=g;g=surface(48,64);
  for(let y=0;y<64;y++)for(let x=0;x<48;x++){
@@ -1464,7 +1585,7 @@ function world(){
  }
  let buf=new Uint32Array(frame.data.buffer),a=m.angle,cs=cos(a),sn=sin(a),
  bob=m.air?0:sin(walk*2)*velocity*.0026,eye=cameraZ+(m.dead?.22:.55)+bob-(opts.shake?land:0),
- mid=round(h*.51+f*(look-.07*cameraZ)+(kick*9+ouch*16)*(opts.shake?1:0));
+ mid=round(h*.51+f*jumpPitch(look,cameraZ)+(kick*9+ouch*16)*(opts.shake?1:0));
  const skyStart=round((a/TAU+1)*1536),vscale=min(.78,213/max(1,mid));
  depth.fill(100);
  for(let y=0;y<h;y++){
@@ -1482,13 +1603,8 @@ function world(){
  let idx=X+Y*D,bx=X>>1,by=Y>>1,kind=map[by][bx],solid='#PBWT'.includes(kind);
  let base=terrain[idx],top=base,end=min(rx,ry);
  if(solid){
-  let ht=kind==='T'?2.45:kind==='P'?1.85:kind==='B'?2.24:kind==='W'?1.93:1.55;
-  const border=bx===0||bx===N-1||by===0||by===N-1;
-  if(ice)ht=kind==='T'?2.8:1.55+((bx*13+by*7)%7)*.14;
-  else if(mill)ht=kind==='T'?3.85:kind==='W'?2.6:kind==='B'?1.68:1.95;
-  else if(border)ht+=.65;
   // Keep the entire footprint of a solid pillar level across tread boundaries.
-  base=ground(bx+.5,by+.5);top=base+ht
+  base=ground(bx+.5,by+.5);top=base+wallHeight(kind,bx,by)
  }
  if(top>lastZ+.0001){
   const front=max(.00001,d),y1=max(0,round(mid+(eye-top)*f/front));
@@ -1524,7 +1640,7 @@ function world(){
   const height=(eye-top)*f,y1=max(0,round(mid+height/end));
   const tread=steps[idx]&&!solid;
   const tile=travel[bx+by*N];
-  const plateArt=tile&&!tile.exit?plates[tile.dx===1?0:tile.dy===1?1:tile.dx===-1?2:3]:null;
+  const plateArt=tile?.tier?fieldArt[tile.tier].pixels:tile&&!tile.exit?plates[tile.dx===1?0:tile.dy===1?1:tile.dx===-1?2:3]:null;
   const grate=ice?top>.36:mill?top>.36&&(bx===inset+17||by===inset+3||top<1):!solid&&((abs(bx-centerTile)<2&&abs(by-centerTile)<2)||(abs(by-centerTile)<2&&abs(bx-centerTile)===4));
   for(let y=y1;y<low;y++){
    let t=height/(y+.5-mid),u=floor((m.x+t*dx)*64),r=floor((m.y+t*dy)*64);
@@ -1546,6 +1662,15 @@ function world(){
  }
  lastZ=top;side=rx>=ry;
  if(!side){X+=sx;d=rx;rx+=tx}else{Y+=sy;d=ry;ry+=ty}
+ }
+ // Beyond the perimeter, the lava or ice continues below the outer walls.
+ // This surface only shows when the player is high enough to see past them.
+ if(eye>2&&low>mid){
+  for(let y=max(0,mid+1);y<low;y++){
+   const t=(eye+3)*f/(y+.5-mid),u=floor((m.x+t*dx)*9),v=floor((m.y+t*dy)*9);
+   const c=pool[(((v&63)<<6)+(u&63)+flow)&4095];
+   buf[y*w+x]=shade(c,.65/(1+t*.055),0)
+  }
  }
  }
  g.putImageData(frame,0,0);
@@ -1569,6 +1694,11 @@ function world(){
  for(const [x,y] of layout.portals){
   const gate=travel[x+y*N];
   if(dist(m,gate)>.48)project(gate,ground(gate.x,gate.y)+.72,1.44,portals[floor(clock*12)%12],{light:'#37ecff4a'})
+ }
+ for(const [x,y,tier] of layout.fields){
+  const field=travel[x+y*N],height=1+tier*.28;
+  if(dist(m,field)>.48)project(field,ground(field.x,field.y)+height/2,height,
+    fieldArt[tier].frames[floor(clock*15)%12],{light:lifts[tier].color+'44'})
  }
  for(let o of orbs){
   project(o,o.z,.88,items.orb);
@@ -1916,6 +2046,7 @@ const mapItems={
  ramp:mapIcon(['#..#..','.#..#.','..#..#','.#..#.','#..#..'],'#ffcf36')
 };
 const mapGuns=tierColors.map(c=>mapIcon(['######','#####.','.#....','.#....'],c));
+const mapLifts=lifts.map(lift=>lift&&mapIcon(['..#..','.###.','#.#.#','..#..','#####'],lift.color));
 function mapEnemy(color,human){
  return mapIcon([human?'.***.':'.###.','#####','#.#.#','.###.','.#.#.'],color)
 }
@@ -1926,12 +2057,17 @@ function stamp(icon,x,y,size=1){
 function mapKey(){
  const entries=[[mapItems.h,'HEALTH'],[mapItems.a,'ARMOR'],[mapItems.i,'AMMO'],[mapGuns[1],'GUN'],
   [mapItems.ramp,'RAMP'],[mapItems.portal,'PORTAL'],[mapBots[1],'ENEMY']];
- rect(89,298,462,28,'#11090eef');rect(89,298,462,1,'#975330');
+ rect(89,294,462,52,'#11090eef');rect(89,294,462,1,'#975330');
  entries.forEach(([icon,label],i)=>{
   const x=102+i*66;
-  stamp(icon,x,312,2);
-  txt(label,x+10,309,1,bone,'left',1)
+  stamp(icon,x,307,2);
+  txt(label,x+10,304,1,bone,'left',1)
  })
+ for(let i=1;i<=3;i++){
+  const x=102+(i-1)*110;
+  stamp(mapLifts[i],x,331,2);txt(lifts[i].name,x+10,328,1,lifts[i].color,'left',1)
+ }
+ txt('STEER IN THE AIR',534,328,1,bone,'right',1)
 }
 function mapFloor(){
  const floors=[['#483239','#956036','#326376'],['#1a3355','#376a92','#7495af'],['#393640','#8c4532','#ac6a21']][mapId];
@@ -1949,6 +2085,7 @@ function mapFloor(){
   if(steps[i]===1)rect(px,py+1,tilePixels,1,'#ffcb71')
  }
  for(const [x,y] of layouts[mapId].portals)stamp(mapItems.portal,x*tilePixels+1,y*tilePixels+1);
+ for(const [x,y,tier] of layouts[mapId].fields)stamp(mapLifts[tier],x*tilePixels+1,y*tilePixels+1);
  for(const [x,y,dx,dy] of layouts[mapId].ramps){
   g.save();g.translate(x*tilePixels+1,y*tilePixels+1);g.rotate(atan2(dy,dx));
   stamp(mapItems.ramp,0,0);g.restore()
