@@ -19,7 +19,7 @@ require('./simulation.cjs')(`
  Object.assign(players[1],{x:10.5+inset,y:15.5+inset,immune:0,armor:0});
  me.cool=0;me.gun=k;me.owned|=1<<k;me.ammo[k]=packs[k];
  let before=me.ammo[k];shoot(me,me.angle);assert.equal(me.ammo[k],before-1);
- if(k===2)for(let t=0;t<40;t++)tick(.01);
+ if(k===2||k===3)for(let t=0;t<40;t++)tick(.01);
  assert(players[1].hp<100);
  }
  console.log('Player win, bot win, rematches, and six weapon hit checks passed.');

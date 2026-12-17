@@ -88,7 +88,8 @@ async function testScore(){
    return {gain:{setTargetAtTime(v){levels.push(v)}},connect(b){assert.equal(b,bus)}}
   }
  };
- const update=createScore(async()=>{loads++;return {default:'data:audio/mpeg;base64,AQID'}});
+ const requested=[];
+ const update=createScore(async id=>{requested.push(id);loads++;return {default:'data:audio/mpeg;base64,AQID'}});
  update(ac,bus,0);assert.equal(loads,0);
  update(ac,bus,2);update(ac,bus,2);assert.equal(loads,1);
  update(ac,bus,0);
@@ -101,6 +102,15 @@ async function testScore(){
  assert.equal(levels.at(-1),0);assert(tracks[0].stopTime<14.1);
  ac.currentTime=60;update(ac,bus,3);
  assert.equal(tracks[1].offset,2);assert.equal(loads,1);
+ update(ac,bus,3,1);assert(tracks[1].stopTime>60);
+ await Promise.resolve();
+ update(ac,bus,3,2);finish({duration:72});await Promise.resolve();
+ update(ac,bus,3,2);await Promise.resolve();
+ assert.equal(tracks.length,2);
+ finish({duration:80});await Promise.resolve();
+ update(ac,bus,3,2);assert.equal(tracks[2].buffer.duration,80);
+ assert.equal(tracks[2].offset,0);assert.deepEqual(requested,[0,1,2]);
+ update(ac,bus,0,0);assert.equal(requested.length,3);
  console.log('Music loads on demand, loops, pauses during decode, adjusts volume and resumes in time')
 }
 testScore().catch(error=>{console.error(error);process.exitCode=1});

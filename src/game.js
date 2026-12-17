@@ -587,6 +587,11 @@ const items={
  a:sprite(32,30,()=>{g.translate(16,0);mirror(()=>{poly('#091929',-1,4,4,4,8,0,15,3,14,13,11,14,10,27,-1,30);poly('#0e6288',-1,6,5,6,9,2,14,4,13,11,9,13,9,25,-1,28);poly('#12cde5',0,8,12,4,10,13,0,17);poly('#9dfaff',1,8,13,4,11,7,1,11);for(let y of [19,23])line(0,y,8,y-3,'#40d9ea',2)})}),
  i:sprite(32,24,()=>{bevel(1,4,30,19,'#ffec99','#8f6536',black);rect(2,7,28,12,'#423028');for(let x=5;x<30;x+=6){rect(x,4,4,16,'#bb300d');rect(x,4,4,4,'#ffcc51');rect(x,9,1,10,'#ff8032');rect(x,17,4,4,'#ffe175')}}),
  n:sprite(36,36,()=>{glow(18,18,18,'#ff4a00');circ(18,18,12,'#ff7512');circ(18,18,9,'#921522');skull(18,18,1,'#fff596');}),
+ rail:sprite(64,64,()=>{
+  glow(32,32,32,'#9b37ff');glow(32,32,21,'#f77aff');
+  circ(32,32,10,'#da9bff');circ(32,32,7,'#ffffff');
+  poly('#fff8ff',4,32,30,30,32,15,34,30,60,32,34,34,32,49,30,34)
+ }),
  orb:sprite(48,48,()=>{glow(24,24,24,'#ff5000');glow(24,24,16,'#ff9105');circ(24,24,7,'#ffff94');circ(24,24,4,'#fff')}),
 };
 const flames=Array.from({length:6},()=>sprite(32,56,()=>{
@@ -594,16 +599,16 @@ const flames=Array.from({length:6},()=>sprite(32,56,()=>{
  for(let i=0;i<10;i++){let x=rng()*12+10;poly(i<5?'#ff3a07':'#ffb316',x-4,31,x+5,31,x+rng()*12-6,3+rng()*23)}
  poly('#fff998',12,31,16,15,20,31);poly(black,6,30,26,30,20,39,12,39);rect(8,31,16,2,'#b36a32')
 }));
-const weapons=['SCATTER','PULSE','NOVA','LANCE','ARC','REAPERS'];
+const weapons=['SCATTER','PULSE','NOVA','RAILGUN','ARC','REAPERS'];
 const drawWeapon=createWeaponView(arsenalURL,surface);
 
-let cameraZ=0,land=0,look=0,showMap=true,mode='menu',page='home',sel=0,keys={},mouse=false,held=false,players=[],me,clock=0,feed=[],particles=[],orbs=[],corpses=[],flash=0,ouch=0,hit=0,kick=0,swap=0,notice='',noteTime=0,walk=0,velocity=0,winner=null,deathBy='',yawHit=0;
+let cameraZ=0,land=0,look=0,showMap=true,mode='menu',page='home',sel=0,keys={},mouse=false,held=false,players=[],me,clock=0,feed=[],particles=[],orbs=[],rails=[],corpses=[],flash=0,ouch=0,hit=0,kick=0,swap=0,notice='',noteTime=0,walk=0,velocity=0,winner=null,deathBy='',yawHit=0;
 const opts={skill:1,sens:3,sound:4,music:2,shake:1,voice:1},limit=10;
 let starts,travel;
 const defaultStarts=[[10,17],[10,3],[3,10],[17,10],[2,2],[18,2],[18,18],[2,18],[10,5],[10,15],[6,10],[14,10]];
 // Slot rank is independent of the original sprite and sound indices.
 const ranks=[1,5,0,4,3,2], rank=k=>ranks.indexOf(k)+1;
-const weaponNames=['SCATTER','PULSE','NOVA','LANCE','ARC','REAPERS'];
+const weaponNames=['SCATTER','PULSE','NOVA','RAILGUN','ARC','REAPERS'];
 const weaponSounds=['blast','pulse','nova','lance','arc','twins'];
 function shotSound(p,listener){
  sound(melee(p)?'hit':weaponSounds[p.gun],p===listener?1:.36,p,listener)
@@ -733,6 +738,9 @@ function fragNotice(victim){
  return victim?'FRAGGED '+(victim.peer?victim.name:'A BOT'):'FRAG'
 }
 const human=p=>p===me||!!p.peer;
+// Keep bot scores for round outcomes, separate from the human scoreboard.
+const playerScores=()=>rankedPlayers().filter(human);
+const showFrag=(p,q)=>human(p)||human(q);
 
 // Personal medals are derived from accepted scores. No scoring bonuses, extra
 // packets or timers. Humans keep their connection identity across snapshots.
@@ -791,7 +799,7 @@ function allocate(slot,peer,skin,nickname,random){
 function resetArena(){
  activateMap(roundId?nextMap():0);
  roundId++;clock=0;winner=null;champion=null;secondsLeft=roundSeconds;nextIn=0;
- feed=[];orbs=[];corpses=[];particles=[];
+ feed=[];orbs=[];rails=[];corpses=[];particles=[];
  rollRoster();
  for(const p of players){p.kills=p.deaths=0;spawn(p,starts[p.slot%starts.length])}
  resetLoot()
@@ -878,6 +886,7 @@ const arena={
    if(!players.some(p=>p.slot===i))players.push(allocate(i,null,rollBot()))
   }
   orbs=orbs.filter(o=>players.includes(o.owner));
+  rails=rails.filter(r=>players.includes(r.owner));
   feed=feed.filter(h=>players.includes(h.p)&&players.includes(h.q));
   for(const p of players){
    if(p.target&&!players.includes(p.target))p.target=null;
@@ -921,6 +930,8 @@ const arena={
     loot:caches.slice(0,legacySlots).map(d=>[d.x,d.y,d.gun]),
     moreLoot:caches.slice(legacySlots).map(d=>[d.x,d.y,d.gun,quant(max(0,d.t))]),
     o:orbs.map(o=>[o.owner.slot,...['x','y','z','vx','vy','vz','t'].map(k=>quant(o[k]))]),
+    // Optional so a page from the previous release can stay connected.
+    rails:rails.map(r=>[r.owner.slot,r.x,r.y,r.z,r.dx,r.dy,r.slope,r.range,r.age].map(quant)),
     f:feed.map(h=>[h.p.slot,h.q.slot,quant(h.t)])}
  },
  receive(self,s){
@@ -932,7 +943,10 @@ const arena={
   // Validate against the incoming map before touching the current world.
   const level=prepareMap(id);
   const validCrate=v=>ranks.slice(1).includes(v[2])&&level.locations.some(p=>p.x===v[0]&&p.y===v[1]);
-  const extra=s?.moreLoot??[];
+  const extra=s?.moreLoot??[],shots=s?.rails??[];
+  if(!Array.isArray(shots)||shots.length>96||!shots.every(v=>finiteList(v,9)&&
+     Number.isInteger(v[0])&&v[0]>=0&&v[0]<32&&v[1]>=0&&v[1]<N&&v[2]>=0&&v[2]<N&&
+     abs(hypot(v[4],v[5])-1)<.002&&v[7]>=0&&v[7]<=2*N&&v[8]>=0&&v[8]<=2))return false;
   if(!s||!Number.isSafeInteger(s.r)||!Number.isFinite(s.t)||s.t<0||s.t>1e6||
     !Array.isArray(s.loot)||s.loot.length!==legacySlots||!s.loot.every(v=>finiteList(v,3)&&validCrate(v))||
     !Array.isArray(extra)||(extra.length&&extra.length!==caches.length-legacySlots)||!extra.every(v=>finiteList(v,4)&&validCrate(v)&&v[3]>=0)||
@@ -1026,7 +1040,8 @@ const arena={
     else d.t=1; // Hide additional pickups until the server sends them.
   }
   orbs=s.o.map(([i,x,y,z,vx,vy,vz,t])=>({owner:bySlot(i),x,y,z,vx,vy,vz,t})).filter(o=>o.owner);
-  feed=s.f.map(([p,q,t])=>({p:bySlot(p),q:bySlot(q),t})).filter(h=>h.p&&h.q);
+  rails=shots.map(([i,x,y,z,dx,dy,slope,range,age])=>({owner:bySlot(i),x,y,z,dx,dy,slope,range,age})).filter(r=>r.owner);
+  feed=s.f.map(([p,q,t])=>({p:bySlot(p),q:bySlot(q),t})).filter(h=>h.p&&h.q&&showFrag(h.p,h.q));
   if(me.dead){
    const killer=bySlot(me.killer)??feed.find(h=>h.q===me)?.p;
    deathBy=killer===me?'NOVA BLAST':killer?.name||'ARENA'
@@ -1035,6 +1050,7 @@ const arena={
  }
 };
 function predict(dt){
+ for(const r of rails)r.age+=dt;
  for(const event of activity)event.t-=dt;
  while(activity.length&&activity[0].t<=0)activity.shift();
  me.angle=wrap(me.angle+dt*2.7*(+!!keys.ArrowRight-!!keys.ArrowLeft));
@@ -1101,7 +1117,7 @@ function startMatch(id=0){
  lostLife();
  activateMap(id);nextIn=0;champion=null;secondsLeft=roundSeconds;
  suit=floor(rand()*4);
- clock=0;feed=[];orbs=[];particles=[];corpses=[];winner=null;
+ clock=0;feed=[];orbs=[];rails=[];particles=[];corpses=[];winner=null;
  players=['YOU','BOT','BOT','BOT','BOT'].map((name,id)=>({name,id,slot:id,kills:0,deaths:0}));
  me=players[0];me.id=suit;rollRoster();
  const firstImp=players.find(p=>p.id===impId);
@@ -1410,7 +1426,7 @@ function damage(q,p,value){
   if(!p.dead)earnedFrag(q,clock);
   smirk=1.35;notify(fragNotice(q));sound('frag');hit=.3
  }
- feed.unshift({t:3.1,p,q});if(feed.length>3)feed.pop();
+ if(showFrag(p,q)){feed.unshift({t:3.1,p,q});if(feed.length>3)feed.pop()}
  spray(q.x,q.y,q.z+.55,'#ac100b',24,4);spray(q.x,q.y,q.z+.45,gold,9,2);
  leaveRemains(q,10);sound(p.gun===2?'gib':'fall',1,q);
  if(!room&&p.kills>=limit){winner=p;menu('end');sound('begin')}
@@ -1422,14 +1438,49 @@ function selectGun(k){
  if(me.ammo[k]<=0){notify('NO AMMO');return}
  me.gun=k;swap=.23;me.cool=max(me.cool,.19);sound('change')
 }
-function traceBeam(a,b,c,arc=false){
+function traceArc(a,b){
  const n=max(5,Math.ceil(dist(a,b)*24));
  for(let i=1;i<=n;i++){
-  const t=i/n,w=arc?sin(t*19)*.07+(rand()-.5)*.084:0;
+  const t=i/n,w=sin(t*19)*.07+(rand()-.5)*.084;
   particles.push({x:a.x+(b.x-a.x)*t+w,y:a.y+(b.y-a.y)*t+w,
    z:a.z+.54+(b.z-a.z)*t+w-(a===me?.16*(1-t):0),
-   vx:0,vy:0,vz:0,c:i%3?c:'#ffffff',size:arc?.036:.027,t:.135,beam:true})
+   vx:0,vy:0,vz:0,c:i%3?'#61ff93':'#ffffff',size:.036,t:.135,beam:true})
  }
+}
+
+// Precompute only the static wall impact. Fighters can still walk into or
+// out of the rail's path after the trigger is pulled.
+const railSpeed=48,railTail=.105;
+function launchRail(p,a,slope){
+ const dx=cos(a),dy=sin(a),z=p.z+.54,high=aloft(p);
+ let range=0;
+ for(let d=.04;d<2*N;d+=.04){
+  const x=p.x+dx*d,y=p.y+dy*d,h=z+slope*d;
+  if(high?blocksShot(x,y,h):wall(x,y)||ground(x,y)>=h)break;
+  range=d
+ }
+ rails.push({owner:p,x:p.x,y:p.y,z,dx,dy,slope,range,age:0,hits:new Set()})
+}
+function advanceRails(dt){
+ for(const r of rails){
+  const from=r.age*railSpeed;
+  r.age+=dt;
+  if(from>=r.range)continue;
+  const to=min(r.range,r.age*railSpeed);
+  // Sweep the entire segment, even on frames that cross several fighters.
+  const hits=[];
+  for(const q of players){
+   if(q===r.owner||q.dead||q.immune>0||r.hits.has(q))continue;
+   const x=q.x-r.x,y=q.y-r.y,d=x*r.dx+y*r.dy;
+   if(d<from||d>to||abs(y*r.dx-x*r.dy)>.34||abs(q.z+.54-r.z-r.slope*d)>.5)continue;
+   hits.push({q,d})
+  }
+  for(const {q} of hits.sort((a,b)=>a.d-b.d)){
+   r.hits.add(q);damage(q,r.owner,human(r.owner)?power[3]:83)
+  }
+  if(to===r.range)spray(r.x+r.dx*to,r.y+r.dy*to,r.z+r.slope*to,'#ebadff',10,1.8)
+ }
+ rails=rails.filter(r=>r.age<r.range/railSpeed+railTail)
 }
 function shoot(p,a){
  const k=p.gun;
@@ -1457,16 +1508,12 @@ function shoot(p,a){
   let x=p.x,y=p.y,z=p.z+.54;
   const high=aloft(p);
   while(high?!blocksShot(x+dx,y+dy,z+dz):!wall(x+dx,y+dy)&&ground(x+dx,y+dy)<z+dz){x+=dx;y+=dy;z+=dz}
-  spray(x-dx,y-dy,z,gold,k?3:7,1.2);return {x,y,z:z-.54}
+  spray(x-dx,y-dy,z,gold,k?3:7,1.2)
  };
  if(k===3){
-  // The lance passes through aligned opponents along its initial slope.
-  if(!aim){traceBeam(p,impact(),'#e38aff');return}
-  let end=aim;
-  for(let q of targets)if(onLine(q,a)&&abs(q.z-p.z-(aim.z-p.z)*dist(q,p)/max(.1,dist(aim,p)))<.5){
-   damage(q,p,human(p)?power[k]:83);end=q
-  }
-  traceBeam(p,end,'#e38aff');return
+  const angle=aim?atan2(aim.y-p.y,aim.x-p.x):a;
+  launchRail(p,angle,aim?(aim.z-p.z)/max(.3,dist(p,aim)):pitch);
+  return
  }
  if(k===4){
   if(!aim||dist(p,aim)>7.8){
@@ -1476,11 +1523,11 @@ function shoot(p,a){
     if(aloft(p)?blocksShot(x,y,z+.54):wall(x,y)||ground(x,y)>z+.54)break;
     end={x,y,z}
    }
-   traceBeam(p,end,'#61ff93',true);return
+   traceArc(p,end);return
   }
   const chain=players.filter(q=>q!==p&&q!==aim&&!q.dead&&dist(aim,q)<4.2&&sight(aim,q)).sort((a,b)=>dist(aim,a)-dist(aim,b))[0];
-  traceBeam(p,aim,'#61ff93',true);damage(aim,p,human(p)?power[k]:50);
-  if(chain){traceBeam(aim,chain,'#61ff93',true);damage(chain,p,human(p)?40:27)}
+  traceArc(p,aim);damage(aim,p,human(p)?power[k]:50);
+  if(chain){traceArc(aim,chain);damage(chain,p,human(p)?40:27)}
   return
  }
  const dealt=new Map();
@@ -1538,6 +1585,7 @@ function tick(dt){
  }
  }
  }
+ if(rails.length)advanceRails(dt);
  for(let o of orbs){
  o.x+=dt*o.vx;o.y+=dt*o.vy;o.z+=dt*o.vz;o.t-=dt;
  const blocked=o.z>5.5?blocksShot(o.x,o.y,o.z):!free(o.x,o.y,.08)||ground(o.x,o.y)>=o.z;
@@ -1800,6 +1848,30 @@ function world(){
   project(o,o.z,.88,items.orb);
   for(let i=1;i<=4;i++)project({x:o.x-o.vx*.019*i,y:o.y-o.vy*.019*i},o.z-o.vz*.019*i,.14-i*.022,null,{color:i<3?'#ffe75a':'#ff5513'})
  }
+ for(const r of rails){
+  // Depth-test the hot core and the fading tail against the same walls
+  // as the other sprites. A small muzzle offset shows travel head-on.
+  const travel=r.age*railSpeed,head=min(travel,r.range),length=railSpeed*railTail;
+  if(travel>=r.range+length)continue;
+  const height=d=>r.z+r.slope*d-(r.owner===m?.19*max(0,1-d/8):0);
+  let prev;
+  const tail=max(0,travel-length);
+  for(let t=head;t>=tail;t=max(tail,t-.07)){
+   const x=r.x+r.dx*t-m.x,y=r.y+r.dy*t-m.y,d=x*cs+y*sn;
+   if(d<.12){prev=null}
+   else{
+    const X=w/2+f*(y*cs-x*sn)/d,Y=mid+f*(eye-height(t))/d;
+    if(prev){
+     const heat=1-(travel-t)/length;
+     list.push({X,Y,d,s:f*(.009+.016*heat)/d,rail:{...prev,heat}})
+    }
+    prev={x:X,y:Y}
+   }
+   if(t===tail)break
+  }
+  const fade=1-(travel-head)/length;
+  project({x:r.x+r.dx*head,y:r.y+r.dy*head},height(head),.47*fade,items.rail,{light:'#b54aff83'})
+ }
  if(!ice)for(let p of torches)project(p,ground(p.x,p.y)+.96,.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});
  for(let i=0;i<(ice?470:240);i++){
   const x=1+(i*79.34)%(N-2),y=1+(i*21.127)%(N-2);
@@ -1809,7 +1881,19 @@ function world(){
  for(let p of particles)project(p,p.z,p.size,null,{color:p.c});
  list.sort((a,b)=>b.d-a.d);
  g.save();g.beginPath();g.rect(0,0,w,h);g.clip();
- for(let {X,Y,s,d,img,q,light,shadow,color,aspect,baseY} of list){
+ for(let {X,Y,s,d,img,q,light,shadow,color,aspect,baseY,rail} of list){
+ if(rail){
+  const {x,y,heat}=rail,px=floor((X+x)/2),py=floor((Y+y)/2);
+  if(px>=0&&px<w&&py>=0&&py<h&&depth[py*w+px]>=d){
+   const size=clamp(s,1,4.5);
+   g.globalAlpha=heat;
+   line(X,Y,x,y,'#962dff55',size*5);
+   line(X,Y,x,y,'#d779ff',size*2.4);
+   line(X,Y,x,y,'#fffaff',size);
+   g.globalAlpha=1
+  }
+  continue
+ }
  let wide=s*(aspect||(img?img.width/img.height:1)),l=max(0,floor(X-wide*.5)),r=min(w,Math.ceil(X+wide*.5));
  if(l>=r)continue;
  if(color){
@@ -1848,7 +1932,7 @@ function world(){
  let vig=g.createRadialGradient(w/2,h/2,h*.33,w/2,h/2,w*.59);vig.addColorStop(0,'#09030700');vig.addColorStop(1,'#0e0309b0');rect(0,0,w,h,vig);
  for(let i=0;i<fighters.length;i++){
   const {X,Y,s,d,q}=fighters[i];
-  if(!q.peer&&identity(q)!==revengeTarget)continue;
+  if(!q.peer)continue;
   const anchor=badgeAnchor(X,Y,s,d,depth,w,h,fighters.slice(i+1));
   if(anchor)labels.push({anchor,q})
  }
@@ -2014,7 +2098,7 @@ function leaderboard(order){
    else if(i%2)rect(x+1,y,width-4,12,'#ffffff0d');
    rect(x+3,y+1,3,10,accent);
    if(q===me)poly('#fff3bc',x+8,y+2,x+13,y+6,x+8,y+10);
-   txt(fighterLabel(q),x+(human(q)?16:10),y+2,1,q===me?'#fff5cf':accent,'left',1);
+   txt(fighterLabel(q),x+16,y+2,1,q===me?'#fff5cf':accent,'left',1);
    txt(q.kills,x+95,y+2,1,bone,'right',1)
   })
  }
@@ -2040,14 +2124,14 @@ function hud(h){
  const timer=floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
  const urgent=room&&seconds<=10;
  const accent=urgent?'#ff583e':mapId===1?'#8fe6ff':gold;
- const center=players.length>16?min(W/2,W-295):W/2;
+ const order=playerScores();
+ const center=order.length>16?min(W/2,W-295):W/2;
  if(!room||room.ready){
   rect(center-78,7,156,21,'#10090deb');rect(center-78,7,156,1,accent);
   txt(title,center-26,14,1,bone,'center',1,2);
   rect(center+23,12,1,12,'#805b43');
   txt(timer,center+50,12,1.5,accent,'center',1)
  }
- const order=rankedPlayers();
  if(!room||room.ready){
   const feedY=leaderboard(order);
   for(const [i,event] of activity.entries()){
@@ -2102,12 +2186,12 @@ function hud(h){
    txt('NEXT / '+upcoming+' IN '+nextIn,W/2,h/2+20,1,bone,'center',1,2)
   }
  }
- if(keys.Tab&&mode==='play'){rect(0,0,W,h,'#0e050bd1');scores(max(8,h/2-players.length*14-13))}
+ if(keys.Tab&&mode==='play'){rect(0,0,W,h,'#0e050bd1');scores(max(8,h/2-order.length*14-13),order)}
 }
-function scores(y){
- g.save();const scale=min(1,(H-77-y)/(players.length*28+22));g.translate(W/2,y);g.scale(scale,scale);g.translate(-W/2,-y);
+function scores(y,order=playerScores()){
+ g.save();const scale=min(1,(H-77-y)/(order.length*28+22));g.translate(W/2,y);g.scale(scale,scale);g.translate(-W/2,-y);
  let x=W/2;txt('FIGHTER',x-115,y,1,dim,'left',1,2);txt('FRAGS',x+32,y,1,dim,'center',1,2);txt('DEATHS',x+96,y,1,dim,'center',1,2);
- rankedPlayers().forEach((p,i)=>{
+ order.forEach((p,i)=>{
  const name=fighterLabel(p);
  let t=y+17+i*28;rect(x-127,t,254,26,p===me?'#771b17bf':'#100d10de');skull(x-110,t+14,.89,palette(p)[1]);heavy((p===me&&p.peer?'YOU ':'' )+name,x-90,t+6,(p.peer&&p===me)||name.length>6?1:2,palette(p)[1]);heavy(p.kills,x+32,t+6,2,bone,'center');heavy(p.deaths,x+96,t+6,2,dim,'center')
  });g.restore()
@@ -2279,8 +2363,8 @@ function sound(name,vol=1,where=null,listener=me){
 }
 function music(){
  if(!ac)return;
- const active=mode==='play'&&!pad.blocked&&!document.hidden&&ac.state==='running';
- updateScore(ac,bus,active?opts.music:0)
+ const active=mode==='play'&&(!room||room.ready)&&!pad.blocked&&!document.hidden&&ac.state==='running';
+ updateScore(ac,bus,active?opts.music:0,mapId)
 }
 const sparks=Array.from({length:94},()=>[rng(),rng(),rng(),rng()]);
 let tNow=0,from='home',buttons=[];

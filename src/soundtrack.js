@@ -1,36 +1,47 @@
-// Black Foundry lives in a separate Vite chunk until a match has music on.
-// Offline builds replace just the import with the same embedded MP3.
-export function createScore(load=()=>import('./black-foundry.mp3?inline')){
- let buffer,source,gain,loading=false,level=0,offset=0,started=0;
- async function decode(ac){
+// Map order matches layouts. Only load a track once its arena is playable.
+const mapTracks=[
+ ()=>import('./black-foundry.mp3?inline'),
+ ()=>import('./whiteout.mp3?inline'),
+ ()=>import('./slagstorm.mp3?inline')
+];
+export function createScore(load=id=>mapTracks[id]()){
+ let buffer,source,gain,track=-1,level=0,offset=0,started=0,loading=false;
+ async function decode(ac,id){
   loading=true;
   try{
-   const {default:url}=await load();
+   const {default:url}=await load(id);
+   if(track!==id)return;
    const data=atob(url.slice(url.indexOf(',')+1));
    const bytes=new Uint8Array(data.length);
    for(let i=0;i<data.length;i++)bytes[i]=data.charCodeAt(i);
-   buffer=await ac.decodeAudioData(bytes.buffer)
+   const clip=await ac.decodeAudioData(bytes.buffer);
+   if(track===id)buffer=clip
   }catch{
-   // Leave effects working. Retry only after a pause or the next match.
-   return
-  }finally{loading=false}
-  // The next game frame checks visibility and volume before starting.
-  level=0
+   // Leave effects working. Retry on the next pause/resume or map change.
+  }finally{
+   loading=false;
+   // Recheck the latest map and volume on the next game frame. Never start
+   // music from an async callback while the game is paused.
+   if(buffer||track!==id)level=0
+  }
  }
- return function update(ac,bus,volume){
-  if(volume===level)return;
+ return function update(ac,bus,volume,id=0){
+  if(volume===level&&(!volume||id===track))return;
   level=volume;
   const now=ac.currentTime;
-  if(!volume){
-   if(!source)return;
+  if(source&&(!volume||id!==track)){
    offset=(offset+now-started)%buffer.duration;
    gain.gain.setTargetAtTime(0,now,.008);
    const oldGain=gain;
    source.onended=()=>oldGain.disconnect();
-   source.stop(now+.045);source=gain=null;
-   return
+   source.stop(now+.045);source=gain=null
   }
-  if(!buffer){if(!loading)decode(ac);return}
+  if(!volume)return;
+  if(id!==track){
+   // Release the previous decoded audio, which can occupy tens of MB.
+   buffer=null;track=id;offset=0
+  }
+  if(!buffer){if(!loading)decode(ac,id);return}
   if(!source){
    source=ac.createBufferSource();source.buffer=buffer;source.loop=true;
    gain=ac.createGain();gain.gain.value=0;

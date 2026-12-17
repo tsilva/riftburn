@@ -2,7 +2,7 @@
 
 [Play Riftburn](https://riftburn.tsilva.eu/) on desktop or in landscape on a phone or tablet. Select **Join Arena** and type a public nickname of up to eight letters or digits. Press **Enter** to accept the suggested name or roll the die for another. You can try over 5,800 names like **MADTOFU** and **SIRGOOSE** before the deck repeats. Matchmaking puts you in the fullest arena with a free spot. Each of the ten arenas holds up to 32 people. A new one opens only when the others are full. If all 320 spots are taken, **ALL ARENAS FULL** appears and the game retries automatically.
 
-Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** in two-minute rounds. You get a random suit when you join and keep it across respawns and maps. The leaderboard in the upper right highlights your nickname and ranks everyone by frags.
+Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** in two-minute rounds. You get a random suit when you join and keep it across respawns and maps. The leaderboard in the upper right highlights your nickname and ranks human players by frags. The Tab and results tables also show only human players. Bot scores still count toward the match outcome. The kill feed shows an elimination only when a human player is involved.
 
 **High Scores** on the title screen shows the five best rounds across all online arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. More frags win, then fewer deaths, then the earlier entry. Bots and solo matches cannot take a spot. Nicknames are shared, so anyone using the same name can improve its record.
 
@@ -12,7 +12,7 @@ Human players wear colored armor. The nickname badge above each visible player m
 
 ## Enemy tiers
 
-Every round starts with Imps. Bots can only attack up close for the first 20 seconds. The number beside a bot’s name is its intelligence rank. The scoreboard still sorts by frags.
+Every round starts with Imps. Bots can only attack up close for the first 20 seconds. The ranks below indicate intelligence.
 
 | Rank | Enemy | Attack | Eligible after | Base chance |
 | --- | --- | --- | --- | --- |
@@ -36,7 +36,7 @@ Your spawn shield lasts 2.5 seconds or until you fire. Bots give you time to rea
 
 ## Streaks and revenge
 
-Land consecutive frags within three seconds of each other for **Double Kill**, **Triple Kill** and **Slaughter**. Stay alive for three, five or eight frags to earn **Killing Spree**, **Rampage** and **Unstoppable**. A skull on a red badge marks the fighter who last killed you when you can see them. Frag them to claim **Revenge**. These awards leave the score unchanged. Turn off the voice under **Options → Announcer** to keep just the visual awards.
+Land consecutive frags within three seconds of each other for **Double Kill**, **Triple Kill** and **Slaughter**. Stay alive for three, five or eight frags to earn **Killing Spree**, **Rampage** and **Unstoppable**. Only human players have overhead badges. If another player killed you, their badge shows a red skull when you see them again. Frag your last killer to claim **Revenge**, even if it was a bot. These awards leave the score unchanged. Turn off the voice under **Options → Announcer** to keep just the visual awards.
 
 ## Learning the maps
 
@@ -62,8 +62,10 @@ Every life starts with Pulse. Follow the colored gun icons on the minimap to flo
 | 2 | Reapers | 45% |
 | 3 | Scatter | 28% |
 | 4 | Arc | 16% |
-| 5 | Lance | 8% |
+| 5 | Railgun | 8% |
 | 6 | Nova | 3% |
+
+**Railgun** fires a fast violet bolt with a white core. It pierces fighters in its path until it hits a solid surface. Lead moving targets across long sightlines.
 
 **Rocket jump** with the Nova by looking sharply down and firing at the floor just in front of you. The blast launches you up and away from the impact. It costs ammo and deals splash damage, so check your health first.
 
@@ -101,7 +103,7 @@ Rotating to portrait blocks input and freezes solo play. Online rounds continue 
 | Pause and resume | P or Esc |
 | Fullscreen | F |
 
-The original industrial metal track **Black Foundry** loops during play. Use **Options → Music** to adjust it independently of sound effects or turn it off. Opening the menu pauses the music.
+Each map has its own looping heavy metal track. The Crucible plays **Black Foundry**, Frost Vault plays **Whiteout**, and Cinder Spire plays **Slagstorm**. The music changes automatically with the map. Opening the menu pauses playback. Use **Options → Music** to adjust the music independently of sound effects or turn it off.
 
 Choose **Options** before the match to change solo bot skill, mouse speed, sound, music or screen shake. After a solo win or loss, choose **Next Map** to advance with fresh scores.
 

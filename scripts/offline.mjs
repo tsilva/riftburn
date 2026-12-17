@@ -7,8 +7,8 @@ const cover = readFileSync('src/cover.png').toString('base64');
 const sounds = JSON.parse(read('src/sounds.json'));
 assert.equal(Object.keys(sounds).length, 21);
 const score = read('src/soundtrack.js').replace('export ', '')
-  .replace("import('./black-foundry.mp3?inline')", () =>
-    'Promise.resolve({default:"data:audio/mpeg;base64,' + readFileSync('src/black-foundry.mp3').toString('base64') + '"})');
+  .replace(/import\('\.\/([\w-]+\.mp3)\?inline'\)/g, (_,file) =>
+    'Promise.resolve({default:"data:audio/mpeg;base64,' + readFileSync('src/'+file).toString('base64') + '"})');
 assert(!score.includes('import('));
 const code = read('src/game.js')
   .replace("import {createScore} from './soundtrack.js';", () => score)

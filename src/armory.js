@@ -4,7 +4,7 @@ export const equipment=[
  {grip:25,bore:80,reach:36,fire:'#ff921c'}, // Scatter
  {grip:24,bore:70,reach:26,fire:'#18edff'}, // Pulse
  {grip:24,bore:79,reach:33,fire:'#ff5514'}, // Nova
- {grip:23,bore:81,reach:37,fire:'#d76cff'}, // Lance
+ {grip:23,bore:81,reach:37,fire:'#d76cff'}, // Railgun
  {grip:22,bore:80,reach:33,fire:'#36ff93'}, // Arc
  {grip:24,bore:70,reach:25,fire:'#ff5422'}  // Reapers
 ];

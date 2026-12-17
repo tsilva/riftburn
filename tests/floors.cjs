@@ -33,9 +33,13 @@ require('./simulation.cjs')(`
  const [hero,a,b,c]=players;hero.owned=63;hero.ammo=capacities.slice();
  function state(p,x,y){x+=inset;y+=inset;Object.assign(p,{x,y,z:ground(x,y),immune:0,hp:100,armor:0,cool:0,dead:0})}
  state(hero,10.5,17.5);state(a,10.5,11.5);state(b,10.5,10.3);state(c,4.5,11.5);
- hero.gun=3;shoot(hero,-Math.PI/2);assert.equal(a.hp,0);assert.equal(b.hp,0);assert.equal(c.hp,100);
+ hero.gun=3;shoot(hero,-Math.PI/2);assert.equal(a.hp,100);assert.equal(b.hp,100);
+ advanceRails(.1);assert.equal(a.hp,100);
+ advanceRails(.03);assert.equal(a.hp,0);assert.equal(b.hp,100);
+ advanceRails(.05);assert.equal(b.hp,0);assert.equal(c.hp,100);
+ advanceRails(1);assert.equal(rails.length,0);
  state(a,10.5,11.5);state(b,11.7,11.5);hero.gun=4;hero.cool=0;shoot(hero,-Math.PI/2);assert.equal(a.hp,30);assert.equal(b.hp,60);
- state(hero,10.5,3.5);state(a,10.5,17.5);state(b,10.5,16.5);hero.gun=3;shoot(hero,Math.PI/2);assert.equal(a.hp,100);assert.equal(b.hp,100);
+ state(hero,10.5,3.5);state(a,10.5,17.5);state(b,10.5,16.5);hero.gun=3;shoot(hero,Math.PI/2);advanceRails(1);assert.equal(a.hp,100);assert.equal(b.hp,100);
  for(let start of starts){spawn(hero,start);assert(free(hero.x+Math.cos(hero.angle)*1.25,hero.y+Math.sin(hero.angle)*1.25,.1))}
  console.log('Cross-level damage, chain, piercing, cover and spawn headings passed');
 `);

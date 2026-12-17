@@ -327,3 +327,49 @@ require('./simulation.cjs')(`
  }
  console.log('Gravity field snapshots, legacy positions and safe wall landings passed')
 `);
+
+require('./simulation.cjs')(`
+ startMatch();
+ const [pilot,a,b]=players;
+ assert.deepEqual(playerScores(),[pilot]);
+ a.immune=b.immune=0;damage(b,a,300);
+ assert.equal(feed.length,0);assert.equal(a.kills,1);
+ assert.equal(rankedPlayers()[0],a);
+ assert.deepEqual(playerScores(),[pilot]);
+ damage(a,pilot,300);assert.equal(feed.length,1);
+ startMatch();room={};arena.roster('self',[['other',{suit:1,nickname:'RUBY'}]]);
+ const bots=players.filter(p=>!human(p)),peer=players.find(p=>p.peer==='other');
+ peer.kills=3;bots[0].kills=8;
+ assert.deepEqual(playerScores(),[peer,me]);
+ me.hp=1;me.immune=0;damage(me,bots[0],300);
+ for(const q of bots.slice(1,5)){q.immune=0;damage(q,bots[0],300)}
+ const snap=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert.equal(snap.f.length,1);
+ snap.f.unshift([bots[0].slot,bots[1].slot,3.1]);
+ assert(arena.receive('self',snap));assert.equal(feed.length,1);
+ assert.equal(feed[0].q,me);assert.equal(feed[0].p.peer,'');
+ assert.deepEqual(playerScores().map(p=>p.peer),['other','self']);
+ console.log('Human-only scores and mixed kill feed retain player events through bot fights')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();room={};
+ arena.roster('self',[['other',{suit:2,nickname:'RUBY'}]]);
+ const victim=players.find(q=>q.peer==='other');
+ players=[me,victim];
+ spawn(me,{x:3.5,y:1.5});spawn(victim,{x:6.5,y:1.5});
+ me.gun=3;me.owned=63;me.cool=0;me.ammo=capacities.slice();victim.immune=0;
+ shoot(me,0);assert.equal(rails.length,1);assert.equal(me.ammo[3],4);
+ advanceRails(.02);assert.equal(victim.hp,100);
+ const snap=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert.equal(snap.rails.length,1);
+ victim.y+=1;advanceRails(.13);assert.equal(victim.hp,100);
+ assert(arena.receive('self',snap));assert.equal(rails[0].owner,me);
+ assert.equal(rails[0].age,.02);predict(.01);assert.equal(rails[0].age,.03);
+ assert(!arena.receive('self',{...snap,rails:[[0,1]]}));
+ assert(!arena.receive('self',{...snap,rails:[[0,0,0,0,0,0,0,999,1]]}));
+ const legacy={...snap};delete legacy.rails;
+ assert(arena.receive('self',legacy));assert.equal(rails.length,0);
+ assert(arena.receive('self',snap));resetArena();assert.equal(rails.length,0);
+ console.log('Railgun motion, evasion, snapshot compatibility and round cleanup passed')
+`);
