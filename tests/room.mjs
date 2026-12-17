@@ -4,7 +4,7 @@ import {connectRoom,endpoint} from '../src/room.js';
 import {registerHooks} from 'node:module';
 
 // Node supplies the base classes only. tests/arena-runtime.mjs exercises
-// the same built module with real RPC lifetimes and WebSocket upgrades.
+// the same built module with real control sessions and WebSocket upgrades.
 const hooks=registerHooks({resolve(specifier,context,next){
   if(specifier!=='cloudflare:workers')return next(specifier,context);
   return {shortCircuit:true,url:'data:text/javascript,'+encodeURIComponent(`
@@ -26,12 +26,14 @@ test('only the matchmaker can select an arena or inspect its occupancy',async()=
     req.headers.set('Origin','https://other.example');
     assert.equal(worker.fetch(req,{ROOM}).status,403);
   }
+  assert.equal(worker.fetch(new Request('https://arena.example/input'),{ROOM}).status,426);
+  assert.equal(worker.fetch(new Request('https://arena.example/input',{headers:{Upgrade:'websocket',Origin:'https://other.example'}}),{ROOM}).status,403);
   for(const path of ['/count','/play','/vacant','/reserve','/match','/attach']){
     assert.equal(worker.fetch(new Request('https://arena.example'+path),{ROOM}).status,404);
   }
   assert.deepEqual(seen,Array(2).fill(['matchmaker','https://arena.internal/match']));
   assert.deepEqual(await worker.fetch(new Request('https://arena.example/health'),{ROOM}).json(),
-    {arenas:10,capacity:32,protocol:1,transport:'rpc'});
+    {arenas:10,capacity:32,protocol:1,transport:'split'});
 });
 
 function matchmaking(){
@@ -201,45 +203,57 @@ test('repeated handshake failures offer Solo once and stop automatic attempts',t
 
 function receiver(){
   return {
-    dup(){return this},
-    async send(data){this.state=JSON.parse(data)},
-    async close(code){this.code=code},
-    [Symbol.dispose](){this.disposed=true}
+    send(data){this.state=JSON.parse(data)},
+    close(code){this.code=code}
   };
 }
 async function reserve(room){
   return (await room.fetch(new Request('https://arena.internal/reserve'))).json();
 }
 
-test('a session controls only its reserved seat and disposal releases it',async t=>{
+test('only the private input key controls the seat and only the primary socket owns it',async t=>{
   t.mock.timers.enable({apis:['setInterval']});
   const room=new Crucible({id:'arena-1'});
   const a=receiver(),b=receiver();
   const first=await reserve(room),second=await reserve(room);
-  const one=room.attach(first.id,a,false,1),two=room.attach(second.id,b,true,1);
+  const keyA=room.attach(first.id,a,false,1),keyB=room.attach(second.id,b,true,1);
+  assert.notEqual(keyA,keyB);
+  assert.equal(room.attachInput(first.id),null);
+  assert.equal(room.attachInput(keyB),null);
   assert.equal(room.attach(first.id,b,false,1),null);
   assert.equal(room.attach('invalid',b,false,1),null);
   room.frame();
   assert.equal(b.state,undefined);
-  two.input('{"nickname":"BASIL"}');
+  room.control(second.id,'{"nickname":"BASIL"}');
   room.last-=50;room.frame();
   assert.deepEqual(a.state,b.state);
+  assert(!JSON.stringify(a.state).includes(keyA));
+  assert(!JSON.stringify(a.state).includes(keyB));
+  const two=room.attachInput(keyB);
   const player=s=>s.p.find(x=>x[1]===second.id);
   const start=player(a.state);
   assert.equal(start[7],'BASIL');
-  two.input('[1,0,0,1.57,0,1,1,0]');
+  assert(two.input('[1,0,0,1.57,0,1,1,0,1]'));
+  assert(room.control(second.id,'[1,0,0,1.57,0,1,1,0,3]'));
+  // An earlier RPC finishing late must not reverse the direct input.
+  assert(two.input('[-1,0,0,0,0,1,0,0,2]'));
+  assert.equal(two.input('{'),false);
+  assert.equal(room.clients.size,2);
   for(let i=0;i<8;i++){room.last-=50;room.frame();await Promise.resolve()}
   assert.deepEqual(a.state,b.state);
   assert(player(a.state)[3][1]>start[3][1]);
   assert(player(a.state)[4][1]<48);
+  assert.equal(player(a.state)[3][3],1.57);
+  assert.equal(a.state.ack[a.state.p.indexOf(player(a.state))],3);
   const prev=b.state;
-  one[Symbol.dispose]();one[Symbol.dispose]();
-  assert(a.disposed);
+  room.remove(first.id);room.remove(first.id);
+  assert.equal(a.code,1000);
   room.last-=50;room.frame();
   assert.equal(player(b.state)[6],start[6]);
   assert.equal(b.state.p.filter(p=>p[1]).length,1);
   assert(b.state.t>prev.t);
-  two[Symbol.dispose]();assert.equal(room.match,null);assert(b.disposed);
+  room.remove(second.id);assert.equal(room.match,null);assert.equal(b.code,1000);
+  assert.equal(room.attachInput(keyB),null);
   two.input('[1,0,0,1,0,1,0,0]');
   assert.equal(room.clients.size,0);
 });
@@ -250,9 +264,10 @@ test('unclaimed, malformed and idle sessions expire without leaving a simulation
   const a=receiver(),b=receiver(),c=receiver();
   const abandoned=await reserve(room);
   room.attach((await reserve(room)).id,a,true,0);
-  room.attach((await reserve(room)).id,b,false,0).input('{');
+  const bad=await reserve(room);
+  room.attach(bad.id,b,false,0);room.control(bad.id,'{');
   assert.equal(b.code,4002);
-  assert(b.disposed);
+  assert.equal(room.clients.has(bad.id),false);
   t.mock.timers.setTime(5101);room.frame();
   assert.equal(room.attach(abandoned.id,c,false,0),null);
   assert.equal(a.code,4000);
@@ -263,23 +278,60 @@ test('unclaimed, malformed and idle sessions expire without leaving a simulation
   assert.equal(room.match,null);
 });
 
-test('stalled RPC receivers have bounded pending frames and never hold up the room',async t=>{
+test('a congested primary socket never holds up the room',async t=>{
   t.mock.timers.enable({apis:['setInterval','Date'],now:100});
   const room=new Crucible({id:'arena-1'});
   const slow=receiver(),fast=receiver();
-  let pending=0;
-  slow.send=()=>{pending++;return new Promise(()=>{})};
+  slow.bufferedAmount=300000;
   room.attach((await reserve(room)).id,slow,false,0);
   room.attach((await reserve(room)).id,fast,false,1);
   for(let i=1;i<=12;i++){
     t.mock.timers.setTime(100+50*i);room.frame();await Promise.resolve();
   }
-  assert.equal(pending,8);
+  assert.equal(slow.state,undefined);
   const time=fast.state.t;
   t.mock.timers.setTime(5300);room.frame();
   assert.equal(slow.code,4000);
-  assert(slow.disposed);assert(fast.state.t>time);
+  assert(fast.state.t>time);
   assert.equal(room.clients.size,1);
+});
+
+test('a silent input session falls back in place, retries and closes with its primary',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const sockets=[];
+  class Socket {
+    constructor(url){this.url=url;sockets.push(this)}
+    readyState=1;bufferedAmount=0;sent=[];
+    send(data){this.sent.push(data)}
+    close(){this.readyState=3;this.onclose?.()}
+    message(state){this.onmessage({data:JSON.stringify(state)})}
+  }
+  const api={suit:()=>1,hidden:()=>false,controls:()=>[1,0,0,0,0,1,1,0],receive:()=>true};
+  const link=connectRoom(api,{Socket});
+  const primary=sockets[0];
+  primary.message({id:'player',input:'private-key'});
+  const frame=n=>primary.message({p:[[0,'player']],ack:[n]});
+  frame(0);
+  const aux=sockets[1];
+  assert.equal(aux.url,endpoint.replace('/ws','/input'));
+  aux.onopen();assert.deepEqual(aux.sent,['private-key']);
+  link.update(0);assert.equal(JSON.parse(primary.sent[0])[8],1);
+  frame(1);aux.onmessage({data:'ready'});
+  link.update(500);assert.equal(JSON.parse(aux.sent[1])[8],2);
+  t.mock.timers.tick(750);
+  assert.equal(primary.sent[1],aux.sent[1]);
+  assert.equal(aux.readyState,3);assert(link.ready);
+  frame(2);link.update(1000);
+  assert.equal(JSON.parse(primary.sent[2])[8],3);
+  t.mock.timers.tick(1000);
+  const next=sockets[2];next.onopen();next.onmessage({data:'ready'});
+  frame(3);link.update(1500);
+  assert.equal(JSON.parse(next.sent[1])[8],4);
+  frame(4);next.close();
+  assert.equal(primary.sent.length,3);
+  link.leave();t.mock.timers.tick(60000);
+  assert.equal(sockets.length,3);
+  assert(sockets.every(s=>s.readyState===3));
 });
 
 test('client waits for server membership, sends changed controls and reconnects',t=>{

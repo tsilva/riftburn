@@ -4,10 +4,12 @@ import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 import {createInterface} from 'node:readline';
+import {connectRoom,endpoint} from '../src/room.js';
 
 const runtime=spawn(process.env.WORKERD||'workerd',['serve','tests/arena.capnp','--control-fd=3'],
   {stdio:['ignore','ignore','inherit','pipe']});
 const sockets=[];
+const links=[];
 const exit=once(runtime,'exit');
 const stop=()=>runtime.kill('SIGTERM');
 process.once('exit',stop);
@@ -27,6 +29,19 @@ try{
   const {port}=JSON.parse(line);
   assert(Number.isInteger(port)&&port>0);
   const url='ws://127.0.0.1:'+port+'/ws';
+
+  class LocalSocket extends WebSocket {
+    constructor(address){
+      super(address.replace(endpoint.slice(0,-3),url.slice(0,-3)));
+      sockets.push(this);
+      this.aux=address.endsWith('/input');
+      this.controls=0;
+    }
+    send(data){
+      if(data.startsWith('['))this.controls++;
+      super.send(data);
+    }
+  }
   function open(query='?join=1'){
     const ws=new WebSocket(url+query);
     sockets.push(ws);
@@ -55,7 +70,24 @@ try{
   await until(()=>legacy.code,'Invalid input left socket open');
   assert.equal(legacy.code,4002);
 
-  const first=Array.from({length:32},()=>open());
+  function player(){
+    const ws={frames:0,sockets:[],turn:0};
+    class TrackedSocket extends LocalSocket {
+      constructor(address){super(address);ws.sockets.push(this)}
+    }
+    ws.link=connectRoom({
+      suit:()=>1,hidden:()=>false,controls:()=>[1,0,0,ws.turn,0,1,+(samples%8<3),0],
+      receive(id,state){
+        if(ws.id)assert.equal(id,ws.id);
+        ws.id=id;ws.frames++;ws.state=state;
+        return true;
+      }
+    },{Socket:TrackedSocket,nickname:'SIRGOOSE',random:true});
+    links.push(ws.link);
+    return ws;
+  }
+  let samples=0;
+  const first=Array.from({length:32},player);
   await until(()=>first.every(ws=>ws.state?.p.length===32),'First room did not fill');
   const ids=new Set(first.map(ws=>ws.id));
   assert.equal(ids.size,32);
@@ -63,18 +95,33 @@ try{
     assert.deepEqual(new Set(ws.state.p.map(row=>row[1])),ids);
     assert.equal(new Set(ws.state.p.map(row=>row[7])).size,32);
   }
+  await until(()=>first.every(ws=>ws.sockets[1]?.readyState===WebSocket.OPEN),'No input channel');
   const start=Date.now();
   const duration=process.argv.includes('--rotation')?135000:3000;
-  let samples=0;
   while(Date.now()-start<duration){
     for(const ws of first){
-      assert.equal(ws.readyState,WebSocket.OPEN);
-      ws.send(JSON.stringify([1,0,0,Math.sin(samples/20),0,1,+(samples%8<3),0]));
+      assert(ws.link.ready);
+      ws.turn=Math.sin(samples/20);
+      ws.link.update(performance.now());
     }
+    if(samples===16)first[0].sockets[1].close();
     samples++;
     await delay(50);
   }
   assert(first.every(ws=>ws.frames>duration/100));
+  for(const ws of first){
+    const inputs=ws.sockets.filter(s=>s.aux);
+    assert.equal(ws.sockets.filter(s=>!s.aux).length,1);
+    assert(inputs.every(s=>s.controls<=1000));
+    assert(inputs.at(-1).controls>0&&inputs.at(-1).readyState===WebSocket.OPEN);
+    assert(ws.state.ack[ws.state.p.findIndex(row=>row[1]===ws.id)]>20);
+    if(ws!==first[0])assert(ws.sockets[0].controls<samples*.1);
+    if(duration>125000)assert(inputs.length>=2);
+  }
+  assert(first[0].sockets[0].controls>0);
+  assert(first[0].sockets.length>=3);
+  console.log('Input fallback and recovery passed. Primary samples',first[1].sockets[0].controls,
+    'RPC samples by session',first[1].sockets.slice(1).map(s=>s.controls));
   if(duration>125000)assert(first.every(ws=>ws.state.r===2&&ws.state.m===1));
   console.log('32 sessions received at least',Math.min(...first.map(ws=>ws.frames)),'frames over',duration/1000,'seconds');
 
@@ -91,7 +138,7 @@ try{
   const overflow=open();
   await until(()=>overflow.code,'No overflow response');
   assert(overflow.full);assert.equal(overflow.code,4001);
-  first[0].close();
+  first[0].link.leave();
   await until(()=>first[1].state.p.length===31,'Closed session retained its seat',4000);
   const replacement=open();
   await until(()=>replacement.state?.p.length===32,'Vacated seat not reassigned',4000);
@@ -99,6 +146,7 @@ try{
   assert(!replacement.state.p.some(row=>row[1]===first[0].id));
   console.log('320 seats, overflow, disposal and vacancy routing passed');
 }finally{
+  for(const link of links)link.leave();
   for(const socket of sockets)socket.close();
   stop();
   await exit;

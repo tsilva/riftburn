@@ -116,77 +116,80 @@ class Matchmaker {
   }
   async reserve(i,saved){
     await saved;
-    return this.rooms[i]().fetch('https://arena.internal/reserve');
+    return this.rooms[i]().fetch('https://arena.internal/reserve',{headers:{'X-Room':String(i)}});
   }
 }
 
-// One callback per browser. The room retains a duplicate only while the
-// player occupies a seat. Never let a delayed frame precede the handshake.
-class Browser extends RpcTarget {
-  constructor(ws){super();this.ws=ws}
-  send(state){
-    if(!this.ready)return;
-    if(this.ws.bufferedAmount>256*1024)throw Error('Slow client');
-    this.ws.send(state);
-  }
-  close(code){try{this.ws.close(code)}catch{}}
-}
-
-// Calls on this returned target share the original attach() RPC session.
-// Its identity is fixed by the reservation, never by browser input.
-class Player extends RpcTarget {
-  constructor(room,id){super();this.room=room;this.id=id}
-  input(data){this.room.control(this.id,data)}
-  [Symbol.dispose](){this.room.remove(this.id)}
-}
-
+// Return the room's upgrade unchanged. The public Worker never handles
+// snapshots, and the seat lives as long as this primary socket.
 async function connect(params,rooms){
   const reservation=await rooms.get(rooms.idFromName(lobby)).fetch('https://arena.internal/match');
   if(reservation.status===409)return full();
   if(!reservation.ok)return new Response(null,{status:503});
   const {room,id}=await reservation.json();
-  const target=rooms.get(rooms.idFromString(room));
+  const target=rooms.get(rooms.idFromName(names[room]));
+  const query=new URLSearchParams({id,join:params.get('join')==='1'?'1':'0',suit:params.get('suit')||'0'});
+  return target.fetch('https://arena.internal/play?'+query,{headers:{Upgrade:'websocket'}});
+}
+
+// Only the low-volume input channel uses RPC. Closing this target must
+// never evict a player or interrupt the room's snapshot stream.
+class Controls extends RpcTarget {
+  constructor(room,id){super();this.room=room;this.id=id}
+  input(data){return this.room.control(this.id,data,true)}
+}
+
+function inputs(rooms){
   const [client,ws]=Object.values(new WebSocketPair());
-  const browser=new Browser(ws);
-  let pending=params.get('join')==='1';
-  const suit=Number(params.get('suit'));
-  const session=await target.attach(id,browser,pending,[0,1,2,3].includes(suit)?suit:0);
-  if(!session)return new Response(null,{status:503});
   ws.accept();
-  let closed=false,last=-Infinity,inFlight=0;
+  let session,connecting=false,closed=false,last=-Infinity,inFlight=0,count=0;
+  const timer=setTimeout(()=>finish(4000),5000);
   function finish(code){
     if(closed)return;
-    closed=true;
-    browser.close(code);
-    session[Symbol.dispose]();
+    closed=true;clearTimeout(timer);
+    try{ws.close(code)}catch{}
+    session?.[Symbol.dispose]();
   }
   ws.addEventListener('close',()=>finish(1000));
   ws.addEventListener('error',()=>finish(4000));
-  ws.addEventListener('message',({data})=>{
+  ws.addEventListener('message',async({data})=>{
     if(closed)return;
     if(typeof data!=='string'||data.length>180)return finish(4002);
-    const now=Date.now();
-    if(now-last<15)return;
-    if(inFlight>=16)return finish(4000);
-    if(!pending)last=now;
-    pending=false;
-    inFlight++;
-    session.input(data).then(()=>inFlight--,()=>finish(4000));
+    try{
+      if(!session){
+        // The private seat key is sent only in a frame, never in a URL
+        // or a shared game snapshot. An input socket cannot reserve a seat.
+        if(connecting||!/^\d:[a-f0-9-]{36}$/.test(data))return finish(4002);
+        connecting=true;
+        const room=rooms.get(rooms.idFromName(names[Number(data[0])]));
+        const target=await room.attachInput(data);
+        if(!target)return finish(4002);
+        if(closed){target[Symbol.dispose]();return}
+        session=target;clearTimeout(timer);
+        ws.send('ready');return;
+      }
+      const now=Date.now();
+      if(now-last<15)return;
+      if(inFlight>=16||++count>1024)return finish(4000);
+      last=now;inFlight++;
+      const accepted=await session.input(data);
+      inFlight--;
+      if(!accepted)finish(4000);
+    }catch{finish(4000)}
   });
-  ws.send(JSON.stringify({id}));
-  browser.ready=true;
   return new Response(null,{status:101,webSocket:client});
 }
 
 export default {
   fetch(request,env){
     const url=new URL(request.url);
-    if(url.pathname==='/health')return Response.json({arenas:arenaCount,capacity,protocol:1,transport:'rpc'},{headers:{'Cache-Control':'no-store'}});
-    if(url.pathname!=='/ws')return new Response(null,{status:404});
+    if(url.pathname==='/health')return Response.json({arenas:arenaCount,capacity,protocol:1,transport:'split'},{headers:{'Cache-Control':'no-store'}});
+    if(url.pathname!=='/ws'&&url.pathname!=='/input')return new Response(null,{status:404});
     const origin=request.headers.get('Origin');
     if(origin&&origin!=='https://riftburn.tsilva.eu')return new Response(null,{status:403});
     if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')
       return new Response(null,{status:426});
+    if(url.pathname==='/input')return inputs(env.ROOM);
     return connect(url.searchParams,env.ROOM).catch(()=>new Response(null,{status:503}));
   }
 };
@@ -213,11 +216,7 @@ export class Crucible extends DurableObject {
       this.ctx.waitUntil(lobbyStub.fetch('https://arena.internal/vacant?id='+this.ctx.id)
         .catch(()=>{}));
     }
-    if(c.browser){
-      const browser=c.browser;
-      if(code!==1000)browser.close(code).catch(()=>{});
-      browser[Symbol.dispose]();
-    }
+    try{c.ws?.close(code)}catch{}
     this.sync();
   }
   frame(){
@@ -225,41 +224,75 @@ export class Crucible extends DurableObject {
     for(const [id,c] of this.clients)if(now-c.last>(c.pending?5000:22000))this.remove(id,4000);
     if(!this.clients.size)return;
     if(![...this.clients.values()].some(p=>!p.pending))return;
-    const state=JSON.stringify(this.match.step((now-this.last)/1000));
+    const snapshot=this.match.step((now-this.last)/1000);
     this.last=now;
+    // Acknowledge the most recent control on the already scheduled frame.
+    // The client can detect a silent input failure even while frames flow.
+    snapshot.ack=snapshot.p.map(row=>this.clients.get(row[1])?.sequence||0);
+    const state=JSON.stringify(snapshot);
     for(const [id,c] of this.clients){
       if(c.pending)continue;
-      // Drop obsolete frames for a slow receiver without blocking the room.
-      if(c.inFlight>=8){
+      if(c.ws.bufferedAmount>256*1024){
         if(now-c.delivered>5000)this.remove(id,4000);
         continue;
       }
-      c.inFlight++;
-      c.browser.send(state).then(()=>{
-        c.inFlight--;c.delivered=Date.now();
-      },()=>this.remove(id,4000));
+      try{c.ws.send(state);c.delivered=now}catch{this.remove(id,4000)}
     }
   }
-  attach(id,browser,pending,suit){
+  attach(id,ws,pending,suit){
     const c=this.clients.get(id);
-    if(!c||c.browser||Date.now()-c.last>5000)return null;
-    c.browser=browser.dup();
-    c.pending=pending;c.suit=suit;c.inFlight=0;c.delivered=c.last=Date.now();
+    if(!c||c.ws||Date.now()-c.last>5000)return null;
+    c.ws=ws;c.key=c.room+':'+crypto.randomUUID();
+    c.pending=pending;c.suit=suit;c.sequence=0;c.delivered=c.last=Date.now();
     if(!pending)this.sync();
-    return new Player(this,id);
+    return c.key;
   }
-  control(id,data){
+  attachInput(key){
+    for(const c of this.clients.values()){
+      if(c.ws&&!c.pending&&c.key===key)return new Controls(this,c.id);
+    }
+    return null;
+  }
+  play(params){
+    const [client,ws]=Object.values(new WebSocketPair());
+    const id=params.get('id'),suit=Number(params.get('suit'));
+    const key=this.attach(id,ws,params.get('join')==='1',[0,1,2,3].includes(suit)?suit:0);
+    if(!key)return new Response(null,{status:503});
+    ws.accept();
+    let last=-Infinity;
+    ws.addEventListener('message',({data})=>{
+      if(typeof data!=='string'||data.length>180)return this.remove(id,4002);
+      const now=Date.now();
+      if(now-last<15)return;
+      if(!this.clients.get(id)?.pending)last=now;
+      this.control(id,data);
+    });
+    for(const event of ['close','error'])ws.addEventListener(event,()=>this.remove(id));
+    ws.send(JSON.stringify({id,input:key}));
+    return new Response(null,{status:101,webSocket:client});
+  }
+  control(id,data,secondary=false){
     const c=this.clients.get(id);
-    if(!c?.browser)return;
+    if(!c?.ws)return false;
     let command;
-    try{command=JSON.parse(data)}catch{return this.remove(id,4002)}
-    c.last=Date.now();
+    try{command=JSON.parse(data)}catch{
+      if(!secondary)this.remove(id,4002);
+      return false;
+    }
     if(c.pending){
       c.nickname=command?.nickname;
       c.random=command?.random===true;
-      c.pending=false;c.delivered=c.last;this.sync();return
+      c.pending=false;c.delivered=c.last=Date.now();this.sync();return true;
     }
+    if(Array.isArray(command)&&command.length===9){
+      const sequence=command.pop();
+      if(!Number.isSafeInteger(sequence)||sequence<1)return false;
+      if(sequence<=c.sequence)return true;
+      c.sequence=sequence;
+    }else if(secondary||c.sequence)return false;
+    c.last=Date.now();
     this.match.input(id,command);
+    return true;
   }
   fetch(request){
     const url=new URL(request.url),path=url.pathname;
@@ -271,15 +304,17 @@ export class Crucible extends DurableObject {
       this.lobby??=new Matchmaker(this.ctx.storage,this.env.ROOM);
       return this.lobby.join();
     }
+    if(path==='/play')return this.play(url.searchParams);
     if(path==='/count')return Response.json(this.clients.size);
     if(path!=='/reserve')return new Response(null,{status:404});
     if(this.clients.size>=capacity)return new Response(null,{status:409});
     const id=crypto.randomUUID();
-    this.clients.set(id,{id,pending:true,last:Date.now()});
+    const room=Number(request.headers.get('X-Room'));
+    this.clients.set(id,{id,room,pending:true,last:Date.now()});
     if(!this.match){
       this.match=createMatch();this.last=Date.now();
       this.timer=setInterval(()=>this.frame(),50);
     }
-    return Response.json({room:this.ctx.id.toString(),id});
+    return Response.json({room,id});
   }
 }

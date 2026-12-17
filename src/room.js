@@ -19,11 +19,73 @@ function needsUpdate(input,previous,elapsed){
   return Math.min(delta,2*Math.PI-delta)>=threshold||elapsed>=(moving?150:250);
 }
 
+// The primary socket owns the seat and works on its own. Use a separate
+// input session for frequent changes, bounded by work rather than elapsed
+// time. An idle client doesn't need to renew its input connection.
+function inputChannel(primary,key,Socket){
+  let link,active=false,closed=false,retry,handshake,watchdog;
+  let count=0,sequence=0,ack=0,latest,failed=0,renewAt=0;
+  function reset(){
+    clearTimeout(handshake);clearTimeout(watchdog);watchdog=null;
+    const old=link;link=null;active=false;renewAt=0;
+    try{old?.close()}catch{}
+  }
+  function fallback(){
+    if(closed||retry)return;
+    reset();
+    // Resend only the newest unconfirmed sample, with the same sequence.
+    // Duplicate delivery must not cause another shot or jump.
+    if(ack<sequence&&primary.readyState===1){
+      try{primary.send(latest)}catch{}
+    }
+    retry=setTimeout(open,Math.min(30000,1000*2**Math.min(failed++,5)));
+  }
+  function open(){
+    retry=null;
+    if(closed)return;
+    let ws;
+    try{ws=link=new Socket(endpoint.replace(/\/ws$/,'/input'))}
+    catch{return fallback()}
+    handshake=setTimeout(fallback,5000);
+    ws.onopen=()=>{if(link===ws)try{ws.send(key)}catch{fallback()}};
+    ws.onmessage=({data})=>{
+      if(link!==ws||active)return;
+      if(data!=='ready')return fallback();
+      clearTimeout(handshake);active=true;count=0;
+    };
+    ws.onerror=ws.onclose=()=>{if(link===ws)fallback()};
+  }
+  open();
+  return {
+    send(input){
+      latest=JSON.stringify([...input,++sequence]);
+      if(!active||renewAt)return primary.send(latest);
+      if(link.readyState!==1||link.bufferedAmount>4096)return fallback();
+      try{link.send(latest)}catch{return fallback()}
+      // Start a fresh session before the room's limit. Send the next
+      // controls directly while the replacement connects, without waiting.
+      if(++count===1000)renewAt=sequence;
+      watchdog??=setTimeout(fallback,750);
+    },
+    confirm(n){
+      if(!Number.isSafeInteger(n)||n<=ack||n>sequence)return;
+      ack=n;
+      if(!active)return;
+      failed=0;clearTimeout(watchdog);
+      if(renewAt&&ack>=renewAt){reset();open();return}
+      watchdog=ack<sequence?setTimeout(fallback,750):null;
+    },
+    close(){closed=true;clearTimeout(retry);reset()}
+  };
+}
+
 export function connectRoom(api,{Socket=WebSocket,nickname,random,onUnavailable,jitter=Math.random}={}){
+  let channel;
   let socket,closed=false,ready=false,label='CONNECTING',failures=0,fullAttempts=0,timer;
   let previous,last=0,sent=0,suspended=false;
   function retry(ws,reason){
     if(closed||ws!==socket)return;
+    channel?.close();channel=null;
     socket=null;ready=false;label=reason;
     clearTimeout(timer);
     try{ws?.close()}catch{}
@@ -41,7 +103,7 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,onUnavailable,
     let ws;
     try{ws=socket=new Socket(endpoint+'?suit='+api.suit()+(nickname?'&join=1':''))}
     catch{return retry(socket,'RECONNECTING')}
-    let self;
+    let self,key;
     const timeout=()=>retry(ws,'RECONNECTING');
     timer=setTimeout(timeout,9000);
     ws.onclose=()=>retry(ws,'RECONNECTING');
@@ -54,11 +116,16 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,onUnavailable,
       if(!self){
         if(typeof state?.id!=='string'||!state.id)return timeout();
         self=state.id;
+        key=state.input;
         if(nickname)ws.send(JSON.stringify({nickname,random}));
         return;
       }
       if(!api.receive(self,state))return;
-      if(!ready){previous=null;last=sent=-Infinity;suspended=false}
+      if(!ready){
+        previous=null;last=sent=-Infinity;suspended=false;
+        if(typeof key==='string')channel=inputChannel(ws,key,Socket);
+      }
+      if(channel)channel.confirm(state.ack?.[state.p.findIndex(row=>row[1]===self)]);
       ready=true;failures=fullAttempts=0;
       label='';
       clearTimeout(timer);timer=setTimeout(timeout,5000);
@@ -82,11 +149,14 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,onUnavailable,
       }
       if(api.hidden())input[0]=input[1]=input[2]=input[6]=0;
       if(!suspended&&!needsUpdate(input,previous,time-sent))return;
-      try{socket.send(JSON.stringify(input));previous=input;sent=time;suspended=paused}
+      try{
+        if(channel)channel.send(input);else socket.send(JSON.stringify(input));
+        previous=input;sent=time;suspended=paused
+      }
       catch{retry(socket,'RECONNECTING')}
     },
     leave(){
-      closed=true;ready=false;clearTimeout(timer);socket?.close();
+      closed=true;ready=false;clearTimeout(timer);channel?.close();socket?.close();
     }
   };
 }
