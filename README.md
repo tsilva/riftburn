@@ -28,13 +28,15 @@ Land consecutive frags within three seconds of each other for **Double Kill**, *
 
 Each map has two **gold jump ramps** and a pair of **cyan portals**. Run onto a ramp to launch in the arrow's direction, then steer in the air. Walk into a portal to emerge at its partner with your heading and speed intact. Leave the exit tile and step back in to return. The minimap marks both routes.
 
+The white arrow on the minimap shows your position and facing. Skulls mark opponents. Look for crosses to heal, shields for armor and paired cartridges for ammo. Pause to see the icon key. Gunfire gets quieter with distance, and walls muffle shots. Stereo sound helps you tell which side a shot came from.
+
 - **The Crucible** has a raised altar and twin galleries. Use the pillars for cover or follow the side passages into the northern cloister and southern nave.
 - **Frost Vault** has a high western ridge above a frozen channel. Cross the narrow ice bridge or follow the frozen channel through the eastern caves.
 - **Cinder Spire** has an L-shaped steel gantry around a foundry. Head north through the freight depot or use the service corridors to reach the loading dock.
 
 ## Finding weapons
 
-Every life starts with Pulse. Follow the colored squares on the minimap to floating weapons. Each weapon has its own shape and a glowing outline that matches its map marker. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. The first time you pick up a weapon each life, you equip it automatically. Ammo packs refill only weapons you own.
+Every life starts with Pulse. Follow the colored gun icons on the minimap to floating weapons. Each weapon has its own shape and a glowing outline that matches its map marker. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. The first time you pick up a weapon each life, you equip it automatically. Ammo packs refill only weapons you own.
 
 | Slot | Weapon | Chance per spawn |
 | --- | --- | --- |

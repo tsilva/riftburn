@@ -607,6 +607,10 @@ const defaultStarts=[[10,17],[10,3],[3,10],[17,10],[2,2],[18,2],[18,18],[2,18],[
 // Slot rank is independent of the original sprite and sound indices.
 const ranks=[1,5,0,4,3,2], rank=k=>ranks.indexOf(k)+1;
 const weaponNames=['SCATTER','PULSE','NOVA','LANCE','ARC','REAPERS'];
+const weaponSounds=['blast','pulse','nova','lance','arc','twins'];
+function shotSound(p,listener){
+ sound(weaponSounds[p.gun],p===listener?1:.36,p,listener)
+}
 const tierColors=['#d2d7d9','#81ff9a','#4addff','#c48aff','#ffac3a','#ff4863'];
 const capacities=[10,48,3,5,8,36], packs=[5,24,1,3,5,20];
 const cooldown=[.5,.22,.85,.61,.48,.16], power=[60,14,230,110,70,17];
@@ -932,15 +936,20 @@ const arena={
   updateActivity(self,next);
   if(id!==mapId)activateMap(id);
   secondsLeft=left;nextIn=wait;champion=s.champion??null;
+  // Resolve the listener before playing any events, regardless of roster order.
+  if(!first&&!local.dead&&!me.dead){
+   local.angle=me.angle;
+   if(dist(me,local)<1.1){local.x+=.55*(me.x-local.x);local.y+=.55*(me.y-local.y)}
+  }
   for(const p of next){
    const old=players.find(q=>q.slot===p.slot&&q.peer===p.peer);
    if(first||!old)continue;
    if(!old.dead&&p.dead){
     leaveRemains(p,8);
-    spray(p.x,p.y,p.z+.52,fire,18,3);sound('fall',.42,p)
+    spray(p.x,p.y,p.z+.52,fire,18,3);sound('fall',.42,p,local)
    }
    if(p.burst>0&&p.cool>old.cool+.016){
-    sound(['blast','pulse','nova','lance','arc','twins'][p.gun],p===local?1:.3,p);
+    shotSound(p,local);
     if(p===local)kick=[1,.25,.72,.95,.45,.18][p.gun]
    }
    if(p===local){
@@ -963,8 +972,6 @@ const arena={
     }
     if(!p.dead&&!old.dead){
       if(p.armor>old.armor){flash=.16;notify('ARMOR +'+(p.armor-old.armor));sound('pick')}
-      p.angle=old.angle;
-      if(dist(old,p)<1.1){p.x+=.55*(old.x-p.x);p.y+=.55*(old.y-p.y)}
       if((p.owned&~old.owned)!==0){swap=.22;flash=.16;smirk=.65;notify('GOT '+weaponNames[p.gun]);sound('power')}
       else if(old.gun!==p.gun&&swap>0&&p.ammo[old.gun]>0&&old.owned===p.owned)p.gun=old.gun
     }
@@ -1167,7 +1174,7 @@ function damage(q,p,value){
  }
  feed.unshift({t:3.1,p,q});if(feed.length>3)feed.pop();
  spray(q.x,q.y,q.z+.55,'#ac100b',24,4);spray(q.x,q.y,q.z+.45,gold,9,2);
- leaveRemains(q,10);sound(p.gun===2?'gib':'fall',max(.1,1-dist(q,me)/14),q);
+ leaveRemains(q,10);sound(p.gun===2?'gib':'fall',1,q);
  if(!room&&p.kills>=limit){winner=p;menu('end');sound('begin')}
  }
 }
@@ -1195,8 +1202,7 @@ function shoot(p,a){
  if(p===me)selectGun(j);else p.gun=j;return
  }
  p.ammo[k]--;p.cool=cooldown[k];p.burst=k===5?.06:.095;p.immune=0;
- const vol=p===me?1:max(.045,.5-dist(p,me)*.037);
- sound(['blast','pulse','nova','lance','arc','twins'][k],vol,p);
+ shotSound(p,me);
  if(p===me)kick=[1,.25,.72,.95,.45,.18][k];
  const targets=players.filter(q=>q!==p&&!q.dead&&q.immune<=0&&sight(p,q)).sort((b,c)=>dist(b,p)-dist(c,p));
  const pitch=p===me?look:p.pitch||0;
@@ -1300,7 +1306,7 @@ function tick(dt){
   }
  }
  }
- spray(o.x,o.y,o.z,'#ff6212',36,4);spray(o.x,o.y,o.z,'#fff478',20,3);sound('explode',max(.08,1-dist(o,me)/15),o);o.t=0
+ spray(o.x,o.y,o.z,'#ff6212',36,4);spray(o.x,o.y,o.z,'#fff478',20,3);sound('explode',1,origin);o.t=0
  }
  }
  orbs=orbs.filter(o=>o.t>0);
@@ -1887,6 +1893,46 @@ function scores(y){
  });g.restore()
 }
 const tilePixels=3,mapPixels=N*tilePixels;
+// Keep the same silhouettes in the pause key and on the live map. A dark
+// outline separates the pixels from both ice and lava without a blocky box.
+function mapIcon(rows,color,accent=bone){
+ const ctx=surface(rows[0].length+2,rows.length+2);
+ for(const outline of [true,false]){
+  rows.forEach((row,y)=>[...row].forEach((pixel,x)=>{
+   if(pixel==='.')return;
+   ctx.fillStyle=outline?black:pixel==='*'?accent:color;
+   if(outline){
+    ctx.fillRect(x,y+1,3,1);ctx.fillRect(x+1,y,1,3)
+   }else ctx.fillRect(x+1,y+1,1,1)
+  }))
+ }
+ return ctx.canvas
+}
+const mapItems={
+ h:mapIcon(['..#..','..#..','#####','..#..','..#..'],'#ff6565'),
+ a:mapIcon(['#####','#...#','##.##','.###.','..#..'],'#60eeff'),
+ i:mapIcon(['#..','#.#','#.#','#.#'],'#d4b989'),
+ portal:mapIcon(['.###.','#.*.#','#***#','#.*.#','.###.'],'#45ffff','#ca78ff'),
+ ramp:mapIcon(['#..#..','.#..#.','..#..#','.#..#.','#..#..'],'#ffcf36')
+};
+const mapGuns=tierColors.map(c=>mapIcon(['######','#####.','.#....','.#....'],c));
+function mapEnemy(color,human){
+ return mapIcon([human?'.***.':'.###.','#####','#.#.#','.###.','.#.#.'],color)
+}
+const mapBots=colors.map(c=>mapEnemy(c[1],false)),mapHumans=humanColors.map(c=>mapEnemy(c[1],true));
+function stamp(icon,x,y,size=1){
+ g.drawImage(icon,x-floor(icon.width*size/2),y-floor(icon.height*size/2),icon.width*size,icon.height*size)
+}
+function mapKey(){
+ const entries=[[mapItems.h,'HEALTH'],[mapItems.a,'ARMOR'],[mapItems.i,'AMMO'],[mapGuns[1],'GUN'],
+  [mapItems.ramp,'RAMP'],[mapItems.portal,'PORTAL'],[mapBots[1],'ENEMY']];
+ rect(89,298,462,28,'#11090eef');rect(89,298,462,1,'#975330');
+ entries.forEach(([icon,label],i)=>{
+  const x=102+i*66;
+  stamp(icon,x,312,2);
+  txt(label,x+10,309,1,bone,'left',1)
+ })
+}
 function mapFloor(){
  const floors=[['#483239','#956036','#326376'],['#1a3355','#376a92','#7495af'],['#393640','#8c4532','#ac6a21']][mapId];
  const previous=g;g=surface(mapPixels,mapPixels);
@@ -1902,6 +1948,11 @@ function mapFloor(){
   if(steps[i]===2)rect(px+1,py,1,tilePixels,'#ffcb71');
   if(steps[i]===1)rect(px,py+1,tilePixels,1,'#ffcb71')
  }
+ for(const [x,y] of layouts[mapId].portals)stamp(mapItems.portal,x*tilePixels+1,y*tilePixels+1);
+ for(const [x,y,dx,dy] of layouts[mapId].ramps){
+  g.save();g.translate(x*tilePixels+1,y*tilePixels+1);g.rotate(atan2(dy,dx));
+  stamp(mapItems.ramp,0,0);g.restore()
+ }
  const result=g.canvas;g=previous;return result
 }
 function automap(){
@@ -1913,34 +1964,26 @@ function automap(){
  g.drawImage(base,0,0);
  for(const d of drops)if(d.t<=0){
   const x=floor(d.x*scale),y=floor(d.y*scale);
-  if(d.k==='w'){rect(x-2,y-2,5,5,black);rect(x-1,y-1,3,3,tierColors[rank(d.gun)-1])}
-  else rect(x-1,y-1,2,2,({a:'#6fefff',h:'#ff6861',i:'#d8c7ae'})[d.k])
- }
- for(const [x,y] of layouts[mapId].portals){
-  const u=x*scale+1,v=y*scale+1;
-  rect(u-3,v-3,7,7,'#270849');rect(u-2,v-2,5,5,'#4efaff');rect(u-1,v-1,3,3,'#8128cd')
- }
- for(const [x,y,dx,dy] of layouts[mapId].ramps){
-  g.save();g.translate(x*scale+1,y*scale+1);g.rotate(atan2(dy,dx));
-  poly(black,-4,-4,5,0,-4,4);poly('#ffda43',-3,-3,4,0,-3,3);g.restore()
+  stamp(d.k==='w'?mapGuns[rank(d.gun)-1]:mapItems[d.k],x,y)
  }
  for(const q of players)if(q!==me&&!q.dead){
   const x=floor(q.x*scale),y=floor(q.y*scale);
-  rect(x-2,y-2,5,5,black);rect(x-1,y-1,3,3,palette(q)[1]);
-  if(q.peer){rect(x-2,y-2,5,1,bone);rect(x,y-3,1,1,bone)}
-  if(abs(q.z-me.z)>.48)rect(x-1,y+(q.z>me.z?-3:3),3,1,bone)
+  stamp(q.peer?mapHumans[q.slot]:mapBots[q.id],x,y);
+  if(abs(q.z-me.z)>.48)rect(x-1,y+(q.z>me.z?-4:4),3,1,bone)
  }
  const index=indexAt(me.x,me.y),layer=levelOf(terrain[index]);
  txt(steps[index]?'STAIRS':levelNames[layer],1,mapPixels+4,1,bone,'left',1);
  txt(me.air?'AIR':'L'+(layer+1),mapPixels-1,mapPixels+4,1,layer===2?'#9cf6ff':gold,'right',1);
- g.translate(me.x*scale,me.y*scale);g.rotate(me.angle);poly(black,6,0,-4,-4,-2,0,-4,4);poly('#fff9dc',5,0,-3,-3,-1,0,-3,3);g.restore()
+ g.translate(me.x*scale,me.y*scale);g.rotate(me.angle);
+ poly(black,9,0,-6,-6,-4,0,-6,6);poly('#fffef3',6,0,-4,-4,-2,0,-4,4);g.restore()
 }
 
-let ac,bus,noise,beat=0,nextBeat=0;
+let ac,bus,muffled,noise,beat=0,nextBeat=0;
 function audioInit(){
  if(!window.AudioContext)return;
  if(!ac){
  ac=new AudioContext();bus=ac.createGain();bus.gain.value=.44;
+ muffled=ac.createBiquadFilter();muffled.type='lowpass';muffled.frequency.value=1500;muffled.connect(bus);
  let comp=ac.createDynamicsCompressor();bus.connect(comp);comp.connect(ac.destination);loadEffects();
  noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);let v=noise.getChannelData(0);for(let i=0;i<v.length;i++)v[i]=rand()*2-1;
  }
@@ -1982,8 +2025,19 @@ function loadEffects(){
   soundBank.set(key,{buffer,level,tail,last:-1})
  }
 }
-function sound(name,vol=1,where=null){
+function sound(name,vol=1,where=null,listener=me){
  if(!ac||!opts.sound||vol<=0)return;
+ const spatial=where&&where!==listener;
+ let output=bus;
+ if(spatial){
+  // Fade each short sample at its source. Cull distant bursts before tracing
+  // cover or allocating Web Audio nodes, even on devices without stereo pan.
+  const d2=(where.x-listener.x)**2+(where.y-listener.y)**2+(where.z-listener.z)**2;
+  const range2=14*14;
+  if(d2>=range2)return;
+  vol*=(1-d2/range2)**2/(1+d2/20);
+  if(!sight(listener,where)){vol*=.35;output=muffled}
+ }
  const clip=soundBank.get(name),t=ac.currentTime;
  if(name==='hurt'&&t-clip.last<.24)return;
  clip.last=t;
@@ -1996,11 +2050,11 @@ function sound(name,vol=1,where=null){
  gain.gain.setValueAtTime(peak,t+len-fade);
  gain.gain.linearRampToValueAtTime(0,t+len);
  src.connect(gain);
- if(where&&where!==me&&ac.createStereoPanner){
+ if(spatial&&ac.createStereoPanner){
   const pan=ac.createStereoPanner();
-  pan.pan.value=.78*sin(atan2(where.y-me.y,where.x-me.x)-me.angle);
-  gain.connect(pan);pan.connect(bus)
- }else gain.connect(bus);
+  pan.pan.value=.78*sin(atan2(where.y-listener.y,where.x-listener.x)-listener.angle);
+  gain.connect(pan);pan.connect(output)
+ }else gain.connect(output);
  src.start(t,0,len)
 }
 function music(){
@@ -2220,7 +2274,8 @@ function drawMenu(){
  names.end.forEach((s,i)=>row(i,231,263+i*32,188,s));
  }else if(page==='pause'){
  heavy(room?'ARENA MENU':'PAUSED',320,66,4,bone,'center');txt(room?layouts[mapId].name+' / MATCH CONTINUES':layouts[mapId].name,320,112,1,gold,'center',0,3);
- names.pause.forEach((s,i)=>row(i,226,147+i*35,211,s))
+ names.pause.forEach((s,i)=>row(i,226,147+i*35,211,s));
+ mapKey()
  }else{
  rect(20,25,310,310,'#0f0609e6');rect(20,25,310,1,'#b74317');rect(20,335,310,1,'#862814');
  heavy(page,40,45,3,bone);
