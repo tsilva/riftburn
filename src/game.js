@@ -17,11 +17,16 @@ const clamp=(n,l=0,h=1)=>max(l,min(n,h)),wrap=a=>atan2(sin(a),cos(a)),dist=(a,b)
 let seed=5583;function rng(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 const rand=Math.random,choice=arr=>arr[floor(rand()*arr.length)];
 function surface(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true})}
-let g=ctx,W,H,S,OX,OY;
+let g=ctx,W,H,OX,OY,menuCanvas=true;
 function resize(){
- let a=max(1,screenEl.clientWidth)/max(1,screenEl.clientHeight);
- H=round(max(360,550/a)); W=round(H*a);screenEl.width=W;screenEl.height=H;
- S=min(W/640,H/360);OX=(W-640*S)/2;OY=(H-360*S)/2;
+ const a=max(1,screenEl.clientWidth)/max(1,screenEl.clientHeight);
+ // Keep every one-pixel glyph stroke, including the cached score panel.
+ // Only menus need the full 640-pixel grid on narrow screens.
+ const h=round(max(360,(menuCanvas?640:550)/a));
+ const w=max(menuCanvas?640:0,round(h*a));
+ if(W===w&&H===h)return;
+ W=screenEl.width=w;H=screenEl.height=h;
+ OX=round((W-640)/2);OY=round((H-360)/2);
  ctx.imageSmoothingEnabled=false;ctx.lineJoin='round';
 }
 resize();addEventListener('resize',resize);
@@ -2380,8 +2385,7 @@ function drawMenu(){
  buttons=[];g=ctx;
  if(page==='pause'||page==='end'||((page==='options'||page==='controls')&&from==='pause')){world();rect(0,0,W,H,'#0e060ade')}
  else art();
- let x0=OX,y0=OY;
- g.save();g.translate(x0,y0);g.scale(S,S);
+ g.save();g.translate(OX,OY);
  if(page==='home'){
  let shade=g.createLinearGradient(0,0,355,0);shade.addColorStop(0,'#13020744');shade.addColorStop(.68,'#1302076b');shade.addColorStop(1,'#13020700');rect(-OX,-OY,370+OX,360+2*OY,shade);
  g.save();
@@ -2407,7 +2411,7 @@ function drawMenu(){
  }else if(page==='end'){
  heavy(winner===me?'VICTORY':winner.name+' WINS',320,42,4,gradient(42,28,bone,fire),'center');
  txt(layouts[mapId].name+'  /  NEXT  '+layouts[nextMap()].name,320,84,1,gold,'center',0,2);
- g.restore();scores(y0+111*S);g.save();g.translate(x0,y0);g.scale(S,S);
+ g.restore();scores(OY+111);g.save();g.translate(OX,OY);
  names.end.forEach((s,i)=>row(i,231,263+i*32,188,s));
  }else if(page==='pause'){
  heavy(room?'ARENA MENU':'PAUSED',320,66,4,bone,'center');txt(room?layouts[mapId].name+' / MATCH CONTINUES':layouts[mapId].name,320,112,1,gold,'center',0,3);
@@ -2444,7 +2448,7 @@ function drawMenu(){
 }
 function point(e){
  const box=screenEl.getBoundingClientRect();
- return [((e.clientX-box.left)*W/box.width-OX)/S,((e.clientY-box.top)*H/box.height-OY)/S]
+ return [(e.clientX-box.left)*W/box.width-OX,(e.clientY-box.top)*H/box.height-OY]
 }
 function locate(e){
  const [x,y]=point(e);
@@ -2548,7 +2552,10 @@ function loop(time){
   if(mode==='play'||page==='end')callMedal();
   if(mode==='play')music();
  }
- if(mode==='menu'){if(time-lastMenu>=32){drawMenu();lastMenu=time}}else world();
+ if(menuCanvas!==(mode==='menu')){
+  menuCanvas=mode==='menu';resize();lastMenu=-99
+ }
+ if(menuCanvas){if(time-lastMenu>=32){drawMenu();lastMenu=time}}else world();
  requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop);

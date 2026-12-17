@@ -43,3 +43,31 @@ require('./simulation.cjs')(`
  }
 
 `);
+
+// Exercise the menu grid and pointer mapping without a browser canvas.
+const source=require('node:fs').readFileSync('src/game.js','utf8');
+const resize=source.slice(source.indexOf('let g=ctx,'),source.indexOf('resize();addEventListener'));
+const point=source.slice(source.indexOf('function point(e)'),source.indexOf('function locate(e)'));
+require('./simulation.cjs')(`
+ const ctx={};
+ ${resize}
+ ${point}
+ for(const [width,height] of [[1387,773],[998,540],[880,585],[1024,768],[844,390]]){
+  screenEl.clientWidth=width;screenEl.clientHeight=height;
+  screenEl.getBoundingClientRect=()=>({left:0,top:0,width,height});
+  for(const menu of [true,false,true]){
+   menuCanvas=menu;resize();
+   assert.equal(ctx.imageSmoothingEnabled,false);
+   if(menu){
+    assert(W>=640&&H>=360);
+    assert(Number.isInteger(OX)&&Number.isInteger(OY));
+    const [x,y]=point({clientX:(OX+120)*width/W,clientY:(OY+171)*height/H});
+    assert(abs(x-120)<1e-6&&abs(y-171)<1e-6)
+   }else{
+    assert.equal(H,round(max(360,550/(width/height))));
+    assert.equal(W,round(H*(width/height)))
+   }
+  }
+ }
+ console.log('Whole-pixel menus, pointer mapping and gameplay resolution passed')
+`);
