@@ -8,7 +8,7 @@
 
 # Riftburn
 
-[Play Riftburn](https://riftburn.tsilva.eu/) on desktop or in landscape on a phone or tablet. Select **Join Arena** and type a public nickname of up to eight letters or digits. Press **Enter** to accept the suggested name or use the die to roll another. Matchmaking puts you in the fullest arena with a free spot. Each of the ten arenas holds up to 32 people. A new one opens only when the others are full. If all 320 spots are taken, **ALL ARENAS FULL** appears and the game retries automatically.
+[Play Riftburn](https://riftburn.tsilva.eu/) on desktop or in landscape on a phone or tablet. Select **Join Arena** and type a public nickname of up to eight letters or digits. Press **Enter** to accept the suggested name or roll the die for another. You can try over 5,800 names like **MADTOFU** and **SIRGOOSE** before the deck repeats. Matchmaking puts you in the fullest arena with a free spot. Each of the ten arenas holds up to 32 people. A new one opens only when the others are full. If all 320 spots are taken, **ALL ARENAS FULL** appears and the game retries automatically.
 
 Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** in two-minute rounds. You get a random suit when you join and keep it across respawns and maps. The leaderboard in the upper right highlights your nickname and ranks everyone by frags.
 
@@ -81,7 +81,7 @@ Run `npm run dev -- --port auto` to try the game locally. Open the printed addre
 
 ## Online privacy
 
-**Join Arena** connects you over a secure WebSocket. Other players in your arena see your nickname above your character, on the leaderboard, in the kill feed and in brief **JOINED** and **LEFT** messages. Names are uppercase. The server adds a number for duplicates and reserves BOT and YOU. It assigns unique colors and keeps the round going when the first player leaves. If the connection drops, the game retries matchmaking. You may reconnect to a different arena and start with a fresh score. Choose **Solo Match** to play offline.
+**Join Arena** connects you over a secure WebSocket. Other players in your arena see your nickname above your character, on the leaderboard, in the kill feed and in brief **JOINED** and **LEFT** messages. Names are uppercase. Names are unique within each arena. The server rerolls colliding suggestions and avoids the last 128 names in the active arena. For a duplicate name you typed, it adds a number. BOT and YOU are reserved. It assigns unique colors and keeps the round going when the first player leaves. If the connection drops, the game retries matchmaking. You may reconnect to a different arena and start with a fresh score. Choose **Solo Match** to play offline.
 
 On the hosted game, visit measurement and error reporting are optional. **Allow** turns on Google Analytics and Sentry for the current page. Choose **No thanks** or start playing to leave both off. The offline game contains neither service.
 

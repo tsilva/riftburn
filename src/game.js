@@ -680,18 +680,36 @@ const palette=p=>p.peer?humanColors[p.slot]:colors[p.id];
 function validName(name){
  return typeof name==='string'&&/^[A-Z0-9]{1,8}$/.test(name)&&name!=='BOT'&&name!=='YOU'
 }
-function giveName(p,requested){
+// Keep the small legacy tag table stable. Display names have their own deck.
+const prefixes='SIR DR MR MS CAP BIG LIL TINY MINI MEGA BUFF BOLD MAD GRIM EVIL DOOM BOOM RAGE ZAP FIRE ICE YETI WILD FAST SLOW LAZY SHY LOUD RUDE WISE CLUMSY DAFT GOOFY ODD EPIC PRO NOOB AFK LAG BUG NERD GLUM SALTY SLY SOUR SPICY FUZZY BALD RICH DIZZY LOST LAST FAKE REAL ROBO DISCO NAP CRYO EMO SAD RAD ZEN BOSS OOF YEET BONK SUS BRUH'.split(' ');
+const mascots='HAM JAM PIE PEA EGG YAM FIG NUT BUN TEA DIP SUB FRY COD EEL COW CAT DOG PUG BAT FOX ANT BEE RAT OWL RAM YAK EMU BUG GUM MOP DAD MOM BRO PAL GUY LAD WIZ ORC ELF IMP NPC AFK AXE AIM LAG BONK BEAN TOFU TACO SOUP CORN CAKE KIWI SPUD MILK MAYO MISO PEAR BEEF RICE DUCK GOAT FROG MOTH CRAB SEAL WORM BIRD FISH BOAR SLUG TOAD GNAT BEAR YETI DODO OTTER GOOSE SQUID MOOSE SNAIL TROUT PIZZA BAGEL DONUT SOCK CLOG FORK SPOON WIG HAT SHOE BLOB BARD TANK BOSS NINJA'.split(' ');
+const nicknames=[...new Set(prefixes.flatMap(a=>mascots.filter(b=>a!==b&&a.length+b.length<=8).map(b=>a+b)))];
+const recentNames=new Set();
+let deck=[];
+function rollName(skip){
+ let name;
+ do{
+  if(!deck.length)deck=nicknames.slice();
+  const i=floor(rand()*deck.length);
+  name=deck[i];deck[i]=deck[deck.length-1];deck.pop()
+ }while(name===skip||recentNames.has(name)||players.some(p=>p.name===name));
+ return name
+}
+function giveName(p,requested,random=false){
  const others=players.filter(q=>q!==p&&q.peer);
  // Retain a unique numeric alias for older clients still in a match.
  const free=signals.filter((_,i)=>!others.some(q=>q.tag===i));
  const fallback=choice(free);
  p.tag=signals.indexOf(fallback);
- const base=validName(requested)?requested:fallback;
+ const reroll=random&&(recentNames.has(requested)||others.some(q=>q.name===requested));
+ const base=validName(requested)&&!reroll?requested:rollName();
  p.name=base;
  for(let i=2;others.some(q=>q.name===p.name);i++){
   const suffix=String(i);
   p.name=base.slice(0,8-suffix.length)+suffix
  }
+ recentNames.delete(p.name);recentNames.add(p.name);
+ if(recentNames.size>128)recentNames.delete(recentNames.values().next().value)
 }
 const rankedPlayers=()=>players.slice().sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths||a.slot-b.slot);
 function fragNotice(victim){
@@ -716,12 +734,12 @@ function updateActivity(self,next){
  changes(players,next,'LEFT');
  changes(next,players,'JOINED')
 }
-function online(nickname){
- disconnect();startMatch();room=connectRoom(arena,{nickname})
+function online(nickname,random){
+ disconnect();startMatch();room=connectRoom(arena,{nickname,random})
 }
-function allocate(slot,peer,skin,nickname){
+function allocate(slot,peer,skin,nickname,random){
  const p={slot,peer,id:skin,suit:skin,name:'BOT',kills:0,deaths:0};
- spawn(p,starts[slot%starts.length]);if(peer)giveName(p,nickname)
+ spawn(p,starts[slot%starts.length]);if(peer)giveName(p,nickname,random)
  return p
 }
 function resetArena(){
@@ -778,7 +796,7 @@ const arena={
    }
    let i=0;while(players.some(p=>p.slot===i))i++;
    if(i>=32)break;
-   players.push(allocate(i,id,data.suit,data.nickname))
+   players.push(allocate(i,id,data.suit,data.nickname,data.random))
   }
   for(let i=0;players.length<arenaMinimum&&i<arenaMinimum;i++){
    // Bot slots are distinct even when they share one of the four sprites.
@@ -1822,9 +1840,27 @@ function change(delta){
 }
 const joinDialog=document.getElementById('join');
 const nameInput=document.getElementById('nickname');
+const hint=joinDialog.querySelector('#hint'),nameHelp=hint.textContent;
+joinDialog.querySelector('img').src=coverURL;
+// Use the same pixel lettering and shaded edges as the menu.
+{
+ const previous=g;
+ g=joinDialog.querySelector('canvas').getContext('2d');
+ txt('JOIN ARENA',0,4,3,'#681805','left',1,1,4);
+ txt('JOIN ARENA',0,0,3,gradient(0,28,'#fffbe6','#ffe5ac','#ff9038'),'left',1,1,4);
+ g=previous
+}
+let suggested;
+function updateName(){
+ nameInput.removeAttribute('aria-invalid');
+ hint.textContent=nameHelp;
+ document.getElementById('name-length').textContent=nameInput.value.length+' / 8'
+}
 function suggestName(){
- nameInput.value=choice(signals.filter(n=>n!==nameInput.value));
- nameInput.setCustomValidity('');if(!pad.enabled)nameInput.select()
+ suggested=rollName(nameInput.value.toUpperCase());
+ nameInput.value=suggested;
+ updateName();
+ if(!pad.enabled){nameInput.focus();nameInput.select()}
 }
 function askName(){
  release();
@@ -1837,18 +1873,19 @@ function askName(){
 joinDialog.querySelector('[data-random]').onclick=suggestName;
 joinDialog.querySelector('[data-cancel]').onclick=()=>joinDialog.close();
 nameInput.onfocus=()=>nameInput.select();
-nameInput.oninput=()=>nameInput.setCustomValidity('');
+nameInput.oninput=updateName;
 joinDialog.querySelector('form').onsubmit=e=>{
  e.preventDefault();
  if(pad.blocked)return;
- const name=nameInput.value.trim().toUpperCase();
- if(!validName(name)){
-  nameInput.setCustomValidity('Use 1 to 8 letters or digits. BOT and YOU are reserved.');
-  nameInput.reportValidity();return
+ const raw=nameInput.value.trim(),name=raw.toUpperCase();
+ if(!/^[a-zA-Z0-9]+$/.test(raw)||!validName(name)){
+  nameInput.setAttribute('aria-invalid','true');
+  hint.textContent=name==='BOT'||name==='YOU'?name+' is reserved. Try another name.':'Use 1 to 8 letters (A–Z) or digits (0–9).';
+  nameInput.focus();return
  }
  joinDialog.close();screenEl.focus();
  if(pad.enabled)pad.fullscreen(true);
- online(name)
+ online(name,name===suggested)
 };
 function action(){
  audioInit();let s=names[page][sel];if(s!=='SOLO MATCH'&&s!=='NEXT MAP'&&page!=='options')sound('menu');

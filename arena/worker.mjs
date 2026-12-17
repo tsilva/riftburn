@@ -123,7 +123,7 @@ export class Crucible {
   sync(){
     if(this.clients.size){
       const active=[...this.clients.values()].filter(p=>!p.pending);
-      if(active.length)this.match.roster(active.map(p=>[p.id,{suit:p.suit,nickname:p.nickname}]));
+      if(active.length)this.match.roster(active.map(p=>[p.id,{suit:p.suit,nickname:p.nickname,random:p.random}]));
     }else{
       clearInterval(this.timer);
       this.match=null;
@@ -176,6 +176,7 @@ export class Crucible {
       try{command=JSON.parse(data)}catch{return this.remove(ws,4002)}
       if(c.pending){
         c.nickname=command?.nickname;
+        c.random=command?.random===true;
         c.pending=false;c.input=0;this.sync();return
       }
       this.match.input(c.id,command);

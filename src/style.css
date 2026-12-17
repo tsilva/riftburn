@@ -2,21 +2,65 @@
 aside{position:fixed;right:12px;bottom:12px;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#180d0aee;border:1px solid #aa5a34;font:14px/1.35 system-ui;color:#ffe8b5;max-width:min(400px,90vw)}
 aside button{background:#46251a;border:1px solid #cb8456;color:inherit;padding:5px 12px;cursor:pointer;font:inherit}
 aside button:hover,aside button:focus{background:#833c1d}
-#join{box-sizing:border-box;width:min(410px,94vw);padding:clamp(18px,4vw,32px);border:2px solid #a36940;border-top:4px solid #ff9a49;background:linear-gradient(145deg,#321613,#120d10 68%);color:#fff1ce;box-shadow:0 0 0 5px #160c0a,0 18px 70px #000b;font:bold 16px monospace;text-transform:uppercase}
-#join::backdrop{background:#080207bb}
-#join .arena-label{font-size:13px;letter-spacing:4px;color:#ffb35a}
-#join h1{font:900 36px/1.1 monospace;letter-spacing:1px;margin:6px 0 24px;text-shadow:0 4px #7c2816}
-#join label{letter-spacing:1px;font-size:14px}
-#join .name-field,#join .join-buttons{display:flex;gap:8px;margin-top:8px}
-#join input,#join button{font:inherit;text-transform:uppercase;color:inherit;border:1px solid #855233;padding:12px;background:#351d19}
-#join input{box-sizing:border-box;min-width:0;flex:1;background:#0e090a;letter-spacing:3px;font-size:22px;user-select:text;touch-action:auto}
-#join input::selection{background:#993614;color:#fff4d2}
-#join button{cursor:pointer;letter-spacing:1px}
-#join svg{display:block;width:24px;color:#ffb953}
-#join [type=submit]{flex:1;background:linear-gradient(#c73716,#88130a);border-color:#ff8c44}
-#join :focus-visible{outline:2px solid #ffbd62;outline-offset:1px}
-#join button:hover{filter:brightness(1.35)}
-#join p{font:14px/1.4 system-ui;text-transform:none;color:#dfc4ae;margin:10px 0 24px}
+#join{
+  --gutter:clamp(16px,5vw,28px);
+  width:min(464px,94vw);max-height:calc(100dvh - 16px);max-width:none;
+  padding:0;border:1px solid #b75a30;color:#fff0cd;
+  background:linear-gradient(135deg,#301615,#160d10 60%);
+  box-shadow:0 0 0 4px #100607,0 22px 80px #000b,inset 0 0 0 3px #371916;
+  font:bold 16px monospace;text-transform:uppercase;touch-action:pan-y;
+}
+#join::backdrop{background:#080307bf;backdrop-filter:blur(4px)}
+#join form{padding:0 var(--gutter) var(--gutter)}
+#join header{
+  position:relative;isolation:isolate;overflow:hidden;
+  margin:0 calc(-1 * var(--gutter)) 22px;padding:31px var(--gutter);
+  background:#240909;border-bottom:2px solid #e86a2f;
+}
+#join header img{position:absolute;width:100%;right:0;top:-16%;z-index:-2}
+#join header:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#130406 0%,#1d0708eb 32%,#27040400 74%),linear-gradient(transparent 62%,#18060680);border-top:2px solid #ffb155}
+#join .arena-label,#join label{display:flex;align-items:center;font-size:13px;letter-spacing:1.6px;color:#ffb964}
+#join .arena-label:before{content:"";width:7px;height:7px;transform:rotate(45deg);background:#ff762b;box-shadow:0 0 10px #ff5a23;margin:0 10px 0 2px}
+#join h1{width:min(235px,58%);margin:11px 0 0}
+#join canvas{height:auto}
+#join label{justify-content:space-between}
+#name-length{color:#d4ad8d;letter-spacing:0}
+#join .name-field,#join .join-buttons{display:flex;gap:10px;margin-top:8px}
+#join input,#join button{font:inherit;text-transform:uppercase;color:inherit;border:1px solid #8e5335;padding:0 16px;min-height:50px;background:linear-gradient(#482625,#2c1718)}
+#join input{min-width:0;flex:1;background:#0d070a;box-shadow:inset 0 3px #030203;letter-spacing:3px;font-size:24px;user-select:text;touch-action:auto;min-height:58px}
+#join input::selection{background:#88320f;color:white}
+#join button{display:flex;align-items:center;justify-content:center;cursor:pointer;letter-spacing:1px;box-shadow:inset 0 2px #ffffff12,0 3px #0a0507;text-shadow:0 2px #3c1106}
+#join [data-random]{color:#ffcb78;background:linear-gradient(#643017,#3c1b13);border-color:#b06436}
+#join [data-random] svg{width:24px;transform:rotate(12deg)}
+#join [type=submit]{flex:1;gap:14px;background:linear-gradient(#e54210,#98170c);border-color:#ff883a;box-shadow:inset 0 2px #ffaf54,0 3px #5a1109}
+#join [type=submit] svg{width:18px;color:#ffdd8f}
+#join [data-cancel]{width:28%;color:#e6c6ab}
+#join :focus-visible{outline:2px solid #ffbf5d;outline-offset:2px}
+#join button:hover{filter:brightness(1.25)}
+#join button:active{transform:translateY(2px);box-shadow:none}
+#join p{font:14px/1.4 system-ui;text-transform:none;color:#dfc4ae;margin:11px 0 24px}
+#join .name-field:has([aria-invalid]) + p{color:#ff9878}
+#join input[aria-invalid]{outline-color:#ff683b}
+@media (max-width:390px){
+  #join .arena-label{font-size:11px;letter-spacing:1px}
+  #join button{font-size:14px;padding:0 12px}
+  #join input{font-size:20px;padding:0 10px}
+  #join header{padding-block:20px}
+}
+@media (max-height:480px){
+  #join{--gutter:18px;width:min(480px,94vw)}
+  #join header{margin-bottom:14px;padding-block:16px}
+  #join header img{top:50%;transform:translateY(-32%)}
+  #join .arena-label{display:none}
+  #join h1{width:170px;margin:0}
+  #join p{font-size:13px;margin:8px 0 14px}
+  #join button,#join input{min-height:44px}
+  #join .name-field{margin-top:5px}
+}
+@media (max-height:260px){
+  #join header{display:none}
+  #join form{padding-block:10px}
+}
 
 html,body{overscroll-behavior:none}
 #stage{position:fixed;inset:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);-webkit-touch-callout:none;-webkit-user-select:none}
@@ -65,12 +109,6 @@ html,body{overscroll-behavior:none}
 #pad [data-pad=stick].pressed{background:#2c11094d}
 #pad [data-pad=stick].sprint{border-color:#ff8c43;box-shadow:0 0 10px #ff5f2770}
 @media (orientation:landscape) and (max-height:480px){
-  #join{width:min(520px,90vw);padding:12px 18px;max-height:calc(100dvh - 16px);overflow:auto;touch-action:pan-y}
-  #join .arena-label{display:none}
-  #join h1{font-size:24px;margin:0 0 8px}
-  #join p{font-size:13px;margin:6px 0}
-  #join button,#join input{padding:8px;min-height:44px}
-  #join .name-field{margin-top:4px}
   aside{width:40vw;right:max(12px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));font-size:12px}
   aside button{min-height:36px}
 }

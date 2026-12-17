@@ -1,7 +1,7 @@
 // The server chooses the room. No device discovery or client-hosted matches.
 export const endpoint='wss://riftburn-arena.eng-tiago-silva.workers.dev/ws';
 
-export function connectRoom(api,{Socket=WebSocket,nickname}={}){
+export function connectRoom(api,{Socket=WebSocket,nickname,random}={}){
   let socket,closed=false,ready=false,label='CONNECTING',attempt=0,timer;
   let previous='',last=0,sent=0;
   function retry(ws,reason){
@@ -29,7 +29,7 @@ export function connectRoom(api,{Socket=WebSocket,nickname}={}){
       if(!self){
         if(typeof state?.id!=='string'||!state.id)return timeout();
         self=state.id;
-        if(nickname)ws.send(JSON.stringify({nickname}));
+        if(nickname)ws.send(JSON.stringify({nickname,random}));
         return;
       }
       if(!api.receive(self,state))return;

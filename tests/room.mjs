@@ -200,6 +200,20 @@ test('names are sent once per connection, never in the address',t=>{
   link.leave()
 });
 
+test('duplicate rolls get fresh names, including after a player leaves',()=>{
+  const match=createMatch();
+  const peers=Array.from({length:32},(_,i)=>['p'+i,{suit:0,nickname:'MADTOFU',random:true}]);
+  match.roster(peers);
+  const names=match.step(.05).p.map(p=>p[7]);
+  assert.equal(names[0],'MADTOFU');
+  assert.equal(new Set(names).size,32);
+  assert(names.every(n=>/^[A-Z]{1,8}$/.test(n)));
+  match.roster(peers.slice(1));
+  match.roster([...peers.slice(1),['new',peers[0][1]]]);
+  const next=match.step(.05).p.find(p=>p[1]==='new');
+  assert(!names.includes(next[7]));
+});
+
 test('same-name players remain distinct across roster changes and legacy clients',()=>{
   const match=createMatch();
   const peers=Array.from({length:32},(_,i)=>['id'+i,{suit:i%4,nickname:'LONGNAME'}]);

@@ -1,4 +1,17 @@
 require('./simulation.cjs')(`
+ const rolls=new Set();
+ assert(nicknames.length>5000);
+ for(let i=0;i<nicknames.length;i++){
+  const rolled=rollName();
+  assert(validName(rolled));
+  assert(!rolls.has(rolled));
+  rolls.add(rolled)
+ }
+ assert(rolls.has(rollName()));
+ console.log(rolls.size,'unique nickname suggestions before deck refill')
+`);
+
+require('./simulation.cjs')(`
  const colors=Array.from({length:4},()=>['#000','#fff']);
  const fire='#ff3212';
  // The simulation harness seeds the random stream, so this sequence is repeatable.
