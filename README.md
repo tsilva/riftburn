@@ -23,6 +23,6 @@ Other players can see your nickname, and it may appear in **High Scores**. Choos
 
 ## Credits
 
-The Pulse shot is an original synthesized effect. The other 20 sound effects come from [FreeDM 0.13.0](https://github.com/freedoom/freedoom/releases/tag/v0.13.0). The [Freedoom copyright and license](public/Freedoom.txt) travel with both builds.
+The Pulse and Railgun shots are original synthesized effects. The other 19 sound effects come from [FreeDM 0.13.0](https://github.com/freedoom/freedoom/releases/tag/v0.13.0). The [Freedoom copyright and license](public/Freedoom.txt) travel with both builds.
 
 The seven announcer clips were synthesized offline with meSpeak 2.0.2 (US English) and processed with FFmpeg. Both builds include the resulting audio.

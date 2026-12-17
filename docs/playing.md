@@ -2,7 +2,7 @@
 
 [Play Riftburn](https://riftburn.tsilva.eu/) on desktop or in landscape on a phone or tablet. Select **Join Arena** and type a public nickname of up to eight letters or digits. Press **Enter** to accept the suggested name or roll the die for another. You can try over 5,800 names like **MADTOFU** and **SIRGOOSE** before the deck repeats. Matchmaking puts you in the fullest arena with a free spot. Each of the ten arenas holds up to 32 people. A new one opens only when the others are full. If all 320 spots are taken, **ALL ARENAS FULL** appears and the game retries automatically.
 
-Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** in two-minute rounds. You get a random suit when you join and keep it across respawns and maps. The leaderboard in the upper right highlights your nickname and ranks human players by frags. The Tab and results tables also show only human players. Bot scores still count toward the match outcome. The kill feed shows an elimination only when a human player is involved.
+Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** in two-minute rounds. You get a random suit when you join and keep it across respawns and maps. The leaderboard in the upper right highlights your nickname and ranks human players by frags. The Tab and results tables also show only human players. Bot scores still count toward the match outcome. The kill feed shows an elimination only when a human player is involved. Frag messages identify enemies by type and players by nickname.
 
 **High Scores** on the title screen shows the five best rounds across all online arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. More frags win, then fewer deaths, then the earlier entry. Bots and solo matches cannot take a spot. Nicknames are shared, so anyone using the same name can improve its record.
 
@@ -54,18 +54,18 @@ The white arrow on the minimap shows your position and facing. Skulls mark oppon
 
 ## Finding weapons
 
-Every life starts with Pulse. Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. Look for the same details on pickups and in other players’ hands, such as Scatter’s twin barrels and Arc’s green core. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. The first time you pick up a weapon each life, you equip it automatically. Ammo packs refill only weapons you own.
+In solo and online matches, you start each life with the **Railgun** equipped and five shots. Switch to **Pulse** in slot 1 for 48 backup rounds. Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. Look for the same details on pickups and in other players’ hands, such as Scatter’s twin barrels and Arc’s green core. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. You automatically equip a new weapon when you pick it up. A duplicate adds ammo instead. Ammo packs refill only weapons you own.
 
-| Slot | Weapon | Chance per spawn |
+| Slot | Weapon | Chance per pickup |
 | --- | --- | --- |
-| 1 | Pulse | Starter |
+| 1 | Pulse | Backup only |
 | 2 | Reapers | 45% |
 | 3 | Scatter | 28% |
 | 4 | Arc | 16% |
 | 5 | Railgun | 8% |
 | 6 | Nova | 3% |
 
-**Railgun** fires a fast violet bolt with a white core. It pierces fighters in its path until it hits a solid surface. Lead moving targets across long sightlines.
+**Railgun** fires a fast violet bolt between two exposed rails. Watch the central capacitor drain and light back up after the shot. The bolt pierces fighters in its path until it hits a solid surface. Lead moving targets across long sightlines.
 
 **Rocket jump** with the Nova by looking sharply down and firing at the floor just in front of you. The blast launches you up and away from the impact. It costs ammo and deals splash damage, so check your health first.
 

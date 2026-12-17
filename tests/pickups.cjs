@@ -1,6 +1,11 @@
 require('./simulation.cjs')(`
  startMatch();
- const fresh=p=>{assert.equal(rank(p.gun),1);assert.equal(p.owned,2);assert.equal(p.ammo.filter(Boolean).length,1)};
+ const fresh=p=>{
+  const player=human(p);
+  assert.equal(rank(p.gun),player?5:1);
+  assert.equal(p.owned,player?10:2);
+  assert.deepEqual(p.ammo,[0,48,0,player?5:0,0,0])
+ };
  players.forEach(fresh);
  const counts=[0,0,0,0,0,0];
  for(let n=0;n<100;n++)counts[rank(rollGun(n+.5))-1]++;
@@ -9,9 +14,12 @@ require('./simulation.cjs')(`
   const k=ranks[i],prev=ranks[i-1];
   assert(power[k]>power[prev]);
   assert(power[k]/cooldown[k]>power[prev]/cooldown[prev]);
-  selectGun(k);assert.equal(me.gun,ranks[0]);
+  selectGun(k);assert.equal(me.gun,3);
  }
- me.ammo[1]=0;assert(replenish(me));fresh(me);
+ me.ammo[3]=0;me.cool=0;shoot(me,me.angle);
+ assert.equal(me.gun,1);assert.equal(me.ammo[1],48);
+ me.ammo[1]=24;assert(replenish(me));assert.equal(me.ammo[3],1);
+ selectGun(3);assert.equal(me.gun,3);assert.equal(me.ammo[1],48);
  const remaining=players;players=[me];
  const vest=drops.find(d=>d.k==='a'&&d.y===inset+18.5);
  Object.assign(me,{x:vest.x,y:vest.y-.7,z:ground(vest.x,vest.y)});
@@ -24,8 +32,9 @@ require('./simulation.cjs')(`
  spawn(me,starts[0]);assert.equal(me.armor,25);
  for(let i=1;i<6;i++){
   const k=ranks[i],d=caches[0];d.gun=k;d.t=0;
+  if(k===3)me.ammo[k]=0; // A Railgun pickup now refills an owned weapon.
   Object.assign(me,{x:d.x,y:d.y,z:ground(d.x,d.y),vx:0,vy:0,air:false});
-  tick(.01);assert.equal(me.gun,k);assert(me.owned&(1<<k));assert(me.ammo[k]>0);
+  tick(.01);assert.equal(me.gun,k===3?1:k);assert(me.owned&(1<<k));assert(me.ammo[k]>0);
   assert(d.t>=6&&d.t<10);
   selectGun(1);assert.equal(me.gun,1);
   me.ammo[k]=1;takeWeapon(me,k);assert.equal(me.gun,1);

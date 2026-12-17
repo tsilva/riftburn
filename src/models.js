@@ -206,7 +206,7 @@ export function model(suit,theta,step,air,shot,palette,gun=1,hand=1){
     rect(-radius,-radius,2*radius,2,steel);
     rect(1-radius,1-radius,2*radius-2,1,fire)
    },2);
-   if(gun!==4){
+   if(gun!==4&&gun!==3){
     const from=at(2,0,-radius+1),to=at(reach-2,0,-radius+1);
     link(from,to,3,steel,gun===0?silver:fire)
    }
@@ -222,6 +222,18 @@ export function model(suit,theta,step,air,shot,palette,gun=1,hand=1){
    if(gun===0){
     for(const s of [-1,1])cap(at(reach,s*4),4,iron,2.4);
     part(at(reach,0,-6),()=>rect(-1,-1,2,3,'#ff401e'),4)
+   }else if(gun===3){
+    for(const s of [-1,1]){
+     const gap=s*(5+Math.round(recoil/2));
+     const y=gap*(1-Math.min(1,front));
+     const tip=at(reach,gap,y);
+     if(front>.68)link(at(7,gap,y),tip,4,steel,fire);
+     part(tip,()=>{
+      g.scale(Math.max(.25,front),1);
+      rect(-4,-5,8,10,ink);rect(-3,-4,6,8,steel);
+      rect(-2,-3,4,6,iron);rect(-s-1,-3,2,6,fire)
+     },4)
+    }
    }else if(gun===4&&front>.55){
     const gap=8+recoil;
     for(const s of [-1,1]){
@@ -241,7 +253,7 @@ export function model(suit,theta,step,air,shot,palette,gun=1,hand=1){
      }
     },4)
    }else if(gun!==4){
-    cap(at(reach),gun===3?5:4,fire,2);
+    cap(at(reach),4,fire,2);
     part(at(reach,0,-6),()=>rect(-2,-1,4,2,fire),4)
    }
   }

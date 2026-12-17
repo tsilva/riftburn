@@ -61,7 +61,7 @@ require('./simulation.cjs')(`
   assert.equal(players.length,5);
   assert(free(imp.x,imp.y)&&sight(me,imp));
   assert.equal(imp.hp,14);assert.equal(imp.armor,0);assert.equal(imp.immune,0);
-  me.cool=0;shoot(me,atan2(imp.y-me.y,imp.x-me.x));
+  selectGun(1);me.cool=0;shoot(me,atan2(imp.y-me.y,imp.x-me.x));
   assert.equal(me.kills,1);assert.equal(imp.hp,0);
   spawn(imp);assert.equal(imp.immune,0);assert.equal(imp.hp,14);
   players=[me,imp];
@@ -261,7 +261,7 @@ require('./simulation.cjs')(`
  assert(!melee(me)&&melee(beast));
  me.immune=beast.immune=me.cool=beast.cool=0;
  shoot(beast,-Math.PI/2);assert.equal(beast.ammo[1],48);
- shoot(me,Math.PI/2);assert.equal(me.ammo[1],47);
+ selectGun(1);me.cool=0;shoot(me,Math.PI/2);assert.equal(me.ammo[1],47);
  for(let i=0;i<150&&me.hp===100;i++)tick(.02);
  assert(me.hp<100&&dist(me,beast)<=1.1);assert.equal(beast.ammo[1],48);
  assert(beast.burst>0);const hp=me.hp;

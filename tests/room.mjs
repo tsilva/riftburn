@@ -532,6 +532,13 @@ test('one deadline across late joins, intermission, departures and a full map cy
   const a=['a',{suit:2,nickname:'ORBIT'}],b=['b',{suit:3,nickname:'DAWN'}];
   match.roster([a]);
   const first=match.step(.05);
+  function checkLoadout(row){
+    const player=!!row[1];
+    assert.equal(row[3][6],player?3:1);
+    assert.equal(row[3][18],player?10:2);
+    assert.deepEqual(row[4],[0,48,0,player?5:0,0,0]);
+  }
+  first.p.forEach(checkLoadout);
   assert.equal(first.left,120);
   assert.equal(first.m,0);
   for(let i=0;i<3;i++){
@@ -539,6 +546,7 @@ test('one deadline across late joins, intermission, departures and a full map cy
     now=start+87321;
     match.roster([a,b]);
     const joined=match.step(.05);
+    checkLoadout(joined.p.find(p=>p[1]==='b'));
     assert.deepEqual([joined.m,joined.r,joined.left],[i,i+1,33]);
     now=start+119999;
     assert.equal(match.step(.05).left,1);
@@ -557,7 +565,8 @@ test('one deadline across late joins, intermission, departures and a full map cy
     const next=match.step(.05);
     assert.deepEqual([next.r,next.m,next.left,next.nextIn],[i+2,(i+1)%3,120,0]);
     assert.deepEqual(next.p.filter(p=>p[1]).map(p=>[p[1],p[2],p[7]]),[['a',2,'ORBIT'],['b',3,'DAWN']]);
-    assert(next.p.every(p=>p[3][6]===1&&p[3][7]===0&&p[3][8]===0&&p[3][18]===2));
+    next.p.forEach(checkLoadout);
+    assert(next.p.every(p=>p[3][7]===0&&p[3][8]===0));
     assert(!next.o.length&&!next.f.length);
   }
 });

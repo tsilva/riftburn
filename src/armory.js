@@ -111,23 +111,40 @@ export function sideWeapon(gun,frame=-1,beat=0){
    poly('#a0ffeb',56,v,63,v-s*4,65,v,75,20+s*7,64,v+s*2,62,v-s)
   }
  }else if(gun===3){
+  // The split muzzle stays open at pickup scale. The coils slide back
+  // with the rails, while the capacitor drains and recharges in place.
+  const charged=frame<0||frame>=13,flash=frame>=0&&frame<3;
+  const light=flash?white:charged?hot:'#71329c';
   grip(22,22);
-  plate(6,12,32,17,'#612775','#d8b0fb');
-  plate(27,15,55,10,'#572070','#eab5ff');
-  box(28,18,52,4,hot);box(28,19,51,1,white);
-  for(let i=0;i<6;i++){
-   const x=28+i*8,y=5+i%2-(frame>=0&&Math.abs(frame-i-2)<2?3:0);
-   poly(ink,x,16,x+12,y-2,x+9,16);
-   poly('#9943c7',x+2,15,x+11,y,x+7,15);
-   poly(i===cycle?white:'#efbfff',x+2,14,x+11,y,x+7,11);
-   box(x+4,24,4,3,iron);box(x+4,24,4,1,hot)
+  poly(ink,3,13,16,11,40,13,44,28,16,29,3,33);
+  plate(5,14,18,14);plate(30,12,15,20);
+  box(5,16,3,14,steel);box(9,18,9,3,light);
+  for(const s of [-1,1]){
+   const y=20+s*(7+Math.round(recoil/2)),end=81-recoil;
+   plate(33,y-4,end-32,9,iron,silver);
+   box(35,y-2,end-36,2,steel);
+   box(36,y-s*3,end-35,2,light);
+   for(let i=0;i<3;i++){
+    const x=43+i*11-recoil;
+    box(x-1,y-4,9,8,ink);
+    for(let j=0;j<3;j++){
+     box(x+j*2,y-3,2,6,copper);box(x+j*2,y-3,1,5,gold);
+     box(x+j*2,y-3,1,1,cream)
+    }
+   }
+   plate(end-5,y-5,7,10);
+   box(end-3,y-2,4,3,light);
+   if(charged)box(38+cycle*5,y-s*3,4,1,white)
   }
-  plate(76,14,6,12,iron,hot);disk(20,20,11,ink);disk(20,20,10,hot);
-  crest(20,20);
-  for(let i=0;i<4;i++){
-   const a=(cycle+i*2)*Math.PI/4;
-   box(19+Math.round(9*Math.cos(a)),19+Math.round(9*Math.sin(a)),2,2,white)
+  if(flash){box(34,18,49,5,hot);box(34,19,49,2,white)}
+  else if(charged){
+   const x=42+cycle*4;
+   poly(white,x,15,x+2,15,x,19,x+4,20,x+1,25,x+1,21,x-3,20)
   }
+  plate(11,10,26,20);
+  for(const [r,color] of [[12,ink],[10,silver],[9,iron],[8,ink],[7,light],[5,'#390e5a']])disk(24,20,r,color);
+  if(charged||flash){disk(24,20,4,hot);disk(24,20,2,white)}
+  for(let i=0;i<4;i++)box(35,25-i*4,4,2,charged||frame>=6+i*2?hot:ink)
  }else{
   grip(21,24);
   plate(5,12,36,17,rust);plate(15,7,24,25);

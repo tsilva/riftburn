@@ -1,6 +1,19 @@
 const fs=require('node:fs');
 const simulate=require('./simulation.cjs');
 const source=fs.readFileSync('src/game.js','utf8');
+// The rail discharge starts with the trigger and the tail spans the next shot.
+const samples=require('../src/sounds.json');
+const [origin,rate,level,tail,data]=samples.railgun;
+const pcm=Buffer.from(data,'base64');
+const assert=require('node:assert/strict');
+assert.equal(origin,'RIFTBURN_RAILGUN');
+assert.equal(pcm.length,Math.round(rate*tail));
+assert(level>0&&pcm.subarray(0,rate*.01).some(v=>Math.abs(v-128)>80));
+simulate(`
+ assert.equal(weaponSounds[3],'railgun');
+ assert(${tail}>cooldown[3]);
+`);
+
 const begin=source.indexOf('function sound('),end=source.indexOf('function music()',begin);
 if(begin<0||end<=begin)throw Error('Missing audio mixer');
 

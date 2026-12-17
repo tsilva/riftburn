@@ -609,7 +609,7 @@ const defaultStarts=[[10,17],[10,3],[3,10],[17,10],[2,2],[18,2],[18,18],[2,18],[
 // Slot rank is independent of the original sprite and sound indices.
 const ranks=[1,5,0,4,3,2], rank=k=>ranks.indexOf(k)+1;
 const weaponNames=['SCATTER','PULSE','NOVA','RAILGUN','ARC','REAPERS'];
-const weaponSounds=['blast','pulse','nova','lance','arc','twins'];
+const weaponSounds=['blast','pulse','nova','railgun','arc','twins'];
 function shotSound(p,listener){
  sound(melee(p)?'hit':weaponSounds[p.gun],p===listener?1:.36,p,listener)
 }
@@ -734,8 +734,18 @@ function giveName(p,requested,random=false){
  if(recentNames.size>128)recentNames.delete(recentNames.values().next().value)
 }
 const rankedPlayers=()=>players.slice().sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths||a.slot-b.slot);
+function combatName(p){
+ return human(p)?p.name:botRoles[p.id].label.replace(/^\d+ /,'')
+}
 function fragNotice(victim){
- return victim?'FRAGGED '+(victim.peer?victim.name:'A BOT'):'FRAG'
+ if(!victim)return 'FRAG';
+ if(human(victim))return 'FRAGGED '+victim.name;
+ const type=combatName(victim);
+ return 'FRAGGED '+(/^[AEIOU]/.test(type)?'AN ':'A ')+type
+}
+// The feed outlives a respawn. Keep the enemy type from the moment of the frag.
+function fragEvent(p,q,t,previous){
+ return {p,q,t,killer:previous?.killer??combatName(p),victim:previous?.victim??combatName(q)}
 }
 const human=p=>p===me||!!p.peer;
 // Keep bot scores for round outcomes, separate from the human scoreboard.
@@ -1041,10 +1051,13 @@ const arena={
   }
   orbs=s.o.map(([i,x,y,z,vx,vy,vz,t])=>({owner:bySlot(i),x,y,z,vx,vy,vz,t})).filter(o=>o.owner);
   rails=shots.map(([i,x,y,z,dx,dy,slope,range,age])=>({owner:bySlot(i),x,y,z,dx,dy,slope,range,age})).filter(r=>r.owner);
-  feed=s.f.map(([p,q,t])=>({p:bySlot(p),q:bySlot(q),t})).filter(h=>h.p&&h.q&&showFrag(h.p,h.q));
+  feed=s.f.map(([p,q,t])=>({p:bySlot(p),q:bySlot(q),t}))
+   .filter(h=>h.p&&h.q&&showFrag(h.p,h.q))
+   .map(({p,q,t})=>fragEvent(p,q,t,first?null:feed.find(h=>
+    identity(h.q)===identity(q)&&h.q.deaths===q.deaths&&identity(h.p)===identity(p))));
   if(me.dead){
    const killer=bySlot(me.killer)??feed.find(h=>h.q===me)?.p;
-   deathBy=killer===me?'NOVA BLAST':killer?.name||'ARENA'
+   deathBy=killer===me?'NOVA BLAST':killer?combatName(killer):'ARENA'
   }
   winner=bySlot(s.w)||null;return true
  }
@@ -1105,10 +1118,12 @@ function spawn(p,start){
   const risk=min(...rivals.map(q=>dist(o,q)-(sight(o,q)?6:0)));
   return min(10,risk)-max(0,nearest-10)*.3
  }
- const imp=p.id===impId;
- const hp=imp?power[1]:100,armor=human(p)?25:botRoles[p.id??skeletonId].armor;
- const immune=human(p)?spawnShield:imp?0:start?.7:1.35;
- Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp,armor,salvo:0,rush:0,dodge:0,vx:0,vy:0,dead:0,angle:atan2(N/2-pos.y,N/2-pos.x),cool:.28,immune,gun:1,owned:2,ammo:[0,48,0,0,0,0],pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:-1,think:0,strafe:1,react:.6});
+ const imp=p.id===impId,player=human(p);
+ const gun=player?3:1;
+ const ammo=[0,capacities[1],0,player?capacities[3]:0,0,0];
+ const hp=imp?power[1]:100,armor=player?25:botRoles[p.id??skeletonId].armor;
+ const immune=player?spawnShield:imp?0:start?.7:1.35;
+ Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp,armor,salvo:0,rush:0,dodge:0,vx:0,vy:0,dead:0,angle:atan2(N/2-pos.y,N/2-pos.x),cool:.28,immune,gun,owned:(1<<1)|(1<<gun),ammo,pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:-1,think:0,strafe:1,react:.6});
  // Corner spawns look along the staircase, clear of the corner buttresses.
  if(mapId===0&&abs(pos.x-N/2)===8&&abs(pos.y-N/2)===8)p.angle=pos.y<N/2?Math.PI/2:-Math.PI/2;
  if(p===me){smirk=pain=0;cameraZ=p.z;look=land=0;ouch=kick=hit=walk=swap=velocity=noteTime=0;flash=.2;if(!start)sound('respawn')}
@@ -1421,12 +1436,12 @@ function damage(q,p,value){
  if(q.hp<=0){
  q.hp=0;q.deaths++;q.dead=2.1;p.kills+=q===p?-1:1;
  q.killedBy=p===q?null:p;
- if(q===me){deathBy=p===q?'NOVA BLAST':p.name;lostLife(p===q?null:p)}
+ if(q===me){deathBy=p===q?'NOVA BLAST':combatName(p);lostLife(p===q?null:p)}
  if(p===me&&q!==me){
   if(!p.dead)earnedFrag(q,clock);
   smirk=1.35;notify(fragNotice(q));sound('frag');hit=.3
  }
- if(showFrag(p,q)){feed.unshift({t:3.1,p,q});if(feed.length>3)feed.pop()}
+ if(showFrag(p,q)){feed.unshift(fragEvent(p,q,3.1));if(feed.length>3)feed.pop()}
  spray(q.x,q.y,q.z+.55,'#ac100b',24,4);spray(q.x,q.y,q.z+.45,gold,9,2);
  leaveRemains(q,10);sound(p.gun===2?'gib':'fall',1,q);
  if(!room&&p.kills>=limit){winner=p;menu('end');sound('begin')}
@@ -2143,9 +2158,9 @@ function hud(h){
   for(const [i,e] of feed.entries()){
    const y=feedY+i*14;
    rect(W-144,y,135,12,'#10090db5');
-   txt(e.p.name,W-86,y+3,1,palette(e.p)[1],'right',1);
+   txt(e.killer,W-86,y+3,1,palette(e.p)[1],'right',1);
    skull(W-77,y+7,.53,dim);
-   txt(e.q.name,W-68,y+3,1,palette(e.q)[1],'left',1)
+   txt(e.victim,W-68,y+3,1,palette(e.q)[1],'left',1)
   }
  }
  if(medal&&!p.dead&&clock-medal.time<1.6){
@@ -2159,7 +2174,12 @@ function hud(h){
   heavy(medal.title,center,35,size,gradient(35,14,'#fff9d8','#ffdd8a','#ff6229'),'center');
   txt(line,center,55,1,gold,'center',1);
   g.restore()
- }else if(noteTime>0&&!p.dead)heavy(notice,W/2,33,pad.enabled&&notice.length>11?1:2,gold,'center');
+ }else if(noteTime>0&&!p.dead){
+  const size=pad.enabled&&notice.length>11?1:2;
+  const half=Math.ceil(notice.length*(6.5*size+1)/2)+6;
+  rect(W/2-half,30,half*2,7*size+7,'#10090de0');
+  heavy(notice,W/2,33,size,gold,'center')
+ }
  else if(!p.dead&&p.armor>=armorCap&&drops.some(d=>d.k==='a'&&d.t<=0&&inReach(p,d)))heavy('ARMOR FULL',W/2,33,2,'#55dfed','center');
  if(p.immune>0&&!p.dead&&!nextIn&&(!room||room.ready)){
   const width=round(96*clamp(p.immune/spawnShield));

@@ -29,7 +29,14 @@ require('./simulation.cjs')(`
  startMatch();
  assert(players.slice(1).every(p=>p.name==='BOT'));
  players[1].immune=0;damage(players[1],me,300);
- assert.equal(notice,'FRAGGED A BOT');
+ assert.equal(notice,'FRAGGED AN IMP');
+ assert.equal(feed[0].victim,'IMP');
+ players[1].id=bastionId;
+ assert.equal(feed[0].victim,'IMP');
+ for(const [id,type] of [[skeletonId,'A SKELETON'],[ravagerId,'A RAVAGER'],[bastionId,'A BASTION'],[veilId,'A VEIL'],[impId,'AN IMP']]){
+  assert.equal(fragNotice({id}),'FRAGGED '+type)
+ }
+ assert.equal(fragNotice(null),'FRAG');
  startMatch();room={host:true};
  arena.roster('host',[['second',{suit:0}]]);
  const other=players.find(p=>p.peer==='second');
@@ -66,7 +73,12 @@ require('./simulation.cjs')(`
   assert.equal(rankedPlayers()[0],me);
   assert.equal(me.kills,count);
  };
- frag(botTarget,1);assert.equal(notice,'FRAGGED A BOT');assert(smirk>0);
+ frag(botTarget,1);assert.equal(notice,'FRAGGED AN IMP');assert(smirk>0);
+ assert.equal(feed[0].victim,'IMP');
+ const respawn=JSON.parse(JSON.stringify(arena.snapshot()));
+ const row=respawn.p.find(p=>p[0]===botTarget.slot);
+ row[2]=bastionId;row[6]=-1;
+ assert(arena.receive('second',respawn));assert.equal(feed[0].victim,'IMP');
  frag(rival,2);assert.equal(notice,'FRAGGED '+rival.name);
  assert.deepEqual(rankedPlayers().map(p=>p.name).filter(n=>n==='BOT'),Array(6).fill('BOT'));
  arena.roster('second',[]);
@@ -91,7 +103,7 @@ require('./simulation.cjs')(`
  arena.roster('me',[['other',{suit:3,nickname:'WRAITH8'}]]);
  const remotePlayer=players.find(p=>p.peer==='other');
  for(const k of ranks.slice(1)){
-  remotePlayer.ammo[k]=0;
+  remotePlayer.owned&=~(1<<k);remotePlayer.ammo[k]=0;
   takeWeapon(remotePlayer,k);
   const snapshot=JSON.parse(JSON.stringify(arena.snapshot()));
   assert(arena.receive('me',snapshot));
@@ -358,7 +370,7 @@ require('./simulation.cjs')(`
  const victim=players.find(q=>q.peer==='other');
  players=[me,victim];
  spawn(me,{x:3.5,y:1.5});spawn(victim,{x:6.5,y:1.5});
- me.gun=3;me.owned=63;me.cool=0;me.ammo=capacities.slice();victim.immune=0;
+ assert.equal(me.gun,3);assert.equal(victim.gun,3);me.cool=0;victim.immune=0;
  shoot(me,0);assert.equal(rails.length,1);assert.equal(me.ammo[3],4);
  advanceRails(.02);assert.equal(victim.hp,100);
  const snap=JSON.parse(JSON.stringify(arena.snapshot()));

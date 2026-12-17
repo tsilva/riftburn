@@ -63,7 +63,7 @@ export function createWeaponView(url,surface){
   g.scale(mirror?-scale:scale,scale);
   if(firing&&age<.105){
    const radius=(gun===1||gun===5?42:68)*(1-age/.105);
-   glow(gun===5?-42:0,gun===5?67:52,radius,equipment[gun].fire+'aa');
+   glow(gun===5?-42:0,gun===5?67:gun===3?34:52,radius,equipment[gun].fire+'aa');
   }
   g.drawImage(strip.canvas,frame%columns*cellWidth,Math.floor(frame/columns)*cellHeight,
    cellWidth,cellHeight,-cellWidth/2,0,cellWidth,cellHeight);
