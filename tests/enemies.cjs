@@ -1,6 +1,9 @@
 require('./simulation.cjs')(`
  startMatch();
  const [pilot,ravager,bastion,veil]=players;
+ for(const [p,id] of [[ravager,ravagerId],[bastion,bastionId],[veil,veilId]]){
+  p.id=id;spawn(p,starts[p.slot])
+ }
  assert.equal(pilot.armor,25);
  assert.equal(ravager.armor,10);
  assert.equal(bastion.armor,65);
@@ -37,6 +40,11 @@ require('./simulation.cjs')(`
  }
  startMatch();room={};
  arena.roster('one',[]);
+ // Make this packet cover every legacy skin, including a real skeleton.
+ for(const [i,p] of players.filter(q=>!q.peer).entries()){
+  p.id=[impId,ravagerId,bastionId,veilId,skeletonId,impId,ravagerId][i];
+  spawn(p,starts[p.slot])
+ }
  const roster=arena.snapshot();
  assert.equal(new Set(roster.p.filter(row=>!row[1]).map(row=>row[2])).size,4);
  assert(arena.receive('one',roster));
@@ -46,8 +54,10 @@ require('./simulation.cjs')(`
 
 require('./simulation.cjs')(`
  for(const skill of [0,1,2])for(let map=0;map<layouts.length;map++){
-  opts.skill=skill;startMatch(map);
-  const imp=players.find(p=>p.id===impId);
+  opts.skill=skill;
+  let imp;
+  for(let n=0;n<20&&!imp;n++){startMatch(map);imp=players.find(p=>p.id===impId)}
+  assert(imp);
   assert.equal(players.length,5);
   assert(free(imp.x,imp.y)&&sight(me,imp));
   assert.equal(imp.hp,14);assert.equal(imp.armor,0);assert.equal(imp.immune,0);
@@ -65,21 +75,22 @@ require('./simulation.cjs')(`
  }
  startMatch();room={};
  arena.roster('one',[['two',{suit:0,nickname:'IMP'}]]);
+ const chosen=players.find(p=>!p.peer);chosen.id=impId;spawn(chosen,starts[chosen.slot]);
  const update=JSON.parse(JSON.stringify(arena.snapshot()));
  const row=update.p.find(r=>!r[1]&&r[6]===impTag);
- assert.equal(row[2],sentryId);assert.equal(row[7],'');
+ assert.equal(row[2],skeletonId);assert.equal(row[7],'');
  assert(arena.receive('two',update));
  assert.equal(me.id,0);assert.equal(me.name,'IMP');
  assert.equal(players.find(p=>p.slot===row[0]).id,impId);
  row[6]=-1;
  assert(arena.receive('two',update));
- assert.equal(players.find(p=>p.slot===row[0]).id,sentryId);
+ assert.equal(players.find(p=>p.slot===row[0]).id,skeletonId);
  console.log('One-hit Imp on every map and skill, pickup limits, respawn and legacy skins passed')
 `);
 
 require('./simulation.cjs')(`
  startMatch();
- const imp=players[4];players=[me,imp];
+ const imp=players[4];imp.id=impId;spawn(imp,{x:me.x+.95,y:me.y-3});players=[me,imp];
  me.immune=0;clock=4;imp.cool=0;
  const ammo=imp.ammo[1],initial=dist(imp,me);
  bot(imp,.05);
@@ -103,7 +114,7 @@ require('./simulation.cjs')(`
  for(let id=0;id<layouts.length;id++){
   startMatch(id);
   const hunter=players[2],decoy=players[1];
-  players=[me,hunter,decoy];clock=4;
+  hunter.id=bastionId;decoy.id=ravagerId;players=[me,hunter,decoy];clock=4;
   spawn(me,starts[4]);spawn(hunter,starts[5]);
   spawn(decoy,starts[5]);hunter.cool=100;
   let crossed=false;
@@ -133,7 +144,7 @@ require('./simulation.cjs')(`
 // Test the actual flight controller against every playable tile center.
 for(let id=0;id<3;id++)require('./simulation.cjs')(`
  startMatch(${id});
- const hunter=players[2];players=[me,hunter];
+ const hunter=players[2];hunter.id=bastionId;players=[me,hunter];
  let checked=0;
  for(let x=1.5;x<N-1;x++)for(let y=1.5;y<N-1;y++){
   if(!free(x,y))continue;
@@ -147,4 +158,72 @@ for(let id=0;id<3;id++)require('./simulation.cjs')(`
   checked++
  }
  console.log(layouts[mapId].name,'Bastion closed on all',checked,'open tiles')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();
+ const [pilot,king,heavy]=players;
+ players=[pilot];pilot.id=skeletonId;
+ const counts=byDifficulty.map(()=>0);
+ for(let i=0;i<100;i++)counts[byDifficulty.indexOf(rollBot(null,(i+.5)/100))]++;
+ assert.deepEqual(counts,[45,28,16,8,3]);
+ assert.equal(fighterLabel(pilot),'YOU');
+ king.id=skeletonId;heavy.id=bastionId;
+ players.push(king,heavy);
+ for(const p of players)spawn(p,starts[p.slot]);
+ assert.equal(fighterLabel(king),'5 SKELETON');
+ for(let i=0;i<100;i++)assert(![skeletonId,bastionId].includes(rollBot(null,(i+.5)/100)));
+ assert.equal(rollBot(king,.999),skeletonId);
+ king.immune=pilot.immune=0;
+ pilot.armor=140;damage(king,pilot,100);damage(pilot,pilot,100);
+ assert.equal(king.hp,60);assert.equal(king.armor,80);
+ assert.equal(pilot.armor,98);assert.equal(pilot.hp,42);
+ spawn(king,starts[1]);king.immune=0;
+ for(let i=0;i<16;i++)damage(king,pilot,power[1]);
+ assert(king.hp>0);damage(king,pilot,power[1]);assert(king.dead);
+ // A seat keeps its score but rolls for each life. Check simultaneous
+ // deaths, human suit 0 and both online and offline rounds.
+ for(const online of [false,true]){
+  startMatch();if(online){room={};arena.roster('pilot',[])}
+  const skin=me.id,seen=new Set();
+  for(let n=0;n<200;n++){
+   if(online&&n%20===0)resetArena();
+   for(const p of players)if(p!==me){p.dead=.01;p.kills=3;p.deaths=4}
+   tick(.02);assert.equal(me.id,skin);
+   const live=players.filter(p=>p!==me);
+   for(const p of live){
+    seen.add(p.id);assert.equal(p.kills,3);assert.equal(p.deaths,4);
+    assert.equal(p.armor,botRoles[p.id].armor);assert.equal(p.hp,p.id===impId?14:100)
+   }
+   for(const id of [bastionId,skeletonId])assert(live.filter(p=>p.id===id).length<=1)
+  }
+  assert.equal(seen.size,5)
+ }
+ console.log('Weighted lives, elite limits, skeleton armor and seat continuity passed')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();
+ const [pilot,king,rival]=players;
+ players=[pilot,king,rival];clock=4;
+ const x=10.5+inset,y=15.5+inset;
+ king.id=skeletonId;rival.peer='other';
+ spawn(king,{x,y});spawn(pilot,{x,y:y-3});spawn(rival,{x,y:y-4});
+ for(const p of players)p.immune=0;
+ rival.hp=13;rival.burst=.09;
+ bot(king,.01);
+ assert.equal(king.target,rival);assert(king.dodge>0);assert(king.y<y);
+ assert.equal(king.strafe,-1);
+ king.react=0;king.cool=0;
+ const ammo=king.ammo[1];
+ for(let i=1;i<=4;i++){
+  king.cool=0;fireAtTarget(king,pilot,3,-Math.PI/2);
+  assert.equal(king.salvo,i%4);
+  assert(i===4?king.cool>.4:king.cool<.2)
+ }
+ assert.equal(king.ammo[1],ammo-4);
+ king.cool=0;king.ammo[2]=1;pilot.vx=4;
+ fireAtTarget(king,pilot,3,-Math.PI/2);
+ assert(orbs[0].vx>0&&orbs[0].vy<0);
+ console.log('Skeleton prioritizes wounded players, dodges, fires bursts and leads rockets')
 `);

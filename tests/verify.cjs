@@ -8,7 +8,7 @@ require('./simulation.cjs')(`
  startMatch();
  const killer=players[scorer],target=players[1];
  for(let i=0;i<10;i++){
- target.immune=0;damage(target,killer,200);assert.equal(killer.kills,i+1);
+ target.immune=0;damage(target,killer,300);assert.equal(killer.kills,i+1);
  if(i<9){assert(!winner);spawn(target)}
  }
  assert.equal(winner,killer);assert.equal(page,'end');assert.equal(mode,'menu');

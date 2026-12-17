@@ -778,6 +778,7 @@ function resetArena(){
  activateMap(roundId?nextMap():0);
  roundId++;clock=0;winner=null;champion=null;secondsLeft=roundSeconds;nextIn=0;
  feed=[];orbs=[];corpses=[];particles=[];
+ rollRoster();
  for(const p of players){p.kills=p.deaths=0;spawn(p,starts[p.slot%starts.length])}
  resetLoot()
 }
@@ -860,7 +861,7 @@ const arena={
    players.push(allocate(i,id,data.suit,data.nickname,data.random))
   }
   for(let i=0;players.length<arenaMinimum&&i<arenaMinimum;i++){
-   if(!players.some(p=>p.slot===i))players.push(allocate(i,null,i%botRoles.length))
+   if(!players.some(p=>p.slot===i))players.push(allocate(i,null,rollBot()))
   }
   orbs=orbs.filter(o=>players.includes(o.owner));
   feed=feed.filter(h=>players.includes(h.p)&&players.includes(h.q));
@@ -893,9 +894,9 @@ const arena={
       air=v.slice(0,3);v[0]=quant(spot.x);v[1]=quant(spot.y);v[2]=5
      }
      // Older clients only accept four skins and ignore bot tags. They
-     // display a sentry. Newer clients recognize the reserved Imp tag.
+     // display a skeleton. Newer clients recognize the reserved Imp tag.
      const imp=p.id===impId;
-     const row=[p.slot,p.peer||'',imp?sentryId:p.id,v,p.ammo,air,imp?impTag:p.tag??-1,p.peer?p.name:''];
+     const row=[p.slot,p.peer||'',imp?skeletonId:p.id,v,p.ammo,air,p.peer?(p.tag??-1):imp?impTag:-1,p.peer?p.name:''];
      // Keep the killer available during respawn if a busy fight pushes
      // this death out of the three-entry feed. Old clients ignore the tail.
      if(p.dead&&p.killedBy&&!feed.some(h=>h.q===p))row.push(p.killedBy.slot);
@@ -940,7 +941,7 @@ const arena={
    }else if(!Number.isInteger(air)||air<0||air>5)return false;
    const lift=sky?3:air>=3?air-2:0;
    const p={slot,peer,id,tag,killer,name:peer?nickname:'BOT',ammo:ammo.slice(),air:!!air,boost:air===2,lift,path:[],roam:0,think:0,react:.3,strafe:1};
-   if(!peer&&id===sentryId&&tag===impTag)p.id=impId;
+   if(!peer&&id===skeletonId&&tag===impTag)p.id=impId;
    packed.forEach((k,i)=>p[k]=v[i]);
    if(sky)[p.x,p.y,p.z]=air;
    next.push(p)
@@ -1034,14 +1035,31 @@ function predict(dt){
 }
 
 // The first four IDs also select human suit colors.
-const sentryId=0,ravagerId=1,bastionId=2,veilId=3,impId=4,impTag=-2;
+const skeletonId=0,ravagerId=1,bastionId=2,veilId=3,impId=4,impTag=-2;
 const botRoles=[
- {armor:25,speed:1,accuracy:1},
- {label:'2 RAVAGER',armor:10,speed:1.18,accuracy:.86},
- {label:'4 BASTION',armor:65,accuracy:2.1},
- {label:'3 VEIL',armor:15,speed:1,accuracy:1.54},
- {label:'1 IMP',armor:0}
+ {label:'5 SKELETON',weight:3,unique:true,armor:140,speed:1.55,accuracy:2.55},
+ {label:'2 RAVAGER',weight:28,armor:10,speed:1.18,accuracy:.86},
+ {label:'4 BASTION',weight:8,unique:true,armor:65,accuracy:2.1},
+ {label:'3 VEIL',weight:16,armor:15,speed:1,accuracy:1.54},
+ {label:'1 IMP',weight:45,armor:0}
 ];
+const byDifficulty=[impId,ravagerId,veilId,bastionId,skeletonId];
+// Bots keep their score and seat across lives. Only the server (or solo
+// simulation) rolls a new opponent. A human suit never reserves a boss.
+function rollBot(except=null,roll=rand()){
+ const pool=byDifficulty.filter(id=>!botRoles[id].unique||
+  !players.some(q=>q!==except&&!human(q)&&!q.dead&&q.id===id));
+ let pick=roll*pool.reduce((total,id)=>total+botRoles[id].weight,0);
+ for(const id of pool)if((pick-=botRoles[id].weight)<0)return id;
+ return impId
+}
+function rollRoster(){
+ const bots=players.filter(p=>!human(p));
+ // A new round starts with no elite slots reserved by the old lineup.
+ for(const p of bots){p.id=null;p.dead=0}
+ for(const p of bots)p.id=rollBot()
+}
+const crowned=p=>!human(p)&&p.id===skeletonId;
 function fighterLabel(p){
  return human(p)?p.name:botRoles[p.id].label??p.name
 }
@@ -1055,9 +1073,9 @@ function spawn(p,start){
   return min(10,risk)-max(0,nearest-10)*.3
  }
  const imp=p.id===impId;
- const hp=imp?power[1]:100,armor=human(p)?25:botRoles[p.id??sentryId].armor;
+ const hp=imp?power[1]:100,armor=human(p)?25:botRoles[p.id??skeletonId].armor;
  const immune=human(p)?spawnShield:imp?0:start?.7:1.35;
- Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp,armor,salvo:0,rush:0,vx:0,vy:0,dead:0,angle:atan2(N/2-pos.y,N/2-pos.x),cool:.28,immune,gun:1,owned:2,ammo:[0,48,0,0,0,0],pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:imp?-1:0,think:0,strafe:1,react:.6});
+ Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp,armor,salvo:0,rush:0,dodge:0,vx:0,vy:0,dead:0,angle:atan2(N/2-pos.y,N/2-pos.x),cool:.28,immune,gun:1,owned:2,ammo:[0,48,0,0,0,0],pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:imp?-1:0,think:0,strafe:1,react:.6});
  // Corner spawns look along the staircase, clear of the corner buttresses.
  if(mapId===0&&abs(pos.x-N/2)===8&&abs(pos.y-N/2)===8)p.angle=pos.y<N/2?Math.PI/2:-Math.PI/2;
  if(p===me){smirk=pain=0;cameraZ=p.z;look=land=0;ouch=kick=hit=walk=swap=velocity=noteTime=0;flash=.2;if(!start)sound('respawn')}
@@ -1068,9 +1086,10 @@ function startMatch(id=0){
  suit=floor(rand()*4);
  clock=0;feed=[];orbs=[];particles=[];corpses=[];winner=null;
  players=['YOU','BOT','BOT','BOT','BOT'].map((name,id)=>({name,id,slot:id,kills:0,deaths:0}));
- me=players[0];me.id=suit;
+ me=players[0];me.id=suit;rollRoster();
+ const firstImp=players.find(p=>p.id===impId);
  for(const p of players){
-  if(p.id!==impId){spawn(p,starts[p.slot]);continue}
+  if(p!==firstImp){spawn(p,starts[p.slot]);continue}
   // Give the player an easy first target just right of the crosshair.
   const c=cos(me.angle),s=sin(me.angle);
   const x=me.x+3*c-.95*s,y=me.y+3*s+.95*c;
@@ -1219,11 +1238,23 @@ function flyBastion(p,dt){
 
 function fireAtTarget(p,t,d,a){
  const skill=challenge[opts.skill];
+ const king=p.id===skeletonId;
+ if(king&&!p.ammo[1]&&p.cool<=0)p.ammo[1]=capacities[1];
  p.gun=ranks.slice().reverse().find(k=>p.ammo[k]>0&&(k!==4||d<7.8)&&(k!==2||d>1.8))??1;
  if(p.cool>0||p.react>0||clock<=1.3)return;
  const spread=human(t)?skill.spread:[.48,.29,.16][opts.skill];
  const err=(rand()-.5)*spread/botRoles[p.id].accuracy;
+ // Lead a moving target with Nova. Hitscan weapons aim at its current position.
+ if(king&&p.gun===2){
+  const lead=min(.65,d/10);
+  a=atan2(t.y-p.y+t.vy*lead,t.x-p.x+t.vx*lead)
+ }
  shoot(p,a+err);
+ if(king&&(p.gun===1||p.gun===5)){
+  p.salvo=(p.salvo+1)%4;
+  p.cool=p.ammo[p.gun]?(p.salvo ? .115 : .44)+skill.pause*.6:.8;
+  return
+ }
  if(p.id===bastionId&&(p.gun===1||p.gun===5)){
   p.salvo=(p.salvo+1)%3;
   p.cool=p.ammo[p.gun]?(p.salvo ? .15 : .46)+skill.pause:.9;
@@ -1241,14 +1272,17 @@ function bot(p,dt){
  if(p.id===impId)return impBrain(p,dt);
  if(p.id===bastionId)return flyBastion(p,dt);
  if(p.think<=0){
- p.think=.12+rand()*.1;
- // Prefer a nearby alternative to piling onto a player another bot is chasing.
- const priority=t=>dist(p,t)+(human(t)&&players.some(q=>q!==p&&!q.dead&&q.target===t)?2.5:0);
+ p.think=p.id===skeletonId ? .09 : .12+rand()*.1;
+ // The Skeleton singles out wounded fighters and favors humans. Other bots spread out.
+ const priority=t=>p.id===skeletonId
+  ? dist(p,t)+(t.hp+t.armor*.4)*.045-(human(t)?5:0)-(p.target===t?1:0)
+  : dist(p,t)+(human(t)&&players.some(q=>q!==p&&!q.dead&&q.target===t)?2.5:0);
  const targets=players.filter(t=>t!==p&&!t.dead&&t.immune<.35&&sight(p,t)).sort((a,b)=>priority(a)-priority(b));
  if(p.target!==targets[0]){
  p.target=targets[0];p.react=.14+rand()*.3+.16*(2-opts.skill);p.roam=0;
  if(p.target&&human(p.target))p.react+=skill.reaction;
  if(p.id===veilId)p.react+=.18;
+ if(p.id===skeletonId)p.react*=.55;
  p.salvo=0
  }
  if(!p.target&&(p.roam<0||!p.path.length)){
@@ -1275,12 +1309,25 @@ function bot(p,dt){
  if(p.path.length&&hypot(ax-p.x,ay-p.y)>.26)p.path.unshift({x:ax,y:ay});
  p.roam=2.2+rand()
  }
- if(rand()<.18)p.strafe*=-1
+ if(p.id!==skeletonId&&rand()<.18)p.strafe*=-1
  }
  let dx=0,dy=0,speed=(2.1+opts.skill*.37)*role.speed,t=p.target;
  if(t&&!t.dead&&sight(p,t)){
  let d=dist(p,t),a=atan2(t.y-p.y,t.x-p.x),f=clamp((d-3)*.52,-.65,.78),u=p.strafe*.63;
- if(p.id===ravagerId){
+ if(p.id===skeletonId){
+  // Pressure wounded rivals. Keep a firing lane when outgunned and
+  // sidestep a shot or incoming rocket without dodging through walls.
+  const finish=t.hp<=40&&p.hp>40;
+  const range=finish?2.1:p.hp<=40?6.2:4.4;
+  f=clamp((d-range)*.66,-.83,1);
+  p.dodge=max(0,p.dodge-dt);
+  if(!p.dodge&&(p.hurt>0||t.burst>0||orbs.some(o=>o.owner!==p&&dist(o,p)<4&&
+     (p.x-o.x)*o.vx+(p.y-o.y)*o.vy>0))){
+   p.strafe*=-1;p.dodge=.52
+  }
+  if(!free(p.x-sin(a)*p.strafe*.45,p.y+cos(a)*p.strafe*.45))p.strafe*=-1;
+  u=p.strafe*(p.dodge>.28?1.5:finish ? .38 : .77)
+ }else if(p.id===ravagerId){
   // Commit to a short rush, then circle at close range before the next one.
   if(!p.rush&&p.react<=0&&d>2.6)p.rush=2.1;
   const rushing=p.rush>1.65&&d>1.5;
@@ -1300,7 +1347,7 @@ function bot(p,dt){
  let x=p.x,y=p.y;move(p,dx*dt*speed,dy*dt*speed);
  const moved=dist({x,y},p);
  if(moved<dt*.1){p.strafe*=-1;p.roam=0}
- if(p.id===sentryId||p.id===veilId)p.anim+=dt*8;
+ if(p.id===skeletonId||p.id===veilId)p.anim+=dt*8;
  else p.anim+=moved*4
 }
 function spray(x,y,z,c,n,power){
@@ -1318,7 +1365,8 @@ function damage(q,p,value){
   const skill=challenge[opts.skill];
   value=min(skill.cap,value*skill.damage)
  }
- let v=round(value),save=min(q.armor,round(v*.42));q.armor-=save;q.hp-=v-save;q.hurt=.12;
+ const absorb=crowned(q) ? .6 : .42;
+ let v=round(value),save=min(q.armor,round(v*absorb));q.armor-=save;q.hp-=v-save;q.hurt=.12;
  if(q===me){pain=.32;ouch=min(.52,ouch+.12+v*.005);yawHit=atan2(p.y-q.y,p.x-q.x);if(q.hp>0)sound('hurt')}
  if(p===me&&p!==q){hit=.17;if(q.hp>0)sound('hit')}
  spray(q.x,q.y,q.z+.52,'#e32812',5,1.9);
@@ -1425,7 +1473,14 @@ function tick(dt){
  for(let d of drops){if(d.t>0&&(d.t-=dt)<=0&&d.k==='w')relocate(d)}
  for(let p of players){
  if(winner)return;
- if(p.dead){gravity(p,dt);p.dead-=dt;if(p.dead<=0)spawn(p);continue}
+ if(p.dead){
+  gravity(p,dt);p.dead-=dt;
+  if(p.dead<=0){
+   if(!human(p))p.id=rollBot(p);
+   spawn(p)
+  }
+  continue
+ }
  p.cool-=dt;p.burst-=dt;p.hurt-=dt;p.immune-=dt;
  if(p===me){
  let f=+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown),l=+!!keys.KeyD-!!keys.KeyA;
@@ -1754,7 +1809,7 @@ function world(){
  if(X>=0&&X<w&&Y>=0&&Y<h&&center>=d){
   if(light)glow(X,Y-s*.1,min(s*1.1,h*.54),light);
 
-  if(q&&q.burst>0&&!q.peer&&q.id===sentryId){glow(X,Y,s*.55,'#ff7600de');g.drawImage(items.orb,X-s*.17,Y-s*.17,s*.34,s*.34)}
+  if(q&&q.burst>0&&!q.peer&&q.id===skeletonId){glow(X,Y,s*.55,'#ff7600de');g.drawImage(items.orb,X-s*.17,Y-s*.17,s*.34,s*.34)}
  }
  }
  let vig=g.createRadialGradient(w/2,h/2,h*.33,w/2,h/2,w*.59);vig.addColorStop(0,'#09030700');vig.addColorStop(1,'#0e0309b0');rect(0,0,w,h,vig);
@@ -1926,7 +1981,7 @@ function leaderboard(order){
    else if(i%2)rect(x+1,y,width-4,12,'#ffffff0d');
    rect(x+3,y+1,3,10,accent);
    if(q===me)poly('#fff3bc',x+8,y+2,x+13,y+6,x+8,y+10);
-   txt(fighterLabel(q),x+16,y+2,1,q===me?'#fff5cf':accent,'left',1);
+   txt(fighterLabel(q),x+(human(q)?16:10),y+2,1,q===me?'#fff5cf':accent,'left',1);
    txt(q.kills,x+95,y+2,1,bone,'right',1)
   })
  }

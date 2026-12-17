@@ -28,7 +28,7 @@ require('./simulation.cjs')(`
  assert.deepEqual([...assigned].sort(),[0,1,2,3]);
  startMatch();
  assert(players.slice(1).every(p=>p.name==='BOT'));
- players[1].immune=0;damage(players[1],me,200);
+ players[1].immune=0;damage(players[1],me,300);
  assert.equal(notice,'FRAGGED A BOT');
  startMatch();room={host:true};
  arena.roster('host',[['second',{suit:0}]]);
