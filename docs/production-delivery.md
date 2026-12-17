@@ -29,6 +29,18 @@ and actual asset responses. If verification fails after promotion, check
 the alias and restore the known-good source via a fresh owner release
 with full transfer. Never fall back to an older workflow without a purge.
 
+## Search and social previews
+
+The homepage serves its metadata before the game starts. Keep the 1200 × 630
+share image in `public/og-image.png` separate from the game cover. Staging
+rewrites the Open Graph, X, structured data and icon references to versioned
+CDN URLs before packaging. The manifest stays on the site origin.
+
+CI checks the packaged references in `tests/package.mjs`. After promotion,
+fetch the canonical homepage as Twitterbot and check that `twitter:image`
+and `og:image` resolve to the same public PNG. Verify its digest against the
+release inventory before sharing the link.
+
 ## Delivery standards
 
 Apply these requirements when setting up or reviewing a site. Check the actual workflow and provider configuration. The scaffold automates a subset of the checks.
@@ -59,10 +71,16 @@ The `r2` section in `.github/scripts/production-delivery.json` selects this prof
 
 The [Production Delivery skill](https://github.com/tsilva/private-skills/tree/main/skills/private-skills_production-delivery) maintains this scaffold.
 
-## Shared multiplayer arena
+## Multiplayer arenas
 
-CI builds and tests the standalone arena module from the browser game rules. Run `pnpm arena` locally to inspect the module. The client never chooses a room or takes over the simulation. The Worker routes all upgrades to one named SQLite Durable Object. The room keeps the current map and round in memory until the last connection leaves. Each snapshot carries the map index, round number, remaining seconds and intermission countdown. The Worker sets one wall-clock deadline, independent of the physics tick rate. Late arrivals take the current state without restarting the clock. Deployments can disconnect players and reset the match.
+CI builds and tests the standalone arena module from the browser game rules. Run `pnpm arena` locally to inspect the module. The client never chooses a room or takes over the simulation. The existing SQLite Durable Object binding hosts the matchmaker and up to ten independent arenas. The public Worker forwards only validated WebSocket upgrades to the matchmaker. The room count and play endpoints are internal. The public `/health` endpoint reports the arena limit, per-room capacity and protocol version.
+
+The matchmaker stores only the indexes of rooms to check. It asks those rooms for current connection counts, including pending handshakes. Concurrent arrivals share a count check and reserve slots before their upgrades are forwarded. The busiest available room wins, with ties going to the lowest room number. Unreachable rooms are skipped and checked again on the next join. Each room enforces its own 32-seat limit. Existing players stay in their matches.
+
+Room IDs are prepared without starting simulations. The first connection starts a room and the last departure stops its timer. Check the account's [Durable Objects usage](https://developers.cloudflare.com/durable-objects/platform/pricing/) before high traffic events. Active room time, matchmaking requests and incoming controls consume shared allowances.
+
+Each snapshot carries the map index, round number, remaining seconds and intermission countdown. The Worker sets one wall-clock deadline, independent of the physics tick rate. Late arrivals take the current state without restarting the clock. Deployments can disconnect players and reset the match.
 
 For a compatible server update, dispatch **Arena delivery** on main after the exact commit passes CI, then verify the WebSocket before dispatching **Production delivery**. The pinned reusable uploader retrieves only the CI artifact and the Worker-specific deployment credential via GitHub OIDC. Keep the workflow pin and the Infisical identity's bound claims in sync. Rotate the scoped credential in Infisical before expiry. The server requires no runtime secrets. Roll back by restoring the known-good game and Worker sources, passing CI and repeating delivery.
 
-Run `node tests/live-room.mjs` concurrently on two machines with Node 22 or newer. Both should report the same slots and matching frame digests at common round times. Verify that **Join Arena** shows both nicknames and that leaving on one machine keeps the other in the same round. To check a transition, stay connected in both games through zero and the five-second results screen. Both should enter the same next map with unchanged names and fresh scores. This test briefly occupies two public player slots.
+Run `node tests/live-room.mjs` concurrently on two machines with Node 22 or newer. Use a quiet period with space for both clients in the same arena. Clients in the same arena should report the same slots and matching frame digests at common round times. Verify that a player already in the arena sees the other nickname with **JOINED** and then **LEFT** when the other player exits. The remaining player should stay in the same round. To check a transition, stay connected in both games through zero and the five-second results screen. Both should enter the same next map with unchanged names and fresh scores. This test briefly occupies two public player slots.

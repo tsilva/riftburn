@@ -1,12 +1,57 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>RIFTBURN | Arena Deathmatch</title>
-<meta name="description" content="Join one shared deathmatch across three rotating maps. Play two-minute rounds with at least eight fighters online or race three bots to ten frags solo.">
-<link rel="icon" type="image/svg+xml" sizes="any" href="/src/favicon.svg?inline">
+<title>Riftburn | Free Multiplayer FPS in Your Browser</title>
+<meta name="description" content="Play Riftburn, a free retro first-person shooter in your browser. Join two-minute deathmatches across three maps or race three bots to ten frags solo.">
+<meta name="robots" content="max-image-preview:large">
+<meta name="theme-color" content="#070406">
+<!-- web-only -->
+<link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico">
 <link rel="canonical" href="https://riftburn.tsilva.eu/">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Riftburn">
+<meta property="og:url" content="https://riftburn.tsilva.eu/">
+<meta property="og:title" content="Riftburn | Two-Minute Browser Deathmatch">
+<meta property="og:description" content="Jump into a free retro FPS with up to 32 players per arena. Fight across three rotating maps or take on bots solo.">
+<meta property="og:image" content="https://riftburn.tsilva.eu/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Riftburn Browser Deathmatch logo beside a horned skeleton in spiked armor, with a fortress and lava behind it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Riftburn | Two-Minute Browser Deathmatch">
+<meta name="twitter:description" content="Jump into a free retro FPS with up to 32 players per arena. Fight across three rotating maps or take on bots solo.">
+<meta name="twitter:image" content="https://riftburn.tsilva.eu/og-image.png">
+<meta name="twitter:image:alt" content="Riftburn Browser Deathmatch logo beside a horned skeleton in spiked armor, with a fortress and lava behind it.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "VideoGame",
+  "name": "Riftburn",
+  "url": "https://riftburn.tsilva.eu/",
+  "image": "https://riftburn.tsilva.eu/og-image.png",
+  "description": "Play Riftburn, a free retro first-person shooter in your browser. Join two-minute deathmatches across three maps or race three bots to ten frags solo.",
+  "genre": "First-person shooter",
+  "gamePlatform": "Web browser",
+  "playMode": ["https://schema.org/MultiPlayer", "https://schema.org/SinglePlayer"],
+  "isAccessibleForFree": true,
+  "inLanguage": "en"
+}
+</script>
+<!-- /web-only -->
 <link rel="stylesheet" href="/src/style.css"></head>
-<body><main id="stage"><canvas id="screen" tabindex="0" aria-label="Riftburn deathmatch. Enter to play. Arrow keys select, Enter confirms."></canvas>
+<body><main id="stage">
+<noscript>
+  <h1>Riftburn</h1>
+  <p>Play a retro first-person shooter in your browser. Join a two-minute multiplayer deathmatch or race three bots to ten frags in Solo Match.</p>
+  <p>Enable JavaScript and reload to play. On a phone or tablet, turn to landscape.</p>
+</noscript>
+<canvas id="screen" tabindex="0" aria-label="Riftburn deathmatch. Enter to play. Arrow keys select, Enter confirms.">
+  Riftburn is a free browser FPS. Join Arena to compete on The Crucible, Frost Vault and Cinder Spire, or choose Solo Match to play against bots.
+  Use a browser with canvas support to play.
+</canvas>
 <div id="pad" hidden role="group" aria-label="Touch controls">
   <button data-pad="stick" aria-label="Move and sprint"><span></span></button>
   <button data-pad="turn" aria-label="Hold left or right to turn">
@@ -46,7 +91,7 @@
 </dialog>
 <dialog id="join" aria-labelledby="join-title">
   <form autocomplete="off">
-    <div class="arena-label">Global deathmatch</div>
+    <div class="arena-label">Automatic matchmaking</div>
     <h1 id="join-title">Join arena</h1>
     <label for="nickname">Nickname</label>
     <div class="name-field">

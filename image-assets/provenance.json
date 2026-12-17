@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "profiles": [
+    "web"
+  ],
+  "sources": [
+    {
+      "path": "image-assets/sources/icon-source.png",
+      "sha256": "eccf9466bfb652da9ecab2e7e693c5ac7ae0618301ab49a158f1c85370bf3683"
+    },
+    {
+      "path": "image-assets/sources/social-source.png",
+      "sha256": "63d3a1b2d205b112d837ff9e22e1045c4a361e032c81a9c87b4092e572391ee3"
+    }
+  ],
+  "exports": [
+    {
+      "role": "favicon",
+      "path": "public/favicon.ico",
+      "sha256": "15cedcf4a14715e4a385af2aa70c813e573449ac0c9d35d4ffd1cdd117eab998",
+      "source": "image-assets/sources/icon-source.png"
+    },
+    {
+      "role": "apple-touch-icon",
+      "path": "public/apple-touch-icon.png",
+      "sha256": "15e5f311cfd94cc82212ade7706fec88a455168c1c3f3c932a962fc2c847d02c",
+      "source": "image-assets/sources/icon-source.png"
+    },
+    {
+      "role": "install-icon",
+      "path": "public/android-chrome-192.png",
+      "sha256": "699aa1a51d29728f95faa2c891bc9eafec340bbf3176877a25557a40d9a1ad3c",
+      "source": "image-assets/sources/icon-source.png"
+    },
+    {
+      "role": "install-icon",
+      "path": "public/android-chrome-512.png",
+      "sha256": "59a146a2932dfe7f1ad1a59310ea4266becbee409e26bc537b6fcc8468f173d2",
+      "source": "image-assets/sources/icon-source.png"
+    },
+    {
+      "role": "social-preview",
+      "path": "public/og-image.png",
+      "sha256": "357975720bd6713bd977c9d7fc5ee0d4f8cc17b5f93feb83ab047111b042d9a6",
+      "source": "image-assets/sources/social-source.png"
+    }
+  ]
+}

@@ -32,21 +32,93 @@ export function createMatch(now=Date.now){
   };
 }
 
-const name='the-crucible';
+const capacity=32,arenaCount=10;
+const lobby='matchmaker';
+const names=Array.from({length:arenaCount},(_,i)=>'arena-'+(i+1));
+
+function full(){
+  const [client,ws]=Object.values(new WebSocketPair());
+  ws.accept();
+  ws.send('{"full":true}');ws.close(4001);
+  return new Response(null,{status:101,webSocket:client});
+}
+
+// Only the lobby handles public upgrades. Each room runs its own clock and
+// simulation. Keep just the set of rooms worth checking across lobby evictions.
+class Matchmaker {
+  constructor(storage,namespace){
+    this.storage=storage;
+    this.rooms=names.map(name=>{
+      const id=namespace.idFromName(name);
+      return ()=>namespace.get(id);
+    });
+    this.admissions=new Set();
+  }
+  async census(){
+    // Let earlier upgrades reach their rooms before asking for live counts.
+    // Simultaneous joins share this read and reserve seats synchronously below.
+    await Promise.allSettled([...this.admissions]);
+    const active=await this.storage.get('active')??[];
+    const counts=names.map(()=>0);
+    // An unreachable room still owns its seats. Skip it for this batch and
+    // check it again on the next join instead of blocking every other arena.
+    const results=await Promise.allSettled(active.map(async i=>{
+      const reply=await this.rooms[i]().fetch('https://arena.internal/count');
+      if(!reply.ok)throw Error('Arena unavailable');
+      const count=await reply.json();
+      if(!Number.isInteger(count)||count<0||count>capacity)throw Error('Invalid occupancy');
+      counts[i]=count;
+    }));
+    results.forEach((result,j)=>{
+      if(result.status==='rejected')counts[active[j]]=capacity;
+    });
+    const occupied=active.filter(i=>counts[i]);
+    if(occupied.length!==active.length)await this.storage.put('active',occupied);
+    return {counts,occupied};
+  }
+  async join(request){
+    this.reading??=this.census().finally(()=>{this.reading=null});
+    const batch=await this.reading;
+    const {counts,occupied}=batch;
+    let best=-1;
+    for(let i=0;i<counts.length;i++){
+      if(counts[i]<capacity&&(best<0||counts[i]>counts[best]))best=i;
+    }
+    if(best<0)return full();
+    if(counts[best]++===0){
+      occupied.push(best);
+      // Persist before forwarding, including other joins in this batch.
+      batch.saved=this.storage.put('active',[...occupied]);
+    }
+    const admission=this.forward(best,request,batch.saved);
+    this.admissions.add(admission);
+    try{return await admission}finally{this.admissions.delete(admission)}
+  }
+  async forward(i,request,saved){
+    await saved;
+    const url=new URL(request.url);
+    url.pathname='/play';
+    return this.rooms[i]().fetch(new Request(url,request));
+  }
+}
+
 export default {
   fetch(request,env){
     const url=new URL(request.url);
-    if(url.pathname==='/health')return Response.json({room:name,protocol:1},{headers:{'Cache-Control':'no-store'}});
+    if(url.pathname==='/health')return Response.json({arenas:arenaCount,capacity,protocol:1},{headers:{'Cache-Control':'no-store'}});
     if(url.pathname!=='/ws')return new Response(null,{status:404});
     const origin=request.headers.get('Origin');
     if(origin&&origin!=='https://riftburn.tsilva.eu')return new Response(null,{status:403});
     if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')
       return new Response(null,{status:426});
-    return env.ROOM.get(env.ROOM.idFromName(name)).fetch(request);
+    return env.ROOM.get(env.ROOM.idFromName(lobby)).fetch(request);
   }
 };
 
 export class Crucible {
+  constructor(ctx,env){
+    this.ctx=ctx;this.env=env;
+  }
   clients=new Map();
   sync(){
     if(this.clients.size){
@@ -75,13 +147,17 @@ export class Crucible {
     }
   }
   fetch(request){
+    const path=new URL(request.url).pathname;
+    if(path==='/ws'){
+      this.lobby??=new Matchmaker(this.ctx.storage,this.env.ROOM);
+      return this.lobby.join(request);
+    }
+    if(path==='/count')return Response.json(this.clients.size);
+    if(path!=='/play')return new Response(null,{status:404});
+    if(this.clients.size>=capacity)return full();
     const [client,ws]=Object.values(new WebSocketPair());
     const response=new Response(null,{status:101,webSocket:client});
     ws.accept();
-    if(this.clients.size>=32){
-      ws.send('{"full":true}');ws.close(4001);
-      return response;
-    }
     const params=new URL(request.url).searchParams,suit=Number(params.get('suit'));
     const c={id:crypto.randomUUID(),pending:params.get('join')==='1',suit:[0,1,2,3].includes(suit)?suit:0,last:Date.now(),input:0};
     this.clients.set(ws,c);

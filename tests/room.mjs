@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {connectRoom,endpoint} from '../src/room.js';
 import worker,{createMatch,Crucible} from '../arena-build/arena.mjs';
 
-test('device, query and region cannot select a different arena',async()=>{
+test('only the matchmaker can select an arena or inspect its occupancy',async()=>{
   const seen=[];
   const ROOM={idFromName:name=>name,get:id=>({fetch(){seen.push(id)}})};
   for(const query of ['?suit=0','?room=elsewhere&suit=2']){
@@ -12,7 +12,119 @@ test('device, query and region cannot select a different arena',async()=>{
     req.headers.set('Origin','https://other.example');
     assert.equal(worker.fetch(req,{ROOM}).status,403);
   }
-  assert.deepEqual(seen,['the-crucible','the-crucible']);
+  for(const path of ['/count','/play']){
+    assert.equal(worker.fetch(new Request('https://arena.example'+path),{ROOM}).status,404);
+  }
+  assert.deepEqual(seen,['matchmaker','matchmaker']);
+  assert.deepEqual(await worker.fetch(new Request('https://arena.example/health'),{ROOM}).json(),
+    {arenas:10,capacity:32,protocol:1});
+});
+
+function matchmaking(){
+  const storage=new Map(),rooms=new Map(),probes=[],offline=new Set();
+  storage.put=storage.set;
+  const ROOM={
+    idFromName:name=>name,
+    get(name){
+      assert.match(name,/^arena-([1-9]|10)$/);
+      if(!rooms.has(name))rooms.set(name,0);
+      return {async fetch(input){
+        const path=new URL(input.url??input).pathname;
+        if(path==='/count'){
+          probes.push(name);
+          if(offline.has(name))throw Error('Unavailable');
+          return {ok:true,json:async()=>rooms.get(name)};
+        }
+        assert.equal(path,'/play');
+        assert.equal(new URL(input.url).search,'?join=1&suit=2');
+        assert.equal(input.headers.get('Upgrade'),'websocket');
+        await new Promise(resolve=>setImmediate(resolve));
+        assert(rooms.get(name)<32);
+        rooms.set(name,rooms.get(name)+1);
+        return name;
+      }};
+    }
+  };
+  const restart=()=>new Crucible({storage},{ROOM});
+  const lobby=restart();
+  const join=(target=lobby)=>target.fetch(new Request('https://arena.example/ws?join=1&suit=2',
+    {headers:{Upgrade:'websocket'}}));
+  return {rooms,probes,join,restart,offline};
+}
+
+test('simultaneous arrivals fill ten independent rooms, reserving each slot once',async t=>{
+  const {join,rooms,probes}=matchmaking();
+  assert.equal(rooms.size,0);
+  const first=Array.from({length:31},()=>join());
+  await new Promise(resolve=>setImmediate(resolve));
+  const overlap=Array.from({length:289},()=>join());
+  const results=await Promise.all([...first,...overlap]);
+  assert.deepEqual(results,Array.from({length:320},(_,i)=>'arena-'+(1+Math.floor(i/32))));
+  assert.deepEqual([...rooms.values()],Array(10).fill(32));
+  assert.deepEqual(probes,['arena-1']);
+  // Node's Response cannot represent a WebSocket upgrade.
+  const original=globalThis.WebSocketPair,events=[];
+  globalThis.WebSocketPair=class{constructor(){
+    return [{},{accept(){},send(data){events.push(JSON.parse(data))},close(code){events.push(code)}}];
+  }};
+  t.after(()=>{if(original)globalThis.WebSocketPair=original;else delete globalThis.WebSocketPair});
+  t.mock.method(globalThis,'Response',function(body,init){return init});
+  assert.equal((await join()).status,101);
+  assert.deepEqual(events,[{full:true},4001]);
+  assert.equal(rooms.size,10);
+  rooms.set('arena-9',31);
+  assert.equal(await join(),'arena-9');
+});
+
+test('fullest non-full room wins across departures, ties, eviction and idle cleanup',async()=>{
+  const {rooms,join,probes,restart}=matchmaking();
+  await join();
+  assert.equal(rooms.size,1);
+  rooms.set('arena-1',32);
+  assert.equal(await join(),'arena-2');
+  rooms.set('arena-1',4);
+  rooms.set('arena-2',6);
+  assert.equal(await join(restart()),'arena-2');
+  rooms.set('arena-1',7);
+  assert.equal(await join(),'arena-1');
+  rooms.set('arena-1',0);
+  assert.equal(await join(),'arena-2');
+  probes.length=0;
+  assert.equal(await join(),'arena-2');
+  assert.deepEqual(probes,['arena-2']);
+  rooms.set('arena-2',0);
+  assert.equal(await join(),'arena-1');
+});
+
+test('one unavailable room does not block the rest and is checked again',async()=>{
+  const {rooms,join,offline}=matchmaking();
+  await join();
+  rooms.set('arena-1',22);
+  offline.add('arena-1');
+  assert.equal(await join(),'arena-2');
+  offline.clear();
+  assert.equal(await join(),'arena-1');
+});
+
+test('full arenas show a retry status until a seat becomes available',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  let socket;
+  class Socket{
+    constructor(){socket=this}
+    close(){this.onclose?.()}
+    message(state){this.onmessage({data:JSON.stringify(state)})}
+  }
+  const link=connectRoom({suit:()=>0,receive:()=>true},{Socket});
+  for(const ms of [750,1500,3000,6000,10000,10000]){
+    const last=socket;
+    socket.message({full:true});
+    assert.equal(link.status,'ALL ARENAS FULL');
+    t.mock.timers.tick(ms);
+    assert.notEqual(last,socket);
+  }
+  socket.message({id:'player'});socket.message({p:[]});
+  assert(link.ready);assert.equal(link.status,'');
+  link.leave();
 });
 
 test('one simulation accepts controls, survives the first departure and resets when empty',()=>{

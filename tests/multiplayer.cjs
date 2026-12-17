@@ -165,3 +165,36 @@ require('./simulation.cjs')(`
  tick(.01);assert.equal(me.hp,70);assert.equal(health.t,7);
  console.log('Shield cancellation, solo and remote bot damage limits, human damage and recovery passed')
 `);
+
+require('./simulation.cjs')(`
+ startMatch();room={};
+ arena.roster('self',[['blue',{suit:0,nickname:'BLUE'}]]);
+ const initial=JSON.parse(JSON.stringify(arena.snapshot()));
+ const messages=()=>activity.map(e=>e.name+' '+e.action).join(',');
+ assert(arena.receive('self',initial));
+ assert.equal(messages(),'');
+ const changed=JSON.parse(JSON.stringify(initial));
+ const peerRow=changed.p.find(p=>p[1]==='blue');
+ peerRow[1]='red';peerRow[7]='RED';
+ assert(!arena.receive('self',{...changed,p:[peerRow,peerRow]}));
+ assert.equal(messages(),'');
+ assert(arena.receive('self',changed));
+ assert.equal(messages(),'BLUE LEFT,RED JOINED');
+ assert(arena.receive('self',changed));
+ assert(arena.receive('self',{...changed,r:changed.r+1}));
+ assert.equal(messages(),'BLUE LEFT,RED JOINED');
+ assert(arena.receive('self',initial));
+ assert.equal(messages(),'RED JOINED,RED LEFT,BLUE JOINED');
+ for(let i=0;i<280;i++)predict(1/90);
+ assert.equal(messages(),'');
+ const withBot=JSON.parse(JSON.stringify(initial));
+ const replaced=withBot.p.find(p=>p[1]==='blue');
+ replaced[1]='';replaced[6]=-1;replaced[7]='';
+ assert(arena.receive('self',withBot));
+ assert.equal(messages(),'BLUE LEFT');
+ assert(arena.receive('self',initial));
+ assert.equal(messages(),'BLUE LEFT,BLUE JOINED');
+ assert(arena.receive('blue',initial));
+ assert.equal(messages(),'');
+ console.log('Room activity ignores initial rosters, reconnects, bot names and round resets')
+`);

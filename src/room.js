@@ -25,7 +25,7 @@ export function connectRoom(api,{Socket=WebSocket,nickname}={}){
       if(closed||ws!==socket)return;
       let state;
       try{state=JSON.parse(data)}catch{return timeout()}
-      if(state?.full)return retry(ws,'ARENA FULL');
+      if(state?.full)return retry(ws,'ALL ARENAS FULL');
       if(!self){
         if(typeof state?.id!=='string'||!state.id)return timeout();
         self=state.id;

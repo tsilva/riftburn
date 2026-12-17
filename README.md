@@ -2,17 +2,19 @@
   <img src="src/cover.png" width="420" alt="Riftburn arena" />
   <br />
   <!-- repo-tagline:start -->
-  <strong>🔥 Jump into one shared retro deathmatch arena or fight bots solo 💀</strong>
+  <strong>🔥 Join a retro deathmatch or fight bots solo 💀</strong>
   <!-- repo-tagline:end -->
 </p>
 
 # Riftburn
 
-Everyone online plays in one room. Every two minutes the action moves from **The Crucible** to **Frost Vault** to **Cinder Spire**, then back to the start. [Play Riftburn](https://riftburn.tsilva.eu/) on desktop or in landscape on a phone or tablet. Select **Join Arena** and type a public nickname of up to eight letters or digits. Press **Enter** to accept the suggested name or use the die to roll another. You get a random suit when you join and keep it across respawns and maps. The leaderboard in the upper right highlights your nickname and ranks everyone by frags.
+[Play Riftburn](https://riftburn.tsilva.eu/) on desktop or in landscape on a phone or tablet. Select **Join Arena** and type a public nickname of up to eight letters or digits. Press **Enter** to accept the suggested name or use the die to roll another. Matchmaking puts you in the fullest arena with a free spot. Each of the ten arenas holds up to 32 people. A new one opens only when the others are full. If all 320 spots are taken, **ALL ARENAS FULL** appears and the game retries automatically.
 
-Human players wear colored armor. The nickname badge above each visible player matches their leaderboard color. Their hands and weapons change as they collect and switch gear. The crowned skeletons from the title screen appear as **BOT** on the leaderboard. The shared arena always has at least eight fighters while occupied. Each person who joins replaces a bot until all eight are human. More people can join up to the 32-player limit. Bots return when fewer than eight people remain. When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
+Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** in two-minute rounds. You get a random suit when you join and keep it across respawns and maps. The leaderboard in the upper right highlights your nickname and ranks everyone by frags.
 
-**Solo Match** starts a private race to ten frags with three bots. It works without connecting to the public room.
+Human players wear colored armor. The nickname badge above each visible player matches their leaderboard color. Their hands and weapons change as they collect and switch gear. The crowned skeletons from the title screen appear as **BOT** on the leaderboard. Each active arena has at least eight fighters. Each person who joins replaces a bot until all eight are human. Bots return when fewer than eight people remain. When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
+
+**Solo Match** starts a private race to ten frags with three bots. It works without connecting to a public arena.
 
 Your spawn shield lasts 2.5 seconds or until you fire. Bots give you time to react, and a single bot hit cannot defeat you at full health. Health packs restore up to 40 health and return after seven seconds. Blue vests add 50 armor, up to 200. You can run or jump over a vest to collect it. At full armor the vest stays available for others.
 
@@ -75,11 +77,11 @@ Choose **Options** before the match to change solo bot skill, mouse speed, sound
 
 Run `pnpm install --frozen-lockfile --ignore-scripts` with pnpm 10.33.0. Use `pnpm test` to check arena connectivity, movement between floors, combat and scoring. Run `pnpm build --mode test` to check the web build.
 
-Run `npm run dev -- --port auto` to try the game locally. Open the printed address to check the menu and **Solo Match**. For a live multiplayer check, join from the public site on two devices. The two scoreboards should show the same names in matching colors.
+Run `npm run dev -- --port auto` to try the game locally. Open the printed address to check the menu and **Solo Match**. For a live multiplayer check, join from the public site on two devices. If both players land in the same arena, their scoreboards should show the same names in matching colors.
 
 ## Online privacy
 
-**Join Arena** connects everyone to one server over a secure WebSocket. Your nickname appears in the arena, leaderboard and kill feed. Names are uppercase. The server adds a number for duplicates and reserves BOT and YOU. It assigns unique colors and keeps the round going when the first player leaves. Up to 32 people can play together. If the arena is full or the connection drops, the game shows the connection status and retries. Rejoining gives you a new player slot and score. Choose **Solo Match** to play offline.
+**Join Arena** connects you over a secure WebSocket. Other players in your arena see your nickname above your character, on the leaderboard, in the kill feed and in brief **JOINED** and **LEFT** messages. Names are uppercase. The server adds a number for duplicates and reserves BOT and YOU. It assigns unique colors and keeps the round going when the first player leaves. If the connection drops, the game retries matchmaking. You may reconnect to a different arena and start with a fresh score. Choose **Solo Match** to play offline.
 
 On the hosted game, visit measurement and error reporting are optional. **Allow** turns on Google Analytics and Sentry for the current page. Choose **No thanks** or start playing to leave both off. The offline game contains neither service.
 

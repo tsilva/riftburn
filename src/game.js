@@ -86,7 +86,7 @@ function skull(x,y,s,c=bone,eye='#29100a'){
  rect(-1,2,2,1,eye);g.restore()
 }
 
-// Single room rotation. Each tile is one square in the navigation mesh.
+// Each arena cycles through these maps. Each tile is one navigation square.
 const roundSeconds=120,breakSeconds=5,arenaMinimum=8;
 const layouts=[
  {name:'The Crucible',levels:['PIT','ALTAR','GALLERY'],
@@ -666,6 +666,7 @@ function takeWeapon(p,k){
 let smirk=0,pain=0;
 
 let room=null,suit=0,jumpSeq=0,roundId=0,secondsLeft=roundSeconds,nextIn=0,champion=null;
+let activity=[];
 const signals='ASH ONYX ION ECHO LYNX BOLT NEON DUSK RUNE WOLF MOTH FLUX KITE APEX VEX ROOK ZINC FANG DASH EMBER TIDE DART JET JOLT MOSS JINX HALO GLINT FINCH HAZE VIPER SPARK TALON LUNA FUSE GHOST BLAZE AXIS DRIFT TUSK SLATE VALE OXIDE CIRCA VOLT ORBIT SPIRE FROST'.split(' ');
 const humanColors=Array.from({length:32},(_,i)=>{
  const h=(i*137.508+178)%360;
@@ -699,7 +700,21 @@ function fragNotice(victim){
 const human=p=>p===me||!!p.peer;
 
 function disconnect(){
- room?.leave();room=null;
+ room?.leave();room=null;activity=[];
+}
+// Compare accepted snapshots by connection ID. Slots and names can be reused.
+function updateActivity(self,next){
+ if(!me.synced||me.peer!==self){activity=[];return}
+ function changes(before,after,action){
+  for(const p of before){
+   if(p.peer&&p.peer!==self&&!after.some(q=>q.peer===p.peer)){
+    activity.push({name:p.name,action,t:3});
+    if(activity.length>3)activity.shift()
+   }
+  }
+ }
+ changes(players,next,'LEFT');
+ changes(next,players,'JOINED')
 }
 function online(nickname){
  disconnect();startMatch();room=connectRoom(arena,{nickname})
@@ -763,7 +778,7 @@ const arena={
    }
    let i=0;while(players.some(p=>p.slot===i))i++;
    if(i>=32)break;
-   const joined=allocate(i,id,data.suit,data.nickname);players.push(joined);notify(joined.name+' JOINED')
+   players.push(allocate(i,id,data.suit,data.nickname))
   }
   for(let i=0;players.length<arenaMinimum&&i<arenaMinimum;i++){
    // Bot slots are distinct even when they share one of the four sprites.
@@ -826,6 +841,7 @@ const arena={
   if(!local||next.filter(p=>p.peer===self).length!==1)return false;
   const bySlot=i=>next.find(p=>p.slot===i);
   const first=me.peer!==self||me.slot!==local.slot||roundId!==s.r||mapId!==id||!me.synced;
+  updateActivity(self,next);
   if(id!==mapId)activateMap(id);
   secondsLeft=left;nextIn=wait;champion=s.champion??null;
   for(const p of next){
@@ -875,6 +891,8 @@ const arena={
  }
 };
 function predict(dt){
+ for(const event of activity)event.t-=dt;
+ while(activity.length&&activity[0].t<=0)activity.shift();
  me.angle=wrap(me.angle+dt*2.7*(+!!keys.ArrowRight-!!keys.ArrowLeft));
  if(!me.dead&&!winner&&!nextIn){
   drive(me,dt,+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown),+!!keys.KeyD-!!keys.KeyA,keys.ShiftLeft||keys.ShiftRight);
@@ -1645,6 +1663,12 @@ function hud(h){
  const order=rankedPlayers();
  if(!room||room.ready){
   const feedY=leaderboard(order);
+  for(const [i,event] of activity.entries()){
+   const y=53+i*14;
+   rect(center-59,y,118,12,'#10090dd9');
+   txt(event.name,center+4,y+3,1,bone,'right',1);
+   txt(event.action,center+10,y+3,1,event.action==='JOINED'?'#81ff9a':'#ffa982','left',1)
+  }
   for(const [i,e] of feed.entries()){
    const y=feedY+i*14;
    rect(W-144,y,135,12,'#10090db5');
@@ -1886,7 +1910,7 @@ function drawMenu(){
  }
  txt('DEATHMATCH',170,126,2,'#ffb453','center',0,3);
  names.home.forEach((s,i)=>row(i,42,157+i*(pad.enabled?42:32),209,s));
- if(connectRoom)txt('ONE ROOM / '+layouts.length+' MAPS / 2 MIN EACH',43,pad.enabled?330:298,1,bone,'left',1);
+ if(connectRoom)txt('AUTO MATCH / '+layouts.length+' MAPS / 2 MIN EACH',43,pad.enabled?330:298,1,bone,'left',1);
  if(!pad.enabled){
   badge(42,321,15,'<');badge(60,321,15,'>');txt('SELECT',82,325,1,dim,'left',0,1.5);
   badge(140,321,40,'ENTER');txt('CONFIRM',187,325,1,dim,'left',0,1.5);
