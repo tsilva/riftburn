@@ -1,6 +1,8 @@
 import {touchControls} from './touch.js';
 import {connectRoom,readHighScores} from './room.js';
 import {model} from './models.js';
+import {createWeaponView} from './weapon-view.js';
+import arsenalURL from './arsenal.webp?inline';
 import {badgeAnchor,badgeBoxes} from './badges.js';
 import {createEnvironment} from './environments.js';
 import {offerMonitoring} from './monitoring.js';
@@ -561,91 +563,7 @@ const flames=Array.from({length:6},()=>sprite(32,56,()=>{
  poly('#fff998',12,31,16,15,20,31);poly(black,6,30,26,30,20,39,12,39);rect(8,31,16,2,'#b36a32')
 }));
 const weapons=['SCATTER','PULSE','NOVA','LANCE','ARC','REAPERS'];
-const weaponsArt=weapons.map((_,k)=>sprite(180,120,()=>{
- let hi=['#ff661b','#49fff4','#ffcb28'][k],lo=['#9f2611','#046192','#bf3200'][k];
- g.translate(90,0);
- mirror(()=>{
- poly(black,20,66,34,63,53,77,78,104,87,120,24,120);
- poly('#553631',26,72,38,72,52,82,83,120,35,120);
- poly('#b6754b',34,78,47,80,74,114,52,103);
- poly(iron,30,80,52,87,62,100,47,96);
- for(let j=0;j<4;j++)line(36+j*3,82+j*4,51+j*3,88+j*4,black,2)
- });
- // Each new relic has its own silhouette and firing point.
- if(k>=3){
-  if(k===3){
-   mirror(()=>{
-    poly(black,-1,19,10,19,24,71,35,108,32,120,-1,120);
-    poly(iron,1,20,8,20,21,71,31,110,28,120,0,120);
-    poly(steel,4,20,7,20,18,70,12,65);
-    poly('#411753',2,27,6,30,15,67,4,72);
-    line(3,29,8,65,'#ef93ff',2);
-    for(let i=0;i<5;i++){
-     let y=33+i*7,x=7+i*2;
-     poly(black,x,y,x+10,y-6,x+9,y+6,x+1,y+7);
-     poly('#a56fb7',x,y+1,x+9,y-4,x+7,y+1,x+1,y+4)
-    }
-    poly(black,9,83,27,67,38,92,33,119,15,119);
-    poly('#63466b',13,86,26,71,34,94,32,117,23,113);
-    line(24,78,32,96,shine,2);rect(21,95,5,12,'#b55adb')
-   });
-   circ(0,81,21,black);circ(0,81,18,steel);circ(0,81,15,'#2c1631');circ(0,81,11,'#82359c');
-   skull(0,82,1,'#f8cfff');glow(0,68,31,'#df42ff80')
-  }
-  if(k===4){
-   mirror(()=>{
-    poly(black,-1,56,22,46,46,65,58,120,-1,120);
-    poly('#225049',0,58,22,51,43,69,55,120,-1,120);
-    poly(black,13,70,30,43,23,10,41,23,43,51,31,77);
-    poly('#9c8352',19,65,33,44,26,16,38,25,40,47,30,72);
-    poly('#e3d3a8',27,17,37,26,39,42,34,37);
-    line(33,45,24,67,'#6affab',3);
-    for(let y of [71,82,93,104]){let x=31+(y-71)*.4;line(x,y,x+11,y+4,black,7);line(x,y-1,x+9,y+2,steel,2)}
-   });
-   circ(0,51,24,black);circ(0,51,21,'#115536');circ(0,51,17,'#28dc82');circ(-4,47,11,'#baffc7');glow(0,50,37,'#30ff7799');
-   for(let x=-15;x<=15;x+=6)bevel(x-2,80,5,34,'#398f70','#152b24',black);
-   skull(0,94,1.3,'#9bffb5')
-  }
-  if(k===5)mirror(()=>{
-   poly(black,29,39,55,33,85,79,88,120,32,120);
-   poly(iron,31,41,53,36,81,79,84,119,36,119);
-   poly(steel,33,42,50,38,66,74,40,78);
-   poly('#9b331e',33,44,45,42,60,74,40,78);
-   line(39,44,48,69,'#ff9637',3);
-   for(let j=0;j<4;j++)line(47+j*3,45+j*6,57+j*3,42+j*6,black,3);
-   poly(black,35,74,69,70,77,95,40,100);
-   poly('#653829',38,77,67,73,73,92,42,96);
-   line(39,77,66,73,'#ffd580',2);
-   skull(55,85,.84,shine);rect(40,30,5,9,black);rect(41,32,3,3,fire)
-  });
-  return
- }
- let w=[24,17,34][k];
- mirror(()=>{
- poly(black,-1,15,w*.55,15,w,47,w+15,118,-1,118);
- poly(iron,-1,17,w*.5,17,w-1,49,w+11,116,-1,116);
- for(let j=0;j<(k===0?2:1);j++){
- let off=j*w*.5,len=k===0?w*.5:w;
- for(let i=0;i<len;i++){
- let n=sin(i/len*3.14),v=floor(25+n*66+120*Math.exp(-((i/len-.32)**2)*130));
- line((i+off)*.52,18,i+off,65,rgb(v,v,v+4),1.4)
- }}
- for(let y of [18,25,45]){let v=w*(.5+(y-18)*.012);rect(-1,y,v+1,3,'#161318');rect(0,y,v,1,steel)}
- if(k==0){poly(black,1,15,2,15,4,65,0,66);rect(1,12,3,5,black);rect(1,13,1,3,fire)}
- if(k!=0)for(let y=22;y<54;y+=6){let v=w*(.53+(y-18)*.012);rect(2,y,v-3,4,black);rect(4,y+1,v-6,2,hi)}
- poly(black,-1,55,w-6,55,w+6,64,w+17,115,-1,115);
- poly(iron,-1,57,w-7,57,w+3,65,w+12,115,-1,115);
- poly(steel,0,57,w-8,57,w,64,-1,66);
- poly('#201e26',w-5,59,w+3,65,w+12,111,w+5,110);
- line(w-6,60,w+3,111,shine,2);
- for(let y=67;y<104;y+=7){let x=w-3+(y-65)*.18;line(x,y,x+7,y+3,black,4);line(x,y+1,x+6,y+4,lo,2)}
- poly(black,-1,63,w-10,63,w-3,117,-1,117);
- poly('#514953',-1,67,w-13,67,w-6,117,-1,117);
- for(let y of [69,74,79])rect(0,y,w-12,3,black);
- rect(2,60,w-12,2,hi);
- });
- skull(0,95,1.25,shine,lo);if(k==2)glow(0,50,24,'#ff710099');
-},21));
+const drawWeapon=createWeaponView(arsenalURL,surface);
 
 let cameraZ=0,land=0,look=0,showMap=true,mode='menu',page='home',sel=0,keys={},mouse=false,held=false,players=[],me,clock=0,feed=[],particles=[],orbs=[],corpses=[],flash=0,ouch=0,hit=0,kick=0,swap=0,notice='',noteTime=0,walk=0,velocity=0,winner=null,deathBy='',yawHit=0;
 const opts={skill:1,sens:3,sound:4,music:2,shake:1,voice:1},limit=10;
@@ -1763,17 +1681,10 @@ function world(){
  }
  if(labels.length)drawBadges(labels,w,h);
  if(!m.dead){
- let size=h/310,ox=round(w/2+sin(walk)*velocity*1.6*size),oy=round(h-size*(115-abs(cos(walk))*velocity*1.3-kick*31-swap*260+sin(clock*2)*1.5));
- if(m.burst>0){
- let c=['#ff8000','#32fcff','#ff5413','#ef64ff','#49ff91','#ff9938'][m.gun],r=m.burst*h*([1,5].includes(m.gun)?1.2:2.6);
- g.save();if(m.gun===5)g.translate((m.ammo[5]%2?42:-42)*size,21*size);
- glow(ox,oy+14,r*1.7,c+'c7');
- for(let i=0;i<9;i++){
- let ang=i*2.4+clock,l=r*(.45+rand()*.65);
- poly(i%2?c:'#fff8af',ox-15,oy+16,ox+cos(ang)*l,oy+sin(ang)*l,ox+12,oy+14)
- }circ(ox,oy+15,r*.34,'#ffffcb');g.restore()
- }
- g.drawImage(weaponsArt[m.gun],ox-90*size,oy,180*size,120*size);
+ const size=h/310;
+ const ox=round(w/2+sin(walk)*velocity*1.6*size);
+ const bottom=h+round(size*(3+abs(cos(walk))*velocity*1.3+swap*260-sin(clock*2)*1.5));
+ drawWeapon(g,m,palette(m),clock,swap,ox,bottom,size,glow);
  if(flash>0){g.globalAlpha=flash;rect(0,0,w,h,'#ffcf50');g.globalAlpha=1}
  if(ouch>0){
  let gr=g.createRadialGradient(w/2,h/2,1,w/2,h/2,w*.54);gr.addColorStop(0,'#aa000000');gr.addColorStop(1,'#ff1300');g.globalAlpha=ouch*1.6;rect(0,0,w,h,gr);g.globalAlpha=1;

@@ -9,6 +9,8 @@ assert.equal(Object.keys(sounds).length, 21);
 const code = read('src/game.js')
   .replace("import {connectRoom,readHighScores} from './room.js';", 'const connectRoom=null,readHighScores=null;')
   .replace("import {touchControls} from './touch.js';", () => read('src/touch.js').replaceAll('export ', ''))
+  .replace("import {createWeaponView} from './weapon-view.js';", () => read('src/weapon-view.js').replaceAll('export ', ''))
+  .replace("import arsenalURL from './arsenal.webp?inline';", () => 'const arsenalURL="data:image/webp;base64,' + readFileSync('src/arsenal.webp').toString('base64') + '";')
   .replace("import {model} from './models.js';", () => read('src/models.js').replaceAll('export ', ''))
   .replace("import {createEnvironment} from './environments.js';", () => read('src/environments.js').replaceAll('export ', ''))
   .replace("import {badgeAnchor,badgeBoxes} from './badges.js';", () => read('src/badges.js').replaceAll('export ', ''))
