@@ -32,15 +32,18 @@ jobs:
     outputs:
       receipt: ${{ steps.verify.outputs.receipt }}
     steps:
-      - id: store
-        uses: tsilva/.github/.github/actions/publish-r2-assets@28f2ae357ce4a939337feec443686567e77a7459
+      - name: Publish and verify immutable storage
+        id: store
+        uses: tsilva/.github/.github/actions/publish-r2-assets@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
         with:
           artifact-id: ${{ inputs.artifact-id }}
           manifest: ${{ inputs.manifest }}
           incremental: ${{ inputs.incremental }}
           verification: storage
-      - id: verify
-        uses: tsilva/.github/.github/actions/publish-r2-assets/verify-vite@28f2ae357ce4a939337feec443686567e77a7459
+          public-scope: ${{ inputs.incremental && 'routine' || 'full' }}
+      - name: Verify the exact public manifest and files
+        id: verify
+        uses: tsilva/.github/.github/actions/publish-r2-assets/verify-vite@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
         with:
           manifest: ${{ inputs.manifest }}
           storage: ${{ steps.store.outputs.receipt }}
