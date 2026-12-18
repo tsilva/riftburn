@@ -495,3 +495,29 @@ require('./simulation.cjs')(`
  }
  console.log('Tap and full charge pierce the whole line at full damage up to cover')
 `);
+
+require('./simulation.cjs')(`
+ startMatch();room={};arena.roster('host',[['second',{suit:1}]]);
+ const other=players.find(p=>p.peer==='second');
+ players=[me,other];
+ const x=10.5+inset,y=15.5+inset;
+ spawn(me,{x,y:y+1});spawn(other,{x,y});me.immune=me.armor=0;
+ const input=(k,fire)=>arena.input('second',[0,0,0,Math.PI/2,0,k,fire,0]);
+ other.ammo.fill(0);other.ammo[1]=1;other.cool=0;other.gun=1;
+ input(1,1);tick(.01);assert.equal(other.gun,fang);assert.equal(me.hp,86);
+ // The server continues held fire even while the old gun request is in flight.
+ for(let i=0;i<24;i++)tick(.01);
+ assert.equal(me.hp,41);assert(other.ammo.every(n=>n===0));
+ input(1,0);tick(.01);assert.equal(other.gun,fang);
+ replenish(other);assert.equal(other.gun,1);
+ input(fang,0);tick(.01);assert.equal(other.gun,fang);
+ const snap=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert.deepEqual(snap.blades,[other.slot]);
+ assert.equal(snap.p[1][3][6],1);assert.equal(snap.p[1][4].length,6);
+ assert(!arena.receive('second',{...snap,blades:[other.slot,other.slot]}));
+ assert(!arena.receive('second',{...snap,blades:[34]}));
+ assert(arena.receive('second',snap));assert.equal(me.gun,fang);
+ assert.equal(arena.controls()[5],fang);
+ delete snap.blades;assert(arena.receive('second',snap));assert.equal(me.gun,1);
+ console.log('Arena handles held fire into melee, direct selection and legacy snapshots')
+`);

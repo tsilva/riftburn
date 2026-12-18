@@ -6,8 +6,13 @@ export const equipment=[
  {grip:24,bore:79,reach:33,fire:'#ff5514'}, // Nova
  {grip:23,bore:81,reach:37,fire:'#d76cff'}, // Railgun
  {grip:22,bore:80,reach:33,fire:'#36ff93'}, // Arc
- {grip:24,bore:70,reach:25,fire:'#ff5422'}  // Reapers
+ {grip:24,bore:70,reach:25,fire:'#ff5422'}, // Reapers
+ {grip:14,fire:'#ff5219',blade:true}         // Fang
 ];
+// Fast cut across the body, brief follow-through, then a slower return.
+export function swing(frame){
+ return [0,.28,.68,.94,1,1,.97,.92,.84,.73,.60,.46,.32,.19,.08,.02][frame]??0
+}
 const profiles=new Map();
 export function pumpTravel(frame){
  return frame<0?0:[0,0,0,0,0,1,3,6,9,10,10,3,0,0,0,0][frame];
@@ -48,7 +53,25 @@ export function sideWeapon(gun,frame=-1,beat=0){
   for(let i=0;i<3;i++)box(x-5-i,y+5+i*3,7,2,ink);
   box(x-9,y+13,11,2,steel)
  }
- if(gun===1||gun===5){
+ if(equipment[gun].blade){
+  // The hooked spine, vented fuller and hot edge share one silhouette
+  // between the first-person hand and the projected fighter.
+  plate(1,16,29,9,black);plate(1,14,6,13);
+  for(let i=8;i<22;i+=4)box(i,17,2,6,rust);
+  poly(ink,21,10,42,6,39,11,65,10,86,3,80,20,69,29,50,33,22,29);
+  poly(hot,24,13,39,8,36,13,67,12,83,6,78,19,68,27,50,31,24,28);
+  poly(cream,25,15,68,14,82,8,76,19,65,26,50,29,25,27);
+  poly(iron,24,12,40,8,37,12,67,11,82,7,70,19,56,24,26,24);
+  poly(silver,25,12,40,8,37,12,67,11,82,7,67,14,31,15);
+  poly(black,27,16,69,15,55,22,27,22);
+  for(let x=32;x<55;x+=6){
+   poly(copper,x,17,x+4,17,x+1,21,x-3,21);
+   box(x,17,2,2,gold)
+  }
+  poly(ink,18,4,25,7,28,17,26,26,31,35,23,34,19,27);
+  poly(steel,20,7,24,9,26,19,24,26,28,33,24,32,21,26);
+  crest(23,20,7)
+ }else if(gun===1||gun===5){
   const dual=gun===5;
   grip(23,23);
   plate(19,17,45,11,dual?rust:iron);

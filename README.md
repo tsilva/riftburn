@@ -15,9 +15,9 @@ Choose **Join Arena** and pick a public nickname. Each elimination earns a frag.
 - **Desktop** Move with WASD, aim with the mouse and left-click to fire. Press Space to jump and again in midair to reach rooftops. Hold Shift to sprint and scroll to switch weapons.
 - **Touch** Move with the left stick. Drag the target button to aim. Tap the up arrow to jump, then tap again in midair for extra height. Use the paired arrows to switch weapons.
 
-You start with the **Railgun**. Tap fire for a quick shot or hold to charge, then release when the bar fills for double damage.
+You start with the **Railgun**. Tap fire for a quick shot or hold to charge, then release when the bar fills for double damage. Your last shot switches you to the next loaded gun. When all guns are empty, you draw **Fang**, the melee weapon in slot **0**.
 
-Your shield lasts 2.5 seconds or until you fire. Pick up health packs and blue vests to stay in the fight.
+Your shield lasts 2.5 seconds or until you attack. Pick up health packs and blue vests to stay in the fight.
 
 Other players can see your nickname, and it may appear in **High Scores**. Choose **No thanks** or start playing to leave analytics and error reporting off.
 
@@ -25,6 +25,6 @@ Other players can see your nickname, and it may appear in **High Scores**. Choos
 
 ## Credits
 
-The Pulse and Railgun shots are original synthesized effects. The other 19 sound effects come from [FreeDM 0.13.0](https://github.com/freedoom/freedoom/releases/tag/v0.13.0). The [Freedoom copyright and license](public/Freedoom.txt) travel with both builds.
+The Pulse and Railgun shots and Fang’s slash are original synthesized effects. The other 19 sound effects come from [FreeDM 0.13.0](https://github.com/freedoom/freedoom/releases/tag/v0.13.0). The [Freedoom copyright and license](public/Freedoom.txt) travel with both builds.
 
 The seven announcer clips were synthesized offline with meSpeak 2.0.2 (US English) and processed with FFmpeg. Both builds include the resulting audio.

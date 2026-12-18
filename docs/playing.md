@@ -34,7 +34,7 @@ The timer resets on every new map. If you join an online round in progress, the 
 - **Bastion** locks onto a player and flies over walls to follow them. Break its line of sight to interrupt a volley.
 - **Crowned Skeleton** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Take cover during its four-shot bursts and change direction when it fires a Nova rocket.
 
-Your spawn shield lasts 2.5 seconds or until you fire. Bots give you time to react, and a single bot hit cannot defeat you at full health. Health packs restore up to 40 health and return after seven seconds. Blue vests add 50 armor, up to 200. You can run or jump over a vest to collect it. At full armor the vest stays available for others.
+Your spawn shield lasts 2.5 seconds or until you fire or swing Fang. Bots give you time to react, and a single bot hit cannot defeat you at full health. Health packs restore up to 40 health and return after seven seconds. Blue vests add 50 armor, up to 200. You can run or jump over a vest to collect it. At full armor the vest stays available for others.
 
 ## Streaks and revenge
 
@@ -58,10 +58,17 @@ The white arrow on the minimap shows your position and facing. Skulls mark oppon
 
 ## Finding weapons
 
-In solo and online matches, you start each life with the **Railgun** equipped and five shots. Switch to **Pulse** in slot 1 for 48 backup rounds. Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. Look for the same details on pickups and in other players’ hands, such as Scatter’s twin barrels and Arc’s green core. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. You automatically equip a new weapon when you pick it up. A duplicate adds ammo instead. Ammo packs refill only weapons you own.
+In solo and online matches, you start each life with the **Railgun** equipped and five shots. Switch to **Pulse** in slot 1 for 48 backup rounds.
+
+The last shot switches you to the next loaded gun in slot order, wrapping from 6 to 1. Empty and unowned guns are skipped. When all guns are empty, you draw **Fang**. Collect ammo to switch back to a loaded gun.
+
+Press **0** to draw **Fang** at any time. Face an opponent at arm’s length and press fire to slash. Each swing deals 45 damage before armor to the nearest opponent in front of you. Hold fire to keep swinging. Fang never needs ammo.
+
+Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. Look for the same details on pickups and in other players’ hands, such as Scatter’s twin barrels and Arc’s green core. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. You automatically equip a new weapon when you pick it up. A duplicate adds ammo instead. Ammo packs refill only weapons you own.
 
 | Slot | Weapon | Chance per pickup |
 | --- | --- | --- |
+| 0 | Fang | Always available |
 | 1 | Pulse | Backup only |
 | 2 | Reapers | 45% |
 | 3 | Scatter | 28% |
@@ -89,7 +96,7 @@ Open `offline/Riftburn.html` in a browser and select **Solo Match** to start a m
 
 On a touchscreen, rotate to landscape. Starting a match requests fullscreen. Use the corners icon beside the timer to exit or re-enter fullscreen on supported browsers.
 
-Hold either side of **TURN** to rotate in place. Slide across the control to change direction. Drag the left stick to move or strafe, and push it to the edge to sprint. Drag the view to aim, or hold and drag the target button to aim while firing. Tap the up arrow to jump and the paired arrows to cycle through weapons with ammo. Tap the minimap to hide it and the map icon to bring it back.
+Hold either side of **TURN** to rotate in place. Slide across the control to change direction. Drag the left stick to move or strafe, and push it to the edge to sprint. Drag the view to aim, or hold and drag the target button to aim while firing. Tap the up arrow to jump and the paired arrows to cycle through loaded guns and Fang. Tap the minimap to hide it and the map icon to bring it back.
 
 Rotating to portrait blocks input and freezes solo play. Online rounds continue while the rotation prompt is visible.
 
@@ -100,7 +107,7 @@ Rotating to portrait blocks input and freezes solo play. Online rounds continue 
 | Move and sprint | W A S D and Shift |
 | Aim and recenter | Mouse or arrow keys, Q to center |
 | Fire | Left click or J |
-| Switch weapons | 1 through 6 or scroll wheel |
+| Switch weapons | 0 through 6 or scroll wheel |
 | Jump / double jump | Space, then Space again in midair |
 | Toggle minimap | M |
 | Show scores | Hold Tab |

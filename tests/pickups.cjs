@@ -70,3 +70,65 @@ require('./simulation.cjs')(`
  assert(!arena.receive('second',{...snap,loot:[[0,0,6]]}));
  console.log('Spawn loadout, ammo locks, rarity weights, growing damage, auto-equip and shared crate positions passed')
 `);
+
+require('./simulation.cjs')(`
+ startMatch();players=[me];me.owned=63;
+ assert.equal(rank(fang),0);
+ // Fire the last round of each gun, including the projectile and chain paths.
+ for(const [i,k] of ranks.entries()){
+  me.gun=k;me.cool=0;me.ammo=capacities.slice();me.ammo[k]=1;
+  shoot(me,me.angle);
+  assert.equal(me.ammo[k],0);
+  assert.equal(me.gun,ranks[(i+1)%6]);
+  assert.equal(visibleGun(me),k);
+  assert.equal(me.cool,cooldown[k]);
+  assert.equal(me.ammo[me.gun],capacities[me.gun]);
+ }
+ assert.equal(rails.length,1);assert.equal(orbs.length,1);
+ me.ammo.fill(0);me.ammo[3]=me.ammo[1]=me.ammo[4]=1;
+ me.gun=3;me.cool=0;
+ trigger(me,1.2,true,false);assert.equal(me.charge,1.2);
+ trigger(me,.01,false,false);
+ assert.equal(rails.at(-1).charge,1);assert.equal(me.charge,0);
+ assert.equal(me.gun,1);assert.equal(me.ammo[1],1);
+ me.cool=0;shoot(me,0);assert.equal(me.gun,4);
+ me.cool=0;shoot(me,0);assert.equal(me.gun,fang);
+ assert(me.ammo.every(n=>n===0));
+ cycleWeapon(1);assert.equal(me.gun,fang);
+ assert(replenish(me));assert.equal(me.gun,1);
+ cycleWeapon(-1);assert.equal(me.gun,fang);
+ cycleWeapon(-1);assert.equal(me.gun,2);
+ cycleWeapon(1);assert.equal(me.gun,fang);
+ // Manual selection survives duplicate pickups while a gun is loaded.
+ takeWeapon(me,3);assert.equal(me.gun,fang);
+ me.ammo.fill(0);takeWeapon(me,3);assert.equal(me.gun,3);
+ selectGun(fang);spawn(me);assert.equal(me.gun,3);
+ console.log('Final shots cycle forward, wrap, fall back to Fang and recover on resupply')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();
+ const [,near,far]=players;players=[me,far,near];
+ const x=10.5+inset,y=15.5+inset;
+ spawn(me,{x,y});selectGun(fang);
+ const place=(p,dx,dy,z=0)=>Object.assign(p,{x:x+dx,y:y+dy,z:me.z+z,hp:100,armor:0,immune:0});
+ place(near,.25,.7);place(far,0,1.2);
+ const ammo=me.ammo.slice(),slash=()=>{me.cool=0;shoot(me,Math.PI/2)};
+ slash();assert.equal(near.hp,55);assert.equal(far.hp,100);
+ assert.equal(me.immune,0);assert.equal(me.cool,.46);
+ shoot(me,Math.PI/2);assert.equal(near.hp,55);
+ assert.deepEqual(me.ammo,ammo);assert(!orbs.length&&!rails.length);
+ players=[me,near];
+ for(const [dx,dy,z] of [[0,-.7,0],[1,.3,0],[0,1.5,0],[0,.8,.9]]){
+  place(near,dx,dy,z);slash();assert.equal(near.hp,100)
+ }
+ place(near,0,.8);near.immune=1;slash();assert.equal(near.hp,100);
+ near.immune=0;near.hp=45;slash();assert(near.dead);assert.equal(me.kills,1);
+ assert.deepEqual(me.ammo,ammo);
+ // Both stand within reach, on opposite sides of the same solid corner.
+ spawn(me,{x:18.68,y:3.5});spawn(near,{x:19.5,y:2.68});
+ near.immune=near.armor=0;near.hp=100;
+ assert(dist(me,near)<1.35&&!sight(me,near));
+ selectGun(fang);me.cool=0;shoot(me,-Math.PI/4);assert.equal(near.hp,100);
+ console.log('Fang hits only the nearest exposed opponent in reach and respects shield and recovery')
+`);

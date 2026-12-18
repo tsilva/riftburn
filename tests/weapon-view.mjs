@@ -109,4 +109,21 @@ test('pickups and projected players use the same weapon art and alternate the Re
  const firingX=pose=>pose.positions[pose.layers.indexOf(sideWeapon(5,1))];
  assert.ok(firingX(left)<left.width/2);
  assert.ok(firingX(right)>right.width/2);
+
+ // The same blade crosses the body in both views without reading the gun atlas.
+ const blade=sideWeapon(6);
+ const ready=model(2,0,1,false,-1,suit,6),cut=model(2,0,1,false,4,suit,6);
+ assert.deepEqual(ready.layers,[blade]);assert.deepEqual(cut.layers,[blade]);
+ assert.ok(ready.positions[0]>cut.positions[0]);
+ const previousImage=globalThis.Image;
+ t.after(()=>{if(previousImage)globalThis.Image=previousImage;else delete globalThis.Image});
+ globalThis.Image=class {};
+ const draw=createWeaponView('fixture',()=>assert.fail('Fang should skip the atlas'));
+ const render=burst=>{
+  const g=surface();
+  draw(g,{gun:6,burst},suit,0,0,0,160,1,()=>{});
+  assert.deepEqual(g.canvas.layers,[blade]);return g.canvas.positions[0]
+ };
+ assert.ok(render(-1)>render(.095-.12));
+ assert.equal(render(-1),render(-.4));
 });

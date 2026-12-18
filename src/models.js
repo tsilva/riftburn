@@ -1,4 +1,4 @@
-import {equipment,sideWeapon,pumpTravel} from './armory.js';
+import {equipment,sideWeapon,pumpTravel,swing} from './armory.js';
 // Orthographic sprite rig. Project each joint, then paint from back to front.
 // The same coordinates drive both the forearms and the held equipment.
 const cache=new Map();
@@ -157,8 +157,9 @@ export function model(suit,theta,step,air,shot,palette,gun=1,hand=1){
  },3);
  // A single profile drives the side silhouette and the hand placement.
  // Project its grip and bore independently, then cap the exposed barrel.
- const dual=gun===5,{grip,bore,reach,fire}=equipment[gun];
- const recoil=[2,4,4,3,2,2,1,1][shot]??0;
+ const dual=gun===5,{grip,bore,reach,fire,blade}=equipment[gun];
+ const recoil=blade?0:[2,4,4,3,2,2,1,1][shot]??0;
+ const cut=blade?swing(shot):0;
  const active=side=>!dual||side===hand;
  const pump=gun===0?pumpTravel(shot):0;
  function mount(side,t,cross=0,down=0){
@@ -169,7 +170,15 @@ export function model(suit,theta,step,air,shot,palette,gun=1,hand=1){
  for(const s of [-1,1]){
   const shoulder=[s*21,38+bob,1],elbow=[s*22,53+bob,8-(active(s)?recoil:0)];
   const support=gun===0?(55-pump-grip)*reach/(bore-grip):gun===1?8:16;
-  const palm=dual||s===1?mount(s,1,0,10):mount(s,support,-5,gun===2?12:9);
+  const palm=blade
+   ?s===1?[21-35*cut,48+bob-9*Math.sin(cut*Math.PI),20+13*cut]:[-17,52+bob,15]
+   :dual||s===1?mount(s,1,0,10):mount(s,support,-5,gun===2?12:9);
+  if(blade&&s===1)part(palm,()=>{
+   const across=(.42-1.6*cut)*cs-.68*sn;
+   g.rotate(Math.atan2(-.9+cut*.6,across));
+   g.scale(.49,across>0?.52:-.52);
+   g.drawImage(sideWeapon(gun),-grip,-20)
+  },4);
   link(shoulder,elbow,11,iron,shade);link(elbow,palm,11,shade,paint);
   part(elbow,()=>{
    disk(0,0,8,ink);disk(0,-1,7,paint);disk(0,0,5,shade);
@@ -182,7 +191,7 @@ export function model(suit,theta,step,air,shot,palette,gun=1,hand=1){
    rect(-5,2,10,4,paint);rect(-4,2,8,1,rim)
   },6)
  }
- for(const side of dual?[-1,1]:[1]){
+ if(!blade)for(const side of dual?[-1,1]:[1]){
   const frame=active(side)?shot:-1;
   const at=(t,x=0,y=0)=>mount(side,t,x,y);
   const [gx,gy]=project(at(0)),[mx,my]=project(at(reach));
