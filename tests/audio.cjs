@@ -177,3 +177,23 @@ async function testLayers(){
  console.log('Intensity changes keep guitar and drums in phase through pause and resume')
 }
 testLayers().catch(error=>{console.error(error);process.exitCode=1});
+
+simulate(`
+ ${source.slice(source.indexOf('function makeCursorSound'),source.indexOf('function audioInit()'))}
+ const samples=makeCursorSound({createBuffer(ch,n,hz){
+  assert.equal(ch,1);assert.equal(hz,11025);
+  const pcm=new Float32Array(n);
+  return {duration:n/hz,getChannelData:()=>pcm}
+ }}).buffer.getChannelData(0);
+ assert(samples.length<2200&&samples.every(v=>Number.isFinite(v)&&abs(v)<1));
+ assert(samples.some(v=>abs(v)>.55));assert(samples.slice(-50).every(v=>abs(v)<.02));
+ const events=[],navigator={userActivation:{hasBeenActive:false}};
+ let ac;
+ function audioInit(){ac??={state:'running'}}
+ function sound(name){events.push(name)}
+ moveCursor(1,true);assert.equal(ac,undefined);
+ moveCursor(2);moveCursor(2,true);moveCursor(3,true);moveCursor(0);
+ assert.deepEqual(events,['cursor','cursor','cursor']);
+ page='options';moveCursor(1);assert.equal(sel,1);assert.equal(events.length,3);
+ console.log('Cursor plays once per main-menu movement and ignores locked hover')
+`);

@@ -3525,12 +3525,39 @@ function automap(){
 
 let ac,bus,muffled;
 const updateScore=createScore();
+// A piston hits a stop, then the latch settles. Keep the low-rate, 8-bit
+// sound separate from both confirmation and the lazy combat sound bank.
+function makeCursorSound(context){
+ const rate=11025,buffer=context.createBuffer(1,Math.round(.185*rate),rate);
+ const samples=buffer.getChannelData(0);
+ let seed=42,noise=0;
+ for(let i=0;i<samples.length;i++){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  noise+=(seed/2147483648-1-noise)*.66;
+  const t=i/rate,u=max(0,t-.039);
+  const strike=(.49*noise+.23*sin(TAU*1390*t)+.18*sin(TAU*734*t))*Math.exp(-t*92);
+  const body=.52*sin(TAU*(119*t+1.6*(1-Math.exp(-t*53))))*Math.exp(-t*25);
+  const catchSound=u?(.42*noise+.26*sin(TAU*479*u)+.28*sin(TAU*207*u))*Math.exp(-u*38):0;
+  samples[i]=round(127*Math.tanh((strike+body+catchSound)*1.6))/128
+ }
+ return {buffer,level:.72,tail:buffer.duration,last:-1}
+}
+function moveCursor(index,hover=false){
+ if(sel===index)return;
+ sel=index;
+ if(page!=='home')return;
+ // A hover cannot unlock Web Audio. Never queue a backlog of suspended clicks.
+ if(hover&&!ac&&!navigator.userActivation?.hasBeenActive)return;
+ audioInit();
+ if(!hover||ac?.state==='running')sound('cursor')
+}
 function audioInit(){
  if(!window.AudioContext)return;
  if(!ac){
  ac=new AudioContext();bus=ac.createGain();bus.gain.value=.44;
  muffled=ac.createBiquadFilter();muffled.type='lowpass';muffled.frequency.value=1500;muffled.connect(bus);
  let comp=ac.createDynamicsCompressor();bus.connect(comp);comp.connect(ac.destination);loadSamples(menuSound);
+ soundBank.set('cursor',makeCursorSound(ac));
  }
  if(ac.state==='suspended')ac.resume().catch(()=>{})
 }
@@ -3707,7 +3734,7 @@ names.home.forEach((label,i)=>{
   detail.textContent='Auto match · '+layouts.length+' maps · 2 min each';
   button.append(detail)
  }
- button.onfocus=()=>sel=i;
+ button.onfocus=()=>moveCursor(i);
  button.onclick=()=>{sel=i;action()};
  homeButtons.append(button)
 });
@@ -4093,9 +4120,9 @@ document.addEventListener('keydown',e=>{
  if(dir){
   let n=names[page].length;
   if(page==='options'&&sel<settings.length&&['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(k))change(dir);
-  else sel=(sel+dir+n)%n;
+  else moveCursor((sel+dir+n)%n);
   if(!mobileHome.hidden)homeButtons.children[sel].focus();
-  audioInit();sound('menu')
+  if(page!=='home'){audioInit();sound('menu')}
  }
  return
  }
@@ -4112,7 +4139,7 @@ document.addEventListener('mousemove',e=>{
  if(mode==='menu'){
   const r=locate(e);
   screenEl.style.cursor=r?'pointer':'default';
-  if(r)sel=r.i
+  if(r)moveCursor(r.i,true)
  }
  else if(!me.dead&&(document.pointerLockElement||mouse)){
  const sensitivity=.0013+.00056*opts.sens;
@@ -4121,7 +4148,7 @@ document.addEventListener('mousemove',e=>{
 });
 function tapMenu(e){
  let r=locate(e);
- if(!pad.enabled&&!r&&page==='home'){let [x,y]=point(e);if(y>=318&&y<=338){if(x>=140&&x<235)action();else if(x>=42&&x<130)sel=(sel+(x<60?names.home.length-1:1))%names.home.length}}
+ if(!pad.enabled&&!r&&page==='home'){let [x,y]=point(e);if(y>=318&&y<=338){if(x>=140&&x<235)action();else if(x>=42&&x<130)moveCursor((sel+(x<60?names.home.length-1:1))%names.home.length)}}
  if(r){
  e.preventDefault();sel=r.i;
  if(page==='options'&&sel<settings.length&&point(e)[0]>=206&&point(e)[0]<259){change(-1);audioInit();sound('menu')}else action()
