@@ -174,3 +174,97 @@ require('./simulation.cjs')(`
  assert.equal(notice,'RAILGUN +2');assert(d.t>0);assert.equal(me.gun,1);
  console.log('Remote ammo, cooldown and pickup notice agree with the shared arena')
 `);
+
+require('./simulation.cjs')(`
+ startMatch();
+ const odds=()=>{
+  const counts={none:0,h:0,i:0};
+  for(let i=0;i<10000;i++){
+   const d=enemyReward(me,(i+.5)/10000);
+   counts[d?.k??'none']++;
+   if(d?.k==='i')assert(needsAmmo(me,d.gun))
+  }
+  return counts
+ };
+ assert.deepEqual(odds(),{none:10000,h:0,i:0});
+ me.hp=60;assert.equal(odds().h,1375);
+ me.hp=20;assert.equal(odds().h,5500);
+ me.hp=100;me.ammo[3]=0;assert.equal(odds().i,1800);
+ me.ammo[1]=5;assert(odds().i>3000);
+ me.ammo.fill(0);me.gun=fang;assert.equal(odds().i,5200);
+ assert.equal(enemyReward(me,.3).gun,1);
+ me.hp=15;const both=odds();
+ assert.equal(both.none,3500);assert(both.h>both.i&&both.i>3000);
+ me.hp=100;me.owned=63;
+ for(const k of ranks){
+  me.ammo=capacities.slice();me.ammo[k]=0;
+  assert.equal(enemyReward(me,.1).gun,k);
+  assert(takeSupply(me,{k:'i',gun:k,until:10}));
+  assert.equal(me.ammo[k],Math.ceil(refills[k]/2))
+ }
+ me.gun=3;me.ammo=capacities.slice();me.ammo[3]=me.ammo[1]=0;
+ assert.equal(enemyReward(me,.08).gun,3);
+ console.log('Enemy drops scale with missing health and ammunition and favor the equipped gun')
+`);
+
+require('./simulation.cjs')(`
+ const roll=enemyReward;enemyReward=p=>roll(p,0);
+ for(const id of [0,1,2]){
+  startMatch(id);const [pilot,enemy,rival]=players;
+  players=[me,enemy,rival];me.hp=20;
+  const spot=starts[2];
+  spawn(enemy,spot);damage(enemy,me,300);damage(enemy,me,300);
+  assert.equal(enemyDrops.length,1);assert.equal(enemyDrops[0].k,'h');
+  assert.equal(dist(enemyDrops[0],spot),0);assert.equal(me.hp,20);
+  rival.id=veilId;spawn(rival,spot);rival.hp=25;tick(.01);
+  assert.equal(rival.hp,25);assert.equal(enemyDrops.length,1);
+  players=[me];spawn(me,spot);tick(.01);assert.equal(enemyDrops.length,1);
+  me.hp=35;tick(.01);assert.equal(me.hp,55);assert.equal(notice,'HEALTH +20');
+  assert(!enemyDrops.length);tick(.01);assert.equal(me.hp,55);
+  me.hp=100;me.ammo.fill(0);me.gun=fang;
+  enemy.id=bastionId;spawn(enemy,starts[3]);enemy.immune=0;
+  Object.assign(enemy,{x:1.5,y:.5,z:8});damage(enemy,me,300);
+  const d=enemyDrops[0];assert(free(d.x,d.y));assert.equal(d.gun,1);
+  assert(!travel[floor(d.x)+N*floor(d.y)]);
+  Object.assign(me,{x:d.x,y:d.y,z:ground(d.x,d.y)});tick(.01);
+  assert.equal(me.gun,1);assert.equal(me.ammo[1],12);assert(!enemyDrops.length);
+  me.hp=20;
+  for(const tile of travel.filter(Boolean)){
+   dropFromEnemy(me,tile);
+   const item=enemyDrops.at(-1);
+   assert(free(item.x,item.y));assert(!travel[floor(item.x)+N*floor(item.y)])
+  }
+  assert(enemyDrops.length<=enemyDropLimit);
+  clock+=enemyDropLife;tick(.01);assert(!enemyDrops.length);
+  dropFromEnemy(me,enemy);startMatch(id);assert(!enemyDrops.length)
+ }
+ console.log('One-use rewards, bot exclusion, accessible flight drops, expiry and rematches passed')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();room={};arena.roster('host',[['second',{suit:2}]]);
+ const other=players.find(p=>p.peer==='second'),[a,b]=players.filter(p=>!human(p));
+ const roll=enemyReward;enemyReward=p=>roll(p,0);
+ a.hp=other.hp=me.hp=20;
+ dropFromEnemy(a,b);dropFromEnemy(me,other);dropFromEnemy(me,me);
+ assert(!enemyDrops.length);
+ const spot=starts[3];spawn(a,spot);damage(a,other,300);
+ assert.equal(enemyDrops.length,1);
+ other.hp=100;other.ammo[3]=0;dropFromEnemy(other,starts[4]);
+ const before=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert.deepEqual(before.enemyDrops.map(v=>v[2]),[-1,3]);
+ players=[me,other];spawn(me,spot);spawn(other,spot);me.hp=other.hp=95;
+ tick(.01);assert.equal(me.hp+other.hp,195);assert.equal(enemyDrops.length,1);
+ const after=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert(arena.receive('second',before));assert.equal(enemyDrops.length,2);
+ const good=before.enemyDrops[0];
+ for(const invalid of [42,[[]],Array(17).fill(good),[[0,0,-1,3]],
+   [[good[0],good[1],6,1]],[[good[0],good[1],1,11]],[[good[0],good[1],1,-1]]]){
+  assert(!arena.receive('second',{...before,enemyDrops:invalid}));
+  assert.deepEqual(arena.snapshot().enemyDrops,before.enemyDrops)
+ }
+ assert(arena.receive('second',after));assert.deepEqual(arena.snapshot().enemyDrops,after.enemyDrops);
+ delete after.enemyDrops;assert(arena.receive('second',after));assert(!enemyDrops.length);
+ dropFromEnemy(me,b);resetArena();assert(!enemyDrops.length);
+ console.log('Shared enemy loot, human kill rules, snapshot validation and old frames passed')
+`);

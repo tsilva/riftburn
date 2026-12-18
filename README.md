@@ -6,7 +6,7 @@
   <!-- repo-tagline:end -->
 </p>
 
-[Play Riftburn](https://riftburn.tsilva.eu/) on a desktop or in landscape on a phone or tablet. Fight through three arenas in two-minute online rounds, or race bots to ten frags in **Solo Match**.
+[Play Riftburn](https://riftburn.tsilva.eu/) on a desktop with a keyboard and mouse for the full experience. Phones and tablets offer a preview only. Fight through three arenas in two-minute online rounds, or race bots to ten frags in **Solo Match**.
 
 ## Play
 

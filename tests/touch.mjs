@@ -22,6 +22,8 @@ function setup(coarse=true,vertical=false,fullscreen=true){
    doc.dispatchEvent(new Event('fullscreenchange'))
   }
  }
+ rotate.back={};
+ rotate.querySelector=()=>rotate.back;
  rotate.open=false;
  rotate.showModal=()=>rotate.open=true;
  rotate.close=()=>rotate.open=false;
@@ -42,6 +44,8 @@ function setup(coarse=true,vertical=false,fullscreen=true){
  const state={playing:true,fire:false,map:true,jumps:0,swaps:0};
  const controller=touchControls(stage,{
   playing:()=>state.playing,
+  browsing:()=>state.browsing,
+  showHome(touch){state.home=touch&&state.browsing},
   pause(){state.playing=false;controller.sync()},
   turn(dir){state.turn=dir},
   hint(message){state.hint=message},
@@ -120,9 +124,41 @@ test('portrait blocks play, drops held inputs and restores controls only during 
  assert(!state.playing&&pad.hidden)
 });
 
+test('portrait menus stay usable and only a pending start continues on rotation',()=>{
+ const {controller,state,turn,rotate,pad}=setup();
+ state.playing=false;
+ state.browsing=true;
+ turn(true);
+ assert(state.home&&pad.hidden&&!controller.blocked);
+ let starts=0;
+ const start=()=>{starts++;state.browsing=false;state.playing=true;controller.sync()};
+ controller.inLandscape(start);
+ assert(controller.blocked&&!rotate.back.hidden);
+ rotate.back.onclick();
+ assert(!controller.blocked);
+ turn(false);
+ assert.equal(starts,0);
+ turn(true);
+ controller.inLandscape(start);
+ rotate.dispatchEvent(new Event('cancel',{cancelable:true}));
+ assert(!controller.blocked);
+ controller.inLandscape(start);
+ assert.equal(starts,0);
+ turn(false);
+ assert.equal(starts,1);
+ assert(!state.home&&!pad.hidden&&!controller.blocked);
+ turn(true);
+ assert(controller.blocked&&rotate.back.hidden);
+ turn(false);
+ assert.equal(starts,1)
+});
+
 test('desktop windows stay playable in portrait without overlay buttons',()=>{
  const {pad,controller}=setup(false,true);
- assert(pad.hidden&&!controller.enabled&&!controller.blocked)
+ assert(pad.hidden&&!controller.enabled&&!controller.blocked);
+ let started=false;
+ controller.inLandscape(()=>started=true);
+ assert(started)
 });
 
 test('turn in place, reverse while moving, and stop on release or interrupted input',()=>{

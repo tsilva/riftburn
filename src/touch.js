@@ -27,7 +27,9 @@ export function touchControls(stage,actions){
  for(const event of ['fullscreenchange','webkitfullscreenchange'])doc.addEventListener(event,showFullState);
  showFullState();
  const rotate=doc.getElementById('rotate');
+ const back=rotate.querySelector('button');
  const portrait=view.matchMedia('(orientation: portrait)');
+ let pendingStart;
  const contacts=new Map();
  let enabled=view.matchMedia('(pointer: coarse)').matches||
   (view.navigator.maxTouchPoints>0&&!view.matchMedia('(hover: hover)').matches);
@@ -61,15 +63,31 @@ export function touchControls(stage,actions){
   for(const id of contacts.keys())end(id,true)
  }
  function sync(){
-  const blocked=enabled&&portrait.matches;
+  const blocked=enabled&&portrait.matches&&(!actions.browsing()||!!pendingStart);
+  back.hidden=!pendingStart;
+  actions.showHome(enabled);
   if(blocked!==rotate.open){
    reset();actions.release();
    if(blocked)rotate.showModal();else rotate.close()
   }
   pad.hidden=!enabled||blocked||!actions.playing();
-  if(pad.hidden)reset()
+  if(pad.hidden)reset();
+  if(pendingStart&&!portrait.matches){
+   const start=pendingStart;
+   pendingStart=null;
+   start()
+  }
  }
- rotate.addEventListener('cancel',e=>e.preventDefault());
+ function inLandscape(start){
+  if(!enabled||!portrait.matches)return start();
+  pendingStart=start;
+  sync()
+ }
+ back.onclick=()=>{pendingStart=null;sync()};
+ rotate.addEventListener('cancel',e=>{
+  e.preventDefault();
+  if(pendingStart)back.onclick()
+ });
  portrait.addEventListener('change',sync);
  view.addEventListener('resize',()=>{reset();sync()});
  view.addEventListener('pointerdown',e=>{
@@ -112,5 +130,5 @@ export function touchControls(stage,actions){
   stage.addEventListener(type,e=>end(e.pointerId,type!=='pointerup'))
  }
  sync();
- return {sync,reset,fullscreen,get enabled(){return enabled},get blocked(){return rotate.open}}
+ return {sync,reset,fullscreen,inLandscape,get enabled(){return enabled},get blocked(){return rotate.open}}
 }

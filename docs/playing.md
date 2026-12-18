@@ -1,6 +1,8 @@
 # Riftburn player guide
 
-[Play Riftburn](https://riftburn.tsilva.eu/) on desktop or in landscape on a phone or tablet. Select **Join Arena** and type a public nickname of up to eight letters or digits. Press **Enter** to accept the suggested name or roll the die for another. You can try over 5,800 names like **MADTOFU** and **SIRGOOSE** before the deck repeats. Matchmaking puts you in the fullest arena with a free spot. Each of the ten arenas holds up to 32 people. A new one opens only when the others are full. If all 320 spots are taken, **ALL ARENAS FULL** appears and the game retries automatically.
+[Play Riftburn](https://riftburn.tsilva.eu/) on a desktop with a keyboard and mouse for the full experience. Mobile mode is for preview only.
+
+Select **Join Arena** and type a public nickname of up to eight letters or digits. Press **Enter** to accept the suggested name or roll the die for another. You can try over 5,800 names like **MADTOFU** and **SIRGOOSE** before the deck repeats. Matchmaking puts you in the fullest arena with a free spot. Each of the ten arenas holds up to 32 people. A new one opens only when the others are full. If all 320 spots are taken, **ALL ARENAS FULL** appears and the game retries automatically.
 
 Enemies appear only when the live arena is ready. During connection retries and the five-second map countdown, the arena shows the scenery without fighters or minimap markers.
 
@@ -84,6 +86,10 @@ Look for the ammo shown next to your shot count. Each pack refills only its matc
 
 Supply times assume one human player. Each additional player shortens the wait for new guns, ammo, health and armor by 3.5%, up to a 35% reduction.
 
+**Enemy drops.** When you kill a bot, look for a small medkit or ammo pack bouncing above the body. Any player can collect it once. Bots leave it alone. It blinks for the last two seconds and disappears after ten. Medkits restore up to 20 health. Ammo packs hold half the usual amount, rounded up.
+
+The drop depends on the killer’s supplies. Full health and full guns give no drop. At 20 health or less with full ammo, the chance of a medkit is 55%. With full health and all guns empty, the chance of a Pulse cell is 52%. When you need both, the combined chance tops out at 65%. Ammo favors depleted guns you own, with extra weight for the one in your hands. Killing another player never produces a drop.
+
 **Railgun** fires on release. Tap the mouse button, **J** or the touch target for 110 damage. Hold to grow the violet charge between the rails, then release to fire. The bar fills in 1.2 seconds for up to 220 damage before armor. Every shot uses one round. Line up several enemies to hit each one for full damage with the same bolt. Only solid terrain stops it. Lead moving targets across long sightlines.
 
 **Rocket jump** with the Nova by looking sharply down and firing at the floor just in front of you. The blast launches you up and away from the impact. It costs ammo and deals splash damage, so check your health first.
@@ -102,7 +108,7 @@ Open `offline/Riftburn.html` in a browser and select **Solo Match** to start a m
 
 ## Controls
 
-On a touchscreen, rotate to landscape. Starting a match requests fullscreen. Use the corners icon beside the timer to exit or re-enter fullscreen on supported browsers.
+On a phone or tablet, you can browse the menu in either orientation. If you choose a match in portrait, turn to landscape to continue or tap **Back to menu** to cancel. Starting a match requests fullscreen. Use the corners icon beside the timer to exit or re-enter fullscreen on supported browsers.
 
 Hold either side of **TURN** to rotate in place. Slide across the control to change direction. Drag the left stick to move or strafe, and push it to the edge to sprint. Drag the view to aim, or hold and drag the target button to aim while firing. Tap the up arrow to jump and the paired arrows to cycle through loaded guns and Fang. Tap the minimap to hide it and the map icon to bring it back.
 

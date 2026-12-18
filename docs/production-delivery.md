@@ -109,6 +109,8 @@ Player rows use airborne value 1 for a normal jump or fall, 2 for a ramp or Nova
 
 The arena switches players to the next loaded gun after the last shot. Weapon slot 0 (Fang) uses input ID 6. The optional `blades` array lists the player slots holding Fang. Their packed weapon ID stays at 1 so older clients display Pulse. The six ammo counts and ownership bits still represent guns only.
 
+The arena rolls temporary pickups on human kills of bots. The optional `enemyDrops` snapshot array holds up to 16 entries of `[x, y, gun, secondsRemaining]`. The gun field uses the internal ammo index or `-1` for health. These items expire after ten seconds. Consumers treat a missing array as empty. Fixed pickup timers and weapon cache positions keep their existing order.
+
 The arena measures Railgun holds and fires once on release. Aim assist leaves a shot on its original line if it already intersects a fighter. A bolt damages each fighter on its path once, up to the first solid surface. The fire input uses 1 for held, 0 for released and -1 for cancellation. Stale input cancels the charge. Snapshots carry `charging` pairs of `[slot,seconds]` and a `railPower` fraction per bolt in `rails` order. Clients can omit these optional fields when reading older snapshots.
 
 Bastion uses the same airborne representation during powered flight. Above the walls it sends the same safe fallback position. Bot rows keep an empty nickname and the four legacy skin IDs. The Imp uses skin 0 with tag `-2` so older clients can show the crowned skeleton. Human tags and suits are unchanged.

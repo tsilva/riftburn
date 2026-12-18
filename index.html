@@ -46,12 +46,24 @@
 <noscript>
   <h1>Riftburn</h1>
   <p>Play a retro first-person shooter in your browser. Join a two-minute multiplayer deathmatch or race four bots to ten frags in Solo Match.</p>
-  <p>Enable JavaScript and reload to play. On a phone or tablet, turn to landscape.</p>
+  <p>Enable JavaScript and reload to play. Mobile is for preview only. For the full experience, play on a desktop with a keyboard and mouse.</p>
 </noscript>
 <canvas id="screen" tabindex="0" aria-label="Riftburn deathmatch. Enter to play. Arrow keys select, Enter confirms.">
   Riftburn is a free browser FPS. Join Arena to compete on The Crucible, Frost Vault and Cinder Spire, or choose Solo Match to play against bots.
   Use a browser with canvas support to play.
 </canvas>
+<section id="mobile-home" hidden aria-label="Riftburn main menu">
+  <div class="home-layout">
+    <div class="home-actions">
+      <header>Deathmatch</header>
+      <div class="home-buttons"></div>
+    </div>
+    <div class="home-info">
+      <p><strong>Mobile preview only</strong>For the full experience, play on a desktop with a keyboard and mouse.</p>
+      <div class="home-scores"></div>
+    </div>
+  </div>
+</section>
 <div id="pad" hidden role="group" aria-label="Touch controls">
   <button data-pad="stick" aria-label="Move and sprint"><span></span></button>
   <button data-pad="turn" aria-label="Hold left or right to turn">
@@ -88,6 +100,7 @@
   </svg>
   <h2 id="turn-title">Rotate your device</h2>
   <p id="turn-hint">Turn to landscape to play Riftburn.</p>
+  <button hidden>Back to menu</button>
 </dialog>
 <dialog id="join" aria-labelledby="join-title">
   <form autocomplete="off">

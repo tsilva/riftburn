@@ -22,7 +22,7 @@ const clamp=(n,l=0,h=1)=>max(l,min(n,h)),wrap=a=>atan2(sin(a),cos(a)),dist=(a,b)
 let seed=5583;function rng(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 const rand=Math.random,choice=arr=>arr[floor(rand()*arr.length)];
 function surface(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true})}
-let g=ctx,W,H,OX,OY,menuCanvas=true;
+let g=ctx,W,H,OX,OY,menuTransform,menuCanvas=true;
 function resize(){
  const a=max(1,screenEl.clientWidth)/max(1,screenEl.clientHeight);
  // Keep every one-pixel glyph stroke, including the cached score panel.
@@ -32,6 +32,7 @@ function resize(){
  if(W===w&&H===h)return;
  W=screenEl.width=w;H=screenEl.height=h;
  OX=round((W-640)/2);OY=round((H-360)/2);
+ menuTransform=null;
  ctx.imageSmoothingEnabled=false;ctx.lineJoin='round';
 }
 resize();addEventListener('resize',resize);
@@ -749,19 +750,61 @@ function relocate(d){
  const spot=choice(valid.length?valid:region);
  Object.assign(d,spot,{gun:rollGun(),t:0})
 }
+const enemyDropLife=10,enemyDropLimit=16;
+let enemyDrops=[];
 function resetLoot(){
+ enemyDrops=[];
  for(const d of drops)d.t=0;
  for(const d of caches){d.x=0;d.y=0}
  for(const d of caches)relocate(d)
 }
 const outOfAmmo=p=>p.gun===fang&&!p.ammo.some(n=>n>0);
 const needsAmmo=(p,k)=>(p.owned&(1<<k))&&p.ammo[k]<capacities[k];
-function replenish(p,k){
+function replenish(p,k,amount=refills[k]){
  if(!needsAmmo(p,k))return;
- const empty=outOfAmmo(p),gain=min(refills[k],capacities[k]-p.ammo[k]);
+ const empty=outOfAmmo(p),gain=min(amount,capacities[k]-p.ammo[k]);
  p.ammo[k]+=gain;
  if(empty)equip(p,k);
  return weaponNames[k]+' +'+gain
+}
+// Roll once per enemy. A nearly empty favorite can earn ammo, but the
+// larger rescue bonus only kicks in below five seconds of total fire.
+function enemyReward(p,roll=rand()){
+ const health=.55*clamp((100-p.hp)/80)**2;
+ let reserve=0,shortage=0,total=0;
+ const weights=ranks.map(k=>{
+  if(!(p.owned&(1<<k)))return 0;
+  reserve+=p.ammo[k]*cooldown[k];
+  const missing=(1-p.ammo[k]/capacities[k])**2;
+  shortage=max(shortage,missing);
+  const weight=missing*(k===p.gun?2:1);
+  total+=weight;
+  return weight
+ });
+ const ammo=total ? .18*shortage+.34*clamp(1-reserve/5)**2 : 0;
+ const chance=min(.65,health+ammo);
+ if(roll>=chance)return;
+ const pick=roll*(health+ammo)/chance;
+ if(pick<health||!ammo)return {k:'h'};
+ // With no loaded gun, a Pulse cell always provides a working backup.
+ if(!reserve)return {k:'i',gun:1};
+ let target=(pick-health)*total/ammo;
+ for(const [i,weight] of weights.entries())if((target-=weight)<0)return {k:'i',gun:ranks[i]}
+}
+function dropFromEnemy(p,q){
+ if(!human(p)||human(q)||p.dead)return;
+ const reward=enemyReward(p);
+ if(!reward)return;
+ // A flying Bastion may die over a wall. Use a nearby walkable floor,
+ // never the inside of a column or a tile that launches the collector.
+ const point=landingPoint(q);
+ let x=quant(point.x),y=quant(point.y);
+ if(travel[floor(x)+floor(y)*N]){
+  const choices=locations.filter(d=>!travel[floor(d.x)+floor(d.y)*N]);
+  ({x,y}=choices.reduce((a,b)=>dist(a,q)<dist(b,q)?a:b))
+ }
+ if(enemyDrops.length>=enemyDropLimit)enemyDrops.shift();
+ enemyDrops.push({...reward,x,y,t:0,until:clock+enemyDropLife})
 }
 function takeWeapon(p,k){
  if(p.ammo[k]>=capacities[k])return;
@@ -1074,6 +1117,7 @@ const arena={
     d:drops.slice(0,legacyDropCount).map(d=>quant(max(0,d.t))),
     loot:caches.slice(0,legacySlots).map(d=>[d.x,d.y,d.gun]),
     moreLoot:caches.slice(legacySlots).map(d=>[d.x,d.y,d.gun,quant(max(0,d.t))]),
+    enemyDrops:enemyDrops.map(d=>[d.x,d.y,d.gun??-1,quant(d.until-clock)]),
     o:orbs.map(o=>[o.owner.slot,...['x','y','z','vx','vy','vz','t'].map(k=>quant(o[k]))]),
     // Optional so a page from the previous release can stay connected.
     blades:players.filter(p=>p.gun===fang).map(p=>p.slot),
@@ -1093,7 +1137,10 @@ const arena={
   // Validate against the incoming map before touching the current world.
   const level=prepareMap(id);
   const validCrate=v=>ranks.slice(1).includes(v[2])&&level.locations.some(p=>p.x===v[0]&&p.y===v[1]);
-  const extra=s?.moreLoot??[],shots=s?.rails??[];
+  const extra=s?.moreLoot??[],shots=s?.rails??[],rewards=s?.enemyDrops??[];
+  if(!Array.isArray(rewards)||rewards.length>enemyDropLimit||!rewards.every(v=>finiteList(v,4)&&
+     free(v[0],v[1],.2,level.map)&&!level.travel[floor(v[0])+floor(v[1])*N]&&
+     (v[2]===-1||ranks.includes(v[2]))&&v[3]>=0&&v[3]<=enemyDropLife))return false;
   if(!Array.isArray(shots)||shots.length>96||!shots.every(v=>finiteList(v,9)&&
      Number.isInteger(v[0])&&v[0]>=0&&v[0]<32&&v[1]>=0&&v[1]<N&&v[2]>=0&&v[2]<N&&
      abs(hypot(v[4],v[5])-1)<.002&&v[7]>=0&&v[7]<=2*N&&v[8]>=0&&v[8]<=2))return false;
@@ -1217,6 +1264,7 @@ const arena={
      smirk=1.35;hit=.3;notify(fragNotice(recent[0]));sound('frag')
     }
     if(!p.dead&&!old.dead){
+      if(p.hp>old.hp){flash=.16;notify('HEALTH +'+(p.hp-old.hp));sound('pick')}
       const refill=ranks.find(k=>p.ammo[k]>old.ammo[k]);
       if(refill!==undefined&&p.owned===old.owned){
        flash=.16;notify(weaponNames[refill]+' +'+(p.ammo[refill]-old.ammo[refill]));sound('ammo')
@@ -1236,6 +1284,7 @@ const arena={
    notify(me.synced?'MOST FRAGS WINS':'YOU ARE '+local.name)
   }
   local.synced=true;me=local;players=next;roundId=s.r;clock=s.t;
+  enemyDrops=rewards.map(([x,y,gun,t])=>({x,y,k:gun===-1?'h':'i',gun,t:0,until:clock+t}));
   s.d.forEach((t,i)=>drops[i].t=t);
   s.loot.forEach(([x,y,gun],i)=>Object.assign(caches[i],{x,y,gun}));
   for(let i=legacySlots;i<caches.length;i++){
@@ -1357,7 +1406,7 @@ function spawn(p,start){
 }
 function preparePlayer(id){
  lostLife();
- activateMap(id);nextIn=0;champion=null;secondsLeft=roundSeconds;
+ activateMap(id);enemyDrops=[];nextIn=0;champion=null;secondsLeft=roundSeconds;
  suit=floor(rand()*4);
  clock=0;feed=[];orbs=[];rails=[];particles=[];corpses=[];winner=null;
  me={name:'YOU',id:suit,slot:0,kills:0,deaths:0};
@@ -1686,6 +1735,7 @@ function damage(q,p,value){
  }
  if(showFrag(p,q)){feed.unshift(fragEvent(p,q,3.1));if(feed.length>3)feed.pop()}
  spray(q.x,q.y,q.z+.55,'#ac100b',24,4);spray(q.x,q.y,q.z+.45,gold,9,2);
+ dropFromEnemy(p,q);
  leaveRemains(q,10);sound(p.gun===2?'gib':'fall',1,q);
  if(!room&&p.kills>=limit){winner=p;menu('end');sound('begin')}
  }
@@ -1848,8 +1898,25 @@ function inReach(p,d){
  if(armor&&p.air&&abs(ground(p.x,p.y)-z)<.55)return abs(p.z-z)<1.05;
  return abs(p.z-z)<.55
 }
+function takeSupply(p,d){
+ if(melee(p)&&(d.k==='i'||d.k==='w'))return;
+ let msg;
+ if(d.k==='h'&&p.hp<100){
+  const gain=min(d.until?20:40,100-p.hp);
+  p.hp+=gain;msg='HEALTH +'+gain
+ }
+ if(d.k==='a'&&p.armor<armorCap){
+  const gain=min(50,armorCap-p.armor);
+  p.armor+=gain;msg='ARMOR +'+gain
+ }
+ if(d.k==='i')msg=replenish(p,d.gun,d.until?Math.ceil(refills[d.gun]/2):refills[d.gun]);
+ if(d.k==='w')msg=takeWeapon(p,d.gun);
+ if(msg&&p===me){flash=.16;notify(msg);sound(d.k==='w'?'power':d.k==='i'?'ammo':'pick')}
+ return msg
+}
 function tick(dt){
  clock+=dt;flash=max(0,flash-dt);ouch=max(0,ouch-dt);kick=max(0,kick-3.8*dt);swap=max(0,swap-dt);hit-=dt;noteTime-=dt;
+ while(enemyDrops.length&&enemyDrops[0].until<=clock)enemyDrops.shift();
  for(let d of drops){if(d.t>0&&(d.t-=dt)<=0&&d.k==='w')relocate(d)}
  for(let p of players){
  if(winner)return;
@@ -1870,20 +1937,10 @@ function tick(dt){
  }else if(p.peer)remote(p,dt);else bot(p,dt);
  if(human(p)||p.id!==bastionId)gravity(p,dt);
  if(p.id===impId)continue;
- for(let d of drops)if(d.t<=0&&inReach(p,d)){
- if(melee(p)&&(d.k==='i'||d.k==='w'))continue;
- let msg;
- if(d.k=='h'&&p.hp<100){msg='HEALTH +'+min(40,100-p.hp);p.hp=min(100,p.hp+40)}
- if(d.k==='a'&&p.armor<armorCap){
-  const gain=min(50,armorCap-p.armor);
-  p.armor+=gain;msg='ARMOR +'+gain
- }
- if(d.k==='i')msg=replenish(p,d.gun);
- if(d.k==='w')msg=takeWeapon(p,d.gun);
- if(msg){
-  d.t=supplyDelay(d);
-  if(p===me){flash=.16;notify(msg);sound(d.k==='w'?'power':d.k==='i'?'ammo':'pick')}
- }
+ for(const d of drops)if(d.t<=0&&inReach(p,d)&&takeSupply(p,d))d.t=supplyDelay(d);
+ if(human(p))for(let i=enemyDrops.length-1;i>=0;i--){
+  const d=enemyDrops[i];
+  if(inReach(p,d)&&takeSupply(p,d))enemyDrops.splice(i,1)
  }
  }
  if(rails.length)advanceRails(dt);
@@ -2179,10 +2236,13 @@ function world(){
   const image=p.peer?model(p.id,0,0,false,-1,palette(p),p.gun):botImage(p,true);
   project(p,p.z+.054,.11,image,{aspect:5.2,shadow:true})
  }
- for(const d of drops)if(d.k!=='w'&&d.t<=0&&dist(m,d)>.44){
+ for(const group of [drops,enemyDrops])for(const d of group)if(d.k!=='w'&&d.t<=0&&dist(m,d)>.44){
+  if(d.until&&d.until-clock<2&&floor(clock*6)%2)continue;
   const ammo=d.k==='i',image=ammo?ammoSprites[d.gun]:items[d.k];
   const light=ammo?ammoColors[d.gun]+'55':d.k==='h'?'#ff312933':'#14eaff55';
-  project(d,ground(d.x,d.y)+.22+.035*sin(clock*3+d.x),ammo ? .35 : .31,image,{light,shadow:true})
+  const age=d.until?enemyDropLife+clock-d.until:1;
+  const pop=age<.45 ? .34*sin(age*Math.PI/.45) : 0;
+  project(d,ground(d.x,d.y)+.22+pop+.035*sin(clock*3+d.x),d.until ? .27 : ammo ? .35 : .31,image,{light,shadow:true})
  }
  for(const d of caches)if(d.t<=0&&dist(m,d)>.35){
   const n=rank(d.gun);
@@ -2657,7 +2717,7 @@ function automap(){
  rect(-3,-3,mapPixels+6,1,'#a78261');rect(-3,mapPixels+14,mapPixels+6,1,'#664235');
  const base=layouts[mapId].mini??=mapFloor();
  g.drawImage(base,0,0);
- for(const d of drops)if(d.t<=0){
+ for(const group of [drops,enemyDrops])for(const d of group)if(d.t<=0){
   const x=floor(d.x*scale),y=floor(d.y*scale);
   if(d.k==='i'){
    if(needsAmmo(me,d.gun))stamp(mapAmmo[d.gun],x,y)
@@ -2778,6 +2838,32 @@ function music(){
 const sparks=Array.from({length:94},()=>[rng(),rng(),rng(),rng()]);
 let tNow=0,from='home',buttons=[];
 const names={home:[...(connectRoom?['JOIN ARENA']:[]),'SOLO MATCH','CONTROLS','OPTIONS'],pause:['RESUME','CONTROLS','OPTIONS','END MATCH'],end:['NEXT MAP','MAIN MENU'],options:['BOT SKILL','MOUSE SPEED','SOUND FX','MUSIC','SHAKE','ANNOUNCER','BACK'],controls:['BACK']};
+// Native touch targets can reflow and scroll independently of the game canvas.
+const mobileHome=document.getElementById('mobile-home');
+const homeButtons=mobileHome.querySelector('.home-buttons');
+const narrowScreen=matchMedia('(max-width: 600px)');
+logo.canvas.setAttribute('aria-label','Riftburn');
+mobileHome.querySelector('header').prepend(logo.canvas);
+names.home.forEach((label,i)=>{
+ const button=document.createElement('button');
+ button.textContent=label;
+ if(label==='JOIN ARENA'){
+  const detail=document.createElement('small');
+  detail.textContent='Auto match · '+layouts.length+' maps · 2 min each';
+  button.append(detail)
+ }
+ button.onfocus=()=>sel=i;
+ button.onclick=()=>{sel=i;action()};
+ homeButtons.append(button)
+});
+function browsing(){
+ return mode==='menu'&&(page==='home'||(from==='home'&&(page==='controls'||page==='options')))
+}
+function showHome(touch){
+ const visible=(touch||narrowScreen.matches)&&mode==='menu'&&page==='home';
+ mobileHome.hidden=!visible;
+ screenEl.inert=visible
+}
 names.unavailable=['SOLO MATCH','JOIN ARENA','MAIN MENU'];
 const settings=['skill','sens','sound','music','shake','voice'],bounds=[3,6,6,6,2,2];
 function change(delta){
@@ -2830,17 +2916,23 @@ joinDialog.querySelector('form').onsubmit=e=>{
   hint.textContent=name==='BOT'||name==='YOU'?name+' is reserved. Try another name.':'Use 1 to 8 letters (A–Z) or digits (0–9).';
   nameInput.focus();return
  }
- joinDialog.close();screenEl.focus();
- if(pad.enabled)pad.fullscreen(true);
- online(name,name===suggested)
+ joinDialog.close();
+ // The device may have rotated again while the nickname form was open.
+ pad.inLandscape(()=>{
+  if(pad.enabled)pad.fullscreen(true);
+  online(name,name===suggested);
+  screenEl.focus()
+ })
 };
 function action(){
  audioInit();let s=names[page][sel];if(s!=='SOLO MATCH'&&s!=='NEXT MAP'&&page!=='options')sound('menu');
  if(s==='RESUME')play();
- else if(s==='JOIN ARENA')askName();
+ else if(s==='JOIN ARENA')pad.inLandscape(askName);
  else if(s==='SOLO MATCH'||s==='NEXT MAP'){
-  if(pad.enabled&&s==='SOLO MATCH')pad.fullscreen(true);
-  disconnect();startMatch(s==='NEXT MAP'?nextMap():0)
+  pad.inLandscape(()=>{
+   if(pad.enabled&&s==='SOLO MATCH')pad.fullscreen(true);
+   disconnect();startMatch(s==='NEXT MAP'?nextMap():0)
+  })
  }
  else if(s==='END MATCH'||s==='MAIN MENU'){const online=!!room;disconnect();menu();if(online)loadRecords()}
  else if(s==='BACK')menu(from);
@@ -2931,6 +3023,8 @@ function recordsPanel(rows,message){
   txt('ONLINE  /  ALL-TIME BEST',w/2,132,1,'#ffca73','center',1,1.4);
  }
  const panel=g.canvas;g=previous;
+ panel.setAttribute('aria-label',message||'High scores');
+ mobileHome.querySelector('.home-scores').replaceChildren(panel);
  return panel;
 }
 let records;
@@ -2939,18 +3033,27 @@ async function loadRecords(){
  try{
   const rows=await readHighScores();
   records=recordsPanel(rows);
-  screenEl.setAttribute('aria-description','All-time online high scores. '+rows.map((p,i)=>
-   (i+1)+'. '+p.name+', '+p.kills+' frags, '+p.deaths+' deaths.').join(' '));
+  const description='All-time online high scores. '+rows.map((p,i)=>
+   (i+1)+'. '+p.name+', '+p.kills+' frags, '+p.deaths+' deaths.').join(' ');
+  screenEl.setAttribute('aria-description',description);
+  records.setAttribute('aria-description',description);
  }catch{
   records=recordsPanel(null,'SCORES OFFLINE');
  }
 }
 if(connectRoom)loadRecords();
 function drawMenu(){
- buttons=[];g=ctx;
+ buttons=[];g=ctx;menuTransform=null;
  if(page==='pause'||page==='end'||((page==='options'||page==='controls')&&from==='pause')){world();rect(0,0,W,H,'#0e060ade')}
  else art();
+ if(!mobileHome.hidden)return;
  g.save();g.translate(OX,OY);
+ if((pad.enabled||narrowScreen.matches)&&browsing()&&W<1.6*H){
+  // Fit the left-hand panel to the screen and leave more room between rows.
+  const scale=min(W/340,H/360);
+  g.translate(320,180);g.scale(scale,min(H/360,scale*1.35));g.translate(-175,-180);
+  menuTransform=g.getTransform().inverse()
+ }
  if(page==='home'){
  let shade=g.createLinearGradient(0,0,355,0);shade.addColorStop(0,'#13020744');shade.addColorStop(.68,'#1302076b');shade.addColorStop(1,'#13020700');rect(-OX,-OY,370+OX,360+2*OY,shade);
  g.save();
@@ -2961,13 +3064,11 @@ function drawMenu(){
  poly('#ffab39',x,129,x+3,132,x,135,x-3,132)
  }
  txt('DEATHMATCH',170,126,2,'#ffb453','center',0,3);
- names.home.forEach((s,i)=>row(i,42,157+i*(pad.enabled?42:32),209,s));
+ names.home.forEach((s,i)=>row(i,42,157+i*32,209,s));
  if(records)g.drawImage(records,604-records.width,194);
- if(connectRoom)txt('AUTO MATCH / '+layouts.length+' MAPS / 2 MIN EACH',43,pad.enabled?330:298,1,bone,'left',1);
- if(!pad.enabled){
+ if(connectRoom)txt('AUTO MATCH / '+layouts.length+' MAPS / 2 MIN EACH',43,298,1,bone,'left',1);
   badge(42,321,15,'<');badge(60,321,15,'>');txt('SELECT',82,325,1,dim,'left',0,1.5);
   badge(140,321,40,'ENTER');txt('CONFIRM',187,325,1,dim,'left',0,1.5);
- }
  }else if(page==='unavailable'){
  rect(116,51,408,253,'#10090def');rect(116,51,408,2,fire);
  heavy('ARENA UNAVAILABLE',320,79,3,gold,'center');
@@ -3015,7 +3116,9 @@ function drawMenu(){
 }
 function point(e){
  const box=screenEl.getBoundingClientRect();
- return [(e.clientX-box.left)*W/box.width-OX,(e.clientY-box.top)*H/box.height-OY]
+ const x=(e.clientX-box.left)*W/box.width,y=(e.clientY-box.top)*H/box.height;
+ const p=menuTransform?.transformPoint({x,y});
+ return p?[p.x,p.y]:[x-OX,y-OY]
 }
 function locate(e){
  const [x,y]=point(e);
@@ -3025,6 +3128,7 @@ function locate(e){
 document.addEventListener('keydown',e=>{
  if(pad.blocked||joinDialog.open||e.ctrlKey||e.altKey||e.metaKey)return;
  let k=e.code;
+ if(!mobileHome.hidden&&(k==='Tab'||(homeButtons.contains(e.target)&&['Enter','Space'].includes(k))))return;
  if(['Space','Tab','ArrowLeft','ArrowUp','ArrowDown','ArrowRight','Enter'].includes(k))e.preventDefault();
  if(e.repeat)return;
  if(k==='KeyF'){pad.fullscreen();return}
@@ -3032,7 +3136,13 @@ document.addEventListener('keydown',e=>{
  if(mode==='menu'){
  if(k==='Enter'||k==='Space'){action();return}
  let dir=['ArrowUp','KeyW','ArrowLeft','KeyA'].includes(k)?-1:['ArrowDown','KeyS','ArrowRight','KeyD'].includes(k)?1:0;
- if(dir){let n=names[page].length;if(page==='options'&&sel<settings.length&&['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(k))change(dir);else sel=(sel+dir+n)%n;audioInit();sound('menu')}
+ if(dir){
+  let n=names[page].length;
+  if(page==='options'&&sel<settings.length&&['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(k))change(dir);
+  else sel=(sel+dir+n)%n;
+  if(!mobileHome.hidden)homeButtons.children[sel].focus();
+  audioInit();sound('menu')
+ }
  return
  }
  keys[k]=true;if(k==='KeyM')showMap=!showMap;
@@ -3083,7 +3193,7 @@ addEventListener('wheel',e=>{
  if(mode==='play'&&!pad.blocked)cycleWeapon(e.deltaY>0?1:-1)
 });
 pad=touchControls(document.getElementById('stage'),{
- playing:()=>mode==='play',pause,release,hint:notify,
+ playing:()=>mode==='play',browsing,showHome,pause,release,hint:notify,
  turn(dir){keys.ArrowLeft=dir<0;keys.ArrowRight=dir>0},
  move(x,y,run){
   keys.KeyW=y<0;keys.KeyS=y>0;keys.KeyA=x<0;keys.KeyD=x>0;keys.ShiftLeft=run
