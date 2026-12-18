@@ -101,9 +101,11 @@ The lobby remembers full rooms in memory for up to five seconds. The first depar
 
 Clients sample controls every 50 ms. Movement changes, jumping, weapon selection and firing send the current aim on that sample. Held fire preserves every aim change. Between shots, small camera changes can wait up to 150 ms while moving or 250 ms while stationary. Unchanged active controls refresh after 500 ms, before the simulation's 850 ms timeout. Idle clients send a heartbeat every ten seconds. The server continues sending snapshots every 50 ms.
 
-The browser and Worker share the movement code for ramps, portals and gravity fields. Fields launch players along the direction they moved into the tile after collision checks. At height 6 or higher, players can cross walls and exchange fire over them. On descent the simulation moves anyone still over a wall to nearby open floor. The Worker resolves Nova blasts.
+The browser and Worker share the movement code for ramps, portals and gravity fields. Fields launch players along the direction they moved into the tile after collision checks. Normal jumps clear the tallest column. Movement, landing and shot collision use the rendered height of each wall. Players can stand on roofs and walk off the edge. The Worker resolves Nova blasts.
 
-Player rows use airborne value 1 for a normal jump or fall, 2 for a ramp or Nova boost and 3, 4 and 5 for green, blue and violet lifts. Above height 5, a violet lift sends the exact position as `[x,y,z]` in the airborne field. Earlier clients treat it as true and see a walkable position at height 5 in the normal position fields.
+Player rows use airborne value 1 for a normal jump or fall, 2 for a ramp or Nova boost and 3, 4 and 5 for green, blue and violet lifts. For high flights and rooftops, the ordinary position fields carry a walkable fallback capped at height 5. High violet lift flights inside the legacy bounds retain the exact `[x,y,z]` airborne field. Other positions requiring a fallback use `elevated` entries of `[slot,x,y,z]` so the jump type stays intact.
+
+The arena measures Railgun holds and fires once on release. The fire input uses 1 for held, 0 for released and -1 for cancellation. Stale input cancels the charge. Snapshots carry `charging` pairs of `[slot,seconds]` and a `railPower` fraction per bolt in `rails` order. Clients can omit these optional fields when reading older snapshots.
 
 Bastion uses the same airborne representation during powered flight. Above the walls it sends the same safe fallback position. Bot rows keep an empty nickname and the four legacy skin IDs. The Imp uses skin 0 with tag `-2` so older clients can show the crowned skeleton. Human tags and suits are unchanged.
 
