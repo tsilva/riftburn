@@ -433,3 +433,65 @@ require('./simulation.cjs')(`
  release();tick(.01);assert.equal(me.ammo[3],4);assert.equal(me.charge,0);
  console.log('Railgun taps, charge damage, release, cancellation and server snapshots passed')
 `);
+
+require('./simulation.cjs')(`
+ // Rejoin from a populated match. Neither its enemies nor solo's starter
+ // Imp should appear before the first valid arena frame arrives.
+ function connectRoom(){return {ready:false,leave(){}}}
+ startMatch();assert.equal(players.length,5);
+ arena.roster('self',[]);
+ const live=arena.snapshot();
+ online('PILOT',false);
+ assert(arenaWaiting());assert.deepEqual(players,[me]);
+ assert(!arena.receive('self',{...live,p:[]}));
+ assert(arenaWaiting());assert.deepEqual(players,[me]);
+ requestJump();assert(!me.air);
+ assert(arena.receive('self',live));room.ready=true;
+ assert(!arenaWaiting());assert.equal(players.length,8);
+ room.ready=false;assert(arenaWaiting());room.ready=true;
+ assert(arena.receive('self',{...live,left:0,nextIn:5}));
+ assert(arenaWaiting());requestJump();assert(!me.air);
+ resetArena();assert(arena.receive('self',arena.snapshot()));
+ assert(!arenaWaiting());assert.equal(players.length,8);
+ disconnect();startMatch();assert(!arenaWaiting());assert.equal(players.length,5);
+ console.log('Joining, reconnecting and map countdowns wait for live fighters')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();room={ready:true};arena.roster('self',[['other',{suit:1,nickname:'ACE'}]]);
+ const remotePlayer=players.find(p=>p.peer==='other');
+ const press=n=>arena.input('other',[0,0,0,0,0,3,0,n]);
+ press(0);remote(remotePlayer,.01);
+ press(1);for(let i=0;i<33;i++)tick(1/90);
+ assert(remotePlayer.air&&!remotePlayer.airJumped);
+ press(2);tick(1/90);assert(remotePlayer.airJumped);
+ const snap=arena.snapshot(),v=remotePlayer.vz;
+ press(3);tick(1/90);assert(remotePlayer.vz<v);
+ assert(!arena.receive('other',{...snap,airJumps:[me.slot]}));
+ assert(!arena.receive('other',{...snap,airJumps:[remotePlayer.slot,remotePlayer.slot]}));
+ assert(arena.receive('other',snap));assert(me.airJumped);
+ const seq=jumpSeq;requestJump();assert.equal(jumpSeq,seq);
+ for(let i=0;i<110;i++)predict(1/90);
+ assert(!me.air&&!me.airJumped);
+ requestJump();assert.equal(jumpSeq,seq+1);
+ console.log('Double jump survives snapshots, rejects a third press and resets on landing')
+`);
+
+require('./simulation.cjs')(`
+ for(const charge of [0,1]){
+  startMatch();
+  const [,front,middle,back,behindWall]=players;
+  spawn(me,{x:1.5,y:1.5});me.cool=0;
+  // A glancing hit on the first fighter must not pull the bolt sideways.
+  function target(p,x,y){Object.assign(p,{x,y,z:0,immune:0,armor:0,hp:300})}
+  target(front,2.5,1.8);target(middle,4.5,1.25);
+  target(back,7.5,1.5);target(behindWall,18.5,1.5);
+  shoot(me,0,charge);advanceRails(.03);
+  const remaining=300-110*(1+charge);
+  assert.equal(front.hp,remaining);assert.equal(middle.hp,300);
+  advanceRails(.4);
+  assert.equal(rails.length,0);
+  assert.deepEqual(players.slice(1).map(p=>p.hp),[remaining,remaining,remaining,300]);
+ }
+ console.log('Tap and full charge pierce the whole line at full damage up to cover')
+`);

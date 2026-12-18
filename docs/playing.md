@@ -2,6 +2,8 @@
 
 [Play Riftburn](https://riftburn.tsilva.eu/) on desktop or in landscape on a phone or tablet. Select **Join Arena** and type a public nickname of up to eight letters or digits. Press **Enter** to accept the suggested name or roll the die for another. You can try over 5,800 names like **MADTOFU** and **SIRGOOSE** before the deck repeats. Matchmaking puts you in the fullest arena with a free spot. Each of the ten arenas holds up to 32 people. A new one opens only when the others are full. If all 320 spots are taken, **ALL ARENAS FULL** appears and the game retries automatically.
 
+Enemies appear only when the live arena is ready. During connection retries and the five-second map countdown, the arena shows the scenery without fighters or minimap markers.
+
 Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** in two-minute rounds. You get a random suit when you join and keep it across respawns and maps. The leaderboard in the upper right highlights your nickname and ranks human players by frags. The Tab and results tables also show only human players. Bot scores still count toward the match outcome. The kill feed shows an elimination only when a human player is involved. Frag messages identify enemies by type and players by nickname.
 
 **High Scores** on the title screen shows the five best rounds across all online arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. More frags win, then fewer deaths, then the earlier entry. Bots and solo matches cannot take a spot. Nicknames are shared, so anyone using the same name can improve its record.
@@ -40,7 +42,7 @@ Land consecutive frags within three seconds of each other for **Double Kill**, *
 
 ## Learning the maps
 
-Press **Space** or tap the **up arrow** to jump. A normal jump clears even the tallest tower. Steer toward a wall or rooftop and ease off as you land. You can walk along the top, shoot from it and jump again once your feet touch down.
+Press **Space** or tap the **up arrow** to jump. Press again in midair to **double jump**. Time the second press near the top of the first jump to reach the tallest towers, or save it to recover from a fall. Steer toward the rooftop and ease off as you land. Touching down restores your midair jump.
 
 Each map has two **gold jump ramps** and a pair of **cyan portals**. Run onto a ramp to launch in the arrow's direction, then steer in the air. Walk into a portal to emerge at its partner with your heading and speed intact. Leave the exit tile and step back in to return. The minimap marks both routes.
 
@@ -67,7 +69,7 @@ In solo and online matches, you start each life with the **Railgun** equipped an
 | 5 | Railgun | 8% |
 | 6 | Nova | 3% |
 
-**Railgun** fires on release. Tap the mouse button, **J** or the touch target for 110 damage. Hold to grow the violet charge between the rails, then release to fire. The bar fills in 1.2 seconds for up to 220 damage before armor. Every shot uses one round. The fast violet bolt pierces fighters until it hits a solid surface. Lead moving targets across long sightlines.
+**Railgun** fires on release. Tap the mouse button, **J** or the touch target for 110 damage. Hold to grow the violet charge between the rails, then release to fire. The bar fills in 1.2 seconds for up to 220 damage before armor. Every shot uses one round. Line up several enemies to hit each one for full damage with the same bolt. Only solid terrain stops it. Lead moving targets across long sightlines.
 
 **Rocket jump** with the Nova by looking sharply down and firing at the floor just in front of you. The blast launches you up and away from the impact. It costs ammo and deals splash damage, so check your health first.
 
@@ -99,7 +101,7 @@ Rotating to portrait blocks input and freezes solo play. Online rounds continue 
 | Aim and recenter | Mouse or arrow keys, Q to center |
 | Fire | Left click or J |
 | Switch weapons | 1 through 6 or scroll wheel |
-| Jump | Space |
+| Jump / double jump | Space, then Space again in midair |
 | Toggle minimap | M |
 | Show scores | Hold Tab |
 | Pause and resume | P or Esc |

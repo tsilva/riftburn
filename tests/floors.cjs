@@ -17,8 +17,13 @@ require('./simulation.cjs')(`
   assert(!me.air);console.log('climb',x,me.y.toFixed(2),me.z);
   run(center?1.24:1.49,{KeyS:true});run(.39);assert.equal(me.z,0);
  }
- reset(10.5,10.5);jump(me);run(.32);let peak=me.z;assert(peak>1.61);
- let old=me.vz;jump(me);assert.equal(me.vz,old);run(.78);assert.equal(me.z,.72);
+ reset(10.5,10.5);assert(jump(me));run(.37);
+ assert(me.z>.72+3&&me.z<.72+3.3);
+ assert(jump(me));run(.37);assert(me.z>.72+6);
+ const old=me.vz;assert(!jump(me));assert.equal(me.vz,old);
+ run(.62);assert.equal(me.z,.72);assert(jump(me));
+ run(.52);assert(me.vz<0);assert(jump(me));assert(me.vz>0);
+ run(1);assert(!me.air&&!me.airJumped);
  reset(5.8,10.5);run(.13,{KeyW:true});assert(me.air);run(.5);assert(!me.air);assert.equal(me.z,0);
  reset(5.8,10.5);jump(me);run(.68,{KeyW:true});run(.55);assert(!me.air);assert.equal(me.z,.72);
  reset(7,10.5);run(.6,{KeyW:true});assert(me.x<8+inset);jump(me);run(.55,{KeyW:true});run(.55);assert.equal(me.z,.72);
@@ -28,7 +33,7 @@ require('./simulation.cjs')(`
  assert(!sight({x:10.5+inset,y:inset+17.5},{x:10.5+inset,y:inset+3.5}));
  assert(sight({x:10.5+inset,y:inset+17.5},{x:10.5+inset,y:inset+10.5}));
  for(let i=0;i<starts.length;i++)for(let j=0;j<starts.length;j++)if(i!==j)assert(route(starts[i],starts[j]).length);
- console.log('Walk down, jump in place, no double jump, ledge drops, wall limits, jumps both ways between decks, sight and spawn paths passed');
+ console.log('Walk down, jump in place, one midair jump per landing, ledge drops, wall limits, jumps both ways between decks, sight and spawn paths passed');
   startMatch();
  const [hero,a,b,c]=players;hero.owned=63;hero.ammo=capacities.slice();
  function state(p,x,y){x+=inset;y+=inset;Object.assign(p,{x,y,z:ground(x,y),immune:0,hp:100,armor:0,cool:0,dead:0})}
@@ -62,7 +67,7 @@ require('./simulation.cjs')(`
     const startZ=me.z;
     for(let i=0;i<45&&!me.air;i++)advance(me,1,action==='sprint');
     assert(me.boost&&me.air);
-    const rise=me.vz;jump(me);assert.equal(me.vz,rise);
+    assert(!me.airJumped);
     for(let i=0;i<120&&me.air;i++)advance(me,action==='coast'?0:1,action==='sprint');
     assert(!me.air&&!me.boost);
     assert(me.z>startZ,'ramp missed its raised landing on '+layouts[id].name);
@@ -164,7 +169,8 @@ require('./simulation.cjs')(`
    if(x<0||y<0||x>=N||y>=N||reached.has(x+y*N))continue;
    Object.assign(me,from,{z:surfaceZ(from.x,from.y),vx:0,vy:0,vz:0,angle:atan2(dy,dx)});
    jump(me);
-   for(let i=0;i<130&&me.air;i++){
+   for(let i=0;i<155&&me.air;i++){
+    if(i===33&&surfaceZ(x,y)>me.z)assert(jump(me));
     drive(me,dt,+(dist(me,{x,y})>.33),0,false);gravity(me,dt)
    }
    assert(!me.air&&dist(me,{x,y})<.45,layouts[id].name+' missed roof '+x+','+y);
@@ -173,6 +179,6 @@ require('./simulation.cjs')(`
    reached.add(x+y*N);queue.push({x,y})
   }
   assert.equal(reached.size,N*N);
-  console.log(layouts[id].name,reached.size-open,'roof tiles reached by normal jumps')
+  console.log(layouts[id].name,reached.size-open,'roof tiles reached with at most two jumps')
  }
 `);

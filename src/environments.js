@@ -223,3 +223,52 @@ export function createEnvironment(ice,draw){
  for(const k of '#PWBTfd~')tex[k]=paint(64,128,()=>ice?iceTile(k):millTile(k),ice?15:24);
  return {tex,horizon:paint(1536,256,ice?polarSky:factorySky,8)}
 }
+
+// A seamless height field for the lava sea. Bake warped ridges once, then
+// scroll the crust and the hotter material below it at different speeds.
+export function createLava(){
+ const {floor,abs,min,max}=Math;
+ let seed=9327;
+ const field=Uint8Array.from({length:256*256},()=>{
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  return seed>>>24
+ });
+ function noise(x,y,size){
+  x/=size;y/=size;
+  const i=floor(x),j=floor(y),mask=256/size-1;
+  let u=x-i,v=y-j;
+  u*=u*(3-2*u);v*=v*(3-2*v);
+  const a=i&mask,b=(i+1)&mask,c=(j&mask)<<8,d=((j+1)&mask)<<8;
+  return ((field[a+c]*(1-u)+field[b+c]*u)*(1-v)+(field[a+d]*(1-u)+field[b+d]*u)*v)/255-.5
+ }
+ const crust=new Uint8Array(65536),current=new Uint8Array(65536);
+ for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+  const i=x+y*256;
+  const u=x+noise(x,y,32)*31+noise(y,x,8)*6;
+  const v=y+noise(y,x,32)*31+noise(x,y,8)*6;
+  const ridge=abs(noise(u,v,16)+.45*noise(v,u,8)+.22*noise(u,v,4)+.09*noise(x,y,2));
+  crust[i]=max(0,177-585*ridge+noise(x,y,64)*108+field[i]*.09);
+  current[i]=92+105*noise(v,u,32)+52*noise(u,v,8)+20*noise(x,y,2)
+ }
+ // Distance haze narrows the contrast at the horizon to suppress shimmer.
+ const palette=new Uint32Array(256*32);
+ const stops=[[24,15,24],[54,19,24],[111,25,15],[193,40,9],[250,66,8],
+              [255,104,10],[255,155,22],[255,203,65],[255,247,164]];
+ for(let fog=0;fog<32;fog++)for(let h=0;h<256;h++){
+  const a=stops[h>>5],b=stops[(h>>5)+1],f=(h&31)/32;
+  const [r,g,blue]=a.map((v,k)=>floor((v+(b[k]-v)*f)*(1-fog/31)+[193,51,13][k]*fog/31));
+  palette[h+(fog<<8)]=0xff000000|(blue<<16)|(g<<8)|r
+ }
+ function sample(map,x,y){
+  const i=floor(x),j=floor(y),u=x-i,v=y-j;
+  const a=i&255,b=(i+1)&255,c=(j&255)<<8,d=((j+1)&255)<<8;
+  return (map[a+c]*(1-u)+map[b+c]*u)*(1-v)+(map[a+d]*(1-u)+map[b+d]*u)*v
+ }
+ return function lava(x,y,d,time){
+  const u=x*14,v=y*14;
+  const rock=sample(crust,u+time*1.7,v-time*.9);
+  const heat=sample(current,u*.73-time*4,v*.87+time*3);
+  const fog=floor(31*d*d/(d*d+1156));
+  return palette[(fog<<8)+max(0,min(255,floor(rock+heat-61)))]
+ }
+}

@@ -6,7 +6,7 @@ import {createWeaponView,firingFrame} from './weapon-view.js';
 import fiendsURL from './fiends.webp?inline';
 import arsenalURL from './arsenal.webp?inline';
 import {badgeAnchor,badgeBoxes} from './badges.js';
-import {createEnvironment} from './environments.js';
+import {createEnvironment,createLava} from './environments.js';
 import {offerMonitoring} from './monitoring.js';
 import coverURL from './cover.png';
 import samples from './sounds.json';
@@ -300,9 +300,12 @@ function canWalk(i,j){
  return true
 }
 function jump(p){
- if(!p||p.dead||p.air)return;
- // Clear the highest 5.29-unit stack from the lowest floor in a single jump.
- p.air=true;p.vz=23.5;if(p===me)sound('jump',.65)
+ if(!p||p.dead||p.airJumped)return false;
+ // Reset vertical speed so the second press also works on the way down.
+ p.airJumped=p.air;
+ p.air=true;p.vz=17.2;p.lift=0;p.boost=false;
+ if(p===me)sound('jump',.65);
+ return true
 }
 const lifts=[
  null,
@@ -339,7 +342,7 @@ function gravity(p,dt){
   p.air=true;p.vz-=acceleration*dt;p.z+=p.vz*dt;
   if(p.z<=z){
    if(p===me&&!p.dead&&p.vz<-3){land=min(.085,-p.vz*.011);sound('land',.42)}
-   p.z=z;p.air=false;p.boost=false;p.lift=0;p.vz=0
+   p.z=z;p.air=p.airJumped=false;p.boost=false;p.lift=0;p.vz=0
   }
  }
  if(p===me){
@@ -807,7 +810,8 @@ function updateActivity(self,next){
  changes(next,players,'JOINED')
 }
 function online(nickname,random){
- disconnect();startMatch();
+ // Only the server knows which map and fighters we are joining.
+ disconnect();preparePlayer(0);play();
  room=connectRoom(arena,{nickname,random,onUnavailable(){
   disconnect();menu('unavailable')
  }})
@@ -983,6 +987,7 @@ const arena={
     moreLoot:caches.slice(legacySlots).map(d=>[d.x,d.y,d.gun,quant(max(0,d.t))]),
     o:orbs.map(o=>[o.owner.slot,...['x','y','z','vx','vy','vz','t'].map(k=>quant(o[k]))]),
     // Optional so a page from the previous release can stay connected.
+    airJumps:players.filter(p=>p.airJumped).map(p=>p.slot),
     charging:players.filter(p=>p.charge>0).map(p=>[p.slot,quant(p.charge)]),
     railPower:rails.map(r=>quant(r.charge)),
     rails:rails.map(r=>[r.owner.slot,r.x,r.y,r.z,r.dx,r.dy,r.slope,r.range,r.age].map(quant)),
@@ -1044,6 +1049,13 @@ const arena={
       z+.002<standingZ(x,y,id,.233))return false;
    raised.add(slot);Object.assign(p,{x,y,z})
   }
+  const airJumps=s.airJumps??[];
+  if(!Array.isArray(airJumps)||airJumps.length>next.length)return false;
+  for(const slot of airJumps){
+   const p=next.find(q=>q.slot===slot);
+   if(!p?.peer||!p.air||p.airJumped)return false;
+   p.airJumped=true
+  }
   for(const entry of charging){
    if(!finiteList(entry,2))return false;
    const [slot,time]=entry,p=next.find(q=>q.slot===slot);
@@ -1062,6 +1074,7 @@ const arena={
   // Resolve the listener before playing any events, regardless of roster order.
   if(!first&&!local.dead&&!me.dead){
    local.angle=me.angle;
+   if(local.air&&me.airJumped)local.airJumped=true;
    if(!raised.has(local.slot)&&free(me.x,me.y)&&local.lift!==3&&me.lift!==3&&dist(me,local)<1.1){local.x+=.55*(me.x-local.x);local.y+=.55*(me.y-local.y)}
    if(local.lift&&!me.lift){sound('jump');notify(lifts[local.lift].name)}
   }
@@ -1105,6 +1118,7 @@ const arena={
   if(first){
    cameraZ=local.z;look=land=smirk=pain=ouch=kick=hit=walk=swap=velocity=flash=0;
    particles=[];corpses=[];held=false;
+   if(!me.synced&&!nextIn)sound('begin');
    notify(me.synced?'MOST FRAGS WINS':'YOU ARE '+local.name)
   }
   local.synced=true;me=local;players=next;roundId=s.r;clock=s.t;
@@ -1128,6 +1142,12 @@ const arena={
   winner=bySlot(s.w)||null;return true
  }
 };
+function arenaWaiting(){
+ return !!room&&(!room.ready||nextIn>0)
+}
+function requestJump(){
+ if(!arenaWaiting()&&jump(me))jumpSeq++
+}
 function predict(dt){
  if(me.gun===3&&!me.dead&&me.ammo[3]&&(mouse||keys.KeyJ))me.charge=min(railChargeTime,me.charge+dt);
  for(const r of rails)r.age+=dt;
@@ -1178,7 +1198,7 @@ function fighterLabel(p){
 }
 function spawn(p,start){
  resetTrigger(p);
- p.boost=false;p.lift=0;p.killedBy=null;
+ p.airJumped=p.boost=false;p.lift=0;p.killedBy=null;
  let pos=start||starts.slice().sort((a,b)=>safety(b)-safety(a))[0];
  function safety(o){
   const rivals=players.filter(q=>q!==p&&!q.dead);
@@ -1196,15 +1216,21 @@ function spawn(p,start){
  if(mapId===0&&abs(pos.x-N/2)===8&&abs(pos.y-N/2)===8)p.angle=pos.y<N/2?Math.PI/2:-Math.PI/2;
  if(p===me){smirk=pain=0;cameraZ=p.z;look=land=0;ouch=kick=hit=walk=swap=velocity=noteTime=0;flash=.2;if(!start)sound('respawn')}
 }
-function startMatch(id=0){
+function preparePlayer(id){
  lostLife();
  activateMap(id);nextIn=0;champion=null;secondsLeft=roundSeconds;
  suit=floor(rand()*4);
  clock=0;feed=[];orbs=[];rails=[];particles=[];corpses=[];winner=null;
- players=['YOU','BOT','BOT','BOT','BOT'].map((name,id)=>({name,id,slot:id,kills:0,deaths:0}));
- me=players[0];me.id=suit;rollRoster();
+ me={name:'YOU',id:suit,slot:0,kills:0,deaths:0};
+ players=[me];spawn(me,starts[0])
+}
+function startMatch(id=0){
+ preparePlayer(id);
+ for(let slot=1;slot<=4;slot++)players.push({name:'BOT',slot,kills:0,deaths:0});
+ rollRoster();
  const firstImp=players.find(p=>p.id===impId);
  for(const p of players){
+  if(p===me)continue;
   if(p!==firstImp){spawn(p,starts[p.slot]);continue}
   // Give the player an easy first target just right of the crosshair.
   const c=cos(me.angle),s=sin(me.angle);
@@ -1554,6 +1580,11 @@ function launchRail(p,a,slope,charge){
  }
  rails.push({owner:p,x:p.x,y:p.y,z,dx,dy,slope,range,age:0,charge,hits:new Set()})
 }
+// Use the same corridor for aiming and for the swept projectile.
+function railDistance(origin,dx,dy,slope,q){
+ const x=q.x-origin.x,y=q.y-origin.y,d=x*dx+y*dy;
+ return d>=0&&abs(y*dx-x*dy)<=.34&&abs(q.z+.54-origin.z-slope*d)<=.5?d:Infinity
+}
 function advanceRails(dt){
  for(const r of rails){
   const from=r.age*railSpeed;
@@ -1564,8 +1595,8 @@ function advanceRails(dt){
   const hits=[];
   for(const q of players){
    if(q===r.owner||q.dead||q.immune>0||r.hits.has(q))continue;
-   const x=q.x-r.x,y=q.y-r.y,d=x*r.dx+y*r.dy;
-   if(d<from||d>to||abs(y*r.dx-x*r.dy)>.34||abs(q.z+.54-r.z-r.slope*d)>.5)continue;
+   const d=railDistance(r,r.dx,r.dy,r.slope,q);
+   if(d<from||d>to)continue;
    hits.push({q,d})
   }
   for(const {q} of hits.sort((a,b)=>a.d-b.d)){
@@ -1603,8 +1634,12 @@ function shoot(p,a,charge=0){
   spray(x-dx,y-dy,z,gold,k?3:7,1.2)
  };
  if(k===3){
-  const angle=aim?atan2(aim.y-p.y,aim.x-p.x):a;
-  launchRail(p,angle,aim?(aim.z-p.z)/max(.3,dist(p,aim)):pitch,charge);
+  // Snapping to the center of a close target can bend a piercing shot
+  // away from every fighter behind it. Assist only an otherwise empty ray.
+  const muzzle={x:p.x,y:p.y,z:p.z+.54},dx=cos(a),dy=sin(a);
+  const assist=aim&&(!human(p)||!targets.some(q=>railDistance(muzzle,dx,dy,pitch,q)<Infinity));
+  if(assist)launchRail(p,atan2(aim.y-p.y,aim.x-p.x),(aim.z-p.z)/max(.3,dist(p,aim)),charge);
+  else launchRail(p,a,pitch,charge);
   return
  }
  if(k===4){
@@ -1840,6 +1875,7 @@ function chargeDisplay(p,ox,bottom,size){
  rect(ox-bar/2,top,bar*power,4,power===1?'#ffffff':'#ea92ff');
  if(power===1)glow(ox,bottom-30*size,36*size,'#db69ffbb')
 }
+let lavaSea;
 function world(){
  const layout=layouts[mapId];
  const {lm,torches}=layout.lighting??=lighting(layout);
@@ -1935,14 +1971,20 @@ function world(){
  // Beyond the perimeter, the lava or ice continues below the outer walls.
  // This surface only shows when the player is high enough to see past them.
  if(eye>2&&low>mid){
+  if(!ice)lavaSea??=createLava();
   for(let y=max(0,mid+1);y<low;y++){
-   const t=(eye+3)*f/(y+.5-mid),u=floor((m.x+t*dx)*9),v=floor((m.y+t*dy)*9);
-   const c=pool[(((v&63)<<6)+(u&63)+flow)&4095];
-   buf[y*w+x]=shade(c,.65/(1+t*.055),0)
+   const t=(eye+3)*f/(y+.5-mid),u=m.x+t*dx,v=m.y+t*dy;
+   if(ice){
+    const c=pool[((floor(v*9)&63)<<6)+(floor(u*9)&63)];
+    buf[y*w+x]=shade(c,.65/(1+t*.055),0)
+   }else buf[y*w+x]=lavaSea(u,v,t,clock)
   }
  }
  }
  g.putImageData(frame,0,0);
+ // Keep the architecture and status overlay, but never draw stale actors,
+ // pickups or shots during a connection retry or the between-map countdown.
+ if(arenaWaiting()){hud(h);return}
  const list=[],labels=[],fighters=[];
  let discharge;
  function project(p,z,size,img,extra={}){
@@ -2316,7 +2358,7 @@ function hud(h){
   txt('SPAWN SHIELD',W/2,h-24,1,'#91faff','center',1);
   rect(W/2-48,h-14,96,3,'#244754');rect(W/2-48,h-14,width,3,'#67efff')
  }
- if(showMap)automap();
+ if(showMap&&!arenaWaiting())automap();
  if(!room&&clock<3.4&&!medal)heavy('FIRST TO 10 FRAGS',W/2,52,1,gold,'center');
  if(room){
   const label=room.status;
@@ -2741,9 +2783,9 @@ function drawMenu(){
  if(page==='controls'){
  let rows=pad.enabled?[
   ['MOVE / STRAFE','LEFT STICK'],['SPRINT','PUSH TO EDGE'],['TURN','HOLD L / R'],['LOOK','DRAG VIEW'],
-  ['FIRE','TAP / HOLD'],['AIM / FIRE','DRAG TARGET'],['JUMP','UP ARROW'],
+  ['FIRE','TAP / HOLD'],['AIM / FIRE','DRAG TARGET'],['JUMP / DOUBLE','TAP UP ONCE / TWICE'],
   ['WEAPON','TWO ARROWS'],['MAP','TAP MAP'],['MENU','PAUSE ICON'],['FULLSCREEN','CORNERS ICON']
- ]:[['MOVE','W A S D'],['LOOK','MOUSE / ARROWS'],['CENTER VIEW','Q'],['FIRE','CLICK / J'],['JUMP','SPACE'],['SPRINT','SHIFT'],['WEAPON','1-6 / WHEEL'],['SCORES','HOLD TAB'],['MAP','M'],['PAUSE','ESC / P'],['FULLSCREEN','F']];
+ ]:[['MOVE','W A S D'],['LOOK','MOUSE / ARROWS'],['CENTER VIEW','Q'],['FIRE','CLICK / J'],['JUMP / DOUBLE','SPACE ONCE / TWICE'],['SPRINT','SHIFT'],['WEAPON','1-6 / WHEEL'],['SCORES','HOLD TAB'],['MAP','M'],['PAUSE','ESC / P'],['FULLSCREEN','F']];
  rows.splice(4,0,['RAILGUN','HOLD TO CHARGE']);
  rows.forEach(([a,b],i)=>{txt(a,40,82+i*15,1,dim,'left',1,2);txt(b,308,82+i*15,1,bone,'right',1,2)});
  txt(connectRoom?'ONLINE 2 MIN / SOLO 10 FRAGS':'SOLO / FIRST TO 10 FRAGS',40,265,1,gold,'left',1,2);
@@ -2788,7 +2830,7 @@ document.addEventListener('keydown',e=>{
  return
  }
  keys[k]=true;if(k==='KeyM')showMap=!showMap;
- if(k==='Space'){jump(me);jumpSeq++}if(k==='KeyJ')held=true;if(k==='KeyQ')look=0;
+ if(k==='Space')requestJump();if(k==='KeyJ')held=true;if(k==='KeyQ')look=0;
  if(/^Digit[1-6]$/.test(k))selectGun(ranks[+k.slice(-1)-1])
 });
 document.addEventListener('keyup',e=>keys[e.code]=false);
@@ -2852,7 +2894,7 @@ pad=touchControls(document.getElementById('stage'),{
   look=clamp(look-dy*scale*.7,-.52,.4)
  },
  fire(down,cancel){keys.KeyJ=down;if(cancel)cancelTrigger();else if(down)held=true},
- jump(){jump(me);jumpSeq++},
+ jump:requestJump,
  swap(){cycleWeapon(1)},
  toggleMap(){return showMap=!showMap}
 });

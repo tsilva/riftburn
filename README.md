@@ -12,8 +12,8 @@
 
 Choose **Join Arena** and pick a public nickname. Each elimination earns a frag. Watch the leaderboard in the upper right to see who leads. The most frags wins, with fewer deaths breaking a tie.
 
-- **Desktop** Move with WASD, aim with the mouse and left-click to fire. Press Space to jump onto rooftops. Hold Shift to sprint and scroll to switch weapons.
-- **Touch** Move with the left stick. Drag the target button to aim. Tap the up arrow to jump and the paired arrows to switch weapons.
+- **Desktop** Move with WASD, aim with the mouse and left-click to fire. Press Space to jump and again in midair to reach rooftops. Hold Shift to sprint and scroll to switch weapons.
+- **Touch** Move with the left stick. Drag the target button to aim. Tap the up arrow to jump, then tap again in midair for extra height. Use the paired arrows to switch weapons.
 
 You start with the **Railgun**. Tap fire for a quick shot or hold to charge, then release when the bar fills for double damage.
 
