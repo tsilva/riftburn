@@ -201,3 +201,32 @@ require('./simulation.cjs')(`
  assert.equal(scorePanel.canvas.width,103);
  assert.equal(scorePanel.canvas.height,81)
 `);
+
+require('./simulation.cjs')(`
+ ${source.slice(source.indexOf('function lens('),source.indexOf('function rayProfile('))}
+ ${source.slice(source.indexOf('function drawLightning('),source.indexOf('function chargeDisplay('))}
+ const paths=[],tips=[];
+ const g={save(){},restore(){},beginPath(){paths.push([])},stroke(){},
+  moveTo(x,y){paths.at(-1).push([x,y])},lineTo(x,y){paths.at(-1).push([x,y])}};
+ const glow=(x,y)=>tips.push([x,y]);
+ let depthAt=()=>Infinity;
+ startMatch();players=players.slice(0,4);
+ for(const [i,p] of players.entries()){
+  spawn(p,{x:i?5.5:2.5,y:i?.5+i:2.5});p.immune=0
+ }
+ me.gun=4;me.ammo[4]=2;me.cool=0;shoot(me,0);
+ const camera=lens(640,310,0);
+ const draw=()=>drawLightning(camera,me,1,0,.54,640,310,320,202,1);
+ draw();assert.equal(paths.length,3);assert.equal(tips.length,3);
+ for(const path of paths){
+  assert.deepEqual(path[0],[320,202]);assert(path.length>=7);
+  assert(path.slice(1,-1).some(([x])=>abs(x-320)>1))
+ }
+ for(const side of [-1,0,1]){
+  const {X,Y}=camera.project(3,side,0);
+  assert(tips.some(([x,y])=>abs(x-X)<.01&&abs(y-Y)<.01))
+ }
+ depthAt=()=>1;draw();assert.equal(paths.length,3);
+ depthAt=()=>Infinity;tick(.2);draw();assert.equal(paths.length,3);
+ console.log('Lightning paths leave the orb, strike each projected target, respect depth and fade')
+`);

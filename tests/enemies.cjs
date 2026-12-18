@@ -227,7 +227,8 @@ require('./simulation.cjs')(`
  assert.equal(king.ammo[1],ammo-4);
  king.cool=0;king.ammo[2]=1;pilot.vx=4;
  fireAtTarget(king,pilot,3,-Math.PI/2);
- assert(orbs[0].vx>0&&orbs[0].vy<0);
+ assert.equal(orbs.length,5);assert(orbs.slice(0,4).every(o=>o.gun===1));
+ assert(orbs[4].gun===2&&orbs[4].vx>0&&orbs[4].vy<0);
  console.log('Skeleton prioritizes wounded players, dodges, fires bursts and leads rockets')
 `);
 
@@ -338,4 +339,46 @@ require('./simulation.cjs')(`
   assert.equal(b.ammo[1],shots);assert(b.react>0);
  }
  console.log('Bastion backs out of overhead positions before firing')
+`);
+
+require('./simulation.cjs')(`
+ for(const id of [bastionId,skeletonId,veilId]){
+  for(const dodge of [false,true]){
+   startMatch();clock=5;room={ready:true};arena.roster('pilot',[]);
+   const enemy=players[1];players=[me,enemy];enemy.id=id;
+   spawn(enemy,{x:20.5,y:2.5});spawn(me,{x:25.5,y:2.5});
+   Object.assign(enemy,{react:0,cool:0,target:me});me.immune=0;
+   assert(!takeSupply(enemy,{k:'w',gun:3}));
+   if(id===veilId){
+    fireAtTarget(enemy,me,5,0);
+    assert.equal(enemy.ammo[1],48);assert.equal(me.hp,100);
+    me.x-=2;fireAtTarget(enemy,me,3,0);
+    assert(me.hp<100&&!orbs.length);continue
+   }
+   const random=Math.random;Math.random=()=>.5;
+   fireAtTarget(enemy,me,5,0);Math.random=random;
+   assert.equal(me.hp,100);assert.equal(orbs.length,1);
+   const packet=JSON.parse(JSON.stringify(arena.snapshot()));
+   const shot=orbs[0];enemy.cool=10;
+   // Wait a quarter of a second, then strafe out of the original path.
+   me.angle=0;
+   for(let i=0;i<90;i++){
+    if(i===23&&dodge)keys.KeyD=true;
+    tick(1/90)
+   }
+   keys={};assert.equal(me.hp===100,dodge);
+   assert.equal(shot.y,2.5);assert.equal(me.armor===25,dodge);
+   assert(!arena.receive('pilot',{...packet,bolts:[1]}));
+   assert(arena.receive('pilot',packet));assert.equal(orbs[0].gun,1)
+  }
+ }
+ // A missed bolt disappears at the wall without any splash damage.
+ room=null;startMatch();clock=5;
+ const shooter=players[1];players=[me,shooter];shooter.id=bastionId;
+ spawn(shooter,{x:6.5,y:1.5});spawn(me,{x:7.6,y:2.5});
+ me.immune=shooter.cool=0;shoot(shooter,0);shooter.cool=10;
+ assert.equal(orbs.length,1);
+ for(let i=0;i<30;i++)tick(1/90);
+ assert(!orbs.length);assert.equal(me.hp,100);assert.equal(me.armor,25);
+ console.log('Veil range gate and dodgeable Bastion and Skeleton bolts passed')
 `);

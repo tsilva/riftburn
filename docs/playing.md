@@ -6,7 +6,7 @@ Select **Join Arena** and type a public nickname of up to eight letters or digit
 
 Enemies appear only when the live arena is ready. During connection retries and the five-second map countdown, the arena shows the scenery without fighters or minimap markers.
 
-Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** in two-minute rounds. You get a random suit when you join and keep it across respawns and maps. The leaderboard in the upper right highlights your nickname and ranks human players by frags. If a bot leads, its numbered seat appears above the human scores. Bot scores count toward the match outcome. Hold Tab to see deaths as well. The kill feed shows an elimination only when a human player is involved. Frag messages identify enemies by type and players by nickname.
+Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** in two-minute rounds. You get a random suit when you join and keep it across respawns and maps. The leaderboard in the upper right ranks human players by frags and highlights your nickname. Hold Tab to see deaths as well. Both tables show only human players. Bots can still win the round. The kill feed shows an elimination only when a human player is involved. Frag messages identify enemies by type and players by nickname.
 
 **High Scores** on the title screen shows the five best rounds across all online arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. More frags win, then fewer deaths, then the earlier entry. Bots cannot take a spot. Nicknames are shared, so anyone using the same name can improve its record.
 
@@ -22,9 +22,9 @@ Every online round starts with Imps. Bots fight only at close range for the firs
 | --- | --- | --- | --- | --- | --- |
 | 1 | Imp | Melee | Start | 45% | 30% |
 | 2 | Ravager | Melee | 8 seconds | 28% | 26% |
-| 3 | Veil | Ranged | 20 seconds | 16% | 23% |
-| 4 | Bastion | Ranged | 40 seconds | 8% | 14% |
-| 5 | Crowned Skeleton | Ranged | 60 seconds | 3% | 7% |
+| 3 | Veil | Instant shot within 4 m | 20 seconds | 16% | 23% |
+| 4 | Bastion | Three-bolt volley | 40 seconds | 8% | 14% |
+| 5 | Crowned Skeleton | Four-bolt burst or rocket | 60 seconds | 3% | 7% |
 
 From 1:00 remaining to 0:10, each new enemy is gradually more likely to be a shooter. Imps return in 1.25 seconds at the start and 0.75 seconds at the end. Other bots take 2.65 to 1.65 seconds.
 
@@ -36,9 +36,9 @@ The timer resets on every new map. If you join an online round in progress, the 
 
 - **Imp** wanders and claws nearby targets. One Pulse hit drops it. During the first eight seconds, it rushes the nearest visible unshielded fighter. After that it favors players.
 - **Ravager** charges, slashes at arm’s length and circles while it recovers. When it flashes and **Rush** appears, you have about 0.3 seconds to sidestep. Both melee enemies leave guns and ammo alone.
-- **Veil** backs away to line up accurate shots and changes direction after firing. Use cover to close the gap.
-- **Bastion** locks onto a player and flies over walls to follow them. It backs off if you move underneath it. It cannot shoot within 2.4 tiles or from more than about 18 degrees above you. Break its line of sight to interrupt a volley.
-- **Crowned Skeleton** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Take cover during its four-shot bursts and change direction when it fires a Nova rocket.
+- **Veil** closes to within four meters, fires an instant shot and sidesteps. Back away or break its line of sight before it fires.
+- **Bastion** locks onto a player and flies over walls to follow them. It backs off if you move underneath it. It cannot shoot within 2.4 tiles or from more than about 18 degrees above you. Strafe when you see its three glowing bolts. Each flies straight at seven meters per second and stops on impact without exploding.
+- **Crowned Skeleton** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Sidestep its four-shot bursts. The bolts fly at nine meters per second. It can also pick up Nova rockets and aim ahead of you, so change direction when it fires one.
 
 Your spawn shield lasts 2.5 seconds or until you fire or swing Fang. Bots give you time to react, and a single bot hit cannot defeat you at full health.
 
@@ -56,7 +56,7 @@ Health packs restore up to 40 health, capped at 100. They cannot replenish the e
 
 At 20 seconds into each round, the announcer calls “Drop inbound in three seconds!” When it lands, follow the red diamond and distance on your screen. A side arrow tells you which way to turn, even with the minimap hidden. The distance is a straight line in meters, counting one map tile as one meter. The marker disappears when the orb expires or someone takes it. Run into the floating red orb to claim it. Only human players can collect it. The orb disappears after 20 seconds if nobody takes it. Later warnings come 55 to 80 seconds apart, and each drop lands in a random location.
 
-When you hear “Berserk!”, the player who grabbed the orb glows red. If it’s you, your view turns red, your avatar’s eyes turn white and a timer shows how long you have left. For 10 seconds, you take no damage. Every hit kills, even against a spawn shield or a fully armored Crowned Skeleton. This includes Fang, Arc chains and Nova splash damage. Rockets and Railgun bolts fired during Berserk keep their power until impact.
+When you hear “Berserk!”, the player who grabbed the orb glows red. If it’s you, your view turns red, your avatar’s eyes turn white and a timer shows how long you have left. For 10 seconds, you take no damage. Every hit kills, even against a spawn shield or a fully armored Crowned Skeleton. This includes Fang, Arc lightning and Nova splash damage. Rockets and Railgun bolts fired during Berserk keep their power until impact.
 
 ## Streaks and revenge
 
@@ -98,19 +98,23 @@ Press **E** or tap **Fang** for a quick slash in any mode. Press **0** to draw *
 
 Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. Look for the same details on pickups and in other players’ hands, such as Scatter’s twin barrels and Arc’s green core. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. New weapons equip immediately by default. Turn off **Options → Auto Equip** to keep aiming with your current weapon while collecting a new one. Duplicates refill ammo. If all guns are empty, the first usable pickup still equips a gun.
 
+**Arc** fires a bolt of green lightning at every exposed opponent within five meters, including those behind you. Each shot costs one round and deals 70 damage to each target before armor. Walls block the bolts. You can fire without aiming.
+
+**Railgun** has no distance limit. Its bolts pierce fighters until they hit terrain. **Nova** rockets explode on impact or after flying 16 meters. The blast can reach another 2.65 meters.
+
 **Scatter** deals up to 63 damage per blast when all ten pellets connect. Two close-range blasts can defeat a player with 100 health and 25 armor once the shield ends. Crowded rooms can require another blast. At longer distances, spread makes that harder.
 
 Look for the ammo shown next to your shot count. Each pack refills only its matching gun, up to capacity. If you have a full supply or lack the gun, the pack stays for another player. Each type has fixed locations in both the central court and outer wings. Plan a loop between them as the fight heats up.
 
-| Slot | Weapon | Chance per gun pickup | Ammo pack | Rounds | Refill time, start to finish |
-| --- | --- | --- | --- | --- | --- |
-| 0 | Fang | Always available | None | Unlimited | N/A |
-| 1 | Pulse | Starting gun | Cyan cell | 24 | 5 to 3 seconds |
-| 2 | Reapers | 45% | Twin gold drums | 16 | 6 to 4 seconds |
-| 3 | Scatter | 28% | Red shells | 3 | 7 to 5 seconds |
-| 4 | Arc | 16% | Green coil | 3 | 7 to 5 seconds |
-| 5 | Railgun | 8% | Violet bolts | 2 | 9 to 7 seconds |
-| 6 | Nova | 3% | Orange rocket | 1 | 11 to 9 seconds |
+| Slot | Weapon | Reach | Chance per gun pickup | Ammo pack | Rounds | Refill time, start to finish |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | Fang | 1.35 m | Always available | None | Unlimited | N/A |
+| 1 | Pulse | 12 m | Starting gun | Cyan cell | 24 | 5 to 3 seconds |
+| 2 | Reapers | 9 m | 45% | Twin gold drums | 16 | 6 to 4 seconds |
+| 3 | Scatter | 6 m | 28% | Red shells | 3 | 7 to 5 seconds |
+| 4 | Arc | 5 m | 16% | Green coil | 3 | 7 to 5 seconds |
+| 5 | Railgun | Unlimited | 8% | Violet bolts | 2 | 9 to 7 seconds |
+| 6 | Nova | 16 m | 3% | Orange rocket | 1 | 11 to 9 seconds |
 
 Supply times assume one human player. Each additional player shortens the wait for new guns, ammo, health and armor by 3.5%, up to a 35% reduction.
 
@@ -181,6 +185,8 @@ Choose **Options** to change aim sensitivity, sound, music or screen shake.
 Scenery resolution adapts automatically to keep movement smooth. Players, weapon sights, names and the HUD stay at their original resolution. The game restores scenery detail when frame times improve.
 
 ## Development
+
+The [combat catalog guide](combat-catalog.md) lists enemy and weapon classifications and shows how to assign same-tier variants to individual maps.
 
 Run `pnpm install --frozen-lockfile --ignore-scripts` with pnpm 10.33.0. Use `pnpm test` to check arena connectivity, movement between floors, combat and scoring. Run `pnpm build --mode test` to check the web build.
 

@@ -15,6 +15,7 @@ const score = read('src/soundtrack.js').replace('export ', '')
     'Promise.resolve({default:"data:audio/mpeg;base64,' + readFileSync('src/'+file).toString('base64') + '"})');
 assert(!score.includes('import('));
 const code = read('src/game.js')
+  .replace("import {enemyTiers,weaponTiers,combatRoster} from './combat-catalog.js';", () => read('src/combat-catalog.js').replaceAll('export ', ''))
   .replace('const offline=false;', 'const offline=true;')
   .replace("import {createScore} from './soundtrack.js';", () => score)
   .replace("import {connectRoom,readHighScores} from './room.js';", 'const connectRoom=null,readHighScores=null;')

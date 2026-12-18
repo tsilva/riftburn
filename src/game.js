@@ -1,4 +1,5 @@
 import {renderScale,depthLookup} from './render-scale.js';
+import {enemyTiers,weaponTiers,combatRoster} from './combat-catalog.js';
 import {touchControls} from './touch.js';
 import {connectRoom,readHighScores} from './room.js';
 import {model} from './models.js';
@@ -734,22 +735,20 @@ let cameraZ=0,land=0,look=0,showMap=true,mode='menu',page='home',sel=0,keys={},m
 const opts={skill:1,sens:3,sound:4,music:2,shake:1,voice:1,autoEquip:1},limit=10;
 let starts,travel;
 const defaultStarts=[[10,17],[10,3],[3,10],[17,10],[2,2],[18,2],[18,18],[2,18],[10,5],[10,15],[6,10],[14,10]];
-// Slot rank is independent of the original sprite and sound indices.
-// Fang is always available to players and has no ammo or pickup entry.
-const fang=6,ranks=[1,5,0,4,3,2],slots=[fang,...ranks],rank=k=>slots.indexOf(k);
-const weaponNames=['SCATTER','PULSE','NOVA','RAILGUN','ARC','REAPERS','FANG'];
-const weaponSounds=['blast','pulse','nova','railgun','arc','twins','slash'];
-const recoilByGun=[1,.25,.72,.95,.45,.18,.28];
+// Tier order is independent of the original sprite and network IDs.
+const byDifficulty=enemyTiers.map(t=>t.id);
+const [impId,ravagerId,veilId,bastionId,skeletonId]=byDifficulty,impTag=-2;
+const slots=weaponTiers.map(t=>t.id),[fang,...ranks]=slots,rank=k=>slots.indexOf(k);
+const cacheTiers=weaponTiers.filter(t=>t.source==='cache');
+const cacheWeight=cacheTiers.reduce((sum,t)=>sum+t.weight,0);
+let botRoles,arsenal,weaponNames,weaponSounds,weaponRange,power,cooldown,capacities,packs,refills;
 // Show the outgoing gun's flash even though the next slot is already active.
 const visibleGun=p=>p.burst>0&&p.lastGun!=null?p.lastGun:p.gun;
 function shotSound(p,listener){
  sound(melee(p)?'hit':weaponSounds[visibleGun(p)],p===listener?1:.36,p,listener)
 }
 const tierColors=['#d2d7d9','#81ff9a','#4addff','#c48aff','#ffac3a','#ff4863'];
-const capacities=[10,48,3,5,8,36], packs=[5,24,1,3,5,20];
-// A box covers a short fight. Piercing bolts and rockets are worth a detour.
-const refills=[3,24,1,2,3,16],ammoDelay=[7,5,11,9,7,6];
-const cooldown=[.5,.22,.85,.61,.48,.16,.46], power=[63,14,230,110,70,17,45];
+const arcDuration=.18;
 const armorCap=200,legacySlots=3,spawnShield=2.5;
 // In crowded rooms, spend more of each life fighting through crossfire
 // and less of the round waiting to respawn. The full shield stays at 2.5s.
@@ -807,16 +806,29 @@ function prepareMap(id,crowded=false){
  // Keep weapons available in the center and in the connected wings.
  const caches=Array.from({length:10},(_,i)=>({k:'w',x:0,y:0,t:0,gun:1,outer:i>=4}));
  drops.push(...caches);
- return layout[key]={id,crowded,starts,map:tiles,levelNames:layout.levels,terrain,steps,drops,locations,legacyDropCount,caches,travel}
+ const roster=combatRoster(layout.roster);
+ return layout[key]={id,crowded,roster,starts,map:tiles,levelNames:layout.levels,terrain,steps,drops,locations,legacyDropCount,caches,travel}
 }
 function activateMap(id,crowded=false){
  mapId=id;
  activeLevel=prepareMap(id,crowded);
- ({starts,map,levelNames,terrain,steps,drops,locations,legacyDropCount,caches,travel}=activeLevel)
+ ({starts,map,levelNames,terrain,steps,drops,locations,legacyDropCount,caches,travel}=activeLevel);
+ ({botRoles,arsenal}=activeLevel.roster);
+ weaponNames=arsenal.map(w=>w.name);
+ weaponSounds=arsenal.map(w=>w.sound);
+ weaponRange=arsenal.map(w=>w.range);
+ power=arsenal.map(w=>w.power);
+ cooldown=arsenal.map(w=>w.cooldown);
+ // Fang has no ammo entry in inventories or snapshots.
+ const guns=arsenal.slice(0,fang);
+ capacities=guns.map(w=>w.capacity);
+ packs=guns.map(w=>w.pack);
+ refills=guns.map(w=>w.refill)
 }
 activateMap(0);
-function rollGun(n=rand()*100){
- return ranks[n<45?1:n<73?2:n<89?3:n<97?4:5]
+function rollGun(n=rand()*cacheWeight){
+ for(const tier of cacheTiers)if((n-=tier.weight)<0)return tier.id;
+ return cacheTiers.at(-1).id
 }
 function relocate(d){
  const region=locations.filter(p=>!travel[floor(p.x)+floor(p.y)*N]&&
@@ -968,7 +980,7 @@ function giveName(p,requested,random=false){
 }
 const rankedPlayers=()=>players.slice().sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths||a.slot-b.slot);
 function combatName(p){
- return human(p)?p.name:botRoles[p.id].label.replace(/^\d+ /,'')
+ return human(p)?p.name:botRoles[p.id].name
 }
 function fragNotice(victim){
  if(!victim)return 'FRAG';
@@ -984,11 +996,7 @@ const human=p=>p===me||!!p.peer;
 // Keep bot scores for round outcomes, separate from the human scoreboard.
 const playerScores=()=>rankedPlayers().filter(human);
 const seatName=p=>human(p)?p.name:'BOT '+(p.slot+(room?1:0));
-function standings(){
- const order=rankedPlayers();
- if(!room)return order;
- return order.filter((p,i)=>human(p)||!i&&p.kills>0)
-}
+const standings=()=>room?playerScores():rankedPlayers();
 const showFrag=(p,q)=>human(p)||human(q);
 
 // Personal medals are derived from accepted scores. No scoring bonuses, extra
@@ -1202,6 +1210,7 @@ const arena={
   for(let i=0;players.length<seats&&i<seats;i++){
    if(!players.some(p=>p.slot===i))players.push(allocate(i,null,i>=arenaMinimum?impId:rollBot()))
   }
+  for(const p of players)if(p.arc)p.arc.targets=p.arc.targets.filter(q=>players.includes(q));
   orbs=orbs.filter(o=>players.includes(o.owner));
   rails=rails.filter(r=>players.includes(r.owner));
   if(berserk?.holder&&!players.includes(berserk.holder))berserk=null;
@@ -1275,6 +1284,10 @@ const arena={
     moreLoot:caches.slice(legacySlots).map(d=>[d.x,d.y,d.gun,quant(max(0,d.t))]),
     enemyDrops:enemyDrops.map(d=>[d.x,d.y,d.gun??-1,quant(d.until-clock)]),
     o:orbs.map(o=>[o.owner.slot,...['x','y','z','vx','vy','vz','t'].map(k=>quant(o[k]))]),
+    // Retain the old rocket rows. Send bolt indices and actual lightning
+    // victims separately so clients never have to guess who was struck.
+    bolts:orbs.flatMap((o,i)=>o.gun===1?[i]:[]),
+    arcs:players.filter(p=>p.arc?.targets.length).map(p=>[p.slot,quant(p.arc.t),...p.arc.targets.map(q=>q.slot)]),
     // Optional so a page from the previous release can stay connected.
     cuts:players.filter(p=>p.peer&&p.lastGun===fang&&p.burst>-.17).map(p=>p.slot),
     dashRefunds:players.filter(p=>p.peer&&p.refunded&&p.air).map(p=>p.slot),
@@ -1398,6 +1411,16 @@ const arena={
   const local=next.find(p=>p.peer===self);
   if(!local||next.filter(p=>p.peer===self).length!==1)return false;
   const bySlot=i=>next.find(p=>p.slot===i);
+  const bolts=s.bolts??[],arcs=s.arcs??[];
+  if(!Array.isArray(bolts)||bolts.length>s.o.length||
+     !bolts.every(i=>Number.isInteger(i)&&i>=0&&i<s.o.length)||
+     !Array.isArray(arcs)||arcs.length>next.length)return false;
+  for(const row of arcs){
+   if(!Array.isArray(row)||row.length<3||row.length>next.length+1||!finiteList(row,row.length))return false;
+   const [slot,t,...ids]=row,p=bySlot(slot),targets=ids.map(bySlot);
+   if(!p?.peer||p.arc||t<0||t>arcDuration||targets.some(q=>!q||q===p)||new Set(ids).size!==ids.length)return false;
+   p.arc={t,targets}
+  }
   const airFrags=s.airFrags??[];
   if(!Array.isArray(airFrags)||airFrags.length>next.length)return false;
   for(const row of airFrags){
@@ -1474,7 +1497,7 @@ const arena={
    }else if(p.burst>0&&p.cool>old.cool+.016){
     shotSound(p,local);
     if(p===local){
-     kick=recoilByGun[visibleGun(p)];if([0,2,3].includes(visibleGun(p)))sound('thump')
+     kick=arsenal[visibleGun(p)].recoil;if([0,2,3].includes(visibleGun(p)))sound('thump')
     }
    }
    if(p===local){
@@ -1532,7 +1555,7 @@ const arena={
     if(row)[d.x,d.y,d.gun,d.t]=row;
     else d.t=1; // Hide additional pickups until the server sends them.
   }
-  orbs=s.o.map(([i,x,y,z,vx,vy,vz,t])=>({owner:bySlot(i),x,y,z,vx,vy,vz,t})).filter(o=>o.owner);
+  orbs=s.o.map(([i,x,y,z,vx,vy,vz,t],j)=>({gun:bolts.includes(j)?1:2,owner:bySlot(i),x,y,z,vx,vy,vz,t})).filter(o=>o.owner);
   rails=shots.map(([i,x,y,z,dx,dy,slope,range,age],j)=>({owner:bySlot(i),x,y,z,dx,dy,slope,range,age,charge:strengths[j]??0})).filter(r=>r.owner);
   feed=s.f.map(([p,q,t])=>({p:bySlot(p),q:bySlot(q),t}))
    .filter(h=>h.p&&h.q&&showFrag(h.p,h.q))
@@ -1569,22 +1592,12 @@ function predict(dt){
   drive(me,dt,+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown),+!!keys.KeyD-!!keys.KeyA,keys.ShiftLeft||keys.ShiftRight);
   gravity(me,dt)
  }
- for(const p of players){p.burst-=dt;p.hurt-=dt}
+ for(const p of players){p.burst-=dt;p.hurt-=dt;fadeArc(p,dt)}
  for(const h of particles){h.t-=dt;h.x+=h.vx*dt;h.y+=h.vy*dt;h.z+=h.vz*dt}
  particles=particles.filter(h=>h.t>0);corpses=corpses.filter(h=>(h.t-=dt)>0);
  ouch=max(0,ouch-dt);kick=max(0,kick-3.8*dt);hit-=dt;noteTime-=dt;swap=max(0,swap-dt);flash=max(0,flash-dt)
 }
 
-// The first four IDs also select human suit colors.
-const skeletonId=0,ravagerId=1,bastionId=2,veilId=3,impId=4,impTag=-2;
-const botRoles=[
- {label:'5 SKELETON',unlock:60,weight:3,late:7,unique:true,armor:140,speed:1.55,accuracy:2.55},
- {label:'2 RAVAGER',unlock:8,weight:28,late:26,armor:10,speed:1.18,reach:1.03,damage:30,recovery:1.08},
- {label:'4 BASTION',unlock:40,weight:8,late:14,unique:true,armor:65,accuracy:2.1},
- {label:'3 VEIL',unlock:20,weight:16,late:23,armor:15,speed:1,accuracy:1.54},
- {label:'1 IMP',unlock:0,weight:45,late:30,armor:0,reach:.83,damage:12,recovery:.96}
-];
-const byDifficulty=[impId,ravagerId,veilId,bastionId,skeletonId];
 // Use the server's round timer even when physics skips a slow frame.
 const roundElapsed=()=>room?roundSeconds-secondsLeft:clock;
 // Supply and respawn pacing use the current leader. Introductions are once
@@ -1601,7 +1614,7 @@ function supplyDelay(d){
  if(d.k==='w')return (6+rand()*4)*crowd;
  if(d.k==='h')return (8-3*heat)*crowd;
  if(d.k==='a')return (11-2*heat)*crowd;
- return (ammoDelay[d.gun]-2*heat)*crowd
+ return (arsenal[d.gun].ammoDelay-2*heat)*crowd
 }
 // Bots keep their score and seat across lives. A human suit never reserves a boss.
 function rollBot(except=null,roll=rand()){
@@ -1643,13 +1656,13 @@ function rollRoster(){
  for(const p of bots){p.id=null;p.dead=0}
  for(const p of bots)p.id=rollBot()
 }
-const melee=p=>!human(p)&&!!botRoles[p.id]?.reach;
+const melee=p=>!human(p)&&botRoles[p.id]?.delivery==='melee';
 const crowned=p=>!human(p)&&p.id===skeletonId;
 function fighterLabel(p){
  return human(p)?p.name:botRoles[p.id].label??p.name
 }
 function spawn(p,start,population=populationSize()){
- p.airFrag=null;
+ p.airFrag=p.arc=null;
  if(!room){
   Object.assign(p,{stagger:0,fired:false,rushLine:null,grounded:0,exposed:0,broken:false,charging:0,previousHit:null,regen:0});
   if(p===me)Object.assign(p,{heat:0,lastHeat:0,frenzyUntil:0,blast:false,
@@ -1900,7 +1913,7 @@ const challenge=[
 ];
 function swipe(p,t){
  const role=botRoles[p.id];
- if(p.cool>0||clock<=1.3||t.immune>0||dist(p,t)>role.reach||abs(t.z-p.z)>=.56||!sight(p,t))return;
+ if(p.cool>0||clock<=1.3||t.immune>0||dist(p,t)>role.range||abs(t.z-p.z)>=.56||!sight(p,t))return;
  p.cool=role.recovery;p.burst=.095;p.immune=0;
  shotSound(p,me);damage(t,p,role.damage)
 }
@@ -1973,6 +1986,7 @@ function clearApproach(p,t,d){
  return true
 }
 function flyBastion(p,dt){
+ const {minRange,range}=botRoles[p.id];
  // Keep the same human through cover and portal trips. Only hunt a bot
  // while there are no living players. Disconnected targets clear in roster().
  if(!p.target||p.target.dead||(!human(p.target)&&p.think<=0)){
@@ -1994,11 +2008,11 @@ function flyBastion(p,dt){
  const roof=!free(t.x,t.y)||t.z>=6;
  const clear=roof?d<4&&sight(p,t):clearApproach(p,t,d);
  const aligned=clear&&abs(p.z-t.z)<1.2&&sight(p,t);
- const step=aligned?clamp(d-2.85,-stride,stride):min(d,stride);
+ const step=aligned?clamp(d-(minRange+.45),-stride,stride):min(d,stride);
  let x=clamp(p.x+step*cos(a),1.25,N-1.25),y=clamp(p.y+step*sin(a),1.25,N-1.25);
  // Back out into the lane if the player runs underneath. Try both sides
  // when a wall blocks the direct retreat, including exact overlap.
- if(aligned&&d<2.4){
+ if(aligned&&d<minRange){
   let best=d;
   for(const turn of [0,1,-1,2,-2,3,-3,4]){
    const dir=(d<.01?t.angle:a+Math.PI)+turn*Math.PI/4;
@@ -2019,20 +2033,21 @@ function flyBastion(p,dt){
  if(allowed&&(z>=6||open&&floorZ<=z)){p.x=x;p.y=y}
  p.z=max(z,standingZ(p.x,p.y));
  const gap=dist(p,t);
- if(gap<2.4||p.z-t.z>gap*.32){
+ if(gap<minRange||p.z-t.z>gap*.32){
   p.react=max(p.react,.35);p.salvo=0;return
  }
- if(gap>11||t.z-p.z>gap*.75||t.immune>0||!sight(p,t))return;
- // Recharge the starter after a full magazine, even above inaccessible loot.
- if(!p.ammo[1]&&p.cool<=0)p.ammo[1]=capacities[1];
+ if(gap>range||t.z-p.z>gap*.75||t.immune>0||!sight(p,t))return;
  fireAtTarget(p,t,gap,atan2(t.y-p.y,t.x-p.x))
 }
 
 function fireAtTarget(p,t,d,a){
- const skill=challenge[difficulty()];
+ const skill=challenge[difficulty()],role=botRoles[p.id];
  const king=p.id===skeletonId&&!p.broken;
- if(king&&!p.ammo[1]&&p.cool<=0)p.ammo[1]=capacities[1];
- p.gun=ranks.slice().reverse().find(k=>(!p.broken||k!==2)&&p.ammo[k]>0&&(k!==4||d<7.8)&&(k!==2||d>1.8))??1;
+ // Keep each attack readable even after a bot passes over player loot.
+ const primary=slots[role.loadout[0]],secondary=slots[role.loadout[1]];
+ p.gun=king&&p.ammo[secondary]&&d>1.8?secondary:primary;
+ if(hypot(d,t.z-p.z)>role.range){p.charging=0;return}
+ if(!p.ammo[primary]&&p.cool<=0)p.ammo[primary]=capacities[primary];
  if(p.cool>0||p.react>0||clock<=1.3)return;
  if(!room&&p.id===veilId&&p.fired){
   if(!p.charging)p.charging=clock+.7;
@@ -2040,19 +2055,19 @@ function fireAtTarget(p,t,d,a){
   p.charging=0;p.charged=true
  }
  const spread=human(t)?skill.spread:[.48,.29,.16][difficulty()];
- const err=(rand()-.5)*spread/botRoles[p.id].accuracy;
- // Lead a moving target with Nova. Hitscan weapons aim at its current position.
- if(king&&p.gun===2){
+ const err=(rand()-.5)*spread/role.accuracy;
+ // Lead with Nova only. Regular bolts keep the bearing at launch.
+ if(king&&p.gun===secondary){
   const lead=min(.65,d/10);
   a=atan2(t.y-p.y+t.vy*lead,t.x-p.x+t.vx*lead)
  }
  shoot(p,a+err);p.fired=true;p.charged=false;
- if(king&&(p.gun===1||p.gun===5)){
+ if(king&&p.gun===primary){
   p.salvo=(p.salvo+1)%4;
   p.cool=p.ammo[p.gun]?(p.salvo ? .115 : .44)+skill.pause*.6:.8;
   return
  }
- if(p.id===bastionId&&(p.gun===1||p.gun===5)){
+ if(p.id===bastionId){
   p.salvo=(p.salvo+1)%3;
   p.cool=p.ammo[p.gun]?(p.salvo ? .15 : .46)+skill.pause:.9;
   return
@@ -2070,7 +2085,7 @@ function bot(p,dt){
    }
    return
   }
-  if(crowned(p)&&!p.broken&&p.regen<=clock&&p.armor<140){
+  if(crowned(p)&&!p.broken&&p.regen<=clock&&p.armor<botRoles[p.id].armor){
    p.armor++;p.regen=clock+.14
   }
   if(p.rushLine&&p.rush<=1.65){
@@ -2084,7 +2099,7 @@ function bot(p,dt){
  p.rush=max(0,p.rush-dt);
  p.think-=dt;p.roam-=dt;p.react-=dt;
  if(p.id===impId)return impBrain(p,dt);
- if(p.id===bastionId)return flyBastion(p,dt);
+ if(role.movement==='flying')return flyBastion(p,dt);
  if(p.think<=0){
  p.think=p.id===skeletonId ? .09 : .12+rand()*.1;
  // The Skeleton singles out wounded fighters and favors humans. Other bots spread out.
@@ -2102,7 +2117,7 @@ function bot(p,dt){
  if(!p.target&&(p.roam<0||!p.path.length)){
  // A supply behind a thin wall can be a whole corridor away. Only take
  // short detours, and ignore items this bot cannot use.
- const useful=d=>d.t<=0&&dist(p,d)<6&&(
+ const useful=d=>d.t<=0&&dist(p,d)<6&&botSupply(p,d)&&(
   (p.hp<70&&d.k==='h')||(p.armor<20&&d.k==='a')||
   (d.k==='w'&&p.ammo[d.gun]<capacities[d.gun])||(d.k==='i'&&needsAmmo(p,d.gun)&&p.ammo[d.gun]<refills[d.gun]));
  // Ravagers keep pursuing around corners instead of detouring to supplies.
@@ -2161,8 +2176,8 @@ function bot(p,dt){
   f=p.windup?0:rushing?1.8:recovering?-.32:clamp((d-.7)*2,-.55,.84);
   u=p.windup?0:p.strafe*(rushing ? .08 : recovering ? .85 : .22)
  }else if(p.id===veilId){
-  // Kite at the edge of Arc range. Sidestep after each shot.
-  f=clamp((d-6.8)*.52,-.96,.68);
+  // Stay just inside instant-shot range and sidestep after firing.
+  f=clamp((d-(role.range-.75))*.75,-.96,.88);
   u=p.strafe*(d<5 ? .35 : .74)
  }
  p.angle=a;dx=f*cos(a)-u*sin(a);dy=f*sin(a)+u*cos(a);
@@ -2297,23 +2312,17 @@ function equip(p,k){
  p.burst=-1;p.lastGun=null;
  if(p===me){swap=delay;sound('change')}
 }
-function traceArc(a,b){
- const n=max(5,Math.ceil(dist(a,b)*24));
- for(let i=1;i<=n;i++){
-  const t=i/n,w=sin(t*19)*.07+(rand()-.5)*.084;
-  particles.push({x:a.x+(b.x-a.x)*t+w,y:a.y+(b.y-a.y)*t+w,
-   z:a.z+.54+(b.z-a.z)*t+w-(a===me?.16*(1-t):0),
-   vx:0,vy:0,vz:0,c:i%3?'#61ff93':'#ffffff',size:.036,t:.135,beam:true})
- }
+function fadeArc(p,dt){
+ if(p.arc&&(p.arc.t-=dt)<=0)p.arc=null
 }
-
 // Precompute only the static wall impact. Fighters can still walk into or
 // out of the rail's path after the trigger is pulled.
 const railSpeed=48,railTail=.28;
 function railRange(p,dx,dy,slope){
  const z=p.z+.54;
+ const reach=weaponRange[3]/hypot(1,slope);
  let range=0;
- for(let d=.04;d<2*N;d+=.04){
+ for(let d=.04;d<2*N&&d<=reach;d+=.04){
   const x=p.x+dx*d,y=p.y+dy*d,h=z+slope*d;
   if(blocksShot(x,y,h))break;
   range=d
@@ -2376,9 +2385,9 @@ function shoot(p,a,charge=0){
  p.burst=k===5?.06:.095;
  if(p.immune>0)p.immune=0; // Repeated shots must never restart the guard.
  shotSound(p,me);
- if(p===me){kick=recoilByGun[k];if([0,2,3].includes(k))sound('thump')}
+ if(p===me){kick=arsenal[k].recoil;if([0,2,3].includes(k))sound('thump')}
  if(k===fang){
-  let target=null,reach=1.35;
+  let target=null,reach=weaponRange[k];
   for(const q of players){
    if(q===p||q.dead||(q.immune>0&&!empowered(p))||abs(q.z-p.z)>.65)continue;
    const d=dist(p,q);
@@ -2403,33 +2412,52 @@ function shoot(p,a,charge=0){
   if(p.ready)p.cool=max(.105,p.ready[p.gun]-clock)
  }
 }
+function launchOrb(p,gun,a,slope,speed,range){
+ const horizontal=speed/hypot(1,slope);
+ orbs.push({gun,x:p.x,y:p.y,z:p.z+.54,vx:cos(a)*horizontal,vy:sin(a)*horizontal,vz:horizontal*slope,
+  owner:p,life:p.deaths,air:p.air,lethal:empowered(p),t:range/speed})
+}
 function fireGun(p,a,k,charge){
+ const role=human(p)?null:botRoles[p.id];
+ const range=role?.range??weaponRange[k];
  const pitch=p===me?look:p.pitch||0;
+ if(role?.delivery==='projectile'&&k===1){
+  const slope=p.target?(p.target.z-p.z)/max(.1,dist(p,p.target)):0;
+  launchOrb(p,k,a,slope,role.boltSpeed,range);return
+ }
  // Keep level auto-aim for keyboard play. When aiming steeply, don't let
  // a closer fighter on a different floor pull the shot off the crosshair.
- const steep=human(p)&&abs(pitch)>=.38;
+ const steep=k!==4&&human(p)&&abs(pitch)>=.38;
  const targets=players.filter(q=>{
   if(q===p||q.dead||q.immune>0&&!empowered(p))return false;
+  const d=dist(p,q);
+  if(hypot(d,q.z-p.z)>range)return false;
   if(steep){
-   const d=dist(p,q);
    if(abs(q.z-p.z-pitch*d)>.55+.08*d*hypot(1,pitch))return false
   }
   return sight(p,q)
  }).sort((b,c)=>dist(b,p)-dist(c,p));
- const onLine=(q,ang,assist=0)=>abs(wrap(atan2(q.y-p.y,q.x-p.x)-ang))<Math.atan(.34/max(.1,dist(p,q)))+(human(p)?.022:0)+assist;
- const aim=targets.find(q=>onLine(q,a,k===4?.12:0));
+ const onLine=(q,ang)=>abs(wrap(atan2(q.y-p.y,q.x-p.x)-ang))<Math.atan(.34/max(.1,dist(p,q)))+(human(p)?.022:0);
+ if(k===4){
+  const struck=targets.filter(q=>!empowered(q));
+  p.arc={t:arcDuration,targets:struck};
+  for(const q of struck)damage(q,p,power[k]);
+  return
+ }
+ const aim=targets.find(q=>onLine(q,a));
  if(k===2){
   // Looking sharply down deliberately bypasses auto-aim for rocket jumps.
   const slope=pitch<=-.38?pitch:aim?(aim.z-p.z)/max(.3,dist(p,aim)):pitch;
-  // Bound vertical travel per tick so a steep rocket cannot skip the floor.
-  const speed=10/max(1,abs(slope));
-  orbs.push({gun:2,x:p.x,y:p.y,z:p.z+.54,vx:cos(a)*speed,vy:sin(a)*speed,vz:speed*slope,owner:p,life:p.deaths,air:p.air,lethal:empowered(p),t:3});return
+  launchOrb(p,k,a,slope,10,range);return
  }
  const impact=()=>{
   const dx=cos(a)*.045,dy=sin(a)*.045,dz=pitch*.045;
   let x=p.x,y=p.y,z=p.z+.54;
-  while(!blocksShot(x+dx,y+dy,z+dz)){x+=dx;y+=dy;z+=dz}
-  spray(x-dx,y-dy,z,gold,k?3:7,1.2)
+  const step=hypot(dx,dy,dz);
+  for(let d=step;d<=range;d+=step){
+   if(blocksShot(x+dx,y+dy,z+dz)){spray(x,y,z,gold,k?3:7,1.2);break}
+   x+=dx;y+=dy;z+=dz
+  }
  };
  if(k===3){
   // Snapping to the center of a close target can bend a piercing shot
@@ -2438,21 +2466,6 @@ function fireGun(p,a,k,charge){
   const assist=aim&&(!human(p)||!targets.some(q=>railDistance(muzzle,dx,dy,pitch,q)<Infinity));
   if(assist)launchRail(p,atan2(aim.y-p.y,aim.x-p.x),(aim.z-p.z)/max(.3,dist(p,aim)),charge);
   else launchRail(p,a,pitch,charge);
-  return
- }
- if(k===4){
-  if(!aim||dist(p,aim)>7.8){
-   let end={x:p.x,y:p.y,z:p.z};
-   for(let i=0;i<78;i++){
-    let x=end.x+.1*cos(a),y=end.y+.1*sin(a),z=end.z+pitch*.1;
-    if(blocksShot(x,y,z+.54))break;
-    end={x,y,z}
-   }
-   traceArc(p,end);return
-  }
-  const chain=players.filter(q=>q!==p&&q!==aim&&!q.dead&&dist(aim,q)<4.2&&sight(aim,q)).sort((a,b)=>dist(aim,a)-dist(aim,b))[0];
-  traceArc(p,aim);damage(aim,p,human(p)?power[k]:50);
-  if(chain){traceArc(aim,chain);damage(chain,p,human(p)?40:27)}
   return
  }
  const dealt=new Map();
@@ -2474,8 +2487,13 @@ function inReach(p,d){
  if(armor&&p.air&&abs(ground(p.x,p.y)-z)<.55)return abs(p.z-z)<1.05;
  return abs(p.z-z)<.55
 }
+function botSupply(p,d){
+ if(d.k!=='i'&&d.k!=='w')return true;
+ const loadout=botRoles[p.id].loadout;
+ return loadout.some((tier,i)=>slots[tier]===d.gun&&(!i||!p.broken))
+}
 function takeSupply(p,d){
- if(melee(p)&&(d.k==='i'||d.k==='w'))return;
+ if(!human(p)&&!botSupply(p,d))return;
  let msg;
  if(d.k==='h'&&p.hp<100){
   const gain=min(d.until?20:40,100-p.hp);
@@ -2497,6 +2515,7 @@ function tick(dt){
  for(let d of drops){if(d.t>0&&(d.t-=dt)<=0&&d.k==='w')relocate(d)}
  for(let p of players){
  if(winner)return;
+ fadeArc(p,dt);
  if(p.dead){
   gravity(p,dt);p.dead-=dt;
   if(p.dead<=0){
@@ -2517,7 +2536,7 @@ function tick(dt){
  drive(p,dt,f,l,keys.ShiftLeft||keys.ShiftRight);
  trigger(p,dt,mouse||keys.KeyJ,held);held=false
  }else if(p.peer)remote(p,dt);else bot(p,dt);
- if(human(p)||p.id!==bastionId)gravity(p,dt);
+ if(human(p)||botRoles[p.id].movement!=='flying')gravity(p,dt);
  if(berserk?.x!=null)claimBerserk(p);
  if(p!==me&&p.id===impId)continue;
  for(const d of drops)if(d.t<=0&&inReach(p,d)&&takeSupply(p,d))d.t=supplyDelay(d);
@@ -2528,10 +2547,16 @@ function tick(dt){
  }
  if(rails.length)advanceRails(dt);
  for(let o of orbs){
- o.x+=dt*o.vx;o.y+=dt*o.vy;o.z+=dt*o.vz;o.t-=dt;
+ const step=min(dt,o.t);
+ o.x+=step*o.vx;o.y+=step*o.vy;o.z+=step*o.vz;o.t-=step;
  const blocked=blocksShot(o.x,o.y,o.z);
- if(blocked||players.some(q=>!q.dead&&q!==o.owner&&dist(o,q)<.42&&abs(o.z-q.z-.54)<.58)||o.t<=0){
- if(blocked){o.x-=dt*o.vx;o.y-=dt*o.vy;o.z-=dt*o.vz}
+ const target=!blocked&&players.find(q=>!q.dead&&q!==o.owner&&dist(o,q)<.42&&abs(o.z-q.z-.54)<.58);
+ if(blocked||target||o.t<=0){
+ if(blocked){o.x-=step*o.vx;o.y-=step*o.vy;o.z-=step*o.vz}
+ if(o.gun===1){
+  if(target)damage(target,o.owner,power[1]*.78,false,o);
+  spray(o.x,o.y,o.z,'#ffb432',6,1.6);o.t=0;continue
+ }
  const origin={x:o.x,y:o.y,z:o.z-.53};
  for(let q of players){
  let distance=hypot(dist(q,o),o.z-q.z-.54);
@@ -2549,7 +2574,7 @@ function tick(dt){
  }
  }
  orbs=orbs.filter(o=>o.t>0);
- for(let h of particles){h.t-=dt;if(h.beam)continue;
+ for(let h of particles){h.t-=dt;
  if(h.reward){
   const k=clamp(dt/(h.t+dt));
   h.x+=(me.x-h.x)*k;h.y+=(me.y-h.y)*k;h.z+=(me.z+.45-h.z)*k;continue
@@ -2691,6 +2716,45 @@ function railDischarge(r,ox,muzzle,tipX,tipY,scale){
  g.lineWidth=width*2.4;g.strokeStyle='#9429e6';g.stroke();
  g.lineWidth=width;g.strokeStyle='#fff0ff';g.stroke();
  g.restore()
+}
+// Keep the bolt rooted in the first-person orb. Project other endpoints
+// from the fighters, including the last position of a lethal hit.
+function drawLightning(camera,m,cs,sn,eye,w,h,ox,muzzle,size){
+ function endpoint(p,local){
+  if(p===m)return {X:ox,Y:muzzle};
+  const x=p.x-m.x,y=p.y-m.y,right=y*cs-x*sn;
+  const point=camera.project(x*cs+y*sn,right,p.z+.54-eye);
+  if(!point)return local?{X:right<0?-8:w+8,Y:h+8}:null;
+  const {X,Y,d}=point;
+  if(X>=0&&X<w&&Y>=0&&Y<h&&depthAt(floor(X),floor(Y))+.08>=d)return point;
+  if(local&&(X<0||X>=w||Y<0||Y>=h))return {X:clamp(X,-8,w+8),Y:clamp(Y,-8,h+8)};
+  return null
+ }
+ for(const p of players){
+  if(!p.arc)continue;
+  const from=endpoint(p,false);
+  if(!from)continue;
+  g.save();g.lineJoin='round';g.globalAlpha=clamp(p.arc.t*15);
+  for(const q of p.arc.targets){
+   const to=endpoint(q,p===m);
+   if(!to)continue;
+   const dx=to.X-from.X,dy=to.Y-from.Y,length=max(1,hypot(dx,dy));
+   const steps=clamp(round(length/(12*size)),6,32);
+   // Flicker without consuming the simulation's random sequence.
+   const phase=floor(p.arc.t*32)+q.slot*13;
+   g.beginPath();g.moveTo(from.X,from.Y);
+   for(let i=1;i<steps;i++){
+    const u=i/steps,jitter=(sin(i*4.2+phase)+.6*sin(i*13.9-phase))*min(8*size,length*.12);
+    g.lineTo(from.X+dx*u-dy/length*jitter,from.Y+dy*u+dx/length*jitter)
+   }
+   g.lineTo(to.X,to.Y);
+   for(const [width,color] of [[10,'#16ff8b55'],[4,'#21ff92'],[1.6,'#efffff']]){
+    g.lineWidth=width*size;g.strokeStyle=color;g.stroke()
+   }
+   glow(to.X,to.Y,19*size,'#a4ffdeee')
+  }
+  g.restore()
+ }
 }
 function chargeDisplay(p,ox,bottom,size){
  const power=railStrength(p);
@@ -2970,7 +3034,7 @@ function world(){
     fieldArt[tier].frames[floor(clock*15)%12],{light:lifts[tier].color+'44'})
  }
  for(let o of orbs){
-  project(o,o.z,.88,items.orb);
+  project(o,o.z,o.gun===1?.46:.88,items.orb,{light:'#ff521447'});
   for(let i=1;i<=4;i++)project({x:o.x-o.vx*.019*i,y:o.y-o.vy*.019*i},o.z-o.vz*.019*i,.14-i*.022,null,{color:i<3?'#ffe75a':'#ff5513'})
  }
  for(const r of rails){
@@ -3143,6 +3207,7 @@ function world(){
  }
  const slashing=m.lastGun===fang&&m.burst>-.17;
  drawWeapon(g,slashing?{...m,lastGun:null}:m,palette(m),clock,swap,ox,bottom+recoil,size,glow,slashing?fang:visibleGun(m));
+ if(players.some(p=>p.arc))drawLightning(camera,m,cs,sn,eye,w,h,ox,bottom+recoil-108*size,size);
  if(discharge)railDischarge(discharge.r,ox,bottom+recoil-121*size,discharge.X,discharge.Y,size);
  if(!swap)chargeDisplay(m,ox,bottom,size);
  if(flash>0){g.globalAlpha=flash;rect(0,0,w,h,'#ffcf50');g.globalAlpha=1}
@@ -3331,7 +3396,7 @@ function paintStandings(order,perColumn,width,columns){
   const x=col*width,group=order.slice(col*perColumn,(col+1)*perColumn);
   rect(x,top,width-2,16+group.length*13,'#0e090deb');
   rect(x,top,width-2,1,'#a78261');
-  txt('PLAYER',x+6,top+4,1,gold,'left',1);
+  txt(room?'PLAYER':'FIGHTER',x+6,top+4,1,gold,'left',1);
   txt('FRAGS',x+96,top+4,1,gold,'right',1);
   group.forEach((q,i)=>{
    const y=top+14+i*13,accent=palette(q)[1];

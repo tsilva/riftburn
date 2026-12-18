@@ -11,6 +11,7 @@ module.exports = () => {
   }
   // Run the simulation without starting the canvas, Web Audio or animation loop.
   return [
+    fs.readFileSync('src/combat-catalog.js', 'utf8').replaceAll('export ', ''),
     block('const TAU', 'function surface'),
     block('const roundSeconds=', 'const rgb'),
     block('let cameraZ=', 'let frame,depth')

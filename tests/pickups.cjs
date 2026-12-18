@@ -73,7 +73,7 @@ require('./simulation.cjs')(`
 require('./simulation.cjs')(`
  startMatch();players=[me];me.owned=63;
  assert.equal(rank(fang),0);
- // Fire the last round of each gun, including the projectile and chain paths.
+ // Fire the last round of each gun, including the projectile and lightning paths.
  for(const [i,k] of ranks.entries()){
   me.gun=k;me.cool=0;me.ammo=capacities.slice();me.ammo[k]=1;
   shoot(me,me.angle);

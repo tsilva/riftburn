@@ -19,7 +19,8 @@ simulate(`
    if(gun===3)takeWeapon(me,3);me.cool=target.immune=0;me.gun=gun;
    look=(target.z-me.z)/dist(me,target);
    shoot(me,atan2(target.y-me.y,target.x-me.x));advanceRails(1);
-   assert.equal(125-target.hp-target.armor,power[gun])
+   const inRange=hypot(dist(me,target),target.z-me.z)<=weaponRange[gun];
+   assert.equal(125-target.hp-target.armor,inRange?power[gun]:0)
   }
  }
  startMatch(0);
@@ -86,7 +87,9 @@ simulate(`
  me.gun=fang;me.ammo.fill(0);takeWeapon(me,0);assert.equal(me.gun,0);
  startMatch();room={};arena.roster('self',[['peer',{suit:2,nickname:'RED'}]]);
  const remotePlayer=players.find(p=>p.peer==='peer'),opponent=players.find(p=>!human(p));
- opponent.kills=2;assert.equal(standings()[0],opponent);assert.equal(standings().length,3);
+ assert.equal(seatName(opponent),'BOT 3');
+ opponent.kills=3;assert.equal(rankedPlayers()[0],opponent);
+ assert.deepEqual(standings(),[me,remotePlayer]);
  arena.input('peer',[0,0,0,0,0,1+manualPickupBit,0,0]);
  takeWeapon(remotePlayer,5);assert.equal(remotePlayer.gun,1);assert.equal(remotePlayer.cmd[5],1);
  opponent.immune=me.immune=0;
@@ -95,6 +98,7 @@ simulate(`
  assert(!arena.receive('peer',{...snap,split:[[remotePlayer.slot,-1,0]]}));
  assert(!arena.receive('peer',{...snap,rushing:[remotePlayer.slot]}));
  assert(arena.receive('peer',snap));
+ assert.equal(seatName(winner),'BOT 3');assert.deepEqual(standings().map(p=>p.peer),['peer','self']);
  assert.equal(me.humanFrags,1);assert.equal(me.botFrags,1);
  assert.equal(arena.controls()[5],1+manualPickupBit);
  resetArena();assert.equal(me.humanFrags+me.botFrags,0);

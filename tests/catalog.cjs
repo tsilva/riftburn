@@ -1,0 +1,80 @@
+const simulate=require('./simulation.cjs');
+
+simulate(`
+ assert.deepEqual(byDifficulty,[4,1,3,2,0]);
+ assert.deepEqual(slots,[6,1,5,0,4,3,2]);
+ assert.deepEqual(byDifficulty.map(id=>botRoles[id].delivery),
+  ['melee','melee','hitscan','projectile','projectile']);
+ assert.deepEqual(byDifficulty.filter(id=>botRoles[id].movement==='flying'),[bastionId]);
+ assert.deepEqual(slots.map(id=>arsenal[id].delivery),
+  ['melee','hitscan','hitscan','hitscan','area','projectile','projectile']);
+ assert.deepEqual(slots.map(id=>arsenal[id].band),
+  ['melee','long','medium','short','short','long','long']);
+ assert.deepEqual(weaponRange,[6,12,16,Infinity,5,9,1.35]);
+ assert.equal(cacheWeight,100);
+ for(const [kind,catalog] of [['enemies',enemies],['weapons',weapons]]){
+  // Validate even variants that no map has selected yet.
+  for(const [key,{tier}] of Object.entries(catalog)){
+   const {botRoles,arsenal}=combatRoster({[kind]:{[tier]:key}});
+   const entry=(kind==='enemies'?botRoles:arsenal).find(e=>e.key===key);
+   assert(entry&&entry.type&&entry.name&&entry.range>0,key);
+   if(kind==='enemies'){
+    assert(['basic','reactive','tactical','adaptive'].includes(entry.intelligence));
+    assert.equal(entry.delivery==='melee',!entry.loadout.length);
+    assert(entry.loadout.every(slot=>arsenal[slots[slot]]));
+    assert.equal(entry.delivery==='projectile',entry.boltSpeed>0)
+   }else{
+    assert(entry.power>0&&entry.cooldown>0&&entry.sound);
+    if(tier)assert(entry.capacity>=entry.pack&&entry.refill>0&&entry.ammoDelay>2)
+   }
+  }
+ }
+ console.log('Enemy and weapon classifications, loadouts and stable IDs passed')
+`);
+
+simulate(`
+ // Synthetic map replacements keep the same seats, slots and draw boundaries.
+ enemies.frostwing={tier:4,name:'FROSTWING',armor:70,range:9};
+ weapons.hail={tier:3,name:'HAIL',range:7,power:60,refill:4};
+ layouts[1].roster={enemies:{4:'frostwing'},weapons:{3:'hail'}};
+ const original=botRoles[bastionId];
+ prepareMap(1);
+ assert.equal(botRoles[bastionId],original);
+ startMatch(1);
+ const role=botRoles[bastionId],gun=slots[3];
+ assert.equal(role.label,'4 FROSTWING');
+ assert.equal(role.movement,'flying');assert.equal(role.band,'medium');
+ assert.equal(role.unlock,40);assert(role.unique);
+ assert.equal(role.weight,8);assert.equal(role.late,14);
+ assert.equal(weaponNames[gun],'HAIL');assert.equal(weaponRange[gun],7);
+ assert.equal(power[gun],60);assert.equal(refills[gun],4);
+ assert.equal(rollGun(45),gun);assert.equal(rollGun(72.99),gun);
+ assert.equal(rollGun(73),slots[4]);
+ clock=60;
+ assert.equal(rollBot(null,.90),bastionId);
+ const flyer=players[1];flyer.id=bastionId;spawn(flyer,starts[1]);
+ assert.equal(flyer.armor,70);assert.equal(combatName(flyer),'FROSTWING');
+ for(let i=0;i<100;i++)assert.notEqual(rollBot(null,i/100),bastionId);
+ startMatch(2);
+ assert.equal(botRoles[bastionId].key,'bastion');
+ assert.equal(weaponNames[gun],'SCATTER');assert.equal(power[gun],63);
+ startMatch(1);
+ assert.equal(arsenal[gun].key,'hail');
+ room={};arena.roster('host',[['guest',{suit:2}]]);
+ const snapshot=JSON.parse(JSON.stringify(arena.snapshot()));
+ activateMap(0);
+ assert(arena.receive('guest',snapshot));
+ assert.equal(mapId,1);
+ assert.equal(botRoles[bastionId].key,'frostwing');
+ assert.equal(weaponNames[gun],'HAIL');
+ assert.throws(()=>combatRoster({enemies:{2:'veil'}}),/Invalid tier/);
+ assert.throws(()=>combatRoster({weapons:{3:'missing'}}),/Invalid tier/);
+ assert.throws(()=>combatRoster({weapons:{7:'hail'}}),/Unknown combat tier/);
+ enemies.fault={tier:2,name:'FAULT',weight:99};
+ assert.throws(()=>combatRoster({enemies:{2:'fault'}}),/Unknown field/);
+ weapons.fault={tier:3,name:'FAULT',delivery:'projectile'};
+ assert.throws(()=>combatRoster({weapons:{3:'fault'}}),/Unsupported delivery/);
+ weapons.fault={tier:3,name:'FAULT',cooldown:0};
+ assert.throws(()=>combatRoster({weapons:{3:'fault'}}),/Invalid cooldown/);
+ console.log('Per-map tier swaps, selection odds, isolation and invalid rosters passed')
+`);

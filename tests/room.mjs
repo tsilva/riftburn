@@ -752,10 +752,10 @@ test('one bot interval classifies the round even after the eighth human joins',(
     let now=0,kind;
     const match=createMatch(()=>now,(_,category)=>kind=category);
     match.roster(peers.slice(0,size));match.step(.05);match.roster(peers);
-    // Opposite Crucible galleries have a clear straight shot.
+    // Close the 14 m gap between galleries before firing Pulse.
     for(let i=1;i<=130;i++){
       now=i*50;
-      match.input('id2',[0,0,0,0,.1,1,1,0]);
+      match.input('id2',[i<=13?1:0,0,0,0,.1,1,i>13?1:0,0]);
       match.step(.05)
     }
     now=120000;const end=match.step(.05);
