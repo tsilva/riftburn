@@ -123,11 +123,12 @@ require('./simulation.cjs')(`
  for(let id=0;id<3;id++){
   startMatch(id);
   const cells=Array.from(terrain,(_,i)=>({top:surfaceZ((i%D+.5)/2,(floor(i/D)+.5)/2)}));
-  const ray=rayProfile();
+  const ray=rayProfile(),full=rayProfile(),highest=max(...cells.map(c=>c.top));
   for(let i=0;i<64;i++){
    const angle=i*TAU/64;
    ray.wall=0; // A face in the previous frame cannot supply this ray's lighting.
-   traceProfile(ray,me,me.z+.55,cos(angle),sin(angle),cells);
+   traceProfile(ray,me,me.z+.55,cos(angle),sin(angle),cells,highest);
+   traceProfile(full,me,me.z+.55,cos(angle),sin(angle),cells,Infinity);
    assert.equal(ray.wall,-1);
    let k=0;
    while(ray.cell[k]>=0){
@@ -135,7 +136,9 @@ require('./simulation.cjs')(`
     if(k)assert(ray.slope[k]>ray.slope[k-1]);
     k++
    }
-   assert(k>0);assert.equal(ray.slope[k],Infinity)
+   assert(k>0);assert.equal(ray.slope[k],Infinity);
+   assert.equal(full.cell[k],-1);
+   for(const key of ['cell','slope','front'])assert.deepEqual(ray[key].subarray(0,k),full[key].subarray(0,k))
   }
  }
  const p={x:3.5,y:1.5,z:ground(3.5,1.5),angle:0};
@@ -161,6 +164,7 @@ require('./simulation.cjs')(`
   for(const crowded of layouts[id].pillars?[false,true]:[false]){
    const level=prepareMap(id,crowded);
    const baked=lighting(level),cells=renderCells(level);
+   assert.equal(level.highest,max(...cells.map(c=>c.top)));
    assert.equal(activeLevel,current);
    assert.equal(seed,originalSeed);
    for(let i=0;i<cells.length;i++){

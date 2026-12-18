@@ -2558,7 +2558,10 @@ function tick(dt){
  particles=particles.filter(h=>h.t>0&&h.z>ground(h.x,h.y));corpses=corpses.filter(h=>(h.t-=dt)>0);feed=feed.filter(h=>(h.t-=dt)>0);
 }
 
-let frame,depth,pixels,viewProfiles,columnRays,fw,fh,viewId=0;
+let frame,depth,pixels,columnRays,fw,fh,viewId=0;
+// The per-frame stamp invalidates old bearings even when a scale change
+// assigns a different ray to a slot. Keep the scratch buffers across resizes.
+const viewProfiles=[];
 const resolution=renderScale();
 let reduced,depthAt,displayWidth,displayHeight;
 // Starter Pulse is never dropped. Bake every rarity contour once.
@@ -2705,7 +2708,7 @@ function chargeDisplay(p,ox,bottom,size){
  rect(ox-bar/2,top,bar*power,4,power===1?'#ffffff':'#ea92ff');
  if(power===1)glow(ox,bottom-30*size,36*size,'#db69ffbb')
 }
-let lavaSea;
+let lavaSea,lavaBake;
 // The same rotation maps the view rays into the world and points back
 // onto the screen. The lens never changes with the player's pitch.
 function lens(w,h,slope,shake=0){
@@ -2728,17 +2731,22 @@ function rayProfile(){
 }
 function renderCells(level){
  const {terrain,map,steps,travel,id}=level,ice=id===1,mill=id===2;
- return Array.from(terrain,(height,idx)=>{
+ let highest=-Infinity;
+ const cells=Array.from(terrain,(height,idx)=>{
   const bx=(idx%D)>>1,by=floor(idx/D)>>1,kind=map[by][bx],solid='#PBWT'.includes(kind);
   const base=solid?terrain[indexAt(bx+.5,by+.5)]:height;
   const top=solid?base+wallHeight(kind,bx,by,id):base;
+  highest=max(highest,top);
   const tile=travel[bx+by*N];
   const plateArt=tile?.tier?fieldArt[tile.tier].pixels:tile&&!tile.exit?plates[tile.dx===1?0:tile.dy===1?1:tile.dx===-1?2:3]:null;
   const grate=ice?top>.36:mill?top>.36&&(bx===inset+17||by===inset+3||top<1):!solid&&((abs(bx-centerTile)<2&&abs(by-centerTile)<2)||(abs(by-centerTile)<2&&abs(bx-centerTile)===4));
   return {bx,by,kind,solid,base,top,plateArt,grate,tread:steps[idx]&&!solid}
- })
+ });
+ level.highest=highest;
+ return cells
 }
-function traceProfile(ray,m,eye,dx,dy,cells){
+function traceProfile(ray,m,eye,dx,dy,cells,highest){
+ const ceiling=highest-eye;
  let X=floor(m.x*2),Y=floor(m.y*2);
  const sx=dx<0?-1:1,sy=dy<0?-1:1,tx=abs(.5/(dx||1e-10)),ty=abs(.5/(dy||1e-10));
  let rx=(dx<0?m.x*2-X:X+1-m.x*2)*tx,ry=(dy<0?m.y*2-Y:Y+1-m.y*2)*ty;
@@ -2757,6 +2765,9 @@ function traceProfile(ray,m,eye,dx,dy,cells){
   if(height<0&&height>high*end){
    slope[n]=high=height/end;cell[n]=idx;front[n++]=0
   }
+  // Once a rising sightline clears the tallest cell, nothing farther
+  // away can add a visible surface. Downward rays still need the floor.
+  if(high>=0&&high*end>=ceiling)break;
   side=rx>=ry;
   if(side){Y+=sy;d=ry;ry+=ty}else{X+=sx;d=rx;rx+=tx}
  }
@@ -2791,8 +2802,7 @@ function world(){
   frame=g.createImageData(rw,rh);depth=new Float32Array(rw*rh);
   depthAt=depthLookup(depth,rw,rh,w,h);
   pixels=new Uint32Array(frame.data.buffer);
-  columnRays=new Array(rw);
-  viewProfiles=new Array(4*stride)
+  columnRays=new Array(rw)
  }
  const buf=pixels,a=m.angle,cs=cos(a),sn=sin(a),
  velocity=walkSpeed(m),bob=sin(walk*2)*velocity*.0026,eye=cameraZ+(m.dead?.22:.55)+bob-(opts.shake?land:0);
@@ -2821,7 +2831,7 @@ function world(){
     if(ray.stamp!==stamp){
      const sign=major<0?-1:1;
      const u=sideways?bucket/bins:sign,v=sideways?sign:bucket/bins;
-     traceProfile(ray,m,eye,u*cs-v*sn,u*sn+v*cs,cells);
+     traceProfile(ray,m,eye,u*cs-v*sn,u*sn+v*cs,cells,activeLevel.highest);
      ray.stamp=stamp
     }
     if(!s)columnRays[x]=ray
@@ -3910,7 +3920,8 @@ async function bakeScene(level){
   await yieldPaint()
  }
  if(id!==1&&!lavaSea){
-  lavaSea=createLava();
+  lavaBake??=createLava(yieldPaint);
+  lavaSea=await lavaBake;
   await yieldPaint()
  }
  level.lighting=lighting(level);

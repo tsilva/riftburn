@@ -60,10 +60,35 @@ test('preparation failure offers a way back and allows a fresh attempt',async()=
  assert.deepEqual(games,['retry'])
 });
 
+test('the lava bake yields on slow devices without changing the animated texture',async()=>{
+ const {createLava}=await import('../src/environments.js');
+ let yields=0,clock=0;
+ const uninterrupted=await createLava(()=>assert.fail('unnecessary yield'),()=>0);
+ const sliced=await createLava(async()=>{yields++},()=>clock++);
+ assert.ok(yields>0);
+ for(let i=0;i<256;i++){
+  const pose=[i*2.7-8,i/5,3+i*1.1,i/2];
+  assert.equal(sliced(...pose),uninterrupted(...pose))
+ }
+});
+
+test('cold frames start at reduced detail and settle using measured work',async()=>{
+ const {renderScale}=await import('../src/render-scale.js');
+ for(const [ms,interval,expected] of [[22,25,.55],[9,16,2/3],[3,50,2/3],[5,16,.8]]){
+  const scale=renderScale();
+  assert.equal(scale.value,2/3);
+  for(let i=0;i<12;i++)scale.sample(ms,interval);
+  assert.equal(scale.value,expected);
+  for(let i=0;i<12;i++)scale.sample(5,16);
+  assert.equal(scale.value,expected===.8?1:expected)
+ }
+});
+
 test('scene scale ignores outliers and recovers after sustained headroom',async()=>{
  const {renderScale}=await import('../src/render-scale.js');
  const scale=renderScale();
  const run=(n,ms,interval)=>{for(let i=0;i<n;i++)scale.sample(ms,interval)};
+ run(24,5,16);
  run(1,100,100);run(11,5,16);
  run(12,4,50); // A throttled tab alone should not reduce detail.
  assert.equal(scale.value,1);

@@ -45,6 +45,16 @@ The client prepares its textures, lighting, minimap and cells before drawing
 it. During the countdown it prepares the next map without switching the
 active level. A cold join displays a loading screen until the scene is ready.
 The offline build prepares the opening map before play and embeds all media.
+The Crucible and Cinder Spire share one lava texture bake. It yields between
+row groups when work exceeds 5 ms. Scenery starts at two-thirds resolution
+and adjusts after 12 rendered gameplay frames. A second fast group can
+restore full detail. Later increases require sustained spare frame time.
+Actors and the HUD always retain their original resolution.
+
+When measuring startup, record the first 30 seconds separately. Compare
+fresh navigations with and without a browser tool actively attached.
+Use the same viewport and replay, include slow frames, and report how
+many one-second windows exceed 60 FPS.
 
 Regenerate both menu covers from the original artwork with cwebp. Check
 the landscape and portrait crops after encoding.

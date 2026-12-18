@@ -2,7 +2,9 @@
 // one expensive pose shouldn't change the picture. Recover more cautiously.
 export function renderScale(){
  const sizes=[1,.8,2/3,.55];
- let level=0,count=0,slow=0,fast=0,headroom=0;
+ // Start at two thirds while the renderer and pose caches are cold.
+ // Probe higher detail promptly on fast devices, then use longer windows.
+ let level=2,count=0,slow=0,fast=0,headroom=0,starting=true;
  return {
   get value(){return sizes[level]},
   sample(work,interval){
@@ -12,6 +14,13 @@ export function renderScale(){
    if(work>(level>=2?16:12)||late)slow++;
    if(work<7&&interval<19)fast++;
    if(++count<12)return;
+   if(starting){
+    if(fast>=10)level--;
+    else if(slow>=6)level++;
+    starting=level===1&&fast>=10;
+    count=slow=fast=0;
+    return
+   }
    headroom=fast>=10?headroom+1:0;
    if(slow>=6&&level<sizes.length-1){
     level++;headroom=0

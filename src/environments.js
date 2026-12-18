@@ -226,7 +226,7 @@ export function createEnvironment(ice,draw){
 
 // A seamless height field for the lava sea. Bake warped ridges once, then
 // scroll the crust and the hotter material below it at different speeds.
-export function createLava(){
+export async function createLava(yieldPaint,now=()=>performance.now()){
  const {floor,abs,min,max}=Math;
  let seed=9327;
  const field=Uint8Array.from({length:256*256},()=>{
@@ -242,13 +242,21 @@ export function createLava(){
   return ((field[a+c]*(1-u)+field[b+c]*u)*(1-v)+(field[a+d]*(1-u)+field[b+d]*u)*v)/255-.5
  }
  const crust=new Uint8Array(65536),current=new Uint8Array(65536);
- for(let y=0;y<256;y++)for(let x=0;x<256;x++){
-  const i=x+y*256;
-  const u=x+noise(x,y,32)*31+noise(y,x,8)*6;
-  const v=y+noise(y,x,32)*31+noise(x,y,8)*6;
-  const ridge=abs(noise(u,v,16)+.45*noise(v,u,8)+.22*noise(u,v,4)+.09*noise(x,y,2));
-  crust[i]=max(0,177-585*ridge+noise(x,y,64)*108+field[i]*.09);
-  current[i]=92+105*noise(v,u,32)+52*noise(u,v,8)+20*noise(x,y,2)
+ // Give input, paint and room updates a turn on slower devices.
+ let start=now();
+ for(let y=0;y<256;y++){
+  if(y%8===0&&now()-start>=5){
+   await yieldPaint();
+   start=now()
+  }
+  for(let x=0;x<256;x++){
+   const i=x+y*256;
+   const u=x+noise(x,y,32)*31+noise(y,x,8)*6;
+   const v=y+noise(y,x,32)*31+noise(x,y,8)*6;
+   const ridge=abs(noise(u,v,16)+.45*noise(v,u,8)+.22*noise(u,v,4)+.09*noise(x,y,2));
+   crust[i]=max(0,177-585*ridge+noise(x,y,64)*108+field[i]*.09);
+   current[i]=92+105*noise(v,u,32)+52*noise(u,v,8)+20*noise(x,y,2)
+  }
  }
  // Distance haze narrows the contrast at the horizon to suppress shimmer.
  const palette=new Uint32Array(256*32);
