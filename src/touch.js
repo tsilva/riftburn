@@ -71,6 +71,7 @@ export function touchControls(stage,actions){
    if(blocked)rotate.showModal();else rotate.close()
   }
   pad.hidden=!enabled||blocked||!actions.playing();
+  if(actions.watching)pad.classList.toggle('watching',actions.watching());
   if(pad.hidden)reset();
   if(pendingStart&&!portrait.matches){
    const start=pendingStart;
@@ -99,6 +100,7 @@ export function touchControls(stage,actions){
   if(button===full||(!button&&e.pointerType==='mouse'))return;
   e.preventDefault();
   const kind=button?.dataset.pad||'look';
+  if(actions.watching?.()&&kind!=='pause'){actions.nextViewer();return}
   if([...contacts.values()].some(c=>c.kind===kind))return;
   stage.setPointerCapture(e.pointerId);
   contacts.set(e.pointerId,{kind,button,x:e.clientX,y:e.clientY});

@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Riftburn">
 <meta property="og:url" content="https://riftburn.tsilva.eu/">
-<meta property="og:title" content="Riftburn | Two-Minute Browser Deathmatch">
+<meta property="og:title" content="Riftburn | Two minutes. One arena. No downloads.">
 <meta property="og:description" content="Jump into a free retro FPS with up to 32 players per arena. Fight across three rotating maps or take on bots solo.">
 <meta property="og:image" content="https://riftburn.tsilva.eu/og-image.png">
 <meta property="og:image:type" content="image/png">
@@ -21,7 +21,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Riftburn Browser Deathmatch logo beside a horned skeleton in spiked armor, with a fortress and lava behind it.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Riftburn | Two-Minute Browser Deathmatch">
+<meta name="twitter:title" content="Riftburn | Two minutes. One arena. No downloads.">
 <meta name="twitter:description" content="Jump into a free retro FPS with up to 32 players per arena. Fight across three rotating maps or take on bots solo.">
 <meta name="twitter:image" content="https://riftburn.tsilva.eu/og-image.png">
 <meta name="twitter:image:alt" content="Riftburn Browser Deathmatch logo beside a horned skeleton in spiked armor, with a fortress and lava behind it.">
@@ -46,7 +46,7 @@
 <noscript>
   <h1>Riftburn</h1>
   <p>Play a retro first-person shooter in your browser. Join a two-minute multiplayer deathmatch or race four bots to ten frags in Solo Match.</p>
-  <p>Enable JavaScript and reload to play. Mobile is for preview only. For the full experience, play on a desktop with a keyboard and mouse.</p>
+  <p>Enable JavaScript and reload to play. Rotate your phone to landscape or play with a keyboard and mouse.</p>
 </noscript>
 <canvas id="screen" tabindex="0" aria-label="Riftburn deathmatch. Enter to play. Arrow keys select, Enter confirms.">
   Riftburn is a free browser FPS. Join Arena to compete on The Crucible, Frost Vault and Cinder Spire, or choose Solo Match to play against bots.
@@ -59,7 +59,7 @@
       <div class="home-buttons"></div>
     </div>
     <div class="home-info">
-      <p><strong>Mobile preview only</strong>For the full experience, play on a desktop with a keyboard and mouse.</p>
+      <p><strong>Two minutes. One arena.</strong>Rotate to play. Open Challenges for training, touch settings and a link for desktop.</p>
       <div class="home-scores"></div>
     </div>
   </div>
@@ -91,6 +91,10 @@
     <svg viewBox="0 0 32 32"><path d="M4 8l8-4 8 4 8-4v20l-8 4-8-4-8 4zM12 4v20M20 8v20"/></svg>
   </button>
 </div></main>
+<dialog id="hub" aria-labelledby="hub-title">
+  <header><h2 id="hub-title"></h2><button data-close aria-label="Close">×</button></header>
+  <section></section>
+</dialog>
 <dialog id="loading" aria-labelledby="loading-title">
   <p id="loading-title" role="status"></p>
   <button type="button">Back to menu</button>

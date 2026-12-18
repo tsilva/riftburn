@@ -5,7 +5,7 @@
   "packageManager": "pnpm@10.33.0",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "test": "node scripts/build-arena.mjs && node tests/verify.cjs && node tests/enemies.cjs && node tests/floors.cjs && node tests/multiplayer.cjs && node tests/audio.cjs && node tests/pickups.cjs && node tests/audit.mjs && node --test tests/delivery.mjs tests/match-loader.mjs tests/room.mjs tests/touch.mjs tests/weapon-view.mjs",
+    "test": "node scripts/build-arena.mjs && node tests/verify.cjs && node tests/enemies.cjs && node tests/floors.cjs && node tests/multiplayer.cjs && node tests/audio.cjs && node tests/pickups.cjs && node tests/audit.mjs && node --test tests/delivery.mjs tests/match-loader.mjs tests/room.mjs tests/social.mjs tests/touch.mjs tests/weapon-view.mjs",
     "build": "vite build",
     "offline": "node scripts/offline.mjs",
     "arena": "node scripts/build-arena.mjs"

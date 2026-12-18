@@ -631,3 +631,40 @@ test('online bots fill eight seats, step aside for humans and return without res
   assert.equal(rotated.r,2);
   assert.equal(survivor(rotated)[0],31);
 });
+
+test('private directory serializes simultaneous reservations and recycles only vacant rooms',async t=>{
+  t.mock.timers.enable({apis:['setInterval']});
+  const storage=new Map(),pool=new Map();
+  storage.put=storage.set;
+  const ROOM={idFromName:name=>name,get(name){
+    if(!pool.has(name))pool.set(name,new Crucible({id:name},{ROOM}));
+    return pool.get(name)
+  }};
+  const lobby=new Crucible({storage},{ROOM});
+  const [a,b]=await Promise.all([lobby.findSeat('a',false),lobby.findSeat('a',false)]);
+  assert.equal(a.index,b.index);
+  assert.notEqual(a.id,b.id);
+  for(let i=1;i<8;i++)assert.equal((await lobby.findSeat(String(i),false)).index,i);
+  assert.equal((await lobby.findSeat('other',false)).reason,'ROOMS BUSY');
+  const room=pool.get('friends-0');
+  room.remove(a.id);
+  assert.equal((await lobby.findSeat('other',false)).reason,'ROOMS BUSY');
+  room.remove(b.id);
+  assert.equal((await lobby.findSeat('other',false)).index,0);
+  assert.equal((await lobby.findSeat('a',true)).reason,'NO PLAYERS')
+});
+
+test('private spectators cannot send a move, hold a player seat or keep an empty room running',t=>{
+  t.mock.timers.enable({apis:['setInterval']});
+  const room=new Crucible({});
+  const player=room.reservePrivate(false);
+  assert(room.attach(player.id,receiver(),false,0));
+  const viewers=Array.from({length:8},()=>room.reservePrivate(true));
+  assert.equal(room.reservePrivate(true).reason,'ROOM FULL');
+  const observer=receiver();
+  room.attach(viewers[0].id,observer,true,0);
+  assert(!room.control(viewers[0].id,'[1,0,0,0,0,1,1,0]'));
+  assert(room.control(viewers[0].id,'ping'));
+  room.frame();assert.equal(observer.state.p.filter(row=>row[1]).length,1);
+  room.remove(player.id);assert.equal(room.clients.size,0);assert.equal(room.match,null)
+});

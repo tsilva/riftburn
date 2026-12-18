@@ -1,3 +1,4 @@
+import {createHub,dailyRace} from './social.js';
 import {touchControls} from './touch.js';
 import {connectRoom,readHighScores} from './room.js';
 import {model} from './models.js';
@@ -19,7 +20,14 @@ cover.src=coverURL;
 const TAU=Math.PI*2,{sin,cos,abs,min,max,floor,round,sqrt,hypot,atan2,pow}=Math;
 const clamp=(n,l=0,h=1)=>max(l,min(n,h)),wrap=a=>atan2(sin(a),cos(a)),dist=(a,b)=>hypot(a.x-b.x,a.y-b.y);
 let seed=5583;function rng(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
-const rand=Math.random,choice=arr=>arr[floor(rand()*arr.length)];
+// Daily physics has its own stream, independent of texture generation.
+let raceSeed=null;
+function rand(){
+ if(raceSeed===null)return Math.random();
+ raceSeed=(Math.imul(raceSeed,1664525)+1013904223)>>>0;
+ return raceSeed/4294967296
+}
+const choice=arr=>arr[floor(rand()*arr.length)];
 function surface(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true})}
 let g=ctx,W,H,OX,OY,menuTransform,menuCanvas=true;
 function resize(){
@@ -894,6 +902,9 @@ const showFrag=(p,q)=>human(p)||human(q);
 // packets or timers. Humans keep their connection identity across snapshots.
 const identity=p=>p.peer||p.slot;
 const milestones={3:'KILLING SPREE',5:'RAMPAGE',8:'UNSTOPPABLE'};
+let roundEvent;
+let bestRun=0,revengeCount=0,watching=false,watchPeer='',privateCode='',raceDate='',training=false;
+const difficulty=()=>raceDate?1:training?0:opts.skill;
 let streak=0,chain=0,lastFrag=-Infinity,revengeTarget=null,medal=null;
 function lostLife(killer){
  streak=chain=0;lastFrag=-Infinity;medal=null;
@@ -901,8 +912,8 @@ function lostLife(killer){
 }
 function earnedFrag(victim,time){
  const revenge=revengeTarget!==null&&victim&&identity(victim)===revengeTarget;
- if(revenge)revengeTarget=null;
- streak++;
+ if(revenge){revengeTarget=null;revengeCount++}
+ streak++;bestRun=max(streak,bestRun);
  chain=time-lastFrag<=3?chain+1:1;
  lastFrag=time;
  const combo=chain>=4?'SLAUGHTER':chain===3?'TRIPLE KILL':chain===2?'DOUBLE KILL':'';
@@ -914,8 +925,12 @@ function earnedFrag(victim,time){
   medal={title,time,revenge:!!revenge||!!(medal?.revenge&&medal.time===time)}
  }
 }
+function resetRun(){
+ bestRun=revengeCount=0;lostLife()
+}
 function disconnect(){
- room?.leave();room=null;activity=[];lostLife()
+ room?.leave();room=null;activity=[];resetRun();
+ watching=training=false;watchPeer=privateCode=raceDate='';raceSeed=null
 }
 // Compare accepted snapshots by connection ID. Slots and names can be reused.
 function updateActivity(self,next){
@@ -931,11 +946,16 @@ function updateActivity(self,next){
  changes(players,next,'LEFT');
  changes(next,players,'JOINED')
 }
-function online(nickname,random){
+function online(nickname,random,code='',watch=false){
  // Only the server knows which map and fighters we are joining.
- disconnect();preparePlayer(0);play();
- room=connectRoom(arena,{nickname,random,onUnavailable(){
-  disconnect();menu('unavailable')
+ disconnect();privateCode=code;watching=watch;preparePlayer(0);play();
+ room=connectRoom(arena,{nickname,random,code,watch,onUnavailable(reason){
+  disconnect();menu(code?'home':'unavailable');
+  if(code)hub.friends(code,({
+   'NO PLAYERS':'Nobody is playing yet. Join first or try watching again later.',
+   'ROOM FULL':'This room is full. Try again in a moment.',
+   'ROOMS BUSY':'All private rooms are busy. Try again later.'
+  })[reason]||'Room unavailable. Try again.')
  }})
 }
 function allocate(slot,peer,skin,nickname,random){
@@ -1221,18 +1241,24 @@ const arena={
    if(!p?.peer||p.gun!==3||p.charge||time<=0||time>railChargeTime)return false;
    p.charge=time
   }
+  if(watching){
+   const followed=next.find(p=>p.peer&&p.peer===watchPeer)||next.find(p=>p.peer);
+   if(!followed)return false;
+   self=watchPeer=followed.peer
+  }
   const local=next.find(p=>p.peer===self);
   if(!local||next.filter(p=>p.peer===self).length!==1)return false;
   const bySlot=i=>next.find(p=>p.slot===i);
   const first=me.peer!==self||me.slot!==local.slot||roundId!==s.r||mapId!==id||!me.synced;
-  if(first)lostLife();
+  if(first)resetRun();
   else if(revengeTarget!==null&&!next.some(q=>identity(q)===revengeTarget))revengeTarget=null;
   updateActivity(self,next);
   if(id!==mapId)activateMap(id);
+  const ended=!!nextIn;
   secondsLeft=left;nextIn=wait;champion=s.champion??null;
   // Resolve the listener before playing any events, regardless of roster order.
   if(!first&&!local.dead&&!me.dead){
-   local.angle=me.angle;
+   if(!watching)local.angle=me.angle;
    if(local.air&&me.airJumped)local.airJumped=true;
    if(local.air&&me.dash&&!local.dash)local.dash=me.dash;
    if(!raised.has(local.slot)&&free(me.x,me.y)&&local.lift!==3&&me.lift!==3&&dist(me,local)<1.1){local.x+=.55*(me.x-local.x);local.y+=.55*(me.y-local.y)}
@@ -1287,7 +1313,7 @@ const arena={
    cameraZ=local.z;look=land=smirk=pain=ouch=kick=hit=walk=swap=velocity=flash=0;
    particles=[];corpses=[];held=dashPressed=false;
    if(!me.synced&&!nextIn)sound('begin');
-   notify(me.synced?'MOST FRAGS WINS':'YOU ARE '+local.name)
+   notify(watching?'WATCHING '+local.name:me.synced?'MOST FRAGS WINS':'YOU ARE '+local.name)
   }
   local.synced=true;me=local;players=next;roundId=s.r;clock=s.t;
   enemyDrops=rewards.map(([x,y,gun,t])=>({x,y,k:gun===-1?'h':'i',gun,t:0,until:clock+t}));
@@ -1308,7 +1334,10 @@ const arena={
    const killer=bySlot(me.killer)??feed.find(h=>h.q===me)?.p;
    deathBy=killer===me?'NOVA BLAST':killer?combatName(killer):'ARENA'
   }
-  winner=bySlot(s.w)||null;return true
+  winner=bySlot(s.w)||null;
+  if(first&&!wait)roundEvent?.('start');
+  if(!first&&!ended&&wait)roundEvent?.('end');
+  return true
  }
 };
 function arenaWaiting(){
@@ -1328,7 +1357,7 @@ function predict(dt){
  for(const event of activity)event.t-=dt;
  while(activity.length&&activity[0].t<=0)activity.shift();
  me.angle=wrap(me.angle+dt*2.7*(+!!keys.ArrowRight-!!keys.ArrowLeft));
- if(!me.dead&&!winner&&!nextIn){
+ if(!watching&&!me.dead&&!winner&&!nextIn){
   drive(me,dt,+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown),+!!keys.KeyD-!!keys.KeyA,keys.ShiftLeft||keys.ShiftRight);
   gravity(me,dt)
  }
@@ -1419,7 +1448,7 @@ function preparePlayer(id){
  players=[me];spawn(me,starts[0])
 }
 function startMatch(id=0){
- preparePlayer(id);
+ resetRun();preparePlayer(id);
  for(let slot=1;slot<=4;slot++)players.push({name:'BOT',slot,kills:0,deaths:0});
  rollRoster();
  const firstImp=players.find(p=>p.id===impId);
@@ -1439,7 +1468,7 @@ function cancelTrigger(){
  held=false
 }
 function release(){pad?.reset();keys={};mouse=dashPressed=false;cancelTrigger()}
-function capture(){if(pad?.enabled)return;try{screenEl.requestPointerLock()?.catch(()=>{})}catch{}}
+function capture(){if(pad?.enabled||watching)return;try{screenEl.requestPointerLock()?.catch(()=>{})}catch{}}
 function play(){release();mode='play';pad?.sync();screenEl.style.cursor='none';capture();screenEl.setAttribute('aria-label',pad?.enabled?'In match. Drag to aim. Tap pause for the menu.':'In match. Escape pauses. Hold Tab for scores.')}
 function menu(p='home'){
  mode='menu';page=p;sel=0;release();pad?.sync();screenEl.style.cursor='default';if(document.pointerLockElement)document.exitPointerLock();
@@ -1527,7 +1556,7 @@ function impBrain(p,dt){
  if(t){
   const d=dist(p,t);
   p.angle=atan2(t.y-y,t.x-x);
-  const step=min(max(0,d-.61),dt*(3.25+.3*opts.skill));
+  const step=min(max(0,d-.61),dt*(3.25+.3*difficulty()));
   move(p,step*cos(p.angle),step*sin(p.angle));
   swipe(p,t)
  }else{
@@ -1563,7 +1592,7 @@ function flyBastion(p,dt){
   const cost=q=>dist(p,q)+(human(q)?0:2*N);
   const target=players.filter(q=>q!==p&&!q.dead).sort((a,b)=>cost(a)-cost(b))[0];
   if(p.target!==target){
-   p.target=target;p.salvo=0;p.react=.18+challenge[opts.skill].reaction
+   p.target=target;p.salvo=0;p.react=.18+challenge[difficulty()].reaction
   }
  }
  p.air=true;p.lift=3;p.anim+=dt*10;
@@ -1571,7 +1600,7 @@ function flyBastion(p,dt){
  if(!t)return;
  const d=dist(p,t),a=atan2(t.y-p.y,t.x-p.x);
  p.angle=a;
- const stride=dt*(5.8+opts.skill*.65);
+ const stride=dt*(5.8+difficulty()*.65);
  // Close even while firing. Don't stop on a ledge above the target.
  // A player can stand on a roof. Descend there once the surface is visible.
  const roof=!free(t.x,t.y);
@@ -1594,12 +1623,12 @@ function flyBastion(p,dt){
 }
 
 function fireAtTarget(p,t,d,a){
- const skill=challenge[opts.skill];
+ const skill=challenge[difficulty()];
  const king=p.id===skeletonId;
  if(king&&!p.ammo[1]&&p.cool<=0)p.ammo[1]=capacities[1];
  p.gun=ranks.slice().reverse().find(k=>p.ammo[k]>0&&(k!==4||d<7.8)&&(k!==2||d>1.8))??1;
  if(p.cool>0||p.react>0||clock<=1.3)return;
- const spread=human(t)?skill.spread:[.48,.29,.16][opts.skill];
+ const spread=human(t)?skill.spread:[.48,.29,.16][difficulty()];
  const err=(rand()-.5)*spread/botRoles[p.id].accuracy;
  // Lead a moving target with Nova. Hitscan weapons aim at its current position.
  if(king&&p.gun===2){
@@ -1617,13 +1646,13 @@ function fireAtTarget(p,t,d,a){
   p.cool=p.ammo[p.gun]?(p.salvo ? .15 : .46)+skill.pause:.9;
   return
  }
- p.cool+=[.23,.1,.02][opts.skill]*([1,5].includes(p.gun)?.35:1);
+ p.cool+=[.23,.1,.02][difficulty()]*([1,5].includes(p.gun)?.35:1);
  if(human(t))p.cool+=skill.pause;
  if(p.id===veilId){p.cool+=.19;p.strafe*=-1}
 }
 
 function bot(p,dt){
- const skill=challenge[opts.skill],role=botRoles[p.id];
+ const skill=challenge[difficulty()],role=botRoles[p.id];
  p.rush=max(0,p.rush-dt);
  p.think-=dt;p.roam-=dt;p.react-=dt;
  if(p.id===impId)return impBrain(p,dt);
@@ -1636,7 +1665,7 @@ function bot(p,dt){
   : dist(p,t)+(human(t)&&players.some(q=>q!==p&&!q.dead&&q.target===t)?2.5:0);
  const targets=players.filter(t=>t!==p&&!t.dead&&t.immune<.35&&sight(p,t)).sort((a,b)=>priority(a)-priority(b));
  if(p.target!==targets[0]){
- p.target=targets[0];p.react=.14+rand()*.3+.16*(2-opts.skill);p.roam=0;
+ p.target=targets[0];p.react=.14+rand()*.3+.16*(2-difficulty());p.roam=0;
  if(p.target&&human(p.target))p.react+=skill.reaction;
  if(p.id===veilId)p.react+=.18;
  if(p.id===skeletonId)p.react*=.55;
@@ -1669,7 +1698,7 @@ function bot(p,dt){
  }
  if(p.id!==skeletonId&&rand()<.18)p.strafe*=-1
  }
- let dx=0,dy=0,speed=(2.1+opts.skill*.37)*role.speed,t=p.target;
+ let dx=0,dy=0,speed=(2.1+difficulty()*.37)*role.speed,t=p.target;
  if(t&&!t.dead&&sight(p,t)){
  let d=dist(p,t),a=atan2(t.y-p.y,t.x-p.x),f=clamp((d-3)*.52,-.65,.78),u=p.strafe*.63;
  if(p.id===skeletonId){
@@ -1723,7 +1752,7 @@ function damage(q,p,value){
  // Keep bot duels and human duels intact. Limit sudden damage from a bot
  // against a player, including blasts that land after the bot has respawned.
  if(!human(p)&&human(q)){
-  const skill=challenge[opts.skill];
+  const skill=challenge[difficulty()];
   value=min(skill.cap,value*skill.damage)
  }
  const absorb=crowned(q) ? .6 : .42;
@@ -2624,22 +2653,25 @@ function hud(h){
   rect(W/2-48,h-14,96,3,'#244754');rect(W/2-48,h-14,width,3,'#67efff')
  }
  if(showMap&&!arenaWaiting())automap();
- if(!room&&clock<3.4&&!medal)heavy('FIRST TO 10 FRAGS',W/2,52,1,gold,'center');
+ if(training)trainingHint(h);
+ else if(watching&&room?.ready)heavy('WATCHING '+me.name+(pad.enabled?' / TAP':' / SPACE')+' TO SWITCH',W/2,44,1,gold,'center');
+ else if(!room&&clock<3.4&&!medal)heavy(raceDate?'DAILY / FIRST TO 10':'FIRST TO 10 FRAGS',W/2,52,1,gold,'center');
  if(room){
   const label=room.status;
   const phase=nextIn?'Next map '+upcoming+' in '+nextIn:timer+' remaining';
-  const status=room.ready?title+'. '+phase+'. You are '+me.name+'. Armor '+me.armor+'. Frags. '+order.map(q=>fighterLabel(q)+' '+q.kills).join(', '):label;
+  const status=room.ready?title+'. '+phase+(watching?'. Watching ':'. You are ')+me.name+'. Armor '+me.armor+'. Frags. '+order.map(q=>fighterLabel(q)+' '+q.kills).join(', '):label;
   if(screenEl.getAttribute('aria-label')!==status)screenEl.setAttribute('aria-label',status);
   if(!room.ready){
    rect(0,h/2-27,W,53,'#0a0409ed');heavy(label,W/2,h/2-17,2,gold,'center');
    const hint=pad.enabled?'TAP PAUSE FOR MENU':'ESC FOR MENU';
    txt(label==='ALL ARENAS FULL'?'AUTO RETRY / '+hint:hint,W/2,h/2+7,1,bone,'center',1,2)
   }else if(nextIn){
-   const result=winner===me?'VICTORY':champion?champion+' WINS':'DRAW';
+   const result=winner===me&&!watching?'VICTORY':champion?champion+' WINS':'DRAW';
    rect(0,h/2-38,W,76,'#0a0409e8');
    txt(title+' / TIME UP',W/2,h/2-29,1,dim,'center',1,2);
    heavy(result,W/2,h/2-13,3,gold,'center');
-   txt('NEXT / '+upcoming+' IN '+nextIn,W/2,h/2+20,1,bone,'center',1,2)
+   txt('NEXT / '+upcoming+' IN '+nextIn,W/2,h/2+20,1,bone,'center',1,2);
+   if(!watching)txt('PAUSE / MATCH TOOLS / MY RESULTS',W/2,h/2+46,1,gold,'center',1)
   }
  }
  if(keys.Tab&&mode==='play'){rect(0,0,W,h,'#0e050bd1');scores(max(8,h/2-order.length*14-13),order)}
@@ -2649,7 +2681,7 @@ function scores(y,order=playerScores()){
  let x=W/2;txt('FIGHTER',x-115,y,1,dim,'left',1,2);txt('FRAGS',x+32,y,1,dim,'center',1,2);txt('DEATHS',x+96,y,1,dim,'center',1,2);
  order.forEach((p,i)=>{
  const name=fighterLabel(p);
- let t=y+17+i*28;rect(x-127,t,254,26,p===me?'#771b17bf':'#100d10de');skull(x-110,t+14,.89,palette(p)[1]);heavy((p===me&&p.peer?'YOU ':'' )+name,x-90,t+6,(p.peer&&p===me)||name.length>6?1:2,palette(p)[1]);heavy(p.kills,x+32,t+6,2,bone,'center');heavy(p.deaths,x+96,t+6,2,dim,'center')
+ let t=y+17+i*28;rect(x-127,t,254,26,p===me?'#771b17bf':'#100d10de');skull(x-110,t+14,.89,palette(p)[1]);heavy((p===me&&p.peer&&!watching?'YOU ':'' )+name,x-90,t+6,(p.peer&&p===me)||name.length>6?1:2,palette(p)[1]);heavy(p.kills,x+32,t+6,2,bone,'center');heavy(p.deaths,x+96,t+6,2,dim,'center')
  });g.restore()
 }
 const tilePixels=3,mapPixels=N*tilePixels;
@@ -2853,9 +2885,13 @@ function music(){
  }
  updateScore(ac,bus,active?opts.music:0,mapId)
 }
+roundEvent=event=>{
+ if(event==='start')beginRound(privateCode?'private':'arena');
+ else finishRound()
+};
 const sparks=Array.from({length:94},()=>[rng(),rng(),rng(),rng()]);
 let tNow=0,from='home',buttons=[];
-const names={home:[...(connectRoom?['JOIN ARENA']:[]),'SOLO MATCH','CONTROLS','OPTIONS'],pause:['RESUME','CONTROLS','OPTIONS','END MATCH'],end:['NEXT MAP','MAIN MENU'],options:['BOT SKILL','MOUSE SPEED','SOUND FX','MUSIC','SHAKE','ANNOUNCER','BACK'],controls:['BACK']};
+const names={home:[...(connectRoom?['JOIN ARENA']:[]),'SOLO MATCH',...(connectRoom?['PLAY FRIENDS']:[]),'CHALLENGES','CONTROLS','OPTIONS'],pause:['RESUME','MATCH TOOLS','CONTROLS','OPTIONS','END MATCH'],end:['MY RESULTS','NEXT MAP','MAIN MENU'],options:['BOT SKILL','MOUSE SPEED','SOUND FX','MUSIC','SHAKE','ANNOUNCER','BACK'],controls:['BACK']};
 // Native touch targets can reflow and scroll independently of the game canvas.
 const mobileHome=document.getElementById('mobile-home');
 const homeButtons=mobileHome.querySelector('.home-buttons');
@@ -2889,6 +2925,111 @@ function change(delta){
  let n=bounds[sel];opts[key]=(opts[key]+delta+n)%n
  if(!opts.voice||!opts.sound)speaking?.stop()
 }
+let track=()=>{},completed=false,racing=false,carry=0,lastAward=null;
+let lesson=0,trainingStart;
+function nextViewer(){
+ const peers=players.filter(p=>p.peer);
+ if(peers.length)watchPeer=peers[(peers.findIndex(p=>p.peer===watchPeer)+1)%peers.length].peer
+}
+function beginSolo(kind,id=0){
+ disconnect();carry=0;
+ if(kind==='daily'){
+  const today=dailyRace();
+  raceDate=today.date;raceSeed=today.seed;id=today.map
+ }
+ training=kind==='training';
+ startMatch(id);
+ trainingStart={x:me.x,y:me.y};lesson=0;
+ beginRound(kind)
+}
+function beginRound(kind){
+ racing=kind!=='training'&&!watching;
+ if(!racing)return;
+ track('match_start',{mode:kind});
+ if(completed)track('play_again',{mode:kind});
+ completed=false;
+ if(privateCode)hub.opened(privateCode)
+}
+function finishRound(){
+ if(!racing||watching||training)return;
+ racing=false;completed=true;
+ const kind=raceDate?'daily':privateCode?'private':room?'arena':'solo';
+ const data={mode:kind,date:raceDate,won:winner===me,kills:me.kills,deaths:me.deaths,
+  streak:bestRun,ms:round(clock*1000),label:winner===me?'VICTORY':room&&!champion?'DRAW':'ROUND OVER'};
+ track('match_complete',{mode:kind});
+ hub.finish(data,scorecard(data))
+}
+function scorecard(data){
+ const old=g;
+ try{
+  g=surface(360,360);g.imageSmoothingEnabled=false;
+  rect(0,0,360,360,gradient(0,360,'#541919','#18090d','#30100b'));
+  bevel(5,5,350,350,'#ffb960','#170a0c','#9c3618');
+  for(const x of [11,348])for(const y of [11,348])stud(x,y);
+  g.drawImage(logo.canvas,84,12,192,60);
+  heavy(data.label,180,79,3,gradient(79,24,bone,gold,fire),'center');
+  const face=g;
+  g=surface(44,40);g.translate(-298,-5);portrait({id:me.id,hp:100},true);
+  const icon=g.canvas;g=face;
+  const left=round((360-54-me.name.length*14)/2);
+  g.drawImage(icon,left,117,44,40);
+  heavy(me.name,left+54,130,2,bone);
+  for(const [x,n,label] of [[74,data.kills,'FRAGS'],[180,data.deaths,'DEATHS'],[286,data.streak,'STREAK']]){
+   bevel(x-49,172,98,61,'#954329','#301518','#080305');
+   heavy(n,x,181,3,gold,'center');txt(label,x,215,1,bone,'center',1,2)
+  }
+  txt(data.mode+' / '+layouts[mapId].name,180,247,1.5,bone,'center',1);
+  txt(data.date?data.date+' / '+(data.ms/1000).toFixed(2)+'S':revengeCount+' REVENGE / '+(room?'2 MIN ROUND':(data.ms/1000).toFixed(1)+'S'),180,269,1,gold,'center',1,2);
+  heavy(data.won?'CAN YOU BEAT ME?':'REMATCH?',180,299,2,bone,'center');
+  txt('RIFTBURN.TSILVA.EU',180,331,1,gold,'center',1,2);
+  const output=surface(1080,1080);
+  output.imageSmoothingEnabled=false;output.drawImage(g.canvas,0,0,1080,1080);
+  return output.canvas
+ }finally{g=old}
+}
+const hub=createHub({
+ web:!!connectRoom,canvas:screenEl,arenaNames:layouts.map(l=>l.name),getRoom:()=>privateCode,
+ track:(...args)=>track(...args),
+ join(code,watch){
+  audioInit();pad.inLandscape(()=>{
+   if(!watch)return askName(code);
+   startPrepared(()=>online('',false,code,true))
+  })
+ },
+ race(kind){
+  audioInit();pad.inLandscape(()=>startPrepared(()=>beginSolo(kind)))
+ }
+});
+function trainingHint(h){
+ const touch=pad.enabled;
+ if(!lesson&&trainingStart&&dist(me,trainingStart)>.75)lesson++;
+ if(lesson===1&&me.air)lesson++;
+ if(lesson===2&&me.kills>0)lesson++;
+ if(lesson===3&&me.gun===1)lesson++;
+ const steps=touch?['DRAG LEFT STICK TO MOVE','TAP UP TO JUMP','AIM AND TAP TARGET TO FRAG','TAP SWAP FOR PULSE']:
+ ['MOVE WITH WASD','PRESS SPACE TO JUMP','AIM AND CLICK TO FRAG','PRESS 1 FOR PULSE'];
+ const y=h-62;
+ rect(W/2-142,y,284,24,'#150808eb');
+ txt(steps[lesson]?(lesson+1)+'/4  '+steps[lesson]:'TRAINING COMPLETE / REACH 10 FRAGS',W/2,y+8,1,gold,'center',1,2)
+}
+function soloStep(dt){
+ let auto=false;
+ if(pad.enabled&&!raceDate&&!me.dead&&(hub.assist||hub.automatic)){
+  let closest=.145,correction;
+  for(const p of players){
+   if(p===me||p.dead||p.immune>0)continue;
+   const angle=wrap(atan2(p.y-me.y,p.x-me.x)-me.angle);
+   if(abs(angle)<closest&&sight(me,p)){
+    closest=abs(angle);correction=angle
+   }
+  }
+  if(hub.assist&&correction!==undefined)me.angle=wrap(me.angle+correction*min(1,dt*11));
+  auto=hub.automatic&&closest<.042&&!mouse&&!keys.KeyJ&&(me.gun!==3||!me.charge)
+ }
+ const manual=mouse;
+ if(auto)mouse=true;
+ tick(dt);mouse=manual
+}
 const joinDialog=document.getElementById('join');
 const nameInput=document.getElementById('nickname');
 const hint=joinDialog.querySelector('#hint'),nameHelp=hint.textContent;
@@ -2904,7 +3045,7 @@ const hint=joinDialog.querySelector('#hint'),nameHelp=hint.textContent;
 let suggested;
 function updateName(){
  nameInput.removeAttribute('aria-invalid');
- hint.textContent=nameHelp;
+ hint.textContent=pendingCode?'Private room '+pendingCode+'. Your name is visible to players and spectators.':nameHelp;
  document.getElementById('name-length').textContent=nameInput.value.length+' / 8'
 }
 function suggestName(){
@@ -2940,7 +3081,10 @@ function startPrepared(play){
   play()
  })
 }
-function askName(){
+let pendingCode='';
+function askName(code=''){
+ pendingCode=code;
+ joinDialog.querySelector('.arena-label').textContent=code?'Friends / '+code:'Online deathmatch';
  match.warm();
  release();
  if(pad.enabled){
@@ -2967,7 +3111,7 @@ joinDialog.querySelector('form').onsubmit=e=>{
  pad.inLandscape(()=>{
   if(pad.enabled)pad.fullscreen(true);
   startPrepared(()=>{
-   online(name,name===suggested);
+   online(name,name===suggested,pendingCode);
    screenEl.focus()
   })
  })
@@ -2975,11 +3119,17 @@ joinDialog.querySelector('form').onsubmit=e=>{
 function action(){
  audioInit();let s=names[page][sel];if(s!=='SOLO MATCH'&&s!=='NEXT MAP'&&page!=='options')sound('menu');
  if(s==='RESUME')play();
- else if(s==='JOIN ARENA')pad.inLandscape(askName);
+ else if(s==='JOIN ARENA')pad.inLandscape(()=>askName());
+ else if(s==='PLAY FRIENDS')hub.friends();
+ else if(s==='CHALLENGES')hub.more();
+ else if(s==='MATCH TOOLS')hub.more(true);
+ else if(s==='MY RESULTS')hub.records();
+ else if(s==='RETRY RACE')beginSolo('daily');
+ else if(s==='PRACTICE')beginSolo('training');
  else if(s==='SOLO MATCH'||s==='NEXT MAP'){
   pad.inLandscape(()=>{
    if(pad.enabled&&s==='SOLO MATCH')pad.fullscreen(true);
-   startPrepared(()=>{disconnect();startMatch(s==='NEXT MAP'?nextMap():0)})
+   startPrepared(()=>beginSolo('solo',s==='NEXT MAP'?nextMap():0))
   })
  }
  else if(s==='END MATCH'||s==='MAIN MENU'){const online=!!room;disconnect();menu();if(online)loadRecords()}
@@ -2989,7 +3139,7 @@ function action(){
 }
 function back(){
  if(mode==='play'){pause();return}
- if(page==='pause')play();else if(page==='controls'||page==='options')menu(from);else if(page==='end'||page==='unavailable')menu()
+ if(page==='pause')play();else if(page==='controls'||page==='options')menu(from);else if(page==='end'||page==='unavailable'){disconnect();menu()}
 }
 function badge(x,y,w,label){
  bevel(x,y,w,14,'#bd8b61','#211215','#673826');
@@ -3101,15 +3251,15 @@ function drawHomePanel(){
   g.imageSmoothingEnabled=false;
   g.lineJoin='round';
   g.save();
-  g.shadowColor='#080305';g.shadowBlur=6;g.shadowOffsetY=3;g.drawImage(logo.canvas,28,39,312,97);g.restore();
+  g.shadowColor='#080305';g.shadowBlur=6;g.shadowOffsetY=3;g.drawImage(logo.canvas,28,5,280,87);g.restore();
   for(let side of [-1,1]){
    let x=170+side*87;
-   rect(side<0?43:x,132,40,1,'#b5471b');
-   poly('#ffab39',x,129,x+3,132,x,135,x-3,132)
+   rect(side<0?43:x,94,40,1,'#b5471b');
+   poly('#ffab39',x,91,x+3,94,x,97,x-3,94)
   }
-  txt('DEATHMATCH',170,126,2,'#ffb453','center',0,3);
-  names.home.forEach((s,i)=>row(i,42,157+i*32,209,s));
-  if(connectRoom)txt('AUTO MATCH / '+layouts.length+' MAPS / 2 MIN EACH',43,298,1,bone,'left',1);
+  txt('DEATHMATCH',170,88,2,'#ffb453','center',0,3);
+  names.home.forEach((s,i)=>row(i,42,110+i*30,248,s));
+  if(connectRoom)txt('TWO MINUTES. ONE ARENA. NO DOWNLOADS.',43,299,1,bone,'left',1);
   badge(42,321,15,'<');badge(60,321,15,'>');txt('SELECT',82,325,1,dim,'left',0,1.5);
   badge(140,321,40,'ENTER');txt('CONFIRM',187,325,1,dim,'left',0,1.5);
   homePanel={layer:g,selection:sel,buttons};
@@ -3141,12 +3291,12 @@ function drawMenu(){
  names.unavailable.forEach((s,i)=>row(i,214,155+i*43,212,s))
  }else if(page==='end'){
  heavy(winner===me?'VICTORY':winner.name+' WINS',320,42,4,gradient(42,28,bone,fire),'center');
- txt(layouts[mapId].name+'  /  NEXT  '+layouts[nextMap()].name,320,84,1,gold,'center',0,2);
+ txt(training?'TRAINING / NEXT '+layouts[nextMap()].name:raceDate?'DAILY / '+(clock).toFixed(2)+'S':layouts[mapId].name+'  /  NEXT  '+layouts[nextMap()].name,320,84,1,gold,'center',0,2);
  g.restore();scores(OY+111);g.save();g.translate(OX,OY);
- names.end.forEach((s,i)=>row(i,231,263+i*32,188,s));
+ names.end.forEach((s,i)=>row(i,217,243+i*32,209,s));
  }else if(page==='pause'){
  heavy(room?'ARENA MENU':'PAUSED',320,66,4,bone,'center');txt(room?layouts[mapId].name+' / MATCH CONTINUES':layouts[mapId].name,320,112,1,gold,'center',0,3);
- names.pause.forEach((s,i)=>row(i,226,147+i*35,211,s));
+ names.pause.forEach((s,i)=>row(i,210,133+i*32,235,s));
  mapKey()
  }else{
  rect(20,25,310,310,'#0f0609e6');rect(20,25,310,1,'#b74317');rect(20,335,310,1,'#862814');
@@ -3191,7 +3341,7 @@ function locate(e){
  return buttons.find(b=>x>=b.x&&x<b.x+b.w&&y>=b.y-margin&&y<b.y+b.h+margin)
 }
 document.addEventListener('keydown',e=>{
- if(pad.blocked||loading.open||joinDialog.open||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(pad.blocked||loading.open||joinDialog.open||hub.dialog.open||e.ctrlKey||e.altKey||e.metaKey)return;
  let k=e.code;
  if(!mobileHome.hidden&&(k==='Tab'||(homeButtons.contains(e.target)&&['Enter','Space'].includes(k))))return;
  if(['Space','Tab','ArrowLeft','ArrowUp','ArrowDown','ArrowRight','Enter'].includes(k))e.preventDefault();
@@ -3211,6 +3361,7 @@ document.addEventListener('keydown',e=>{
  }
  return
  }
+ if(watching){if(k==='Space')nextViewer();if(k==='Tab')keys.Tab=true;return}
  keys[k]=true;if(k==='KeyM')showMap=!showMap;
  if(k==='ShiftLeft'||k==='ShiftRight')requestDash();
  if(k==='Space')requestJump();if(k==='KeyJ')held=true;if(k==='KeyQ')look=0;
@@ -3218,7 +3369,7 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('mousemove',e=>{
- if(pad.blocked||loading.open||joinDialog.open)return;
+ if(pad.blocked||loading.open||joinDialog.open||hub.dialog.open)return;
  if(mode==='menu'){
   const r=locate(e);
   screenEl.style.cursor=r?'pointer':'default';
@@ -3227,7 +3378,7 @@ document.addEventListener('mousemove',e=>{
    if(names[page][sel]==='SOLO MATCH')match.warm()
   }
  }
- else if(!me.dead&&(document.pointerLockElement||mouse)){
+ else if(!watching&&!me.dead&&(document.pointerLockElement||mouse)){
  const sensitivity=.0013+.00056*opts.sens;
  me.angle=wrap(me.angle+clamp(e.movementX,-180,180)*sensitivity);
  look=clamp(look-e.movementY*sensitivity*.7,-.52,.4)
@@ -3246,7 +3397,8 @@ screenEl.addEventListener('pointerdown',e=>{
  if(mode==='menu'){
   if(e.pointerType==='touch')e.preventDefault();
   else tapMenu(e)
- }else if(e.pointerType==='mouse'){
+ }else if(watching)nextViewer();
+ else if(e.pointerType==='mouse'){
   if(!document.pointerLockElement)capture();mouse=held=true
  }
 });
@@ -3258,21 +3410,23 @@ screenEl.addEventListener('pointercancel',e=>{if(e.pointerType==='mouse'){mouse=
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)pause()});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){
+  hub.clips.stop();
   if(loading.open)loading.close();
   pause();music()
  }
 });
 addEventListener('blur',()=>{release();pause();music()});
 addEventListener('pagehide',()=>{
+ hub.clips.stop();
  if(loading.open)loading.close();
  if(room){disconnect();menu()}
  if(ac)updateScore(ac,bus,0)
 });
 addEventListener('wheel',e=>{
- if(mode==='play'&&!pad.blocked)cycleWeapon(e.deltaY>0?1:-1)
+ if(mode==='play'&&!pad.blocked&&!watching)cycleWeapon(e.deltaY>0?1:-1)
 });
 pad=touchControls(document.getElementById('stage'),{
- playing:()=>mode==='play',browsing,showHome,pause,release,hint:notify,
+ playing:()=>mode==='play',watching:()=>watching,nextViewer,browsing,showHome,pause,release,hint:notify,
  turn(dir){keys.ArrowLeft=dir<0;keys.ArrowRight=dir>0},
  move(x,y,run){
   keys.KeyW=y<0;keys.KeyS=y>0;keys.KeyA=x<0;keys.KeyD=x>0;keys.ShiftLeft=run
@@ -3293,26 +3447,40 @@ let last=0,lastMenu=-99;
 function loop(time){
  let delta=min(.09,(time-last)/1000);last=time;tNow=time/1000;
  if(pad.blocked){
-  music();room?.update(time);
+  hub.clips.stop();music();room?.update(time);
   requestAnimationFrame(loop);return
  }
  smirk=max(0,smirk-delta);pain=max(0,pain-delta);
  if(mode==='play'||room){
+  if(raceDate){carry+=delta;delta=0;
+   while(carry>=1/90&&!winner){tick(1/90);carry-=1/90}
+  }
   while(delta>0&&(mode==='play'||room)){
    let dt=min(1/90,delta);
-   if(room){if(room.ready)predict(dt)}else if(!winner)tick(dt);
+   if(room){if(room.ready)predict(dt)}else if(!winner)soloStep(dt);
    delta-=dt
+  }
+  if(!room&&winner){
+   finishRound();
+   names.end=training?['PRACTICE','SOLO MATCH','MAIN MENU']:['MY RESULTS',raceDate?'RETRY RACE':'NEXT MAP','MAIN MENU']
   }
   room?.update(time);
   if(mode==='play'||page==='end')callMedal();
  }
  music();
  if(menuCanvas!==(mode==='menu')){
+  if(mode==='menu'&&hub.capture){
+   if(medal&&medal!==lastAward)hub.clips.frame(true,true,bus,time);
+   hub.clips.stop()
+  }
   menuCanvas=mode==='menu';resize();lastMenu=-99
  }
  if(menuCanvas){if(time-lastMenu>=32){drawMenu();lastMenu=time}}else world();
+ hub.clips.frame(hub.capture&&!menuCanvas&&!document.hidden,!!medal&&medal!==lastAward,bus,time);
+ lastAward=medal;
  requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop);
 
-if (import.meta.env.PROD) offerMonitoring();
+hub.route();
+if (import.meta.env.PROD) offerMonitoring(send=>{track=send;hub.arrival()});

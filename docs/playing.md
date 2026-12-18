@@ -1,6 +1,6 @@
 # Riftburn player guide
 
-[Play Riftburn](https://riftburn.tsilva.eu/) on a desktop with a keyboard and mouse for the full experience. Mobile mode is for preview only.
+[Play Riftburn](https://riftburn.tsilva.eu/) with a keyboard and mouse or rotate a touch device to landscape. For a guided first game, select **Challenges → Training**. Move, jump, aim at a bot, then switch to Pulse. The hint at the bottom changes as you go.
 
 Select **Join Arena** and type a public nickname of up to eight letters or digits. Press **Enter** to accept the suggested name or roll the die for another. You can try over 5,800 names like **MADTOFU** and **SIRGOOSE** before the deck repeats. Matchmaking puts you in the fullest arena with a free spot. Each of the ten arenas holds up to 32 people. A new one opens only when the others are full. If all 320 spots are taken, **ALL ARENAS FULL** appears and the game retries automatically.
 
@@ -13,6 +13,22 @@ Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** 
 Human players wear colored armor. The nickname badge above each visible player matches their leaderboard color. Your gloves and forearm plates match your suit. Each weapon has its own firing animation, from the alternating Reapers to Scatter’s pump and shell ejection. Each active arena has at least eight fighters. Each person who joins replaces a bot until all eight are human. Bots return when fewer than eight people remain. When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
 
 **Solo Match** starts a private race to ten frags with four bots. It works without connecting to a public arena. If the arena service is unavailable after four connection attempts, choose **Solo Match** to keep playing or **Join Arena** to try again.
+
+## Friends and spectators
+
+On the hosted game, choose **Play Friends**. Copy the invitation or share it with a group, then choose **Play in room** and pick a nickname. To join, open the link or enter its eight-character code in **Play Friends**. Letters I and O and digits 0 and 1 are excluded. Anyone who has the link or code can join. Use **New code** for a different group. During play, choose **Pause → Match Tools → Invite friends** to see your existing code.
+
+Choose **Watch live** after a player joins. Click, tap or press Space to switch between players. Each of eight private rooms supports 32 players and eight spectators. Watching takes no player slot. The last player leaving ends the match. Reusing an empty room starts a fresh game. Private rooms never submit scores to High Scores. A full or unavailable private room leaves you at room selection.
+
+## Daily race and results
+
+Open **Challenges → Daily race** and beat four bots to ten frags on Normal. Everyone gets the same map, starting seed and loadout for the UTC day. Play changes what happens next. Retry to improve your fastest winning time. Share a challenge from the daily screen. A time in a link is a friendly, unverified target. Yesterday’s link opens today’s course.
+
+After a solo round, choose **My Results** to save a square PNG or challenge a friend. After an online round, open **Pause → Match Tools → My Results**. You can also find your last card in **Challenges**. Only completed matches count toward local rounds, wins, net frags, highest score and longest streak. Training and spectating are excluded. Totals and the last daily best stay in browser storage when available. Clearing site data clears those records. The card lasts until another result or a page reload.
+
+Under **Challenges** or **Match Tools**, turn on **Auto clips** to keep the latest short segment with a medal. On supported browsers, this records up to 12 seconds of game graphics and sound, including visible names. **Save highlight** in **My Results** downloads the clip. There is no microphone, screen capture outside the canvas or automatic upload. The setting and recording last for this page only.
+
+On touch devices the same menu provides aim assist and optional automatic fire for training and ordinary solo matches. Aim near a visible opponent to engage them. Touch assistance is disabled online and in daily races. Use **Copy link** or **Share** in Challenges to open the game on a desktop. Your progress stays on the original device.
 
 ## Enemy tiers
 
@@ -143,4 +159,6 @@ Run `npm run dev -- --port auto` to try the game locally. Open the printed addre
 
 **Join Arena** connects you over a secure WebSocket. Other players in your arena see your nickname above your character, on the leaderboard, in the kill feed and in brief **JOINED** and **LEFT** messages. Names are uppercase. Names are unique within each arena. The server rerolls colliding suggestions and avoids the last 128 names in the active arena. For a duplicate name you typed, it adds a number. BOT and YOU are reserved. It assigns unique colors and keeps the round going when the first player leaves. If the connection drops, the game retries matchmaking. You may reconnect to a different arena and start with a fresh score. Choose **Solo Match** to play offline.
 
-On the hosted game, visit measurement and error reporting are optional. **Allow** turns on Google Analytics and Sentry for the current page. Choose **No thanks** or start playing to leave both off. The offline game contains neither service.
+Room codes travel in the link fragment and the private WebSocket handshake. The game removes recognized fragments from the address bar after reading them. Treat invitations as shared access. Scorecards include your nickname and omit the room code.
+
+On the hosted game, visit measurement and error reporting are optional. **Allow** turns on Google Analytics and Sentry for the current page. Analytics counts game opens, starts, completions, replays, sharing actions and successful invitation joins. With consent, a local UTC day marker measures next-day play on the same browser. Gameplay events omit nicknames, invitation codes and individual scores. Choose **No thanks** or start playing to leave both off. The offline game contains neither service.

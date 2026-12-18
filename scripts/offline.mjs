@@ -14,6 +14,7 @@ const score = read('src/soundtrack.js').replace('export ', '')
     'Promise.resolve({default:"data:audio/mpeg;base64,' + readFileSync('src/'+file).toString('base64') + '"})');
 assert(!score.includes('import('));
 const code = read('src/game.js')
+  .replace("import {createHub,dailyRace} from './social.js';", () => read('src/social.js').replaceAll('export ', ''))
   .replace("import {createScore} from './soundtrack.js';", () => score)
   .replace("import {connectRoom,readHighScores} from './room.js';", 'const connectRoom=null,readHighScores=null;')
   .replace("import {touchControls} from './touch.js';", () => read('src/touch.js').replaceAll('export ', ''))
@@ -26,7 +27,7 @@ const code = read('src/game.js')
   .replace("import {createEnvironment,createLava} from './environments.js';", () => read('src/environments.js').replaceAll('export ', ''))
   .replace("import {badgeAnchor,badgeBoxes} from './badges.js';", () => read('src/badges.js').replaceAll('export ', ''))
   .replace("import {offerMonitoring} from './monitoring.js';", '')
-  .replace('if (import.meta.env.PROD) offerMonitoring();', '')
+  .replace('if (import.meta.env.PROD) offerMonitoring(send=>{track=send;hub.arrival()});', '')
   .replace("import coverURL from './cover.png';", () => 'const coverURL="data:image/png;base64,' + cover + '";')
   .replace("import menuSound from './menu.json';", () => '/* ' + read('public/Freedoom.txt') + '*/\nconst menuSound=' + JSON.stringify(menuSound) + ';');
 assert(!code.includes('import('));

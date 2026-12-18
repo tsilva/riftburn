@@ -6,9 +6,11 @@
   <!-- repo-tagline:end -->
 </p>
 
-[Play Riftburn](https://riftburn.tsilva.eu/) on a desktop with a keyboard and mouse for the full experience. Phones and tablets offer a preview only. Fight through three arenas in two-minute online rounds, or race bots to ten frags in **Solo Match**.
+[Play Riftburn](https://riftburn.tsilva.eu/) with your keyboard and mouse or rotate your phone to landscape. No account or installation needed. Fight through three arenas in two-minute online rounds, or race bots to ten frags in **Solo Match**.
 
 ## Play
+
+Choose **Play Friends**, copy your room link and select **Play in room**. Friends can join or watch. Anyone with the link can enter. **Challenges** offers training, a daily race and your personal results. [Learn how to share a scorecard or save a highlight](docs/playing.md#daily-race-and-results).
 
 Choose **Join Arena** and pick a public nickname. Each elimination earns a frag. Watch the leaderboard in the upper right to see who leads. The most frags wins, with fewer deaths breaking a tie.
 

@@ -45,8 +45,8 @@ try{
   assert.equal((await fetch(scoreURL,{method:'POST',body:'[]'})).status,404);
 
   class LocalSocket extends WebSocket {
-    constructor(address){
-      super(address.replace(endpoint.slice(0,-3),url.slice(0,-3)));
+    constructor(address,protocol){
+      super(address.replace(endpoint.slice(0,-3),url.slice(0,-3)),protocol);
       sockets.push(this);
       this.aux=address.endsWith('/input');
       this.controls=0;
@@ -75,6 +75,28 @@ try{
     };
     return ws;
   }
+  function friend(code,watch=false){
+    const player={};
+    const link=connectRoom({
+      suit:()=>1,hidden:()=>false,controls:()=>[0,0,0,0,0,1,0,0],
+      receive(id,state){Object.assign(player,{id,state});return true}
+    },{Socket:LocalSocket,nickname:'FOX',code,watch,onUnavailable:reason=>player.error=reason});
+    links.push(link);
+    return Object.assign(player,{link});
+  }
+  const a=friend('ABCD2345'),b=friend('ABCD2345'),c=friend('ABCD2346');
+  const humans=p=>p.state?.p.filter(row=>row[1]).map(row=>row[1])??[];
+  await until(()=>humans(a).includes(b.id)&&humans(c).length===1,'Private routing');
+  const spectator=friend('ABCD2345',true),empty=friend('ABCD2347',true);
+  await until(()=>humans(spectator).includes(b.id)&&empty.error==='NO PLAYERS','Spectating');
+  assert.deepEqual(humans(a),humans(spectator));
+  assert.equal(humans(a).length,2);
+  assert(!humans(c).includes(b.id));
+  await until(()=>sockets.filter(s=>s.aux&&s.readyState===WebSocket.OPEN).length===3,'Private input sockets');
+  for(const p of [a,b,c,spectator])p.link.update(performance.now());
+  await until(()=>a.state.ack.some(seq=>seq>0)&&b.state.ack.some(seq=>seq>0)&&c.state.ack.some(seq=>seq>0),'Private controls');
+  for(const p of [a,b,c,spectator])p.link.leave()
+  console.log('Private rooms, code isolation and read-only spectators passed');
   const legacy=open('');
   await until(()=>legacy.frames,'Legacy player never received a snapshot');
   legacy.send('[1,0,0,0.789,0,1,1,0]');

@@ -64,11 +64,11 @@ async function highScores(url,rooms,ctx){
   return response;
 }
 
-function full(){
+function full(reason,protocol){
   const [client,ws]=Object.values(new WebSocketPair());
   ws.accept();
-  ws.send('{"full":true}');ws.close(4001);
-  return new Response(null,{status:101,webSocket:client});
+  ws.send(JSON.stringify({full:true,reason}));ws.close(4001);
+  return new Response(null,{status:101,webSocket:client,headers:protocol?{'Sec-WebSocket-Protocol':protocol}:{}});
 }
 
 // The lobby never holds a player's RPC session.
@@ -158,6 +158,27 @@ async function connect(params,rooms){
   return target.fetch('https://arena.internal/play?'+query,{headers:{Upgrade:'websocket'}});
 }
 
+// A separate bounded pool keeps private rooms out of matchmaking and high scores.
+// Persist only code digests and slot numbers across directory eviction.
+const privateKeys='ABCDEFGH',privateSlots=privateKeys.length;
+function privateRoom(rooms,index){
+  return rooms.get(rooms.idFromName('friends-'+index));
+}
+async function friends(request,rooms,url){
+  // Carry the invitation in the upgrade headers, outside URLs and snapshots.
+  const protocol=request.headers.get('Sec-WebSocket-Protocol');
+  if(!/^riftburn-[A-HJ-NP-Z2-9]{8}$/.test(protocol))return new Response(null,{status:400});
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(protocol));
+  const code=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+  const watch=url.searchParams.get('watch')==='1';
+  const directory=rooms.get(rooms.idFromName('friends-directory'));
+  const seat=await directory.findSeat(code,watch);
+  if(seat.reason)return full(seat.reason,protocol);
+  const query=new URLSearchParams({id:seat.id,join:'1',suit:url.searchParams.get('suit')||'0'});
+  return privateRoom(rooms,seat.index).fetch('https://arena.internal/play?'+query,
+    {headers:{Upgrade:'websocket','Sec-WebSocket-Protocol':protocol}});
+}
+
 // Only the low-volume input channel uses RPC. Closing this target must
 // never evict a player or interrupt the room's snapshot stream.
 class Controls extends RpcTarget {
@@ -185,9 +206,10 @@ function inputs(rooms){
       if(!session){
         // The private seat key is sent only in a frame, never in a URL
         // or a shared game snapshot. An input socket cannot reserve a seat.
-        if(connecting||!/^\d:[a-f0-9-]{36}$/.test(data))return finish(4002);
+        if(connecting||!/^[0-9A-H]:[a-f0-9-]{36}$/.test(data))return finish(4002);
         connecting=true;
-        const room=rooms.get(rooms.idFromName(names[Number(data[0])]));
+        const index=privateKeys.indexOf(data[0]);
+        const room=index<0?rooms.get(rooms.idFromName(names[Number(data[0])])):privateRoom(rooms,index);
         const target=await room.attachInput(data);
         if(!target)return finish(4002);
         if(closed){target[Symbol.dispose]();return}
@@ -213,18 +235,49 @@ export default {
       return highScores(url,env.ROOM,ctx).catch(()=>new Response(null,{status:503,headers:{'Cache-Control':'no-store'}}));
     }
     if(url.pathname==='/health')return Response.json({arenas:arenaCount,capacity,protocol:1,transport:'split'},{headers:{'Cache-Control':'no-store'}});
-    if(url.pathname!=='/ws'&&url.pathname!=='/input')return new Response(null,{status:404});
+    if(!['/ws','/input','/friends'].includes(url.pathname))return new Response(null,{status:404});
     const origin=request.headers.get('Origin');
     if(origin&&origin!=='https://riftburn.tsilva.eu')return new Response(null,{status:403});
     if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')
       return new Response(null,{status:426});
     if(url.pathname==='/input')return inputs(env.ROOM);
+    if(url.pathname==='/friends')return friends(request,env.ROOM,url).catch(()=>new Response(null,{status:503}));
     return connect(url.searchParams,env.ROOM).catch(()=>new Response(null,{status:503}));
   }
 };
 
 export class Crucible extends DurableObject {
   clients=new Map();
+  findSeat(code,watch){
+    // Serialize discovery and reservation so simultaneous first arrivals agree.
+    const result=(this.queue??Promise.resolve()).then(()=>this.assignSeat(code,watch));
+    this.queue=result.catch(()=>{});
+    return result;
+  }
+  async assignSeat(code,watch){
+    const slots=await this.ctx.storage.get('friends')??[];
+    let index=slots.indexOf(code);
+    if(index<0){
+      if(watch)return {reason:'NO PLAYERS'};
+      if(slots.length<privateSlots)index=slots.length;
+      else{
+        const busy=await Promise.all(slots.map((_,i)=>privateRoom(this.env.ROOM,i).occupied()));
+        index=busy.indexOf(false);
+        if(index<0)return {reason:'ROOMS BUSY'};
+      }
+      slots[index]=code;
+      await this.ctx.storage.put('friends',slots);
+    }
+    const seat=await privateRoom(this.env.ROOM,index).reservePrivate(watch,index);
+    return {index,...seat};
+  }
+  occupied(){return !!this.clients.size}
+  reservePrivate(watch,index=0){
+    if(watch&&![...this.clients.values()].some(p=>!p.pending&&!p.watch))return {reason:'NO PLAYERS'};
+    const spectators=[...this.clients.values()].filter(p=>p.watch).length;
+    if(watch?spectators>=8:this.clients.size-spectators>=capacity)return {reason:'ROOM FULL'};
+    return this.reserve(privateKeys[index],watch,true);
+  }
   async readScores(){
     return await this.ctx.storage.get('highScores')??[];
   }
@@ -242,8 +295,14 @@ export class Crucible extends DurableObject {
     this.ctx.waitUntil(lobbyStub.recordScores(scores).catch(()=>console.warn('High scores unavailable')));
   }
   sync(){
+    if(![...this.clients.values()].some(p=>!p.watch)){
+      for(const [id,p] of this.clients){
+        this.clients.delete(id);
+        try{p.ws?.close(1000)}catch{}
+      }
+    }
     if(this.clients.size){
-      const active=[...this.clients.values()].filter(p=>!p.pending);
+      const active=[...this.clients.values()].filter(p=>!p.pending&&!p.watch);
       if(active.length)this.match.roster(active.map(p=>[p.id,{suit:p.suit,nickname:p.nickname,random:p.random}]));
     }else{
       clearInterval(this.timer);
@@ -254,7 +313,7 @@ export class Crucible extends DurableObject {
     const c=this.clients.get(id);
     if(!c)return;
     this.clients.delete(id);
-    if(this.clients.size===capacity-1){
+    if(!c.privateMatch&&this.clients.size===capacity-1){
       // Only the first departure from a full room needs to wake the lobby.
       const rooms=this.env.ROOM;
       const lobbyStub=rooms.get(rooms.idFromName(lobby));
@@ -268,7 +327,7 @@ export class Crucible extends DurableObject {
     const now=Date.now();
     for(const [id,c] of this.clients)if(now-c.last>(c.pending?5000:22000))this.remove(id,4000);
     if(!this.clients.size)return;
-    if(![...this.clients.values()].some(p=>!p.pending))return;
+    if(![...this.clients.values()].some(p=>!p.pending&&!p.watch))return;
     const snapshot=this.match.step((now-this.last)/1000);
     this.last=now;
     // Acknowledge the most recent control on the already scheduled frame.
@@ -287,18 +346,18 @@ export class Crucible extends DurableObject {
   attach(id,ws,pending,suit){
     const c=this.clients.get(id);
     if(!c||c.ws||Date.now()-c.last>5000)return null;
-    c.ws=ws;c.key=c.room+':'+crypto.randomUUID();
-    c.pending=pending;c.suit=suit;c.sequence=0;c.delivered=c.last=Date.now();
+    c.ws=ws;c.key=c.watch?undefined:c.room+':'+crypto.randomUUID();
+    c.pending=pending&&!c.watch;c.suit=suit;c.sequence=0;c.delivered=c.last=Date.now();
     if(!pending)this.sync();
-    return c.key;
+    return c.key??true;
   }
   attachInput(key){
     for(const c of this.clients.values()){
-      if(c.ws&&!c.pending&&c.key===key)return new Controls(this,c.id);
+      if(c.ws&&!c.pending&&c.key&&c.key===key)return new Controls(this,c.id);
     }
     return null;
   }
-  play(params){
+  play(params,protocol){
     const [client,ws]=Object.values(new WebSocketPair());
     const id=params.get('id'),suit=Number(params.get('suit'));
     const key=this.attach(id,ws,params.get('join')==='1',[0,1,2,3].includes(suit)?suit:0);
@@ -313,12 +372,17 @@ export class Crucible extends DurableObject {
       this.control(id,data);
     });
     for(const event of ['close','error'])ws.addEventListener(event,()=>this.remove(id));
-    ws.send(JSON.stringify({id,input:key}));
-    return new Response(null,{status:101,webSocket:client});
+    ws.send(JSON.stringify({id,input:this.clients.get(id).key}));
+    const headers=protocol?{'Sec-WebSocket-Protocol':protocol}:{};
+    return new Response(null,{status:101,webSocket:client,headers});
   }
   control(id,data,secondary=false){
     const c=this.clients.get(id);
     if(!c?.ws)return false;
+    if(c.watch){
+      if(data!=='ping')return false;
+      c.last=Date.now();return true;
+    }
     let command;
     try{command=JSON.parse(data)}catch{
       if(!secondary)this.remove(id,4002);
@@ -349,17 +413,21 @@ export class Crucible extends DurableObject {
       this.lobby??=new Matchmaker(this.ctx.storage,this.env.ROOM);
       return this.lobby.join();
     }
-    if(path==='/play')return this.play(url.searchParams);
+    if(path==='/play')return this.play(url.searchParams,request.headers.get('Sec-WebSocket-Protocol'));
     if(path==='/count')return Response.json(this.clients.size);
     if(path!=='/reserve')return new Response(null,{status:404});
     if(this.clients.size>=capacity)return new Response(null,{status:409});
-    const id=crypto.randomUUID();
     const room=Number(request.headers.get('X-Room'));
-    this.clients.set(id,{id,room,pending:true,last:Date.now()});
+    return Response.json(this.reserve(room,false));
+  }
+  reserve(room,watch,privateMatch=false){
+    const id=crypto.randomUUID();
+    this.clients.set(id,{id,room,watch,privateMatch,pending:true,last:Date.now()});
     if(!this.match){
-      this.match=createMatch(Date.now,scores=>this.publishScores(scores));this.last=Date.now();
+      this.match=createMatch(Date.now,privateMatch?undefined:scores=>this.publishScores(scores));
+      this.last=Date.now();
       this.timer=setInterval(()=>this.frame(),50);
     }
-    return Response.json({room,id});
+    return {room,id};
   }
 }
