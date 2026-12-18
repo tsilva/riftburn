@@ -11,24 +11,18 @@ export function stageAssets(root, directory, release) {
   const app = JSON.parse(readFileSync(manifest,'utf8'));
   assert(html.includes('data-dpl-id="' + release + '"'));
   const assets = {};
-  function register(file,contentType) {
+  function register(file) {
     const hash = createHash('sha256').update(readFileSync(join(root,file))).digest('hex');
     const url = 'https://assets-riftburn.tsilva.eu/site-assets/' + hash + '/' + file + '?v=' + hash;
-    assets[file] = {url,contentType};
+    assets[file] = {url, contentType:'image/png'};
     return url;
   }
-  for(const file of ['cover.webp','cover-small.webp']){
-    assert(html.includes(register(file,'image/webp')));
-  }
-  for(const track of ['black-foundry','whiteout','slagstorm']){
-    register(track+'.json.gz','application/gzip');
-  }
-  // The social card is separate from the responsive menu covers.
+  // The social card is the only standalone image on the cache allowlist.
   const social = 'assets/cover.png';
   const reference = '"https://riftburn.tsilva.eu/og-image.png"';
   assert(html.includes(reference));
   renameSync(join(root,'og-image.png'),join(root,social));
-  html = html.replaceAll(reference, JSON.stringify(register(social,'image/png')));
+  html = html.replaceAll(reference, JSON.stringify(register(social)));
 
   // Keep the small icons with their consumers. Preserve stable root URLs
   // for crawlers and devices which request a conventional favicon directly.

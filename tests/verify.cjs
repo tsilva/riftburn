@@ -126,7 +126,9 @@ require('./simulation.cjs')(`
   const ray=rayProfile();
   for(let i=0;i<64;i++){
    const angle=i*TAU/64;
+   ray.wall=0; // A face in the previous frame cannot supply this ray's lighting.
    traceProfile(ray,me,me.z+.55,cos(angle),sin(angle),cells);
+   assert.equal(ray.wall,-1);
    let k=0;
    while(ray.cell[k]>=0){
     assert(Number.isFinite(ray.slope[k]));

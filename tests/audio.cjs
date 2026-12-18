@@ -172,17 +172,3 @@ simulate(`
  page='options';moveCursor(1);assert.equal(sel,1);assert.equal(events.length,3);
  console.log('Cursor plays once per main-menu movement and ignores locked hover')
 `);
-
-async function testMusicFile(){
- const {musicFile}=await import('../src/music-file.js');
- const data='data:audio/mpeg;base64,AQID';
- const json=value=>new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}});
- const song=await musicFile('/track.json.gz',async(url,options)=>{
-  assert.equal(options.credentials,'omit');
-  return json(data)
- });
- assert.equal(song.default,data);
- await assert.rejects(musicFile('/missing',async()=>new Response(null,{status:404})),/unavailable/);
- await assert.rejects(musicFile('/bad',async()=>json('other')),/Invalid song/)
-}
-testMusicFile().catch(error=>{console.error(error);process.exitCode=1});

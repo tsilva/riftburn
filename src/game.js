@@ -8,8 +8,6 @@ import {matchLoader} from './match-loader.js';
 import {badgeAnchor,badgeBoxes} from './badges.js';
 import {createEnvironment,createLava} from './environments.js';
 import {offerMonitoring} from './monitoring.js';
-import coverURL from './cover.webp';
-import smallCoverURL from './cover-small.webp';
 import menuSound from './menu.json';
 import {createScore} from './soundtrack.js';
 // FreeDM 0.13.0 audio credits and license are in public/Freedoom.txt.
@@ -19,7 +17,9 @@ import {createScore} from './soundtrack.js';
 const offline=false;
 const screenEl=document.getElementById('screen'),ctx=screenEl.getContext('2d',{alpha:false});
 const cover=document.querySelector('#join img');
-cover.src=matchMedia('(max-width: 800px)').matches?smallCoverURL:coverURL;
+const coverArt=matchMedia('(max-width: 800px)').matches
+ ?import('./cover-small.webp?inline'):import('./cover.webp?inline');
+coverArt.then(art=>{cover.src=art.default}).catch(()=>{});
 const TAU=Math.PI*2,{sin,cos,abs,min,max,floor,round,sqrt,hypot,atan2,pow}=Math;
 const clamp=(n,l=0,h=1)=>max(l,min(n,h)),wrap=a=>atan2(sin(a),cos(a)),dist=(a,b)=>hypot(a.x-b.x,a.y-b.y);
 let seed=5583;function rng(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -2558,7 +2558,7 @@ function tick(dt){
  particles=particles.filter(h=>h.t>0&&h.z>ground(h.x,h.y));corpses=corpses.filter(h=>(h.t-=dt)>0);feed=feed.filter(h=>(h.t-=dt)>0);
 }
 
-let frame,depth,pixels,viewProfiles,fw,fh,viewId=0;
+let frame,depth,pixels,viewProfiles,columnRays,fw,fh,viewId=0;
 const resolution=renderScale();
 let reduced,depthAt,displayWidth,displayHeight;
 // Starter Pulse is never dropped. Bake every rarity contour once.
@@ -2744,7 +2744,7 @@ function traceProfile(ray,m,eye,dx,dy,cells){
  let rx=(dx<0?m.x*2-X:X+1-m.x*2)*tx,ry=(dy<0?m.y*2-Y:Y+1-m.y*2)*ty;
  let d=0,side=false,high=-Infinity,n=0;
  const {slope,cell,front}=ray;
- ray.dx=dx;ray.dy=dy;ray.cursor=0;
+ ray.dx=dx;ray.dy=dy;ray.cursor=0;ray.wall=-1;
  ray.sky=floor((atan2(dy,dx)/TAU+1)*1536)%1536;
  ray.scale=1/sqrt(dx*dx+dy*dy);
  while(X>=0&&X<D&&Y>=0&&Y<D){
@@ -2791,6 +2791,7 @@ function world(){
   frame=g.createImageData(rw,rh);depth=new Float32Array(rw*rh);
   depthAt=depthLookup(depth,rw,rh,w,h);
   pixels=new Uint32Array(frame.data.buffer);
+  columnRays=new Array(rw);
   viewProfiles=new Array(4*stride)
  }
  const buf=pixels,a=m.angle,cs=cos(a),sn=sin(a),
@@ -2801,16 +2802,24 @@ function world(){
  for(let y=rh-1;y>=0;y--){
   const down=(y+.5)*dy-mid,forward=f*c+down*s,rise=f*s-down*c;
   for(let x=0;x<rw;x++){
-   const right=(x+.5)*dx-w/2,sideways=abs(right)>abs(forward);
-   const major=sideways?right:forward,scale=max(1e-8,abs(major));
-   const bucket=round((sideways?forward:right)*bins/scale);
-   const key=((sideways?2:0)+(major<0?1:0))*stride+bins+bucket;
-   const ray=viewProfiles[key]??=rayProfile();
-   if(ray.stamp!==stamp){
-    const sign=major<0?-1:1;
-    const u=sideways?bucket/bins:sign,v=sideways?sign:bucket/bins;
-    traceProfile(ray,m,eye,u*cs-v*sn,u*sn+v*cs,cells);
-    ray.stamp=stamp
+   const right=(x+.5)*dx-w/2;
+   // At zero pitch forward is f, which is wider than half the viewport.
+   // Each column keeps the first row's bearing and scale for its full height.
+   let ray=columnRays[x],scale=f;
+   if(s||y===rh-1){
+    const sideways=abs(right)>abs(forward);
+    const major=sideways?right:forward;
+    scale=max(1e-8,abs(major));
+    const bucket=round((sideways?forward:right)*bins/scale);
+    const key=((sideways?2:0)+(major<0?1:0))*stride+bins+bucket;
+    ray=viewProfiles[key]??=rayProfile();
+    if(ray.stamp!==stamp){
+     const sign=major<0?-1:1;
+     const u=sideways?bucket/bins:sign,v=sideways?sign:bucket/bins;
+     traceProfile(ray,m,eye,u*cs-v*sn,u*sn+v*cs,cells);
+     ray.stamp=stamp
+    }
+    if(!s)columnRays[x]=ray
    }
    const at=y*rw+x,elevation=rise/scale;
    let n=ray.cursor;
@@ -2834,12 +2843,20 @@ function world(){
    }
    const {bx,by,kind,solid,base,top,tread,plateArt,grate}=cells[idx],face=ray.front[n];
    if(face){
-    const d=abs(face),side=face<0,ax=m.x+d*ray.dx,ay=m.y+d*ray.dy;
-    let u=floor((side?ax:ay)*64)&63;
-    if(side?ray.dy>0:ray.dx<0)u=63-u;
-    const lt=lm[clamp(floor(ax*16),0,lightSize-1)+clamp(floor(ay*16),0,lightSize-1)*lightSize]||0;
-    const v=(side?1.14:.86)/(1+d*.083)*(1+lt*.58+max(0,m.burst)*5/(1+d));
-    const col=tex[kind];
+    // A wall intersection repeats down a bearing. Only its sampled
+    // height changes until the ray reaches another surface.
+    const d=abs(face);
+    if(ray.wall!==n){
+     ray.wall=n;
+     const side=face<0,ax=m.x+d*ray.dx,ay=m.y+d*ray.dy;
+     const u=floor((side?ax:ay)*64)&63;
+     ray.u=(side?ray.dy>0:ray.dx<0)?63-u:u;
+     const light=lm[clamp(floor(ax*16),0,lightSize-1)+clamp(floor(ay*16),0,lightSize-1)*lightSize]||0;
+     ray.lt=light;
+     ray.v=(side?1.14:.86)/(1+d*.083)*(1+light*.58+max(0,m.burst)*5/(1+d));
+     ray.col=tex[kind]
+    }
+    const {u,lt,v,col}=ray;
     let z=eye+elevation*d,c;
     if(solid&&z>=base){
      c=col[(clamp(floor((top-z)*128/(top-base)),0,127)<<6)+u];

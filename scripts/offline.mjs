@@ -10,9 +10,6 @@ assert.equal(Object.keys({...menuSound,...sounds}).length, 21);
 const art = Object.fromEntries(['fiends','arsenal'].map(name =>
   [name+'URL','data:image/webp;base64,'+readFileSync('src/'+name+'.webp','base64')]));
 const score = read('src/soundtrack.js').replace('export ', '')
-  .replace("import {musicFile} from './music-file.js';", '')
-  .replace("typeof __TRACK_URLS__==='undefined'?", '')
-  .replace(':__TRACK_URLS__.map(url=>()=>musicFile(url))', '')
   .replace(/import\('\.\/([\w-]+\.mp3)\?inline'\)/g, (_,file) =>
     'Promise.resolve({default:"data:audio/mpeg;base64,' + readFileSync('src/'+file).toString('base64') + '"})');
 assert(!score.includes('import('));
@@ -32,8 +29,7 @@ const code = read('src/game.js')
   .replace("import {badgeAnchor,badgeBoxes} from './badges.js';", () => read('src/badges.js').replaceAll('export ', ''))
   .replace("import {offerMonitoring} from './monitoring.js';", '')
   .replace(/^if \(import\.meta\.env\.PROD\) offerMonitoring.*$/m, '')
-  .replace("import coverURL from './cover.webp';", () => 'const coverURL="data:image/webp;base64,' + cover + '";')
-  .replace("import smallCoverURL from './cover-small.webp';", 'const smallCoverURL=coverURL;')
+  .replace(/const coverArt=[\s\S]*?\.catch\(\(\)=>\{\}\);/, () => 'cover.src="data:image/webp;base64,' + cover + '";')
   .replace("import menuSound from './menu.json';", () => '/* ' + read('public/Freedoom.txt') + '*/\nconst menuSound=' + JSON.stringify(menuSound) + ';');
 assert(code.includes('const offline=true;') && !code.includes('import('));
 new Script(code);

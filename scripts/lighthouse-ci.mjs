@@ -31,12 +31,12 @@ function measuredDeployment(report) {
   const files = report.audits["network-requests"].details.items.filter(item =>
     item.url.startsWith("https://assets-riftburn.tsilva.eu/site-assets/"));
   for (const ext of [".js",".css"]) {
-    if (!files.some(f => new URL(f.url).pathname.endsWith(ext) && f.statusCode === 200)) {
+    if (!files.some(f => new URL(f.url).pathname.endsWith(ext) && !new URL(f.url).pathname.includes("/cover-") && f.statusCode === 200)) {
       throw Error("Missing game resource " + ext);
     }
   }
   // The audit can run before promotion or after rollback to the PNG release.
-  const covers = files.filter(f => /\/cover(?:-small)?\.(?:png|webp)$/.test(new URL(f.url).pathname));
+  const covers = files.filter(f => /\/cover(?:-small)?(?:-[\w-]{8,64}\.js|\.(?:png|webp))$/.test(new URL(f.url).pathname));
   if (covers.length !== 1 || covers[0].statusCode !== 200) throw Error("Expected one game cover");
   return report.releaseId;
 }

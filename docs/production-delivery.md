@@ -54,20 +54,18 @@ cwebp -q 85 -m 6 -sharp_yuv -resize 1280 720 image-assets/sources/cover-source.p
 cwebp -q 85 -m 6 -sharp_yuv -resize 800 450 image-assets/sources/cover-source.png -o src/cover-small.webp
 ```
 
-Staged builds publish the covers and each song under their own SHA-256
-paths on R2. The signed publisher accepts compressed JSON data assets.
-Each song stores the original MP3 as a gzip-compressed JSON data URL
-with type `application/gzip`. Serve these bytes without an additional
-Content-Encoding header. The client fetches the active track on demand,
-expands it with DecompressionStream and keeps only the current decoded
-track. A failed track load leaves effects available. Development uses
-local media. Keep the executable modules in the sealed Vite graph.
+Cloudflare caches the sealed Vite graph and the social card. Standalone
+WebP and compressed JSON paths returned DYNAMIC on the production asset
+host even with immutable browser headers. Keep both covers and all three
+songs in separate Vite modules. The HTML preloads only the selected
+cover using the same URL and CORS mode as the dynamic import. Each map
+loads its own song on demand. A changed graph may require downloading an
+unchanged song again. Before moving media to independent paths, extend
+the reviewed cache policy and prove edge HITs on those paths.
 
-The packaging fixture changes the entry and checks that all three songs
-retain their URLs and decode to the source MP3s. Verify CORS, content
-types, one-year immutable caching and edge HITs on the new paths before
-promotion. Keep old PNG and lazy module URLs available for old tabs and
-rollback. The gzipped entry must stay below 90,000 bytes. Including the
+The packaging fixture checks both preload URLs against the import map
+and verifies the embedded WebP and MP3 bytes. Keep prior release URLs
+available for old tabs and rollback. The gzipped entry must stay below 90,000 bytes. Including the
 gzipped CSS and the selected cover, the budget is 190,000 bytes on small
 screens and 300,000 elsewhere. These figures exclude HTML, icons,
 third-party scripts and later requests.

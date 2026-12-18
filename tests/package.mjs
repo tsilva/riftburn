@@ -1,4 +1,4 @@
-import {readFile,cp,readdir,unlink,rm,appendFile} from 'node:fs/promises';
+import {readFile,cp,readdir,unlink,rm} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {mkdtemp} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -6,7 +6,6 @@ import {gzipSync} from 'node:zlib';
 import {pathToFileURL} from 'node:url';
 const tools = pathToFileURL(resolve(process.argv[2],'.github/actions')).href;
 import assert from 'node:assert/strict';
-import {musicFile} from '../src/music-file.js';
 import {stageAssets} from '../.github/staging/assets.mjs';
 const {projectFor} = await import(tools + '/publish-r2-assets/projects.mjs');
 const {packageVite} = await import(tools + '/r2-prebuilt/package-vite.mjs');
@@ -49,7 +48,7 @@ const tags=html.match(/<(?:script|link)\b[^>]*>/g);
 const entry=inventory.find(item=>item.key.includes('/assets/index-')&&item.key.endsWith('.js'));
 const code=await readFile(join(pub,entry.key),'utf8');
 assert(tags.some(tag=>tag.includes('src="'+entry.url+'"')));
-for(const name of ['match-art','match-audio','prod']){
+for(const name of ['match-art','match-audio','black-foundry','whiteout','slagstorm','prod']){
  const chunks=inventory.filter(item=>item.key.includes('/assets/'+name+'-'));
  assert.equal(chunks.length,1);
  const [chunk]=chunks;
@@ -57,6 +56,10 @@ for(const name of ['match-art','match-audio','prod']){
  assert.equal(imports[project.cdn+'/'+chunk.key],chunk.url);
  assert(!tags.some(tag=>tag.includes(chunk.url)),name+' must stay lazy');
  assert(code.includes(chunk.key.split('/').pop()));
+ if(['black-foundry','whiteout','slagstorm'].includes(name)){
+  const track=await readFile(join(pub,chunk.key),'utf8');
+  assert(track.includes('data:audio/mpeg;base64,'+await readFile('src/'+name+'.mp3','base64')));
+ }
 }
 assert(!code.includes('data:image/webp;base64,'));
 assert(!/user-scalable=no|maximum-scale=1/.test(html));
@@ -81,41 +84,24 @@ for(const [file,media,budget] of [
  ['cover.webp','not all and (max-width: 800px)',300000],
  ['cover-small.webp','(max-width: 800px)',190000]
 ]){
- const cover=asset(file);
- assert(html.includes('rel="preload" as="image" href="'+cover.url+'" media="'+media+'"'));
- assert.equal(cover.contentType,'image/webp');
- assert(code.includes(cover.url));
- assert(shell+cover.size<budget,file+' exceeded the startup budget');
- console.log('Menu bytes', {file,entryBytes,cover:cover.size,startup:shell+cover.size});
+ const name=file.split('.')[0];
+ const covers=inventory.filter(x=>x.key.split('/').pop().startsWith(name+'-') &&
+   !x.key.split('/').pop().slice(name.length+1).startsWith('small-'));
+ assert.equal(covers.length,1);
+ const [cover]=covers;
+ assert(html.includes('rel="preload" as="script" crossorigin href="'+cover.url+'" media="'+media+'"'));
+ assert.equal(cover.contentType,'text/javascript');
+ assert.equal(imports[project.cdn+'/'+cover.key],cover.url);
+ assert(code.includes(cover.key.split('/').pop()));
+ const data=await readFile(join(pub,cover.key));
+ assert(data.includes('data:image/webp;base64,'+await readFile('src/'+file,'base64')));
+ const bytes=gzipSync(data).length;
+ assert(shell+bytes<budget,file+' exceeded the startup budget');
+ console.log('Menu bytes', {file,entryBytes,cover:bytes,startup:shell+bytes});
 }
-const songs=['black-foundry','whiteout','slagstorm'];
-for(const name of songs){
- const track=asset(name+'.json.gz');
- assert.equal(track.contentType,'application/gzip');
- assert(!html.includes(track.url));
- assert(code.includes(track.url));
- const bytes=await readFile(join(pub,track.key));
- const decoded=await musicFile(track.url,async url=>{
-  assert.equal(url,track.url);
-  return new Response(bytes,{headers:{'Content-Type':track.contentType}});
- });
- assert.equal(decoded.default,'data:audio/mpeg;base64,'+await readFile('src/'+name+'.mp3','base64'));
-}
-// Change a module as a source-map injection would. The graph must move,
-// while every unrelated song keeps its own immutable browser cache key.
-const next=join(dir,'changed'),out=join(dir,'changed-objects');
-await cp(build,next,{recursive:true});
-for(const file of await readdir(next+'/assets'))if(file.endsWith('.map'))await unlink(next+'/assets/'+file);
-await appendFile(join(next,'assets',entry.key.split('/').pop()),'\n/* changed entry */');
-stageAssets(next,out,'gha-1-1');
-await packageVite(next,out,project,'all');
-const changed=await readFile(out+'/publication.json');
-const updated=JSON.parse(changed).objects;
-assert(!updated.some(x=>x.url===entry.url));
-for(const name of songs)assert(updated.some(x=>x.url===asset(name+'.json.gz').url));
-const receipt=await publishSiteAssets(out,project,sha256Of(changed),fake,async()=>'fixture',{mode:'storage'});
-assert.equal(receipt.reused,6);
-console.log('Changed graph, three covers and three songs reused',receipt.uploadedBytes);
+// The current edge policy caches the Vite graph and the social card.
+// New standalone formats need a verified Cloudflare rule before publication.
+for(const item of inventory)assert(item===banner||item.key.startsWith('site-assets/vite/'));
 assert.equal(banner.sha256,sha256Of(await readFile('public/og-image.png')));
 assert.equal(game.image,banner.url);
 assert.equal(meta['og:image:type'],banner.contentType);
