@@ -307,6 +307,15 @@ function jump(p){
  if(p===me)sound('jump',.65);
  return true
 }
+// A spent dash stays on the fighter until landing, even after a double jump.
+const dashDuration=.16,dashDistance=3.2;
+function airDash(p,f,l,angle){
+ if(!p?.air||p.dead||p.dash)return false;
+ const a=angle+(f||l?atan2(l,f):0);
+ p.dash={x:cos(a),y:sin(a),t:dashDuration};
+ if(p===me)sound('jump',.48);
+ return true
+}
 const lifts=[
  null,
  {name:'LIFT',color:'#69ff82',speed:8.7,carry:6.8},
@@ -342,7 +351,7 @@ function gravity(p,dt){
   p.air=true;p.vz-=acceleration*dt;p.z+=p.vz*dt;
   if(p.z<=z){
    if(p===me&&!p.dead&&p.vz<-3){land=min(.085,-p.vz*.011);sound('land',.42)}
-   p.z=z;p.air=p.airJumped=false;p.boost=false;p.lift=0;p.vz=0
+   p.z=z;p.dash=null;p.air=p.airJumped=false;p.boost=false;p.lift=0;p.vz=0
   }
  }
  if(p===me){
@@ -872,7 +881,13 @@ function drive(p,dt,f,l,sprint){
  const v=hypot(p.vx,p.vy);p.anim+=v*dt*2;
  if(p===me){velocity=v;walk+=v*dt*2.5}
  const x=p.x,y=p.y,before=floor(x)+floor(y)*N;
- move(p,p.vx*dt,p.vy*dt);
+ // Add a short horizontal impulse without changing the existing jump arc.
+ let dx=p.vx*dt,dy=p.vy*dt;
+ if(p.dash?.t>0){
+  const step=min(dt,p.dash.t),d=dashDistance*step/dashDuration;
+  dx+=p.dash.x*d;dy+=p.dash.y*d;p.dash.t-=step
+ }
+ move(p,dx,dy);
  const after=floor(p.x)+floor(p.y)*N;
  if(!p.air&&before!==after&&travel[after]&&p.z<=ground(p.x,p.y)+.19)traverse(p,travel[after],p.x-x,p.y-y)
 }
@@ -905,12 +920,16 @@ function trigger(p,dt,down,tapped){
 }
 function remote(p,dt){
  const b=p.cmd;
- if(!b||Date.now()-p.at>850){resetTrigger(p);drive(p,dt,0,0,false);return}
+ if(!b||Date.now()-p.at>850){p.dashRequest=null;resetTrigger(p);drive(p,dt,0,0,false);return}
  const [f,l,sprint,angle,pitch,gun,fire,jumps]=b;
  p.angle=angle;p.pitch=pitch;
  if(p.lastJump!==jumps){if(p.lastJump!==undefined)jump(p);p.lastJump=jumps}
  if(gun!==p.gun&&available(p,gun)&&p.previousRequest!==gun)equip(p,gun);
- p.previousRequest=gun;drive(p,dt,f,l,sprint);
+ if(p.dashRequest){
+  const [forward,right,,yaw]=p.dashRequest;
+  airDash(p,forward,right,yaw);p.dashRequest=null
+ }
+ p.previousRequest=gun;drive(p,dt,f,l,sprint&1);
  if(fire<0)resetTrigger(p);
  else trigger(p,dt,fire,p.pressed);
  p.pressed=false
@@ -918,6 +937,7 @@ function remote(p,dt){
 const packed=['x','y','z','angle','hp','armor','gun','kills','deaths','dead','immune','cool','hurt','burst','anim','vx','vy','vz','owned'];
 const quant=v=>round(v*1000)/1000;
 const finiteList=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(v=>Number.isFinite(v)&&abs(v)<1e6);
+let dashPressed=false;
 const arena={
  suspended:()=>!!(me.dead||nextIn),
  hidden:()=>!!document.hidden,suit:()=>suit,
@@ -953,14 +973,18 @@ const arena={
  },
  controls(){
   const data=[+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown),+!!keys.KeyD-!!keys.KeyA,
-    +!!(keys.ShiftLeft||keys.ShiftRight),me.angle,look,me.gun,mouse||held||keys.KeyJ?1:cancelFire?-1:0,jumpSeq];
-  held=cancelFire=false;return data
+    +!!(keys.ShiftLeft||keys.ShiftRight)+(dashPressed?2:0),me.angle,look,me.gun,mouse||held||keys.KeyJ?1:cancelFire?-1:0,jumpSeq];
+  held=cancelFire=dashPressed=false;return data
  },
  input(peer,data){
   if(!finiteList(data,8)||![0,1].every(i=>[-1,0,1].includes(data[i]))||abs(data[3])>3.15||
-   ![0,1].includes(data[2])||![-1,0,1].includes(data[6])||abs(data[4])>.53||!slots.includes(data[5])||!Number.isInteger(data[7]))return;
+   ![0,1,2,3].includes(data[2])||![-1,0,1].includes(data[6])||abs(data[4])>.53||!slots.includes(data[5])||!Number.isInteger(data[7]))return;
   const p=players.find(q=>q.peer===peer);
-  if(p&&p!==me){p.cmd=data;p.at=Date.now();if(data[6]<0)resetTrigger(p);else p.pressed=p.pressed||!!data[6]}
+  if(p&&p!==me){
+   p.cmd=data;p.at=Date.now();
+   if(data[2]&2)p.dashRequest=data;
+   if(data[6]<0)resetTrigger(p);else p.pressed=p.pressed||!!data[6]
+  }
  },
  snapshot(){
   const elevated=[];
@@ -995,6 +1019,7 @@ const arena={
     o:orbs.map(o=>[o.owner.slot,...['x','y','z','vx','vy','vz','t'].map(k=>quant(o[k]))]),
     // Optional so a page from the previous release can stay connected.
     blades:players.filter(p=>p.gun===fang).map(p=>p.slot),
+    airDashes:players.filter(p=>p.dash).map(({slot,dash})=>[slot,quant(dash.x),quant(dash.y),quant(dash.t)]),
     airJumps:players.filter(p=>p.airJumped).map(p=>p.slot),
     charging:players.filter(p=>p.charge>0).map(p=>[p.slot,quant(p.charge)]),
     railPower:rails.map(r=>quant(r.charge)),
@@ -1064,6 +1089,14 @@ const arena={
    if(!p?.peer||p.gun!==1)return false;
    p.gun=fang
   }
+  const airDashes=s.airDashes??[];
+  if(!Array.isArray(airDashes)||airDashes.length>next.length)return false;
+  for(const entry of airDashes){
+   if(!finiteList(entry,4))return false;
+   const [slot,x,y,t]=entry,p=next.find(q=>q.slot===slot);
+   if(!p?.peer||!p.air||p.dash||abs(hypot(x,y)-1)>.002||t<0||t>dashDuration)return false;
+   p.dash={x,y,t}
+  }
   const airJumps=s.airJumps??[];
   if(!Array.isArray(airJumps)||airJumps.length>next.length)return false;
   for(const slot of airJumps){
@@ -1090,6 +1123,7 @@ const arena={
   if(!first&&!local.dead&&!me.dead){
    local.angle=me.angle;
    if(local.air&&me.airJumped)local.airJumped=true;
+   if(local.air&&me.dash&&!local.dash)local.dash=me.dash;
    if(!raised.has(local.slot)&&free(me.x,me.y)&&local.lift!==3&&me.lift!==3&&dist(me,local)<1.1){local.x+=.55*(me.x-local.x);local.y+=.55*(me.y-local.y)}
    if(local.lift&&!me.lift){sound('jump');notify(lifts[local.lift].name)}
   }
@@ -1135,7 +1169,7 @@ const arena={
   }
   if(first){
    cameraZ=local.z;look=land=smirk=pain=ouch=kick=hit=walk=swap=velocity=flash=0;
-   particles=[];corpses=[];held=false;
+   particles=[];corpses=[];held=dashPressed=false;
    if(!me.synced&&!nextIn)sound('begin');
    notify(me.synced?'MOST FRAGS WINS':'YOU ARE '+local.name)
   }
@@ -1165,6 +1199,11 @@ function arenaWaiting(){
 }
 function requestJump(){
  if(!arenaWaiting()&&jump(me))jumpSeq++
+}
+function requestDash(){
+ if(arenaWaiting()||winner||!me?.air)return;
+ const f=+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown),l=+!!keys.KeyD-!!keys.KeyA;
+ if(airDash(me,f,l,me.angle)&&room)dashPressed=true
 }
 function predict(dt){
  if(me.gun===3&&!me.dead&&me.ammo[3]&&(mouse||keys.KeyJ))me.charge=min(railChargeTime,me.charge+dt);
@@ -1216,6 +1255,7 @@ function fighterLabel(p){
 }
 function spawn(p,start){
  resetTrigger(p);
+ p.dash=p.dashRequest=null;
  p.airJumped=p.boost=false;p.lift=0;p.killedBy=null;
  let pos=start||starts.slice().sort((a,b)=>safety(b)-safety(a))[0];
  function safety(o){
@@ -1262,7 +1302,7 @@ function cancelTrigger(){
  if(me){resetTrigger(me);if(room)cancelFire=true}
  held=false
 }
-function release(){pad?.reset();keys={};mouse=false;cancelTrigger()}
+function release(){pad?.reset();keys={};mouse=dashPressed=false;cancelTrigger()}
 function capture(){if(pad?.enabled)return;try{screenEl.requestPointerLock()?.catch(()=>{})}catch{}}
 function play(){release();mode='play';pad?.sync();screenEl.style.cursor='none';capture();screenEl.setAttribute('aria-label',pad?.enabled?'In match. Drag to aim. Tap pause for the menu.':'In match. Escape pauses. Hold Tab for scores.')}
 function menu(p='home'){
@@ -2174,6 +2214,15 @@ function world(){
  }
  if(labels.length)drawBadges(labels,w,h);
  if(!m.dead){
+ if(m.dash?.t>0&&opts.shake){
+  // Keep the crosshair clear while the burst is active.
+  g.save();g.globalAlpha=.72*min(1,m.dash.t*24);
+  for(let i=0;i<22;i++){
+   const x=i%2?w:0,y=(i*67)%h,reach=.04+.14*((i*.37+m.dash.t*5)%1);
+   line(x,y,x+(w/2-x)*reach,y+(h/2-y)*reach,i%3?'#81dfff':'#fff',1+i%2)
+  }
+  g.restore()
+ }
  const size=h/310;
  const ox=round(w/2+sin(walk)*velocity*1.6*size);
  const bottom=h+round(size*(3+abs(cos(walk))*velocity*1.3+swap*260-sin(clock*2)*1.5));
@@ -2850,8 +2899,9 @@ function drawMenu(){
   ['FIRE','TAP / HOLD'],['AIM / FIRE','DRAG TARGET'],['JUMP / DOUBLE','TAP UP ONCE / TWICE'],
   ['WEAPON','TWO ARROWS'],['MAP','TAP MAP'],['MENU','PAUSE ICON'],['FULLSCREEN','CORNERS ICON']
  ]:[['MOVE','W A S D'],['LOOK','MOUSE / ARROWS'],['CENTER VIEW','Q'],['FIRE','CLICK / J'],['JUMP / DOUBLE','SPACE ONCE / TWICE'],['SPRINT','SHIFT'],['WEAPON','0-6 / WHEEL'],['SCORES','HOLD TAB'],['MAP','M'],['PAUSE','ESC / P'],['FULLSCREEN','F']];
+ if(!pad.enabled)rows.splice(6,0,['AIR DASH','TAP SHIFT IN AIR']);
  rows.splice(4,0,['RAILGUN','HOLD TO CHARGE']);
- rows.forEach(([a,b],i)=>{txt(a,40,82+i*15,1,dim,'left',1,2);txt(b,308,82+i*15,1,bone,'right',1,2)});
+ rows.forEach(([a,b],i)=>{txt(a,40,82+i*14,1,dim,'left',1,2);txt(b,308,82+i*14,1,bone,'right',1,2)});
  txt(connectRoom?'ONLINE 2 MIN / SOLO 10 FRAGS':'SOLO / FIRST TO 10 FRAGS',40,265,1,gold,'left',1,2);
  txt('GOLD RAMP  /  CYAN PORTAL  /  NOVA DOWN TO JUMP',40,280,1,bone);
  row(0,34,292,200,'BACK')
@@ -2894,6 +2944,7 @@ document.addEventListener('keydown',e=>{
  return
  }
  keys[k]=true;if(k==='KeyM')showMap=!showMap;
+ if(k==='ShiftLeft'||k==='ShiftRight')requestDash();
  if(k==='Space')requestJump();if(k==='KeyJ')held=true;if(k==='KeyQ')look=0;
  if(/^Digit[0-6]$/.test(k))selectGun(slots[+k.slice(-1)])
 });

@@ -44,6 +44,8 @@ Land consecutive frags within three seconds of each other for **Double Kill**, *
 
 Press **Space** or tap the **up arrow** to jump. Press again in midair to **double jump**. Time the second press near the top of the first jump to reach the tallest towers, or save it to recover from a fall. Steer toward the rooftop and ease off as you land. Touching down restores your midair jump.
 
+Tap **Shift** while airborne to **air dash** once before landing. Hold a movement key to dash in that direction or release the movement keys to dash forward. You can still double jump before or after a dash. If you're already sprinting, release Shift and press it again in the air.
+
 Each map has two **gold jump ramps** and a pair of **cyan portals**. Run onto a ramp to launch in the arrow's direction, then steer in the air. Walk into a portal to emerge at its partner with your heading and speed intact. Leave the exit tile and step back in to return. The minimap marks both routes.
 
 Step into a glowing **gravity field** to jump in the direction you're moving. Strafe onto a field to launch sideways while keeping an opponent in view. Each map has three green lifts, two stronger blue lifts and one violet **Sky Lift** near the center. Count the floating chevrons to tell the strengths apart.
@@ -109,6 +111,7 @@ Rotating to portrait blocks input and freezes solo play. Online rounds continue 
 | Fire | Left click or J |
 | Switch weapons | 0 through 6 or scroll wheel |
 | Jump / double jump | Space, then Space again in midair |
+| Air dash | Tap Shift in midair, optionally with WASD |
 | Toggle minimap | M |
 | Show scores | Hold Tab |
 | Pause and resume | P or Esc |

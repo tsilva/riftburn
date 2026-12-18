@@ -182,3 +182,34 @@ require('./simulation.cjs')(`
   console.log(layouts[id].name,reached.size-open,'roof tiles reached with at most two jumps')
  }
 `);
+
+require('./simulation.cjs')(`
+ const dt=1/90;
+ startMatch();players=[me];
+ const start={x:2.5,y:1.5};
+ spawn(me,start);me.angle=0;
+ keys={ShiftLeft:true};
+ requestDash();assert(!me.dash);
+ requestJump();tick(dt);assert(!me.dash,'sprinting into a jump must not spend the dash');
+ const rise=me.vz;
+ requestDash();assert.equal(me.vz,rise);
+ assert(me.dash.t>0);
+ for(let i=0;i<16;i++)tick(dt);
+ assert(abs(me.x-start.x-3.2)<.001);assert.equal(me.dash.t,0);
+ requestJump();assert(me.airJumped);requestDash();assert.equal(me.dash.t,0);
+ for(let i=0;i<120;i++)tick(dt);
+ assert(!me.air&&!me.dash);
+ requestJump();requestJump();requestDash();assert(me.dash.t>0);
+ spawn(me,start);assert(!me.dash);
+ // A diagonal dash covers the same ground as a straight dash and stays
+ // on its original bearing if the player turns during the burst.
+ me.angle=Math.PI/4;keys={KeyD:true,KeyW:true};
+ requestJump();requestDash();keys={};me.angle=0;
+ for(let i=0;i<16;i++)tick(dt);
+ assert(abs(me.y-start.y-3.2)<.001&&abs(me.x-start.x)<.001);
+ spawn(me,{x:7.5,y:1.5});me.angle=0;jump(me);
+ assert(airDash(me,1,0,0));drive(me,dt,0,0,false);drive(me,dt,0,0,false);
+ assert(me.x<7.77&&free(me.x,me.y),'dash through wall');
+ me.dead=1;me.dash=null;assert(!airDash(me,1,0,0));
+ console.log('Air dash distance, direction, sprint, double jump, landing and wall collision passed')
+`);

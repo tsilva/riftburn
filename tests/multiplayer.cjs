@@ -521,3 +521,30 @@ require('./simulation.cjs')(`
  delete snap.blades;assert(arena.receive('second',snap));assert.equal(me.gun,1);
  console.log('Arena handles held fire into melee, direct selection and legacy snapshots')
 `);
+
+require('./simulation.cjs')(`
+ startMatch();room={ready:true};arena.roster('self',[['other',{suit:1,nickname:'ACE'}]]);
+ const pilot=players.find(p=>p.peer==='other');
+ spawn(pilot,{x:2.5,y:1.5});
+ const send=(flag,n)=>arena.input('other',[0,0,flag,0,0,3,0,n]);
+ send(1,0);remote(pilot,.01);
+ send(1,1);remote(pilot,.01);assert(!pilot.dash);
+ send(2,1);send(0,1);remote(pilot,.01);
+ assert(pilot.dash.t>0&&pilot.x>2.5);
+ const snap=arena.snapshot();
+ send(3,1);remote(pilot,.01);
+ assert(pilot.dash.t<snap.airDashes[0][3]);
+ for(let i=0;i<18;i++)remote(pilot,.01);
+ assert(abs(pilot.x-5.7)<.001);assert.equal(pilot.dash.t,0);
+ assert(arena.receive('other',snap));assert(me.dash?.t>0);
+ const dash=snap.airDashes[0];
+ for(const invalid of [[dash,dash],[[me.slot,2,0,.1]],[[me.slot,0,1,.5]],[[42,1,0,.1]]]){
+  assert(!arena.receive('other',{...snap,airDashes:invalid}))
+ }
+ for(let i=0;i<20;i++)predict(.01);
+ assert(abs(me.x-5.7)<.002);assert.equal(me.dash.t,0);
+ spawn(me,starts[0]);requestJump();keys.ShiftRight=true;requestDash();keys.ShiftRight=false;
+ assert.equal(arena.controls()[2],2);assert.equal(arena.controls()[2],0);
+ room.ready=false;spawn(me,starts[0]);jump(me);requestDash();assert(!me.dash);
+ console.log('Server consumes one dash per flight, respects taps and validates predicted dash state')
+`);
