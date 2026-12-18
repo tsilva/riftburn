@@ -462,6 +462,33 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
+ startMatch();room={ready:true};
+ arena.roster('self',[['other',{suit:2,nickname:'RUBY'}]]);
+ const snap=arena.snapshot();
+ assert(arena.receive('self',{...snap,steepAim:undefined}));
+ look=-maxSlope;assert.equal(arena.controls()[4],-.52);
+ assert(arena.receive('self',snap));
+ const shooter=players.find(p=>p.peer==='other');
+ players=[me,shooter];
+ for(const slope of [-maxSlope,maxSlope]){
+  spawn(shooter,{x:3.5,y:1.5});spawn(me,{x:4.5,y:1.5});
+  shooter.z=max(0,-slope);me.z=max(0,slope);
+  shooter.air=shooter.z>0;shooter.cool=me.immune=me.armor=0;
+  me.angle=0;look=slope;
+  const cmd=arena.controls();
+  assert.equal(cmd[4],slope);
+  arena.input('other',cmd);
+  arena.input('other',[...cmd.slice(0,4),slope*2,3,0,0]);
+  assert.equal(shooter.cmd[4],slope);
+  arena.input('other',[...cmd.slice(0,6),1,0]);
+  arena.input('other',cmd);remote(shooter,.01);
+  assert.equal(rails[0].slope,slope);
+  advanceRails(.5);assert.equal(me.hp,0)
+ }
+ console.log('Arena accepts steep shots both ways and rejects out-of-range pitch')
+`);
+
+require('./simulation.cjs')(`
  // Rejoin from a populated match. Neither its enemies nor solo's starter
  // Imp should appear before the first valid arena frame arrives.
  function connectRoom(){return {ready:false,leave(){}}}
@@ -592,7 +619,7 @@ require('./simulation.cjs')(`
  for(let i=0;i<320;i++){
   if(flight===150)assert(airDash(me,0,1,me.angle));
   keys={KeyA:i<37,KeyD:flight>=55&&flight<67,KeyJ:i<265};
-  look=clamp(-me.z/6.35+.07*min(me.z,5),-.52,.4);
+  look=-me.z/6.35;
   if(i===265){
    assert(me.air&&me.dash&&me.lift===3);
    assert.equal(railStrength(me),1);

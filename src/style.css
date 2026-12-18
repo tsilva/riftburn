@@ -171,31 +171,6 @@ html,body{overscroll-behavior:none}
   aside button{min-height:36px}
 }
 
-#pad.watching button:not([data-pad=pause],[data-pad=fullscreen]){display:none}
-#hub{
-  width:min(440px,94vw);max-height:92dvh;padding:0 20px 20px;border:2px solid #a35431;
-  background:linear-gradient(130deg,#381411,#13090e 60%);color:#ffeacb;
-  font:16px/1.45 system-ui;box-shadow:0 0 0 4px #0e0508,0 22px 80px #000b
-}
-#hub::backdrop{background:#080307cb;backdrop-filter:blur(4px)}
-#hub header{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#280e0e;padding:12px 0;border-bottom:1px solid #844125}
-#hub h2{margin:0;color:#ffbe69;font:bold 24px monospace;text-shadow:0 3px #8f2312;text-transform:uppercase}
-#hub section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:16px}
-#hub section>:not(button),#hub .primary,#hub section button:only-of-type{grid-column:1/-1}
-#hub :is(p,output){margin:0;font-size:15px;overflow-wrap:anywhere;user-select:text}
-#hub output:empty{display:none}
-#hub strong,#hub output{color:#ffbd66}
-#hub button,#hub input{font:bold 15px monospace;color:#ffe9ce;background:linear-gradient(#542620,#250f10);min-height:46px;border:1px solid #a85e3b;cursor:pointer;text-transform:uppercase}
-#hub button[data-close]{font-size:24px;width:46px}
-#hub button.primary{background:linear-gradient(#e64016,#921308);border-color:#ff864a}
-#hub button:hover,#hub button:focus-visible{filter:brightness(1.35);outline:2px solid #ffb155}
-#hub input{font-size:24px;letter-spacing:4px;text-align:center;user-select:text;cursor:text;background:#0d0507}
-#hub canvas{width:min(100%,48dvh);height:auto;margin:auto}
 @media (max-height:500px){
-  #hub{padding:0 12px 12px}
-  #hub header{padding:4px 0}
-  #hub section{gap:7px;padding-top:8px}
   .home-layout{align-content:safe center}
 }
-#hub aside{position:static;margin-top:12px}
-#hub aside button{min-height:40px}

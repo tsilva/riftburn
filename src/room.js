@@ -1,4 +1,4 @@
-// The server assigns public seats and resolves private invitations. No device discovery or client-hosted matches.
+// The server assigns public seats. No device discovery or client-hosted matches.
 export const endpoint='wss://riftburn-arena.eng-tiago-silva.workers.dev/ws';
 
 export async function readHighScores(request=fetch,category=''){
@@ -93,7 +93,7 @@ function inputChannel(primary,key,Socket){
   };
 }
 
-export function connectRoom(api,{Socket=WebSocket,nickname,random,code,watch=false,onUnavailable,jitter=Math.random}={}){
+export function connectRoom(api,{Socket=WebSocket,nickname,random,onUnavailable,jitter=Math.random}={}){
   let channel;
   let socket,closed=false,ready=false,label='CONNECTING',failures=0,fullAttempts=0,timer;
   let previous,last=0,sent=0,suspended=false;
@@ -117,8 +117,7 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,code,watch=fal
     let ws;
     try{
       const query='?suit='+api.suit()+(nickname?'&join=1':'');
-      ws=socket=code?new Socket(endpoint.replace(/\/ws$/,'/friends')+query+(watch?'&watch=1':''),'riftburn-'+code)
-        :new Socket(endpoint+query)
+      ws=socket=new Socket(endpoint+query)
     }
     catch{return retry(socket,'RECONNECTING')}
     let self,key;
@@ -130,16 +129,12 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,code,watch=fal
       if(closed||ws!==socket)return;
       let state;
       try{state=JSON.parse(data)}catch{return timeout()}
-      if(state?.full&&code){
-        closed=true;clearTimeout(timer);ws.close();
-        onUnavailable?.(state.reason);return
-      }
       if(state?.full)return retry(ws,'ALL ARENAS FULL');
       if(!self){
         if(typeof state?.id!=='string'||!state.id)return timeout();
         self=state.id;
         key=state.input;
-        if(nickname&&!watch)ws.send(JSON.stringify({nickname,random}));
+        if(nickname)ws.send(JSON.stringify({nickname,random}));
         return;
       }
       if(!api.receive(self,state))return;
@@ -160,12 +155,8 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,code,watch=fal
     update(time){
       if(!ready||socket.readyState!==1||socket.bufferedAmount>4096)return;
       // The tab may stop getting animation frames as soon as it hides.
-      if(time-last<50&&(watch||!api.hidden()))return;
+      if(time-last<50&&!api.hidden())return;
       last=time;
-      if(watch){
-        if(time-sent>=10000)try{socket.send('ping');sent=time}catch{retry(socket,'RECONNECTING')}
-        return
-      }
       const input=api.controls();
       // Consume taps during death or intermission, but never replay them.
       // A fresh spawn needs its controls even if the keys haven't changed.

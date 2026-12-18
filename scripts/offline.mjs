@@ -14,7 +14,7 @@ const score = read('src/soundtrack.js').replace('export ', '')
     'Promise.resolve({default:"data:audio/mpeg;base64,' + readFileSync('src/'+file).toString('base64') + '"})');
 assert(!score.includes('import('));
 const code = read('src/game.js')
-  .replace("import {createHub,dailyRace} from './social.js';", () => read('src/social.js').replaceAll('export ', ''))
+  .replace('const offline=false;', 'const offline=true;')
   .replace("import {createScore} from './soundtrack.js';", () => score)
   .replace("import {connectRoom,readHighScores} from './room.js';", 'const connectRoom=null,readHighScores=null;')
   .replace("import {touchControls} from './touch.js';", () => read('src/touch.js').replaceAll('export ', ''))
@@ -27,12 +27,15 @@ const code = read('src/game.js')
   .replace("import {createEnvironment,createLava} from './environments.js';", () => read('src/environments.js').replaceAll('export ', ''))
   .replace("import {badgeAnchor,badgeBoxes} from './badges.js';", () => read('src/badges.js').replaceAll('export ', ''))
   .replace("import {offerMonitoring} from './monitoring.js';", '')
-  .replace('if (import.meta.env.PROD) offerMonitoring(send=>{track=send;hub.arrival()});', '')
+  .replace(/^if \(import\.meta\.env\.PROD\) offerMonitoring.*$/m, '')
   .replace("import coverURL from './cover.png';", () => 'const coverURL="data:image/png;base64,' + cover + '";')
   .replace("import menuSound from './menu.json';", () => '/* ' + read('public/Freedoom.txt') + '*/\nconst menuSound=' + JSON.stringify(menuSound) + ';');
-assert(!code.includes('import('));
+assert(code.includes('const offline=true;') && !code.includes('import('));
 new Script(code);
 const page = read('index.html')
+  .replace('Two minutes. One arena.', 'First to ten frags.')
+  .replace('Join a two-minute multiplayer deathmatch.', 'Race four bots to ten frags.')
+  .replace('Join Arena to compete', 'Choose Play to compete')
   .replace(/<!-- web-only -->[\s\S]*?<!-- \/web-only -->/, '<link rel="icon" href="data:image/svg+xml;base64,' + readFileSync('src/favicon.svg').toString('base64') + '">')
   .replace('<link rel="stylesheet" href="/src/style.css">', () => '<style>' + read('src/style.css') + '</style>')
   .replace('<script type="module" src="/src/game.js"></script>', () => '<script>\n' + code + '\n</script>');

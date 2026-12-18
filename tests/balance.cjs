@@ -17,7 +17,7 @@ simulate(`
   for(const [a,b] of corners[m])for(const [i,j] of [[a,b],[b,a]])for(const gun of [1,3]){
    spawn(me,starts[i]);spawn(target,starts[j]);
    me.cool=target.immune=0;me.gun=gun;
-   look=(target.z-me.z)/dist(me,target)+.07*me.z;
+   look=(target.z-me.z)/dist(me,target);
    shoot(me,atan2(target.y-me.y,target.x-me.x));advanceRails(1);
    assert.equal(125-target.hp-target.armor,power[gun])
   }
@@ -56,9 +56,7 @@ simulate(`
   assert.equal(standings().length,5);
   startMatch();assert(!matchPoint&&!alertText&&introduced.size===1)
  }
- training=true;me.kills=8;me.immune=0;
- assert.equal(reinforcement(players[1]),impId);
- training=false;room={};assert.equal(reinforcement(players[1]),impId);
+ me.kills=8;me.immune=0;room={};assert.equal(reinforcement(players[1]),impId);
  room=null;startMatch();clock=4;me.cool=0;me.gun=1;
  shoot(me,0);const location={...lastShot};me.x=10.5;
  const [a,b]=players.slice(1);

@@ -216,7 +216,7 @@ test('full arenas show a retry status until a seat becomes available',t=>{
   link.leave();
 });
 
-test('repeated handshake failures offer Solo once and stop automatic attempts',t=>{
+test('repeated handshake failures signal unavailability once and stop automatic attempts',t=>{
   t.mock.timers.enable({apis:['setTimeout']});
   let attempts=0,fallback=0,ws;
   class Socket{

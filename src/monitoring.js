@@ -6,10 +6,9 @@ export function offerMonitoring(ready) {
       navigator.globalPrivacyControl || navigator.doNotTrack === '1') return;
   const panel = document.createElement('aside');
   panel.setAttribute('aria-label','Optional diagnostics');
-  panel.innerHTML = '<span>Allow Google Analytics for play, sharing and next-day returns, and Sentry error reports this session?</span>' +
+  panel.innerHTML = '<span>Allow Google Analytics for play and next-day returns, and Sentry error reports this session?</span>' +
     '<button type="button">No thanks</button><button type="button">Allow</button>';
-  const welcome=document.querySelector('#hub[open]');
-  (welcome||document.body).append(panel);
+  document.body.append(panel);
   const [decline, accept] = panel.querySelectorAll('button');
   const dismiss = () => {
     panel.remove();
@@ -22,7 +21,6 @@ export function offerMonitoring(ready) {
   panel.addEventListener('keydown', event => event.stopPropagation());
   document.addEventListener('keydown', onPlay);
   document.getElementById('stage').addEventListener('pointerdown', dismiss);
-  if(welcome)welcome.addEventListener('close',dismiss,{once:true});
   decline.onclick = dismiss;
   accept.onclick = () => {
     dismiss();

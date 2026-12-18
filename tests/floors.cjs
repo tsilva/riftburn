@@ -9,6 +9,23 @@ require('./simulation.cjs')(`
    tick(dt);assert(me.z+1e-6>=ground(me.x,me.y));assert(free(me.x,me.y));
   }
  }
+ reset(10.5,10.5);
+ keys={KeyW:true};predict(dt);
+ const phase=walk,step=me.anim;
+ assert(phase>0&&step>0&&walkSpeed(me)>0);
+ requestJump();
+ assert.equal(walkSpeed(me),0);
+ keys={KeyD:true,ShiftLeft:true};
+ const takeoff=me.y;
+ for(let i=0;i<30;i++)predict(dt);
+ assert(me.air&&me.y>takeoff);
+ assert.equal(walkSpeed(me),0);
+ assert.equal(walk,phase);assert.equal(me.anim,step);
+ keys={KeyA:true};
+ for(let i=0;i<180&&me.air;i++)predict(dt);
+ assert(!me.air);predict(dt);
+ assert(walkSpeed(me)>0&&walk>phase&&me.anim>step);
+ console.log('Air steering preserves the walk cycle until landing');
  for(let x of [2.5,10.5,18.5])for(let dir of [-1,1]){
   const center=x===10.5;
   reset(x,10.5-(center?7:9)*dir,dir*Math.PI/2);
@@ -50,6 +67,46 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
+ // One tile horizontally from an exposed roof edge on each map.
+ for(const [id,x,y] of [[0,28,20],[1,13,14],[2,4,24]]){
+  startMatch(id);
+  const target=players[1];
+  players=[me,target];
+  const roof={x:x+.96,y:y+.5,z:standingZ(x+.96,y+.5)};
+  const base={x:x+1.96,y:y+.5,z:standingZ(x+1.96,y+.5)};
+  assert(roof.z-base.z>3);
+  const hidden={...roof,x:x+.55};
+  assert(!sight(hidden,base)&&!sight(base,hidden));
+  for(const [from,to] of [[roof,base],[base,roof]]){
+   Object.assign(me,from,{angle:from===roof?0:Math.PI,cool:0});
+   Object.assign(target,to,{dead:0,hp:200,armor:0,immune:0});
+   const slope=(to.z-from.z)/dist(me,target);
+   look=0;aimBy(0,-Math.asinh(slope)/.7,1);
+   assert(abs(look-slope)<1e-8);
+   assert.equal(railLineup(me,look),1);
+   shoot(me,me.angle);
+   assert.equal(rails[0].slope,look);
+   advanceRails(1);assert.equal(target.hp,90)
+  }
+ }
+ // A nearer opponent at ground level must not attract a shot aimed above them.
+ startMatch();
+ const [,near,high]=players;players=[me,near,high];
+ Object.assign(me,{x:3.5,y:1.5,z:0,angle:0,gun:1,cool:0});
+ Object.assign(near,{x:4.5,y:1.5,z:0,immune:0,hp:100,armor:0});
+ Object.assign(high,{x:5.5,y:1.5,z:4,immune:0,hp:100,armor:0,air:true});
+ look=2;shoot(me,me.angle);
+ assert.equal(near.hp,100);assert.equal(high.hp,100-power[1]);
+ startMatch();players=[me];me.cool=0;
+ aimBy(0,-100,1);assert.equal(look,maxSlope);
+ jump(me);gravity(me,.1);aimBy(0,100,1);
+ assert.equal(look,-maxSlope);
+ gravity(me,.1);shoot(me,me.angle);
+ assert(rails[0].air);assert.equal(rails[0].slope,-maxSlope);
+ console.log('Steep shots in both directions, roof cover and steady midair aim passed')
+`);
+
+require('./simulation.cjs')(`
  const dt=1/90;
  function advance(p,forward,sprint=false){
   drive(p,dt,forward,0,sprint);gravity(p,dt);
@@ -83,12 +140,14 @@ require('./simulation.cjs')(`
    for(let i=0;i<180;i++)advance(me,0);
    assert(dist(me,exit)<.5,'portal bounced the player back');
   }
-  spawn(me,starts[0]);me.gun=2;me.ammo[2]=3;me.cool=0;look=-.52;
-  const z=me.z;shoot(me,me.angle);
-  let peak=z;
-  for(let i=0;i<155;i++){tick(dt);peak=max(peak,me.z);assert(me.z<=5)}
-  assert(peak>z+2);assert(me.hp<100&&me.hp>0);
-  assert.equal(me.ammo[2],2);assert(!me.air&&!me.boost);
+  for(const slope of [-.52,-maxSlope]){
+   spawn(me,starts[0]);me.gun=2;me.ammo[2]=3;me.cool=0;look=slope;
+   const z=me.z;shoot(me,me.angle);
+   let peak=z;
+   for(let i=0;i<155;i++){tick(dt);peak=max(peak,me.z);assert(me.z<=5)}
+   assert(peak>z+2);assert(me.hp<100&&me.hp>0);
+   assert.equal(me.ammo[2],2);assert(!me.air&&!me.boost);
+  }
  }
  console.log('Six ramps, two-way portals and Nova self-blast jumps passed on every map')
 `);

@@ -50,6 +50,31 @@ require('./simulation.cjs')(`
 
 // Exercise the menu grid and pointer mapping without a browser canvas.
 const source=require('node:fs').readFileSync('src/game.js','utf8');
+const menus=source.slice(source.indexOf('const settings='),source.indexOf('// Native touch'));
+const settings=source.slice(source.indexOf('function change(delta)'),source.indexOf('const joinDialog='));
+const actions=source.slice(source.indexOf('function action()'),source.indexOf('function badge('));
+require('./simulation.cjs')(`
+ const offline=false;
+ let from='home',asked=0;
+ function audioInit(){}
+ function askName(){asked++}
+ pad={inLandscape:fn=>fn(),reset(){},sync(){}};
+ ${menus}
+ ${settings}
+ ${actions}
+ assert.deepEqual(names.home,['JOIN ARENA','CONTROLS','OPTIONS']);
+ assert.deepEqual(names.pause,['RESUME','CONTROLS','OPTIONS','END MATCH']);
+ assert.deepEqual(names.unavailable,['JOIN ARENA','MAIN MENU']);
+ action();assert.equal(asked,1);
+ sel=2;action();assert.equal(page,'options');
+ assert.equal(names.options[0],'MOUSE SPEED');
+ const before=opts.sens;
+ action();assert.equal(opts.sens,before+1);assert.equal(opts.skill,1);
+ back();assert.equal(page,'home');
+ menu('unavailable');action();assert.equal(asked,2);
+ sel=1;action();assert.equal(page,'home');
+ console.log('Public menu, options and connection retry passed')
+`);
 const resize=source.slice(source.indexOf('let g=ctx,'),source.indexOf('resize();addEventListener'));
 const point=source.slice(source.indexOf('function point(e)'),source.indexOf('function locate(e)'));
 require('./simulation.cjs')(`

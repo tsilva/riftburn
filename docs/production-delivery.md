@@ -38,8 +38,8 @@ with full transfer. Never fall back to an older workflow without a purge.
 
 ## Menu and match assets
 
-The entry loads the menu sound and preloads the game cover. Selecting Solo
-Match or opening Join Arena prepares the sprites, combat audio and map art.
+The entry loads the menu sound and preloads the game cover. Opening
+Join Arena prepares the sprites, combat audio and map art.
 A match waits for preparation to finish. Back to menu cancels the pending
 start and keeps downloaded resources available for the next attempt.
 Only the active map requests music. The offline build embeds all media.
@@ -111,7 +111,7 @@ The [Production Delivery skill](https://github.com/tsilva/private-skills/tree/ma
 
 CI builds and tests the standalone arena module from the browser game rules. Run `pnpm arena` locally to inspect the module. The server chooses public rooms and owns every online simulation. The existing SQLite Durable Object binding hosts the public matchmaker, up to ten public arenas and a separate private pool. The public Worker validates both WebSocket upgrades and forwards the primary upgrade to the selected room. The public `/health` endpoint reports the arena limit, per-room capacity, browser protocol version and internal transport.
 
-Deploy the arena before the website when introducing private play. The separate `/friends` WebSocket upgrade carries an eight-character code in a `riftburn-` subprotocol. The private directory serializes reservations and retains up to eight SHA-256 digests in slot order. Once full, it checks live occupancy before reassigning an empty slot. Each private room supports 32 players. Up to eight viewers receive snapshots and can only send a heartbeat. The final player leaving releases viewers. Private inputs use the same split transport with slot prefixes A through H. Private results stay out of public scores. The public health endpoint still describes the public pool only. Include occupied private rooms, viewer traffic and directory probes in capacity planning.
+The current web game uses public matchmaking only. The Worker still supports older private clients. The separate `/friends` WebSocket upgrade carries an eight-character code in a `riftburn-` subprotocol. The private directory serializes reservations and retains up to eight SHA-256 digests in slot order. Once full, it checks live occupancy before reassigning an empty slot. Each private room supports 32 players. Up to eight viewers receive snapshots and can only send a heartbeat. The final player leaving releases viewers. Private inputs use the same split transport with slot prefixes A through H. Private results stay out of public scores. The public health endpoint still describes the public pool only. Include occupied private rooms, viewer traffic and directory probes in capacity planning.
 
 The matchmaker persists only the indexes of rooms to check. It asks active rooms for current connection counts, including pending reservations. Concurrent arrivals share a count check. The busiest available room wins, with ties going to the lowest room number. Each public room enforces its own 20-seat limit, including pending reservations. Existing players stay in their matches.
 
@@ -121,7 +121,7 @@ The primary handshake includes a private input key. After receiving a valid snap
 
 Input sessions renew after 1,000 commands, bounding the work per invocation. Controls travel immediately over the primary socket during setup and renewal. If the input session fails or acknowledgments stop advancing for 750 ms, the client resends the latest unconfirmed command directly and reconnects only the input channel with backoff. The simulation, player ID and score stay with the primary connection.
 
-The lobby remembers full rooms in memory for up to five seconds. The first departure from a full room clears the hint through an internal request. Expiry covers lost notices. Partial rooms are always ranked by live counts. If all reachable rooms are full and another room is unreachable, the client treats the failure as an outage. Confirmed capacity limits trigger automatic retries after 10, 20 and then 40 seconds, each with up to five seconds of random delay. Four consecutive connection failures stop automatic attempts and offer Solo Match.
+The lobby remembers full rooms in memory for up to five seconds. The first departure from a full room clears the hint through an internal request. Expiry covers lost notices. Partial rooms are always ranked by live counts. If all reachable rooms are full and another room is unreachable, the client treats the failure as an outage. Confirmed capacity limits trigger automatic retries after 10, 20 and then 40 seconds, each with up to five seconds of random delay. Four consecutive connection failures stop automatic attempts and offer a retry or a return to the menu.
 
 Clients sample controls every 50 ms. Movement changes, jumping, weapon selection and firing send the current aim on that sample. Held fire preserves every aim change. Between shots, small camera changes can wait up to 150 ms while moving or 250 ms while stationary. Unchanged active controls refresh after 500 ms, before the simulation's 850 ms timeout. Idle clients send a heartbeat every ten seconds. The server continues sending snapshots every 50 ms.
 
