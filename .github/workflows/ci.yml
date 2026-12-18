@@ -9,6 +9,11 @@ permissions:
 
 jobs:
   game:
+    concurrency:
+      group: >-
+        ci-game-${{ github.event_name }}-${{ github.event_name == 'pull_request' &&
+        github.run_attempt == 1 && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
