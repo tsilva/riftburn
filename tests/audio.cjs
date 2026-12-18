@@ -127,3 +127,25 @@ async function testScore(){
  console.log('Music loads on demand, loops, pauses during decode, adjusts volume and resumes in time')
 }
 testScore().catch(error=>{console.error(error);process.exitCode=1});
+
+simulate(`
+ const calls=${JSON.stringify(Object.keys(require('../src/announcer.json')))};
+ const events=[],bus={},ac={state:'running',currentTime:1,
+  createGain:()=>({gain:{},connect(){}}),
+  createBufferSource:()=>({connect(){},start(t){this.time=t;events.push(this)},stop(){this.stopped=true}})};
+ ${source.slice(source.indexOf('const voices=new Map()'),source.indexOf('function loadSamples('))}
+ for(const key of calls)voices.set(key,{title:key,duration:1.1});
+ startMatch();
+ for(let n=1;n<=3;n++){
+  clock=ac.currentTime+=.02;
+  earnedFrag(players[n],clock,true,n);callAnnouncer();callAnnouncer()
+ }
+ const active=events.filter(e=>!e.stopped);
+ assert.deepEqual(active.map(e=>e.buffer.title),['TRIPLE KILL','DEATH FROM ABOVE']);
+ assert(active[1].time>active[0].time+active[0].buffer.duration);
+ assert(events.slice(0,-2).every(e=>e.stopped&&e.time>ac.currentTime));
+ const count=events.length;
+ active[1].onended();opts.voice=0;
+ earnedFrag(players[1],clock+4,true);callAnnouncer();assert.equal(events.length,count);
+ console.log('A piercing triple replaces pending calls, plays both voices in order and respects mute')
+`);

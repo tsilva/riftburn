@@ -1,8 +1,9 @@
 // The server assigns public seats and resolves private invitations. No device discovery or client-hosted matches.
 export const endpoint='wss://riftburn-arena.eng-tiago-silva.workers.dev/ws';
 
-export async function readHighScores(request=fetch){
-  const url=endpoint.replace('wss:','https:').replace(/\/ws$/,'/scores');
+export async function readHighScores(request=fetch,category=''){
+  if(!['','mixed','players'].includes(category))throw Error('Unknown score category');
+  const url=endpoint.replace('wss:','https:').replace(/\/ws$/,'/scores')+(category?'/'+category:'');
   const response=await request(url,{credentials:'omit',signal:AbortSignal.timeout(4000)});
   if(!response.ok)throw Error('Scores unavailable');
   const rows=await response.json();
@@ -157,7 +158,9 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,code,watch=fal
     get ready(){return ready},
     get status(){return label},
     update(time){
-      if(!ready||time-last<50||socket.readyState!==1||socket.bufferedAmount>4096)return;
+      if(!ready||socket.readyState!==1||socket.bufferedAmount>4096)return;
+      // The tab may stop getting animation frames as soon as it hides.
+      if(time-last<50&&(watch||!api.hidden()))return;
       last=time;
       if(watch){
         if(time-sent>=10000)try{socket.send('ping');sent=time}catch{retry(socket,'RECONNECTING')}
@@ -166,17 +169,20 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,code,watch=fal
       const input=api.controls();
       // Consume taps during death or intermission, but never replay them.
       // A fresh spawn needs its controls even if the keys haven't changed.
-      const paused=api.suspended?.();
-      if(paused){
+      const paused=!!api.paused?.(),inactive=api.suspended?.();
+      if(inactive||paused){
         suspended=true;
-        if(time-sent<10000)return;
-        input[0]=input[1]=input[2]=input[6]=0;
+        // Use 4 in the sprint/dash field for the menu. Both transitions
+        // must reach the arena even while normal input is suppressed.
+        if(paused===(previous?.[2]===4)&&time-sent<10000)return;
+        input[0]=input[1]=input[6]=0;
+        input[2]=paused?4:0;
       }
-      if(api.hidden()){input[0]=input[1]=input[2]=0;input[6]=input[5]===3?-1:0}
+      if(!paused&&api.hidden()){input[0]=input[1]=input[2]=0;input[6]=(input[5]&7)===3?-1:0}
       if(!suspended&&!needsUpdate(input,previous,time-sent))return;
       try{
         if(channel)channel.send(input);else socket.send(JSON.stringify(input));
-        previous=input;sent=time;suspended=paused
+        previous=input;sent=time;suspended=inactive||paused
       }
       catch{retry(socket,'RECONNECTING')}
     },

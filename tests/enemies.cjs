@@ -18,6 +18,8 @@ require('./simulation.cjs')(`
  }
  face(ravager,3);
  bot(ravager,.05);
+ assert(ravager.windup>0);assert.equal(ravager.rush,0);assert.equal(ravager.y,y);
+ for(let i=0;i<6;i++)bot(ravager,.05);
  assert(ravager.rush>2);assert(ravager.y<y-.2);
  ravager.rush=1;
  const before=ravager.y;

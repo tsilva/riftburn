@@ -6,41 +6,56 @@ export function parseCode(value){
   const code=value.trim().toUpperCase();
   return /^[A-HJ-NP-Z2-9]{8}$/.test(code)?code:''
 }
+// Share times only within one UTC course and gameplay revision.
+const courseVersion=2;
 export function dailyRace(time=Date.now()){
   const day=Math.floor(time/86400000);
-  return {date:new Date(time).toISOString().slice(0,10),seed:Math.imul(day,2654435761)>>>0,map:day%3}
+  return {version:courseVersion,date:new Date(time).toISOString().slice(0,10),seed:Math.imul(day,2654435761)>>>0,map:day%3}
 }
 export function updateStats(stats,result){
   const next={rounds:stats.rounds+1,wins:stats.wins+Number(result.won),
     frags:stats.frags+result.kills,best:Math.max(stats.best,result.streak),
     high:Math.max(stats.high,result.kills),daily:stats.daily};
-  if(result.date&&result.won&&(!stats.daily||result.date!==stats.daily.date||result.ms<stats.daily.ms))
-    next.daily={date:result.date,ms:result.ms};
+  if(result.date&&result.won&&(!stats.daily||result.date!==stats.daily.date||result.version!==stats.daily.version||result.ms<stats.daily.ms))
+    next.daily={date:result.date,version:result.version,ms:result.ms};
   return next
 }
 
-// Short, independently playable recordings. Keep only the latest segment
-// containing an award. Closing a tab never sends or saves a recording.
-export function highlights(canvas){
-  let active,last,sequence=0,saved=-1,failed=false;
+// One encoder. Keep the latest medal and protect a piercing aerial triple
+// from being displaced by the next ordinary medal. Both stay in memory.
+export function highlights(canvas,onReady){
+  let active,last,triple,sequence=0,saved=-1,featured=-1,failed=false,finalizing=0;
   function stop(){
     if(!active)return;
-    const {recorder,stream,bus,audio}=active;
+    const {recorder,stream,bus,audio,until}=active;
     active=null;
-    if(recorder&&recorder.state!=='inactive')recorder.stop();
+    if(recorder&&recorder.state!=='inactive'){
+      if(until)finalizing++;
+      recorder.stop()
+    }
     if(audio)bus.disconnect(audio);
     stream.getTracks().forEach(track=>track.stop())
   }
-  function frame(play,award,bus,now){
+  function mark(segment,award,now){
+    if(!award)return;
+    if(award.pierced>=3)segment.triple=true;
+    segment.until=Math.max(segment.until,now+(award.aerial?3400:1800))
+  }
+  function frame(play,award,bus,now,finishing=false,liningUp=false){
     if(!play||failed)return stop();
     if(active){
-      if(award)active.until=now+1800;
-      if(now<Math.min(active.until||Infinity,active.end))return;
+      mark(active,award,now);
+      // Roll idle footage early so a lift, dash and charge can stay together.
+      const roll=active.end-(liningUp?3500:6500);
+      if(now<Math.min(active.until||roll,active.end)&&(!finishing||active.until))return;
       stop()
     }
+    if(finishing)return;
     try{
       const stream=canvas.captureStream(24);
-      const segment=active={stream,bus,end:now+12000,until:award?now+1800:0,id:sequence++};
+      // Reserve room at the end for both announcer calls.
+      const segment=active={stream,bus,end:now+12000,until:0,id:sequence++};
+      mark(segment,award,now);
       if(bus){
         segment.audio=bus.context.createMediaStreamDestination();
         bus.connect(segment.audio);
@@ -48,7 +63,11 @@ export function highlights(canvas){
       }
       const recorder=segment.recorder=new MediaRecorder(stream,{videoBitsPerSecond:1800000});
       recorder.ondataavailable=({data})=>{
-        if(segment.until&&data.size&&segment.id>saved){last=data;saved=segment.id}
+        if(!segment.until)return;
+        finalizing=Math.max(0,finalizing-1);
+        if(data.size&&segment.id>saved){last=data;saved=segment.id}
+        if(data.size&&segment.triple&&segment.id>featured){triple=data;featured=segment.id}
+        onReady?.()
       };
       recorder.onerror=()=>{if(active===segment){failed=true;stop()}};
       recorder.start()
@@ -57,15 +76,18 @@ export function highlights(canvas){
       stop()
     }
   }
-  return {frame,stop,get last(){return last},get supported(){return !failed&&!!canvas.captureStream&&!!globalThis.MediaRecorder}}
+  return {frame,stop,get last(){return last},get triple(){return triple},
+    get pending(){return !!(active?.until||finalizing)},
+    get supported(){return !failed&&!!canvas.captureStream&&!!globalThis.MediaRecorder}}
 }
 
-export function createHub({web,canvas,arenaNames,join,race,track,getRoom}){
+export function createHub({web,canvas,arenaNames,join,race,track,getRoom,readBoard}){
   const dialog=document.querySelector('#hub'),body=dialog.querySelector('section');
-  const clips=highlights(canvas);
+  let refreshClips;
+  const clips=highlights(canvas,()=>{if(dialog.open)refreshClips?.()});
   const key='riftburn.records.v1';
   const empty={rounds:0,wins:0,frags:0,best:0,high:0};
-  let stats=empty,result,card,capture=false,storage=true,assist=true,automatic=false;
+  let stats=empty,result,card,capture=clips.supported,storage=true,assist=true,automatic=false;
   try{
     const data=JSON.parse(localStorage.getItem(key));
     if(data&&Object.keys(empty).every(k=>Number.isSafeInteger(data[k]))&&
@@ -76,7 +98,7 @@ export function createHub({web,canvas,arenaNames,join,race,track,getRoom}){
   const hash=web?location.hash.slice(1):'';
   const invite=hash.startsWith('join/')?parseCode(hash.slice(5)):'';
   const source=/^from\/(shorts|tiktok|reels|x|webgames|indiegames|hn|discord|creator|itch)$/.exec(hash)?.[1];
-  const incoming=hash.match(/^daily\/(\d{4}-\d\d-\d\d)(?:\/(\d{1,8}))?$/);
+  const incoming=hash.match(/^daily\/(\d{4}-\d\d-\d\d)(?:\/(\d{1,8}))?(?:\/v(\d+))?$/);
   let credited=false,draftCode=invite;
   if(hash.startsWith('join/')||incoming||source)history.replaceState(null,'',location.pathname+location.search);
   function node(tag,text){
@@ -89,6 +111,7 @@ export function createHub({web,canvas,arenaNames,join,race,track,getRoom}){
     b.onclick=fn;return b
   }
   function show(title){
+    refreshClips=null;
     dialog.querySelector('h2').textContent=title;
     body.replaceChildren();
     if(!dialog.open)dialog.showModal();
@@ -148,20 +171,36 @@ export function createHub({web,canvas,arenaNames,join,race,track,getRoom}){
   function daily(){
     const today=dailyRace();
     show('Daily race');
-    node('p',today.date+' UTC · '+arenaNames[today.map]+' · Normal');
+    node('p',today.date+' UTC · v'+today.version+' · '+arenaNames[today.map]+' · Normal');
     node('p','Beat four bots to 10 frags. Everyone starts with the same setup. Your fastest win today counts.');
-    if(incoming)node('p',incoming[1]!==today.date?'That race has ended. Try today’s course.':
+    if(incoming)node('p',incoming[1]!==today.date||Number(incoming[3]||1)!==today.version?'That race has ended. Try today’s course.':
       incoming[2]?'Time to beat · '+time(+incoming[2]):'A friend challenged you.');
-    const best=stats.daily?.date===today.date?stats.daily.ms:0;
+    const best=stats.daily?.date===today.date&&stats.daily.version===today.version?stats.daily.ms:0;
     if(best)node('strong','Your best · '+time(best));
     button('Start race',()=>{dialog.close();race('daily')},true);
-    if(web)share(link+'#daily/'+today.date+(best?'/'+best:''),'Race me to ten frags in Riftburn.','daily')
+    if(web)share(link+'#daily/'+today.date+(best?'/'+best:'')+'/v'+today.version,'Race me to ten frags in Riftburn.','daily')
+  }
+  async function board(category){
+    show(category==='mixed'?'Mixed arena records':'Human-only records');
+    node('p',category==='mixed'?'Rounds with bots at any point.':'Rounds played entirely without bots.');
+    const status=node('p','Loading records…');
+    button('Back',()=>more());
+    try{
+      const rows=await readBoard(category);
+      if(!status.isConnected)return;
+      status.textContent=rows.length?'Rank · Player · Frags · Deaths':'No scores yet.';
+      for(const [i,row] of rows.entries())node('p',[i+1,row.name,row.kills,row.deaths].join(' · '))
+    }catch{status.textContent='Scores unavailable.'}
   }
   function records(){
     show('My results');
     if(card){
       const current=card,round=result;
       body.append(current);
+      if(round.humanFrags!=null){
+        node('p',round.outcome+' · '+round.humanFrags+' player kills · '+round.botFrags+' bot kills');
+        if(round.kills<round.humanFrags+round.botFrags)node('p','Self-eliminations deduct one frag each.')
+      }
       button('Save image',()=>current.toBlob(blob=>save(blob,'score.png')),true);
       if(web&&navigator.share&&navigator.canShare&&globalThis.File){
         const send=button('Share card',null);
@@ -182,19 +221,46 @@ export function createHub({web,canvas,arenaNames,join,race,track,getRoom}){
       if(web)button('Challenge friends',()=>round.date?daily():friends());
       if(round.date)button('Race again',()=>{dialog.close();race('daily')})
     }
-    if(clips.last)button('Save highlight',()=>save(clips.last,'highlight.'+(clips.last.type.includes('mp4')?'mp4':'webm')));
+    const status=node('output','');
+    status.setAttribute('aria-live','polite');
+    const actions=[];
+    function highlight(blob,featured){
+      const label=featured?'aerial triple':'highlight';
+      const name=(featured?'aerial-triple':'highlight')+(blob.type.includes('mp4')?'.mp4':'.webm');
+      actions.push(button('Save '+label,()=>save(blob,name)));
+      if(!web||!navigator.share||!navigator.canShare||!globalThis.File)return;
+      const files=[new File([blob],'Riftburn-'+name,{type:blob.type.split(';')[0]})];
+      if(navigator.canShare({files}))actions.push(button('Share '+label,async()=>{
+        try{
+          await navigator.share({files,title:'Riftburn',text:featured?'Triple kill! Death from above!':'My Riftburn highlight'});
+          track('share_action',{kind:'highlight'})
+        }catch(error){if(error.name!=='AbortError')save(blob,name)}
+      }))
+    }
+    refreshClips=()=>{
+      for(const b of actions.splice(0))b.remove();
+      status.textContent=clips.pending?'Finishing highlight…':'';
+      if(clips.triple)highlight(clips.triple,true);
+      if(clips.last&&clips.last!==clips.triple)highlight(clips.last,false);
+      status.after(...actions)
+    };
+    refreshClips();
     node('strong','On this device');
     const count=(n,label)=>n+' '+label+(n===1?'':'s');
     node('p',[count(stats.rounds,'round'),count(stats.wins,'win'),count(stats.frags,'net frag')].join(' · '));
     node('p','Best streak '+stats.best+' · Most frags '+stats.high);
-    if(stats.daily)node('p','Daily best · '+stats.daily.date+' · '+time(stats.daily.ms));
+    if(stats.daily)node('p','Daily best · '+stats.daily.date+' · v'+(stats.daily.version||1)+' · '+time(stats.daily.ms));
     if(!storage)node('p','Storage unavailable. Results last for this page only.')
   }
   function more(inGame=false){
     show(inGame?'Match tools':'Challenges');
     if(!inGame){
       button('Daily race',daily,true);
-      button('Training',()=>{dialog.close();race('training')})
+      button('Training',()=>{dialog.close();race('training')});
+      if(web&&readBoard){
+        button('Mixed arena records',()=>board('mixed'));
+        button('Human-only records',()=>board('players'))
+      }
     }else if(getRoom())button('Invite friends',()=>friends(),true);
     button('My results',records);
     if(web)share(getRoom()?link+'#join/'+getRoom():link,'Play Riftburn in your browser.',getRoom()?'room':'game');
@@ -210,7 +276,7 @@ export function createHub({web,canvas,arenaNames,join,race,track,getRoom}){
     node('strong','Highlights');
     if(clips.supported){
       toggle('Auto clips',()=>capture,n=>{capture=n;if(!n)clips.stop()});
-      node('p','Keep your latest medal clip in memory, up to 12 seconds of game video and sound. Player names may appear. Save it from My results.')
+      node('p','Keep your latest medal and aerial triple in memory. Clips include up to 12 seconds of game video, sound and visible names. Save or share from My results. Nothing uploads automatically.')
     }else node('p','Recording is unavailable in this browser.')
   }
   function finish(data,image){

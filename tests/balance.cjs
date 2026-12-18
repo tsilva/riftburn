@@ -1,0 +1,297 @@
+const simulate=require('./simulation.cjs');
+
+simulate(`
+ // These center shots originally hit on Pulse in just one direction.
+ const corners=[[[0,3],[1,2],[18,24],[26,1],[26,2],[31,21]],
+   [[14,20],[19,28],[24,1],[24,2],[24,18],[26,29]],[[3,10]]];
+ for(let m=0;m<3;m++){
+  startMatch(m);
+  const target=players[1];target.peer='peer';target.id=0;players=[me,target];
+  for(let i=0;i<starts.length;i++)for(let j=i+1;j<starts.length;j++){
+   const a=starts[i];
+   for(const delta of [0,.001,-.001]){
+    const b={x:starts[j].x+delta,y:starts[j].y};
+    assert.equal(sight(a,b),sight(b,a),layouts[m].name+' '+i+' '+j)
+   }
+  }
+  for(const [a,b] of corners[m])for(const [i,j] of [[a,b],[b,a]])for(const gun of [1,3]){
+   spawn(me,starts[i]);spawn(target,starts[j]);
+   me.cool=target.immune=0;me.gun=gun;
+   look=(target.z-me.z)/dist(me,target)+.07*me.z;
+   shoot(me,atan2(target.y-me.y,target.x-me.x));advanceRails(1);
+   assert.equal(125-target.hp-target.armor,power[gun])
+  }
+ }
+ startMatch(0);
+ assert.equal(route({x:30.5,y:31.5},{x:25.5,y:26.5}).length,10);
+ for(const p of starts.slice(0,4))assert(drops.filter(d=>d.k==='a').every(d=>route(p,d).length>=3));
+ startMatch(2);
+ const path=route({x:6.5,y:21.5},{x:10.5,y:21.5});
+ assert.equal(path.length,4);
+ spawn(me,{x:6.5,y:21.5});me.angle=0;
+ for(let f=0;f<77;f++){drive(me,1/90,1,0,false);gravity(me,1/90)}
+ assert(me.x>9.5&&me.z===.72&&!me.air);
+ console.log('Reversible corner fire, vest placement and walking shortcuts passed')
+`);
+
+simulate(`
+ for(const skill of [0,1,2]){
+  opts.skill=skill;startMatch();const bot=players[1];
+  me.kills=3;me.immune=0;clock=2;
+  const life=()=>{bot.dead=.001;tick(.002);return bot.id};
+  assert.equal(life(),skill?ravagerId:impId);
+  me.kills=4;assert.equal(life(),veilId);
+  me.kills=7;me.immune=1;assert.equal(life(),impId);
+  me.immune=0;
+  const elite=skill===2?skeletonId:bastionId;
+  assert.equal(life(),skill?elite:impId);
+  if(skill){
+   assert(alertText.includes(combatName(bot)));
+   assert.equal(life(),impId)
+  }
+  const name=seatName(bot);
+  bot.kills=8;me.immune=0;me.hp=1;damage(me,bot,30);
+  assert.equal(bot.kills,9);assert.equal(standings()[0],bot);
+  assert.equal(alertText,'MATCH POINT / '+name);
+  assert.equal(standings().length,5);
+  startMatch();assert(!matchPoint&&!alertText&&introduced.size===1)
+ }
+ training=true;me.kills=8;me.immune=0;
+ assert.equal(reinforcement(players[1]),impId);
+ training=false;room={};assert.equal(reinforcement(players[1]),impId);
+ room=null;startMatch();clock=4;me.cool=0;me.gun=1;
+ shoot(me,0);const location={...lastShot};me.x=10.5;
+ const [a,b]=players.slice(1);
+ Object.assign(a,{x:13.5,y:25.5,quietSince:0});investigate(a);investigate(b);
+ assert.equal(investigator,a);assert(a.path.length>0&&a.path.length<=6);
+ assert(!b.path.length);assert.equal(location.x,lastShot.x);
+ clock+=11;investigate(a);assert(!investigator&&!lastShot&&!a.path.length);
+ console.log('Score milestones, mode boundaries, stable rivals and one bounded gunfire response passed')
+`);
+
+simulate(`
+ startMatch();players=[me,players[1]];
+ const q=players[1];q.peer='peer';q.id=0;
+ spawn(me,{x:3.5,y:1.5});spawn(q,{x:5.5,y:1.5});q.immune=0;
+ me.gun=0;me.ammo[0]=2;me.owned|=1;
+ for(let i=0;i<2;i++){me.cool=0;shoot(me,0);if(!i)assert.equal(q.hp,62)}
+ assert(q.dead&&me.humanFrags===1);
+ const item={x:4.6,y:1.5,until:10,k:'h'};
+ assert(inReach(me,item)&&!inReach(me,{...item,until:undefined}));
+ assert(!inReach(me,{...item,x:4.7}));
+ const corner={x:3.75,y:4.4,until:10,k:'h'};
+ Object.assign(me,{x:4.4,y:3.75});
+ assert(free(me.x,me.y)&&free(corner.x,corner.y)&&dist(me,corner)<1.15);
+ assert(!sight(me,corner)&&!inReach(me,corner));
+ startMatch();opts.autoEquip=0;takeWeapon(me,5);
+ assert.equal(me.gun,3);assert(available(me,5));
+ me.gun=fang;me.ammo.fill(0);takeWeapon(me,0);assert.equal(me.gun,0);
+ startMatch();room={};arena.roster('self',[['peer',{suit:2,nickname:'RED'}]]);
+ const remotePlayer=players.find(p=>p.peer==='peer'),opponent=players.find(p=>!human(p));
+ opponent.kills=2;assert.equal(standings()[0],opponent);assert.equal(standings().length,3);
+ arena.input('peer',[0,0,0,0,0,3+manualPickupBit,0,0]);
+ takeWeapon(remotePlayer,5);assert.equal(remotePlayer.gun,3);assert.equal(remotePlayer.cmd[5],3);
+ opponent.immune=me.immune=0;
+ damage(opponent,remotePlayer,500);damage(me,remotePlayer,500);
+ finishArena();const snap=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert(!arena.receive('peer',{...snap,split:[[remotePlayer.slot,-1,0]]}));
+ assert(!arena.receive('peer',{...snap,rushing:[remotePlayer.slot]}));
+ assert(arena.receive('peer',snap));
+ assert.equal(me.humanFrags,1);assert.equal(me.botFrags,1);
+ assert.equal(arena.controls()[5],3+manualPickupBit);
+ resetArena();assert.equal(me.humanFrags+me.botFrags,0);
+ console.log('Scatter, clear pickup paths, optional equipping and personal online score breakdown passed')
+`);
+
+simulate(`
+ // Exercise the server roster, including peers added together mid-round.
+ preparePlayer(0);room={};me={x:N/2,y:N/2};players=[];
+ const roster=n=>arena.roster(null,Array.from({length:n},(_,i)=>['id'+i,{suit:i%4}]));
+ const check=(p,hp,armor)=>{
+  assert.equal(p.hp,hp);assert.equal(p.armor,armor);
+  assert.equal(p.immune,2.5);assert.equal(p.ammo[3],2)
+ };
+ roster(8);resetArena();
+ for(const p of players)check(p,100,25);
+ const [pilot,a,b]=players;
+ pilot.immune=0;assert.equal(spawnGuard(pilot),0);
+ clock=1;pilot.hp=65;roster(16);
+ assert.equal(pilot.hp,65);
+ assert(Math.abs(playerRespawnDelay()-1.4714)<.0001);
+ for(const p of players.slice(8))check(p,116,33);
+ players[8].immune=0;assert.equal(spawnGuard(players[8]),.5);
+ roster(20);assert(Math.abs(playerRespawnDelay()-.9571)<.0001);
+ roster(22);assert.equal(playerRespawnDelay(),.775);
+ roster(24);assert.equal(playerRespawnDelay(),.75);
+ roster(28);assert.equal(playerRespawnDelay(),.7);
+ roster(32);
+ for(const p of players.slice(28))check(p,150,50);
+ resetArena();
+ for(const p of players)check(p,150,50);
+ const pack={k:'h'};
+ assert(!takeSupply(pilot,pack));assert.equal(pilot.hp,150);
+ damage(pilot,a,220);assert.equal(pilot.hp,150);
+ pilot.cool=0;pilot.gun=1;shoot(pilot,0);assert.equal(pilot.immune,0);
+ assert.equal(spawnGuard(pilot),.75);
+ damage(pilot,a,120);assert.equal(pilot.hp+pilot.armor,170);
+ pilot.immune=-2.5;pilot.cool=0;shoot(pilot,0);
+ assert.equal(spawnGuard(pilot),.375); // firing again never refreshes it
+ damage(pilot,b,80);assert.equal(pilot.hp+pilot.armor,120);
+ damage(pilot,pilot,20);assert.equal(pilot.hp+pilot.armor,100);
+ // At four seconds the remaining 15% still cushions a second attacker.
+ pilot.immune=-4;damage(pilot,b,100);assert.equal(pilot.hp+pilot.armor,15);
+ spawn(pilot);pilot.immune=.01;tick(.01);
+ assert.equal(spawnGuard(pilot),.75);
+ damage(pilot,a,1,true);assert.equal(pilot.dead,.7); // Berserk bypass
+ for(let i=0;i<62;i++)tick(1/90);
+ assert(pilot.dead>0);tick(1/90);tick(1/90);
+ assert(!pilot.dead&&pilot.immune>2.47);
+ pilot.immune=-5;
+ assert.equal(spawnGuard(pilot),0);
+ // Check the original health and armor breakpoints outside the guard.
+ damage(pilot,a,120);damage(pilot,b,14);assert.equal(pilot.hp,66);
+ assert(takeSupply(pilot,pack));assert.equal(pilot.hp,100);
+ spawn(pilot);check(pilot,150,50);
+ pilot.immune=-5;damage(pilot,a,220);assert.equal(pilot.dead,.7);
+ roster(8);pilot.dead=.001;tick(.01);check(pilot,100,25);
+ pilot.immune=0;damage(pilot,a,220);assert.equal(pilot.dead,2.1);
+ console.log('Crowded starts, late joins, crossfire, healing and respawns passed')
+`);
+
+simulate(`
+ preparePlayer(0);room={ready:true};me={x:N/2,y:N/2};players=[];
+ arena.roster(null,Array.from({length:20},(_,i)=>['id'+i,{suit:i%4}]));
+ resetArena();
+ const [pilot,a,b]=players;
+ pilot.immune=.005;a.immune=-2.5;b.immune=-5;
+ const snap=()=>JSON.parse(JSON.stringify(arena.snapshot()));
+ const before=snap();
+ tick(.01);
+ const after=snap();
+ assert(arena.receive('id0',before));
+ assert.equal(spawnGuard(me),0);
+ assert.equal(spawnGuard(players[1]),.375);
+ assert.equal(spawnGuard(players[2]),0);
+ assert(arena.receive('id0',after));
+ assert(spawnGuard(me)>.74&&spawnGuard(me)<.75);
+ assert(spawnGuard(players[1])<.375);
+ console.log('Shield expiry and fading Guard agree across arena snapshots')
+`);
+
+simulate(`
+ preparePlayer(0);room={ready:true};me={x:N/2,y:N/2};players=[];
+ const roster=n=>arena.roster(null,Array.from({length:n},(_,i)=>['id'+i,{suit:i%4}]));
+ roster(8);resetArena();
+ const [pilot,a,b,c]=players;
+ a.immune=-5;damage(a,pilot,100);
+ assert.equal(pilot.recovery,0);assert.equal(arena.snapshot().recovery,undefined);
+ roster(32);resetArena();
+ pilot.immune=-5;pilot.hp=20;pilot.armor=0;
+ damage(a,pilot,100);damage(pilot,pilot,5);
+ assert.equal(pilot.recovery,0);assert.equal(pilot.hp,15);
+ a.immune=0;damage(a,pilot,120);assert.equal(pilot.recovery,30);
+ // Count armor lost but exclude overkill and Berserk damage.
+ b.immune=-5;b.hp=10;b.armor=5;damage(b,pilot,220);
+ assert.equal(pilot.recovery,45);
+ damage(c,pilot,1,true);assert.equal(pilot.recovery,45);
+ a.immune=-5;damage(a,pilot,154);assert.equal(pilot.recovery,199);
+ assert.equal(pilot.hp,15);
+ const snap=()=>JSON.parse(JSON.stringify(arena.snapshot()));
+ const before=snap();
+ damage(a,pilot,1);assert(!a.dead);
+ assert.equal(pilot.hp,150);assert.equal(pilot.armor,0);
+ assert.equal(pilot.recovery,200);assert.equal(pilot.immune,-5);
+ const after=snap();
+ pilot.hp=40;damage(a,pilot,99);assert.equal(pilot.hp,40);
+ launchRail(pilot,0,0,0);
+ const bolt=rails.pop();
+ damage(pilot,players[4],100);assert(pilot.dead);
+ players[5].immune=-5;
+ damage(players[5],pilot,100,false,bolt);
+ assert.equal(pilot.recovery,200);
+ spawn(pilot);assert.equal(pilot.recovery,0);
+ damage(players[5],pilot,50,false,bolt);assert.equal(pilot.recovery,0);
+ // Mid-sized rooms grant less health and roster changes never lift the life cap.
+ roster(19);resetArena();pilot.hp=15;a.immune=-5;b.immune=-5;
+ damage(a,pilot,100);damage(b,pilot,100);assert.equal(pilot.hp,15);
+ assert.equal(pilot.recovery,0);assert.equal(arena.snapshot().recovery,undefined);
+ roster(20);resetArena();pilot.hp=15;a.immune=-5;b.immune=-5;
+ damage(a,pilot,100);roster(19);
+ damage(b,pilot,10);assert.equal(pilot.recovery,100);
+ roster(20);damage(b,pilot,100);assert.equal(pilot.hp,90);
+ spawn(pilot);pilot.hp=50;roster(32);
+ players[6].immune=-5;players[7].immune=-5;
+ damage(players[6],pilot,100);damage(players[7],pilot,100);
+ assert.equal(pilot.hp,126);
+ assert(arena.receive('id0',before));assert.equal(me.recovery,199);
+ for(const bad of [[],[201,...before.recovery.slice(1)],[.5,...before.recovery.slice(1)]]){
+  assert(!arena.receive('id0',{...after,recovery:bad}));assert.equal(me.recovery,199)
+ }
+ assert(arena.receive('id0',after));assert.equal(me.hp,150);assert.equal(me.recovery,200);
+ assert.equal(notice,'SECOND WIND +135');
+ assert(arena.receive('id0',{...after,recovery:undefined}));
+ assert.equal(me.recovery,undefined);
+ console.log('Second Wind damage accounting, once-per-life recovery and snapshots passed')
+`);
+
+simulate(`
+ preparePlayer(0);room={};me={x:N/2,y:N/2};players=[];
+ const roster=n=>arena.roster(null,Array.from({length:n},(_,i)=>['id'+i,{suit:i%4,nickname:'TEST'+i}]));
+ const snapshots=[];
+ roster(27);resetArena();assert(!activeLevel.crowded);
+ clock=1;roster(32);assert(!activeLevel.crowded);
+ for(let id=0;id<2;id++){
+  if(!id)roundId=0;
+  roster(id?28:32);resetArena();
+  assert.equal(mapId,id);assert(activeLevel.crowded);
+  const normal=prepareMap(id),layout=layouts[id];
+  for(const [x,y] of layout.pillars){
+   assert.equal(normal.map[y][x],'.');assert(wall(x,y));
+   assert(!travel[x+y*N]);assert(!locations.some(p=>p.x===x+.5&&p.y===y+.5))
+  }
+  for(const pt of starts){
+   const p={};spawn(p,pt);
+   assert(free(p.x,p.y)&&free(p.x+cos(p.angle)*1.25,p.y+sin(p.angle)*1.25,.1))
+  }
+  for(const d of drops)assert(free(d.x,d.y));
+  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
+   const pt={x:x+.5,y:y+.5};
+   if(wall(x,y)||!dist(pt,starts[0]))continue;
+   assert(route(starts[0],pt).length&&route(pt,starts[0]).length,layout.name+' '+x+','+y)
+  }
+  const [pilot,...rivals]=players;
+  // Isolate an inner start that wins on distance and a clear outer one.
+  const all=starts;starts=[all[0],all[4]];
+  for(const p of rivals)Object.assign(p,all[1]);
+  spawn(pilot,undefined,27);assert.equal(dist(pilot,all[0]),0);
+  spawn(pilot,undefined,28);assert.equal(dist(pilot,all[4]),0);
+  starts=all;
+  for(const p of rivals){p.x=N/2;p.y=N/2}
+  spawn(pilot);
+  assert(max(abs(pilot.x-N/2),abs(pilot.y-N/2))>=14);
+  // Occupied perimeter starts must lose priority.
+  starts.filter(p=>max(abs(p.x-N/2),abs(p.y-N/2))>=14)
+    .forEach((pt,i)=>Object.assign(rivals[i],pt));
+  spawn(pilot);assert(rivals.every(p=>dist(p,pilot)>=3));
+  clock=1;roster(8);assert(activeLevel.crowded);
+  const [x,y]=layout.pillars[0];
+  Object.assign(pilot,{x:x+.5,y:y+.5,z:surfaceZ(x+.5,y+.5)});
+  snapshots.push(JSON.parse(JSON.stringify(arena.snapshot())))
+ }
+ roster(32);resetArena();assert.equal(mapId,2);assert(!activeLevel.crowded);
+ for(const s of snapshots){
+  activateMap(s.m);const original=activeLevel;
+  assert(!arena.receive('id0',{...s,crowded:1}));
+  assert(!arena.receive('id0',{...s,m:2}));
+  const [slot,x,y]=s.elevated[0];
+  // A floor-level player inside a new pillar is invalid, even while the
+  // receiver is still on the standard layout.
+  assert(!arena.receive('id0',{...s,elevated:[[slot,x,y,ground(x,y)]]}));
+  assert.equal(activeLevel,original);
+  assert(arena.receive('id0',s));assert(activeLevel.crowded);
+  assert(wall(me.x,me.y));assert.equal(me.z,standingZ(me.x,me.y));
+  assert(arena.receive('id0',{...s,crowded:undefined,elevated:[]}));
+  assert.equal(activeLevel,original)
+ }
+ console.log('Crowded cover, navigation, spawn spacing and late join snapshots passed')
+`);

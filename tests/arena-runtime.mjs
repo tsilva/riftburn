@@ -33,6 +33,8 @@ try{
   const {port}=JSON.parse(line);
   assert(Number.isInteger(port)&&port>0);
   const url='ws://127.0.0.1:'+port+'/ws';
+  const {capacity,arenas}=await (await fetch('http://127.0.0.1:'+port+'/health')).json();
+  assert.equal(arenas,10);
   const scoreURL='http://127.0.0.1:'+port+'/scores';
   async function scores(){
     const response=await fetch(scoreURL);
@@ -123,13 +125,13 @@ try{
     return ws;
   }
   let samples=0;
-  const first=Array.from({length:32},player);
-  await until(()=>first.every(ws=>ws.state?.p.length===32),'First room did not fill');
+  const first=Array.from({length:capacity},player);
+  await until(()=>first.every(ws=>ws.state?.p.length===capacity),'First room did not fill');
   const ids=new Set(first.map(ws=>ws.id));
-  assert.equal(ids.size,32);
+  assert.equal(ids.size,capacity);
   for(const ws of first){
     assert.deepEqual(new Set(ws.state.p.map(row=>row[1])),ids);
-    assert.equal(new Set(ws.state.p.map(row=>row[7])).size,32);
+    assert.equal(new Set(ws.state.p.map(row=>row[7])).size,capacity);
   }
   await until(()=>first.every(ws=>ws.sockets[1]?.readyState===WebSocket.OPEN),'No input channel');
   const start=Date.now();
@@ -170,10 +172,10 @@ try{
     assert.deepEqual(await scores(),finalScores);
     console.log('Stored high scores match the final standings of round one');
   }
-  console.log('32 sessions received at least',Math.min(...first.map(ws=>ws.frames)),'frames over',duration/1000,'seconds');
+  console.log(capacity,'sessions received at least',Math.min(...first.map(ws=>ws.frames)),'frames over',duration/1000,'seconds');
 
-  for(let i=1;i<10;i++){
-    const group=Array.from({length:32},()=>open());
+  for(let i=1;i<arenas;i++){
+    const group=Array.from({length:capacity},()=>open());
     try{
       await until(()=>group.every(ws=>ws.id),'Reserved room did not admit its players');
     }catch(error){
@@ -186,12 +188,12 @@ try{
   await until(()=>overflow.code,'No overflow response');
   assert(overflow.full);assert.equal(overflow.code,4001);
   first[0].link.leave();
-  await until(()=>first[1].state.p.length===31,'Closed session retained its seat',4000);
+  await until(()=>first[1].state.p.length===capacity-1,'Closed session retained its seat',4000);
   const replacement=open();
-  await until(()=>replacement.state?.p.length===32,'Vacated seat not reassigned',4000);
+  await until(()=>replacement.state?.p.length===capacity,'Vacated seat not reassigned',4000);
   assert(replacement.state.p.some(row=>row[1]===first[1].id));
   assert(!replacement.state.p.some(row=>row[1]===first[0].id));
-  console.log('320 seats, overflow, disposal and vacancy routing passed');
+  console.log(capacity*arenas,'seats, overflow, disposal and vacancy routing passed');
 }finally{
   for(const link of links)link.leave();
   for(const socket of sockets)socket.close();

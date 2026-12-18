@@ -14,6 +14,7 @@ const hooks=registerHooks({resolve(specifier,context,next){
 }});
 const {default:worker,createMatch,Crucible}=await import('../arena-build/arena.mjs');
 hooks.deregister();
+const publicSeats=20;
 
 test('only the matchmaker can select an arena or inspect its occupancy',async()=>{
   const seen=[];
@@ -33,7 +34,7 @@ test('only the matchmaker can select an arena or inspect its occupancy',async()=
   }
   assert.deepEqual(seen,Array(2).fill(['matchmaker','https://arena.internal/match']));
   assert.deepEqual(await worker.fetch(new Request('https://arena.example/health'),{ROOM}).json(),
-    {arenas:10,capacity:32,protocol:1,transport:'split'});
+    {arenas:10,capacity:publicSeats,protocol:1,transport:'split'});
 });
 
 test('high scores keep the best five distinct names across rooms and restarts',async()=>{
@@ -85,7 +86,7 @@ function matchmaking(){
         }
         assert.equal(input,'https://arena.internal/reserve');
         await new Promise(resolve=>setImmediate(resolve));
-        if(rooms.get(name)===32)return new Response(null,{status:409});
+        if(rooms.get(name)===publicSeats)return new Response(null,{status:409});
         rooms.set(name,rooms.get(name)+1);
         return name;
       }};
@@ -101,19 +102,19 @@ function matchmaking(){
 test('simultaneous arrivals fill ten independent rooms, reserving each slot once',async()=>{
   const {join,rooms,probes,vacant}=matchmaking();
   assert.equal(rooms.size,0);
-  const first=Array.from({length:31},()=>join());
+  const first=Array.from({length:publicSeats-1},()=>join());
   await new Promise(resolve=>setImmediate(resolve));
-  const overlap=Array.from({length:289},()=>join());
+  const overlap=Array.from({length:publicSeats*9+1},()=>join());
   const results=await Promise.all([...first,...overlap]);
-  assert.deepEqual(results,Array.from({length:320},(_,i)=>'arena-'+(1+Math.floor(i/32))));
-  assert.deepEqual([...rooms.values()],Array(10).fill(32));
+  assert.deepEqual(results,Array.from({length:publicSeats*10},(_,i)=>'arena-'+(1+Math.floor(i/publicSeats))));
+  assert.deepEqual([...rooms.values()],Array(10).fill(publicSeats));
   assert.deepEqual(probes,['arena-1']);
   assert.equal((await join()).status,409);
   assert.equal(rooms.size,10);
   probes.length=0;
   await join();
   assert.deepEqual(probes,[]);
-  rooms.set('arena-9',31);
+  rooms.set('arena-9',publicSeats-1);
   await vacant('arena-9');
   assert.equal(await join(),'arena-9');
   assert.deepEqual(probes,['arena-9']);
@@ -121,16 +122,16 @@ test('simultaneous arrivals fill ten independent rooms, reserving each slot once
 
 test('a cold lobby recovers from an occupied room discovered at reservation time',async()=>{
   const {rooms,join}=matchmaking();
-  rooms.set('arena-1',32);
-  rooms.set('arena-2',32);
-  const arrivals=await Promise.all(Array.from({length:32},()=>join()));
+  rooms.set('arena-1',publicSeats);
+  rooms.set('arena-2',publicSeats);
+  const arrivals=await Promise.all(Array.from({length:publicSeats},()=>join()));
   assert(arrivals.every(name=>name==='arena-3'));
-  assert.deepEqual([...rooms.values()],[32,32,32]);
+  assert.deepEqual([...rooms.values()],Array(3).fill(publicSeats));
 });
 
 test('a cold lobby confirms overflow only after checking all ten rooms',async()=>{
   const {rooms,join,probes}=matchmaking();
-  for(let i=1;i<=10;i++)rooms.set('arena-'+i,32);
+  for(let i=1;i<=10;i++)rooms.set('arena-'+i,publicSeats);
   assert.equal((await join()).status,409);
   assert.deepEqual(probes,[...rooms.keys()]);
 });
@@ -139,9 +140,9 @@ test('a missed vacancy notice expires and partial rooms are always ranked live',
   t.mock.timers.enable({apis:['Date'],now:100});
   const {join,rooms,probes}=matchmaking();
   await join();
-  rooms.set('arena-1',32);
+  rooms.set('arena-1',publicSeats);
   assert.equal(await join(),'arena-2');
-  rooms.set('arena-1',31);
+  rooms.set('arena-1',publicSeats-1);
   probes.length=0;
   await join();
   assert.deepEqual(probes,['arena-2']);
@@ -156,7 +157,7 @@ test('only the first departure from a full room notifies the lobby',async()=>{
     return {fetch:async url=>requests.push(url)};
   }};
   const room=new Crucible({id:'arena-3',waitUntil:p=>tasks.push(p)},{ROOM});
-  for(let i=0;i<32;i++)room.clients.set(i,{pending:true});
+  for(let i=0;i<publicSeats;i++)room.clients.set(i,{pending:true});
   room.remove(1);room.remove(2);room.remove(1);
   await Promise.all(tasks);
   assert.deepEqual(requests,['https://arena.internal/vacant?id=arena-3']);
@@ -166,7 +167,7 @@ test('fullest non-full room wins across departures, ties, eviction and idle clea
   const {rooms,join,probes,restart}=matchmaking();
   await join();
   assert.equal(rooms.size,1);
-  rooms.set('arena-1',32);
+  rooms.set('arena-1',publicSeats);
   assert.equal(await join(),'arena-2');
   rooms.set('arena-1',4);
   rooms.set('arena-2',6);
@@ -185,7 +186,7 @@ test('fullest non-full room wins across departures, ties, eviction and idle clea
 test('one unavailable room does not block the rest and is checked again',async()=>{
   const {rooms,join,offline}=matchmaking();
   await join();
-  rooms.set('arena-1',22);
+  rooms.set('arena-1',publicSeats-2);
   offline.add('arena-1');
   assert.equal(await join(),'arena-2');
   offline.clear();
@@ -242,6 +243,22 @@ function receiver(){
 async function reserve(room){
   return (await room.fetch(new Request('https://arena.internal/reserve'))).json();
 }
+
+test('public reservations and private player and spectator limits are independent',async t=>{
+  t.mock.timers.enable({apis:['setInterval']});
+  const arena=new Crucible({id:'arena-1'});
+  for(let i=0;i<publicSeats;i++)assert((await reserve(arena)).id);
+  assert.equal((await arena.fetch(new Request('https://arena.internal/reserve'))).status,409);
+
+  const friends=new Crucible({id:'private'});
+  const host=friends.reservePrivate(false);
+  assert(friends.attach(host.id,receiver(),false,0));
+  for(let i=0;i<8;i++)assert(friends.reservePrivate(true).id);
+  assert.equal(friends.reservePrivate(true).reason,'ROOM FULL');
+  for(let i=1;i<32;i++)assert(friends.reservePrivate(false).id);
+  assert.equal(friends.reservePrivate(false).reason,'ROOM FULL');
+  assert.equal(friends.clients.size,40);
+});
 
 test('only the private input key controls the seat and only the primary socket owns it',async t=>{
   t.mock.timers.enable({apis:['setInterval']});
@@ -447,6 +464,24 @@ test('held commands stay fresh, spawn resends unchanged controls and hidden tabs
   link.update(11150);assert.equal(sent.length,6);
 });
 
+test('menu changes reach the arena during death and on tab hide without replaying controls',t=>{
+  let paused=false,dead=false,hidden=false;
+  const {link,sent}=controlsLink(()=>[1,0,3,0,0,3,1,0],{
+    paused:()=>paused,suspended:()=>dead,hidden:()=>hidden
+  });
+  t.after(()=>link.leave());
+  link.update(0);
+  paused=hidden=true;link.update(10);
+  assert.deepEqual(sent.at(-1),[0,0,4,0,0,3,0,0]);
+  hidden=false;dead=true;link.update(3000);assert.equal(sent.length,2);
+  link.update(10010);assert.deepEqual(sent[2],sent[1]);
+  paused=false;link.update(10060);
+  assert.deepEqual(sent[3],[0,0,0,0,0,3,0,0]);
+  paused=true;link.update(10110);assert.deepEqual(sent[4],sent[1]);
+  paused=false;link.update(10160);assert.deepEqual(sent[5],sent[3]);
+  dead=false;link.update(10210);assert.deepEqual(sent[6],sent[0]);
+});
+
 test('four rounds at 60 fps stay below seven mixed messages/s with full combat input',t=>{
   let time=0,yaw=0;
   const {link,sent}=controlsLink(()=>{
@@ -526,6 +561,30 @@ test('same-name players remain distinct across roster changes and legacy clients
   assert(malformed.step(.05).p.filter(p=>p[1]).every(p=>/^[A-Z0-9]{1,8}$/.test(p[7])&&!['BOT','YOU'].includes(p[7])))
 });
 
+test('one Berserk countdown and landing spot for the whole arena, including late arrivals',()=>{
+  let now=0;
+  const match=createMatch(()=>now);
+  const alice=['a',{suit:2,nickname:'ORBIT'}],bob=['b',{suit:3,nickname:'DAWN'}];
+  match.roster([alice]);
+  function until(ms){
+    let state;
+    while(now<ms){now+=50;state=match.step(.05)}
+    return state
+  }
+  assert.equal(until(19950).berserk,undefined);
+  const warning=until(20000).berserk;
+  assert.equal(warning.until,23);
+  assert.equal(warning.x,undefined);
+  assert.equal(until(22950).berserk.x,undefined);
+  const orb=until(23000).berserk;
+  assert(Number.isFinite(orb.x)&&Number.isFinite(orb.y));
+  assert.equal(orb.until,43);
+  match.roster([alice,bob]);
+  assert.deepEqual(until(23050).berserk,orb);
+  now=125000;
+  assert.equal(match.step(.05).berserk,undefined)
+});
+
 test('one deadline across late joins, intermission, departures and a full map cycle',()=>{
   let now=1000;
   const match=createMatch(()=>now);
@@ -536,7 +595,7 @@ test('one deadline across late joins, intermission, departures and a full map cy
     const player=!!row[1];
     assert.equal(row[3][6],player?3:1);
     assert.equal(row[3][18],player?10:2);
-    assert.deepEqual(row[4],[0,48,0,player?5:0,0,0]);
+    assert.deepEqual(row[4],[0,48,0,player?2:0,0,0]);
   }
   first.p.forEach(checkLoadout);
   assert.equal(first.left,120);
@@ -667,4 +726,40 @@ test('private spectators cannot send a move, hold a player seat or keep an empty
   assert(room.control(viewers[0].id,'ping'));
   room.frame();assert.equal(observer.state.p.filter(row=>row[1]).length,1);
   room.remove(player.id);assert.equal(room.clients.size,0);assert.equal(room.match,null)
+});
+
+test('mixed and human-only boards stay separate while legacy records survive',async()=>{
+  const data=new Map();
+  const storage={get:key=>data.get(key),put:(key,v)=>data.set(key,v),transaction:fn=>fn(storage)};
+  const lobby=new Crucible({storage});
+  const row=(name,kills)=>({name,kills,deaths:0,suit:1});
+  await lobby.recordScores([row('OLD',40)]);
+  await lobby.recordScores([row('ONE',30)],'mixed');
+  await lobby.recordScores([row('ONE',11),row('TWO',15)],'players');
+  const rooms={idFromName:s=>s,get:()=>lobby};
+  const get=url=>worker.fetch(new Request(url+'?ignored=1'),{ROOM:rooms});
+  assert.deepEqual(await readHighScores(get),[row('OLD',40),row('ONE',30),row('TWO',15)]);
+  assert.deepEqual(await readHighScores(get,'mixed'),[row('ONE',30)]);
+  assert.deepEqual(await readHighScores(get,'players'),[row('TWO',15),row('ONE',11)]);
+  await assert.rejects(readHighScores(get,'other'));
+  assert.equal((await get('https://arena.example/scores/secret')).status,404);
+  assert.equal((await get('https://arena.example/scores/mixed')).headers.get('cache-control'),'public, max-age=60')
+});
+
+test('one bot interval classifies the round even after the eighth human joins',()=>{
+  const peers=Array.from({length:8},(_,i)=>['id'+i,{suit:i%4,nickname:'P'+i}]);
+  for(const size of [7,8]){
+    let now=0,kind;
+    const match=createMatch(()=>now,(_,category)=>kind=category);
+    match.roster(peers.slice(0,size));match.step(.05);match.roster(peers);
+    // Opposite Crucible galleries have a clear straight shot.
+    for(let i=1;i<=80;i++){
+      now=i*50;
+      match.input('id2',[0,0,0,0,.1,3,+(i<65),0]);
+      match.step(.05)
+    }
+    now=120000;const end=match.step(.05);
+    assert.equal(kind,size===7?'mixed':'players');
+    assert(end.split.some(([slot,h])=>slot===2&&h>0));
+  }
 });

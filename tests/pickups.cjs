@@ -4,7 +4,7 @@ require('./simulation.cjs')(`
   const player=human(p);
   assert.equal(rank(p.gun),player?5:1);
   assert.equal(p.owned,player?10:2);
-  assert.deepEqual(p.ammo,[0,48,0,player?5:0,0,0])
+  assert.deepEqual(p.ammo,[0,48,0,player?2:0,0,0])
  };
  players.forEach(fresh);
  const counts=[0,0,0,0,0,0];
@@ -186,6 +186,8 @@ require('./simulation.cjs')(`
   }
   return counts
  };
+ assert.equal(odds().i,648);
+ me.ammo[3]=capacities[3];
  assert.deepEqual(odds(),{none:10000,h:0,i:0});
  me.hp=60;assert.equal(odds().h,1375);
  me.hp=20;assert.equal(odds().h,5500);

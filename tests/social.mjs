@@ -44,7 +44,7 @@ test('a slower win or a loss cannot replace the best time',()=>{
   assert.equal(updateStats(stats,{...win,date:'2026-12-19',ms:16000}).daily.ms,16000)
 });
 
-test('capture is opt-in and releases tracks, discarding unmarked segments',t=>{
+test('capture respects the toggle and releases tracks, discarding unmarked segments',t=>{
   let started=0,stopped=0;
   const original=globalThis.MediaRecorder;
   t.after(()=>{if(original)globalThis.MediaRecorder=original;else delete globalThis.MediaRecorder});
@@ -110,4 +110,77 @@ test('opt-in play events omit identifiable fields and count a returning day once
   assert.equal(count('next_day_return'),1);
   assert(!JSON.stringify(events).includes('PRIVATE'));
   assert.deepEqual([...storage.values()],['103'])
+});
+
+test('a winning aerial triple keeps the full call and survives later ordinary medals',t=>{
+  const original=globalThis.MediaRecorder;
+  t.after(()=>{if(original)globalThis.MediaRecorder=original;else delete globalThis.MediaRecorder});
+  let starts=0,stops=0,disconnected=0;
+  globalThis.MediaRecorder=class{
+    start(){this.id=++starts}
+    stop(){this.ondataavailable({data:new Blob([String(this.id)])})}
+  };
+  const bus={context:{createMediaStreamDestination:()=>({stream:{getAudioTracks:()=>[{}]}})},
+    connect(){},disconnect(){disconnected++}};
+  const clips=highlights({captureStream:()=>({getTracks:()=>[{stop(){stops++}}],addTrack(){}})});
+  clips.frame(true,null,bus,0);
+  clips.frame(true,{aerial:true,pierced:2},bus,8360);
+  clips.frame(true,{aerial:true,pierced:3},bus,8400,true);
+  clips.frame(true,null,bus,11500,true);
+  assert.equal(stops,0);
+  clips.frame(true,null,bus,11850,true);
+  assert.equal(starts,1);assert.equal(stops,1);assert.equal(disconnected,1);
+  const win=clips.triple;
+  assert(win);assert.equal(clips.last,win);
+  clips.frame(true,null,bus,12000);
+  clips.frame(true,{title:'REVENGE'},bus,13100);
+  clips.stop();assert.equal(clips.triple,win);assert.notEqual(clips.last,win);
+  assert.equal(disconnected,2);assert.equal(starts,stops)
+});
+
+test('daily best comparisons require both UTC date and rules version',()=>{
+  const day=dailyRace(Date.UTC(2026,11,18,23,59));
+  const stats={rounds:1,wins:1,frags:10,best:5,high:10,daily:{date:day.date,ms:1000}};
+  const result={date:day.date,version:day.version,kills:10,won:true,streak:3,ms:20000};
+  const next=updateStats(stats,result);
+  assert.equal(next.daily.version,2);
+  assert.equal(next.daily.ms,20000);
+  assert.equal(updateStats(next,{...result,ms:22000}).daily.ms,20000);
+  assert.notEqual(dailyRace(Date.UTC(2026,11,19)).date,day.date)
+});
+
+test('My Results shows the aerial save action when recording finishes after opening',async t=>{
+  const {createHub}=await import('../src/social.js');
+  const originals=['document','MediaRecorder','localStorage'].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]);
+  t.after(()=>{for(const [key,value] of originals){
+    if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key]
+  }});
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>null}});
+  let finish;
+  globalThis.MediaRecorder=class{
+    start(){}
+    stop(){finish=()=>this.ondataavailable({data:new Blob(['clip'],{type:'video/webm'})})}
+  };
+  const nodes=[];
+  const dialog={querySelector(){return this},showModal(){this.open=true},
+    append(node){nodes.push(node)},replaceChildren(){nodes.length=0}};
+  globalThis.document={querySelector:()=>dialog,createElement:()=>({
+    setAttribute(){},after(){},remove(){nodes.splice(nodes.indexOf(this),1)}
+  })};
+  const canvas={captureStream:()=>({getTracks:()=>[]})};
+  const hub=createHub({web:false,canvas});
+  assert.equal(hub.capture,true);
+  hub.clips.frame(true,null,null,0);
+  hub.clips.frame(true,{aerial:true,pierced:3},null,2000,true);
+  hub.clips.frame(true,null,null,5500,true);
+  hub.records();
+  const labels=()=>nodes.map(n=>n.textContent);
+  assert(labels().includes('Finishing highlight…'));
+  finish();
+  assert(labels().includes('Save aerial triple'));
+  assert(!labels().includes('Finishing highlight…'));
+  assert(!labels().includes('Save highlight'));
+  hub.more();
+  nodes.find(n=>n.textContent==='Auto clips · On').onclick();
+  assert.equal(hub.capture,false)
 });

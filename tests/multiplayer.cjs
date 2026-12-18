@@ -1,4 +1,31 @@
 require('./simulation.cjs')(`
+ startMatch();room={ready:true};
+ arena.roster('self',[['other',{suit:1}],['active',{suit:2}]]);
+ const other=players.find(p=>p.peer==='other'),active=players.find(p=>p.peer==='active');
+ const setPaused=paused=>arena.input('other',[0,0,paused?4:0,0,0,1,0,0]);
+ const kill=p=>{p.immune=0;damage(p,me,300)};
+ const advance=n=>{for(let i=0;i<n;i++)tick(.01)};
+ pause();assert(arena.paused());menu('options');assert(arena.paused());play();assert(!arena.paused());
+ setPaused(true);kill(other);kill(active);
+ assert.equal(other.deaths,1);
+ advance(350);
+ assert.equal(active.dead,0);assert.equal(other.hp,0);assert(other.dead);
+ const snapshot=arena.snapshot();
+ assert(snapshot.p.find(row=>row[1]==='other')[3][packed.indexOf('dead')]);
+ setPaused(false);tick(.01);
+ assert.equal(other.dead,0);assert.equal(other.hp,100);assert.equal(other.immune,spawnShield);
+ assert.equal(other.deaths,1);
+
+ // Pausing during the countdown and resuming early cannot shorten the delay.
+ kill(other);advance(50);setPaused(true);advance(50);setPaused(false);
+ advance(109);assert(other.dead>0);advance(2);assert.equal(other.dead,0);
+ setPaused(true);kill(other);resetArena();
+ assert(other.dead);assert.equal(other.deaths,0);
+ setPaused(false);tick(.01);assert.equal(other.dead,0);assert.equal(other.immune,spawnShield);
+ console.log('Online menu holds only the paused respawn, including across map changes')
+`);
+
+require('./simulation.cjs')(`
  const rolls=new Set();
  assert(nicknames.length>5000);
  for(let i=0;i<nicknames.length;i++){
@@ -379,7 +406,7 @@ require('./simulation.cjs')(`
  players=[me,victim];
  spawn(me,{x:3.5,y:1.5});spawn(victim,{x:6.5,y:1.5});
  assert.equal(me.gun,3);assert.equal(victim.gun,3);me.cool=0;victim.immune=0;
- shoot(me,0);assert.equal(rails.length,1);assert.equal(me.ammo[3],4);
+ shoot(me,0);assert.equal(rails.length,1);assert.equal(me.ammo[3],1);
  advanceRails(.02);assert.equal(victim.hp,100);
  const snap=JSON.parse(JSON.stringify(arena.snapshot()));
  assert.equal(snap.rails.length,1);
@@ -406,11 +433,11 @@ require('./simulation.cjs')(`
   me.hp=300;me.immune=me.armor=shooter.cool=0;
   press(1);
   for(let i=0;i<ticks;i++)remote(shooter,.01);
-  assert.equal(shooter.ammo[3],5);assert.equal(rails.length,0);
+  assert.equal(shooter.ammo[3],2);assert.equal(rails.length,0);
   assert.equal(shooter.charge>0,!!ticks);
   if(ticks>120)assert.deepEqual(arena.snapshot().charging,[[shooter.slot,1.2]]);
   press(0);remote(shooter,.01);remote(shooter,.01);
-  assert.equal(rails.length,1);assert.equal(shooter.ammo[3],4);
+  assert.equal(rails.length,1);assert.equal(shooter.ammo[3],1);
   snap=arena.snapshot();
   advanceRails(.03);assert.equal(me.hp,300);
   advanceRails(.5);assert.equal(me.hp,300-damage);
@@ -426,11 +453,11 @@ require('./simulation.cjs')(`
  assert(arena.receive('self',snap));assert.equal(rails[0].charge,1);
  startMatch();players=[me];held=true;
  for(let i=0;i<35;i++)tick(.01);
- assert.equal(me.ammo[3],4);assert.equal(rails.length,1);
+ assert.equal(me.ammo[3],1);assert.equal(rails.length,1);
  keys.KeyJ=true;
  for(let i=0;i<140;i++)tick(.01);
- assert.equal(me.ammo[3],4);assert.equal(me.charge,1.2);
- release();tick(.01);assert.equal(me.ammo[3],4);assert.equal(me.charge,0);
+ assert.equal(me.ammo[3],1);assert.equal(me.charge,1.2);
+ release();tick(.01);assert.equal(me.ammo[3],1);assert.equal(me.charge,0);
  console.log('Railgun taps, charge damage, release, cancellation and server snapshots passed')
 `);
 
@@ -547,4 +574,67 @@ require('./simulation.cjs')(`
  assert.equal(arena.controls()[2],2);assert.equal(arena.controls()[2],0);
  room.ready=false;spawn(me,starts[0]);jump(me);requestDash();assert(!me.dash);
  console.log('Server consumes one dash per flight, respects taps and validates predicted dash state')
+`);
+
+require('./simulation.cjs')(`
+ // Strafe onto the Crucible's Sky Lift, brake, dash sideways, then fire
+ // through three stationary fighters on the way down.
+ startMatch();
+ players=players.slice(0,4);
+ spawn(me,{x:16.55,y:18.5});
+ me.angle=Math.PI/2;
+ bot=()=>{};
+ for(const [i,p] of players.slice(1).entries()){
+  spawn(p,{x:18.5,y:24.15+i*.7});
+  Object.assign(p,{hp:100,armor:25,immune:0})
+ }
+ let flight=0;
+ for(let i=0;i<320;i++){
+  if(flight===150)assert(airDash(me,0,1,me.angle));
+  keys={KeyA:i<37,KeyD:flight>=55&&flight<67,KeyJ:i<265};
+  look=clamp(-me.z/6.35+.07*min(me.z,5),-.52,.4);
+  if(i===265){
+   assert(me.air&&me.dash&&me.lift===3);
+   assert.equal(railStrength(me),1);
+   assert.equal(railLineup(me,look),3);
+   players[1].immune=1;assert.equal(railLineup(me,look),2);
+   players[1].immune=0
+  }
+  tick(.01);
+  if(me.air)flight++
+ }
+ assert.equal(me.kills,3);assert.equal(me.ammo[3],1);
+ assert.equal(medal.title,'TRIPLE KILL');assert(medal.aerial);assert.equal(medal.pierced,3);
+ me.cool=0;shoot(me,me.angle);assert.equal(me.gun,1);assert.equal(me.ammo[1],48);
+ spawn(me);assert.equal(me.ammo[3],2);assert.equal(me.airFrag,null);
+ console.log('Sky Lift, sideways dash, fully charged airborne triple and Pulse fallback passed')
+`);
+
+require('./simulation.cjs')(`
+ const fire='#ff5514';
+ for(const airborne of [false,true]){
+  startMatch();room={ready:true};arena.roster('self',[]);
+  players=players.slice(0,4);
+  spawn(me,{x:1.5,y:1.5});me.cool=0;me.angle=0;
+  for(const [i,p] of players.slice(1).entries()){
+   spawn(p,{x:3.5+i*2,y:1.5});p.immune=p.armor=0;p.hp=100
+  }
+  const snapshot=()=>JSON.parse(JSON.stringify(arena.snapshot()));
+  const start=snapshot();
+  me.air=airborne;shoot(me,0,1);me.air=!airborne;
+  advanceRails(.06);const first=snapshot();
+  advanceRails(.1);const third=snapshot();third.f=[];
+  assert.equal(me.kills,3);assert.equal(medal.aerial,airborne);
+  assert(arena.receive('self',start));
+  assert(arena.receive('self',first));
+  assert.equal(medal?.title,airborne?aerialTitle:undefined);
+  assert(!arena.receive('self',{...third,airFrags:[[me.slot,3,33]]}));
+  assert(arena.receive('self',third));
+  assert.equal(medal.title,'TRIPLE KILL');assert.equal(medal.aerial,airborne);
+  assert.equal(medal.pierced,airborne?3:0);
+  const once=medal;assert(arena.receive('self',third));assert.equal(medal,once);
+  resetArena();assert.deepEqual(arena.snapshot().airFrags,[]);
+  room=null
+ }
+ console.log('Aerial medals use launch state across snapshots, landing, lost feed and repeated frames')
 `);

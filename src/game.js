@@ -107,11 +107,13 @@ function skull(x,y,s,c=bone,eye='#29100a'){
 
 // Each arena cycles through these maps. Each tile is one navigation square.
 const roundSeconds=120,breakSeconds=5,arenaMinimum=8;
-// Digits are fixed ammo stations in weapon slot order. Preserve the walkable
-// tile order so old clients can still read the shared pickup timers.
+const perimeterAt=28;
+// Digits are fixed ammo stations in weapon slot order. '=' marks a return
+// lane kept clear of randomized gun caches. The pickup timer count is fixed.
 const ammoTile=k=>'123456'.includes(k);
 const layouts=[
  {name:'The Crucible',levels:['PIT','ALTAR','GALLERY'],
+  pillars:[[15,28],[28,18],[20,28],[22,8],[4,30],[2,21],[6,4]],
   ramps:[[6,17,1,0],[30,18,-1,0]],portals:[[6,7],[30,31]],
   fields:[[6,3,1],[31,6,1],[5,30,1],[16,10,2],[20,27,2],[18,18,3]],
   wings:[[2,34],[32,2],[2,4],[30,34],[34,19],[17,3],[3,19],[16,32],[31,11],[5,11],[31,26],[10,2],[4,26],[23,31],[23,6],[7,32],[26,2],[30,17],[12,34],[2,14]],tiles:[
@@ -125,27 +127,27 @@ const layouts=[
 "B.......B#B..#####B#B...B#B###B..#B##",
 "#.......PPP..W#PB#W#B...##PPP##..B###",
 "##PB..PBP...................P#P..#PB#",
-"####..#PW..h..1...a...5..h..W#......W",
+"####..#PW..h..1.....a.5..h..W#......W",
 "##....2.#..PP..PP....P..PP..##....h.#",
 "#B.........PPPBB.....B..PP......P...#",
 "##..T.B........P.6...P..............P",
-"#B......P.3..P.........a..2.P#.1BP..#",
+"#B......P.3..P............2.P#.1BP..#",
 "##......PP.PPP..P...P.PPPP.PP#......B",
-"#B..####B..B...PT...TP...B..B#......#",
+"#B..####B.aB...PT...TP...B..B#......#",
 "##..#..........~.....~.4........#..B#",
-"#B..W.....a....~..n..~....a.....#..##",
+"#B..W..........~..n..~..........#..##",
 "#......##....1.~.....~......#.......#",
-"#...5..#B..B...PT...TP...B..B..a....#",
+"#...5..#B..B...PT...TP...Ba.B..a....#",
 "P......BPP.PPPP.P...P..PPP.PP.....5.P",
 "W...B..PP.5..a.........P..1.....PP..#",
 "B.h............P.4...P........B.....B",
 "#..........PP..B.....BBPPP..B...T...#",
 "#......B#..PP..P....PP..PP..#.....h.#",
-"#B##..##W..h..3...a...2..h..W.......W",
-"####..##P...................P###..###",
-"#B#P..W#PPP##W..B#W#..#W##PPP###..###",
-"P........##B............P##BP##B..###",
-"W......1.B##............W##....P..###",
+"#B##..##W..h..3.a.....2..h..W.......W",
+"####..##P..................a==##..###",
+"#B#P..W#PPP##W..B#W#..#W##PPP=##..###",
+"P........##B............P##BP=#B..###",
+"W......1.B##............W##..=.P..###",
 "B...P.........BP.....P..B#P.......B##",
 "#..............B........#BW....B..W##",
 "#..a.TP..#PB...P..a..P.........B#####",
@@ -153,6 +155,7 @@ const layouts=[
 "#........###............###....######",
 "#B#P##W#######W##B#P##W####P##W######"]},
  {name:'Frost Vault',levels:['FLOE','BRIDGE','RIDGE'],
+  pillars:[[15,8],[28,18],[5,24],[25,28],[31,23],[8,17],[13,4],[4,32],[4,19]],
   ramps:[[6,17,1,0],[25,17,-1,0]],portals:[[7,4],[30,26]],
   fields:[[6,7,1],[33,5,1],[6,31,1],[16,10,2],[22,23,2],[17,18,3]],
   wings:[[2,34],[3,2],[31,2],[33,30],[2,18],[18,34],[17,3],[34,16],[5,26],[2,10],[25,30],[25,6],[10,2],[33,23],[11,34],[30,12],[33,7],[15,30],[23,2],[30,18]],
@@ -219,8 +222,8 @@ const layouts=[
 "W..#W#P#P..1...P.WTWP..~....P#..W#P##",
 "B..W####P.....BP.WTWP....B..W.......P",
 "#..#####B.h......~~~..1..B....4...a.#",
-"#..PP#P#B...a.42B....PP........WWW..P",
-"P......#P....P....P..PP.h.......~~~.P",
+"#..PP#P==...a.42B....PP........WWW..P",
+"P......==....P....P..PP.h.......~~~.P",
 "P.h....PW....P..3.P......P..B..TP...B",
 "#..WW..#W....BBB..PWWP.B.P..P.h.P3..#",
 "P...T.....5.......~~......2.W.......#",
@@ -240,7 +243,7 @@ const layouts=[
 // The old 21-tile courtyards sit eight tiles inside the new perimeter.
 const N=layouts[0].tiles.length,centerTile=floor(N/2),inset=centerTile-10;
 const D=N*2,indexAt=(x,y)=>floor(x*2)+D*floor(y*2);
-let mapId,map,terrain,steps,levelNames,locations,drops,caches,legacyDropCount;
+let mapId,activeLevel,map,terrain,steps,levelNames,locations,drops,caches,legacyDropCount;
 const nextMap=()=>(mapId+1)%layouts.length;
 const wall=(x,y,tiles=map)=>'#BPWT'.includes(tiles[floor(y)]?.[floor(x)]||'#');
 // Treads run along y (1) or x (2). Both physics and rendering sample this grid.
@@ -266,7 +269,8 @@ function elevations(id){
   }else{
    // A high L-shaped gantry wraps the foundry. A separate loading dock
    // breaks up the floor-level circuit around the two furnace stacks.
-   if(y<5||x>=16)terrain[idx]=1.44;
+   if(x>=-1&&x<1&&y>=12&&y<14){steps[idx]=2;terrain[idx]=.18*(1+floor((x+1)*2))}
+   else if(y<5||x>=16)terrain[idx]=1.44;
    else if(x>=2&&x<5&&y<9){steps[idx]=1;terrain[idx]=.18*(1+floor((9-y)*2))}
    else if(x>=12&&y>=16&&y<18){steps[idx]=2;terrain[idx]=.18*(1+floor((x-12)*2))}
    else if(x>=0&&x<6&&y>=11&&y<15)terrain[idx]=.72;
@@ -284,18 +288,17 @@ function wallHeight(kind,x,y,id=mapId){
  return ht+(border?.65:0)
 }
 // Match the renderer: each column has one level cap, even over stairs.
-function surfaceZ(x,y,id=mapId){
- const level=layouts[id].geometry,i=floor(x),j=floor(y);
+function surfaceZ(x,y,level=activeLevel){
+ const i=floor(x),j=floor(y);
  if(i<0||j<0||i>=N||j>=N)return Infinity;
  if(!wall(i,j,level.map))return level.terrain[indexAt(x,y)];
- return level.terrain[indexAt(i+.5,j+.5)]+wallHeight(level.map[j][i],i,j,id)
+ return level.terrain[indexAt(i+.5,j+.5)]+wallHeight(level.map[j][i],i,j,level.id)
 }
 // A boot still touching the rim supports the player. Keep stairs sampled at center.
-function standingZ(x,y,id=mapId,r=.235){
- const tiles=layouts[id].tiles;
- let z=layouts[id].geometry.terrain[indexAt(x,y)];
+function standingZ(x,y,level=activeLevel,r=.235){
+ let z=level.terrain[indexAt(x,y)];
  for(const u of [x-r,x+r])for(const v of [y-r,y+r]){
-  if(wall(u,v,tiles))z=max(z,surfaceZ(u,v,id))
+  if(wall(u,v,level.map))z=max(z,surfaceZ(u,v,level))
  }
  return z
 }
@@ -480,7 +483,7 @@ const lightSize=N*16;
 function lighting(layout){
  const lm=new Float32Array(lightSize*lightSize),torches=[];
  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
-  const k=layout.tiles[y][x];
+  const k=map[y][x];
   if(!ammoTile(k)&&!'~nT'.includes(k))continue;
   const cx=x+.5,cy=y+.5;
   if(k==='T'){
@@ -626,6 +629,19 @@ function botImage(p,fallen=false){
  return fiendFrames[index]
 }
 const items={
+ berserk:sprite(64,64,()=>{
+  glow(32,32,32,'#ff0022');
+  circ(32,32,22,'#ff3248');circ(32,32,20,'#fff4c2');
+  circ(32,32,19,'#ff0918');circ(32,32,16,'#a00025');circ(32,30,14,'#46001b');
+  glow(32,20,16,'#ff1622');
+  g.translate(32,32);
+  mirror(()=>{
+   poly('#ffb587',3,-16,10,-13,15,-6,9,-10);
+   poly('#ff251e',1,3,14,-7,11,5,4,8);
+   poly('#fff',1,1,13,-5,9,3,4,4);
+   poly('#ffb587',2,14,9,10,14,5,11,12)
+  })
+ }),
  h:sprite(32,26,()=>{bevel(1,5,30,20,shine,'#958b7d',black);bevel(3,6,26,16,'#fffcef','#ded8b9',iron);rect(13,7,6,14,'#de111b');rect(9,11,14,6,'#de111b');rect(10,2,12,3,steel)}),
  a:sprite(32,30,()=>{g.translate(16,0);mirror(()=>{poly('#091929',-1,4,4,4,8,0,15,3,14,13,11,14,10,27,-1,30);poly('#0e6288',-1,6,5,6,9,2,14,4,13,11,9,13,9,25,-1,28);poly('#12cde5',0,8,12,4,10,13,0,17);poly('#9dfaff',1,8,13,4,11,7,1,11);for(let y of [19,23])line(0,y,8,y-3,'#40d9ea',2)})}),
  n:sprite(36,36,()=>{glow(18,18,18,'#ff4a00');circ(18,18,12,'#ff7512');circ(18,18,9,'#921522');skull(18,18,1,'#fff596');}),
@@ -698,7 +714,7 @@ const flames=Array.from({length:6},()=>sprite(32,56,()=>{
 let drawWeapon;
 
 let cameraZ=0,land=0,look=0,showMap=true,mode='menu',page='home',sel=0,keys={},mouse=false,held=false,players=[],me,clock=0,feed=[],particles=[],orbs=[],rails=[],corpses=[],flash=0,ouch=0,hit=0,kick=0,swap=0,notice='',noteTime=0,walk=0,velocity=0,winner=null,deathBy='',yawHit=0;
-const opts={skill:1,sens:3,sound:4,music:2,shake:1,voice:1},limit=10;
+const opts={skill:1,sens:3,sound:4,music:2,shake:1,voice:1,autoEquip:1},limit=10;
 let starts,travel;
 const defaultStarts=[[10,17],[10,3],[3,10],[17,10],[2,2],[18,2],[18,18],[2,18],[10,5],[10,15],[6,10],[14,10]];
 // Slot rank is independent of the original sprite and sound indices.
@@ -713,14 +729,41 @@ function shotSound(p,listener){
  sound(melee(p)?'hit':weaponSounds[visibleGun(p)],p===listener?1:.36,p,listener)
 }
 const tierColors=['#d2d7d9','#81ff9a','#4addff','#c48aff','#ffac3a','#ff4863'];
+const startingBolts=2;
 const capacities=[10,48,3,5,8,36], packs=[5,24,1,3,5,20];
 // A box covers a short fight. Piercing bolts and rockets are worth a detour.
 const refills=[3,24,1,2,3,16],ammoDelay=[7,5,11,9,7,6];
-const cooldown=[.5,.22,.85,.61,.48,.16,.46], power=[60,14,230,110,70,17,45];
+const cooldown=[.5,.22,.85,.61,.48,.16,.46], power=[63,14,230,110,70,17,45];
 const armorCap=200,legacySlots=3,spawnShield=2.5;
-function prepareMap(id){
+// In crowded rooms, spend more of each life fighting through crossfire
+// and less of the round waiting to respawn. The full shield stays at 2.5s.
+const crowdPressure=fullAt=>room?clamp((players.length-arenaMinimum)/(fullAt-arenaMinimum)):0;
+const guardDuration=5;
+// Second Wind is for the high-crossfire rooms where Guard is at full strength.
+const secondWindAt=20;
+const secondWindActive=()=>room&&players.length>=secondWindAt;
+// Ramp the faster respawns more gradually so mid-sized rooms don't
+// replace every saved life with another immediate exchange.
+function playerRespawnDelay(){
+ const delay=2.1-1.1*crowdPressure(22);
+ if(!secondWindActive())return delay;
+ const reduction=min(.3,.2+.0125*(players.length-secondWindAt));
+ return delay-reduction
+}
+const recoveryTarget=200;
+function spawnGuard(p){
+ // Once immunity ends the same snapshot timer counts down through zero.
+ if(!p.peer||p.dead||p.immune>0||p.immune<=-guardDuration||empowered(p))return 0;
+ return .75*crowdPressure(20)*(1+p.immune/guardDuration)
+}
+function prepareMap(id,crowded=false){
  const layout=layouts[id];
- if(layout.geometry)return layout.geometry;
+ const key=crowded?'crowdedGeometry':'geometry';
+ if(layout[key])return layout[key];
+ const tiles=layout.tiles.slice();
+ if(crowded)for(const [x,y] of layout.pillars){
+  tiles[y]=tiles[y].slice(0,x)+'T'+tiles[y].slice(x+1)
+ }
  const {terrain,steps}=elevations(id),drops=[],locations=[];
  const court=(layout.starts??defaultStarts).map(([x,y])=>({x:x+inset+.5,y:y+inset+.5}));
  const wings=layout.wings.map(([x,y])=>({x:x+.5,y:y+.5}));
@@ -738,7 +781,7 @@ function prepareMap(id){
   travel[x+y*N]={x:x+.5,y:y+.5,exit:{x:u+.5,y:v+.5}}
  }
  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
-  const pt={x:x+.5,y:y+.5},k=layout.tiles[y][x];
+  const pt={x:x+.5,y:y+.5},k=tiles[y][x];
   if('ha'.includes(k))drops.push({...pt,k,t:0});
   if(ammoTile(k))drops.push({...pt,k:'i',gun:slots[+k],t:0});
   if('.n'.includes(k)&&!steps[indexAt(pt.x,pt.y)]&&starts.every(s=>dist(s,pt)>1.65))locations.push(pt)
@@ -747,18 +790,20 @@ function prepareMap(id){
  // Keep weapons available in the center and in the connected wings.
  const caches=Array.from({length:10},(_,i)=>({k:'w',x:0,y:0,t:0,gun:1,outer:i>=4}));
  drops.push(...caches);
- return layout.geometry={starts,map:layout.tiles,levelNames:layout.levels,terrain,steps,drops,locations,legacyDropCount,caches,travel}
+ return layout[key]={id,crowded,starts,map:tiles,levelNames:layout.levels,terrain,steps,drops,locations,legacyDropCount,caches,travel}
 }
-function activateMap(id){
+function activateMap(id,crowded=false){
  mapId=id;
- ({starts,map,levelNames,terrain,steps,drops,locations,legacyDropCount,caches,travel}=prepareMap(id))
+ activeLevel=prepareMap(id,crowded);
+ ({starts,map,levelNames,terrain,steps,drops,locations,legacyDropCount,caches,travel}=activeLevel)
 }
 activateMap(0);
 function rollGun(n=rand()*100){
  return ranks[n<45?1:n<73?2:n<89?3:n<97?4:5]
 }
 function relocate(d){
- const region=locations.filter(p=>!travel[floor(p.x)+floor(p.y)*N]&&(max(abs(p.x-N/2),abs(p.y-N/2))>=10)===d.outer);
+ const region=locations.filter(p=>!travel[floor(p.x)+floor(p.y)*N]&&
+  (berserk?.x==null||dist(p,berserk)>1)&&(max(abs(p.x-N/2),abs(p.y-N/2))>=10)===d.outer);
  const valid=region.filter(p=>dist(p,d)>2.5&&caches.every(q=>q===d||!q.x||dist(q,p)>4)&&
   players.every(q=>q.dead||dist(q,p)>2));
  const spot=choice(valid.length?valid:region);
@@ -766,7 +811,31 @@ function relocate(d){
 }
 const enemyDropLife=10,enemyDropLimit=16;
 let enemyDrops=[];
+// One contested drop per arena. The simulation owns the deadline at each
+// stage, so neither a late join nor a slow renderer restarts a countdown.
+const firstDrop=20,dropWarning=3,orbLife=20,berserkLife=10;
+let nextDrop=firstDrop,berserk=null;
+const empowered=p=>!!p&&berserk?.holder===p&&clock<berserk.until;
+function updateBerserk(){
+ if(!berserk&&clock+1e-8>=nextDrop){
+  berserk={until:nextDrop+dropWarning};
+  nextDrop+=55+floor(rand()*26)
+ }
+ if(!berserk||clock+1e-8<berserk.until)return;
+ if(berserk.holder||berserk.x!=null){berserk=null;return}
+ const floorSpots=locations.filter(d=>!travel[floor(d.x)+floor(d.y)*N]&&
+  drops.every(q=>dist(d,q)>1));
+ const open=floorSpots.filter(d=>players.every(p=>p.dead||dist(d,p)>2));
+ berserk={...choice(open.length?open:floorSpots),until:berserk.until+orbLife}
+}
+function claimBerserk(p){
+ if(berserk?.x==null||!human(p)||p.dead||!inReach(p,berserk))return;
+ berserk={holder:p,until:clock+berserkLife};
+ p.immune=0;
+ sound('power',1,p)
+}
 function resetLoot(){
+ berserk=null;nextDrop=firstDrop;
  enemyDrops=[];
  for(const d of drops)d.t=0;
  for(const d of caches){d.x=0;d.y=0}
@@ -825,7 +894,8 @@ function takeWeapon(p,k){
  const first=!(p.owned&(1<<k)),empty=outOfAmmo(p);
  p.owned|=1<<k;
  p.ammo[k]=min(capacities[k],p.ammo[k]+packs[k]);
- if(first||empty){
+ const auto=p===me?opts.autoEquip:!p.manualPickup;
+ if((first&&auto)||empty){
   equip(p,k);
   if(p===me)smirk=.65
  }
@@ -896,6 +966,12 @@ function fragEvent(p,q,t,previous){
 const human=p=>p===me||!!p.peer;
 // Keep bot scores for round outcomes, separate from the human scoreboard.
 const playerScores=()=>rankedPlayers().filter(human);
+const seatName=p=>human(p)?p.name:'BOT '+(p.slot+(room?1:0));
+function standings(){
+ const order=rankedPlayers();
+ if(!room)return order;
+ return order.filter((p,i)=>human(p)||!i&&p.kills>0)
+}
 const showFrag=(p,q)=>human(p)||human(q);
 
 // Personal medals are derived from accepted scores. No scoring bonuses, extra
@@ -903,14 +979,15 @@ const showFrag=(p,q)=>human(p)||human(q);
 const identity=p=>p.peer||p.slot;
 const milestones={3:'KILLING SPREE',5:'RAMPAGE',8:'UNSTOPPABLE'};
 let roundEvent;
-let bestRun=0,revengeCount=0,watching=false,watchPeer='',privateCode='',raceDate='',training=false;
+let bestRun=0,revengeCount=0,watching=false,watchPeer='',privateCode='',raceDate='',raceVersion,training=false;
 const difficulty=()=>raceDate?1:training?0:opts.skill;
 let streak=0,chain=0,lastFrag=-Infinity,revengeTarget=null,medal=null;
 function lostLife(killer){
  streak=chain=0;lastFrag=-Infinity;medal=null;
  revengeTarget=killer?identity(killer):null
 }
-function earnedFrag(victim,time){
+const aerialTitle='DEATH FROM ABOVE';
+function earnedFrag(victim,time,aerial=false,pierced=0){
  const revenge=revengeTarget!==null&&victim&&identity(victim)===revengeTarget;
  if(revenge){revengeTarget=null;revengeCount++}
  streak++;bestRun=max(streak,bestRun);
@@ -918,11 +995,14 @@ function earnedFrag(victim,time){
  lastFrag=time;
  const combo=chain>=4?'SLAUGHTER':chain===3?'TRIPLE KILL':chain===2?'DOUBLE KILL':'';
  const milestone=milestones[streak];
- const title=revenge?'REVENGE':(streak>=5&&milestone)||combo||milestone;
+ // Count the bolt separately so its third kill still gets the call mid-streak.
+ const title=aerial?(pierced===3?'TRIPLE KILL':combo||(revenge?'REVENGE':milestone)||aerialTitle)
+  :revenge?'REVENGE':(streak>=5&&milestone)||combo||milestone;
  if(title){
   // A single blast can frag several players. Keep the revenge credit even
   // when the final frag upgrades the spoken award.
-  medal={title,time,revenge:!!revenge||!!(medal?.revenge&&medal.time===time)}
+  if(medal?.pierced>=3&&time-medal.time<3&&pierced<3)return;
+  medal={title,time,aerial,pierced,revenge:!!revenge||!!(medal?.revenge&&medal.time===time)}
  }
 }
 function resetRun(){
@@ -930,7 +1010,7 @@ function resetRun(){
 }
 function disconnect(){
  room?.leave();room=null;activity=[];resetRun();
- watching=training=false;watchPeer=privateCode=raceDate='';raceSeed=null
+ watching=training=false;watchPeer=privateCode=raceDate='';raceVersion=undefined;raceSeed=null
 }
 // Compare accepted snapshots by connection ID. Slots and names can be reused.
 function updateActivity(self,next){
@@ -958,19 +1038,27 @@ function online(nickname,random,code='',watch=false){
   })[reason]||'Room unavailable. Try again.')
  }})
 }
-function allocate(slot,peer,skin,nickname,random){
+function allocate(slot,peer,skin,nickname,random,population){
  const p={slot,peer,id:skin,suit:skin,name:'BOT',kills:0,deaths:0};
  // A late join gets the same cover and distance check as a respawn.
- spawn(p,peer&&clock>0?undefined:starts[slot%starts.length]);
+ spawn(p,peer&&clock>0?undefined:starts[slot%starts.length],population);
  if(peer)giveName(p,nickname,random)
  return p
 }
+// Zero means alive. A negative timer keeps a finished countdown dead on the wire.
+const awaitingResume=-1;
 function resetArena(){
- activateMap(roundId?nextMap():0);
+ // Lock cover for the round. Roster changes must never move a wall under a player.
+ const id=roundId?nextMap():0;
+ activateMap(id,!!layouts[id].pillars&&players.length>=perimeterAt);
  roundId++;clock=0;winner=null;champion=null;secondsLeft=roundSeconds;nextIn=0;
  feed=[];orbs=[];rails=[];corpses=[];particles=[];
  rollRoster();
- for(const p of players){p.kills=p.deaths=0;spawn(p,starts[p.slot%starts.length])}
+ for(const p of players){
+  const waiting=p.paused&&p.dead;
+  p.kills=p.deaths=p.humanFrags=p.botFrags=0;spawn(p,starts[p.slot%starts.length]);
+  if(waiting){p.dead=awaitingResume;p.hp=0}
+ }
  resetLoot()
 }
 function finishArena(){
@@ -1064,8 +1152,11 @@ function remote(p,dt){
 const packed=['x','y','z','angle','hp','armor','gun','kills','deaths','dead','immune','cool','hurt','burst','anim','vx','vy','vz','owned'];
 const quant=v=>round(v*1000)/1000;
 const finiteList=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(v=>Number.isFinite(v)&&abs(v)<1e6);
-let dashPressed=false;
+// Bit 3 is outside the seven weapon IDs. Use it only with a supporting arena.
+const manualPickupBit=8;
+let dashPressed=false,canKeepGun=false;
 const arena={
+ paused:()=>mode==='menu',
  suspended:()=>!!(me.dead||nextIn),
  hidden:()=>!!document.hidden,suit:()=>suit,
  roster(self,peers){
@@ -1075,6 +1166,8 @@ const arena={
    me.peer=self;me.slot??=0;me.id=me.suit=suit
   }
   const known=new Map(peers);
+  // Give simultaneous arrivals the same start regardless of insertion order.
+  const population=known.size+Number(!!self&&!known.has(self));
   players=players.filter(p=>p===me||!p.peer||known.has(p.peer));
   for(const [id,data] of peers){
    if(players.some(p=>p.peer===id))continue;
@@ -1085,13 +1178,14 @@ const arena={
    }
    let i=0;while(players.some(p=>p.slot===i))i++;
    if(i>=32)break;
-   players.push(allocate(i,id,data.suit,data.nickname,data.random))
+   players.push(allocate(i,id,data.suit,data.nickname,data.random,population))
   }
   for(let i=0;players.length<arenaMinimum&&i<arenaMinimum;i++){
    if(!players.some(p=>p.slot===i))players.push(allocate(i,null,rollBot()))
   }
   orbs=orbs.filter(o=>players.includes(o.owner));
   rails=rails.filter(r=>players.includes(r.owner));
+  if(berserk?.holder&&!players.includes(berserk.holder))berserk=null;
   feed=feed.filter(h=>players.includes(h.p)&&players.includes(h.q));
   for(const p of players){
    if(p.target&&!players.includes(p.target))p.target=null;
@@ -1100,14 +1194,19 @@ const arena={
  },
  controls(){
   const data=[+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown),+!!keys.KeyD-!!keys.KeyA,
-    +!!(keys.ShiftLeft||keys.ShiftRight)+(dashPressed?2:0),me.angle,look,me.gun,mouse||held||keys.KeyJ?1:cancelFire?-1:0,jumpSeq];
+    +!!(keys.ShiftLeft||keys.ShiftRight)+(dashPressed?2:0),me.angle,look,me.gun|(!opts.autoEquip&&canKeepGun?manualPickupBit:0),mouse||held||keys.KeyJ?1:cancelFire?-1:0,jumpSeq];
   held=cancelFire=dashPressed=false;return data
  },
  input(peer,data){
   if(!finiteList(data,8)||![0,1].every(i=>[-1,0,1].includes(data[i]))||abs(data[3])>3.15||
-   ![0,1,2,3].includes(data[2])||![-1,0,1].includes(data[6])||abs(data[4])>.53||!slots.includes(data[5])||!Number.isInteger(data[7]))return;
+   ![0,1,2,3,4].includes(data[2])||![-1,0,1].includes(data[6])||abs(data[4])>.53||!(slots.includes(data[5])||slots.includes(data[5]-manualPickupBit))||!Number.isInteger(data[7]))return;
   const p=players.find(q=>q.peer===peer);
   if(p&&p!==me){
+   // The menu stops controls, but a living player remains vulnerable.
+   p.manualPickup=data[5]>=manualPickupBit;
+   if(p.manualPickup){data=data.slice();data[5]-=manualPickupBit}
+   p.paused=data[2]===4;
+   if(p.paused){p.cmd=p.dashRequest=null;resetTrigger(p);return}
    p.cmd=data;p.at=Date.now();
    if(data[2]&2)p.dashRequest=data;
    if(data[6]<0)resetTrigger(p);else p.pressed=p.pressed||!!data[6]
@@ -1116,11 +1215,20 @@ const arena={
  snapshot(){
   const elevated=[];
   return {r:roundId,t:quant(clock),m:mapId,left:secondsLeft,nextIn,champion,elevated,
+    manualPickup:true,crowded:activeLevel.crowded,
+    recovery:secondWindActive()?players.map(p=>p.recovery):undefined,
+    // Preserve the launch state even if the feed overflows or the shooter lands.
+    airFrags:players.filter(p=>p.airFrag&&clock-p.airFrag.time<3)
+     .map(p=>[p.slot,p.airFrag.score,p.airFrag.pierced]),
+    rushing:players.filter(p=>p.windup>0).map(p=>p.slot),
+    split:nextIn?players.filter(human).map(p=>[p.slot,p.humanFrags||0,p.botFrags||0]):undefined,
+    berserk:berserk?{until:quant(berserk.until),x:berserk.x,y:berserk.y,holder:berserk.holder?.slot}:undefined,
     w:players.includes(winner)?winner.slot:-1,
     // Older pages require a walkable position below z=5 and read air as a
     // boolean. Send the actual position separately when over a roof or high up.
     p:players.map(p=>{
      const v=packed.map(k=>quant(p[k]));
+     if(p.dead&&!v[9])v[9]=.001; // Don't round the last fraction of a tick into a live player.
      if(p.gun===fang)v[6]=1; // Older pages can display Pulse in its place.
      let air=p.lift?p.lift+2:p.boost?2:+p.air;
      if(p.z>5||!free(p.x,p.y)){
@@ -1161,7 +1269,9 @@ const arena={
     !Number.isInteger(wait)||wait<0||wait>breakSeconds||((left===0)!==(wait>0))||
     (s?.champion!=null&&s.champion!=='BOT'&&!validName(s.champion)))return false;
   // Validate against the incoming map before touching the current world.
-  const level=prepareMap(id);
+  if(!s||(s.crowded!==undefined&&typeof s.crowded!=='boolean'))return false;
+  if(s.crowded&&!layouts[id].pillars)return false;
+  const level=prepareMap(id,s.crowded);
   const validCrate=v=>ranks.slice(1).includes(v[2])&&level.locations.some(p=>p.x===v[0]&&p.y===v[1]);
   const extra=s?.moreLoot??[],shots=s?.rails??[],rewards=s?.enemyDrops??[];
   if(!Array.isArray(rewards)||rewards.length>enemyDropLimit||!rewards.every(v=>finiteList(v,4)&&
@@ -1179,6 +1289,8 @@ const arena={
     !Array.isArray(extra)||(extra.length&&extra.length!==caches.length-legacySlots)||!extra.every(v=>finiteList(v,4)&&validCrate(v)&&v[3]>=0)||
     !Array.isArray(s.p)||s.p.length>32||!finiteList(s.d,level.legacyDropCount)||!Array.isArray(s.o)||s.o.length>96||
     !Array.isArray(s.f)||s.f.length>3||!s.o.every(o=>finiteList(o,8))||!s.f.every(f=>finiteList(f,3)))return false;
+  if(s.recovery!==undefined&&(!finiteList(s.recovery,s.p.length)||
+     !s.recovery.every(n=>Number.isInteger(n)&&n>=0&&n<=recoveryTarget)))return false;
   const next=[],seen=new Set();
   for(const row of s.p){
    if(!Array.isArray(row))return false;
@@ -1198,6 +1310,7 @@ const arena={
    const p={slot,peer,id,tag,killer,charge:0,name:peer?nickname:'BOT',ammo:ammo.slice(),air:!!air,boost:air===2,lift,path:[],roam:0,think:0,react:.3,strafe:1};
    if(!peer&&id===skeletonId&&tag===impTag)p.id=impId;
    packed.forEach((k,i)=>p[k]=v[i]);
+   p.recovery=s.recovery?.[next.length];
    if(sky)[p.x,p.y,p.z]=air;
    next.push(p)
   }
@@ -1210,7 +1323,7 @@ const arena={
    if(!finiteList(entry,4))return false;
    const [slot,x,y,z]=entry,p=next.find(q=>q.slot===slot);
    if(!p||raised.has(slot)||x<.23||y<.23||x>N-.23||y>N-.23||z<0||z>14||
-      z+.002<standingZ(x,y,id,.233))return false;
+      z+.002<standingZ(x,y,level,.233))return false;
    raised.add(slot);Object.assign(p,{x,y,z})
   }
   const blades=s.blades??[];
@@ -1249,11 +1362,50 @@ const arena={
   const local=next.find(p=>p.peer===self);
   if(!local||next.filter(p=>p.peer===self).length!==1)return false;
   const bySlot=i=>next.find(p=>p.slot===i);
-  const first=me.peer!==self||me.slot!==local.slot||roundId!==s.r||mapId!==id||!me.synced;
+  const airFrags=s.airFrags??[];
+  if(!Array.isArray(airFrags)||airFrags.length>next.length)return false;
+  for(const row of airFrags){
+   if(!finiteList(row,3)||!row.every(Number.isSafeInteger))return false;
+   const [slot,score,pierced]=row,p=bySlot(slot);
+   if(!p?.peer||p.airFrag||score>p.kills||pierced<0||pierced>31)return false;
+   p.airFrag={score,pierced,time:s.t}
+  }
+  const rushing=s.rushing??[],split=s.split??[];
+  if(!Array.isArray(rushing)||rushing.length>arenaMinimum||!Array.isArray(split)||split.length>next.length)return false;
+  for(const slot of rushing){
+   const p=bySlot(slot);
+   if(!p||p.peer||p.id!==ravagerId||p.windup)return false;
+   p.windup=.3
+  }
+  for(const row of split){
+   if(!finiteList(row,3)||!row.every(n=>Number.isSafeInteger(n)&&n>=0))return false;
+   const p=bySlot(row[0]);
+   if(!p?.peer||p.botFrags!=null)return false;
+   p.humanFrags=row[1];p.botFrags=row[2]
+  }
+  let event=null;
+  if(s.berserk!=null){
+   const {until,x,y,holder}=s.berserk;
+   const remaining=until-s.t;
+   if(!Number.isFinite(until)||remaining<0)return false;
+   if(holder!=null){
+    const owner=bySlot(holder);
+    if(!owner?.peer||owner.dead||x!=null||y!=null||remaining>berserkLife+.001)return false;
+    event={holder:owner,until}
+   }else if(x!=null||y!=null){
+    if(remaining>orbLife+.001||!level.locations.some(p=>p.x===x&&p.y===y)||
+      level.travel[floor(x)+floor(y)*N])return false;
+    event={x,y,until}
+   }else{
+    if(remaining>dropWarning+.001)return false;
+    event={until}
+   }
+  }
+  const first=me.peer!==self||me.slot!==local.slot||roundId!==s.r||activeLevel!==level||!me.synced;
   if(first)resetRun();
   else if(revengeTarget!==null&&!next.some(q=>identity(q)===revengeTarget))revengeTarget=null;
   updateActivity(self,next);
-  if(id!==mapId)activateMap(id);
+  if(activeLevel!==level)activateMap(id,level.crowded);
   const ended=!!nextIn;
   secondsLeft=left;nextIn=wait;champion=s.champion??null;
   // Resolve the listener before playing any events, regardless of roster order.
@@ -1291,18 +1443,24 @@ const arena={
       if(q.killer===p.slot&&players.some(before=>identity(before)===identity(q)&&before.deaths<q.deaths))recent.push(q)
      }
      if(!p.dead&&p.deaths===old.deaths){
-      for(let i=min(delta,32)-1;i>=0;i--)earnedFrag(recent[i],s.t)
+      for(let i=min(delta,32)-1;i>=0;i--){
+       const aerial=p.airFrag?.score===p.kills-i;
+       earnedFrag(recent[i],s.t,aerial,aerial?p.airFrag.pierced:0)
+      }
      }
      smirk=1.35;hit=.3;notify(fragNotice(recent[0]));sound('frag')
     }
     if(!p.dead&&!old.dead){
-      if(p.hp>old.hp){flash=.16;notify('HEALTH +'+(p.hp-old.hp));sound('pick')}
+      if(p.hp>old.hp){
+       const recovered=p.recovery===recoveryTarget&&old.recovery<recoveryTarget;
+       flash=.16;notify((recovered?'SECOND WIND +':'HEALTH +')+(p.hp-old.hp));sound('pick')
+      }
       const refill=ranks.find(k=>p.ammo[k]>old.ammo[k]);
       if(refill!==undefined&&p.owned===old.owned){
        flash=.16;notify(weaponNames[refill]+' +'+(p.ammo[refill]-old.ammo[refill]));sound('ammo')
       }
       if(p.armor>old.armor){flash=.16;notify('ARMOR +'+(p.armor-old.armor));sound('pick')}
-      if((p.owned&~old.owned)!==0){swap=.22;flash=.16;smirk=.65;notify('GOT '+weaponNames[p.gun]);sound('power')}
+      if((p.owned&~old.owned)!==0){swap=.22;flash=.16;smirk=.65;notify('GOT '+weaponNames[ranks.find(k=>(p.owned&~old.owned)&(1<<k))]);sound('power')}
       else if(old.gun!==p.gun&&swap>0&&available(p,old.gun)&&old.owned===p.owned&&
        !(outOfAmmo(old)&&p.ammo.some(n=>n>0)))p.gun=old.gun
     }
@@ -1315,7 +1473,8 @@ const arena={
    if(!me.synced&&!nextIn)sound('begin');
    notify(watching?'WATCHING '+local.name:me.synced?'MOST FRAGS WINS':'YOU ARE '+local.name)
   }
-  local.synced=true;me=local;players=next;roundId=s.r;clock=s.t;
+  canKeepGun=s.manualPickup===true;
+  local.synced=true;me=local;players=next;roundId=s.r;clock=s.t;berserk=event;
   enemyDrops=rewards.map(([x,y,gun,t])=>({x,y,k:gun===-1?'h':'i',gun,t:0,until:clock+t}));
   s.d.forEach((t,i)=>drops[i].t=t);
   s.loot.forEach(([x,y,gun],i)=>Object.assign(caches[i],{x,y,gun}));
@@ -1379,8 +1538,8 @@ const botRoles=[
 const byDifficulty=[impId,ravagerId,veilId,bastionId,skeletonId];
 // Use the server's round timer even when physics skips a slow frame.
 const roundElapsed=()=>room?roundSeconds-secondsLeft:clock;
-// Solo can end well before two minutes. Let a close finish speed up
-// reinforcements and supplies without unlocking any enemy early.
+// Supply and respawn pacing use the current leader. Introductions are once
+// per round, so suicides and seat changes can't retrigger a milestone.
 function pressure(){
  const elapsed=roundElapsed()/roundSeconds;
  return clamp(room?elapsed:max(elapsed,...players.map(p=>p.kills/limit)))
@@ -1407,7 +1566,28 @@ function rollBot(except=null,roll=rand()){
  for(const id of pool)if((pick-=chance(botRoles[id]))<0)return id;
  return impId
 }
+const introduced=new Set();
+let lastShot=null,investigator=null,nextSearch=0;
+let alertText='',alertUntil=0,matchPoint=false;
+function alertFight(text){
+ alertText=text;alertUntil=clock+1.8
+}
+function reinforcement(p){
+ if(room||training)return rollBot(p);
+ const skill=difficulty(),lead=max(...players.map(q=>q.kills));
+ if(skill&&lead>=3&&!introduced.has(ravagerId))return ravagerId;
+ if(lead>=4&&!introduced.has(veilId))return veilId;
+ const elite=skill===2?skeletonId:bastionId;
+ const occupied=players.some(q=>q!==p&&!human(q)&&!q.dead&&botRoles[q.id].unique);
+ if(skill&&lead>=7&&!introduced.has(elite)&&!occupied&&!me.dead&&me.immune<=0)return elite;
+ const id=rollBot(p);
+ // Avoid simultaneous elite fights on Hard, or introducing the late
+ // opponent while the player is still waiting for a fresh life.
+ if(botRoles[id].unique&&(skill===2&&occupied||!introduced.has(id)&&(me.dead||me.immune>0)))return veilId;
+ return id
+}
 function rollRoster(){
+ introduced.clear();lastShot=investigator=null;nextSearch=alertUntil=0;alertText='';matchPoint=false;
  const bots=players.filter(p=>!human(p));
  // A new round starts with no elite slots reserved by the old lineup.
  for(const p of bots){p.id=null;p.dead=0}
@@ -1418,29 +1598,52 @@ const crowned=p=>!human(p)&&p.id===skeletonId;
 function fighterLabel(p){
  return human(p)?p.name:botRoles[p.id].label??p.name
 }
-function spawn(p,start){
+function spawn(p,start,population=players.length){
+ p.airFrag=null;
  resetTrigger(p);
  p.dash=p.dashRequest=null;
  p.airJumped=p.boost=false;p.lift=0;p.killedBy=null;
- let pos=start||starts.slice().sort((a,b)=>safety(b)-safety(a))[0];
- function safety(o){
+ let pos=start;
+ if(!pos){
+  // Score each start once. Equal scores keep map order.
   const rivals=players.filter(q=>q!==p&&!q.dead);
-  const nearest=min(...rivals.map(q=>dist(o,q)));
-  const risk=min(...rivals.map(q=>dist(o,q)-(sight(o,q)?6:0)));
-  return min(10,risk)-max(0,nearest-10)*.3
+  const usePerimeter=activeLevel.crowded&&population>=perimeterAt;
+  let best=-Infinity;
+  for(const candidate of starts){
+   let nearest=Infinity,risk=10;
+   for(const q of rivals){
+    const d=dist(q,candidate);
+    nearest=min(nearest,d);
+    if(d-6<risk)risk=min(risk,d-(sight(q,candidate)?6:0))
+   }
+   // Favor the outer four lanes by one full risk score, but never boost
+   // a start within three tiles of a rival. Keep all starts as fallbacks.
+   const perimeter=usePerimeter&&nearest>=3&&max(abs(candidate.x-N/2),abs(candidate.y-N/2))>=14;
+   const score=risk-max(0,nearest-10)*.3+(perimeter?10:0);
+   if(!pos||score>best){best=score;pos=candidate}
+  }
  }
  const imp=p.id===impId,player=human(p);
  const gun=player?3:1;
- const ammo=[0,capacities[1],0,player?capacities[3]:0,0,0];
- const hp=imp?power[1]:100,armor=player?25:botRoles[p.id??skeletonId].armor;
+ const ammo=[0,capacities[1],0,player?startingBolts:0,0,0];
+ // Keep the starting health cap for the entire life, even if the roster changes.
+ const bonus=player&&room?round(25*clamp((population-arenaMinimum)/(32-arenaMinimum))):0;
+ const hp=imp?power[1]:100+2*bonus,armor=player?25+bonus:botRoles[p.id??skeletonId].armor;
+ p.spawnHealth=hp;p.recovery=0;
  const immune=player?spawnShield:imp?0:start?.7:1.35;
  Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp,armor,salvo:0,rush:0,dodge:0,vx:0,vy:0,dead:0,angle:atan2(N/2-pos.y,N/2-pos.x),cool:.28,immune,gun,owned:(1<<1)|(1<<gun),ammo,pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:-1,lastGun:null,think:0,strafe:1,react:.6});
  // Corner spawns look along the staircase, clear of the corner buttresses.
  if(mapId===0&&abs(pos.x-N/2)===8&&abs(pos.y-N/2)===8)p.angle=pos.y<N/2?Math.PI/2:-Math.PI/2;
+ if(!player){
+  p.quietSince=clock;p.windup=0;
+  if(investigator===p)investigator=null;
+  if(!room&&!training&&botRoles[p.id]?.unique&&!introduced.has(p.id)&&!matchPoint)alertFight(combatName(p)+' INBOUND');
+  introduced.add(p.id)
+ }
  if(p===me){smirk=pain=0;cameraZ=p.z;look=land=0;ouch=kick=hit=walk=swap=velocity=noteTime=0;flash=.2;if(!start)sound('respawn')}
 }
 function preparePlayer(id){
- lostLife();
+ lostLife();berserk=null;
  activateMap(id);enemyDrops=[];nextIn=0;champion=null;secondsLeft=roundSeconds;
  suit=floor(rand()*4);
  clock=0;feed=[];orbs=[];rails=[];particles=[];corpses=[];winner=null;
@@ -1480,12 +1683,16 @@ function blocksShot(x,y,z){
  return z<=surfaceZ(x,y)
 }
 function sight(a,b){
+ // Traverse in a canonical direction. A ray through a grid vertex enters
+ // the diagonal cell directly, touching neither side for a positive distance.
+ if(a.x>b.x||a.x===b.x&&a.y>b.y){const swap=a;a=b;b=swap}
  let x=floor(a.x*2),y=floor(a.y*2),X=floor(b.x*2),Y=floor(b.y*2),dx=b.x-a.x,dy=b.y-a.y,sx=dx<0?-1:1,sy=dy<0?-1:1;
  let tx=abs(.5/(dx||1e-10)),ty=abs(.5/(dy||1e-10)),rx=(dx<0?a.x*2-x:x+1-a.x*2)*tx,ry=(dy<0?a.y*2-y:y+1-a.y*2)*ty;
  let za=(a.z??ground(a.x,a.y))+.54,zb=(b.z??ground(b.x,b.y))+.54;
  while(x!==X||y!==Y){
   let entry=min(rx,ry);
-  if(y===Y||x!==X&&rx<ry){x+=sx;rx+=tx}else{y+=sy;ry+=ty}
+  if(x!==X&&y!==Y&&abs(rx-ry)<1e-10){x+=sx;y+=sy;rx+=tx;ry+=ty}
+  else if(y===Y||x!==X&&rx<ry){x+=sx;rx+=tx}else{y+=sy;ry+=ty}
   const z=za+(zb-za)*(zb>za?entry:min(1,rx,ry));
   if(wall(x/2,y/2)){
    if(blocksShot(x/2,y/2,z))return false
@@ -1517,7 +1724,7 @@ function navigation(){
 const queue=new Int16Array(N*N),prevTile=new Int16Array(N*N);
 function route(a,b){
  const s=floor(a.x)+floor(a.y)*N,t=floor(b.x)+floor(b.y)*N;
- const links=layouts[mapId].links??=navigation();
+ const links=activeLevel.links??=navigation();
  prevTile.fill(-1);prevTile[s]=s;queue[0]=s;
  for(let k=0,end=1;k<end&&prevTile[t]===-1;k++){
   const i=queue[k];
@@ -1538,8 +1745,27 @@ function swipe(p,t){
  p.cool=role.recovery;p.burst=.095;p.immune=0;
  shotSound(p,me);damage(t,p,role.damage)
 }
+// One idle Imp can investigate a recent shot. Bound path searches across
+// the whole match and never update the destination from a hidden player.
+function investigate(p){
+ if(clock-lastShot.time>10){
+  if(investigator)investigator.path=[];
+  investigator=lastShot=null;return
+ }
+ if(investigator?.dead)investigator=null;
+ if(investigator&&investigator!==p)return;
+ if(clock>=nextSearch&&clock-p.quietSince>3&&dist(p,lastShot)<22){
+  nextSearch=clock+2;
+  p.path=route(p,lastShot).slice(0,6);
+  if(p.path.length)investigator=p
+ }
+ while(p.path.length&&dist(p.path[0],p)<.22)p.path.shift();
+ if(!p.path.length){investigator=null;return}
+ const q=p.path[0];
+ p.angle=atan2(q.y-p.y,q.x-p.x);p.roam=.25
+}
 function impBrain(p,dt){
- // No pathfinding or memory. A lost line of sight ends the chase.
+ // A lost line of sight ends the chase. Gunfire only reveals a fixed point.
  if(p.target&&(p.target.dead||p.target.immune>0||!sight(p,p.target))){p.target=null;p.roam=0}
  if(p.think<=0){
   p.think=.14;
@@ -1554,12 +1780,15 @@ function impBrain(p,dt){
  }
  const t=p.target,x=p.x,y=p.y;
  if(t){
+  if(investigator===p){investigator=null;p.path=[]}
+  p.quietSince=clock;
   const d=dist(p,t);
   p.angle=atan2(t.y-y,t.x-x);
   const step=min(max(0,d-.61),dt*(3.25+.3*difficulty()));
   move(p,step*cos(p.angle),step*sin(p.angle));
   swipe(p,t)
  }else{
+  if(lastShot)investigate(p);
   if(p.roam<=0){
    // Roam faster through empty corridors. Turn inward at the outskirts,
    // without tracking anyone behind cover or planning a route.
@@ -1665,7 +1894,7 @@ function bot(p,dt){
   : dist(p,t)+(human(t)&&players.some(q=>q!==p&&!q.dead&&q.target===t)?2.5:0);
  const targets=players.filter(t=>t!==p&&!t.dead&&t.immune<.35&&sight(p,t)).sort((a,b)=>priority(a)-priority(b));
  if(p.target!==targets[0]){
- p.target=targets[0];p.react=.14+rand()*.3+.16*(2-difficulty());p.roam=0;
+ p.windup=0;p.target=targets[0];p.react=.14+rand()*.3+.16*(2-difficulty());p.roam=0;
  if(p.target&&human(p.target))p.react+=skill.reaction;
  if(p.id===veilId)p.react+=.18;
  if(p.id===skeletonId)p.react*=.55;
@@ -1716,11 +1945,15 @@ function bot(p,dt){
   u=p.strafe*(p.dodge>.28?1.5:finish ? .38 : .77)
  }else if(p.id===ravagerId){
   // Commit to a short rush, then circle at close range before the next one.
-  if(!p.rush&&p.react<=0&&d>2.6)p.rush=2.1;
+  if(!p.rush&&p.react<=0&&d>2.6){
+   if(!p.windup)p.windup=.3;
+   p.windup=max(0,p.windup-dt);
+   if(!p.windup)p.rush=2.1
+  }else p.windup=0;
   const rushing=p.rush>1.65&&d>1.1;
   const recovering=p.cool>.48;
-  f=rushing?1.8:recovering?-.32:clamp((d-.7)*2,-.55,.84);
-  u=p.strafe*(rushing ? .08 : recovering ? .85 : .22)
+  f=p.windup?0:rushing?1.8:recovering?-.32:clamp((d-.7)*2,-.55,.84);
+  u=p.windup?0:p.strafe*(rushing ? .08 : recovering ? .85 : .22)
  }else if(p.id===veilId){
   // Kite at the edge of Arc range. Sidestep after each shot.
   f=clamp((d-6.8)*.52,-.96,.68);
@@ -1747,25 +1980,49 @@ function notify(s){notice=s;noteTime=1.5}
 function leaveRemains(p,t){
  corpses.push({x:p.x,y:p.y,z:surfaceZ(p.x,p.y),id:p.id,peer:p.peer,slot:p.slot,gun:p.gun,t})
 }
-function damage(q,p,value){
- if(winner||q.dead||q.immune>0)return;
+function earnRecovery(p,q,shot,amount){
+ // Only credit actual damage from this life. A delayed rocket can outlive
+ // its shooter, and a piercing bolt can cross the threshold only once.
+ if(!p.peer||!q.peer||p===q||p.dead||p.recovery>=recoveryTarget||
+    empowered(p)||(shot.owner&&shot.life!==p.deaths))return;
+ if(!secondWindActive())return;
+ p.recovery=min(recoveryTarget,p.recovery+amount);
+ if(p.recovery===recoveryTarget)p.hp=min(p.spawnHealth,p.hp+round(150*crowdPressure(32)))
+}
+function damage(q,p,value,lethal=empowered(p),shot=p){
+ if(winner||q.dead||empowered(q)||(q.immune>0&&!lethal))return;
+ if(lethal&&p!==q)value=q.hp+q.armor;
  // Keep bot duels and human duels intact. Limit sudden damage from a bot
  // against a player, including blasts that land after the bot has respawned.
  if(!human(p)&&human(q)){
   const skill=challenge[difficulty()];
   value=min(skill.cap,value*skill.damage)
  }
+ if(!lethal&&p!==q)value*=1-spawnGuard(q);
  const absorb=crowned(q) ? .6 : .42;
- let v=round(value),save=min(q.armor,round(v*absorb));q.armor-=save;q.hp-=v-save;q.hurt=.12;
+ const v=round(value),save=min(q.armor,round(v*absorb));
+ if(!lethal)earnRecovery(p,q,shot,min(v,q.hp+save));
+ q.armor-=save;q.hp-=v-save;q.hurt=.12;
  if(q===me){pain=.32;ouch=min(.52,ouch+.12+v*.005);yawHit=atan2(p.y-q.y,p.x-q.x);if(q.hp>0)sound('hurt')}
  if(p===me&&p!==q){hit=.17;if(q.hp>0)sound('hit')}
  spray(q.x,q.y,q.z+.52,'#e32812',5,1.9);
  if(q.hp<=0){
- resetTrigger(q);q.hp=0;q.deaths++;q.dead=human(q)?2.1:2.65-pressure();p.kills+=q===p?-1:1;
+ resetTrigger(q);q.hp=0;q.deaths++;q.dead=human(q)?playerRespawnDelay():2.65-pressure();p.kills+=q===p?-1:1;
+ const aerial=shot.air&&human(p)&&p!==q&&!p.dead;
+ const pierced=aerial&&shot.hits?++shot.frags:0;
+ if(aerial)p.airFrag={score:p.kills,pierced,time:clock};
+ else if(p===q)p.airFrag=null;
+ if(p!==q&&human(p)){
+  if(human(q))p.humanFrags=(p.humanFrags||0)+1;
+  else p.botFrags=(p.botFrags||0)+1
+ }
+ if(!room&&!training&&!matchPoint&&p.kills===limit-1){
+  matchPoint=true;alertFight('MATCH POINT / '+seatName(p))
+ }
  q.killedBy=p===q?null:p;
  if(q===me){deathBy=p===q?'NOVA BLAST':combatName(p);lostLife(p===q?null:p)}
  if(p===me&&q!==me){
-  if(!p.dead)earnedFrag(q,clock);
+  if(!p.dead)earnedFrag(q,clock,aerial,pierced);
   smirk=1.35;notify(fragNotice(q));sound('frag');hit=.3
  }
  if(showFrag(p,q)){feed.unshift(fragEvent(p,q,3.1));if(feed.length>3)feed.pop()}
@@ -1812,20 +2069,39 @@ function traceArc(a,b){
 // Precompute only the static wall impact. Fighters can still walk into or
 // out of the rail's path after the trigger is pulled.
 const railSpeed=48,railTail=.28;
-function launchRail(p,a,slope,charge){
- const dx=cos(a),dy=sin(a),z=p.z+.54;
+function railRange(p,dx,dy,slope){
+ const z=p.z+.54;
  let range=0;
  for(let d=.04;d<2*N;d+=.04){
   const x=p.x+dx*d,y=p.y+dy*d,h=z+slope*d;
   if(blocksShot(x,y,h))break;
   range=d
  }
- rails.push({owner:p,x:p.x,y:p.y,z,dx,dy,slope,range,age:0,charge,hits:new Set()})
+ return range
+}
+function launchRail(p,a,slope,charge){
+ const dx=cos(a),dy=sin(a),z=p.z+.54,range=railRange(p,dx,dy,slope);
+ rails.push({owner:p,life:p.deaths,air:p.air,frags:0,lethal:empowered(p),x:p.x,y:p.y,z,dx,dy,slope,range,age:0,charge,hits:new Set()})
 }
 // Use the same corridor for aiming and for the swept projectile.
 function railDistance(origin,dx,dy,slope,q){
  const x=q.x-origin.x,y=q.y-origin.y,d=x*dx+y*dy;
  return d>=0&&abs(y*dx-x*dy)<=.34&&abs(q.z+.54-origin.z-slope*d)<=.5?d:Infinity
+}
+// Preview the unassisted ray, with the same cover and shield checks as the shot.
+// Moving targets can still dodge before impact.
+function railLineup(p,pitch){
+ const muzzle={x:p.x,y:p.y,z:p.z+.54},dx=cos(p.angle),dy=sin(p.angle);
+ const slope=jumpPitch(pitch,p.z);
+ let count=0,range;
+ for(const q of players){
+  if(q===p||q.dead||empowered(q)||(q.immune>0&&!empowered(p)))continue;
+  const d=railDistance(muzzle,dx,dy,slope,q);
+  if(d===Infinity)continue;
+  range??=railRange(p,dx,dy,slope);
+  if(d<=range&&++count===3)break
+ }
+ return count
 }
 function advanceRails(dt){
  for(const r of rails){
@@ -1836,13 +2112,13 @@ function advanceRails(dt){
   // Sweep the entire segment, even on frames that cross several fighters.
   const hits=[];
   for(const q of players){
-   if(q===r.owner||q.dead||q.immune>0||r.hits.has(q))continue;
+   if(q===r.owner||q.dead||(q.immune>0&&!r.lethal)||r.hits.has(q))continue;
    const d=railDistance(r,r.dx,r.dy,r.slope,q);
    if(d<from||d>to)continue;
    hits.push({q,d})
   }
   for(const {q} of hits.sort((a,b)=>a.d-b.d)){
-   r.hits.add(q);damage(q,r.owner,human(r.owner)?power[3]*(1+r.charge):83)
+   r.hits.add(q);damage(q,r.owner,human(r.owner)?power[3]*(1+r.charge):83,r.lethal,r)
   }
   if(to===r.range)spray(r.x+r.dx*to,r.y+r.dy*to,r.z+r.slope*to,'#ebadff',10,1.8)
  }
@@ -1855,19 +2131,23 @@ function shoot(p,a,charge=0){
   if(human(p))equip(p,nextWeapon(p));
   return
  }
- p.lastGun=null;p.cool=cooldown[k];p.burst=k===5?.06:.095;p.immune=0;
+ p.lastGun=null;p.cool=cooldown[k];p.burst=k===5?.06:.095;
+ if(p.immune>0)p.immune=0; // Repeated shots must never restart the guard.
  shotSound(p,me);
  if(p===me)kick=recoilByGun[k];
  if(k===fang){
   let target=null,reach=1.35;
   for(const q of players){
-   if(q===p||q.dead||q.immune>0||abs(q.z-p.z)>.65)continue;
+   if(q===p||q.dead||(q.immune>0&&!empowered(p))||abs(q.z-p.z)>.65)continue;
    const d=dist(p,q);
    if(d>reach||abs(wrap(atan2(q.y-p.y,q.x-p.x)-a))>Math.PI/4||!sight(p,q))continue;
    target=q;reach=d
   }
   if(target)damage(target,p,power[k]);
   return
+ }
+ if(!room&&!training&&p===me){
+  const {x,y}=landingPoint(p);lastShot={x,y,time:clock}
  }
  p.ammo[k]--;
  fireGun(p,a,k,charge);
@@ -1876,7 +2156,7 @@ function shoot(p,a,charge=0){
  }
 }
 function fireGun(p,a,k,charge){
- const targets=players.filter(q=>q!==p&&!q.dead&&q.immune<=0&&sight(p,q)).sort((b,c)=>dist(b,p)-dist(c,p));
+ const targets=players.filter(q=>q!==p&&!q.dead&&(q.immune<=0||empowered(p))&&sight(p,q)).sort((b,c)=>dist(b,p)-dist(c,p));
  const aimPitch=p===me?look:p.pitch||0;
  const pitch=human(p)||aloft(p)?jumpPitch(aimPitch,p.z):aimPitch;
  const onLine=(q,ang,assist=0)=>abs(wrap(atan2(q.y-p.y,q.x-p.x)-ang))<Math.atan(.34/max(.1,dist(p,q)))+(human(p)?.022:0)+assist;
@@ -1884,7 +2164,7 @@ function fireGun(p,a,k,charge){
  if(k===2){
   // Looking sharply down deliberately bypasses auto-aim for rocket jumps.
   const slope=aimPitch<=-.38?pitch:aim?(aim.z-p.z)/max(.3,dist(p,aim)):pitch;
-  orbs.push({x:p.x,y:p.y,z:p.z+.54,vx:cos(a)*10,vy:sin(a)*10,vz:10*slope,owner:p,t:3});return
+  orbs.push({x:p.x,y:p.y,z:p.z+.54,vx:cos(a)*10,vy:sin(a)*10,vz:10*slope,owner:p,life:p.deaths,air:p.air,lethal:empowered(p),t:3});return
  }
  const impact=()=>{
   const dx=cos(a)*.045,dy=sin(a)*.045,dz=pitch*.045;
@@ -1927,7 +2207,9 @@ function fireGun(p,a,k,charge){
 }
 function inReach(p,d){
  const armor=d.k==='a';
- if(dist(d,p)>=(armor ? .8 : d.k==='i' ? .74 : .59))return false;
+ const distance=dist(d,p);
+ if(d.until)return human(p)&&distance<1.15&&abs(p.z-ground(d.x,d.y))<.55&&sight(p,d);
+ if(distance>=(armor ? .8 : d.k==='i' ? .74 : .59))return false;
  const z=ground(d.x,d.y);
  // Collect armor throughout a jump, but never through a raised floor.
  if(armor&&p.air&&abs(ground(p.x,p.y)-z)<.55)return abs(p.z-z)<1.05;
@@ -1951,6 +2233,7 @@ function takeSupply(p,d){
 }
 function tick(dt){
  clock+=dt;flash=max(0,flash-dt);ouch=max(0,ouch-dt);kick=max(0,kick-3.8*dt);swap=max(0,swap-dt);hit-=dt;noteTime-=dt;
+ updateBerserk();
  while(enemyDrops.length&&enemyDrops[0].until<=clock)enemyDrops.shift();
  for(let d of drops){if(d.t>0&&(d.t-=dt)<=0&&d.k==='w')relocate(d)}
  for(let p of players){
@@ -1958,7 +2241,8 @@ function tick(dt){
  if(p.dead){
   gravity(p,dt);p.dead-=dt;
   if(p.dead<=0){
-   if(!human(p))p.id=rollBot(p);
+   if(p.paused){p.dead=awaitingResume;continue}
+   if(!human(p))p.id=reinforcement(p);
    spawn(p)
   }
   continue
@@ -1971,6 +2255,7 @@ function tick(dt){
  trigger(p,dt,mouse||keys.KeyJ,held);held=false
  }else if(p.peer)remote(p,dt);else bot(p,dt);
  if(human(p)||p.id!==bastionId)gravity(p,dt);
+ if(berserk?.x!=null)claimBerserk(p);
  if(p.id===impId)continue;
  for(const d of drops)if(d.t<=0&&inReach(p,d)&&takeSupply(p,d))d.t=supplyDelay(d);
  if(human(p))for(let i=enemyDrops.length-1;i>=0;i--){
@@ -1988,7 +2273,7 @@ function tick(dt){
  for(let q of players){
  let distance=hypot(dist(q,o),o.z-q.z-.54);
  if(!q.dead&&distance<2.65&&sight(origin,q)){
-  damage(q,o.owner,(1-distance/2.65)*(q===o.owner?74:power[2]));
+  damage(q,o.owner,(1-distance/2.65)*(q===o.owner?74:power[2]),o.lethal,o);
   if(q===o.owner&&human(q)&&!q.dead&&q.z<4.6&&distance<1.85&&o.vz<=-3.8&&o.z<=q.z+.25){
    const scale=5/max(.25,dist(q,o));
    q.vx+=(q.x-o.x)*scale;q.vy+=(q.y-o.y)*scale;
@@ -2104,6 +2389,8 @@ function drawBadges(labels,width,height){
   if(marked)skull(x+6,y+8,.48,'#ffe799','#c22910');
   else rect(x+3,y+4,3,7,accent);
   txt(q.name,x+11,y+4,1,'#fff7e2','left',1);
+  const guard=spawnGuard(q);
+  if(guard)rect(x,y+h-2,round(w*guard),2,'#58efb9');
   poly('#090710',tip-5,y+h,tip+5,y+h,tip,y+h+5);
   poly(rim,tip-3,y+h,tip+3,y+h,tip,y+h+3)
  }
@@ -2151,7 +2438,7 @@ function chargeDisplay(p,ox,bottom,size){
 let lavaSea;
 function world(){
  const layout=layouts[mapId];
- const {lm,torches}=layout.lighting??=lighting(layout);
+ const {lm,torches}=activeLevel.lighting??=lighting(layout);
  const ice=mapId===1,mill=mapId===2;
  const {tex,horizon}=layout.art??=environment(ice);
  const pool=tex['~'],flow=ice?0:64*floor(clock*(mill?6:11));
@@ -2230,7 +2517,8 @@ function world(){
     const edge=reverse?31-(along&31):along&31;
     if(edge<3)c=ice?0x00ffffce:mill?0x0021a2ed:0x007eaddc;else if(edge<5)c=0x0015151d;
     if(((horizontal?r:u)&63)<3)c=0x002b2630
-   }else if(!mapId&&top>1.08)c=(c&0xfefefe)+0x00180c00;
+   }else if(kind==='='&&((u&63)<4||(r&63)<4))c=0x001eabff;
+   else if(!mapId&&top>1.08)c=(c&0xfefefe)+0x00180c00;
    const at=y*w+x;
    buf[at]=plateArt?plateArt[j]:kind==='~'?pool[(j+flow)&4095]:shade(c,v,l);
    depth[at]=t
@@ -2275,7 +2563,11 @@ function world(){
  list.push({X,Y,s,d,img,baseY:mid+f*(eye-surfaceZ(p.x,p.y))/d,...extra})
  }
  for(const q of players)if(q!==m&&!q.dead){
-  project(q,q.z+.55,1.1,q.peer?null:botImage(q),{q,shadow:true})
+  project(q,q.z+.55,1.1,q.peer?null:botImage(q),{q,shadow:true,light:empowered(q)?'#ff00196b':null})
+ }
+ if(berserk?.x!=null){
+  const d=berserk;
+  project(d,ground(d.x,d.y)+.65+.09*sin(clock*3.6),.82+.035*sin(clock*5),items.berserk,{light:'#ff002448',shadow:true})
  }
  for(const p of corpses){
   const image=p.peer?model(p.id,0,0,false,-1,palette(p),p.gun):botImage(p,true);
@@ -2360,14 +2652,15 @@ function world(){
   }
   continue
  }
- let wide=s*(aspect||(img?img.width/img.height:1)),l=max(0,floor(X-wide*.5)),r=min(w,Math.ceil(X+wide*.5));
+ const aura=empowered(q)?min(32,max(4,s*.2)):0;
+ let wide=s*(aspect||(img?img.width/img.height:1)),l=max(0,floor(X-wide*.5-aura)),r=min(w,Math.ceil(X+wide*.5+aura));
  if(l>=r)continue;
  if(color){
   if(X>=0&&X<w&&Y>=0&&Y<h&&depth[floor(Y)*w+floor(X)]>=d)rect(l,Y,r-l,max(1,s),color);
   continue
  }
  // Clip each sprite to the nearest visible step, including partial cover.
- let y0=max(0,floor(Y-s*.52)),y2=min(h,Math.ceil(max(Y+s*.52,baseY+wide*.1)));
+ let y0=max(0,floor(Y-s*.52-aura)),y2=min(h,Math.ceil(max(Y+s*.52+aura,baseY+wide*.1)));
  if(y0>=y2)continue;
  g.save();g.beginPath();let start=l,last=-1,visible=false;
  for(let i=l;i<=r;i++){
@@ -2384,13 +2677,24 @@ function world(){
  g.clip();
  if(shadow){g.beginPath();g.ellipse(X,baseY,wide*.45,wide*.1,0,0,TAU);g.fillStyle='#10091496';g.fill()}
  if(q&&q.immune>0)g.globalAlpha=.5+sin(clock*24)*.25;
- if(q&&q.hurt>0)g.filter='brightness(210%)';
+ if(aura){
+  glow(X,Y,s*.76,'#ff0016ed');
+  g.shadowColor='#ff001e';g.shadowBlur=aura;
+  g.drawImage(img,round(X-wide*.5),round(Y-s*.5),max(1,round(wide)),max(1,round(s)));
+  g.shadowColor='#fff1a1';g.shadowBlur=min(8,max(2,s*.035))
+ }
+ if(q?.windup>0)g.filter='brightness(180%) saturate(180%)';
+ else if(q&&q.hurt>0)g.filter='brightness(210%)';
  g.drawImage(img,round(X-wide*.5),round(Y-s*.5),max(1,round(wide)),max(1,round(s)));
  g.restore();
  let center=depth[floor(Y)*w+floor(X)];
  if(q)fighters.push({X,Y,s,d,q});
  if(X>=0&&X<w&&Y>=0&&Y<h&&center>=d){
   if(light)glow(X,Y-s*.1,min(s*1.1,h*.54),light);
+  if(q?.windup>0){
+   glow(X,Y-s*.16,s*.5,'#ff4014c0');
+   heavy('RUSH',X,max(1,Y-s*.6-10),1,gold,'center')
+  }
 
   if(q&&q.burst>0&&!q.peer&&q.id===skeletonId){glow(X,Y,s*.55,'#ff7600de');g.drawImage(items.orb,X-s*.17,Y-s*.17,s*.34,s*.34)}
  }
@@ -2425,11 +2729,27 @@ function world(){
  let gr=g.createRadialGradient(w/2,h/2,1,w/2,h/2,w*.54);gr.addColorStop(0,'#aa000000');gr.addColorStop(1,'#ff1300');g.globalAlpha=ouch*1.6;rect(0,0,w,h,gr);g.globalAlpha=1;
  g.save();g.translate(w/2,h*.51);g.rotate(yawHit-m.angle);poly('#ff3718',-7,-36,0,-42,7,-36);g.restore()
  }
+ if(empowered(m)){
+  // Keep the reticle, HUD and white eyes at full contrast above the tint.
+  g.save();g.globalCompositeOperation='multiply';rect(0,0,w,h,'#ff6165');
+  g.globalCompositeOperation='source-over';
+  const burn=g.createRadialGradient(w/2,h/2,h*.14,w/2,h/2,w*.56);
+  burn.addColorStop(0,'#ff00001e');burn.addColorStop(1,'#da0014ad');
+  rect(0,0,w,h,burn);g.restore()
+ }
  g.save();g.translate(w/2,h*.51);if(hit>0)g.rotate(Math.PI/4);
  for(let i=0;i<4;i++){g.rotate(Math.PI/2);rect(-1,-10,3,7,'#100714cc');rect(0,-9,1,5,hit>0?'#ff3e1b':'#fff4d8')}
  rect(0,0,1,1,'#ffefbb');g.restore();
+ if(m.air&&m.gun===3&&m.charge>.1&&!watching){
+  const count=railLineup(m,look),y=round(h*.51)-23;
+  rect(w/2-18,y-6,36,12,'#150825dc');
+  for(let i=0;i<3;i++){
+   const x=round(w/2)+(i-1)*11;
+   poly(count>i?count>=3?'#ffe569':'#ed9cff':'#603f72',x-4,y,x,y-4,x+4,y,x,y+4)
+  }
+ }
  }else if(!nextIn){
- rect(0,0,w,h,'#42000a7f');heavy('FRAGGED BY '+deathBy,w/2,h/2-18,2,bone,'center');txt('RESPAWN IN '+Math.ceil(m.dead),w/2,h/2+10,1,gold,'center',0,2)
+ rect(0,0,w,h,'#42000a7f');heavy('FRAGGED BY '+deathBy,w/2,h/2-18,2,bone,'center');txt(m.dead===awaitingResume?'WAITING TO RESPAWN':'RESPAWN IN '+Math.ceil(m.dead),w/2,h/2+10,1,gold,'center',0,2)
  }
  g.restore();hud(h)
 }
@@ -2524,6 +2844,9 @@ function portrait(p,still=false){
   g.save();g.scale(side,1);
   poly(cut,1,15+angry,10,13,12,15,3,18+angry,1,18);
   if(p.dead){line(3,17,9,20,dark,2);line(9,17,3,20,dark,2)}
+  else if(empowered(p)){
+   glow(6,18,8,'#ff1000');poly('#fff',1,17,11,15,10,20,4,21)
+  }
   else if(blink||(painFace&&side===-1)||p.hp<25&&side===1){
    line(3,19,10,17,dark,2);line(4,21,9,20,low)
   }else{
@@ -2533,7 +2856,7 @@ function portrait(p,still=false){
   }
   g.restore()
  }
- if(p.id===2&&!p.dead){
+ if(p.id===2&&!p.dead&&!empowered(p)){
   // The lens follows the eye, including its blink.
   rect(2,15,11,1,bright);rect(2,16,1,5,trim);rect(12,16,2,5,trim);
   rect(3,21,9,1,shade);rect(3,16,9,5,trim+'55');rect(4,16,4,1,bone)
@@ -2576,11 +2899,36 @@ function leaderboard(order){
    else if(i%2)rect(x+1,y,width-4,12,'#ffffff0d');
    rect(x+3,y+1,3,10,accent);
    if(q===me)poly('#fff3bc',x+8,y+2,x+13,y+6,x+8,y+10);
-   txt(fighterLabel(q),x+16,y+2,1,q===me?'#fff5cf':accent,'left',1);
-   txt(q.kills,x+95,y+2,1,bone,'right',1)
+   txt(seatName(q),x+16,y+2,1,q===me?'#fff5cf':accent,'left',1);
+   txt(room?q.kills:q.kills+'/'+limit,x+95,y+2,1,bone,'right',1)
   })
  }
  return top+20+rows*13
+}
+function drawMedal(center,top,age){
+ const size=W<600?1.5:2,stack=medal.aerial&&medal.title!==aerialTitle;
+ const label=stack?aerialTitle:medal.revenge&&medal.title!=='REVENGE'?'REVENGE  /  '+streak+' STREAK':streak+' STREAK';
+ const half=max(round(medal.title.length*(6.5*size+1)/2)+15,stack?96:label.length*3.5+5);
+ g.save();g.translate(center,top);
+ g.globalAlpha=clamp(((medal.aerial?3.2:1.6)-age)*4);
+ rect(-half,0,half*2,36,medal.aerial?'#180a2df2':'#230910e8');
+ rect(-half,0,half*2,1,medal.aerial?'#db93ff':fire);
+ if(medal.aerial){
+  // Swept violet wings unfold away from the reticle.
+  const span=round(14*clamp(age*8));
+  for(const side of [-1,1]){
+   g.save();g.scale(side,1);
+   for(let i=0;i<3;i++){
+    const y=4+i*8,x=half+span-i*3;
+    poly(i?'#bd68ff':'#fff0ff',half-4,y,x,y,x-5,y+5,half-4,y+5)
+   }
+   g.restore()
+  }
+ }
+ heavy(medal.title,0,4,size,gradient(4,14,'#fff9d8','#ffdd8a','#ff6229'),'center');
+ if(stack)heavy(label,0,21,1.5,'#edc3ff','center');
+ else txt(label,0,24,1,gold,'center',1);
+ g.restore()
 }
 function hud(h){
  let p=me;rect(0,h,W,50,gradient(h,50,'#4e4340','#282428','#181419'));for(let x=8;x<W;x+=19){rect(x,h+6,10,38,'#0e0b0e');rect(x+3,h+12,4,26,'#7f210e');rect(x+4,h+14,2,22,'#bb4713')}g.save();g.translate(W/2,h);g.scale(min(1,W/640),1);g.translate(-320,0);g.drawImage(bar,0,0);
@@ -2590,6 +2938,10 @@ function hud(h){
  txt(n,x+1,12,3,black,'center',2,1,3);txt(n,x,10,3,gradient(10,21,'#fff5ce',c,c),'center',2,1,3);
  if(label==='FRAGS'&&streak>=2)txt('FRAGS / '+streak+' STREAK',x,35,1,gold,'center');
  else txt(label,x,35,1,'#d4c3a9','center',0,2)
+ }
+ if(secondWindActive()&&!p.dead&&p.recovery<recoveryTarget){
+  rect(139,5,76,3,'#451719');
+  rect(139,5,floor(76*p.recovery/recoveryTarget),3,'#ff815e')
  }
  portrait(p);
  for(let j=0;j<slots.length;j++){
@@ -2604,7 +2956,7 @@ function hud(h){
  const timer=floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
  const urgent=room&&seconds<=10;
  const accent=urgent?'#ff583e':mapId===1?'#8fe6ff':gold;
- const order=playerScores();
+ const order=standings();
  const center=order.length>16?min(W/2,W-295):W/2;
  if(!room||room.ready){
   rect(center-78,7,156,21,'#10090deb');rect(center-78,7,156,1,accent);
@@ -2613,9 +2965,14 @@ function hud(h){
   txt(timer,center+50,12,1.5,accent,'center',1)
  }
  if(!room||room.ready){
-  const feedY=leaderboard(order);
+  const rival=room?null:order.find(q=>q!==me);
+  const feedY=leaderboard(rival?order.filter(q=>q===me||q===rival):order);
+  if(!room&&alertUntil>clock){
+   rect(center-78,70,156,15,'#390b09ed');
+   txt(alertText,center,74,1,gold,'center',1)
+  }
   for(const [i,event] of activity.entries()){
-   const y=(medal&&clock-medal.time<1.6?71:53)+i*14;
+   const y=(medal&&clock-medal.time<(medal.aerial?3.2:1.6)?71:53)+i*14;
    rect(center-59,y,118,12,'#10090dd9');
    txt(event.name,center+4,y+3,1,bone,'right',1);
    txt(event.action,center+10,y+3,1,event.action==='JOINED'?'#81ff9a':'#ffa982','left',1)
@@ -2628,17 +2985,8 @@ function hud(h){
    txt(e.victim,W-68,y+3,1,palette(e.q)[1],'left',1)
   }
  }
- if(medal&&!p.dead&&clock-medal.time<1.6){
-  const age=clock-medal.time;
-  const size=W<600?1.5:2;
-  const line=medal.revenge&&medal.title!=='REVENGE'?'REVENGE  /  '+streak+' STREAK':streak+' STREAK';
-  const half=max(round(medal.title.length*(6.5*size+1)/2)+15,line.length*3.5+5);
-  g.save();g.globalAlpha=clamp((1.6-age)*4);
-  rect(center-half,31,half*2,36,'#230910e8');
-  rect(center-half,31,half*2,1,fire);
-  heavy(medal.title,center,35,size,gradient(35,14,'#fff9d8','#ffdd8a','#ff6229'),'center');
-  txt(line,center,55,1,gold,'center',1);
-  g.restore()
+ if(medal&&!p.dead&&clock-medal.time<(medal.aerial?3.2:1.6)){
+  drawMedal(center,31,clock-medal.time)
  }else if(noteTime>0&&!p.dead){
   const size=pad.enabled&&notice.length>11?1:2;
   const half=Math.ceil(notice.length*(6.5*size+1)/2)+6;
@@ -2646,11 +2994,29 @@ function hud(h){
   heavy(notice,W/2,33,size,gold,'center')
  }
  else if(!p.dead&&p.armor>=armorCap&&drops.some(d=>d.k==='a'&&d.t<=0&&inReach(p,d)))heavy('ARMOR FULL',W/2,33,2,'#55dfed','center');
- if(p.immune>0&&!p.dead&&!nextIn&&(!room||room.ready)){
-  const width=round(96*clamp(p.immune/spawnShield));
+ const guard=spawnGuard(p),shielded=p.immune>0&&!p.dead;
+ if(berserk&&!arenaWaiting()){
+  const remaining=berserk.until-clock;
+  const waiting=!berserk.holder&&berserk.x==null;
+  const mine=empowered(p);
+  const label=waiting?'DROP INBOUND IN '+max(1,Math.ceil(remaining-1e-8))+'S':
+   mine?'BERSERK  /  '+max(1,Math.ceil(remaining))+'S':
+   berserk.holder?berserk.holder.name+' IS BERSERK': 'BERSERK DROP';
+  if(mine||waiting||remaining>(berserk.holder?berserkLife:orbLife)-2){
+   const y=h-(shielded||guard?(training?90:56):30);
+   rect(W/2-103,y,206,24,'#340013ee');
+   rect(W/2-103,y,206,1,'#ff4246');
+   heavy(label,W/2,y+5,1.5,'#fff4de','center');
+   const duration=mine?berserkLife:waiting?dropWarning:0;
+   if(duration)rect(W/2-80,y+19,round(160*clamp(remaining/duration)),3,'#ff3542')
+  }
+ }
+ if((shielded||guard)&&!arenaWaiting()){
+  const width=round(96*(guard||clamp(p.immune/spawnShield)));
+  const label=guard?'GUARD '+Math.ceil(100*guard)+'%':'SPAWN SHIELD';
   rect(W/2-51,h-28,102,21,'#041323de');
-  txt('SPAWN SHIELD',W/2,h-24,1,'#91faff','center',1);
-  rect(W/2-48,h-14,96,3,'#244754');rect(W/2-48,h-14,width,3,'#67efff')
+  txt(label,W/2,h-24,1,guard?'#92ffcf':'#91faff','center',1);
+  rect(W/2-48,h-14,96,3,'#244754');rect(W/2-48,h-14,width,3,guard?'#58efb9':'#67efff')
  }
  if(showMap&&!arenaWaiting())automap();
  if(training)trainingHint(h);
@@ -2659,14 +3025,14 @@ function hud(h){
  if(room){
   const label=room.status;
   const phase=nextIn?'Next map '+upcoming+' in '+nextIn:timer+' remaining';
-  const status=room.ready?title+'. '+phase+(watching?'. Watching ':'. You are ')+me.name+'. Armor '+me.armor+'. Frags. '+order.map(q=>fighterLabel(q)+' '+q.kills).join(', '):label;
+  const status=room.ready?title+'. '+phase+(watching?'. Watching ':'. You are ')+me.name+'. Armor '+me.armor+'. Frags. '+order.map(q=>seatName(q)+' '+q.kills).join(', '):label;
   if(screenEl.getAttribute('aria-label')!==status)screenEl.setAttribute('aria-label',status);
   if(!room.ready){
    rect(0,h/2-27,W,53,'#0a0409ed');heavy(label,W/2,h/2-17,2,gold,'center');
    const hint=pad.enabled?'TAP PAUSE FOR MENU':'ESC FOR MENU';
    txt(label==='ALL ARENAS FULL'?'AUTO RETRY / '+hint:hint,W/2,h/2+7,1,bone,'center',1,2)
   }else if(nextIn){
-   const result=winner===me&&!watching?'VICTORY':champion?champion+' WINS':'DRAW';
+   const result=winner===me&&!watching?'VICTORY':winner?seatName(winner)+' WINS':champion?champion+' WINS':'DRAW';
    rect(0,h/2-38,W,76,'#0a0409e8');
    txt(title+' / TIME UP',W/2,h/2-29,1,dim,'center',1,2);
    heavy(result,W/2,h/2-13,3,gold,'center');
@@ -2676,11 +3042,11 @@ function hud(h){
  }
  if(keys.Tab&&mode==='play'){rect(0,0,W,h,'#0e050bd1');scores(max(8,h/2-order.length*14-13),order)}
 }
-function scores(y,order=playerScores()){
- g.save();const scale=min(1,(H-77-y)/(order.length*28+22));g.translate(W/2,y);g.scale(scale,scale);g.translate(-W/2,-y);
+function scores(y,order=standings()){
+ g.save();const scale=min(1,(page==='end'&&mode==='menu'?OY+238-y:H-77-y)/(order.length*28+22));g.translate(W/2,y);g.scale(scale,scale);g.translate(-W/2,-y);
  let x=W/2;txt('FIGHTER',x-115,y,1,dim,'left',1,2);txt('FRAGS',x+32,y,1,dim,'center',1,2);txt('DEATHS',x+96,y,1,dim,'center',1,2);
  order.forEach((p,i)=>{
- const name=fighterLabel(p);
+ const name=human(p)?fighterLabel(p):seatName(p)+' '+combatName(p);
  let t=y+17+i*28;rect(x-127,t,254,26,p===me?'#771b17bf':'#100d10de');skull(x-110,t+14,.89,palette(p)[1]);heavy((p===me&&p.peer&&!watching?'YOU ':'' )+name,x-90,t+6,(p.peer&&p===me)||name.length>6?1:2,palette(p)[1]);heavy(p.kills,x+32,t+6,2,bone,'center');heavy(p.deaths,x+96,t+6,2,dim,'center')
  });g.restore()
 }
@@ -2701,6 +3067,7 @@ function mapIcon(rows,color,accent=bone){
  return ctx.canvas
 }
 const mapItems={
+ berserk:mapIcon(['..###..','.#####.','#*###*#','#**#**#','#######','.#####.','..###..'],'#ff1428','#fff'),
  h:mapIcon(['..#..','..#..','#####','..#..','..#..'],'#ff6565'),
  a:mapIcon(['#####','#...#','##.##','.###.','..#..'],'#60eeff'),
  portal:mapIcon(['.###.','#.*.#','#***#','#.*.#','.###.'],'#45ffff','#ca78ff'),
@@ -2730,9 +3097,10 @@ function mapKey(){
   txt(label,x+10,304,1,bone,'left',1)
  })
  for(let i=1;i<=3;i++){
-  const x=102+(i-1)*110;
+  const x=102+(i-1)*86;
   stamp(mapLifts[i],x,331,2);txt(lifts[i].name,x+10,328,1,lifts[i].color,'left',1)
  }
+ stamp(mapItems.berserk,358,331,2);txt('BERSERK',370,328,1,bone,'left',1);
  txt('STEER IN THE AIR',534,328,1,bone,'right',1)
 }
 function mapFloor(){
@@ -2763,7 +3131,7 @@ function automap(){
  g.save();g.translate(11,11);
  rect(-4,-4,mapPixels+8,mapPixels+20,'#0e0a0cdb');
  rect(-3,-3,mapPixels+6,1,'#a78261');rect(-3,mapPixels+14,mapPixels+6,1,'#664235');
- const base=layouts[mapId].mini??=mapFloor();
+ const base=activeLevel.mini??=mapFloor();
  g.drawImage(base,0,0);
  for(const group of [drops,enemyDrops])for(const d of group)if(d.t<=0){
   const x=floor(d.x*scale),y=floor(d.y*scale);
@@ -2775,6 +3143,13 @@ function automap(){
   const x=floor(q.x*scale),y=floor(q.y*scale);
   stamp(q.peer?mapHumans[q.slot]:mapBots[q.id],x,y);
   if(abs(q.z-me.z)>.48)rect(x-1,y+(q.z>me.z?-4:4),3,1,bone)
+ }
+ if(berserk?.x!=null){
+  const x=floor(berserk.x*scale),y=floor(berserk.y*scale),pulse=clock%1;
+  glow(x,y,12+4*sin(clock*TAU),'#ff001fee');
+  g.save();g.globalAlpha=1-pulse;g.strokeStyle='#ff9280';g.lineWidth=1.5;
+  g.beginPath();g.arc(x,y,6+8*pulse,0,TAU);g.stroke();g.restore();
+  stamp(mapItems.berserk,x,y)
  }
  const index=indexAt(me.x,me.y),layer=levelOf(terrain[index]);
  txt(steps[index]?'STAIRS':levelNames[layer],1,mapPixels+4,1,bone,'left',1);
@@ -2796,19 +3171,38 @@ function audioInit(){
 }
 const soundBank=new Map();
 const voices=new Map();
-let speaking;
-function callMedal(){
- if(!medal||medal.called)return;
- medal.called=true;
- if(!ac||ac.state!=='running'||!opts.voice||!opts.sound||document.hidden||clock-medal.time>.4)return;
- const buffer=voices.get(medal.title);
- if(!buffer)return;
+let speaking,lastDropCall,dropVoice;
+function callAnnouncer(){
+ // Compare stages, not object identity. Each network snapshot rebuilds them.
+ const call=berserk&&!arenaWaiting()&&berserk.x==null?(berserk.holder?'BERSERK':'DROP INBOUND'):null;
+ const fresh=call&&lastDropCall!==call&&berserk.until-clock>(berserk.holder?berserkLife:dropWarning)-.4;
+ lastDropCall=call;
+ const award=medal&&!medal.called&&clock-medal.time<=.4;
+ if(medal)medal.called=true;
+ const signature=award&&medal.pierced>=3;
+ if(!signature&&(speaking?.signature||!fresh&&(!award||dropVoice)))return;
+ if(!ac||ac.state!=='running'||!opts.voice||!opts.sound||document.hidden)return;
+ const drop=fresh&&!signature;
+ const words=[drop?call:medal.title];
+ if(!drop&&medal.aerial&&medal.title!==aerialTitle)words.push(aerialTitle);
+ const buffers=words.map(word=>voices.get(word)).filter(Boolean);
+ if(!buffers.length)return;
  speaking?.stop();
- const src=ac.createBufferSource(),gain=ac.createGain();
- src.buffer=buffer;gain.gain.value=opts.sound*.26;
- src.connect(gain);gain.connect(bus);
- src.onended=()=>{if(speaking===src)speaking=null};
- speaking=src;src.start()
+ const gain=ac.createGain(),sources=[];
+ gain.gain.value=opts.sound*.26;gain.connect(bus);
+ // Let successive impacts of one bolt upgrade the call before it starts.
+ const pendingBolt=!drop&&medal.pierced>0&&medal.pierced<3;
+ let when=ac.currentTime+(pendingBolt ? .16 : 0);
+ const phrase=speaking={signature,stop(){for(const src of sources)src.stop()}};
+ dropVoice=drop;
+ for(const buffer of buffers){
+  const src=ac.createBufferSource();
+  sources.push(src);src.buffer=buffer;src.connect(gain);
+  if(buffer===buffers.at(-1))src.onended=()=>{
+   if(speaking===phrase){speaking=null;dropVoice=false}
+  };
+  src.start(when);when+=buffer.duration+.035
+ }
 }
 function loadSamples(samples){
  for(const [key,[source,hz,level,tail,data]] of Object.entries(samples)){
@@ -2891,7 +3285,7 @@ roundEvent=event=>{
 };
 const sparks=Array.from({length:94},()=>[rng(),rng(),rng(),rng()]);
 let tNow=0,from='home',buttons=[];
-const names={home:[...(connectRoom?['JOIN ARENA']:[]),'SOLO MATCH',...(connectRoom?['PLAY FRIENDS']:[]),'CHALLENGES','CONTROLS','OPTIONS'],pause:['RESUME','MATCH TOOLS','CONTROLS','OPTIONS','END MATCH'],end:['MY RESULTS','NEXT MAP','MAIN MENU'],options:['BOT SKILL','MOUSE SPEED','SOUND FX','MUSIC','SHAKE','ANNOUNCER','BACK'],controls:['BACK']};
+const names={home:[...(connectRoom?['JOIN ARENA']:[]),'SOLO MATCH',...(connectRoom?['PLAY FRIENDS']:[]),'CHALLENGES','CONTROLS','OPTIONS'],pause:['RESUME','MATCH TOOLS','CONTROLS','OPTIONS','END MATCH'],end:['MY RESULTS','NEXT MAP','MAIN MENU'],options:['BOT SKILL','MOUSE SPEED','SOUND FX','MUSIC','SHAKE','ANNOUNCER','AUTO EQUIP','BACK'],controls:['BACK']};
 // Native touch targets can reflow and scroll independently of the game canvas.
 const mobileHome=document.getElementById('mobile-home');
 const homeButtons=mobileHome.querySelector('.home-buttons');
@@ -2919,7 +3313,7 @@ function showHome(touch){
  screenEl.inert=visible
 }
 names.unavailable=['SOLO MATCH','JOIN ARENA','MAIN MENU'];
-const settings=['skill','sens','sound','music','shake','voice'],bounds=[3,6,6,6,2,2];
+const settings=['skill','sens','sound','music','shake','voice','autoEquip'],bounds=[3,6,6,6,2,2,2];
 function change(delta){
  let key=settings[sel];if(!key)return;
  let n=bounds[sel];opts[key]=(opts[key]+delta+n)%n
@@ -2935,7 +3329,7 @@ function beginSolo(kind,id=0){
  disconnect();carry=0;
  if(kind==='daily'){
   const today=dailyRace();
-  raceDate=today.date;raceSeed=today.seed;id=today.map
+  raceDate=today.date;raceVersion=today.version;raceSeed=today.seed;id=today.map
  }
  training=kind==='training';
  startMatch(id);
@@ -2954,7 +3348,9 @@ function finishRound(){
  if(!racing||watching||training)return;
  racing=false;completed=true;
  const kind=raceDate?'daily':privateCode?'private':room?'arena':'solo';
- const data={mode:kind,date:raceDate,won:winner===me,kills:me.kills,deaths:me.deaths,
+ const data={mode:kind,date:raceDate,version:raceVersion,won:winner===me,kills:me.kills,deaths:me.deaths,
+  humanFrags:me.humanFrags??(room?null:0),botFrags:me.botFrags??(room?null:0),
+  outcome:winner?seatName(winner)+' WINS / '+winner.kills+' FRAGS':'DRAW',
   streak:bestRun,ms:round(clock*1000),label:winner===me?'VICTORY':room&&!champion?'DRAW':'ROUND OVER'};
  track('match_complete',{mode:kind});
  hub.finish(data,scorecard(data))
@@ -2979,8 +3375,9 @@ function scorecard(data){
    heavy(n,x,181,3,gold,'center');txt(label,x,215,1,bone,'center',1,2)
   }
   txt(data.mode+' / '+layouts[mapId].name,180,247,1.5,bone,'center',1);
-  txt(data.date?data.date+' / '+(data.ms/1000).toFixed(2)+'S':revengeCount+' REVENGE / '+(room?'2 MIN ROUND':(data.ms/1000).toFixed(1)+'S'),180,269,1,gold,'center',1,2);
-  heavy(data.won?'CAN YOU BEAT ME?':'REMATCH?',180,299,2,bone,'center');
+  txt(data.date?data.date+' V'+data.version+' / '+(data.ms/1000).toFixed(2)+'S':revengeCount+' REVENGE / '+(room?'2 MIN ROUND':(data.ms/1000).toFixed(1)+'S'),180,269,1,gold,'center',1,2);
+  if(room&&data.humanFrags!=null)txt(data.humanFrags+' PLAYER KILLS / '+data.botFrags+' BOT KILLS',180,286,1,bone,'center',1);
+  heavy(room?data.outcome:data.won?'CAN YOU BEAT ME?':'REMATCH?',180,303,room?1.5:2,bone,'center');
   txt('RIFTBURN.TSILVA.EU',180,331,1,gold,'center',1,2);
   const output=surface(1080,1080);
   output.imageSmoothingEnabled=false;output.drawImage(g.canvas,0,0,1080,1080);
@@ -2988,6 +3385,7 @@ function scorecard(data){
  }finally{g=old}
 }
 const hub=createHub({
+ readBoard:category=>readHighScores(fetch,category),
  web:!!connectRoom,canvas:screenEl,arenaNames:layouts.map(l=>l.name),getRoom:()=>privateCode,
  track:(...args)=>track(...args),
  join(code,watch){
@@ -3017,7 +3415,7 @@ function soloStep(dt){
  if(pad.enabled&&!raceDate&&!me.dead&&(hub.assist||hub.automatic)){
   let closest=.145,correction;
   for(const p of players){
-   if(p===me||p.dead||p.immune>0)continue;
+   if(p===me||p.dead||(p.immune>0&&!empowered(me)))continue;
    const angle=wrap(atan2(p.y-me.y,p.x-me.x)-me.angle);
    if(abs(angle)<closest&&sight(me,p)){
     closest=abs(angle);correction=angle
@@ -3290,7 +3688,8 @@ function drawMenu(){
  txt('PLAY SOLO OR TRY AGAIN',320,125,1,bone,'center',1,2);
  names.unavailable.forEach((s,i)=>row(i,214,155+i*43,212,s))
  }else if(page==='end'){
- heavy(winner===me?'VICTORY':winner.name+' WINS',320,42,4,gradient(42,28,bone,fire),'center');
+ if(medal?.aerial&&clock-medal.time<3.2)drawMedal(320,2,.5);
+ heavy(winner===me?'VICTORY':seatName(winner)+' WINS',320,42,4,gradient(42,28,bone,fire),'center');
  txt(training?'TRAINING / NEXT '+layouts[nextMap()].name:raceDate?'DAILY / '+(clock).toFixed(2)+'S':layouts[mapId].name+'  /  NEXT  '+layouts[nextMap()].name,320,84,1,gold,'center',0,2);
  g.restore();scores(OY+111);g.save();g.translate(OX,OY);
  names.end.forEach((s,i)=>row(i,217,243+i*32,209,s));
@@ -3315,9 +3714,9 @@ function drawMenu(){
  row(0,34,292,200,'BACK')
  }else{
  txt('SOUND FX / FREEDOOM 0.13.0',41,73,1,dim);
- let vals=[['EASY','NORMAL','HARD'][opts.skill],opts.sens+1,opts.sound||'OFF',opts.music||'OFF',opts.shake?'ON':'OFF',opts.voice?'ON':'OFF'];
+ let vals=[['EASY','NORMAL','HARD'][opts.skill],opts.sens+1,opts.sound||'OFF',opts.music||'OFF',opts.shake?'ON':'OFF',opts.voice?'ON':'OFF',opts.autoEquip?'ON':'OFF'];
  names.options.forEach((s,i)=>{
-  const y=86+i*34;
+  const y=85+i*32;
   row(i,31,y,284,pad.enabled&&i===1?'AIM SPEED':s,i===settings.length?2:1);
   if(i<settings.length){
    txt('<',221,y+11,1,gold,'center',1);
@@ -3412,7 +3811,7 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden){
   hub.clips.stop();
   if(loading.open)loading.close();
-  pause();music()
+  pause();room?.update(performance.now());music()
  }
 });
 addEventListener('blur',()=>{release();pause();music()});
@@ -3465,18 +3864,18 @@ function loop(time){
    names.end=training?['PRACTICE','SOLO MATCH','MAIN MENU']:['MY RESULTS',raceDate?'RETRY RACE':'NEXT MAP','MAIN MENU']
   }
   room?.update(time);
-  if(mode==='play'||page==='end')callMedal();
+  if(mode==='play'||page==='end')callAnnouncer();
  }
  music();
  if(menuCanvas!==(mode==='menu')){
-  if(mode==='menu'&&hub.capture){
-   if(medal&&medal!==lastAward)hub.clips.frame(true,true,bus,time);
-   hub.clips.stop()
-  }
+  if(mode==='menu'&&page!=='end')hub.clips.stop()
   menuCanvas=mode==='menu';resize();lastMenu=-99
  }
  if(menuCanvas){if(time-lastMenu>=32){drawMenu();lastMenu=time}}else world();
- hub.clips.frame(hub.capture&&!menuCanvas&&!document.hidden,!!medal&&medal!==lastAward,bus,time);
+ // Keep recording the winning shot through its spoken call on the results screen.
+ const finishing=menuCanvas&&page==='end';
+ const recording=hub.capture&&!watching&&!document.hidden&&(!menuCanvas||finishing);
+ hub.clips.frame(recording,medal!==lastAward?medal:null,bus,time,finishing,me?.air||me?.charge);
  lastAward=medal;
  requestAnimationFrame(loop)
 }

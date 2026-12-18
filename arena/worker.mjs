@@ -7,9 +7,10 @@ export function createMatch(now=Date.now,onFinish=()=>{}){
   // Use a neutral listener for spatial effects. Every human is remote.
   me={x:N/2,y:N/2};room={};
   // Wall time drives the deadline even when physics has to skip a slow frame.
-  let deadline;
+  let deadline,mixed=false;
   function begin(time){
     resetArena();
+    mixed=false;
     deadline=time+roundSeconds*1000;
   }
   return {
@@ -24,13 +25,15 @@ export function createMatch(now=Date.now,onFinish=()=>{}){
         finishArena();
         const scores=rankedPlayers().filter(p=>p.peer&&p.kills>0)
           .slice(0,5).map(({name,kills,deaths,id})=>({name,kills,deaths,suit:id}));
-        if(scores.length)onFinish(scores);
+        if(scores.length)onFinish(scores,mixed?'mixed':'players');
       }
       if(time>=deadline+breakSeconds*1000){
         begin(time);
       }else if(time>=deadline){
         nextIn=Math.ceil((deadline+breakSeconds*1000-time)/1000);
       }else{
+        // A single bot-active interval makes the entire round mixed.
+        if(players.some(p=>!p.peer))mixed=true;
         secondsLeft=Math.ceil((deadline-time)/1000);
         for(let t=Math.min(.12,elapsed);t>0;t-=1/90)tick(Math.min(t,1/90));
       }
@@ -39,7 +42,7 @@ export function createMatch(now=Date.now,onFinish=()=>{}){
   };
 }
 
-const capacity=32,arenaCount=10;
+const capacity=20,privateCapacity=32,arenaCount=10;
 const lobby='matchmaker';
 const names=Array.from({length:arenaCount},(_,i)=>'arena-'+(i+1));
 
@@ -51,12 +54,13 @@ function topFive(previous,round){
 }
 
 async function highScores(url,rooms,ctx){
-  // A single public cache key per edge, independent of query and cookies.
-  const key=url.origin+'/scores';
+  // Three allowlisted public paths, independent of query and cookies.
+  const key=url.origin+url.pathname;
+  const category=url.pathname.split('/')[2];
   const cache=globalThis.caches?.default;
   const hit=await cache?.match(key).catch(()=>null);
   if(hit)return hit;
-  const scores=await rooms.get(rooms.idFromName(lobby)).readScores();
+  const scores=await rooms.get(rooms.idFromName(lobby)).readScores(category);
   const response=Response.json(scores,{headers:{
     'Access-Control-Allow-Origin':'*','Cache-Control':'public, max-age=60'
   }});
@@ -231,7 +235,7 @@ function inputs(rooms){
 export default {
   fetch(request,env,ctx){
     const url=new URL(request.url);
-    if(url.pathname==='/scores'&&request.method==='GET'){
+    if(['/scores','/scores/mixed','/scores/players'].includes(url.pathname)&&request.method==='GET'){
       return highScores(url,env.ROOM,ctx).catch(()=>new Response(null,{status:503,headers:{'Cache-Control':'no-store'}}));
     }
     if(url.pathname==='/health')return Response.json({arenas:arenaCount,capacity,protocol:1,transport:'split'},{headers:{'Cache-Control':'no-store'}});
@@ -275,24 +279,29 @@ export class Crucible extends DurableObject {
   reservePrivate(watch,index=0){
     if(watch&&![...this.clients.values()].some(p=>!p.pending&&!p.watch))return {reason:'NO PLAYERS'};
     const spectators=[...this.clients.values()].filter(p=>p.watch).length;
-    if(watch?spectators>=8:this.clients.size-spectators>=capacity)return {reason:'ROOM FULL'};
+    if(watch?spectators>=8:this.clients.size-spectators>=privateCapacity)return {reason:'ROOM FULL'};
     return this.reserve(privateKeys[index],watch,true);
   }
-  async readScores(){
-    return await this.ctx.storage.get('highScores')??[];
+  async readScores(category){
+    if(category!==undefined&&!['mixed','players'].includes(category))throw Error('Unknown score category');
+    return await this.ctx.storage.get(category?'highScores/'+category:'highScores')??[];
   }
-  async recordScores(round){
+  async recordScores(round,category){
     // Only arena objects call this RPC. No public submission endpoint.
     return this.ctx.storage.transaction(async tx=>{
-      const previous=await tx.get('highScores')??[];
-      const scores=topFive(previous,round);
-      if(scores.some((row,i)=>row!==previous[i]))await tx.put('highScores',scores);
+      const keys=['highScores'];
+      if(category==='mixed'||category==='players')keys.push('highScores/'+category);
+      for(const key of keys){
+        const previous=await tx.get(key)??[];
+        const scores=topFive(previous,round);
+        if(scores.some((row,i)=>row!==previous[i]))await tx.put(key,scores);
+      }
     });
   }
-  publishScores(scores){
+  publishScores(scores,category){
     const rooms=this.env.ROOM;
     const lobbyStub=rooms.get(rooms.idFromName(lobby));
-    this.ctx.waitUntil(lobbyStub.recordScores(scores).catch(()=>console.warn('High scores unavailable')));
+    this.ctx.waitUntil(lobbyStub.recordScores(scores,category).catch(()=>console.warn('High scores unavailable')));
   }
   sync(){
     if(![...this.clients.values()].some(p=>!p.watch)){
@@ -424,7 +433,7 @@ export class Crucible extends DurableObject {
     const id=crypto.randomUUID();
     this.clients.set(id,{id,room,watch,privateMatch,pending:true,last:Date.now()});
     if(!this.match){
-      this.match=createMatch(Date.now,privateMatch?undefined:scores=>this.publishScores(scores));
+      this.match=createMatch(Date.now,privateMatch?undefined:(scores,category)=>this.publishScores(scores,category));
       this.last=Date.now();
       this.timer=setInterval(()=>this.frame(),50);
     }
