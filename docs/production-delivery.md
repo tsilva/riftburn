@@ -15,10 +15,13 @@ match early artifact IDs, transfer mode and manifest to the completed stage
 before promotion. Failed staging may leave unused immutable assets or maps.
 
 Only the canonical homepage has a one-day Cloudflare lifetime.
-Browsers revalidate it. The isolated purge targets that URL after promotion,
-including when restoring a known-good release. Prove the purge while the
-page still bypasses caching before adding its host to the shared eligibility
-rule. Keep the arena, query strings, cookies, authorization and range
+Browsers revalidate it. After promotion or rollback, the isolated purge
+clears the website hostname `riftburn.tsilva.eu` so cache entries keyed by
+Origin also expire. The asset and arena hosts are separate. Post-promotion
+and daily checks verify the expected release both with and without the
+explicit site Origin header. Before enrolling a new hostname in the shared
+eligibility rule, prove the purge while its pages still bypass caching.
+Keep the arena, query strings, cookies, authorization and range
 requests outside shared HTML caching. Keep old manifests through the cache
 and rollback windows.
 

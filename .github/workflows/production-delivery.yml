@@ -32,7 +32,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/cache-contract.yml@133612191c1ccd68071caf498946980145e335ff
+    uses: tsilva/.github/.github/workflows/cache-contract.yml@bb069229b3ba199765d6232fd702a4394615b924
     with:
       audit: ${{ github.event_name == 'schedule' || inputs.cache_audit }}
 
@@ -79,7 +79,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@133612191c1ccd68071caf498946980145e335ff
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@bb069229b3ba199765d6232fd702a4394615b924
     with:
       operation: sync
 
