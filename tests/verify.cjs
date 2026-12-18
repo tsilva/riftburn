@@ -174,3 +174,26 @@ require('./simulation.cjs')(`
  }
  console.log('Preparing future maps preserves active geometry, lighting and RNG')
 `);
+
+// A snapshot can replace every player without changing any visible score.
+// Repaint on a visible change, including identity, order or local highlight.
+require('./simulation.cjs')(`
+ ${source.slice(source.indexOf('let scorePanel,scoreKey;'),source.indexOf('function paintStandings('))}
+ let paints=0,W=640,g={drawImage(){}};
+ const surface=(width,height)=>({canvas:{width,height},clearRect(){}});
+ function paintStandings(){paints++}
+ room={ready:true};
+ let order=Array.from({length:20},(_,slot)=>({slot,peer:'p'+slot,name:'P'+slot,kills:0}));
+ me=order[1];leaderboard(order);
+ assert.equal(scorePanel.canvas.width,206);
+ order=order.map(q=>({...q}));me=order[1];leaderboard(order);
+ assert.equal(paints,1);
+ order[1].kills++;leaderboard(order);
+ order[2].name='NEW';leaderboard(order);
+ order.reverse();leaderboard(order);
+ me=order[0];leaderboard(order);
+ assert.equal(paints,5);
+ leaderboard(order.slice(0,5));
+ assert.equal(scorePanel.canvas.width,103);
+ assert.equal(scorePanel.canvas.height,81)
+`);

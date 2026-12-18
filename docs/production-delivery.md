@@ -59,9 +59,14 @@ WebP and compressed JSON paths returned DYNAMIC on the production asset
 host even with immutable browser headers. Keep both covers and all three
 songs in separate Vite modules. The HTML preloads only the selected
 cover using the same URL and CORS mode as the dynamic import. Each map
-loads its own song on demand. A changed graph may require downloading an
-unchanged song again. Before moving media to independent paths, extend
-the reviewed cache policy and prove edge HITs on those paths.
+loads its own song on demand. The production build includes each original
+MP3's SHA-256 digest. The game stores compressed audio in Cache Storage
+under one key per map and verifies the bytes before reuse across releases.
+It never executes code from that cache. Changing a song replaces only its
+slot. Missing, damaged or blocked storage falls back to the lazy module.
+The offline download uses its embedded songs. Before moving media to
+independent CDN paths, extend the reviewed cache policy and prove edge
+HITs on those paths.
 
 The packaging fixture checks both preload URLs against the import map
 and verifies the embedded WebP and MP3 bytes. Keep prior release URLs

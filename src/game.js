@@ -2796,18 +2796,23 @@ function world(){
  }
  const buf=pixels,a=m.angle,cs=cos(a),sn=sin(a),
  velocity=walkSpeed(m),bob=sin(walk*2)*velocity*.0026,eye=cameraZ+(m.dead?.22:.55)+bob-(opts.shake?land:0);
- const stamp=++viewId;
+ const stamp=++viewId,burst=max(0,m.burst),floorArt=tex.f,grateArt=tex.d;
  // Divide bearings into four 90-degree sectors. Quantize only the
  // smaller horizontal component, so the poles never stretch a column.
  for(let y=rh-1;y>=0;y--){
   const down=(y+.5)*dy-mid,forward=f*c+down*s,rise=f*s-down*c;
+  const row=y*rw,straight=abs(forward)>=w/2;
+  const rowScale=abs(forward),rowSlope=rise/rowScale;
+  const across=cs*forward,along=sn*forward;
+  // Adjacent floor pixels on one terrace share the projection distance.
+  let lastHeight=NaN,t;
   for(let x=0;x<rw;x++){
    const right=(x+.5)*dx-w/2;
    // At zero pitch forward is f, which is wider than half the viewport.
    // Each column keeps the first row's bearing and scale for its full height.
-   let ray=columnRays[x],scale=f;
+   let ray=columnRays[x],scale=rowScale;
    if(s||y===rh-1){
-    const sideways=abs(right)>abs(forward);
+    const sideways=!straight&&abs(right)>rowScale;
     const major=sideways?right:forward;
     scale=max(1e-8,abs(major));
     const bucket=round((sideways?forward:right)*bins/scale);
@@ -2821,7 +2826,7 @@ function world(){
     }
     if(!s)columnRays[x]=ray
    }
-   const at=y*rw+x,elevation=rise/scale;
+   const at=row+x,elevation=straight?rowSlope:rise/scale;
    let n=ray.cursor;
    while(elevation>ray.slope[n])n++;
    while(n&&elevation<=ray.slope[n-1])n--;
@@ -2830,7 +2835,7 @@ function world(){
    if(idx<0){
     depth[at]=100;
     if(eye>2&&rise<0){
-     const t=-(eye+3)/rise,u=m.x+t*(cs*forward-sn*right),v=m.y+t*(sn*forward+cs*right);
+     const t=-(eye+3)/rise,u=m.x+t*(across-sn*right),v=m.y+t*(along+cs*right);
      if(ice){
       const color=pool[((floor(v*9)&63)<<6)+(floor(u*9)&63)];
       buf[at]=shade(color,.65/(1+t*f*.055),0)
@@ -2841,8 +2846,9 @@ function world(){
     }
     continue
    }
-   const {bx,by,kind,solid,base,top,tread,plateArt,grate}=cells[idx],face=ray.front[n];
+   const cell=cells[idx],face=ray.front[n];
    if(face){
+    const {kind,solid,base,top}=cell;
     // A wall intersection repeats down a bearing. Only its sampled
     // height changes until the ray reaches another surface.
     const d=abs(face);
@@ -2853,7 +2859,7 @@ function world(){
      ray.u=(side?ray.dy>0:ray.dx<0)?63-u:u;
      const light=lm[clamp(floor(ax*16),0,lightSize-1)+clamp(floor(ay*16),0,lightSize-1)*lightSize]||0;
      ray.lt=light;
-     ray.v=(side?1.14:.86)/(1+d*.083)*(1+light*.58+max(0,m.burst)*5/(1+d));
+     ray.v=(side?1.14:.86)/(1+d*.083)*(1+light*.58+burst*5/(1+d));
      ray.col=tex[kind]
     }
     const {u,lt,v,col}=ray;
@@ -2876,12 +2882,18 @@ function world(){
     buf[at]=c;depth[at]=d*f/scale;
     continue
    }
-   const t=(top-eye)/rise;
-   const u=floor((m.x+t*(cs*forward-sn*right))*64),r=floor((m.y+t*(sn*forward+cs*right))*64);
-   let j=(u&63)+((r&63)<<6),l=lm[(u>>2)+(r>>2)*lightSize]||0;
-   const v=1.15/(1+t*f*.113)*(.82+l*.62+max(0,m.burst)*4);
-   let c=tex[grate?'d':'f'][j];
-   if(tread){
+   const {top,kind,plateArt}=cell;
+   if(top!==lastHeight){lastHeight=top;t=(top-eye)/rise}
+   const u=floor((m.x+t*(across-sn*right))*64),r=floor((m.y+t*(along+cs*right))*64);
+   const j=(u&63)+((r&63)<<6);
+   depth[at]=t*f;
+   if(plateArt){buf[at]=plateArt[j];continue}
+   if(kind==='~'){buf[at]=pool[(j+flow)&4095];continue}
+   const l=lm[(u>>2)+(r>>2)*lightSize]||0;
+   const v=1.15/(1+t*f*.113)*(.82+l*.62+burst*4);
+   let c=(cell.grate?grateArt:floorArt)[j];
+   if(cell.tread){
+    const {bx,by}=cell;
     const horizontal=steps[idx]===2,along=horizontal?u:r;
     const reverse=ice?horizontal||by>=centerTile:mill?!horizontal||bx<inset+8:by>=centerTile;
     const edge=reverse?31-(along&31):along&31;
@@ -2889,8 +2901,7 @@ function world(){
     if(((horizontal?r:u)&63)<3)c=0x002b2630
    }else if(kind==='='&&((u&63)<4||(r&63)<4))c=0x001eabff;
    else if(!mapId&&top>1.08)c=(c&0xfefefe)+0x00180c00;
-   buf[at]=plateArt?plateArt[j]:kind==='~'?pool[(j+flow)&4095]:shade(c,v,l);
-   depth[at]=t*f
+   buf[at]=shade(c,v,l);
   }
  }
  if(reduced){
@@ -3283,12 +3294,31 @@ function portrait(p,still=false){
  if(p.hp<25){poly(bleed,4,16,11,14,12,20,9,24,9,31,7,27,6,21);rect(7,18,4,1,cut);rect(9,21,1,6,red);rect(3,33,2,6,bleed);rect(-12,13,2,7,red)}
  g.restore()
 }
-// A second column keeps every fighter visible in a full 32-player room.
+// Keep only the current panel. Online snapshots replace player objects
+// at 20 Hz, so compare displayed values rather than player references.
+let scorePanel,scoreKey;
 function leaderboard(order){
  const perColumn=16,width=103,columns=Math.ceil(order.length/perColumn);
- const left=W-7-columns*width,top=7,rows=min(order.length,perColumn);
+ const top=7,rows=min(order.length,perColumn),bottom=top+20+rows*13;
+ if(!columns)return bottom;
+ let key=room?'online':'limit'+limit;
+ for(const q of order)key+='|'+seatName(q)+':'+q.kills+':'+palette(q)[1]+(q===me?'*':'');
+ if(key!==scoreKey){
+  const w=columns*width,h=16+rows*13;
+  if(scorePanel?.canvas.width!==w||scorePanel.canvas.height!==h)scorePanel=surface(w,h);
+  const previous=g;
+  g=scorePanel;
+  g.clearRect(0,0,w,h);
+  paintStandings(order,perColumn,width,columns);
+  g=previous;scoreKey=key
+ }
+ g.drawImage(scorePanel.canvas,W-7-columns*width,top);
+ return bottom
+}
+function paintStandings(order,perColumn,width,columns){
+ const top=0;
  for(let col=0;col<columns;col++){
-  const x=left+col*width,group=order.slice(col*perColumn,(col+1)*perColumn);
+  const x=col*width,group=order.slice(col*perColumn,(col+1)*perColumn);
   rect(x,top,width-2,16+group.length*13,'#0e090deb');
   rect(x,top,width-2,1,'#a78261');
   txt('PLAYER',x+6,top+4,1,gold,'left',1);
@@ -3303,7 +3333,6 @@ function leaderboard(order){
    txt(room?q.kills:q.kills+'/'+limit,x+95,y+2,1,bone,'right',1)
   })
  }
- return top+20+rows*13
 }
 function drawMedal(center,top,age){
  const size=W<600?1.5:2,stack=medal.aerial&&medal.title!==aerialTitle;
@@ -3361,8 +3390,16 @@ function drawDrop(p,h){
   poly(color,ax+dx*size,ay+dy*size,ax-dy*size,ay+dx*size,ax+dy*size,ay-dx*size)
  }
 }
-function hud(h){
- let p=me;rect(0,h,W,50,gradient(h,50,'#4e4340','#282428','#181419'));for(let x=8;x<W;x+=19){rect(x,h+6,10,38,'#0e0b0e');rect(x+3,h+12,4,26,'#7f210e');rect(x+4,h+14,2,22,'#bb4713')}g.save();g.translate(W/2,h);g.scale(min(1,W/640),1);g.translate(-320,0);g.drawImage(bar,0,0);
+// Health, ammunition and score typically persist for many frames. Draw
+// the moving portrait and recovery indicator over this strip each frame.
+let statusStrip,statusKey;
+function paintStatus(p){
+ rect(0,0,W,50,gradient(0,50,'#4e4340','#282428','#181419'));
+ for(let x=8;x<W;x+=19){
+  rect(x,6,10,38,'#0e0b0e');rect(x+3,12,4,26,'#7f210e');rect(x+4,14,2,22,'#bb4713')
+ }
+ g.save();g.translate(W/2,0);g.scale(min(1,W/640),1);g.translate(-320,0);
+ g.drawImage(bar,0,0);
  if(p.gun!==fang)g.drawImage(ammoSprites[p.gun],10,14,26,21);
  const counter=p.gun===fang?[63,weaponNames[p.gun],'MELEE',gold]:[63,p.ammo[p.gun],weaponNames[p.gun],gold];
  for(let [x,n,label,c] of [counter,[177,p.hp,'HEALTH','#ff522f'],[463,p.armor,'ARMOR','#55dfed'],[577,p.kills,'FRAGS',bone]]){
@@ -3370,11 +3407,6 @@ function hud(h){
  if(label==='FRAGS'&&streak>=2)txt('FRAGS / '+streak+' STREAK',x,35,1,gold,'center');
  else txt(label,x,35,1,'#d4c3a9','center',0,2)
  }
- if(secondWindActive()&&!p.dead&&p.recovery<recoveryTarget){
-  rect(139,5,76,3,'#451719');
-  rect(139,5,floor(76*p.recovery/recoveryTarget),3,'#ff815e')
- }
- portrait(p);
  for(let j=0;j<slots.length;j++){
   const x=j?254+((j-1)%3)*12:242,y=j===0?19:j<=3?10:27;
   const k=slots[j];if(k===p.gun)bevel(x-6,y-2,12,15,'#b57836','#682719','#321614');
@@ -3382,6 +3414,25 @@ function hud(h){
  }
  txt(room?'MAP':'LIMIT',380,12,1,dim,'center',0,2);
  txt(room?mapId+1:limit,380,24,2,gold,'center',1);g.restore();
+}
+function hud(h){
+ const p=me;
+ const key=[W,p.gun,p.ammo,p.owned,p.hp,p.armor,p.kills,streak,room?'map'+mapId:'limit'+limit].join('|');
+ if(key!==statusKey){
+  if(statusStrip?.canvas.width!==W)statusStrip=surface(W,50);
+  const previous=g;
+  g=statusStrip;g.imageSmoothingEnabled=false;
+  paintStatus(p);
+  g=previous;statusKey=key
+ }
+ g.drawImage(statusStrip.canvas,0,h);
+ g.save();g.translate(W/2,h);g.scale(min(1,W/640),1);g.translate(-320,0);
+ if(secondWindActive()&&!p.dead&&p.recovery<recoveryTarget){
+  rect(139,5,76,3,'#451719');
+  rect(139,5,floor(76*p.recovery/recoveryTarget),3,'#ff815e')
+ }
+ portrait(p);
+ g.restore();
  const title=layouts[mapId].name,upcoming=layouts[nextMap()].name;
  const seconds=room?secondsLeft:floor(clock);
  const timer=floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');

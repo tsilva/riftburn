@@ -172,3 +172,35 @@ simulate(`
  page='options';moveCursor(1);assert.equal(sel,1);assert.equal(events.length,3);
  console.log('Cursor plays once per main-menu movement and ignores locked hover')
 `);
+
+async function testTrackCache(){
+ const {trackBytes}=await import('../src/track-cache.js');
+ const {createHash}=require('node:crypto');
+ const hash=data=>createHash('sha256').update(data).digest('hex');
+ const a=Buffer.from('first mp3'),b=Buffer.from('new recording');
+ const entries=new Map();
+ const storage=()=>({open:async()=>({
+  match:async key=>entries.get(key)?.clone(),
+  put:async(key,value)=>entries.set(key,value)
+ })});
+ let downloads=0;
+ const read=async(id,data,store=storage)=>{
+  const bytes=await trackBytes(id,hash(data),async()=>{
+   downloads++;
+   return {default:'data:audio/mpeg;base64,'+data.toString('base64')}
+  },store);
+  assert.deepEqual(Buffer.from(bytes),data);
+  structuredClone(bytes,{transfer:[bytes]})
+ };
+ await read(0,a);await read(0,a);
+ assert.equal(downloads,1);
+ await read(1,a);await read(0,b);await read(0,b);
+ assert.equal(downloads,3);assert.equal(entries.size,2);
+ entries.set('/riftburn-music/0.mp3',new Response('bad'));
+ await read(0,b);assert.equal(downloads,4);
+ await read(0,b,()=>{throw Error('disabled')});
+ await read(0,b,()=>({open:async()=>({match:async()=>null,put:async()=>{throw Error('quota')}})}));
+ assert.equal(downloads,6);
+ console.log('Audio cache reuses unchanged recordings and handles replacement, corruption and unavailable storage')
+}
+testTrackCache().catch(error=>{console.error(error);process.exitCode=1});

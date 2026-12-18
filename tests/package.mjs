@@ -58,7 +58,9 @@ for(const name of ['match-art','match-audio','black-foundry','whiteout','slagsto
  assert(code.includes(chunk.key.split('/').pop()));
  if(['black-foundry','whiteout','slagstorm'].includes(name)){
   const track=await readFile(join(pub,chunk.key),'utf8');
-  assert(track.includes('data:audio/mpeg;base64,'+await readFile('src/'+name+'.mp3','base64')));
+  const bytes=await readFile('src/'+name+'.mp3');
+  assert(track.includes('data:audio/mpeg;base64,'+bytes.toString('base64')));
+  assert(code.includes(sha256Of(bytes)),'Missing stable track digest for '+name);
  }
 }
 assert(!code.includes('data:image/webp;base64,'));

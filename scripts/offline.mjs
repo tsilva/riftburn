@@ -10,6 +10,7 @@ assert.equal(Object.keys({...menuSound,...sounds}).length, 21);
 const art = Object.fromEntries(['fiends','arsenal'].map(name =>
   [name+'URL','data:image/webp;base64,'+readFileSync('src/'+name+'.webp','base64')]));
 const score = read('src/soundtrack.js').replace('export ', '')
+  .replace("import {trackBytes,unpackTrack} from './track-cache.js';", () => read('src/track-cache.js').replaceAll('export ', ''))
   .replace(/import\('\.\/([\w-]+\.mp3)\?inline'\)/g, (_,file) =>
     'Promise.resolve({default:"data:audio/mpeg;base64,' + readFileSync('src/'+file).toString('base64') + '"})');
 assert(!score.includes('import('));

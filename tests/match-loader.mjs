@@ -69,7 +69,15 @@ test('scene scale ignores outliers and recovers after sustained headroom',async(
  assert.equal(scale.value,1);
  run(12,15,16);
  assert.equal(scale.value,.8);
- run(24,18,24);
+ run(12,18,24);
+ assert.equal(scale.value,2/3);
+ run(12,13,16); // Keep two-thirds when frames still fit the budget.
+ assert.equal(scale.value,2/3);
+ run(12,18,24);
+ assert.equal(scale.value,.55);
+ run(12,4,50); // A throttled tab cannot recover or drop a level.
+ assert.equal(scale.value,.55);
+ run(120,5,16);
  assert.equal(scale.value,2/3);
  run(108,5,16);
  assert.equal(scale.value,2/3);
@@ -82,7 +90,7 @@ test('scene scale ignores outliers and recovers after sustained headroom',async(
 test('depth follows the visible world through odd sizes and partial cover',async()=>{
  const {depthLookup}=await import('../src/render-scale.js');
  const {badgeAnchor}=await import('../src/badges.js');
- for(const [w,h] of [[640,310],[843,311],[550,363]])for(const scale of [1,.8,2/3]){
+ for(const [w,h] of [[640,310],[843,311],[550,363]])for(const scale of [1,.8,2/3,.55]){
   const width=Math.round(w*scale),height=Math.round(h*scale);
   const buffer=Float32Array.from({length:width*height},(_,i)=>i);
   const get=depthLookup(buffer,width,height,w,h);

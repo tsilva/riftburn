@@ -1,25 +1,19 @@
+import {trackBytes,unpackTrack} from './track-cache.js';
 // Map order matches layouts. Only load a track once its arena is playable.
 const mapTracks=[
  ()=>import('./black-foundry.mp3?inline'),
  ()=>import('./whiteout.mp3?inline'),
  ()=>import('./slagstorm.mp3?inline')
 ];
-export function createScore(load=id=>mapTracks[id]()){
+const trackHashes=typeof __MUSIC_HASHES__==='undefined'?[]:__MUSIC_HASHES__;
+export function createScore(load){
  let buffer,source,gain,track=-1,level=0,offset=0,started=0,loading=false;
  async function decode(ac,id){
   loading=true;
   try{
-   const {default:url}=await load(id);
+   const bytes=load?unpackTrack(await load(id)):await trackBytes(id,trackHashes[id],mapTracks[id]);
    if(track!==id)return;
-   const encoded=url.slice(url.indexOf(',')+1);
-   let bytes;
-   if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(encoded);
-   else{
-    const data=atob(encoded);
-    bytes=new Uint8Array(data.length);
-    for(let i=0;i<data.length;i++)bytes[i]=data.charCodeAt(i)
-   }
-   const clip=await ac.decodeAudioData(bytes.buffer);
+   const clip=await ac.decodeAudioData(bytes);
    if(track===id)buffer=clip
   }catch{
    // Leave effects working. Retry on the next pause/resume or map change.

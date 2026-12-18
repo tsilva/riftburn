@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {defineConfig} from 'vite';
 import {endpoint} from './src/room.js';
 
@@ -12,6 +14,10 @@ export default defineConfig(({mode}) => {
   const staged = live || mode === 'fixture';
   return {
     base:'./',
+    define: staged ? {__MUSIC_HASHES__:JSON.stringify(
+      ['black-foundry','whiteout','slagstorm'].map(name=>
+        createHash('sha256').update(readFileSync('src/'+name+'.mp3')).digest('hex'))
+    )} : {},
     build: {sourcemap: staged ? 'hidden' : false},
     plugins: staged ? [{
       name:'riftburn-assets',
