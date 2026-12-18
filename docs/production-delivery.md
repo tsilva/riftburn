@@ -38,34 +38,45 @@ with full transfer. Never fall back to an older workflow without a purge.
 
 ## Menu and match assets
 
-The entry loads the menu sound and preloads the game cover. Opening
-Join Arena prepares the sprites, combat audio and map art.
-A match waits for preparation to finish. Back to menu cancels the pending
-start and keeps downloaded resources available for the next attempt.
-Only the active map requests music. The offline build embeds all media.
+The menu preloads one WebP cover. The preload and game use the same
+800 CSS pixel breakpoint. Opening **Join Arena** prepares the shared
+sprites and audio. The first server snapshot identifies the actual map.
+The client prepares its textures, lighting, minimap and cells before drawing
+it. During the countdown it prepares the next map without switching the
+active level. A cold join displays a loading screen until the scene is ready.
+The offline build prepares the opening map before play and embeds all media.
 
-Keep the cover on its existing versioned PNG path. To regenerate the
-1280 × 720 indexed image from the full-resolution source, use ImageMagick
-and pngquant. Check the result at desktop and portrait menu sizes.
+Regenerate both menu covers from the original artwork with cwebp. Check
+the landscape and portrait crops after encoding.
 
 ```sh
-magick image-assets/sources/cover-source.png -resize 1280x -depth 8 png:- |
-  pngquant --speed 1 --quality 90-100 --strip --nofs - > src/cover.png
+cwebp -q 85 -m 6 -sharp_yuv -resize 1280 720 image-assets/sources/cover-source.png -o src/cover.webp
+cwebp -q 85 -m 6 -sharp_yuv -resize 800 450 image-assets/sources/cover-source.png -o src/cover-small.webp
 ```
 
-The packaging fixture checks for lazy imports and limits the gzipped entry
-to under 90,000 bytes. It also checks that the PNG plus gzipped entry and
-CSS stay under 700,000 bytes. HTML, browser icons, third-party scripts and
-later requests are outside this measurement.
+Staged builds publish the covers and each song under their own SHA-256
+paths on R2. The signed publisher accepts compressed JSON data assets.
+Each song stores the original MP3 as a gzip-compressed JSON data URL
+with type `application/gzip`. Serve these bytes without an additional
+Content-Encoding header. The client fetches the active track on demand,
+expands it with DecompressionStream and keeps only the current decoded
+track. A failed track load leaves effects available. Development uses
+local media. Keep the executable modules in the sealed Vite graph.
+
+The packaging fixture changes the entry and checks that all three songs
+retain their URLs and decode to the source MP3s. Verify CORS, content
+types, one-year immutable caching and edge HITs on the new paths before
+promotion. Keep old PNG and lazy module URLs available for old tabs and
+rollback. The gzipped entry must stay below 90,000 bytes. Including the
+gzipped CSS and the selected cover, the budget is 190,000 bytes on small
+screens and 300,000 elsewhere. These figures exclude HTML, icons,
+third-party scripts and later requests.
 
 ## Search and social previews
 
-The homepage serves its metadata before the game starts. Keep the 1200 × 630
-share image in `public/og-image.png` separate from the game cover. Cloudflare
-caches versioned `cover.png` paths on the R2 hostname. Staging publishes the
-game cover at `<digest>/cover.png` and the social cover at
-`<digest>/assets/cover.png`. Open Graph, X and structured data all use the
-same social cover URL.
+Keep the 1200 × 630 share image in `public/og-image.png` separate from
+the game covers. Staging publishes it at `<digest>/assets/cover.png`.
+Open Graph, X and structured data all use this social cover URL.
 
 The page embeds the small favicon and the web manifest embeds its install
 icons. Keep the conventional `/favicon.ico` and `/apple-touch-icon.png` paths

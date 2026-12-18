@@ -178,6 +178,8 @@ Each map has its own looping heavy metal track. The Crucible plays **Black Found
 
 Choose **Options** to change aim sensitivity, sound, music or screen shake.
 
+Scenery resolution adapts automatically to keep movement smooth. Players, weapon sights, names and the HUD stay at their original resolution. The game restores scenery detail when frame times improve.
+
 ## Development
 
 Run `pnpm install --frozen-lockfile --ignore-scripts` with pnpm 10.33.0. Use `pnpm test` to check arena connectivity, movement between floors, combat and scoring. Run `pnpm build --mode test` to check the web build.

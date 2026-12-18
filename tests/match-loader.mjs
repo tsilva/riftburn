@@ -59,3 +59,42 @@ test('preparation failure offers a way back and allows a fresh attempt',async()=
  await next;
  assert.deepEqual(games,['retry'])
 });
+
+test('scene scale ignores outliers and recovers after sustained headroom',async()=>{
+ const {renderScale}=await import('../src/render-scale.js');
+ const scale=renderScale();
+ const run=(n,ms,interval)=>{for(let i=0;i<n;i++)scale.sample(ms,interval)};
+ run(1,100,100);run(11,5,16);
+ run(12,4,50); // A throttled tab alone should not reduce detail.
+ assert.equal(scale.value,1);
+ run(12,15,16);
+ assert.equal(scale.value,.8);
+ run(24,18,24);
+ assert.equal(scale.value,2/3);
+ run(108,5,16);
+ assert.equal(scale.value,2/3);
+ run(12,5,16);
+ assert.equal(scale.value,.8);
+ run(120,5,16);
+ assert.equal(scale.value,1)
+});
+
+test('depth follows the visible world through odd sizes and partial cover',async()=>{
+ const {depthLookup}=await import('../src/render-scale.js');
+ const {badgeAnchor}=await import('../src/badges.js');
+ for(const [w,h] of [[640,310],[843,311],[550,363]])for(const scale of [1,.8,2/3]){
+  const width=Math.round(w*scale),height=Math.round(h*scale);
+  const buffer=Float32Array.from({length:width*height},(_,i)=>i);
+  const get=depthLookup(buffer,width,height,w,h);
+  for(let y=0;y<h;y+=17)for(let x=0;x<w;x+=11){
+   const row=Math.floor((y+.5)*height/h),col=Math.floor((x+.5)*width/w);
+   assert.equal(get(x,y),row*width+col)
+  }
+  assert.equal(get(w-1,h-1),buffer.length-1);
+  buffer.fill(2);
+  assert(!badgeAnchor(320,150,80,5,get,w,h));
+  buffer.fill(100,0,Math.round(130*height/h)*width);
+  assert(badgeAnchor(320,150,80,5,get,w,h));
+  assert.equal(get(320,150),2)
+ }
+});

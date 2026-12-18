@@ -1,9 +1,10 @@
+import {musicFile} from './music-file.js';
 // Map order matches layouts. Only load a track once its arena is playable.
-const mapTracks=[
+const mapTracks=typeof __TRACK_URLS__==='undefined'?[
  ()=>import('./black-foundry.mp3?inline'),
  ()=>import('./whiteout.mp3?inline'),
  ()=>import('./slagstorm.mp3?inline')
-];
+]:__TRACK_URLS__.map(url=>()=>musicFile(url));
 export function createScore(load=id=>mapTracks[id]()){
  let buffer,source,gain,track=-1,level=0,offset=0,started=0,loading=false;
  async function decode(ac,id){

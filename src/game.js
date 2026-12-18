@@ -1,3 +1,4 @@
+import {renderScale,depthLookup} from './render-scale.js';
 import {touchControls} from './touch.js';
 import {connectRoom,readHighScores} from './room.js';
 import {model} from './models.js';
@@ -7,7 +8,8 @@ import {matchLoader} from './match-loader.js';
 import {badgeAnchor,badgeBoxes} from './badges.js';
 import {createEnvironment,createLava} from './environments.js';
 import {offerMonitoring} from './monitoring.js';
-import coverURL from './cover.png';
+import coverURL from './cover.webp';
+import smallCoverURL from './cover-small.webp';
 import menuSound from './menu.json';
 import {createScore} from './soundtrack.js';
 // FreeDM 0.13.0 audio credits and license are in public/Freedoom.txt.
@@ -17,7 +19,7 @@ import {createScore} from './soundtrack.js';
 const offline=false;
 const screenEl=document.getElementById('screen'),ctx=screenEl.getContext('2d',{alpha:false});
 const cover=document.querySelector('#join img');
-cover.src=coverURL;
+cover.src=matchMedia('(max-width: 800px)').matches?smallCoverURL:coverURL;
 const TAU=Math.PI*2,{sin,cos,abs,min,max,floor,round,sqrt,hypot,atan2,pow}=Math;
 const clamp=(n,l=0,h=1)=>max(l,min(n,h)),wrap=a=>atan2(sin(a),cos(a)),dist=(a,b)=>hypot(a.x-b.x,a.y-b.y);
 let seed=5583;function rng(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -489,7 +491,12 @@ function environment(ice){
 }
 // Only the renderer needs a light field. Bake it once per visited map.
 const lightSize=N*16;
-function lighting(layout){
+// Every light is centered on the same subpixel grid. Reuse its falloff.
+let falloff;
+function lighting(level){
+ const {map,id}=level;
+ falloff??=Float64Array.from({length:107*107},(_,i)=>
+  max(0,1-hypot((i%107-53)/16,(floor(i/107)-53)/16)/3.3)**2);
  const lm=new Float32Array(lightSize*lightSize),torches=[];
  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
   const k=map[y][x];
@@ -498,15 +505,15 @@ function lighting(layout){
   if(k==='T'){
    const dx=Math.sign(centerTile-x),dy=Math.sign(centerTile-y);
    for(const [a,b] of [[0,dy],[dx,0],[0,-dy],[-dx,0]]){
-    if(wall(x+a,y+b))continue;
+    if(wall(x+a,y+b,map))continue;
     torches.push({x:cx+a*.63,y:cy+b*.63});break
    }
   }
   for(let j=max(0,cy*16-53);j<min(lightSize,cy*16+54);j++)
    for(let i=max(0,cx*16-53);i<min(lightSize,cx*16+54);i++)
-    lm[j*lightSize+i]+=(k==='T'?1.5:k==='~'?.65:.72)*max(0,1-hypot(cx-i/16,cy-j/16)/3.3)**2
+    lm[j*lightSize+i]+=(k==='T'?1.5:k==='~'?.65:.72)*falloff[(j-cy*16+53)*107+i-cx*16+53]
  }
- if(layout===layouts[0]){
+ if(id===0){
   for(let x of [7,13])for(let y of [4,16])torches.push({x:inset+x+(x<10?1.13:-.13),y:inset+y+.5});
   for(let x of [4,16])for(let y of [4,16])torches.push({x:inset+x+.5,y:inset+y+(y<10?1.13:-.13)})
  }
@@ -2552,6 +2559,8 @@ function tick(dt){
 }
 
 let frame,depth,pixels,viewProfiles,fw,fh,viewId=0;
+const resolution=renderScale();
+let reduced,depthAt,displayWidth,displayHeight;
 // Starter Pulse is never dropped. Bake every rarity contour once.
 let pickupSprites,plates,fieldArt,portals;
 function paintPickups(){
@@ -2717,11 +2726,12 @@ function rayProfile(){
  return {slope:new Float64Array(length),cell:new Int16Array(length),
   front:new Float32Array(length)}
 }
-function renderCells(ice,mill){
+function renderCells(level){
+ const {terrain,map,steps,travel,id}=level,ice=id===1,mill=id===2;
  return Array.from(terrain,(height,idx)=>{
   const bx=(idx%D)>>1,by=floor(idx/D)>>1,kind=map[by][bx],solid='#PBWT'.includes(kind);
-  const base=solid?ground(bx+.5,by+.5):height;
-  const top=solid?base+wallHeight(kind,bx,by):base;
+  const base=solid?terrain[indexAt(bx+.5,by+.5)]:height;
+  const top=solid?base+wallHeight(kind,bx,by,id):base;
   const tile=travel[bx+by*N];
   const plateArt=tile?.tier?fieldArt[tile.tier].pixels:tile&&!tile.exit?plates[tile.dx===1?0:tile.dy===1?1:tile.dx===-1?2:3]:null;
   const grate=ice?top>.36:mill?top>.36&&(bx===inset+17||by===inset+3||top<1):!solid&&((abs(bx-centerTile)<2&&abs(by-centerTile)<2)||(abs(by-centerTile)<2&&abs(bx-centerTile)===4));
@@ -2753,32 +2763,45 @@ function traceProfile(ray,m,eye,dx,dy,cells){
  slope[n]=Infinity;cell[n]=-1
 }
 function world(){
- const layout=layouts[mapId];
- const {lm,torches}=activeLevel.lighting??=lighting(layout);
- const ice=mapId===1,mill=mapId===2;
- const {tex,horizon}=layout.art??=environment(ice);
- const pool=tex['~'],flow=ice?0:64*floor(clock*(mill?6:11));
- const cells=activeLevel.cells??=renderCells(ice,mill);
  g=ctx;
  const w=W,h=H-50,m=me;
+ // The server identifies the map in its first snapshot. Never bake or show
+ // the previous arena while connecting, or render partly prepared geometry.
+ if((room&&!room.ready)||!activeLevel.cells){
+  rect(0,0,w,H,ink);
+  if(room&&!room.ready)hud(h);
+  else{
+   prepareScene(activeLevel);
+   heavy('LOADING '+layouts[mapId].name,w/2,h/2,2,gold,'center')
+  }
+  return false
+ }
+ const layout=layouts[mapId],{lighting:{lm,torches},cells}=activeLevel;
+ const ice=mapId===1,mill=mapId===2;
+ const {tex,horizon}=layout.art;
+ const pool=tex['~'],flow=ice?0:64*floor(clock*(mill?6:11));
  const camera=lens(w,h,look,opts.shake?kick*9+ouch*16:0);
  const {f,mid,c,s}=camera;
- const bins=Math.ceil(f),stride=2*bins+1;
- if(fw!==w||fh!==h){
-  frame=g.createImageData(w,h);depth=new Float32Array(w*h);fw=w;fh=h;
+ const quality=resolution.value,rw=round(w*quality),rh=round(h*quality);
+ const dx=w/rw,dy=h/rh;
+ const bins=Math.ceil(f/dx),stride=2*bins+1;
+ if(fw!==rw||fh!==rh||displayWidth!==w||displayHeight!==h){
+  fw=rw;fh=rh;displayWidth=w;displayHeight=h;
+  reduced=quality===1?null:surface(rw,rh);
+  frame=g.createImageData(rw,rh);depth=new Float32Array(rw*rh);
+  depthAt=depthLookup(depth,rw,rh,w,h);
   pixels=new Uint32Array(frame.data.buffer);
   viewProfiles=new Array(4*stride)
  }
  const buf=pixels,a=m.angle,cs=cos(a),sn=sin(a),
  velocity=walkSpeed(m),bob=sin(walk*2)*velocity*.0026,eye=cameraZ+(m.dead?.22:.55)+bob-(opts.shake?land:0);
  const stamp=++viewId;
- if(eye>2&&!ice)lavaSea??=createLava();
  // Divide bearings into four 90-degree sectors. Quantize only the
  // smaller horizontal component, so the poles never stretch a column.
- for(let y=h-1;y>=0;y--){
-  const down=y+.5-mid,forward=f*c+down*s,rise=f*s-down*c;
-  for(let x=0;x<w;x++){
-   const right=x+.5-w/2,sideways=abs(right)>abs(forward);
+ for(let y=rh-1;y>=0;y--){
+  const down=(y+.5)*dy-mid,forward=f*c+down*s,rise=f*s-down*c;
+  for(let x=0;x<rw;x++){
+   const right=(x+.5)*dx-w/2,sideways=abs(right)>abs(forward);
    const major=sideways?right:forward,scale=max(1e-8,abs(major));
    const bucket=round((sideways?forward:right)*bins/scale);
    const key=((sideways?2:0)+(major<0?1:0))*stride+bins+bucket;
@@ -2789,7 +2812,7 @@ function world(){
     traceProfile(ray,m,eye,u*cs-v*sn,u*sn+v*cs,cells);
     ray.stamp=stamp
    }
-   const at=y*w+x,elevation=rise/scale;
+   const at=y*rw+x,elevation=rise/scale;
    let n=ray.cursor;
    while(elevation>ray.slope[n])n++;
    while(n&&elevation<=ray.slope[n-1])n--;
@@ -2853,7 +2876,10 @@ function world(){
    depth[at]=t*f
   }
  }
- g.putImageData(frame,0,0);
+ if(reduced){
+  reduced.putImageData(frame,0,0);
+  g.drawImage(reduced.canvas,0,0,w,h)
+ }else g.putImageData(frame,0,0);
  // Keep the architecture and status overlay, but never draw stale actors,
  // pickups or shots during a connection retry or the between-map countdown.
  if(arenaWaiting()){hud(h);return}
@@ -2919,7 +2945,7 @@ function world(){
    const tip=camera.project(dx*cs+dy*sn,dy*cs-dx*sn,height(head)-eye);
    if(tip){
     const {X,Y,d}=tip;
-    if(abs(X-w/2)<w*.23&&Y>=0&&Y<h&&depth[floor(Y)*w+floor(X)]+.07>=d){
+    if(abs(X-w/2)<w*.23&&Y>=0&&Y<h&&depthAt(floor(X),floor(Y))+.07>=d){
      discharge={r,X,Y};continue
     }
    }
@@ -2955,7 +2981,7 @@ function world(){
  for(let {X,Y,s,d,img,q,light,shadow,color,aspect,baseY,rail} of list){
  if(rail){
   const {x,y,heat}=rail,px=floor((X+x)/2),py=floor((Y+y)/2);
-  if(px>=0&&px<w&&py>=0&&py<h&&depth[py*w+px]>=d){
+  if(px>=0&&px<w&&py>=0&&py<h&&depthAt(px,py)>=d){
    const size=clamp(s,1,4.5);
    g.globalAlpha=heat;
    line(X,Y,x,y,'#962dff55',size*5);
@@ -2969,7 +2995,7 @@ function world(){
  let wide=s*(aspect||(img?img.width/img.height:1)),l=max(0,floor(X-wide*.5-aura)),r=min(w,Math.ceil(X+wide*.5+aura));
  if(l>=r)continue;
  if(color){
-  if(X>=0&&X<w&&Y>=0&&Y<h&&depth[floor(Y)*w+floor(X)]>=d)rect(l,Y,r-l,max(1,s),color);
+  if(X>=0&&X<w&&Y>=0&&Y<h&&depthAt(floor(X),floor(Y))>=d)rect(l,Y,r-l,max(1,s),color);
   continue
  }
  // Clip each sprite to the nearest visible step, including partial cover.
@@ -2979,7 +3005,7 @@ function world(){
  for(let i=l;i<=r;i++){
   let b=y0,t=y2;
   if(i!==r){
-   while(b<t){let test=(b+t)>>1;if(depth[test*w+i]+.002>=d)b=test+1;else t=test}
+   while(b<t){let test=(b+t)>>1;if(depthAt(i,test)+.002>=d)b=test+1;else t=test}
   }
   if(last!==b){
    if(last>y0){g.rect(start,y0,i-start,last-y0);visible=true}
@@ -3017,7 +3043,7 @@ function world(){
   if(q.stagger>clock)glow(X,Y,s*.64,'#ff7b116b')
  }
  g.restore();
- let center=depth[floor(Y)*w+floor(X)];
+ let center=depthAt(floor(X),floor(Y));
  if(q)fighters.push({X,Y,s,d,q});
  if(X>=0&&X<w&&Y>=0&&Y<h&&center>=d){
   if(light)glow(X,Y-s*.1,min(s*1.1,h*.54),light);
@@ -3041,7 +3067,7 @@ function world(){
  for(let i=0;i<fighters.length;i++){
   const {X,Y,s,d,q}=fighters[i];
   if(!q.peer)continue;
-  const anchor=badgeAnchor(X,Y,s,d,depth,w,h,fighters.slice(i+1));
+  const anchor=badgeAnchor(X,Y,s,d,depthAt,w,h,fighters.slice(i+1));
   if(anchor)labels.push({anchor,q})
  }
  if(labels.length)drawBadges(labels,w,h);
@@ -3108,7 +3134,7 @@ function world(){
  }else if(!nextIn){
  rect(0,0,w,h,'#42000a7f');heavy('FRAGGED BY '+deathBy,w/2,h/2-18,2,bone,'center');txt(m.dead===awaitingResume?'WAITING TO RESPAWN':'RESPAWN IN '+Math.ceil(m.dead),w/2,h/2+10,1,gold,'center',0,2)
  }
- g.restore();hud(h)
+ g.restore();hud(h);return true
 }
 const bar=sprite(640,50,()=>{
  rect(0,0,640,50,'#110e11');
@@ -3501,14 +3527,15 @@ function mapKey(){
  stamp(mapItems.berserk,358,331,2);txt('BERSERK',370,328,1,bone,'left',1);
  txt('STEER IN THE AIR',534,328,1,bone,'right',1)
 }
-function mapFloor(){
+function mapFloor(level){
+ const {id:mapId,map,terrain,steps}=level;
  const floors=[['#483239','#956036','#326376'],['#1a3355','#376a92','#7495af'],['#393640','#8c4532','#ac6a21']][mapId];
  const previous=g;g=surface(mapPixels,mapPixels);
  rect(0,0,mapPixels,mapPixels,'#140f17');
  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
   const px=x*tilePixels,py=y*tilePixels;
-  if(wall(x,y)){
-   if(!wall(x,y+1))rect(px,py+tilePixels-1,tilePixels,1,'#856955');
+  if(wall(x,y,map)){
+   if(!wall(x,y+1,map))rect(px,py+tilePixels-1,tilePixels,1,'#856955');
    continue
   }
   const i=indexAt(x+.5,y+.5);
@@ -3529,7 +3556,7 @@ function automap(){
  g.save();g.translate(11,11);
  rect(-4,-4,mapPixels+8,mapPixels+20,'#0e0a0cdb');
  rect(-3,-3,mapPixels+6,1,'#a78261');rect(-3,mapPixels+14,mapPixels+6,1,'#664235');
- const base=activeLevel.mini??=mapFloor();
+ const base=activeLevel.mini;
  g.drawImage(base,0,0);
  for(const group of [drops,enemyDrops])for(const d of group)if(d.t<=0){
   const x=floor(d.x*scale),y=floor(d.y*scale);
@@ -3799,6 +3826,30 @@ function suggestName(){
 }
 const loading=document.getElementById('loading');
 loading.addEventListener('keydown',event=>event.stopPropagation());
+// The live arena can change during preparation. Work only on the requested
+// level, yield between batches and publish cells last as the ready flag.
+const yieldPaint=()=>new Promise(resolve=>setTimeout(resolve,0));
+function prepareScene(level){
+ if(level.cells)return;
+ return level.preparing??=bakeScene(level).finally(()=>{level.preparing=null})
+}
+async function bakeScene(level){
+ const {id}=level,layout=layouts[id];
+ await yieldPaint();
+ if(!layout.art){
+  if(id===0)paintCathedral();
+  else layout.art=environment(id===1);
+  await yieldPaint()
+ }
+ if(id!==1&&!lavaSea){
+  lavaSea=createLava();
+  await yieldPaint()
+ }
+ level.lighting=lighting(level);
+ level.mini=mapFloor(level);
+ await yieldPaint();
+ level.cells=renderCells(level)
+}
 const match=matchLoader(async()=>{
  const art=import('./match-art.js').then(async({fiendsURL,arsenalURL})=>{
   fiends.src=fiendsURL;
@@ -3810,12 +3861,13 @@ const match=matchLoader(async()=>{
  const audio=window.AudioContext?import('./match-audio.js'):null;
  // Yield between batches to keep input responsive on slower devices.
  async function paint(){
-  for(const batch of [paintCathedral,paintPickups,paintFields,paintPortals]){
-   await new Promise(resolve=>setTimeout(resolve,0));
+  for(const batch of [paintPickups,paintFields,paintPortals]){
+   await yieldPaint();
    batch()
   }
  }
  const [,effects]=await Promise.all([art,audio,paint()]);
+ if(offline)await prepareScene(prepareMap(0));
  return effects
 },loading);
 function startPrepared(play){
@@ -4177,7 +4229,8 @@ pad=touchControls(document.getElementById('stage'),{
 if(pad.enabled)menu();
 let last=0,lastMenu=-99;
 function loop(time){
- let delta=min(.09,(time-last)/1000);last=time;tNow=time/1000;
+ const began=performance.now(),interval=time-last;
+ let delta=min(.09,interval/1000);last=time;tNow=time/1000;
  if(pad.blocked){
   music();room?.update(time);
   requestAnimationFrame(loop);return
@@ -4187,7 +4240,7 @@ function loop(time){
   while(delta>0&&(mode==='play'||room)){
    let dt=min(1/90,delta);
    if(room){if(room.ready)predict(dt)}
-   else if(offline&&!winner){
+   else if(offline&&!winner&&activeLevel.cells){
     if(me.freeze>0)me.freeze-=dt;else tick(dt)
    }
    delta-=dt
@@ -4196,10 +4249,18 @@ function loop(time){
   if(mode==='play'||page==='end')callAnnouncer();
  }
  music();
+ if((nextIn&&room?.ready)||(offline&&page==='end'&&mode==='menu')){
+  const id=nextMap();
+  prepareScene(prepareMap(id,!!layouts[id].pillars&&players.length>=perimeterAt))
+ }
  if(menuCanvas!==(mode==='menu')){
   menuCanvas=mode==='menu';resize();lastMenu=-99
  }
- if(menuCanvas){if(time-lastMenu>=32){drawMenu();lastMenu=time}}else world();
+ if(menuCanvas){if(time-lastMenu>=32){drawMenu();lastMenu=time}}
+ else{
+  const drawn=world();
+  if(drawn&&!arenaWaiting())resolution.sample(performance.now()-began,interval)
+ }
  requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop);

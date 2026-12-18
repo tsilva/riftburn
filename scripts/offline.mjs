@@ -3,13 +3,16 @@ import {Script} from 'node:vm';
 import assert from 'node:assert/strict';
 
 const read = file => readFileSync(file, 'utf8');
-const cover = readFileSync('src/cover.png').toString('base64');
+const cover = readFileSync('src/cover.webp').toString('base64');
 const sounds = JSON.parse(read('src/sounds.json'));
 const menuSound = JSON.parse(read('src/menu.json'));
 assert.equal(Object.keys({...menuSound,...sounds}).length, 21);
 const art = Object.fromEntries(['fiends','arsenal'].map(name =>
   [name+'URL','data:image/webp;base64,'+readFileSync('src/'+name+'.webp','base64')]));
 const score = read('src/soundtrack.js').replace('export ', '')
+  .replace("import {musicFile} from './music-file.js';", '')
+  .replace("typeof __TRACK_URLS__==='undefined'?", '')
+  .replace(':__TRACK_URLS__.map(url=>()=>musicFile(url))', '')
   .replace(/import\('\.\/([\w-]+\.mp3)\?inline'\)/g, (_,file) =>
     'Promise.resolve({default:"data:audio/mpeg;base64,' + readFileSync('src/'+file).toString('base64') + '"})');
 assert(!score.includes('import('));
@@ -25,17 +28,19 @@ const code = read('src/game.js')
   .replace("import('./match-audio.js')", () => 'Promise.resolve({calls:'+read('src/announcer.json')+',samples:'+JSON.stringify(sounds)+'})')
   .replace("import {model} from './models.js';", () => read('src/models.js').replace("import {equipment,sideWeapon,pumpTravel,swing} from './armory.js';", '').replaceAll('export ', ''))
   .replace("import {createEnvironment,createLava} from './environments.js';", () => read('src/environments.js').replaceAll('export ', ''))
+  .replace("import {renderScale,depthLookup} from './render-scale.js';", () => read('src/render-scale.js').replaceAll('export ', ''))
   .replace("import {badgeAnchor,badgeBoxes} from './badges.js';", () => read('src/badges.js').replaceAll('export ', ''))
   .replace("import {offerMonitoring} from './monitoring.js';", '')
   .replace(/^if \(import\.meta\.env\.PROD\) offerMonitoring.*$/m, '')
-  .replace("import coverURL from './cover.png';", () => 'const coverURL="data:image/png;base64,' + cover + '";')
+  .replace("import coverURL from './cover.webp';", () => 'const coverURL="data:image/webp;base64,' + cover + '";')
+  .replace("import smallCoverURL from './cover-small.webp';", 'const smallCoverURL=coverURL;')
   .replace("import menuSound from './menu.json';", () => '/* ' + read('public/Freedoom.txt') + '*/\nconst menuSound=' + JSON.stringify(menuSound) + ';');
 assert(code.includes('const offline=true;') && !code.includes('import('));
 new Script(code);
 const page = read('index.html')
   .replace('Two minutes. One arena.', 'First to ten frags.')
   .replace('Join a two-minute multiplayer deathmatch.', 'Race seven bots to ten frags.')
-  .replace('Join Arena to compete', 'Choose Play to compete')
+  .replace('Choose Join Arena to compete', 'Choose Play to compete')
   .replace(/<!-- web-only -->[\s\S]*?<!-- \/web-only -->/, '<link rel="icon" href="data:image/svg+xml;base64,' + readFileSync('src/favicon.svg').toString('base64') + '">')
   .replace('<link rel="stylesheet" href="/src/style.css">', () => '<style>' + read('src/style.css') + '</style>')
   .replace('<script type="module" src="/src/game.js"></script>', () => '<script>\n' + code + '\n</script>');

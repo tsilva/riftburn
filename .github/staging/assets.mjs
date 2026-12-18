@@ -11,20 +11,24 @@ export function stageAssets(root, directory, release) {
   const app = JSON.parse(readFileSync(manifest,'utf8'));
   assert(html.includes('data-dpl-id="' + release + '"'));
   const assets = {};
-  function register(file) {
+  function register(file,contentType) {
     const hash = createHash('sha256').update(readFileSync(join(root,file))).digest('hex');
     const url = 'https://assets-riftburn.tsilva.eu/site-assets/' + hash + '/' + file + '?v=' + hash;
-    assets[file] = {url, contentType:'image/png'};
+    assets[file] = {url,contentType};
     return url;
   }
-  assert(html.includes(register('cover.png')));
-  // Cloudflare caches versioned cover.png paths on the R2 host. The game
-  // and social covers have separate digests and independent consumers.
+  for(const file of ['cover.webp','cover-small.webp']){
+    assert(html.includes(register(file,'image/webp')));
+  }
+  for(const track of ['black-foundry','whiteout','slagstorm']){
+    register(track+'.json.gz','application/gzip');
+  }
+  // The social card is separate from the responsive menu covers.
   const social = 'assets/cover.png';
   const reference = '"https://riftburn.tsilva.eu/og-image.png"';
   assert(html.includes(reference));
   renameSync(join(root,'og-image.png'),join(root,social));
-  html = html.replaceAll(reference, JSON.stringify(register(social)));
+  html = html.replaceAll(reference, JSON.stringify(register(social,'image/png')));
 
   // Keep the small icons with their consumers. Preserve stable root URLs
   // for crawlers and devices which request a conventional favicon directly.

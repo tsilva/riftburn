@@ -148,3 +148,27 @@ require('./simulation.cjs')(`
  assert(!dropBearing(p,{until:30},640,310));
  console.log('Fixed focal length, steep projection, terrain profiles and drop navigation passed')
 `);
+
+// Baking the next map must not activate it or read geometry from this one.
+require('./simulation.cjs')(`
+ ${source.slice(source.indexOf('const lightSize='),source.indexOf('function sprite('))}
+ ${source.slice(source.indexOf('function renderCells('),source.indexOf('function traceProfile('))}
+ const plates=[1,2,3,4],fieldArt=[0,1,2,3].map(pixels=>({pixels}));
+ const current=activeLevel,originalSeed=seed;
+ for(let id=0;id<layouts.length;id++){
+  for(const crowded of layouts[id].pillars?[false,true]:[false]){
+   const level=prepareMap(id,crowded);
+   const baked=lighting(level),cells=renderCells(level);
+   assert.equal(activeLevel,current);
+   assert.equal(seed,originalSeed);
+   for(let i=0;i<cells.length;i++){
+    assert.equal(cells[i].top,surfaceZ((i%D+.5)/2,(floor(i/D)+.5)/2,level))
+   }
+   activateMap(id,crowded);
+   assert.deepEqual(lighting(activeLevel),baked);
+   assert.deepEqual(renderCells(activeLevel),cells);
+   activateMap(current.id,current.crowded)
+  }
+ }
+ console.log('Preparing future maps preserves active geometry, lighting and RNG')
+`);

@@ -632,13 +632,14 @@ test('one deadline across late joins, intermission, departures and a full map cy
 test('badges stay legible at range, stack and disappear behind cover',async()=>{
   const {badgeAnchor,badgeBoxes}=await import('../src/badges.js');
   const w=640,h=310,depth=new Float32Array(w*h).fill(100);
-  const far=badgeAnchor(320,150,12,30,depth,w,h);
+  const depthAt=(x,y)=>depth[y*w+x];
+  const far=badgeAnchor(320,150,12,30,depthAt,w,h);
   assert(far);
-  assert.equal(badgeAnchor(320,150,12,30,depth,w,h,[{X:320,Y:150,s:80}]),undefined);
+  assert.equal(badgeAnchor(320,150,12,30,depthAt,w,h,[{X:320,Y:150,s:80}]),undefined);
   depth.fill(2);
-  assert.equal(badgeAnchor(320,150,80,5,depth,w,h),undefined);
+  assert.equal(badgeAnchor(320,150,80,5,depthAt,w,h),undefined);
   depth.fill(100,0,130*w);
-  const helmet=badgeAnchor(320,150,80,5,depth,w,h);
+  const helmet=badgeAnchor(320,150,80,5,depthAt,w,h);
   assert(helmet);
   const add=(anchor,name)=>({anchor,q:{name}});
   const labels=[add(far,'FROST123'),add(far,'STONE'),add(helmet,'GLASS'),add({x:1,y:0},'EMBER')];

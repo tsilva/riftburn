@@ -1,9 +1,9 @@
 // Test the helmet and shoulders against the same depth buffer as the sprite.
 // A ledge can hide the torso while the helmet is still visible above it.
-export function badgeAnchor(X,Y,size,d,depth,width,height,nearer=[]){
+export function badgeAnchor(X,Y,size,d,depthAt,width,height,nearer=[]){
  for(const [dx,dy] of [[0,-.34],[-.14,-.18],[.14,-.18],[0,0],[0,.18]]){
   const x=Math.floor(X+dx*size),y=Math.floor(Y+dy*size);
-  if(x<0||x>=width||y<0||y>=height||depth[y*width+x]+.002<d)continue;
+  if(x<0||x>=width||y<0||y>=height||depthAt(x,y)+.002<d)continue;
   // Hide a second label when a closer fighter covers the entire silhouette.
   if(nearer.some(p=>Math.abs(p.X-x)<p.s*.18&&Math.abs(p.Y-y)<p.s*.37))continue;
   return {x,y:Math.max(0,Math.round(Y-size*.48))}
