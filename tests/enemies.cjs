@@ -146,18 +146,18 @@ for(let id=0;id<3;id++)require('./simulation.cjs')(`
  startMatch(${id});
  const hunter=players[2];hunter.id=bastionId;players=[me,hunter];
  let checked=0;
- for(let x=1.5;x<N-1;x++)for(let y=1.5;y<N-1;y++){
-  if(!free(x,y))continue;
-  spawn(me,{x,y});spawn(hunter,starts[0]);
+ for(let x=.5;x<N;x++)for(let y=.5;y<N;y++){
+  const roof=wall(x,y);
+  spawn(me,{x,y});me.z=surfaceZ(x,y);spawn(hunter,starts[0]);
   for(let i=0;i<200;i++){
    bot(hunter,.05);
-   assert(aloft(hunter)||free(hunter.x,hunter.y));
+   assert(aloft(hunter)||free(hunter.x,hunter.y)||roof&&hunter.z>=standingZ(hunter.x,hunter.y));
    if(dist(me,hunter)<3&&abs(me.z-hunter.z)<1.2&&sight(hunter,me))break;
    assert(i<199,layouts[mapId].name+' stranded above '+x+','+y)
   }
   checked++
  }
- console.log(layouts[mapId].name,'Bastion closed on all',checked,'open tiles')
+ console.log(layouts[mapId].name,'Bastion closed on all',checked,'floor and roof tiles')
 `);
 
 require('./simulation.cjs')(`

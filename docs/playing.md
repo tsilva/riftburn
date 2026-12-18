@@ -40,6 +40,8 @@ Land consecutive frags within three seconds of each other for **Double Kill**, *
 
 ## Learning the maps
 
+Press **Space** or tap the **up arrow** to jump. A normal jump clears even the tallest tower. Steer toward a wall or rooftop and ease off as you land. You can walk along the top, shoot from it and jump again once your feet touch down.
+
 Each map has two **gold jump ramps** and a pair of **cyan portals**. Run onto a ramp to launch in the arrow's direction, then steer in the air. Walk into a portal to emerge at its partner with your heading and speed intact. Leave the exit tile and step back in to return. The minimap marks both routes.
 
 Step into a glowing **gravity field** to jump in the direction you're moving. Strafe onto a field to launch sideways while keeping an opponent in view. Each map has three green lifts, two stronger blue lifts and one violet **Sky Lift** near the center. Count the floating chevrons to tell the strengths apart.
@@ -65,7 +67,7 @@ In solo and online matches, you start each life with the **Railgun** equipped an
 | 5 | Railgun | 8% |
 | 6 | Nova | 3% |
 
-**Railgun** fires a fast violet bolt between two exposed rails. Watch the central capacitor drain and light back up after the shot. The bolt pierces fighters in its path until it hits a solid surface. Lead moving targets across long sightlines.
+**Railgun** fires on release. Tap the mouse button, **J** or the touch target for 110 damage. Hold to grow the violet charge between the rails, then release to fire. The bar fills in 1.2 seconds for up to 220 damage before armor. Every shot uses one round. The fast violet bolt pierces fighters until it hits a solid surface. Lead moving targets across long sightlines.
 
 **Rocket jump** with the Nova by looking sharply down and firing at the floor just in front of you. The blast launches you up and away from the impact. It costs ammo and deals splash damage, so check your health first.
 

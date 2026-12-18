@@ -322,7 +322,7 @@ require('./simulation.cjs')(`
   const above={x:me.x+1,y:me.y,z:10,lift:3};
   assert(sight(above,me)&&sight(me,above));
   const ammo=me.ammo[me.gun];shoot(me,me.angle);assert.equal(me.ammo[me.gun],ammo-1);
-  const target=landingPoint(me),snap=JSON.parse(JSON.stringify(arena.snapshot()));
+  const snap=JSON.parse(JSON.stringify(arena.snapshot()));
   const row=snap.p.find(r=>r[1]==='self');
   assert(free(row[3][0],row[3][1],.2)&&row[3][2]===5);
   const position=row[5];
@@ -332,9 +332,17 @@ require('./simulation.cjs')(`
   row[5]=position;assert(arena.receive('self',snap));
   assert(aloft(me)&&me.x===x+.5&&me.y===y+.5&&me.z===10);
   for(let i=0;i<200&&me.air;i++)predict(1/90);
-  assert(!me.air&&!me.lift&&free(me.x,me.y));
-  assert.equal(me.x,target.x);assert.equal(me.y,target.y);
-  assert.equal(me.z,ground(me.x,me.y));
+  assert(!me.air&&!me.lift&&wall(me.x,me.y));
+  assert.equal(me.x,x+.5);assert.equal(me.y,y+.5);
+  assert.equal(me.z,surfaceZ(me.x,me.y));
+  const roof=JSON.parse(JSON.stringify(arena.snapshot()));
+  const entry=roof.elevated.find(v=>v[0]===me.slot);
+  assert(entry&&arena.receive('self',roof));
+  assert(!me.air&&wall(me.x,me.y));
+  for(const bad of [[me.slot,me.x,me.y,0],[me.slot,-1,1,7],[me.slot,me.x,me.y,16],[32,5,5,5]]){
+   assert(!arena.receive('self',{...roof,elevated:[bad]}))
+  }
+  assert(!arena.receive('self',{...roof,elevated:[entry,entry]}));
   traverse(me,sky);spawn(me);assert(!me.air&&!me.lift)
  }
  console.log('Gravity field snapshots, legacy positions and safe wall landings passed')
@@ -380,8 +388,48 @@ require('./simulation.cjs')(`
  assert.equal(rails[0].age,.02);predict(.01);assert.equal(rails[0].age,.03);
  assert(!arena.receive('self',{...snap,rails:[[0,1]]}));
  assert(!arena.receive('self',{...snap,rails:[[0,0,0,0,0,0,0,999,1]]}));
- const legacy={...snap};delete legacy.rails;
+ const legacy={...snap};delete legacy.rails;delete legacy.railPower;delete legacy.charging;
  assert(arena.receive('self',legacy));assert.equal(rails.length,0);
  assert(arena.receive('self',snap));resetArena();assert.equal(rails.length,0);
  console.log('Railgun motion, evasion, snapshot compatibility and round cleanup passed')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();room={};
+ arena.roster('self',[['other',{suit:2,nickname:'RUBY'}]]);
+ const shooter=players.find(q=>q.peer==='other');
+ players=[me,shooter];
+ const press=fire=>arena.input('other',[0,0,0,0,0,3,fire,0]);
+ let snap;
+ for(const [ticks,damage] of [[0,110],[65,165],[180,220]]){
+  spawn(shooter,{x:3.5,y:1.5});spawn(me,{x:6.5,y:1.5});
+  me.hp=300;me.immune=me.armor=shooter.cool=0;
+  press(1);
+  for(let i=0;i<ticks;i++)remote(shooter,.01);
+  assert.equal(shooter.ammo[3],5);assert.equal(rails.length,0);
+  assert.equal(shooter.charge>0,!!ticks);
+  if(ticks>120)assert.deepEqual(arena.snapshot().charging,[[shooter.slot,1.2]]);
+  press(0);remote(shooter,.01);remote(shooter,.01);
+  assert.equal(rails.length,1);assert.equal(shooter.ammo[3],4);
+  snap=arena.snapshot();
+  advanceRails(.03);assert.equal(me.hp,300);
+  advanceRails(.5);assert.equal(me.hp,300-damage);
+  assert.equal(rails.length,0)
+ }
+ assert.deepEqual(snap.railPower,[1]);
+ press(1);remote(shooter,.05);press(-1);remote(shooter,.05);
+ assert(!shooter.charge&&!rails.length);
+ press(1);remote(shooter,.05);shooter.at-=900;remote(shooter,.05);
+ assert(!shooter.charge&&!rails.length);
+ assert(!arena.receive('self',{...snap,railPower:[1.1]}));
+ assert(!arena.receive('self',{...snap,charging:[[shooter.slot,1.21]]}));
+ assert(arena.receive('self',snap));assert.equal(rails[0].charge,1);
+ startMatch();players=[me];held=true;
+ for(let i=0;i<35;i++)tick(.01);
+ assert.equal(me.ammo[3],4);assert.equal(rails.length,1);
+ keys.KeyJ=true;
+ for(let i=0;i<140;i++)tick(.01);
+ assert.equal(me.ammo[3],4);assert.equal(me.charge,1.2);
+ release();tick(.01);assert.equal(me.ammo[3],4);assert.equal(me.charge,0);
+ console.log('Railgun taps, charge damage, release, cancellation and server snapshots passed')
 `);

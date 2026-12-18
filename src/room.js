@@ -23,7 +23,7 @@ function needsUpdate(input,previous,elapsed){
      gun!==previous[5]||fire!==previous[6]||jump!==previous[7])return true;
   const moving=forward||strafe;
   // The arena stops driving after 850 ms and drops silent sockets after 22 s.
-  if(elapsed>=(moving||fire?500:10000))return true;
+  if(elapsed>=(moving||fire>0?500:10000))return true;
   if(yaw===previous[3]&&pitch===previous[4])return false;
   if(fire)return true;
   const delta=Math.abs(yaw-previous[3]);
@@ -160,7 +160,7 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,onUnavailable,
         if(time-sent<10000)return;
         input[0]=input[1]=input[2]=input[6]=0;
       }
-      if(api.hidden())input[0]=input[1]=input[2]=input[6]=0;
+      if(api.hidden()){input[0]=input[1]=input[2]=0;input[6]=input[5]===3?-1:0}
       if(!suspended&&!needsUpdate(input,previous,time-sent))return;
       try{
         if(channel)channel.send(input);else socket.send(JSON.stringify(input));

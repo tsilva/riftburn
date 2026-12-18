@@ -48,17 +48,17 @@ export function touchControls(stage,actions){
   dial.dataset.dir=dir<0?'left':dir>0?'right':'';
   actions.turn(dir)
  }
- function end(id){
+ function end(id,cancel=false){
   const c=contacts.get(id);
   if(!c)return;
   contacts.delete(id);
   c.button?.classList.remove('pressed');
-  if(c.kind==='fire')actions.fire(false);
+  if(c.kind==='fire')actions.fire(false,cancel);
   if(c.kind==='stick')moveStick(0,0);
   if(c.kind==='turn')steer(0)
  }
  function reset(){
-  for(const id of contacts.keys())end(id)
+  for(const id of contacts.keys())end(id,true)
  }
  function sync(){
   const blocked=enabled&&portrait.matches;
@@ -109,7 +109,7 @@ export function touchControls(stage,actions){
   }
  });
  for(const type of ['pointerup','pointercancel','lostpointercapture']){
-  stage.addEventListener(type,e=>end(e.pointerId))
+  stage.addEventListener(type,e=>end(e.pointerId,type!=='pointerup'))
  }
  sync();
  return {sync,reset,fullscreen,get enabled(){return enabled},get blocked(){return rotate.open}}

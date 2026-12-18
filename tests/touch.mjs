@@ -46,7 +46,7 @@ function setup(coarse=true,vertical=false,fullscreen=true){
   turn(dir){state.turn=dir},
   hint(message){state.hint=message},
   move(x,y,run){state.motion=[x,y,run]},
-  fire(down){state.fire=down},
+  fire(down,cancel){state.fire=down;state.cancel=cancel},
   toggleMap(){return state.map=!state.map},
   look(x,y){state.look=[x,y]},
   release(){state.released=true},
@@ -83,6 +83,10 @@ test('independent fingers move, sprint, aim, fire and jump without stealing inpu
  assert.deepEqual(state.motion,[0,0,false]);
  assert.equal(state.fire,true);
  pointer('lostpointercapture',2);
+ assert.equal(state.cancel,true);
+ pointer('pointerdown',7,'fire');
+ pointer('pointerup',7);
+ assert.equal(state.cancel,false);
  assert.equal(state.fire,false);
  pointer('pointerdown',4,null);
  pointer('pointermove',4,null,20,20);

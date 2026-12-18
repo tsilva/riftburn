@@ -18,13 +18,13 @@ require('./simulation.cjs')(`
   run(center?1.24:1.49,{KeyS:true});run(.39);assert.equal(me.z,0);
  }
  reset(10.5,10.5);jump(me);run(.32);let peak=me.z;assert(peak>1.61);
- let old=me.vz;jump(me);assert.equal(me.vz,old);run(.53);assert.equal(me.z,.72);
+ let old=me.vz;jump(me);assert.equal(me.vz,old);run(.78);assert.equal(me.z,.72);
  reset(5.8,10.5);run(.13,{KeyW:true});assert(me.air);run(.5);assert(!me.air);assert.equal(me.z,0);
- reset(5.8,10.5);jump(me);run(.68,{KeyW:true});run(.4);assert(!me.air);assert.equal(me.z,.72);
- reset(7,10.5);run(.6,{KeyW:true});assert(me.x<8+inset);jump(me);run(.55,{KeyW:true});run(.4);assert.equal(me.z,.72);
- reset(6.75,10.5,Math.PI);jump(me);run(.6,{KeyW:true});run(.38);assert.equal(me.z,0);
- reset(8.13,10.5,Math.PI);jump(me);run(.61,{KeyW:true});run(.4);assert.equal(me.z,1.44);
- reset(5.8,10.5,0);jump(me);run(.85);assert.equal(me.z,1.44);
+ reset(5.8,10.5);jump(me);run(.68,{KeyW:true});run(.55);assert(!me.air);assert.equal(me.z,.72);
+ reset(7,10.5);run(.6,{KeyW:true});assert(me.x<8+inset);jump(me);run(.55,{KeyW:true});run(.55);assert.equal(me.z,.72);
+ reset(6.75,10.5,Math.PI);jump(me);run(.6,{KeyW:true});run(.6);assert.equal(me.z,1.44);
+ reset(8.13,10.5,Math.PI);jump(me);run(.61,{KeyW:true});run(.55);assert.equal(me.z,1.44);
+ reset(5.8,10.5,0);jump(me);run(1.1);assert.equal(me.z,1.44);
  assert(!sight({x:10.5+inset,y:inset+17.5},{x:10.5+inset,y:inset+3.5}));
  assert(sight({x:10.5+inset,y:inset+17.5},{x:10.5+inset,y:inset+10.5}));
  for(let i=0;i<starts.length;i++)for(let j=0;j<starts.length;j++)if(i!==j)assert(route(starts[i],starts[j]).length);
@@ -48,7 +48,7 @@ require('./simulation.cjs')(`
  const dt=1/90;
  function advance(p,forward,sprint=false){
   drive(p,dt,forward,0,sprint);gravity(p,dt);
-  assert(free(p.x,p.y));assert(p.z>=ground(p.x,p.y)-.001)
+  assert(p.z>=standingZ(p.x,p.y)-.001)
  }
  for(let id=0;id<layouts.length;id++){
   startMatch(id);players=[me];
@@ -115,7 +115,7 @@ require('./simulation.cjs')(`
     if(i===6)assert((me.x-from.x)*cos(heading)+(me.y-from.y)*sin(heading)>.38);
     peak=max(peak,me.z-ground(field.x,field.y))
    }
-   assert(!me.air&&!me.lift);assert(free(me.x,me.y));
+   assert(!me.air&&!me.lift);assert.equal(me.z,standingZ(me.x,me.y));
    peaks[field.tier]=peak
   }
   assert(peaks[1]>2&&peaks[2]>peaks[1]);
@@ -145,5 +145,34 @@ require('./simulation.cjs')(`
    assert.equal(floor(me.x),floor(x));assert.equal(floor(me.y),floor(y));count++
   }
   console.log(layouts[id].name,count,'open landing tiles reached by steering')
+ }
+`);
+
+// Expand from open tiles by physically jumping to each neighboring roof.
+// Include the perimeter and columns surrounded on every side by other walls.
+require('./simulation.cjs')(`
+ const dt=1/90;
+ for(let id=0;id<layouts.length;id++){
+  startMatch(id);players=[me];
+  const reached=new Set(),queue=[];
+  for(let y=.5;y<N;y++)for(let x=.5;x<N;x++)if(free(x,y)){
+   reached.add(x+y*N);queue.push({x,y})
+  }
+  const open=queue.length;
+  for(const from of queue)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const x=from.x+dx,y=from.y+dy;
+   if(x<0||y<0||x>=N||y>=N||reached.has(x+y*N))continue;
+   Object.assign(me,from,{z:surfaceZ(from.x,from.y),vx:0,vy:0,vz:0,angle:atan2(dy,dx)});
+   jump(me);
+   for(let i=0;i<130&&me.air;i++){
+    drive(me,dt,+(dist(me,{x,y})>.33),0,false);gravity(me,dt)
+   }
+   assert(!me.air&&dist(me,{x,y})<.45,layouts[id].name+' missed roof '+x+','+y);
+   assert.equal(me.z,surfaceZ(x,y));
+   assert(!blocksShot(me.x,me.y,me.z+.54));
+   reached.add(x+y*N);queue.push({x,y})
+  }
+  assert.equal(reached.size,N*N);
+  console.log(layouts[id].name,reached.size-open,'roof tiles reached by normal jumps')
  }
 `);

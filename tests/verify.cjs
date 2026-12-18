@@ -28,14 +28,18 @@ require('./simulation.cjs')(`
  for(let t=0;t<60*300&&!winner;t++){
  let v=players.filter(p=>p!==me&&!p.dead&&sight(me,p)).sort((a,b)=>dist(a,me)-dist(b,me))[0]
  if(v)me.angle=atan2(v.y-me.y,v.x-me.x);
- keys={KeyW:!v,KeyJ:!!v,ArrowRight:!v&&t%70<17};
+ else if(t%120===0)jump(me);
+ keys={KeyW:!v,KeyJ:!!v&&(me.gun!==3||!me.charge),ArrowRight:!v&&t%70<17};
  tick(1/60);
  for(let p of players){
-  if(aloft(p)){
+  if(human(p)||p.id===bastionId&&!free(p.x,p.y)&&!aloft(p)){
+   assert(p.x>=.23&&p.x<=N-.23&&p.y>=.23&&p.y<=N-.23);
+   assert(p.z+.002>=standingZ(p.x,p.y)&&p.z<=14)
+  }else if(aloft(p)){
    const spot=landingPoint(p);
    assert(p.z>=6&&p.z<=14&&p.x>=1&&p.y>=1&&p.x<N-1&&p.y<N-1);
    assert(free(spot.x,spot.y))
-  }else assert(free(p.x,p.y));
+  }else assert(free(p.x,p.y),JSON.stringify([p.id,p.x,p.y,p.z,p.dead]));
   assert(p.hp>=0&&p.hp<=100);assert(p.ammo.every(n=>n>=0))
  }
  }
