@@ -288,3 +288,32 @@ require('./simulation.cjs')(`
  clock=8;imp.think=0;bot(imp,.01);assert.equal(imp.target,pilot);
  console.log('Opening Imps ignore shields and choose nearby fighters before prioritizing players')
 `);
+
+require('./simulation.cjs')(`
+ startMatch();const imp=players[1];players=[me,imp];room={};clock=2;
+ function mix(elapsed){
+  secondsLeft=roundSeconds-elapsed;
+  const counts=byDifficulty.map(()=>0);
+  for(let i=0;i<200;i++)counts[byDifficulty.indexOf(rollBot(null,(i+.5)/200))]++;
+  return counts
+ }
+ assert.deepEqual(mix(60),[90,56,32,16,6]);
+ assert.deepEqual(mix(85),[75,54,39,22,10]);
+ assert.deepEqual(mix(110),[60,52,46,28,14]);
+ assert.deepEqual(mix(119),mix(110));
+ const health={k:'h'},armor={k:'a'},pulse={k:'i',gun:1},nova={k:'i',gun:2};
+ const times=()=>[health,armor,pulse,nova].map(supplyDelay);
+ secondsLeft=120;
+ assert.deepEqual(times(),[8,11,5,11]);
+ damage(imp,me,300);assert.equal(imp.dead,2.65);
+ spawn(imp,starts[1]);secondsLeft=0;
+ assert.deepEqual(times(),[5,9,3,9]);
+ damage(imp,me,300);assert.equal(imp.dead,1.65);
+ me.immune=0;damage(me,me,300);assert.equal(me.dead,2.1);
+ arena.roster('me',Array.from({length:31},(_,i)=>['peer'+i,{suit:1}]));
+ assert.equal(supplyDelay(health),5*.65);assert.equal(supplyDelay(pulse),3*.65);
+ resetArena();assert.equal(pressure(),0);
+ room=null;startMatch();me.kills=9;
+ assert.equal(pressure(),.9);assert.equal(rollBot(null,.999),impId);
+ console.log('Final-minute mix, respawn pacing, crowded room supply floor and solo gates passed')
+`);

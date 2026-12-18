@@ -187,7 +187,7 @@ require('./simulation.cjs')(`
  damage(me,other,70);assert.equal(me.hp,30);
  const health=drops.find(d=>d.k==='h');
  Object.assign(me,{x:health.x,y:health.y,z:ground(health.x,health.y)});
- tick(.01);assert.equal(me.hp,70);assert.equal(health.t,7);
+ tick(.01);assert.equal(me.hp,70);assert.equal(health.t,8*.965);
  console.log('Shield cancellation, solo and remote bot damage limits, human damage and recovery passed')
 `);
 
@@ -509,7 +509,7 @@ require('./simulation.cjs')(`
  for(let i=0;i<24;i++)tick(.01);
  assert.equal(me.hp,41);assert(other.ammo.every(n=>n===0));
  input(1,0);tick(.01);assert.equal(other.gun,fang);
- replenish(other);assert.equal(other.gun,1);
+ replenish(other,1);assert.equal(other.gun,1);
  input(fang,0);tick(.01);assert.equal(other.gun,fang);
  const snap=JSON.parse(JSON.stringify(arena.snapshot()));
  assert.deepEqual(snap.blades,[other.slot]);

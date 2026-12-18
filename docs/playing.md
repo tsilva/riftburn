@@ -16,13 +16,15 @@ Human players wear colored armor. The nickname badge above each visible player m
 
 Every round starts with Imps. Bots can only attack up close for the first 20 seconds. The ranks below indicate intelligence.
 
-| Rank | Enemy | Attack | Eligible after | Base chance |
-| --- | --- | --- | --- | --- |
-| 1 | Imp | Melee | Start | 45% |
-| 2 | Ravager | Melee | 8 seconds | 28% |
-| 3 | Veil | Ranged | 20 seconds | 16% |
-| 4 | Bastion | Ranged | 40 seconds | 8% |
-| 5 | Crowned Skeleton | Ranged | 60 seconds | 3% |
+| Rank | Enemy | Attack | Eligible after | Base chance | Last 10 seconds |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Imp | Melee | Start | 45% | 30% |
+| 2 | Ravager | Melee | 8 seconds | 28% | 26% |
+| 3 | Veil | Ranged | 20 seconds | 16% | 23% |
+| 4 | Bastion | Ranged | 40 seconds | 8% | 14% |
+| 5 | Crowned Skeleton | Ranged | 60 seconds | 3% | 7% |
+
+From 1:00 remaining to 0:10, each new enemy is gradually more likely to be a shooter. Bot respawn delays shorten from 2.65 seconds at the start to about 1.65 seconds at the end. Players always respawn in 2.1 seconds. In Solo Match, the leading score can also speed up respawns and supplies. Enemy types still unlock on the clock.
 
 The game picks from eligible types when a bot joins or respawns. A living bot keeps its type. Its score carries over to its next life. Each arena allows one living Bastion and one living Skeleton. Locked or occupied types share their chances proportionally among the remaining types.
 
@@ -34,7 +36,7 @@ The timer resets on every new map. If you join an online round in progress, the 
 - **Bastion** locks onto a player and flies over walls to follow them. Break its line of sight to interrupt a volley.
 - **Crowned Skeleton** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Take cover during its four-shot bursts and change direction when it fires a Nova rocket.
 
-Your spawn shield lasts 2.5 seconds or until you fire or swing Fang. Bots give you time to react, and a single bot hit cannot defeat you at full health. Health packs restore up to 40 health and return after seven seconds. Blue vests add 50 armor, up to 200. You can run or jump over a vest to collect it. At full armor the vest stays available for others.
+Your spawn shield lasts 2.5 seconds or until you fire or swing Fang. Bots give you time to react, and a single bot hit cannot defeat you at full health. Health packs restore up to 40 health and return faster as the round progresses, from eight seconds down to five. Blue vests add 50 armor, up to 200, and return after 11 seconds at the start and nine near the end. You can run or jump over a vest to collect it. At full armor the vest stays available for others.
 
 ## Streaks and revenge
 
@@ -52,7 +54,7 @@ Step into a glowing **gravity field** to jump in the direction you're moving. St
 
 The Sky Lift takes you above the walls. Look down to see the arena, aim and shoot as usual. Release movement to coast, steer with the movement keys or left stick, and push back to slow down. Sprint for the longest jumps.
 
-The white arrow on the minimap shows your position and facing. Skulls mark opponents. Look for crosses to heal, shields for armor and paired cartridges for ammo. Pause to see the icon key. Gunfire gets quieter with distance, and walls muffle shots. Stereo sound helps you tell which side a shot came from.
+The white arrow on the minimap shows your position and facing. Skulls mark opponents. Look for crosses to heal, shields for armor and colored ammo icons for guns you own that need a refill. Pause to see the icon key. Gunfire gets quieter with distance, and walls muffle shots. Stereo sound helps you tell which side a shot came from.
 
 - **The Crucible** has a raised altar and twin galleries. Use the pillars for cover or follow the side passages into the northern cloister and southern nave.
 - **Frost Vault** has a high western ridge above a frozen channel. Cross the narrow ice bridge or follow the frozen channel through the eastern caves.
@@ -66,17 +68,21 @@ The last shot switches you to the next loaded gun in slot order, wrapping from 6
 
 Press **0** to draw **Fang** at any time. Face an opponent at arm’s length and press fire to slash. Each swing deals 45 damage before armor to the nearest opponent in front of you. Hold fire to keep swinging. Fang never needs ammo.
 
-Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. Look for the same details on pickups and in other players’ hands, such as Scatter’s twin barrels and Arc’s green core. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. You automatically equip a new weapon when you pick it up. A duplicate adds ammo instead. Ammo packs refill only weapons you own.
+Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. Look for the same details on pickups and in other players’ hands, such as Scatter’s twin barrels and Arc’s green core. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. You automatically equip a new weapon when you pick it up. A duplicate adds ammo instead.
 
-| Slot | Weapon | Chance per pickup |
-| --- | --- | --- |
-| 0 | Fang | Always available |
-| 1 | Pulse | Backup only |
-| 2 | Reapers | 45% |
-| 3 | Scatter | 28% |
-| 4 | Arc | 16% |
-| 5 | Railgun | 8% |
-| 6 | Nova | 3% |
+Look for the ammo shown next to your shot count. Each pack refills only its matching gun, up to capacity. If you have a full supply or lack the gun, the pack stays for another player. Each type has fixed locations in both the central court and outer wings. Plan a loop between them as the fight heats up.
+
+| Slot | Weapon | Chance per gun pickup | Ammo pack | Rounds | Refill time, start to finish |
+| --- | --- | --- | --- | --- | --- |
+| 0 | Fang | Always available | None | Unlimited | N/A |
+| 1 | Pulse | Backup only | Cyan cell | 24 | 5 to 3 seconds |
+| 2 | Reapers | 45% | Twin gold drums | 16 | 6 to 4 seconds |
+| 3 | Scatter | 28% | Red shells | 3 | 7 to 5 seconds |
+| 4 | Arc | 16% | Green coil | 3 | 7 to 5 seconds |
+| 5 | Railgun | 8% | Violet bolts | 2 | 9 to 7 seconds |
+| 6 | Nova | 3% | Orange rocket | 1 | 11 to 9 seconds |
+
+Supply times assume one human player. Each additional player shortens the wait for new guns, ammo, health and armor by 3.5%, up to a 35% reduction.
 
 **Railgun** fires on release. Tap the mouse button, **J** or the touch target for 110 damage. Hold to grow the violet charge between the rails, then release to fire. The bar fills in 1.2 seconds for up to 220 damage before armor. Every shot uses one round. Line up several enemies to hit each one for full damage with the same bolt. Only solid terrain stops it. Lead moving targets across long sightlines.
 

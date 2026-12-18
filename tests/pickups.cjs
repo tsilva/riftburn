@@ -18,7 +18,8 @@ require('./simulation.cjs')(`
  }
  me.ammo[3]=0;me.cool=0;shoot(me,me.angle);
  assert.equal(me.gun,1);assert.equal(me.ammo[1],48);
- me.ammo[1]=24;assert(replenish(me));assert.equal(me.ammo[3],1);
+ me.ammo[1]=24;assert(replenish(me,1));assert.equal(me.ammo[3],0);
+ assert(replenish(me,3));assert.equal(me.ammo[3],2);
  selectGun(3);assert.equal(me.gun,3);assert.equal(me.ammo[1],48);
  const remaining=players;players=[me];
  const vest=drops.find(d=>d.k==='a'&&d.y===inset+18.5);
@@ -95,7 +96,8 @@ require('./simulation.cjs')(`
  me.cool=0;shoot(me,0);assert.equal(me.gun,fang);
  assert(me.ammo.every(n=>n===0));
  cycleWeapon(1);assert.equal(me.gun,fang);
- assert(replenish(me));assert.equal(me.gun,1);
+ assert(replenish(me,1));assert.equal(me.gun,1);
+ assert(replenish(me,2));assert.equal(me.gun,1);
  cycleWeapon(-1);assert.equal(me.gun,fang);
  cycleWeapon(-1);assert.equal(me.gun,2);
  cycleWeapon(1);assert.equal(me.gun,fang);
@@ -131,4 +133,44 @@ require('./simulation.cjs')(`
  assert(dist(me,near)<1.35&&!sight(me,near));
  selectGun(fang);me.cool=0;shoot(me,-Math.PI/4);assert.equal(near.hp,100);
  console.log('Fang hits only the nearest exposed opponent in reach and respects shield and recovery')
+`);
+
+require('./simulation.cjs')(`
+ for(const id of [0,1,2]){
+  startMatch(id);players=[me];
+  const stations=drops.filter(d=>d.k==='i');
+  assert.equal(stations.length,[20,20,23][id]);
+  for(const k of ranks){
+   const group=stations.filter(d=>d.gun===k);
+   const outer=d=>max(abs(d.x-N/2),abs(d.y-N/2))>=10;
+   assert(group.some(outer)&&group.some(d=>!outer(d)));
+   if(k===1||k===3)for(const p of starts)assert(group.some(d=>route(p,d).length<=24));
+   for(const d of group){
+    assert(free(d.x,d.y));assert(route(starts[0],d).length||!dist(starts[0],d));
+    spawn(me,{x:d.x,y:d.y});me.owned=63;me.ammo=capacities.slice();
+    tick(.01);assert.equal(d.t,0);
+    me.owned&=~(1<<k);me.ammo[k]=0;tick(.01);assert.equal(d.t,0);assert.equal(me.ammo[k],0);
+    me.owned=63;me.gun=fang;me.ammo.fill(0);tick(.01);
+    const expected=[0,0,0,0,0,0];expected[k]=[3,24,1,2,3,16][k];
+    assert.deepEqual(me.ammo,expected);assert.equal(me.gun,k);
+    assert.equal(notice,weaponNames[k]+' +'+expected[k]);assert(d.t>0);
+    d.t=.001;me.ammo[k]=capacities[k]-1;tick(.01);
+    assert.equal(me.ammo[k],capacities[k]);assert.equal(notice,weaponNames[k]+' +1')
+   }
+  }
+ }
+ console.log('All 63 ammo stations cover the court and wings, respect ownership and refill one gun')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();room={};arena.roster('host',[['second',{suit:2}]]);
+ const other=players.find(p=>p.peer==='second');
+ const d=drops.find(d=>d.k==='i'&&d.gun===3);
+ spawn(other,{x:d.x,y:d.y});other.ammo[3]=0;other.gun=1;
+ const before=JSON.parse(JSON.stringify(arena.snapshot()));
+ tick(.01);const after=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert(arena.receive('second',before));assert.equal(me.ammo[3],0);assert.equal(d.t,0);
+ assert(arena.receive('second',after));assert.equal(me.ammo[3],2);assert.equal(d.gun,3);
+ assert.equal(notice,'RAILGUN +2');assert(d.t>0);assert.equal(me.gun,1);
+ console.log('Remote ammo, cooldown and pickup notice agree with the shared arena')
 `);

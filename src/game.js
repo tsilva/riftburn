@@ -99,6 +99,9 @@ function skull(x,y,s,c=bone,eye='#29100a'){
 
 // Each arena cycles through these maps. Each tile is one navigation square.
 const roundSeconds=120,breakSeconds=5,arenaMinimum=8;
+// Digits are fixed ammo stations in weapon slot order. Preserve the walkable
+// tile order so old clients can still read the shared pickup timers.
+const ammoTile=k=>'123456'.includes(k);
 const layouts=[
  {name:'The Crucible',levels:['PIT','ALTAR','GALLERY'],
   ramps:[[6,17,1,0],[30,18,-1,0]],portals:[[6,7],[30,31]],
@@ -106,39 +109,39 @@ const layouts=[
   wings:[[2,34],[32,2],[2,4],[30,34],[34,19],[17,3],[3,19],[16,32],[31,11],[5,11],[31,26],[10,2],[4,26],[23,31],[23,6],[7,32],[26,2],[30,17],[12,34],[2,14]],tiles:[
 "#BWP#############BWP#####BW######BWP#",
 "#.......##PB##P##..........B##......#",
-"#.h.....#B.....P#.i.................W",
+"#.h.....#B.....P#.4.................W",
 "#...........h..##..P....P.........a.#",
 "#...PB..............aBT....P##..P...#",
-"P.......P#P........P..B.Ph.B##...i..P",
+"P.......P#P........P..B.Ph.B##...3..P",
 "W....a..W##..##PW..........###......#",
 "B.......B#B..#####B#B...B#B###B..#B##",
 "#.......PPP..W#PB#W#B...##PPP##..B###",
 "##PB..PBP...................P#P..#PB#",
-"####..#PW..h..i...a...i..h..W#......W",
-"##....i.#..PP..PP....P..PP..##....h.#",
+"####..#PW..h..1...a...5..h..W#......W",
+"##....2.#..PP..PP....P..PP..##....h.#",
 "#B.........PPPBB.....B..PP......P...#",
-"##..T.B........P.i...P..............P",
-"#B......P.i..P.........a..i.P#.iBP..#",
+"##..T.B........P.6...P..............P",
+"#B......P.3..P.........a..2.P#.1BP..#",
 "##......PP.PPP..P...P.PPPP.PP#......B",
 "#B..####B..B...PT...TP...B..B#......#",
-"##..#..........~.....~.i........#..B#",
+"##..#..........~.....~.4........#..B#",
 "#B..W.....a....~..n..~....a.....#..##",
-"#......##....i.~.....~......#.......#",
-"#...i..#B..B...PT...TP...B..B..a....#",
-"P......BPP.PPPP.P...P..PPP.PP.....i.P",
-"W...B..PP.i..a.........P..i.....PP..#",
-"B.h............P.i...P........B.....B",
+"#......##....1.~.....~......#.......#",
+"#...5..#B..B...PT...TP...B..B..a....#",
+"P......BPP.PPPP.P...P..PPP.PP.....5.P",
+"W...B..PP.5..a.........P..1.....PP..#",
+"B.h............P.4...P........B.....B",
 "#..........PP..B.....BBPPP..B...T...#",
 "#......B#..PP..P....PP..PP..#.....h.#",
-"#B##..##W..h..i...a...i..h..W.......W",
+"#B##..##W..h..3...a...2..h..W.......W",
 "####..##P...................P###..###",
 "#B#P..W#PPP##W..B#W#..#W##PPP###..###",
 "P........##B............P##BP##B..###",
-"W......i.B##............W##....P..###",
+"W......1.B##............W##....P..###",
 "B...P.........BP.....P..B#P.......B##",
 "#..............B........#BW....B..W##",
 "#..a.TP..#PB...P..a..P.........B#####",
-"#........B##.h....T...i......h.P#####",
+"#........B##.h....T...6......h.P#####",
 "#........###............###....######",
 "#B#P##W#######W##B#P##W####P##W######"]},
  {name:'Frost Vault',levels:['FLOE','BRIDGE','RIDGE'],
@@ -148,39 +151,39 @@ const layouts=[
   starts:[[4,9],[18,10],[10,2],[8,18],[2,1],[3,19],[18,4],[15,18],[12,9],[8,6],[2,13],[13,13]],tiles:[
 "###########PWP####P#######PPWP#######",
 "#####PP##PP....PP..###P.PP......#####",
-"##W.........h..PP..#PP#.PP.i..a.#####",
+"##W.........h..PP..#PP#.PP.1..a.#####",
 "#PP..a.......W............T.....PPP##",
 "W.PP............T........hW.~~.....P#",
-"P.PWW...PP#..i...a.#PP#......~PP...##",
+"P.PWW...PP#..3...a.#PP#......~PP...##",
 "P...PP..P##........####P...##PP.T..##",
 "#...PP..###P#P...P#####P...P#P.~...P#",
 "#......#PP##WW...PPPWW##...PPP..~.PP#",
-"#..h...#P....hi....~~~....aPP#P#~.PP#",
+"#..h...#P....h1....~~~....aPP#P#~.PP#",
 "#...T........PP....~~..WW...P##P.~W##",
-"P.i..PP......WB..~~~...PP...#PPP.~PP#",
-"W....PP#W...i...~~~.i..B.........~..#",
-"P......##..WB...~~....a..h.......~i.P",
+"P.5..PP......WB..~~~...PP...#PPP.~PP#",
+"W....PP#W...4...~~~.5..B.........~..#",
+"P......##..WB...~~....a..h.......~2.P",
 "####..W#P.a..T...~.P....P..PPPP.T~..#",
 "#P#P..#PP....P..~~.TPh...PPPPPa.W~.h#",
-"#.......#.Pi...B.W.~....i..PW.W.~~..W",
+"#.......#.P2...B.W.~....6..PW.W.~~..W",
 "#.h................n.......a....~.PP#",
-"#..i..B............i...........~..PP#",
+"#..6..B............1...........~..PP#",
 "P..W...PP....T..P...~~..B...#..~....P",
-"W...a..PP.h..W..PP..~~W....iPP.~.##P#",
-"P.......P...i.....i...~~h.PPPP.~.P###",
+"W...a..PP.h..W..PP..~~W....3PP.~.##P#",
+"P.......P...5.....4...~~h.PPPP.~.P###",
 "##....WP#....P..B.....~~..WPPP..~.PP#",
-"#P...........P....PP...~~.....i.~.PP#",
+"#P...........P....PP...~~.....4.~.PP#",
 "##.........Wh..W..PT.B.~~B.....h.~.P#",
-"#..............P.....i..~~..#P...~.##",
-"#.PP...PPP..a..i....h...~~..#P..~..##",
-"P.Pi...PPPP.......PP...~~~.PP#PP~.P##",
+"#..............P.....2..~~..#P...~.##",
+"#.PP...PPP..a..3....h...~~..#P..~..##",
+"P.P1...PPPP.......PP...~~~.PP#PP~.P##",
 "W......#PP###WW...PPWW##...PPPP#~.#P#",
 "P....PP######P#...##PP##.......~~...P",
 "P....PPPP##PP....PP.........h.~...PP#",
-"#..........PP....PPi.........W.PP.PP#",
+"#..........PP....PP5.........W.PP.PP#",
 "#.h............W....WP##.....W.PT...W",
 "#......##PP.a.T..h..#####PP.......a.#",
-"#.....PP##W.PP......P######PPi......P",
+"#.....PP##W.PP......P######PP1......P",
 "P.....PP###PPPPPPPPP#######PP.......P",
 "###P#P#######################PP#W##P#"]},
  {name:'Cinder Spire',levels:['MILL','DOCK','GANTRY'],
@@ -191,38 +194,38 @@ const layouts=[
 "##PP##BWP#PP##########BWP#P###BWP#PP#",
 "W...........W###W#P#W#.....###......W",
 "B.h.......a.P#P............W##.a....P",
-"#..BBBB.....###.h........i.###..PP..#",
+"#..BBBB.....###.h........2.###..PP..#",
 "#.......PP......BB..P#..T..PP#..TP..P",
-"P....i............i.P#.a............P",
+"P....1............6.P#.a............P",
 "P...........B##.....B#............h.B",
 "####..##..#######..####..#####WWW...#",
 "###P..BW..BPPPWWW..BBBP..WWPB#...B..#",
-"##P#..P#B....i....a.....i........B.iW",
+"##P#..P#B....5....a.....1........B.5W",
 "B......PB....P.....PPP.....h........P",
-"#....h.#W....P....i....B....P#......#",
+"#....h.#W....P....3....B....P#......#",
 "#.T.P.....a..BBP....h..B..a.W#PW#..P#",
-"P...P.........i..PP..WWT....W#.....##",
+"P...P.........4..PP..WWT....W#.....##",
 "P...P..PB....~...PPB...~.PP.P#.....W#",
-"#.i....#W....~.h....a.B~....B#..#####",
+"#.2....#W....~.h....a.B~....B#..#####",
 "P......WW....~.P.WTWP..~....B#..P####",
-"W..#W#P#P..i...P.WTWP..~....P#..W#P##",
+"W..#W#P#P..1...P.WTWP..~....P#..W#P##",
 "B..W####P.....BP.WTWP....B..W.......P",
-"#..#####B.h......~~~..i..B....i...a.#",
-"#..PP#P#B...a.iiB....PP........WWW..P",
+"#..#####B.h......~~~..1..B....4...a.#",
+"#..PP#P#B...a.42B....PP........WWW..P",
 "P......#P....P....P..PP.h.......~~~.P",
-"P.h....PW....P..i.P......P..B..TP...B",
-"#..WW..#W....BBB..PWWP.B.P..P.h.Pi..#",
-"P...T.....i.......~~......i.W.......#",
+"P.h....PW....P..3.P......P..B..TP...B",
+"#..WW..#W....BBB..PWWP.B.P..P.h.P3..#",
+"P...T.....5.......~~......2.W.......#",
 "W....a.......a....~~.B......W#P#..P##",
-"B......PB......Ph....i....a.P##P..###",
+"B......PB......Ph....6....a.P##P..###",
 "#####..#B......P............B###..###",
 "####P..WBPPWWP..BPWWPBPP..PPB#PW..B##",
 "##W#P..#P#W#P#..P#W###............W##",
-"P..................W##.h...i...B..P##",
-"#....i.B........h..###..BBB..T.B..###",
+"P..................W##.h...5...B..P##",
+"#....1.B........h..###..BBB..T.B..###",
 "P..PP..B...P##..W........~...P....P##",
-"W..PP..BT..###.iW........~~~~P....P##",
-"B.h......a.W##.....WP#.i.....P.a..###",
+"W..PP..BT..###.4W........~~~~P....P##",
+"B.h......a.W##.....WP#.1.....P.a..###",
 "#..........###########............###",
 "##BPP#PW##B###########PW##BPP#PW#####"]}
 ];
@@ -462,7 +465,7 @@ function lighting(layout){
  const lm=new Float32Array(lightSize*lightSize),torches=[];
  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
   const k=layout.tiles[y][x];
-  if(!'~inT'.includes(k))continue;
+  if(!ammoTile(k)&&!'~nT'.includes(k))continue;
   const cx=x+.5,cy=y+.5;
   if(k==='T'){
    const dx=Math.sign(centerTile-x),dy=Math.sign(centerTile-y);
@@ -610,7 +613,6 @@ function botImage(p,fallen=false){
 const items={
  h:sprite(32,26,()=>{bevel(1,5,30,20,shine,'#958b7d',black);bevel(3,6,26,16,'#fffcef','#ded8b9',iron);rect(13,7,6,14,'#de111b');rect(9,11,14,6,'#de111b');rect(10,2,12,3,steel)}),
  a:sprite(32,30,()=>{g.translate(16,0);mirror(()=>{poly('#091929',-1,4,4,4,8,0,15,3,14,13,11,14,10,27,-1,30);poly('#0e6288',-1,6,5,6,9,2,14,4,13,11,9,13,9,25,-1,28);poly('#12cde5',0,8,12,4,10,13,0,17);poly('#9dfaff',1,8,13,4,11,7,1,11);for(let y of [19,23])line(0,y,8,y-3,'#40d9ea',2)})}),
- i:sprite(32,24,()=>{bevel(1,4,30,19,'#ffec99','#8f6536',black);rect(2,7,28,12,'#423028');for(let x=5;x<30;x+=6){rect(x,4,4,16,'#bb300d');rect(x,4,4,4,'#ffcc51');rect(x,9,1,10,'#ff8032');rect(x,17,4,4,'#ffe175')}}),
  n:sprite(36,36,()=>{glow(18,18,18,'#ff4a00');circ(18,18,12,'#ff7512');circ(18,18,9,'#921522');skull(18,18,1,'#fff596');}),
  rail:sprite(64,64,()=>{
   glow(32,32,32,'#9b37ff');glow(32,32,21,'#f77aff');
@@ -619,6 +621,60 @@ const items={
  }),
  orb:sprite(48,48,()=>{glow(24,24,24,'#ff5000');glow(24,24,16,'#ff9105');circ(24,24,7,'#ffff94');circ(24,24,4,'#fff')}),
 };
+// Fixed silhouettes stay legible on the floor and beside the ammo counter.
+const ammoColors=['#ff5044','#39edff','#ff8628','#d586ff','#40ff9b','#ffc544'];
+const ammoSprites=ammoColors.map((hot,k)=>sprite(32,26,()=>{
+ const white='#fff7e2',brass='#d3892b',rim='#ffe388',dark='#241e2a';
+ const plate=(x,y,w,h)=>{rect(x,y,w,h,black);bevel(x+1,y+1,w-2,h-2,shine,iron,dark)};
+ if(k===0){ // Scatter shells
+  for(const x of [2,12,22]){
+   rect(x,4,9,21,black);bevel(x+1,5,7,17,hot,'#ba1620','#65121c');
+   rect(x+2,7,2,12,'#ff7460');rect(x+1,9,7,2,'#531224');
+   bevel(x,19,9,5,rim,brass,'#76372a');rect(x+2,20,2,3,rim);rect(x,23,9,1,rim)
+  }
+ }else if(k===1){ // Pulse cell
+  plate(3,5,26,20);
+  for(const x of [6,12,18,24])bevel(x,2,4,5,rim,brass,black);
+  rect(6,9,20,13,black);rect(2,12,3,7,steel);rect(27,12,3,7,steel);
+  for(const x of [8,14,20]){
+   bevel(x,10,5,11,white,hot,'#105380');rect(x+1,11,2,7,'#d1ffff')
+  }
+  rect(6,23,20,1,hot)
+ }else if(k===2){ // Nova rocket
+  for(const x of [6,19]){
+   rect(x,13,7,12,black);bevel(x+1,15,5,8,hot,'#ce3719','#6e1723')
+  }
+  plate(10,6,12,19);rect(12,9,8,10,steel);rect(13,10,3,8,white);
+  for(let i=0;i<5;i++){
+   rect(14-i,1+i*2,4+i*2,3,black);
+   rect(15-i,1+i*2,2+i*2,2,'#e1420d');rect(15-i,1+i*2,2,2,hot)
+  }
+  rect(11,12,10,3,dark);rect(12,12,8,2,hot);rect(12,21,8,2,rim)
+ }else if(k===3){ // Railgun sabot pair
+  for(const x of [6,18]){
+   plate(x,6,8,18);
+   for(let i=0;i<4;i++)rect(x+3-i,1+2*i,2+i*2,2,i===0?white:hot);
+   rect(x+1,7,6,12,'#69218e');rect(x+2,6,4,13,hot);rect(x+3,4,2,14,'#ffecff')
+  }
+  plate(3,17,26,8);rect(6,20,20,2,hot);rect(13,18,6,6,dark);rect(15,19,2,4,white)
+ }else if(k===4){ // Arc coil
+  plate(7,3,18,21);plate(5,2,22,6);plate(4,19,24,6);
+  rect(10,6,12,15,'#085d4d');rect(13,6,6,15,hot);rect(15,6,2,15,white);
+  for(const y of [8,12,16]){
+   rect(3,y,26,4,black);bevel(4,y,24,3,hot,'#05ad69','#085d4d');rect(8,y,9,1,white)
+  }
+  rect(9,22,14,1,hot)
+ }else{ // Reapers drums
+  plate(7,3,18,15);rect(10,5,12,3,brass);
+  for(const x of [8,24]){
+   circ(x,16,8,black);circ(x,16,7,brass);circ(x,16,6,dark);
+   for(let i=0;i<8;i++){
+    const a=TAU*i/8;rect(x-1+4.5*cos(a),15+4.5*sin(a),2,2,hot)
+   }
+   bevel(x-2,14,4,4,white,steel,black)
+  }
+ }
+}));
 const flames=Array.from({length:6},()=>sprite(32,56,()=>{
  glow(16,22,16,'#ff4a0099');rect(14,32,4,24,black);rect(15,35,1,20,'#99725d');
  for(let i=0;i<10;i++){let x=rng()*12+10;poly(i<5?'#ff3a07':'#ffb316',x-4,31,x+5,31,x+rng()*12-6,3+rng()*23)}
@@ -643,6 +699,8 @@ function shotSound(p,listener){
 }
 const tierColors=['#d2d7d9','#81ff9a','#4addff','#c48aff','#ffac3a','#ff4863'];
 const capacities=[10,48,3,5,8,36], packs=[5,24,1,3,5,20];
+// A box covers a short fight. Piercing bolts and rockets are worth a detour.
+const refills=[3,24,1,2,3,16],ammoDelay=[7,5,11,9,7,6];
 const cooldown=[.5,.22,.85,.61,.48,.16,.46], power=[60,14,230,110,70,17,45];
 const armorCap=200,legacySlots=3,spawnShield=2.5;
 function prepareMap(id){
@@ -666,7 +724,8 @@ function prepareMap(id){
  }
  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
   const pt={x:x+.5,y:y+.5},k=layout.tiles[y][x];
-  if('hai'.includes(k))drops.push({...pt,k,t:0});
+  if('ha'.includes(k))drops.push({...pt,k,t:0});
+  if(ammoTile(k))drops.push({...pt,k:'i',gun:slots[+k],t:0});
   if('.n'.includes(k)&&!steps[indexAt(pt.x,pt.y)]&&starts.every(s=>dist(s,pt)>1.65))locations.push(pt)
  }
  const legacyDropCount=drops.length+legacySlots;
@@ -696,14 +755,13 @@ function resetLoot(){
  for(const d of caches)relocate(d)
 }
 const outOfAmmo=p=>p.gun===fang&&!p.ammo.some(n=>n>0);
-function replenish(p){
- const empty=outOfAmmo(p);
- let changed=false;
- for(const k of ranks)if((p.owned&(1<<k))&&p.ammo[k]<capacities[k]){
-  p.ammo[k]=min(capacities[k],p.ammo[k]+(k===1?24:max(1,floor(packs[k]*.4))));changed=true
- }
- if(empty&&changed)equip(p,nextWeapon(p));
- return changed
+const needsAmmo=(p,k)=>(p.owned&(1<<k))&&p.ammo[k]<capacities[k];
+function replenish(p,k){
+ if(!needsAmmo(p,k))return;
+ const empty=outOfAmmo(p),gain=min(refills[k],capacities[k]-p.ammo[k]);
+ p.ammo[k]+=gain;
+ if(empty)equip(p,k);
+ return weaponNames[k]+' +'+gain
 }
 function takeWeapon(p,k){
  if(p.ammo[k]>=capacities[k])return;
@@ -1159,6 +1217,10 @@ const arena={
      smirk=1.35;hit=.3;notify(fragNotice(recent[0]));sound('frag')
     }
     if(!p.dead&&!old.dead){
+      const refill=ranks.find(k=>p.ammo[k]>old.ammo[k]);
+      if(refill!==undefined&&p.owned===old.owned){
+       flash=.16;notify(weaponNames[refill]+' +'+(p.ammo[refill]-old.ammo[refill]));sound('ammo')
+      }
       if(p.armor>old.armor){flash=.16;notify('ARMOR +'+(p.armor-old.armor));sound('pick')}
       if((p.owned&~old.owned)!==0){swap=.22;flash=.16;smirk=.65;notify('GOT '+weaponNames[p.gun]);sound('power')}
       else if(old.gun!==p.gun&&swap>0&&available(p,old.gun)&&old.owned===p.owned&&
@@ -1224,22 +1286,41 @@ function predict(dt){
 // The first four IDs also select human suit colors.
 const skeletonId=0,ravagerId=1,bastionId=2,veilId=3,impId=4,impTag=-2;
 const botRoles=[
- {label:'5 SKELETON',unlock:60,weight:3,unique:true,armor:140,speed:1.55,accuracy:2.55},
- {label:'2 RAVAGER',unlock:8,weight:28,armor:10,speed:1.18,reach:1.03,damage:30,recovery:1.08},
- {label:'4 BASTION',unlock:40,weight:8,unique:true,armor:65,accuracy:2.1},
- {label:'3 VEIL',unlock:20,weight:16,armor:15,speed:1,accuracy:1.54},
- {label:'1 IMP',unlock:0,weight:45,armor:0,reach:.83,damage:12,recovery:.96}
+ {label:'5 SKELETON',unlock:60,weight:3,late:7,unique:true,armor:140,speed:1.55,accuracy:2.55},
+ {label:'2 RAVAGER',unlock:8,weight:28,late:26,armor:10,speed:1.18,reach:1.03,damage:30,recovery:1.08},
+ {label:'4 BASTION',unlock:40,weight:8,late:14,unique:true,armor:65,accuracy:2.1},
+ {label:'3 VEIL',unlock:20,weight:16,late:23,armor:15,speed:1,accuracy:1.54},
+ {label:'1 IMP',unlock:0,weight:45,late:30,armor:0,reach:.83,damage:12,recovery:.96}
 ];
 const byDifficulty=[impId,ravagerId,veilId,bastionId,skeletonId];
 // Use the server's round timer even when physics skips a slow frame.
 const roundElapsed=()=>room?roundSeconds-secondsLeft:clock;
+// Solo can end well before two minutes. Let a close finish speed up
+// reinforcements and supplies without unlocking any enemy early.
+function pressure(){
+ const elapsed=roundElapsed()/roundSeconds;
+ return clamp(room?elapsed:max(elapsed,...players.map(p=>p.kills/limit)))
+}
+function supplyDelay(d){
+ const heat=pressure();
+ // Scale for competition over shared supplies, with a floor for busy rooms.
+ const rivals=max(0,players.filter(human).length-1);
+ const crowd=max(.65,1-.035*rivals);
+ if(d.k==='w')return (6+rand()*4)*crowd;
+ if(d.k==='h')return (8-3*heat)*crowd;
+ if(d.k==='a')return (11-2*heat)*crowd;
+ return (ammoDelay[d.gun]-2*heat)*crowd
+}
 // Bots keep their score and seat across lives. A human suit never reserves a boss.
 function rollBot(except=null,roll=rand()){
  const elapsed=roundElapsed();
  const pool=byDifficulty.filter(id=>botRoles[id].unlock<=elapsed&&
   (!botRoles[id].unique||!players.some(q=>q!==except&&!human(q)&&!q.dead&&q.id===id)));
- let pick=roll*pool.reduce((total,id)=>total+botRoles[id].weight,0);
- for(const id of pool)if((pick-=botRoles[id].weight)<0)return id;
+ // Shift the mix over the second minute, leaving time for the last wave.
+ const ramp=clamp((elapsed-60)/50);
+ const chance=({weight,late})=>weight+(late-weight)*ramp;
+ let pick=roll*pool.reduce((total,id)=>total+chance(botRoles[id]),0);
+ for(const id of pool)if((pick-=chance(botRoles[id]))<0)return id;
  return impId
 }
 function rollRoster(){
@@ -1511,7 +1592,7 @@ function bot(p,dt){
  // short detours, and ignore items this bot cannot use.
  const useful=d=>d.t<=0&&dist(p,d)<6&&(
   (p.hp<70&&d.k==='h')||(p.armor<20&&d.k==='a')||
-  (d.k==='w'&&p.ammo[d.gun]<capacities[d.gun])||(p.ammo[1]<12&&d.k==='i'));
+  (d.k==='w'&&p.ammo[d.gun]<capacities[d.gun])||(d.k==='i'&&needsAmmo(p,d.gun)&&p.ammo[d.gun]<refills[d.gun]));
  // Ravagers keep pursuing around corners instead of detouring to supplies.
  const loot=melee(p)?[]:drops.filter(useful).sort((a,b)=>dist(p,a)-dist(p,b));
  p.path=[];
@@ -1596,7 +1677,7 @@ function damage(q,p,value){
  if(p===me&&p!==q){hit=.17;if(q.hp>0)sound('hit')}
  spray(q.x,q.y,q.z+.52,'#e32812',5,1.9);
  if(q.hp<=0){
- resetTrigger(q);q.hp=0;q.deaths++;q.dead=2.1;p.kills+=q===p?-1:1;
+ resetTrigger(q);q.hp=0;q.deaths++;q.dead=human(q)?2.1:2.65-pressure();p.kills+=q===p?-1:1;
  q.killedBy=p===q?null:p;
  if(q===me){deathBy=p===q?'NOVA BLAST':combatName(p);lostLife(p===q?null:p)}
  if(p===me&&q!==me){
@@ -1761,7 +1842,7 @@ function fireGun(p,a,k,charge){
 }
 function inReach(p,d){
  const armor=d.k==='a';
- if(dist(d,p)>=(armor ? .8 : .59))return false;
+ if(dist(d,p)>=(armor ? .8 : d.k==='i' ? .74 : .59))return false;
  const z=ground(d.x,d.y);
  // Collect armor throughout a jump, but never through a raised floor.
  if(armor&&p.air&&abs(ground(p.x,p.y)-z)<.55)return abs(p.z-z)<1.05;
@@ -1797,10 +1878,10 @@ function tick(dt){
   const gain=min(50,armorCap-p.armor);
   p.armor+=gain;msg='ARMOR +'+gain
  }
- if(d.k==='i'&&replenish(p))msg='AMMO';
+ if(d.k==='i')msg=replenish(p,d.gun);
  if(d.k==='w')msg=takeWeapon(p,d.gun);
  if(msg){
-  d.t=d.k==='w'?6+rand()*4:d.k==='h'?7:9;
+  d.t=supplyDelay(d);
   if(p===me){flash=.16;notify(msg);sound(d.k==='w'?'power':d.k==='i'?'ammo':'pick')}
  }
  }
@@ -2098,7 +2179,11 @@ function world(){
   const image=p.peer?model(p.id,0,0,false,-1,palette(p),p.gun):botImage(p,true);
   project(p,p.z+.054,.11,image,{aspect:5.2,shadow:true})
  }
- for(let d of drops)if(d.k!=='w'&&d.t<=0&&dist(m,d)>.44)project(d,ground(d.x,d.y)+.19+.035*sin(clock*3+d.x),d.k=='i'?.225:.31,items[d.k],{light:({h:'#ff312933',a:'#14eaff55',i:'#ffab3733',n:'#ff770099'})[d.k],shadow:true});
+ for(const d of drops)if(d.k!=='w'&&d.t<=0&&dist(m,d)>.44){
+  const ammo=d.k==='i',image=ammo?ammoSprites[d.gun]:items[d.k];
+  const light=ammo?ammoColors[d.gun]+'55':d.k==='h'?'#ff312933':'#14eaff55';
+  project(d,ground(d.x,d.y)+.22+.035*sin(clock*3+d.x),ammo ? .35 : .31,image,{light,shadow:true})
+ }
  for(const d of caches)if(d.t<=0&&dist(m,d)>.35){
   const n=rank(d.gun);
   project(d,ground(d.x,d.y)+.41+.045*sin(clock*3+d.x),.56,pickupSprites[d.gun][floor(clock*10+d.x)&7],{light:tierColors[n-1]+'2b',shadow:true})
@@ -2394,6 +2479,7 @@ function leaderboard(order){
 }
 function hud(h){
  let p=me;rect(0,h,W,50,gradient(h,50,'#4e4340','#282428','#181419'));for(let x=8;x<W;x+=19){rect(x,h+6,10,38,'#0e0b0e');rect(x+3,h+12,4,26,'#7f210e');rect(x+4,h+14,2,22,'#bb4713')}g.save();g.translate(W/2,h);g.scale(min(1,W/640),1);g.translate(-320,0);g.drawImage(bar,0,0);
+ if(p.gun!==fang)g.drawImage(ammoSprites[p.gun],10,14,26,21);
  const counter=p.gun===fang?[63,weaponNames[p.gun],'MELEE',gold]:[63,p.ammo[p.gun],weaponNames[p.gun],gold];
  for(let [x,n,label,c] of [counter,[177,p.hp,'HEALTH','#ff522f'],[463,p.armor,'ARMOR','#55dfed'],[577,p.kills,'FRAGS',bone]]){
  txt(n,x+1,12,3,black,'center',2,1,3);txt(n,x,10,3,gradient(10,21,'#fff5ce',c,c),'center',2,1,3);
@@ -2509,10 +2595,14 @@ function mapIcon(rows,color,accent=bone){
 const mapItems={
  h:mapIcon(['..#..','..#..','#####','..#..','..#..'],'#ff6565'),
  a:mapIcon(['#####','#...#','##.##','.###.','..#..'],'#60eeff'),
- i:mapIcon(['#..','#.#','#.#','#.#'],'#d4b989'),
  portal:mapIcon(['.###.','#.*.#','#***#','#.*.#','.###.'],'#45ffff','#ca78ff'),
  ramp:mapIcon(['#..#..','.#..#.','..#..#','.#..#.','#..#..'],'#ffcf36')
 };
+const mapAmmo=[
+ ['#.#.#','#.#.#','#.#.#','*.*.*'],['.*.*.','#####','#*#*#','#####'],
+ ['..*..','.###.','.###.','#####','#...#'],['.*.*.','.#.#.','.#.#.','#####'],
+ ['.###.','..*..','#####','..*..','.###.'],['.#.#.','##.##','*#.#*','##.##']
+].map((rows,k)=>mapIcon(rows,ammoColors[k]));
 const mapGuns=tierColors.map(c=>mapIcon(['######','#####.','.#....','.#....'],c));
 const mapLifts=lifts.map(lift=>lift&&mapIcon(['..#..','.###.','#.#.#','..#..','#####'],lift.color));
 function mapEnemy(color,human){
@@ -2523,7 +2613,7 @@ function stamp(icon,x,y,size=1){
  g.drawImage(icon,x-floor(icon.width*size/2),y-floor(icon.height*size/2),icon.width*size,icon.height*size)
 }
 function mapKey(){
- const entries=[[mapItems.h,'HEALTH'],[mapItems.a,'ARMOR'],[mapItems.i,'AMMO'],[mapGuns[1],'GUN'],
+ const entries=[[mapItems.h,'HEALTH'],[mapItems.a,'ARMOR'],[mapAmmo[1],'AMMO'],[mapGuns[1],'GUN'],
   [mapItems.ramp,'RAMP'],[mapItems.portal,'PORTAL'],[mapBots[1],'ENEMY']];
  rect(89,294,462,52,'#11090eef');rect(89,294,462,1,'#975330');
  entries.forEach(([icon,label],i)=>{
@@ -2569,7 +2659,9 @@ function automap(){
  g.drawImage(base,0,0);
  for(const d of drops)if(d.t<=0){
   const x=floor(d.x*scale),y=floor(d.y*scale);
-  stamp(d.k==='w'?mapGuns[rank(d.gun)-1]:mapItems[d.k],x,y)
+  if(d.k==='i'){
+   if(needsAmmo(me,d.gun))stamp(mapAmmo[d.gun],x,y)
+  }else stamp(d.k==='w'?mapGuns[rank(d.gun)-1]:mapItems[d.k],x,y)
  }
  for(const q of players)if(q!==me&&!q.dead){
   const x=floor(q.x*scale),y=floor(q.y*scale);
