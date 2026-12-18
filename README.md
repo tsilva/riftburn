@@ -2,7 +2,7 @@
   <img src="logo.png" width="280" alt="Riftburn logo" />
   <br />
   <!-- repo-tagline:start -->
-  <strong>🔥 Fight in retro deathmatches or survive solo waves 💀</strong>
+  <strong>🔥 Fight in two-minute retro deathmatches 💀</strong>
   <!-- repo-tagline:end -->
 </p>
 
@@ -10,14 +10,14 @@
 
 ## Play
 
-Choose [**Horde**](docs/playing.md#horde) to survive solo waves or try the daily challenge. Press **E** or tap **Fang** to finish a flashing enemy and recover health. Hold **R** or **Hook** to grapple toward your next target.
-
 Choose **Join Arena** and pick a public nickname. Each elimination earns a frag. Watch the leaderboard in the upper right to see who leads. The most frags wins, with fewer deaths breaking a tie.
 
 - **Desktop** Move with WASD, aim with the mouse and left-click to fire. Press Space to jump and again in midair to reach rooftops. Hold Shift to sprint and scroll to switch weapons.
 - **Touch** Move with the left stick. Drag the target button to aim. Tap the up arrow to jump, then tap again in midair for extra height. Use the paired arrows to switch weapons.
 
-You start with **two Railgun shots** and 48 Pulse rounds. Hold fire to charge, ride the violet Sky Lift, then tap **Shift** with **A** or **D** to dash sideways. Release at full charge for double damage. Line up three gold diamonds for a chance at [Triple Kill and Death From Above](docs/playing.md#streaks-and-revenge).
+You start with the **Pulse pistol** and 48 rounds. One hit kills an Imp. Press **E** or tap **Fang** for a quick slash. Follow the gun icons on the minimap to upgrade.
+
+Find a **Railgun** and hold fire to charge it. Ride the violet Sky Lift, then tap **Shift** with **A** or **D** to dash sideways. Release at full charge for double damage. Line up three gold diamonds for a chance at [Triple Kill and Death From Above](docs/playing.md#streaks-and-revenge).
 
 Your last shot switches you to the next loaded gun. When all guns are empty, you draw **Fang**, the melee weapon in slot **0**.
 
@@ -31,4 +31,4 @@ Other players can see your nickname, and it may appear in **High Scores**. Choos
 
 The menu cursor, Pulse and Railgun shots, heavy impacts, armor cracks and Fang’s slash are original synthesized effects. The other 19 sound effects come from [FreeDM 0.13.0](https://github.com/freedoom/freedoom/releases/tag/v0.13.0). The [Freedoom copyright and license](public/Freedoom.txt) travel with both builds.
 
-The announcer clips were synthesized offline with meSpeak 2.0.2 (US English) and processed with FFmpeg. Both builds include the resulting audio.
+The game includes ten English announcer clips rendered offline with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) and processed with FFmpeg. Both builds play the finished clips locally.

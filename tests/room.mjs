@@ -524,7 +524,7 @@ test('names are sent once per connection, never in the address',t=>{
   for(let i=0;i<2;i++){
     assert.deepEqual(ws.sent,[]);
     ws.onmessage({data:JSON.stringify({id:'player'+i})});
-    assert.deepEqual(ws.sent,[{nickname:'FROST9'}]);
+    assert.deepEqual(ws.sent,[{nickname:'FROST9',impSeats:true}]);
     ws.onclose();t.mock.timers.tick(2000)
   }
   link.leave()
@@ -592,10 +592,9 @@ test('one deadline across late joins, intermission, departures and a full map cy
   match.roster([a]);
   const first=match.step(.05);
   function checkLoadout(row){
-    const player=!!row[1];
-    assert.equal(row[3][6],player?3:1);
-    assert.equal(row[3][18],player?10:2);
-    assert.deepEqual(row[4],[0,48,0,player?2:0,0,0]);
+    assert.equal(row[3][6],1);
+    assert.equal(row[3][18],2);
+    assert.deepEqual(row[4],[0,48,0,0,0,0]);
   }
   first.p.forEach(checkLoadout);
   assert.equal(first.left,120);
@@ -753,13 +752,31 @@ test('one bot interval classifies the round even after the eighth human joins',(
     const match=createMatch(()=>now,(_,category)=>kind=category);
     match.roster(peers.slice(0,size));match.step(.05);match.roster(peers);
     // Opposite Crucible galleries have a clear straight shot.
-    for(let i=1;i<=80;i++){
+    for(let i=1;i<=130;i++){
       now=i*50;
-      match.input('id2',[0,0,0,0,.1,3,+(i<65),0]);
+      match.input('id2',[0,0,0,0,.1,1,1,0]);
       match.step(.05)
     }
     now=120000;const end=match.step(.05);
     assert.equal(kind,size===7?'mixed':'players');
     assert(end.split.some(([slot,h])=>slot===2&&h>0));
   }
+});
+
+test('extra Imp seats yield to humans and legacy clients without a round reset',()=>{
+  const match=createMatch(()=>0);
+  const people=Array.from({length:13},(_,i)=>['id'+i,{suit:i%4,nickname:'P'+i,impSeats:true}]);
+  for(const n of [1,5,8,11,12,13,1]){
+    match.roster(people.slice(0,n));
+    const {p,r}=match.step(.01);
+    assert.equal(r,1);
+    assert.equal(p.length,Math.max(12,n));
+    assert.equal(p.filter(row=>!row[1]&&row[6]===-2).length,Math.max(0,12-n));
+    assert.equal(new Set(p.map(row=>row[0])).size,p.length);
+    assert.equal(p.find(row=>row[1]==='id0')[3][4],100);
+  }
+  match.roster([people[0],['old',{suit:2}]]);
+  assert.equal(match.step(.01).p.length,8);
+  match.roster([people[0]]);
+  assert.equal(match.step(.01).p.length,12);
 });

@@ -60,7 +60,7 @@ require('./simulation.cjs')(`
   startMatch(map);
   assert(players.slice(1).every(p=>p.id===impId));
   const imp=players[1];
-  assert.equal(players.length,5);
+  assert.equal(players.length,8);
   assert(free(imp.x,imp.y)&&sight(me,imp));
   assert.equal(imp.hp,14);assert.equal(imp.armor,0);assert.equal(imp.immune,0);
   selectGun(1);me.cool=0;shoot(me,atan2(imp.y-me.y,imp.x-me.x));
@@ -307,10 +307,10 @@ require('./simulation.cjs')(`
  const times=()=>[health,armor,pulse,nova].map(supplyDelay);
  secondsLeft=120;
  assert.deepEqual(times(),[8,11,5,11]);
- damage(imp,me,300);assert.equal(imp.dead,2.65);
+ damage(imp,me,300);assert.equal(imp.dead,1.25);
  spawn(imp,starts[1]);secondsLeft=0;
  assert.deepEqual(times(),[5,9,3,9]);
- damage(imp,me,300);assert.equal(imp.dead,1.65);
+ damage(imp,me,300);assert.equal(imp.dead,.75);
  me.immune=0;damage(me,me,300);assert.equal(me.dead,2.1);
  arena.roster('me',Array.from({length:31},(_,i)=>['peer'+i,{suit:1}]));
  assert.equal(supplyDelay(health),5*.65);assert.equal(supplyDelay(pulse),3*.65);
@@ -318,4 +318,24 @@ require('./simulation.cjs')(`
  room=null;startMatch();me.kills=9;
  assert.equal(pressure(),.9);assert.equal(rollBot(null,.999),impId);
  console.log('Final-minute mix, respawn pacing, crowded room supply floor and solo gates passed')
+`);
+
+require('./simulation.cjs')(`
+ for(const online of [false,true]){
+  room=null;startMatch();if(online)room={};
+  const b=players[1];players=[me,b];b.id=bastionId;clock=5;
+  spawn(me,{x:3.5,y:1.5});me.immune=0;
+  spawn(b,{x:me.x,y:me.y});b.z=6.7;b.target=me;b.cool=b.react=0;
+  for(let i=0;i<130;i++){
+   bot(b,.01);
+   if(dist(b,me)<2.4||b.z-me.z>dist(b,me)*.32)assert.equal(b.ammo[1],48);
+  }
+  assert(dist(b,me)>=2.4);assert.equal(me.hp,100);
+  for(let i=0;i<90;i++)bot(b,.01);
+  assert(b.ammo[1]<48,'Bastion resumes fire from a visible angle');
+  b.cool=b.react=0;b.x=me.x;b.y=me.y;b.z=me.z+.42;
+  const shots=b.ammo[1];bot(b,.01);
+  assert.equal(b.ammo[1],shots);assert(b.react>0);
+ }
+ console.log('Bastion backs out of overhead positions before firing')
 `);

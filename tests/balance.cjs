@@ -16,7 +16,7 @@ simulate(`
   }
   for(const [a,b] of corners[m])for(const [i,j] of [[a,b],[b,a]])for(const gun of [1,3]){
    spawn(me,starts[i]);spawn(target,starts[j]);
-   me.cool=target.immune=0;me.gun=gun;
+   if(gun===3)takeWeapon(me,3);me.cool=target.immune=0;me.gun=gun;
    look=(target.z-me.z)/dist(me,target);
    shoot(me,atan2(target.y-me.y,target.x-me.x));advanceRails(1);
    assert.equal(125-target.hp-target.armor,power[gun])
@@ -53,7 +53,7 @@ simulate(`
   bot.kills=8;me.immune=0;me.hp=1;damage(me,bot,30);
   assert.equal(bot.kills,9);assert.equal(standings()[0],bot);
   assert.equal(alertText,'MATCH POINT / '+name);
-  assert.equal(standings().length,5);
+  assert.equal(standings().length,8);
   startMatch();assert(!matchPoint&&!alertText&&introduced.size===1)
  }
  me.kills=8;me.immune=0;room={};assert.equal(reinforcement(players[1]),impId);
@@ -82,13 +82,13 @@ simulate(`
  assert(free(me.x,me.y)&&free(corner.x,corner.y)&&dist(me,corner)<1.15);
  assert(!sight(me,corner)&&!inReach(me,corner));
  startMatch();opts.autoEquip=0;takeWeapon(me,5);
- assert.equal(me.gun,3);assert(available(me,5));
+ assert.equal(me.gun,1);assert(available(me,5));
  me.gun=fang;me.ammo.fill(0);takeWeapon(me,0);assert.equal(me.gun,0);
  startMatch();room={};arena.roster('self',[['peer',{suit:2,nickname:'RED'}]]);
  const remotePlayer=players.find(p=>p.peer==='peer'),opponent=players.find(p=>!human(p));
  opponent.kills=2;assert.equal(standings()[0],opponent);assert.equal(standings().length,3);
- arena.input('peer',[0,0,0,0,0,3+manualPickupBit,0,0]);
- takeWeapon(remotePlayer,5);assert.equal(remotePlayer.gun,3);assert.equal(remotePlayer.cmd[5],3);
+ arena.input('peer',[0,0,0,0,0,1+manualPickupBit,0,0]);
+ takeWeapon(remotePlayer,5);assert.equal(remotePlayer.gun,1);assert.equal(remotePlayer.cmd[5],1);
  opponent.immune=me.immune=0;
  damage(opponent,remotePlayer,500);damage(me,remotePlayer,500);
  finishArena();const snap=JSON.parse(JSON.stringify(arena.snapshot()));
@@ -96,7 +96,7 @@ simulate(`
  assert(!arena.receive('peer',{...snap,rushing:[remotePlayer.slot]}));
  assert(arena.receive('peer',snap));
  assert.equal(me.humanFrags,1);assert.equal(me.botFrags,1);
- assert.equal(arena.controls()[5],3+manualPickupBit);
+ assert.equal(arena.controls()[5],1+manualPickupBit);
  resetArena();assert.equal(me.humanFrags+me.botFrags,0);
  console.log('Scatter, clear pickup paths, optional equipping and personal online score breakdown passed')
 `);
@@ -107,7 +107,7 @@ simulate(`
  const roster=n=>arena.roster(null,Array.from({length:n},(_,i)=>['id'+i,{suit:i%4}]));
  const check=(p,hp,armor)=>{
   assert.equal(p.hp,hp);assert.equal(p.armor,armor);
-  assert.equal(p.immune,2.5);assert.equal(p.ammo[3],2)
+  assert.equal(p.immune,2.5);assert.equal(p.ammo[3],0);assert.equal(p.owned,2);assert.equal(p.gun,1)
  };
  roster(8);resetArena();
  for(const p of players)check(p,100,25);

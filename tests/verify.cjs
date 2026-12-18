@@ -62,11 +62,11 @@ require('./simulation.cjs')(`
  ${menus}
  ${settings}
  ${actions}
- assert.deepEqual(names.home,['JOIN ARENA','HORDE','CONTROLS','OPTIONS']);
+ assert.deepEqual(names.home,['JOIN ARENA','CONTROLS','OPTIONS']);
  assert.deepEqual(names.pause,['RESUME','CONTROLS','OPTIONS','END MATCH']);
  assert.deepEqual(names.unavailable,['JOIN ARENA','MAIN MENU']);
  action();assert.equal(asked,1);
- sel=1;action();assert.equal(page,'horde');back();sel=3;action();assert.equal(page,'options');
+ sel=1;action();assert.equal(page,'controls');back();sel=2;action();assert.equal(page,'options');
  assert.equal(names.options[0],'MOUSE SPEED');
  const before=opts.sens;
  action();assert.equal(opts.sens,before+1);assert.equal(opts.skill,1);
@@ -99,4 +99,52 @@ require('./simulation.cjs')(`
   }
  }
  console.log('Whole-pixel menus, pointer mapping and gameplay resolution passed')
+`);
+
+require('./simulation.cjs')(`
+ ${source.slice(source.indexOf('function lens('),source.indexOf('function world()'))}
+ ${source.slice(source.indexOf('function dropBearing('),source.indexOf('function drawDrop('))}
+ for(const [w,h] of [[640,310],[550,500],[860,310]]){
+  const level=lens(w,h,0);
+  for(const slope of [-6,-1,-.2,0,.2,1,6]){
+   const camera=lens(w,h,slope);
+   assert.equal(camera.f,level.f);
+   const {c,s,mid,f}=camera;
+   // A point a fixed angle off the crosshair stays the same distance
+   // from it on screen, even for rays past the vertical.
+   for(const [u,v] of [[0,0],[.4,.15],[-.35,-.3]]){
+    const point=camera.project(c+v*s,u,s-v*c);
+    assert(abs(point.X-w/2-f*u)<1e-8);
+    assert(abs(point.Y-mid-f*v)<1e-8);
+    assert(abs(point.d-1)<1e-8)
+   }
+  }
+ }
+ for(let id=0;id<3;id++){
+  startMatch(id);
+  const cells=Array.from(terrain,(_,i)=>({top:surfaceZ((i%D+.5)/2,(floor(i/D)+.5)/2)}));
+  const ray=rayProfile();
+  for(let i=0;i<64;i++){
+   const angle=i*TAU/64;
+   traceProfile(ray,me,me.z+.55,cos(angle),sin(angle),cells);
+   let k=0;
+   while(ray.cell[k]>=0){
+    assert(Number.isFinite(ray.slope[k]));
+    if(k)assert(ray.slope[k]>ray.slope[k-1]);
+    k++
+   }
+   assert(k>0);assert.equal(ray.slope[k],Infinity)
+  }
+ }
+ const p={x:3.5,y:1.5,z:ground(3.5,1.5),angle:0};
+ const drop={x:8.5,y:1.5,until:20};
+ const marker=()=>dropBearing(p,drop,640,310);
+ assert.equal(marker().x,320);assert.equal(marker().distance,5);
+ p.x+=2;assert.equal(marker().distance,3);
+ p.angle=2;assert.equal(marker().side,-1);
+ p.angle=-2;assert.equal(marker().side,1);
+ p.dead=1;assert(!marker());p.dead=0;clock=20;assert(!marker());
+ assert(!dropBearing(p,{holder:p,until:30},640,310));
+ assert(!dropBearing(p,{until:30},640,310));
+ console.log('Fixed focal length, steep projection, terrain profiles and drop navigation passed')
 `);

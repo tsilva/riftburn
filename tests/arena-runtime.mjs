@@ -78,11 +78,25 @@ try{
     return ws;
   }
   function friend(code,watch=false){
-    const player={};
-    const link=connectRoom({
-      suit:()=>1,hidden:()=>false,controls:()=>[0,0,0,0,0,1,0,0],
-      receive(id,state){Object.assign(player,{id,state});return true}
-    },{Socket:LocalSocket,nickname:'FOX',code,watch,onUnavailable:reason=>player.error=reason});
+    // The public client only joins public rooms. Exercise the retained
+    // private protocol directly, including its read-only spectator path.
+    const player={},ws=new LocalSocket(endpoint.replace('/ws','/friends')+'?watch='+Number(watch),'riftburn-'+code);
+    let input;
+    ws.onmessage=({data})=>{
+      const state=JSON.parse(data);
+      if(state.full){player.error=state.reason;return}
+      if(player.id){player.state=state;return}
+      player.id=state.id;
+      if(watch){assert(!state.input);return}
+      ws.send('{"nickname":"FOX"}');
+      input=new LocalSocket(endpoint.replace('/ws','/input'));
+      input.onopen=()=>input.send(state.input);
+      input.onmessage=({data})=>{player.ready=data==='ready'};
+    };
+    const link={
+      update(){if(watch)ws.send('ping');else input.send('[0,0,0,0,0,1,0,0,1]')},
+      leave(){input?.close();ws.close()}
+    };
     links.push(link);
     return Object.assign(player,{link});
   }
@@ -94,7 +108,7 @@ try{
   assert.deepEqual(humans(a),humans(spectator));
   assert.equal(humans(a).length,2);
   assert(!humans(c).includes(b.id));
-  await until(()=>sockets.filter(s=>s.aux&&s.readyState===WebSocket.OPEN).length===3,'Private input sockets');
+  await until(()=>[a,b,c].every(p=>p.ready),'Private input sockets');
   for(const p of [a,b,c,spectator])p.link.update(performance.now());
   await until(()=>a.state.ack.some(seq=>seq>0)&&b.state.ack.some(seq=>seq>0)&&c.state.ack.some(seq=>seq>0),'Private controls');
   for(const p of [a,b,c,spectator])p.link.leave()
@@ -125,7 +139,12 @@ try{
     return ws;
   }
   let samples=0;
-  const first=Array.from({length:capacity},player);
+  const first=[player()];
+  await until(()=>first[0].state?.p.length===12,'Extra Imp seats missing');
+  const opening=first[0].state.p;
+  assert.equal(opening.filter(p=>!p[1]&&p[6]===-2).length,11);
+  assert.deepEqual(opening.find(p=>p[1]===first[0].id)[4],[0,48,0,0,0,0]);
+  first.push(...Array.from({length:capacity-1},player));
   await until(()=>first.every(ws=>ws.state?.p.length===capacity),'First room did not fill');
   const ids=new Set(first.map(ws=>ws.id));
   assert.equal(ids.size,capacity);

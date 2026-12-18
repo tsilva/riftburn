@@ -10,34 +10,13 @@ Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** 
 
 **High Scores** on the title screen shows the five best rounds across all online arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. More frags win, then fewer deaths, then the earlier entry. Bots cannot take a spot. Nicknames are shared, so anyone using the same name can improve its record.
 
-Human players wear colored armor. The nickname badge above each visible player matches their leaderboard color. Your gloves and forearm plates match your suit. Each weapon has its own firing animation, from the alternating Reapers to Scatter’s pump and shell ejection. Each active arena has at least eight fighters. Each person who joins replaces a bot until all eight are human. Bots return when fewer than eight people remain. When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
+Human players wear colored armor. The nickname badge above each visible player matches their leaderboard color. Your gloves and forearm plates match your suit. Each weapon has its own firing animation, from the alternating Reapers to Scatter’s pump and shell ejection. A fresh arena starts with you and 11 Imps. Each new player replaces a bot until all 12 fighters are human. More people can join up to the 20-player limit. When an older client joins, the game fills only eight seats with players and bots for compatibility. When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
 
 If the arena service is unavailable after four connection attempts, choose **Join Arena** to retry or **Main Menu** to go back.
 
-## Horde
-
-Choose **Horde → Survival** for a random map or **Daily Horde** for the same starting map, supplies and seed as everyone else that UTC day. Your actions change how the fight unfolds. You have one life, all six guns and Fang. The counter shows the wave, enemies left, points and multiplier. Clear the wave to advance. Press Enter or tap **Retry** after a defeat.
-
-Pick one of three upgrades after waves 2, 4, 6 and 8. They last until the run ends. Every fifth wave includes a Crowned King with extra health and rockets. You earn 100 points per enemy and 500 for a King. The multiplier rises every two waves and every three kills in a chain, up to 8×. Keep frags within three seconds to extend the chain. Survival and Daily each show the five best runs on this device when browser storage is available. Daily scores reset with the UTC date. Horde scores stay off the public leaderboard.
-
-### Stay alive in solo combat
-
-These rules also work in the offline race to ten frags.
-
-- Press **E** or tap **Fang** within arm's reach to slash and return to your gun. A Fang kill refills your most depleted owned gun. Finish an Imp or a flashing enemy to also recover up to 25 health and resist damage for 0.38 seconds. A wounded enemy staggers once for 1.6 seconds at a quarter of its starting health or less.
-- Finish an enemy at close range with **Scatter** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
-- Aim at a visible enemy and hold **R** or **Hook** to pull yourself toward it. Release early to coast. The hook recharges in 2.5 seconds. After a double jump, jump near a wall to kick away once per flight. Jump again just after a fast landing to carry speed.
-- Sidestep a **Ravager** rush for a speed boost and a chance to deal extra damage. Interrupt a **Veil** with Pulse when its charge prompt appears. Aim low at a **Bastion** to ground it. Break a **Skeleton** or King's crown to strip its armor and stop regeneration, dodges, rockets and rapid bursts. Aim for the gold diamond with a bullet or Railgun bolt.
-
-### Heat
-
-A kill adds 10 heat. An airborne kill adds another 15, an execution adds 15 and a chain kill adds 20. A perfect dodge or landing hits with two weapons on the same enemy within 1.1 seconds adds 10. Heat drains after three quiet seconds.
-
-**Heated** at 25 intensifies the music and muzzle glow. **Burning** at 50 boosts movement and **Overdrive** at 75 speeds up weapon swaps. At 100, **Riftburn** gives six seconds of faster fire and one explosive Fang swing. Use it before the meter resets. Turn off Shake to disable the brief pause on heavy solo kills.
-
 ## Enemy tiers
 
-Every online round starts with Imps. Bots fight only at close range for the first 20 seconds. The table shows when each enemy can appear.
+Every online round starts with Imps. Bots fight only at close range for the first 20 seconds. Four extra bot seats are reserved for Imps until players take those seats. The other bot seats use these chances once all tiers unlock.
 
 | Rank | Enemy | Attack | Eligible after | Base chance | Last 10 seconds |
 | --- | --- | --- | --- | --- | --- |
@@ -47,7 +26,7 @@ Every online round starts with Imps. Bots fight only at close range for the firs
 | 4 | Bastion | Ranged | 40 seconds | 8% | 14% |
 | 5 | Crowned Skeleton | Ranged | 60 seconds | 3% | 7% |
 
-From 1:00 remaining to 0:10, each new enemy is gradually more likely to be a shooter. Bot respawn delays shorten from 2.65 seconds at the start to about 1.65 seconds at the end.
+From 1:00 remaining to 0:10, each new enemy is gradually more likely to be a shooter. Imps return in 1.25 seconds at the start and 0.75 seconds at the end. Other bots take 2.65 to 1.65 seconds.
 
 Players normally respawn after 2.1 seconds. In online rooms above eight players, the delay shortens with each additional player, with another 0.2 to 0.3 seconds taken off when Second Wind is active. You can still take damage with the online arena menu open. If you die, the countdown runs while the menu is open. Once it ends, you respawn as soon as you resume play, with your full spawn shield.
 
@@ -58,7 +37,7 @@ The timer resets on every new map. If you join an online round in progress, the 
 - **Imp** wanders and claws nearby targets. One Pulse hit drops it. During the first eight seconds, it rushes the nearest visible unshielded fighter. After that it favors players.
 - **Ravager** charges, slashes at arm’s length and circles while it recovers. When it flashes and **Rush** appears, you have about 0.3 seconds to sidestep. Both melee enemies leave guns and ammo alone.
 - **Veil** backs away to line up accurate shots and changes direction after firing. Use cover to close the gap.
-- **Bastion** locks onto a player and flies over walls to follow them. Break its line of sight to interrupt a volley.
+- **Bastion** locks onto a player and flies over walls to follow them. It backs off if you move underneath it. It cannot shoot within 2.4 tiles or from more than about 18 degrees above you. Break its line of sight to interrupt a volley.
 - **Crowned Skeleton** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Take cover during its four-shot bursts and change direction when it fires a Nova rocket.
 
 Your spawn shield lasts 2.5 seconds or until you fire or swing Fang. Bots give you time to react, and a single bot hit cannot defeat you at full health.
@@ -75,7 +54,7 @@ Health packs restore up to 40 health, capped at 100. They cannot replenish the e
 
 ## Berserk
 
-At 20 seconds into each round, the announcer calls “Drop inbound in three seconds!” When the countdown ends, look for a pulsing red icon on the minimap. Run into the floating red orb to claim it. Only human players can collect it. The orb disappears after 20 seconds if nobody takes it. Later warnings come 55 to 80 seconds apart, and each drop lands in a random location.
+At 20 seconds into each round, the announcer calls “Drop inbound in three seconds!” When it lands, follow the red diamond and distance on your screen. A side arrow tells you which way to turn, even with the minimap hidden. The distance is a straight line in meters, counting one map tile as one meter. The marker disappears when the orb expires or someone takes it. Run into the floating red orb to claim it. Only human players can collect it. The orb disappears after 20 seconds if nobody takes it. Later warnings come 55 to 80 seconds apart, and each drop lands in a random location.
 
 When you hear “Berserk!”, the player who grabbed the orb glows red. If it’s you, your view turns red, your avatar’s eyes turn white and a timer shows how long you have left. For 10 seconds, you take no damage. Every hit kills, even against a spawn shield or a fully armored Crowned Skeleton. This includes Fang, Arc chains and Nova splash damage. Rockets and Railgun bolts fired during Berserk keep their power until impact.
 
@@ -109,7 +88,7 @@ The white arrow on the minimap shows your position and facing. Skulls mark oppon
 
 ## Finding weapons
 
-You start each life with the **Railgun** equipped and two shots. Switch to **Pulse** in slot 1 for 48 backup rounds. Violet ammo packs add two bolts, up to five. A spare Railgun refills all five.
+You start each life with only the **Pulse pistol** in slot 1 and 48 rounds. Find a violet **Railgun** pickup to unlock slot 5 and get three bolts. Violet ammo packs add two bolts, up to five.
 
 The last shot switches you to the next loaded gun in slot order, wrapping from 6 to 1. Empty and unowned guns are skipped. When all guns are empty, you draw **Fang**. Collect ammo to switch back to a loaded gun.
 
@@ -126,7 +105,7 @@ Look for the ammo shown next to your shot count. Each pack refills only its matc
 | Slot | Weapon | Chance per gun pickup | Ammo pack | Rounds | Refill time, start to finish |
 | --- | --- | --- | --- | --- | --- |
 | 0 | Fang | Always available | None | Unlimited | N/A |
-| 1 | Pulse | Backup only | Cyan cell | 24 | 5 to 3 seconds |
+| 1 | Pulse | Starting gun | Cyan cell | 24 | 5 to 3 seconds |
 | 2 | Reapers | 45% | Twin gold drums | 16 | 6 to 4 seconds |
 | 3 | Scatter | 28% | Red shells | 3 | 7 to 5 seconds |
 | 4 | Arc | 16% | Green coil | 3 | 7 to 5 seconds |
@@ -153,7 +132,22 @@ With Node.js 24 or newer, run this from the repository root.
 node scripts/offline.mjs
 ```
 
-Open `offline/Riftburn.html` in a browser and select **Play** to race four bots to ten frags. Use **Options → Bot Skill** to choose the difficulty and **Next Map** after a match to advance. The file includes all three maps, title art, sound effects and music. You can copy it to another computer and play without an internet connection or a server.
+Open `offline/Riftburn.html` in a browser and select **Play** to race seven bots to ten frags. Use **Options → Bot Skill** to choose the difficulty and **Next Map** after a match to advance. The file includes all three maps, title art, sound effects and music. You can copy it to another computer and play without an internet connection or a server.
+
+### Stay alive in solo combat
+
+The following combat bonuses apply only to the offline race.
+
+- Press **E** or tap **Fang** within arm's reach to slash and return to your gun. A Fang kill refills your most depleted owned gun. Finish an Imp or a flashing enemy to also recover up to 25 health and resist damage for 0.38 seconds. A wounded enemy staggers once for 1.6 seconds at a quarter of its starting health or less.
+- Finish an enemy at close range with **Scatter** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
+- Aim at a visible enemy and hold **R** or **Hook** to pull yourself toward it. Release early to coast. The hook recharges in 2.5 seconds. After a double jump, jump near a wall to kick away once per flight. Jump again just after a fast landing to carry speed.
+- Sidestep a **Ravager** rush for a speed boost and a chance to deal extra damage. Interrupt a **Veil** with Pulse when its charge prompt appears. Aim low at a **Bastion** to ground it. Break a **Skeleton’s** crown to strip its armor and stop regeneration, dodges, rockets and rapid bursts. Aim for the gold diamond with a bullet or Railgun bolt.
+
+### Heat
+
+A kill adds 10 heat. An airborne kill adds another 15, an execution adds 15 and a chain kill adds 20. A perfect dodge or landing hits with two weapons on the same enemy within 1.1 seconds adds 10. Heat drains after three quiet seconds.
+
+**Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement and **Overdrive** at 75 speeds up weapon swaps. At 100, **Riftburn** gives six seconds of faster fire and one explosive Fang swing. Use it before the meter resets. Turn off Shake to disable the brief pause on heavy solo kills.
 
 ## Controls
 
@@ -180,7 +174,7 @@ Rotating to portrait blocks input and freezes solo play. Online rounds continue 
 | Pause and resume | P or Esc |
 | Fullscreen | F |
 
-Each map has its own looping heavy metal track. The Crucible plays **Black Foundry**, Frost Vault plays **Whiteout**, and Cinder Spire plays **Slagstorm**. The mix changes with nearby threats, kill streaks and solo heat. Opening the menu pauses playback. Use **Options → Music** to adjust the music independently of sound effects or turn it off.
+Each map has its own looping heavy metal track. The Crucible plays **Black Foundry**, Frost Vault plays **Whiteout**, and Cinder Spire plays **Slagstorm**. Music stays at the selected volume through firefights and respawns. Opening the menu pauses playback. Use **Options → Music** to adjust the music independently of sound effects or turn it off.
 
 Choose **Options** to change aim sensitivity, sound, music or screen shake.
 
@@ -190,7 +184,7 @@ Run `pnpm install --frozen-lockfile --ignore-scripts` with pnpm 10.33.0. Use `pn
 
 Run `node tests/balance.cjs` for focused checks of sightlines, shortcuts, enemy progression, pickups and scoring. Keep the arena and game on matching map revisions.
 
-Run `npm run dev -- --port auto` to try the game locally. Open the printed address to check the **Join Arena** nickname prompt and **Horde**. Run `node tests/horde.cjs` to check seeded waves, upgrades, combat rewards and multiplayer compatibility. For a live multiplayer check, join from the public site on two devices. If both players land in the same arena, their scoreboards should show the same names in matching colors.
+Run `npm run dev -- --port auto` to try the game locally. Open the printed address to check the **Join Arena** nickname prompt. Run `node tests/combat.cjs` to check combat rewards and multiplayer compatibility. For a live multiplayer check, join from the public site on two devices. If both players land in the same arena, their scoreboards should show the same names in matching colors.
 
 ## Online privacy
 

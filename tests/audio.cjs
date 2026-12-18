@@ -76,8 +76,8 @@ simulate(`
  for(const row of snap.p){row[3][11]=.2;row[3][13]=.08}
  events.length=0;
  assert(arena.receive('self',snap));
- assert.deepEqual(events.map(e=>e.peak),[near.peak,own.peak,own.peak]);
- assert(arena.receive('self',snap));assert.equal(events.length,3);
+ assert.deepEqual(events.map(e=>e.peak),[near.peak,own.peak]);
+ assert(arena.receive('self',snap));assert.equal(events.length,2);
  console.log('Positional shots, cover, stereo, mono, mute, culling and online listener passed')
 `);
 
@@ -109,7 +109,10 @@ async function testScore(){
  await Promise.resolve();
  finish({duration:12});await Promise.resolve();
  update(ac,bus,0);assert.equal(tracks.length,0);
- update(ac,bus,2);update(ac,bus,4);
+ update(ac,bus,2);
+ for(let i=0;i<100;i++)update(ac,bus,2,0,i%5);
+ assert.deepEqual(levels,[.082]);
+ update(ac,bus,4);
  assert.equal(tracks.length,1);assert(tracks[0].loop);assert.equal(levels[1],levels[0]*2);
  ac.currentTime=14;update(ac,bus,0);
  assert.equal(levels.at(-1),0);assert(tracks[0].stopTime<14.1);
@@ -149,34 +152,6 @@ simulate(`
  earnedFrag(players[1],clock+4,true);callAnnouncer();assert.equal(events.length,count);
  console.log('A piercing triple replaces pending calls, plays both voices in order and respects mute')
 `);
-
-async function testLayers(){
- const {createScore}=await import('../src/soundtrack.js');
- const update=createScore(async()=>({default:'data:audio/mpeg;base64,AQID'}));
- const gains=[],sources=[];
- const param=()=>({setTargetAtTime(v){this.value=v}});
- const ac={
-  currentTime:0,decodeAudioData:async()=>({duration:76.8}),
-  createBufferSource(){
-   const source={connect(){},start(t,offset){this.offset=offset},stop(){this.stopped=true}};
-   sources.push(source);return source
-  },
-  createGain(){const gain=param();gains.push(gain);return {gain,connect(){}}},
-  createBiquadFilter:()=>({connect(){},frequency:param(),Q:{}}),
-  createWaveShaper:()=>({connect(){}}),createDelay:()=>({connect(){},delayTime:{}}),
-  createBuffer:(_,n,rate)=>({duration:n/rate,getChannelData:()=>new Float32Array(n)})
- };
- update(ac,{},2,0,0);await Promise.resolve();await Promise.resolve();
- update(ac,{},2,0,0);
- assert.equal(sources.length,2);
- assert.equal(gains[1].value,0);assert.equal(gains[2].value,0);
- update(ac,{},2,0,4);
- assert(gains[1].value>0&&gains[2].value>0);assert.equal(sources.length,2);
- ac.currentTime=2;update(ac,{},0);assert(sources.every(src=>src.stopped));
- update(ac,{},2,0,3);assert.equal(sources[2].offset,2);assert(Math.abs(sources[3].offset-.4)<.001);
- console.log('Intensity changes keep guitar and drums in phase through pause and resume')
-}
-testLayers().catch(error=>{console.error(error);process.exitCode=1});
 
 simulate(`
  ${source.slice(source.indexOf('function makeCursorSound'),source.indexOf('function audioInit()'))}

@@ -312,7 +312,7 @@ export class Crucible extends DurableObject {
     }
     if(this.clients.size){
       const active=[...this.clients.values()].filter(p=>!p.pending&&!p.watch);
-      if(active.length)this.match.roster(active.map(p=>[p.id,{suit:p.suit,nickname:p.nickname,random:p.random}]));
+      if(active.length)this.match.roster(active.map(p=>[p.id,{suit:p.suit,nickname:p.nickname,random:p.random,impSeats:p.impSeats}]));
     }else{
       clearInterval(this.timer);
       this.match=null;
@@ -400,6 +400,7 @@ export class Crucible extends DurableObject {
     if(c.pending){
       c.nickname=command?.nickname;
       c.random=command?.random===true;
+      c.impSeats=!c.privateMatch&&command?.impSeats===true;
       c.pending=false;c.delivered=c.last=Date.now();this.sync();return true;
     }
     if(Array.isArray(command)&&command.length===9){

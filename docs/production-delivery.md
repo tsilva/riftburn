@@ -39,7 +39,7 @@ with full transfer. Never fall back to an older workflow without a purge.
 ## Menu and match assets
 
 The entry loads the menu sound and preloads the game cover. Opening
-Join Arena or starting Horde prepares the sprites, combat audio and map art.
+Join Arena prepares the sprites, combat audio and map art.
 A match waits for preparation to finish. Back to menu cancels the pending
 start and keeps downloaded resources available for the next attempt.
 Only the active map requests music. The offline build embeds all media.
@@ -111,7 +111,7 @@ The [Production Delivery skill](https://github.com/tsilva/private-skills/tree/ma
 
 CI builds and tests the standalone arena module from the browser game rules. Run `pnpm arena` locally to inspect the module. The server chooses public rooms and owns every online simulation. The existing SQLite Durable Object binding hosts the public matchmaker, up to ten public arenas and a separate private pool. The public Worker validates both WebSocket upgrades and forwards the primary upgrade to the selected room. The public `/health` endpoint reports the arena limit, per-room capacity, browser protocol version and internal transport.
 
-The current web game uses public matchmaking for online play. Horde runs entirely in the browser. The Worker still supports older private clients. The separate `/friends` WebSocket upgrade carries an eight-character code in a `riftburn-` subprotocol. The private directory serializes reservations and retains up to eight SHA-256 digests in slot order. Once full, it checks live occupancy before reassigning an empty slot. Each private room supports 32 players. Up to eight viewers receive snapshots and can only send a heartbeat. The final player leaving releases viewers. Private inputs use the same split transport with slot prefixes A through H. Private results stay out of public scores. The public health endpoint still describes the public pool only. Include occupied private rooms, viewer traffic and directory probes in capacity planning.
+The current web game uses public matchmaking for online play. The Worker still supports older private clients. The separate `/friends` WebSocket upgrade carries an eight-character code in a `riftburn-` subprotocol. The private directory serializes reservations and retains up to eight SHA-256 digests in slot order. Once full, it checks live occupancy before reassigning an empty slot. Each private room supports 32 players. Up to eight viewers receive snapshots and can only send a heartbeat. The final player leaving releases viewers. Private inputs use the same split transport with slot prefixes A through H. Private results stay out of public scores. The public health endpoint still describes the public pool only. Include occupied private rooms, viewer traffic and directory probes in capacity planning.
 
 The matchmaker persists only the indexes of rooms to check. It asks active rooms for current connection counts, including pending reservations. Concurrent arrivals share a count check. The busiest available room wins, with ties going to the lowest room number. Each public room enforces its own 20-seat limit, including pending reservations. Existing players stay in their matches.
 
@@ -131,7 +131,7 @@ The browser and Worker share the movement code for ramps, portals and gravity fi
 
 Player rows use airborne value 1 for a normal jump or fall, 2 for a ramp or Nova boost and 3, 4 and 5 for green, blue and violet lifts. For high flights and rooftops, the ordinary position fields carry a walkable fallback capped at height 5. High violet lift flights inside the legacy bounds retain the exact `[x,y,z]` airborne field. Other positions requiring a fallback use `elevated` entries of `[slot,x,y,z]` so the jump type stays intact.
 
-The arena switches players to the next loaded gun after the last shot. Weapon slot 0 (Fang) uses input ID 6. The optional `blades` array lists the player slots holding Fang. Their packed weapon ID stays at 1 so older clients display Pulse. The six ammo counts and ownership bits still represent guns only.
+Every spawn grants only Pulse with 48 rounds. The arena switches players to the next loaded gun after the last shot. Weapon slot 0 (Fang) uses input ID 6. The optional `blades` array lists the player slots holding Fang. Their packed weapon ID stays at 1 so older clients display Pulse. The six ammo counts and ownership bits still represent guns only.
 
 The server tracks recovery separately for each weapon. When the snapshot includes `cuts`, bit 4 of the requested weapon field signals a quick Fang strike. The low three bits still identify the selected gun and bit 3 retains the manual pickup preference. The server checks Fang recovery and reach. Optional `cuts` lists swinging slots and `impacts` carries shooter slot, hit type and remaining marker time. Older clients ignore these fields.
 
@@ -139,7 +139,9 @@ The arena rolls temporary pickups on human kills of bots. The optional `enemyDro
 
 The arena measures Railgun holds and fires once on release. Aim assist leaves a shot on its original line if it already intersects a fighter. A bolt damages each fighter on its path once, up to the first solid surface. The fire input uses 1 for held, 0 for released and -1 for cancellation. Stale input cancels the charge. Snapshots carry `charging` pairs of `[slot,seconds]` and a `railPower` fraction per bolt in `rails` order. Clients can omit these optional fields when reading older snapshots.
 
-Bastion uses the same airborne representation during powered flight. Above the walls it sends the same safe fallback position. Bot rows keep an empty nickname and the four legacy skin IDs. The Imp uses skin 0 with tag `-2` so older clients can show the crowned skeleton. Human tags and suits are unchanged.
+Bastion uses the same airborne representation during powered flight. Above the walls it sends the same safe fallback position.
+
+Public clients send `impSeats: true` in the nickname handshake. When every player supports it, bots fill vacancies until the arena has at least 12 fighters, reserving bot slots 8 through 11 for Imps. Older clients and private rooms keep the eight-seat minimum. Health, Guard and human respawn bonuses count human players only. Bot rows keep an empty nickname and the four legacy skin IDs. The Imp uses skin 0 with tag `-2` so older clients can show the crowned skeleton. Human tags and suits are unchanged.
 
 During respawn, an optional ninth field carries the killer's slot if the kill has left the three-entry feed. The browser derives streaks and revenge from these snapshots and plays the bundled announcer clips locally. These features require no additional messages or persistent writes.
 

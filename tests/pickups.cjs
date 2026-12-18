@@ -1,10 +1,9 @@
 require('./simulation.cjs')(`
  startMatch();
  const fresh=p=>{
-  const player=human(p);
-  assert.equal(rank(p.gun),player?5:1);
-  assert.equal(p.owned,player?10:2);
-  assert.deepEqual(p.ammo,[0,48,0,player?2:0,0,0])
+  assert.equal(rank(p.gun),1);
+  assert.equal(p.owned,2);
+  assert.deepEqual(p.ammo,[0,48,0,0,0,0])
  };
  players.forEach(fresh);
  const counts=[0,0,0,0,0,0];
@@ -14,9 +13,9 @@ require('./simulation.cjs')(`
   const k=ranks[i],prev=ranks[i-1];
   assert(power[k]>power[prev]);
   assert(power[k]/cooldown[k]>power[prev]/cooldown[prev]);
-  selectGun(k);assert.equal(me.gun,3);
+  selectGun(k);assert.equal(me.gun,1);
  }
- me.ammo[3]=0;me.cool=0;shoot(me,me.angle);
+ assert(!replenish(me,3));takeWeapon(me,3);me.ammo[3]=1;me.cool=0;shoot(me,me.angle);
  assert.equal(me.gun,1);assert.equal(me.ammo[1],48);
  me.ammo[1]=24;assert(replenish(me,1));assert.equal(me.ammo[3],0);
  assert(replenish(me,3));assert.equal(me.ammo[3],2);
@@ -33,9 +32,8 @@ require('./simulation.cjs')(`
  spawn(me,starts[0]);assert.equal(me.armor,25);
  for(let i=1;i<6;i++){
   const k=ranks[i],d=caches[0];d.gun=k;d.t=0;
-  if(k===3)me.ammo[k]=0; // A Railgun pickup now refills an owned weapon.
   Object.assign(me,{x:d.x,y:d.y,z:ground(d.x,d.y),vx:0,vy:0,air:false});
-  tick(.01);assert.equal(me.gun,k===3?1:k);assert(me.owned&(1<<k));assert(me.ammo[k]>0);
+  tick(.01);assert.equal(me.gun,k);assert(me.owned&(1<<k));assert(me.ammo[k]>0);
   assert(d.t>=6&&d.t<10);
   selectGun(1);assert.equal(me.gun,1);
   me.ammo[k]=1;takeWeapon(me,k);assert.equal(me.gun,1);
@@ -105,7 +103,7 @@ require('./simulation.cjs')(`
  // Manual selection survives duplicate pickups while a gun is loaded.
  takeWeapon(me,3);assert.equal(me.gun,fang);
  me.ammo.fill(0);takeWeapon(me,3);assert.equal(me.gun,3);
- selectGun(fang);spawn(me);assert.equal(me.gun,3);
+ selectGun(fang);spawn(me);assert.equal(me.gun,1);
  console.log('Final shots cycle forward, wrap, fall back to Fang and recover on resupply')
 `);
 
@@ -127,7 +125,7 @@ require('./simulation.cjs')(`
  }
  place(near,0,.8);near.immune=1;slash();assert.equal(near.hp,100);
  near.immune=0;near.hp=45;slash();assert(near.dead);assert.equal(me.kills,1);
- ammo[3]++;assert.deepEqual(me.ammo,ammo);
+ assert.deepEqual(me.ammo,ammo);
  // Both stand within reach, on opposite sides of the same solid corner.
  spawn(me,{x:18.68,y:3.5});spawn(near,{x:19.5,y:2.68});
  near.immune=near.armor=0;near.hp=100;
@@ -167,7 +165,7 @@ require('./simulation.cjs')(`
  startMatch();room={};arena.roster('host',[['second',{suit:2}]]);
  const other=players.find(p=>p.peer==='second');
  const d=drops.find(d=>d.k==='i'&&d.gun===3);
- spawn(other,{x:d.x,y:d.y});other.ammo[3]=0;other.gun=1;
+ spawn(other,{x:d.x,y:d.y});takeWeapon(other,3);other.ammo[3]=0;other.gun=1;
  const before=JSON.parse(JSON.stringify(arena.snapshot()));
  tick(.01);const after=JSON.parse(JSON.stringify(arena.snapshot()));
  assert(arena.receive('second',before));assert.equal(me.ammo[3],0);assert.equal(d.t,0);
@@ -187,6 +185,7 @@ require('./simulation.cjs')(`
   }
   return counts
  };
+ assert.equal(odds().i,0);takeWeapon(me,3);me.gun=1;me.ammo[3]=2;
  assert.equal(odds().i,648);
  me.ammo[3]=capacities[3];
  assert.deepEqual(odds(),{none:10000,h:0,i:0});
@@ -254,7 +253,7 @@ require('./simulation.cjs')(`
  assert(!enemyDrops.length);
  const spot=starts[3];spawn(a,spot);damage(a,other,300);
  assert.equal(enemyDrops.length,1);
- other.hp=100;other.ammo[3]=0;dropFromEnemy(other,starts[4]);
+ other.hp=100;takeWeapon(other,3);other.ammo[3]=0;dropFromEnemy(other,starts[4]);
  const before=JSON.parse(JSON.stringify(arena.snapshot()));
  assert.deepEqual(before.enemyDrops.map(v=>v[2]),[-1,3]);
  players=[me,other];spawn(me,spot);spawn(other,spot);me.hp=other.hp=95;

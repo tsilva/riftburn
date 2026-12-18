@@ -69,7 +69,7 @@ require('./simulation.cjs')(`
 require('./simulation.cjs')(`
  // One tile horizontally from an exposed roof edge on each map.
  for(const [id,x,y] of [[0,28,20],[1,13,14],[2,4,24]]){
-  startMatch(id);
+  startMatch(id);takeWeapon(me,3);
   const target=players[1];
   players=[me,target];
   const roof={x:x+.96,y:y+.5,z:standingZ(x+.96,y+.5)};
@@ -81,7 +81,7 @@ require('./simulation.cjs')(`
    Object.assign(me,from,{angle:from===roof?0:Math.PI,cool:0});
    Object.assign(target,to,{dead:0,hp:200,armor:0,immune:0});
    const slope=(to.z-from.z)/dist(me,target);
-   look=0;aimBy(0,-Math.asinh(slope)/.7,1);
+   look=0;aimBy(0,-Math.atan(slope)/.7,1);
    assert(abs(look-slope)<1e-8);
    assert.equal(railLineup(me,look),1);
    shoot(me,me.angle);
@@ -97,7 +97,7 @@ require('./simulation.cjs')(`
  Object.assign(high,{x:5.5,y:1.5,z:4,immune:0,hp:100,armor:0,air:true});
  look=2;shoot(me,me.angle);
  assert.equal(near.hp,100);assert.equal(high.hp,100-power[1]);
- startMatch();players=[me];me.cool=0;
+ startMatch();players=[me];takeWeapon(me,3);me.cool=0;
  aimBy(0,-100,1);assert.equal(look,maxSlope);
  jump(me);gravity(me,.1);aimBy(0,100,1);
  assert.equal(look,-maxSlope);

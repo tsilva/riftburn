@@ -83,7 +83,7 @@ require('./simulation.cjs')(`
  assert(!arena.receive('second',{...snap,p:[snap.p[0],snap.p[0]]}));
  assert(!arena.receive('second',{...snap,d:[]}));
  const invalidBot=JSON.parse(JSON.stringify(snap));
- invalidBot.p.find(row=>!row[1])[0]=8;
+ invalidBot.p.find(row=>!row[1])[0]=12;
  assert(!arena.receive('second',invalidBot));
  assert(!arena.receive('second',{...snap,p:[...snap.p,[null]]}));
  assert(!arena.receive('unregistered',snap));
@@ -405,7 +405,7 @@ require('./simulation.cjs')(`
  const victim=players.find(q=>q.peer==='other');
  players=[me,victim];
  spawn(me,{x:3.5,y:1.5});spawn(victim,{x:6.5,y:1.5});
- assert.equal(me.gun,3);assert.equal(victim.gun,3);me.cool=0;victim.immune=0;
+ assert.equal(me.gun,1);assert.equal(victim.gun,1);takeWeapon(me,3);me.ammo[3]=2;me.cool=0;victim.immune=0;
  shoot(me,0);assert.equal(rails.length,1);assert.equal(me.ammo[3],1);
  advanceRails(.02);assert.equal(victim.hp,100);
  const snap=JSON.parse(JSON.stringify(arena.snapshot()));
@@ -430,7 +430,7 @@ require('./simulation.cjs')(`
  let snap;
  for(const [ticks,damage] of [[0,110],[65,165],[180,220]]){
   spawn(shooter,{x:3.5,y:1.5});spawn(me,{x:6.5,y:1.5});
-  me.hp=300;me.immune=me.armor=shooter.cool=0;
+  takeWeapon(shooter,3);shooter.ammo[3]=2;me.hp=300;me.immune=me.armor=shooter.cool=0;
   press(1);
   for(let i=0;i<ticks;i++)remote(shooter,.01);
   assert.equal(shooter.ammo[3],2);assert.equal(rails.length,0);
@@ -451,7 +451,7 @@ require('./simulation.cjs')(`
  assert(!arena.receive('self',{...snap,railPower:[1.1]}));
  assert(!arena.receive('self',{...snap,charging:[[shooter.slot,1.21]]}));
  assert(arena.receive('self',snap));assert.equal(rails[0].charge,1);
- startMatch();players=[me];held=true;
+ startMatch();players=[me];takeWeapon(me,3);me.ammo[3]=2;held=true;
  for(let i=0;i<35;i++)tick(.01);
  assert.equal(me.ammo[3],1);assert.equal(rails.length,1);
  keys.KeyJ=true;
@@ -472,7 +472,7 @@ require('./simulation.cjs')(`
  players=[me,shooter];
  for(const slope of [-maxSlope,maxSlope]){
   spawn(shooter,{x:3.5,y:1.5});spawn(me,{x:4.5,y:1.5});
-  shooter.z=max(0,-slope);me.z=max(0,slope);
+  takeWeapon(shooter,3);takeWeapon(me,3);shooter.z=max(0,-slope);me.z=max(0,slope);
   shooter.air=shooter.z>0;shooter.cool=me.immune=me.armor=0;
   me.angle=0;look=slope;
   const cmd=arena.controls();
@@ -492,7 +492,7 @@ require('./simulation.cjs')(`
  // Rejoin from a populated match. Neither its enemies nor solo's starter
  // Imp should appear before the first valid arena frame arrives.
  function connectRoom(){return {ready:false,leave(){}}}
- startMatch();assert.equal(players.length,5);
+ startMatch();assert.equal(players.length,8);
  arena.roster('self',[]);
  const live=arena.snapshot();
  online('PILOT',false);
@@ -507,7 +507,7 @@ require('./simulation.cjs')(`
  assert(arenaWaiting());requestJump();assert(!me.air);
  resetArena();assert(arena.receive('self',arena.snapshot()));
  assert(!arenaWaiting());assert.equal(players.length,8);
- disconnect();startMatch();assert(!arenaWaiting());assert.equal(players.length,5);
+ disconnect();startMatch();assert(!arenaWaiting());assert.equal(players.length,8);
  console.log('Joining, reconnecting and map countdowns wait for live fighters')
 `);
 
@@ -535,7 +535,7 @@ require('./simulation.cjs')(`
  for(const charge of [0,1]){
   startMatch();
   const [,front,middle,back,behindWall]=players;
-  spawn(me,{x:1.5,y:1.5});me.cool=0;
+  players=players.slice(0,5);spawn(me,{x:1.5,y:1.5});takeWeapon(me,3);me.cool=0;
   // A glancing hit on the first fighter must not pull the bolt sideways.
   function target(p,x,y){Object.assign(p,{x,y,z:0,immune:0,armor:0,hp:300})}
   target(front,2.5,1.8);target(middle,4.5,1.25);
@@ -608,7 +608,7 @@ require('./simulation.cjs')(`
  // through three stationary fighters on the way down.
  startMatch();
  players=players.slice(0,4);
- spawn(me,{x:16.55,y:18.5});
+ spawn(me,{x:16.55,y:18.5});takeWeapon(me,3);me.ammo[3]=2;
  me.angle=Math.PI/2;
  bot=()=>{};
  for(const [i,p] of players.slice(1).entries()){
@@ -633,7 +633,7 @@ require('./simulation.cjs')(`
  assert.equal(me.kills,3);assert.equal(me.ammo[3],1);
  assert.equal(medal.title,'TRIPLE KILL');assert(medal.aerial);assert.equal(medal.pierced,3);
  me.cool=0;shoot(me,me.angle);assert.equal(me.gun,1);assert.equal(me.ammo[1],48);
- spawn(me);assert.equal(me.ammo[3],2);assert.equal(me.airFrag,null);
+ spawn(me);assert.equal(me.ammo[3],0);assert.equal(me.airFrag,null);
  console.log('Sky Lift, sideways dash, fully charged airborne triple and Pulse fallback passed')
 `);
 
@@ -642,7 +642,7 @@ require('./simulation.cjs')(`
  for(const airborne of [false,true]){
   startMatch();room={ready:true};arena.roster('self',[]);
   players=players.slice(0,4);
-  spawn(me,{x:1.5,y:1.5});me.cool=0;me.angle=0;
+  spawn(me,{x:1.5,y:1.5});takeWeapon(me,3);me.cool=0;me.angle=0;
   for(const [i,p] of players.slice(1).entries()){
    spawn(p,{x:3.5+i*2,y:1.5});p.immune=p.armor=0;p.hp=100
   }
@@ -664,4 +664,27 @@ require('./simulation.cjs')(`
   room=null
  }
  console.log('Aerial medals use launch state across snapshots, landing, lost feed and repeated frames')
+`);
+
+require('./simulation.cjs')(`
+ preparePlayer(0);room={ready:true};me={x:N/2,y:N/2};players=[];
+ arena.roster(null,[['self',{suit:1,impSeats:true}]]);
+ resetArena();
+ const extras=players.filter(p=>p.slot>=8);
+ assert.equal(extras.length,4);
+ secondsLeft=12;
+ for(const p of extras){
+  assert.equal(reinforcement(p),impId);
+  p.dead=.001
+ }
+ tick(.01);
+ const snap=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert(arena.receive('self',snap));
+ assert.equal(players.length,12);assert.equal(me.owned,2);
+ assert.equal(playerRespawnDelay(),2.1);
+ me.immune=0;assert.equal(spawnGuard(me),0);
+ const extra=snap.p.find(p=>p[0]===8);
+ extra[6]=-1;
+ assert(!arena.receive('self',snap));
+ console.log('Extra Imp reinforcements, snapshot validation and solo arena pressure passed')
 `);

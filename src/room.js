@@ -134,7 +134,7 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,onUnavailable,
         if(typeof state?.id!=='string'||!state.id)return timeout();
         self=state.id;
         key=state.input;
-        if(nickname)ws.send(JSON.stringify({nickname,random}));
+        if(nickname)ws.send(JSON.stringify({nickname,random,impSeats:true}));
         return;
       }
       if(!api.receive(self,state))return;
