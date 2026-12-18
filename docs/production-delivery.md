@@ -152,3 +152,15 @@ Each snapshot carries the map index, round number, remaining seconds and intermi
 For a compatible server update, dispatch **Arena delivery** on main after the exact commit passes CI, then verify the WebSocket before dispatching **Production delivery**. The pinned reusable uploader retrieves only the CI artifact and the Worker-specific deployment credential via GitHub OIDC. Keep the workflow pin and the Infisical identity's bound claims in sync. Rotate the scoped credential in Infisical before expiry. The server requires no runtime secrets. Roll back by restoring the known-good game and Worker sources, passing CI and repeating delivery.
 
 Run `node tests/live-room.mjs` concurrently on two machines with Node 22 or newer. Use a quiet period with space for both clients in the same arena. Clients in the same arena should report the same slots and matching frame digests at common round times. Verify that a player already in the arena sees the other nickname with **JOINED** and then **LEFT** when the other player exits. The remaining player should stay in the same round. To check a transition, stay connected in both games through zero and the five-second results screen. Both should enter the same next map with unchanged names and fresh scores. This test briefly occupies two public player slots.
+
+## Early Hints and cache warming
+
+Keep the public asset origin in the HTML response’s preconnect `Link` header.
+Cloudflare can send it in an HTTP 103 response while the page loads. A warm
+response may arrive first.
+
+The separate **Warm public HTML** workflow checks the exact promotion and purge
+before warming the public game homepage after an owner release. The arena and
+multiplayer endpoints are excluded. It verifies HTML cache hits and the expected
+release. A failure is reported separately from delivery. Other Cloudflare
+locations may still be cold.

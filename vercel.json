@@ -6,6 +6,7 @@
   "headers": [
     {"source": "/assets/(.*)", "headers": [{"key":"Cache-Control","value":"public, max-age=31536000, immutable"}]},
     {"source": "/", "headers": [
+      { "key": "Link", "value": "<https://assets-riftburn.tsilva.eu>; rel=preconnect; crossorigin" },
       {"key":"Cache-Control","value":"public, max-age=0, must-revalidate"},
       {"key":"Cloudflare-CDN-Cache-Control","value":"public, max-age=86400"}
     ]},
