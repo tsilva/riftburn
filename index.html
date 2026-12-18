@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Riftburn | Free Multiplayer FPS in Your Browser</title>
 <meta name="description" content="Play Riftburn, a free retro first-person shooter in your browser. Join two-minute deathmatches across three maps or race four bots to ten frags solo.">
 <meta name="robots" content="max-image-preview:large">
@@ -91,6 +91,10 @@
     <svg viewBox="0 0 32 32"><path d="M4 8l8-4 8 4 8-4v20l-8 4-8-4-8 4zM12 4v20M20 8v20"/></svg>
   </button>
 </div></main>
+<dialog id="loading" aria-labelledby="loading-title">
+  <p id="loading-title" role="status"></p>
+  <button type="button">Back to menu</button>
+</dialog>
 <dialog id="rotate" aria-labelledby="turn-title" aria-describedby="turn-hint">
   <svg viewBox="0 0 120 104" aria-hidden="true">
     <g transform="rotate(-54 60 52)" fill="#1e0a09" stroke="#ffe0a1" stroke-width="5">

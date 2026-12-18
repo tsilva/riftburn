@@ -84,9 +84,7 @@ function drawFang(g,gun,pose,palette,time,x,bottom,scale,glow){
  g.restore()
 }
 
-export function createWeaponView(url,surface){
- const atlas=new Image();
- atlas.src=url;
+export function createWeaponView(atlas,surface){
  let active=-1,paint=null,strip=null,firing=false;
  function prepare(gun,palette){
   const width=columns*cellWidth,height=2*cellHeight;

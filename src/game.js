@@ -3,20 +3,19 @@ import {connectRoom,readHighScores} from './room.js';
 import {model} from './models.js';
 import {pickupFrames} from './armory.js';
 import {createWeaponView,firingFrame} from './weapon-view.js';
-import fiendsURL from './fiends.webp?inline';
-import arsenalURL from './arsenal.webp?inline';
+import {matchLoader} from './match-loader.js';
 import {badgeAnchor,badgeBoxes} from './badges.js';
 import {createEnvironment,createLava} from './environments.js';
 import {offerMonitoring} from './monitoring.js';
 import coverURL from './cover.png';
-import samples from './sounds.json';
-import calls from './announcer.json';
+import menuSound from './menu.json';
 import {createScore} from './soundtrack.js';
 // FreeDM 0.13.0 audio credits and license are in public/Freedoom.txt.
 
 'use strict';
 const screenEl=document.getElementById('screen'),ctx=screenEl.getContext('2d',{alpha:false});
-const cover=new Image();cover.src=coverURL;
+const cover=document.querySelector('#join img');
+cover.src=coverURL;
 const TAU=Math.PI*2,{sin,cos,abs,min,max,floor,round,sqrt,hypot,atan2,pow}=Math;
 const clamp=(n,l=0,h=1)=>max(l,min(n,h)),wrap=a=>atan2(sin(a),cos(a)),dist=(a,b)=>hypot(a.x-b.x,a.y-b.y);
 let seed=5583;function rng(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -378,6 +377,12 @@ function bevel(x,y,w,h,top,body,bot){
  rect(x,y,w,h,bot);rect(x,y,w-1,h-1,top);rect(x+1,y+1,w-2,h-2,body)
 }
 function stud(x,y){rect(x-1,y-1,3,3,'#140f12');rect(x-1,y-1,2,2,'#766962');rect(x-1,y-1,1,1,'#dfba91')}
+// Build the first map only when a player heads into a match. Keep the
+// original texture seed independent of menu animations and other sprites.
+const cathedralSeed=seed;
+function paintCathedral(){
+const previousSeed=seed;
+seed=cathedralSeed;
 const cathedral={};
 for(let kind of '#PWBTf~d'){
  g=surface(64,128);rect(0,0,64,128,'#211b20');
@@ -450,6 +455,8 @@ for(let j=0;j<3;j++){
  }
 }
 layouts[0].art={tex:cathedral,horizon:grain(g,11)};g=ctx;
+seed=previousSeed
+}
 function environment(ice){
  const previous=g,previousSeed=seed;
  seed=ice?81729:43176;
@@ -586,7 +593,6 @@ const sentry=[-1,0,1,0].map(p=>sprite(88,108,()=>{
 // One row per new bot, eight movement cells followed by four recoil cells.
 // Reuse the same countdown and animation clock in solo and arena snapshots.
 const fiends=new Image(),fiendFrames=[];
-fiends.src=fiendsURL;
 function botImage(p,fallen=false){
  if(!p.id||!fiends.complete||!fiends.naturalWidth)return sentry[fallen?1:floor(p.anim)%4];
  const age=(p.gun===5 ? .06 : .095)-p.burst;
@@ -681,7 +687,7 @@ const flames=Array.from({length:6},()=>sprite(32,56,()=>{
  for(let i=0;i<10;i++){let x=rng()*12+10;poly(i<5?'#ff3a07':'#ffb316',x-4,31,x+5,31,x+rng()*12-6,3+rng()*23)}
  poly('#fff998',12,31,16,15,20,31);poly(black,6,30,26,30,20,39,12,39);rect(8,31,16,2,'#b36a32')
 }));
-const drawWeapon=createWeaponView(arsenalURL,surface);
+let drawWeapon;
 
 let cameraZ=0,land=0,look=0,showMap=true,mode='menu',page='home',sel=0,keys={},mouse=false,held=false,players=[],me,clock=0,feed=[],particles=[],orbs=[],rails=[],corpses=[],flash=0,ouch=0,hit=0,kick=0,swap=0,notice='',noteTime=0,walk=0,velocity=0,winner=null,deathBy='',yawHit=0;
 const opts={skill:1,sens:3,sound:4,music:2,shake:1,voice:1},limit=10;
@@ -1970,9 +1976,12 @@ function tick(dt){
  particles=particles.filter(h=>h.t>0&&h.z>ground(h.x,h.y));corpses=corpses.filter(h=>(h.t-=dt)>0);feed=feed.filter(h=>(h.t-=dt)>0)
 }
 
-let frame,depth,angles,fw,fh;
+let frame,depth,pixels,skyColumns,skyRows,fw,fh;
 // Starter Pulse is never dropped. Bake every rarity contour once.
-const pickupSprites=capacities.map((_,k)=>k===ranks[0]?null:pickupFrames(k,tierColors[rank(k)-1],surface));
+let pickupSprites,plates,fieldArt,portals;
+function paintPickups(){
+ pickupSprites=capacities.map((_,k)=>k===ranks[0]?null:pickupFrames(k,tierColors[rank(k)-1],surface));
+}
 
 // Bake the four directional plates and the rift animation outside the frame loop.
 function plate(dx,dy){
@@ -1990,8 +1999,9 @@ function plate(dx,dy){
  const pixels=new Uint32Array(g.getImageData(0,0,64,64).data.buffer);
  g=previous;return pixels
 }
-const plates=[[1,0],[0,1],[-1,0],[0,-1]].map(([dx,dy])=>plate(dx,dy));
-const fieldArt=lifts.map((lift,tier)=>{
+function paintFields(){
+plates=[[1,0],[0,1],[-1,0],[0,-1]].map(([dx,dy])=>plate(dx,dy));
+fieldArt=lifts.map((lift,tier)=>{
  if(!lift)return null;
  const c=lift.color;
  const disc=sprite(64,64,()=>{
@@ -2027,7 +2037,9 @@ const fieldArt=lifts.map((lift,tier)=>{
  }));
  return {pixels:new Uint32Array(disc.getContext('2d').getImageData(0,0,64,64).data.buffer),frames}
 });
-const portals=Array.from({length:12},(_,i)=>{
+}
+function paintPortals(){
+portals=Array.from({length:12},(_,i)=>{
  const previous=g;g=surface(48,64);
  for(let y=0;y<64;y++)for(let x=0;x<48;x++){
   const u=(x-23.5)/21,v=(y-31.5)/30,r=hypot(u,v);
@@ -2040,6 +2052,7 @@ const portals=Array.from({length:12},(_,i)=>{
  skull(24,33,1.05,'#b4ffff','#586de4');
  const result=g.canvas;g=previous;return result
 });
+}
 
 const testColor=(r,g,b)=>(255<<24)|(min(255,b|0)<<16)|(min(255,g|0)<<8)|min(255,r|0);
 function shade(c,v,l){
@@ -2117,17 +2130,16 @@ function world(){
  let w=W,h=H-50,f=max(w*.51,h*.77),m=me;
  if(fw!==w||fh!==h){
  frame=g.createImageData(w,h);depth=new Float32Array(w*h);fw=w;fh=h;
- angles=Float32Array.from({length:w},(_,i)=>Math.atan((i-w/2)/f))
+ pixels=new Uint32Array(frame.data.buffer);
+ skyColumns=Int16Array.from({length:w},(_,x)=>floor(Math.fround(Math.atan((x-w/2)/f))*1536/TAU));
+ skyRows=new Uint32Array(h)
  }
- let buf=new Uint32Array(frame.data.buffer),a=m.angle,cs=cos(a),sn=sin(a),
+ let buf=pixels,a=m.angle,cs=cos(a),sn=sin(a),
  bob=m.air?0:sin(walk*2)*velocity*.0026,eye=cameraZ+(m.dead?.22:.55)+bob-(opts.shake?land:0),
  mid=round(h*.51+f*jumpPitch(look,cameraZ)+(kick*9+ouch*16)*(opts.shake?1:0));
  const skyStart=round((a/TAU+1)*1536),vscale=min(.78,213/max(1,mid));
  depth.fill(100);
- for(let y=0;y<h;y++){
- let row=clamp(floor(216-(mid-y)*vscale),0,255)*1536;
- for(let x=0;x<w;x++)buf[y*w+x]=horizon[row+(skyStart+floor(angles[x]*1536/TAU))%1536]
- }
+ for(let y=0;y<h;y++)skyRows[y]=clamp(floor(216-(mid-y)*vscale),0,255)*1536;
  // Walk the height field front to back. Each column has a visible bottom
  // boundary. A floor span and its exposed riser can only move it upward.
  for(let x=0;x<w;x++){
@@ -2210,7 +2222,11 @@ function world(){
     buf[y*w+x]=shade(c,.65/(1+t*.055),0)
    }else buf[y*w+x]=lavaSea(u,v,t,clock)
   }
+  low=max(0,mid+1)
  }
+ // Only the part above the visible walls and floor still needs sky.
+ const skyX=(skyStart+skyColumns[x])%1536;
+ for(let y=0;y<low;y++)buf[y*w+x]=horizon[skyRows[y]+skyX]
  }
  g.putImageData(frame,0,0);
  // Keep the architecture and status overlay, but never draw stale actors,
@@ -2742,7 +2758,7 @@ function audioInit(){
  if(!ac){
  ac=new AudioContext();bus=ac.createGain();bus.gain.value=.44;
  muffled=ac.createBiquadFilter();muffled.type='lowpass';muffled.frequency.value=1500;muffled.connect(bus);
- let comp=ac.createDynamicsCompressor();bus.connect(comp);comp.connect(ac.destination);loadEffects();
+ let comp=ac.createDynamicsCompressor();bus.connect(comp);comp.connect(ac.destination);loadSamples(menuSound);
  }
  if(ac.state==='suspended')ac.resume().catch(()=>{})
 }
@@ -2762,18 +2778,20 @@ function callMedal(){
  src.onended=()=>{if(speaking===src)speaking=null};
  speaking=src;src.start()
 }
-function loadEffects(){
- soundBank.clear();
- // Decode once, off the combat path. Visual awards work without audio.
- for(const [title,encoded] of Object.entries(calls)){
-  const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
-  ac.decodeAudioData(bytes.buffer).then(clip=>voices.set(title,clip)).catch(()=>{})
- }
+function loadSamples(samples){
  for(const [key,[source,hz,level,tail,data]] of Object.entries(samples)){
   const bytes=atob(data),buffer=ac.createBuffer(1,bytes.length,hz),channel=buffer.getChannelData(0);
   for(let i=0;i<bytes.length;i++)channel[i]=(bytes.charCodeAt(i)-128)/128;
   soundBank.set(key,{buffer,level,tail,last:-1})
  }
+}
+function loadEffects({calls,samples}){
+ // Decode once, off the combat path. Visual awards work without audio.
+ for(const [title,encoded] of Object.entries(calls)){
+  const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+  ac.decodeAudioData(bytes.buffer).then(clip=>voices.set(title,clip)).catch(()=>{})
+ }
+ loadSamples(samples);
  // A short falling sweep of filtered noise. Keep audio out of the game RNG.
  const buffer=ac.createBuffer(1,4410,22050),samplesOut=buffer.getChannelData(0);
  let noise=71,low=0;
@@ -2874,7 +2892,7 @@ function change(delta){
 const joinDialog=document.getElementById('join');
 const nameInput=document.getElementById('nickname');
 const hint=joinDialog.querySelector('#hint'),nameHelp=hint.textContent;
-joinDialog.querySelector('img').src=coverURL;
+
 // Use the same pixel lettering and shaded edges as the menu.
 {
  const previous=g;
@@ -2895,7 +2913,35 @@ function suggestName(){
  updateName();
  if(!pad.enabled){nameInput.focus();nameInput.select()}
 }
+const loading=document.getElementById('loading');
+loading.addEventListener('keydown',event=>event.stopPropagation());
+const match=matchLoader(async()=>{
+ const art=import('./match-art.js').then(async({fiendsURL,arsenalURL})=>{
+  fiends.src=fiendsURL;
+  const atlas=new Image();
+  atlas.src=arsenalURL;
+  await Promise.all([fiends.decode(),atlas.decode()]);
+  drawWeapon=createWeaponView(atlas,surface)
+ });
+ const audio=window.AudioContext?import('./match-audio.js'):null;
+ // Yield between batches to keep input responsive on slower devices.
+ async function paint(){
+  for(const batch of [paintCathedral,paintPickups,paintFields,paintPortals]){
+   await new Promise(resolve=>setTimeout(resolve,0));
+   batch()
+  }
+ }
+ const [,effects]=await Promise.all([art,audio,paint()]);
+ return effects
+},loading);
+function startPrepared(play){
+ match.start(effects=>{
+  if(ac&&effects&&!soundBank.has('begin'))loadEffects(effects);
+  play()
+ })
+}
 function askName(){
+ match.warm();
  release();
  if(pad.enabled){
   nameInput.removeAttribute('autofocus');
@@ -2920,8 +2966,10 @@ joinDialog.querySelector('form').onsubmit=e=>{
  // The device may have rotated again while the nickname form was open.
  pad.inLandscape(()=>{
   if(pad.enabled)pad.fullscreen(true);
-  online(name,name===suggested);
-  screenEl.focus()
+  startPrepared(()=>{
+   online(name,name===suggested);
+   screenEl.focus()
+  })
  })
 };
 function action(){
@@ -2931,7 +2979,7 @@ function action(){
  else if(s==='SOLO MATCH'||s==='NEXT MAP'){
   pad.inLandscape(()=>{
    if(pad.enabled&&s==='SOLO MATCH')pad.fullscreen(true);
-   disconnect();startMatch(s==='NEXT MAP'?nextMap():0)
+   startPrepared(()=>{disconnect();startMatch(s==='NEXT MAP'?nextMap():0)})
   })
  }
  else if(s==='END MATCH'||s==='MAIN MENU'){const online=!!room;disconnect();menu();if(online)loadRecords()}
@@ -3042,6 +3090,34 @@ async function loadRecords(){
  }
 }
 if(connectRoom)loadRecords();
+// The sparks move every frame. Repaint the lettering, shadow and controls
+// only when the selection changes. The score panel updates independently.
+let homePanel;
+function drawHomePanel(){
+ if(homePanel?.selection!==sel){
+  const previous=g;
+  g=homePanel?.layer??surface(640,360);
+  g.clearRect(0,0,640,360);
+  g.imageSmoothingEnabled=false;
+  g.lineJoin='round';
+  g.save();
+  g.shadowColor='#080305';g.shadowBlur=6;g.shadowOffsetY=3;g.drawImage(logo.canvas,28,39,312,97);g.restore();
+  for(let side of [-1,1]){
+   let x=170+side*87;
+   rect(side<0?43:x,132,40,1,'#b5471b');
+   poly('#ffab39',x,129,x+3,132,x,135,x-3,132)
+  }
+  txt('DEATHMATCH',170,126,2,'#ffb453','center',0,3);
+  names.home.forEach((s,i)=>row(i,42,157+i*32,209,s));
+  if(connectRoom)txt('AUTO MATCH / '+layouts.length+' MAPS / 2 MIN EACH',43,298,1,bone,'left',1);
+  badge(42,321,15,'<');badge(60,321,15,'>');txt('SELECT',82,325,1,dim,'left',0,1.5);
+  badge(140,321,40,'ENTER');txt('CONFIRM',187,325,1,dim,'left',0,1.5);
+  homePanel={layer:g,selection:sel,buttons};
+  g=previous
+ }
+ buttons=homePanel.buttons;
+ g.drawImage(homePanel.layer.canvas,0,0)
+}
 function drawMenu(){
  buttons=[];g=ctx;menuTransform=null;
  if(page==='pause'||page==='end'||((page==='options'||page==='controls')&&from==='pause')){world();rect(0,0,W,H,'#0e060ade')}
@@ -3056,19 +3132,8 @@ function drawMenu(){
  }
  if(page==='home'){
  let shade=g.createLinearGradient(0,0,355,0);shade.addColorStop(0,'#13020744');shade.addColorStop(.68,'#1302076b');shade.addColorStop(1,'#13020700');rect(-OX,-OY,370+OX,360+2*OY,shade);
- g.save();
- g.shadowColor='#080305';g.shadowBlur=6;g.shadowOffsetY=3;g.drawImage(logo.canvas,28,39,312,97);g.restore();
- for(let side of [-1,1]){
- let x=170+side*87;
- rect(side<0?43:x,132,40,1,'#b5471b');
- poly('#ffab39',x,129,x+3,132,x,135,x-3,132)
- }
- txt('DEATHMATCH',170,126,2,'#ffb453','center',0,3);
- names.home.forEach((s,i)=>row(i,42,157+i*32,209,s));
+ drawHomePanel();
  if(records)g.drawImage(records,604-records.width,194);
- if(connectRoom)txt('AUTO MATCH / '+layouts.length+' MAPS / 2 MIN EACH',43,298,1,bone,'left',1);
-  badge(42,321,15,'<');badge(60,321,15,'>');txt('SELECT',82,325,1,dim,'left',0,1.5);
-  badge(140,321,40,'ENTER');txt('CONFIRM',187,325,1,dim,'left',0,1.5);
  }else if(page==='unavailable'){
  rect(116,51,408,253,'#10090def');rect(116,51,408,2,fire);
  heavy('ARENA UNAVAILABLE',320,79,3,gold,'center');
@@ -3126,7 +3191,7 @@ function locate(e){
  return buttons.find(b=>x>=b.x&&x<b.x+b.w&&y>=b.y-margin&&y<b.y+b.h+margin)
 }
 document.addEventListener('keydown',e=>{
- if(pad.blocked||joinDialog.open||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(pad.blocked||loading.open||joinDialog.open||e.ctrlKey||e.altKey||e.metaKey)return;
  let k=e.code;
  if(!mobileHome.hidden&&(k==='Tab'||(homeButtons.contains(e.target)&&['Enter','Space'].includes(k))))return;
  if(['Space','Tab','ArrowLeft','ArrowUp','ArrowDown','ArrowRight','Enter'].includes(k))e.preventDefault();
@@ -3140,6 +3205,7 @@ document.addEventListener('keydown',e=>{
   let n=names[page].length;
   if(page==='options'&&sel<settings.length&&['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(k))change(dir);
   else sel=(sel+dir+n)%n;
+  if(names[page][sel]==='SOLO MATCH')match.warm();
   if(!mobileHome.hidden)homeButtons.children[sel].focus();
   audioInit();sound('menu')
  }
@@ -3152,8 +3218,15 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('mousemove',e=>{
- if(pad.blocked||joinDialog.open)return;
- if(mode==='menu'){let r=locate(e);screenEl.style.cursor=r?'pointer':'default';if(r)sel=r.i}
+ if(pad.blocked||loading.open||joinDialog.open)return;
+ if(mode==='menu'){
+  const r=locate(e);
+  screenEl.style.cursor=r?'pointer':'default';
+  if(r&&sel!==r.i){
+   sel=r.i;
+   if(names[page][sel]==='SOLO MATCH')match.warm()
+  }
+ }
  else if(!me.dead&&(document.pointerLockElement||mouse)){
  const sensitivity=.0013+.00056*opts.sens;
  me.angle=wrap(me.angle+clamp(e.movementX,-180,180)*sensitivity);
@@ -3183,9 +3256,15 @@ screenEl.addEventListener('pointerup',e=>{
 document.addEventListener('mouseup',e=>{if(e.button===0)mouse=false});
 screenEl.addEventListener('pointercancel',e=>{if(e.pointerType==='mouse'){mouse=false;cancelTrigger()}});
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)pause()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();music()}});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){
+  if(loading.open)loading.close();
+  pause();music()
+ }
+});
 addEventListener('blur',()=>{release();pause();music()});
 addEventListener('pagehide',()=>{
+ if(loading.open)loading.close();
  if(room){disconnect();menu()}
  if(ac)updateScore(ac,bus,0)
 });

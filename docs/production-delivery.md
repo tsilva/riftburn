@@ -36,6 +36,28 @@ and actual asset responses. If verification fails after promotion, check
 the alias and restore the known-good source via a fresh owner release
 with full transfer. Never fall back to an older workflow without a purge.
 
+## Menu and match assets
+
+The entry loads the menu sound and preloads the game cover. Selecting Solo
+Match or opening Join Arena prepares the sprites, combat audio and map art.
+A match waits for preparation to finish. Back to menu cancels the pending
+start and keeps downloaded resources available for the next attempt.
+Only the active map requests music. The offline build embeds all media.
+
+Keep the cover on its existing versioned PNG path. To regenerate the
+1280 × 720 indexed image from the full-resolution source, use ImageMagick
+and pngquant. Check the result at desktop and portrait menu sizes.
+
+```sh
+magick image-assets/sources/cover-source.png -resize 1280x -depth 8 png:- |
+  pngquant --speed 1 --quality 90-100 --strip --nofs - > src/cover.png
+```
+
+The packaging fixture checks for lazy imports and limits the gzipped entry
+to under 90,000 bytes. It also checks that the PNG plus gzipped entry and
+CSS stay under 700,000 bytes. HTML, browser icons, third-party scripts and
+later requests are outside this measurement.
+
 ## Search and social previews
 
 The homepage serves its metadata before the game starts. Keep the 1200 × 630

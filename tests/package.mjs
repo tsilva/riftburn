@@ -2,6 +2,7 @@ import {readFile,cp,readdir,unlink,rm} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {mkdtemp} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
+import {gzipSync} from 'node:zlib';
 import {pathToFileURL} from 'node:url';
 const tools = pathToFileURL(resolve(process.argv[2],'.github/actions')).href;
 import assert from 'node:assert/strict';
@@ -32,21 +33,32 @@ async function fake(url,opts){
 assert.equal(new URL(url).origin,project.publisher);
 return serve(new Request(url,{...opts,headers:{...opts.headers,'Content-Length':String(Buffer.byteLength(opts.body))}}),bucket,async token=>token==='fixture');
 }
-// Game and social covers, CSS, main game, three lazy soundtracks and optional diagnostics.
-for (const n of [8,0]){
+// Covers, CSS, entry, match art and audio, three soundtracks and diagnostics.
+for (const n of [10,0]){
  const receipt=await publishSiteAssets(pub,project,digest,fake,async()=>'fixture',{mode:'storage'});
  console.log(receipt.uploaded,receipt.reused,receipt.uploadedBytes);assert.equal(receipt.uploaded,n);
 }
-assert.equal(objects.size,9);
+assert.equal(objects.size,11);
 const html=await readFile(root+'/index.html','utf8');
 assert(html.includes(digest));
 const inventory=JSON.parse(publication).objects;
-for(const track of ['black-foundry','whiteout','slagstorm']){
- const music=inventory.filter(item=>item.key.includes('/assets/'+track+'-'));
- assert.equal(music.length,1);
- assert.equal(music[0].contentType,'text/javascript');
- assert(!html.includes('rel="modulepreload" href="'+music[0].url+'"'));
+const imports=JSON.parse(html.match(/<script type="importmap">(.*?)<\/script>/)[1]).imports;
+const tags=html.match(/<(?:script|link)\b[^>]*>/g);
+const entry=inventory.find(item=>item.key.includes('/assets/index-')&&item.key.endsWith('.js'));
+const code=await readFile(join(pub,entry.key),'utf8');
+assert(tags.some(tag=>tag.includes('src="'+entry.url+'"')));
+for(const name of ['match-art','match-audio','black-foundry','whiteout','slagstorm','prod']){
+ const chunks=inventory.filter(item=>item.key.includes('/assets/'+name+'-'));
+ assert.equal(chunks.length,1);
+ const [chunk]=chunks;
+ assert.equal(chunk.contentType,'text/javascript');
+ assert.equal(imports[project.cdn+'/'+chunk.key],chunk.url);
+ assert(!tags.some(tag=>tag.includes(chunk.url)),name+' must stay lazy');
+ assert(code.includes(chunk.key.split('/').pop()));
 }
+assert(!code.includes('data:image/webp;base64,'));
+assert(!/user-scalable=no|maximum-scale=1/.test(html));
+assert(html.indexOf('rel="stylesheet"')<html.indexOf('rel="preload"'));
 const asset=file=>inventory.find(item=>item.key==='site-assets/'+item.sha256+'/'+file);
 const meta=Object.fromEntries([...html.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]+)"/g)]
   .map(([,key,value])=>[key,value]));
@@ -60,7 +72,15 @@ assert.equal(game.url,meta['og:url']);
 assert.equal(game.description,meta.description);
 const banner=asset('assets/cover.png');
 assert(html.includes('rel="preload" as="image" href="'+asset('cover.png').url+'"'));
-assert.notEqual(asset('cover.png').sha256,banner.sha256);
+const cover=asset('cover.png');
+assert.notEqual(cover.sha256,banner.sha256);
+assert(code.includes(cover.url));
+const css=inventory.find(item=>item.contentType==='text/css');
+const entryBytes=gzipSync(code).length;
+const startup=entryBytes+gzipSync(await readFile(join(pub,css.key))).length+cover.size;
+assert(entryBytes<90000,'Keep gameplay media out of the menu bundle');
+assert(startup<700000,'Cover, compressed game entry and CSS exceeded the startup budget');
+console.log('Menu bytes', {entryBytes,cover:cover.size,startup});
 assert.equal(banner.sha256,sha256Of(await readFile('public/og-image.png')));
 assert.equal(game.image,banner.url);
 assert.equal(meta['og:image:type'],banner.contentType);

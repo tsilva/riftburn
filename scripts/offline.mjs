@@ -5,7 +5,10 @@ import assert from 'node:assert/strict';
 const read = file => readFileSync(file, 'utf8');
 const cover = readFileSync('src/cover.png').toString('base64');
 const sounds = JSON.parse(read('src/sounds.json'));
-assert.equal(Object.keys(sounds).length, 21);
+const menuSound = JSON.parse(read('src/menu.json'));
+assert.equal(Object.keys({...menuSound,...sounds}).length, 21);
+const art = Object.fromEntries(['fiends','arsenal'].map(name =>
+  [name+'URL','data:image/webp;base64,'+readFileSync('src/'+name+'.webp','base64')]));
 const score = read('src/soundtrack.js').replace('export ', '')
   .replace(/import\('\.\/([\w-]+\.mp3)\?inline'\)/g, (_,file) =>
     'Promise.resolve({default:"data:audio/mpeg;base64,' + readFileSync('src/'+file).toString('base64') + '"})');
@@ -16,16 +19,17 @@ const code = read('src/game.js')
   .replace("import {touchControls} from './touch.js';", () => read('src/touch.js').replaceAll('export ', ''))
   .replace("import {pickupFrames} from './armory.js';", () => read('src/armory.js').replaceAll('export ', ''))
   .replace("import {createWeaponView,firingFrame} from './weapon-view.js';", () => read('src/weapon-view.js').replace("import {equipment,sideWeapon,swing} from './armory.js';", '').replaceAll('export ', ''))
-  .replace("import fiendsURL from './fiends.webp?inline';", () => 'const fiendsURL="data:image/webp;base64,' + readFileSync('src/fiends.webp').toString('base64') + '";')
-  .replace("import arsenalURL from './arsenal.webp?inline';", () => 'const arsenalURL="data:image/webp;base64,' + readFileSync('src/arsenal.webp').toString('base64') + '";')
+  .replace("import {matchLoader} from './match-loader.js';", () => read('src/match-loader.js').replace('export ', ''))
+  .replace("import('./match-art.js')", () => 'Promise.resolve('+JSON.stringify(art)+')')
+  .replace("import('./match-audio.js')", () => 'Promise.resolve({calls:'+read('src/announcer.json')+',samples:'+JSON.stringify(sounds)+'})')
   .replace("import {model} from './models.js';", () => read('src/models.js').replace("import {equipment,sideWeapon,pumpTravel,swing} from './armory.js';", '').replaceAll('export ', ''))
   .replace("import {createEnvironment,createLava} from './environments.js';", () => read('src/environments.js').replaceAll('export ', ''))
   .replace("import {badgeAnchor,badgeBoxes} from './badges.js';", () => read('src/badges.js').replaceAll('export ', ''))
   .replace("import {offerMonitoring} from './monitoring.js';", '')
   .replace('if (import.meta.env.PROD) offerMonitoring();', '')
   .replace("import coverURL from './cover.png';", () => 'const coverURL="data:image/png;base64,' + cover + '";')
-  .replace("import calls from './announcer.json';", () => 'const calls=' + read('src/announcer.json') + ';')
-  .replace("import samples from './sounds.json';", () => '/* ' + read('public/Freedoom.txt') + '*/\nconst samples=' + JSON.stringify(sounds) + ';');
+  .replace("import menuSound from './menu.json';", () => '/* ' + read('public/Freedoom.txt') + '*/\nconst menuSound=' + JSON.stringify(menuSound) + ';');
+assert(!code.includes('import('));
 new Script(code);
 const page = read('index.html')
   .replace(/<!-- web-only -->[\s\S]*?<!-- \/web-only -->/, '<link rel="icon" href="data:image/svg+xml;base64,' + readFileSync('src/favicon.svg').toString('base64') + '">')

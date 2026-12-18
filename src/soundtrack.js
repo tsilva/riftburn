@@ -11,9 +11,14 @@ export function createScore(load=id=>mapTracks[id]()){
   try{
    const {default:url}=await load(id);
    if(track!==id)return;
-   const data=atob(url.slice(url.indexOf(',')+1));
-   const bytes=new Uint8Array(data.length);
-   for(let i=0;i<data.length;i++)bytes[i]=data.charCodeAt(i);
+   const encoded=url.slice(url.indexOf(',')+1);
+   let bytes;
+   if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(encoded);
+   else{
+    const data=atob(encoded);
+    bytes=new Uint8Array(data.length);
+    for(let i=0;i<data.length;i++)bytes[i]=data.charCodeAt(i)
+   }
    const clip=await ac.decodeAudioData(bytes.buffer);
    if(track===id)buffer=clip
   }catch{

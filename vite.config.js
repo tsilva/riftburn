@@ -1,4 +1,5 @@
 import {defineConfig} from 'vite';
+import {endpoint} from './src/room.js';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 
@@ -21,8 +22,14 @@ export default defineConfig(({mode}) => {
       name:'riftburn-assets',
       generateBundle() { this.emitFile({type:'asset',fileName:'cover.png',source:png}); },
       transformIndexHtml(html) {
-        return html.replace('<html ', '<html data-dpl-id="' + (live ? release : 'gha-1-1') + '" ')
-          .replace('<head>', '<head><link rel="preload" as="image" href="' + cover + '">');
+        // Discover the render-blocking CSS before embedded icons and social metadata.
+        const style = html.match(/<link rel="stylesheet"[^>]+>/)[0];
+        const scores = new URL(endpoint.replace('wss:', 'https:')).origin;
+        return html.replace(style, '')
+          .replace('<html ', '<html data-dpl-id="' + (live ? release : 'gha-1-1') + '" ')
+          .replace('<meta charset="UTF-8">', '$&' + style +
+            '<link rel="preconnect" href="' + scores + '" crossorigin>' +
+            '<link rel="preload" as="image" href="' + cover + '" fetchpriority="high">');
       },
       enforce:'pre',
       transform(code,id) {

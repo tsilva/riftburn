@@ -12,17 +12,14 @@ test('only armor paint, highlights and shadows follow the suit',()=>{
  assert.deepEqual([...pixels],[17,154,171,255,111,253,252,255,21,65,105,255,0,255,0,255,10,255,1,255,0,0,0,0]);
 });
 
-test('each gun has an independent firing cycle and a cached suit-colored strip',t=>{
- const old=globalThis.Image;
- t.after(()=>{if(old)globalThis.Image=old;else delete globalThis.Image});
- globalThis.Image=class {naturalWidth=2688;complete=true};
+test('each gun has an independent firing cycle and a cached suit-colored strip',()=>{
  let reads=0,slot,frame,facing;
  const strip={
   clearRect(){},putImageData(){},
   drawImage(_,x,y){slot=y/320},
   getImageData(){reads++;return {data:new Uint8ClampedArray(4)}}
  };
- const draw=createWeaponView('fixture',()=>strip);
+ const draw=createWeaponView({naturalWidth:2688,complete:true},()=>strip);
  const g={
   save(){},restore(){},translate(){},scale(x){facing=x},
   drawImage(_,x,y){frame=y/160*12+x/224}
@@ -115,10 +112,7 @@ test('pickups and projected players use the same weapon art and alternate the Re
  const ready=model(2,0,1,false,-1,suit,6),cut=model(2,0,1,false,4,suit,6);
  assert.deepEqual(ready.layers,[blade]);assert.deepEqual(cut.layers,[blade]);
  assert.ok(ready.positions[0]>cut.positions[0]);
- const previousImage=globalThis.Image;
- t.after(()=>{if(previousImage)globalThis.Image=previousImage;else delete globalThis.Image});
- globalThis.Image=class {};
- const draw=createWeaponView('fixture',()=>assert.fail('Fang should skip the atlas'));
+ const draw=createWeaponView({naturalWidth:2688,complete:true},()=>assert.fail('Fang should skip the atlas'));
  const render=burst=>{
   const g=surface();
   draw(g,{gun:6,burst},suit,0,0,0,160,1,()=>{});

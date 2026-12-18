@@ -1,4 +1,4 @@
-*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#070406;color:#ffddaa;user-select:none;touch-action:none}canvas{width:100%;height:100%;display:block;image-rendering:pixelated;outline:none}
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#070406;color:#ffddaa;user-select:none}canvas{width:100%;height:100%;display:block;image-rendering:pixelated;outline:none}
 aside{position:fixed;right:12px;bottom:12px;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#180d0aee;border:1px solid #aa5a34;font:14px/1.35 system-ui;color:#ffe8b5;max-width:min(400px,90vw)}
 aside button{background:#46251a;border:1px solid #cb8456;color:inherit;padding:5px 12px;cursor:pointer;font:inherit}
 aside button:hover,aside button:focus{background:#833c1d}
@@ -8,7 +8,7 @@ aside button:hover,aside button:focus{background:#833c1d}
   padding:0;border:1px solid #b75a30;color:#fff0cd;
   background:linear-gradient(135deg,#301615,#160d10 60%);
   box-shadow:0 0 0 4px #100607,0 22px 80px #000b,inset 0 0 0 3px #371916;
-  font:bold 16px monospace;text-transform:uppercase;touch-action:pan-y;
+  font:bold 16px monospace;text-transform:uppercase;touch-action:pan-y pinch-zoom;
 }
 #join::backdrop{background:#080307bf;backdrop-filter:blur(4px)}
 #join form{padding:0 var(--gutter) var(--gutter)}
@@ -63,9 +63,13 @@ aside button:hover,aside button:focus{background:#833c1d}
 }
 
 html,body{overscroll-behavior:none}
+#stage:has(#pad:not([hidden])){touch-action:none}
+#loading{max-width:min(360px,90vw);text-align:center;background:#240909;color:#ffe8b5;border:1px solid #aa5a34;font:700 16px system-ui}
+#loading::backdrop{background:#080307bf}
+#loading button{font:inherit;background:#46251a;color:inherit;padding:12px 20px;cursor:pointer;border:1px solid #cb8456}
 #stage{position:fixed;inset:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);-webkit-touch-callout:none;-webkit-user-select:none}
 #mobile-home{
-  position:absolute;inset:0;overflow-y:auto;touch-action:pan-y;
+  position:absolute;inset:0;overflow-y:auto;touch-action:pan-y pinch-zoom;
   background:linear-gradient(#13040730,#12040655 35%,#0d0408d9);
   text-align:center;color:#fff0d0;font:700 14px monospace
 }
