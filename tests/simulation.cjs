@@ -1,4 +1,4 @@
-const simulation = require('../scripts/simulation.cjs')();
+const simulation = require('node:fs').readFileSync('src/horde.js','utf8').replaceAll('export ','')+'\n'+require('../scripts/simulation.cjs')();
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 

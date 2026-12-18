@@ -14,9 +14,30 @@ Human players wear colored armor. The nickname badge above each visible player m
 
 If the arena service is unavailable after four connection attempts, choose **Join Arena** to retry or **Main Menu** to go back.
 
+## Horde
+
+Choose **Horde → Survival** for a random map or **Daily Horde** for the same starting map, supplies and seed as everyone else that UTC day. Your actions change how the fight unfolds. You have one life, all six guns and Fang. The counter shows the wave, enemies left, points and multiplier. Clear the wave to advance. Press Enter or tap **Retry** after a defeat.
+
+Pick one of three upgrades after waves 2, 4, 6 and 8. They last until the run ends. Every fifth wave includes a Crowned King with extra health and rockets. You earn 100 points per enemy and 500 for a King. The multiplier rises every two waves and every three kills in a chain, up to 8×. Keep frags within three seconds to extend the chain. Survival and Daily each show the five best runs on this device when browser storage is available. Daily scores reset with the UTC date. Horde scores stay off the public leaderboard.
+
+### Stay alive in solo combat
+
+These rules also work in the offline race to ten frags.
+
+- Press **E** or tap **Fang** within arm's reach to slash and return to your gun. A Fang kill refills your most depleted owned gun. Finish an Imp or a flashing enemy to also recover up to 25 health and resist damage for 0.38 seconds. A wounded enemy staggers once for 1.6 seconds at a quarter of its starting health or less.
+- Finish an enemy at close range with **Scatter** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
+- Aim at a visible enemy and hold **R** or **Hook** to pull yourself toward it. Release early to coast. The hook recharges in 2.5 seconds. After a double jump, jump near a wall to kick away once per flight. Jump again just after a fast landing to carry speed.
+- Sidestep a **Ravager** rush for a speed boost and a chance to deal extra damage. Interrupt a **Veil** with Pulse when its charge prompt appears. Aim low at a **Bastion** to ground it. Break a **Skeleton** or King's crown to strip its armor and stop regeneration, dodges, rockets and rapid bursts. Aim for the gold diamond with a bullet or Railgun bolt.
+
+### Heat
+
+A kill adds 10 heat. An airborne kill adds another 15, an execution adds 15 and a chain kill adds 20. A perfect dodge or landing hits with two weapons on the same enemy within 1.1 seconds adds 10. Heat drains after three quiet seconds.
+
+**Heated** at 25 intensifies the music and muzzle glow. **Burning** at 50 boosts movement and **Overdrive** at 75 speeds up weapon swaps. At 100, **Riftburn** gives six seconds of faster fire and one explosive Fang swing. Use it before the meter resets. Turn off Shake to disable the brief pause on heavy solo kills.
+
 ## Enemy tiers
 
-Every round starts with Imps. Bots fight only at close range for the first 20 seconds. The table shows when each enemy can appear.
+Every online round starts with Imps. Bots fight only at close range for the first 20 seconds. The table shows when each enemy can appear.
 
 | Rank | Enemy | Attack | Eligible after | Base chance | Last 10 seconds |
 | --- | --- | --- | --- | --- | --- |
@@ -72,7 +93,7 @@ Press **Space** or tap the **up arrow** to jump. Press again in midair to **doub
 
 Move the mouse or drag the view to aim up or down by about 80 degrees. From a pillar, step to the edge so the roof clears your shot. You can fire back from below or shoot midair. Jumping keeps your aim angle steady. Press **Q** to look level again.
 
-Tap **Shift** while airborne to **air dash** once before landing. Hold a movement key to dash in that direction or release the movement keys to dash forward. You can still double jump before or after a dash. If you're already sprinting, release Shift and press it again in the air.
+Tap **Shift** while airborne to **air dash** or tap **Dash**. An airborne kill restores a spent dash once per flight. Hold a movement key to dash in that direction or release the movement keys to dash forward. You can still double jump before or after a dash. If you're already sprinting, release Shift and press it again in the air.
 
 Each map has two **gold jump ramps** and a pair of **cyan portals**. Run onto a ramp to launch in the arrow's direction, then steer in the air. Walk into a portal to emerge at its partner with your heading and speed intact. Leave the exit tile and step back in to return. The minimap marks both routes.
 
@@ -92,7 +113,9 @@ You start each life with the **Railgun** equipped and two shots. Switch to **Pul
 
 The last shot switches you to the next loaded gun in slot order, wrapping from 6 to 1. Empty and unowned guns are skipped. When all guns are empty, you draw **Fang**. Collect ammo to switch back to a loaded gun.
 
-Press **0** to draw **Fang** at any time. Face an opponent at arm’s length and press fire to slash. Each swing deals 45 damage before armor to the nearest opponent in front of you. Hold fire to keep swinging. Fang never needs ammo.
+Each weapon recovers independently. Switch to a ready weapon for a faster follow-up shot. The crosshair flashes blue on armor hits, red on flesh and gold on kills.
+
+Press **E** or tap **Fang** for a quick slash in any mode. Press **0** to draw **Fang** at any time. Face an opponent at arm’s length and press fire to slash. Each swing deals 45 damage before armor to the nearest opponent in front of you. Hold fire to keep swinging. Fang never needs ammo.
 
 Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. Look for the same details on pickups and in other players’ hands, such as Scatter’s twin barrels and Arc’s green core. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. New weapons equip immediately by default. Turn off **Options → Auto Equip** to keep aiming with your current weapon while collecting a new one. Duplicates refill ammo. If all guns are empty, the first usable pickup still equips a gun.
 
@@ -150,12 +173,14 @@ Rotating to portrait blocks input and freezes solo play. Online rounds continue 
 | Switch weapons | 0 through 6 or scroll wheel |
 | Jump / double jump | Space, then Space again in midair |
 | Air dash | Tap Shift in midair, optionally with WASD |
+| Quick Fang | E |
+| Grapple in solo play | Hold R |
 | Toggle minimap | M |
 | Show scores | Hold Tab |
 | Pause and resume | P or Esc |
 | Fullscreen | F |
 
-Each map has its own looping heavy metal track. The Crucible plays **Black Foundry**, Frost Vault plays **Whiteout**, and Cinder Spire plays **Slagstorm**. The music changes automatically with the map. Opening the menu pauses playback. Use **Options → Music** to adjust the music independently of sound effects or turn it off.
+Each map has its own looping heavy metal track. The Crucible plays **Black Foundry**, Frost Vault plays **Whiteout**, and Cinder Spire plays **Slagstorm**. The mix changes with nearby threats, kill streaks and solo heat. Opening the menu pauses playback. Use **Options → Music** to adjust the music independently of sound effects or turn it off.
 
 Choose **Options** to change aim sensitivity, sound, music or screen shake.
 
@@ -165,7 +190,7 @@ Run `pnpm install --frozen-lockfile --ignore-scripts` with pnpm 10.33.0. Use `pn
 
 Run `node tests/balance.cjs` for focused checks of sightlines, shortcuts, enemy progression, pickups and scoring. Keep the arena and game on matching map revisions.
 
-Run `npm run dev -- --port auto` to try the game locally. Open the printed address to check the menu and **Join Arena** nickname prompt. For a live multiplayer check, join from the public site on two devices. If both players land in the same arena, their scoreboards should show the same names in matching colors.
+Run `npm run dev -- --port auto` to try the game locally. Open the printed address to check the **Join Arena** nickname prompt and **Horde**. Run `node tests/horde.cjs` to check seeded waves, upgrades, combat rewards and multiplayer compatibility. For a live multiplayer check, join from the public site on two devices. If both players land in the same arena, their scoreboards should show the same names in matching colors.
 
 ## Online privacy
 

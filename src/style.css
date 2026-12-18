@@ -174,3 +174,10 @@ html,body{overscroll-behavior:none}
 @media (max-height:500px){
   .home-layout{align-content:safe center}
 }
+#pad :is([data-pad=fang],[data-pad=hook],[data-pad=dash]){
+  bottom:calc(2.62 * var(--unit));font:900 clamp(10px,2vh,14px) monospace;
+  color:#ffe4a8;background:#35141acd
+}
+#pad [data-pad=fang]{right:4%}
+#pad [data-pad=hook]{right:calc(4% + 1.33 * var(--unit))}
+#pad [data-pad=dash]{right:calc(4% + 2.66 * var(--unit))}

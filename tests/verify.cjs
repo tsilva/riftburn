@@ -62,11 +62,11 @@ require('./simulation.cjs')(`
  ${menus}
  ${settings}
  ${actions}
- assert.deepEqual(names.home,['JOIN ARENA','CONTROLS','OPTIONS']);
+ assert.deepEqual(names.home,['JOIN ARENA','HORDE','CONTROLS','OPTIONS']);
  assert.deepEqual(names.pause,['RESUME','CONTROLS','OPTIONS','END MATCH']);
  assert.deepEqual(names.unavailable,['JOIN ARENA','MAIN MENU']);
  action();assert.equal(asked,1);
- sel=2;action();assert.equal(page,'options');
+ sel=1;action();assert.equal(page,'horde');back();sel=3;action();assert.equal(page,'options');
  assert.equal(names.options[0],'MOUSE SPEED');
  const before=opts.sens;
  action();assert.equal(opts.sens,before+1);assert.equal(opts.skill,1);

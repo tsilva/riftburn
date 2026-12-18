@@ -55,6 +55,7 @@ export function touchControls(stage,actions){
   if(!c)return;
   contacts.delete(id);
   c.button?.classList.remove('pressed');
+  if(c.kind==='hook')actions.hook(false);
   if(c.kind==='fire')actions.fire(false,cancel);
   if(c.kind==='stick')moveStick(0,0);
   if(c.kind==='turn')steer(0)
@@ -71,6 +72,7 @@ export function touchControls(stage,actions){
    if(blocked)rotate.showModal();else rotate.close()
   }
   pad.hidden=!enabled||blocked||!actions.playing();
+  for(const el of pad.querySelectorAll?.('[data-solo]')||[])el.hidden=!actions.solo();
   if(pad.hidden)reset();
   if(pendingStart&&!portrait.matches){
    const start=pendingStart;
@@ -113,6 +115,9 @@ export function touchControls(stage,actions){
   else if(kind==='map')map.setAttribute('aria-pressed',String(actions.toggleMap()));
   else if(kind==='jump')actions.jump();
   else if(kind==='swap')actions.swap();
+  else if(kind==='fang')actions.fang();
+  else if(kind==='hook')actions.hook(true);
+  else if(kind==='dash')actions.dash();
   else if(kind==='pause')actions.pause()
  });
  stage.addEventListener('pointermove',e=>{

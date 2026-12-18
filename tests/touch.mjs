@@ -28,7 +28,7 @@ function setup(coarse=true,vertical=false,fullscreen=true){
  rotate.showModal=()=>rotate.open=true;
  rotate.close=()=>rotate.open=false;
  const buttons={};
- for(const kind of ['stick','turn','fire','swap','jump','map','pause','fullscreen']){
+ for(const kind of ['hook','fang','dash','stick','turn','fire','swap','jump','map','pause','fullscreen']){
   const classes=new Set();
   buttons[kind]=Object.assign(new EventTarget(),{
    dataset:{pad:kind},firstElementChild:{style:{}},clientWidth:100,
@@ -54,6 +54,7 @@ function setup(coarse=true,vertical=false,fullscreen=true){
   toggleMap(){return state.map=!state.map},
   look(x,y){state.look=[x,y]},
   release(){state.released=true},
+  hook(down){state.hooking=down},fang(){state.cut=true},dash(){state.dashed=true},
   jump(){state.jumps++},swap(){state.swaps++}
  });
  function pointer(type,id,kind,x=50,y=50){
@@ -201,4 +202,13 @@ test('fullscreen entry, idempotent retries, button exit, denial and unsupported 
  assert(unavailable.buttons.fullscreen.hidden);
  await unavailable.controller.fullscreen(true);
  assert(unavailable.state.playing)
+});
+
+test('grapple releases on cancellation while dash and quick slash stay independent',()=>{
+ const {pointer,state}=setup();
+ pointer('pointerdown',1,'hook');
+ pointer('pointerdown',2,'fang');
+ pointer('pointerdown',3,'dash');
+ assert(state.hooking&&state.cut&&state.dashed);
+ pointer('pointercancel',1);assert.equal(state.hooking,false)
 });

@@ -39,7 +39,7 @@ with full transfer. Never fall back to an older workflow without a purge.
 ## Menu and match assets
 
 The entry loads the menu sound and preloads the game cover. Opening
-Join Arena prepares the sprites, combat audio and map art.
+Join Arena or starting Horde prepares the sprites, combat audio and map art.
 A match waits for preparation to finish. Back to menu cancels the pending
 start and keeps downloaded resources available for the next attempt.
 Only the active map requests music. The offline build embeds all media.
@@ -111,7 +111,7 @@ The [Production Delivery skill](https://github.com/tsilva/private-skills/tree/ma
 
 CI builds and tests the standalone arena module from the browser game rules. Run `pnpm arena` locally to inspect the module. The server chooses public rooms and owns every online simulation. The existing SQLite Durable Object binding hosts the public matchmaker, up to ten public arenas and a separate private pool. The public Worker validates both WebSocket upgrades and forwards the primary upgrade to the selected room. The public `/health` endpoint reports the arena limit, per-room capacity, browser protocol version and internal transport.
 
-The current web game uses public matchmaking only. The Worker still supports older private clients. The separate `/friends` WebSocket upgrade carries an eight-character code in a `riftburn-` subprotocol. The private directory serializes reservations and retains up to eight SHA-256 digests in slot order. Once full, it checks live occupancy before reassigning an empty slot. Each private room supports 32 players. Up to eight viewers receive snapshots and can only send a heartbeat. The final player leaving releases viewers. Private inputs use the same split transport with slot prefixes A through H. Private results stay out of public scores. The public health endpoint still describes the public pool only. Include occupied private rooms, viewer traffic and directory probes in capacity planning.
+The current web game uses public matchmaking for online play. Horde runs entirely in the browser. The Worker still supports older private clients. The separate `/friends` WebSocket upgrade carries an eight-character code in a `riftburn-` subprotocol. The private directory serializes reservations and retains up to eight SHA-256 digests in slot order. Once full, it checks live occupancy before reassigning an empty slot. Each private room supports 32 players. Up to eight viewers receive snapshots and can only send a heartbeat. The final player leaving releases viewers. Private inputs use the same split transport with slot prefixes A through H. Private results stay out of public scores. The public health endpoint still describes the public pool only. Include occupied private rooms, viewer traffic and directory probes in capacity planning.
 
 The matchmaker persists only the indexes of rooms to check. It asks active rooms for current connection counts, including pending reservations. Concurrent arrivals share a count check. The busiest available room wins, with ties going to the lowest room number. Each public room enforces its own 20-seat limit, including pending reservations. Existing players stay in their matches.
 
@@ -125,13 +125,15 @@ The lobby remembers full rooms in memory for up to five seconds. The first depar
 
 Clients sample controls every 50 ms. Movement changes, jumping, weapon selection and firing send the current aim on that sample. Held fire preserves every aim change. Between shots, small camera changes can wait up to 150 ms while moving or 250 ms while stationary. Unchanged active controls refresh after 500 ms, before the simulation's 850 ms timeout. Idle clients send a heartbeat every ten seconds. The server continues sending snapshots every 50 ms.
 
-The sprint input uses bit 0 for held sprint and bit 1 for a new air dash press. The server allows one dash per landing, independent of the double jump. Optional `airDashes` entries carry `[slot, directionX, directionY, secondsRemaining]`. Zero seconds marks a spent dash until landing.
+The sprint input uses bit 0 for held sprint and bit 1 for a new air dash press. The server allows one dash per landing, independent of the double jump. An airborne kill restores a spent dash once per flight. The optional `dashRefunds` slot list distinguishes this from a pending local dash. Optional `airDashes` entries carry `[slot, directionX, directionY, secondsRemaining]`. Zero seconds marks a spent dash until landing.
 
 The browser and Worker share the movement code for ramps, portals and gravity fields. Fields launch players along the direction they moved into the tile after collision checks. A second jump near the apex clears the tallest column. The server allows one midair jump per landing and lists the slots that have used it in the optional `airJumps` array. Movement, landing and shot collision use the rendered height of each wall. Players can stand on roofs and walk off the edge. The Worker resolves Nova blasts.
 
 Player rows use airborne value 1 for a normal jump or fall, 2 for a ramp or Nova boost and 3, 4 and 5 for green, blue and violet lifts. For high flights and rooftops, the ordinary position fields carry a walkable fallback capped at height 5. High violet lift flights inside the legacy bounds retain the exact `[x,y,z]` airborne field. Other positions requiring a fallback use `elevated` entries of `[slot,x,y,z]` so the jump type stays intact.
 
 The arena switches players to the next loaded gun after the last shot. Weapon slot 0 (Fang) uses input ID 6. The optional `blades` array lists the player slots holding Fang. Their packed weapon ID stays at 1 so older clients display Pulse. The six ammo counts and ownership bits still represent guns only.
+
+The server tracks recovery separately for each weapon. When the snapshot includes `cuts`, bit 4 of the requested weapon field signals a quick Fang strike. The low three bits still identify the selected gun and bit 3 retains the manual pickup preference. The server checks Fang recovery and reach. Optional `cuts` lists swinging slots and `impacts` carries shooter slot, hit type and remaining marker time. Older clients ignore these fields.
 
 The arena rolls temporary pickups on human kills of bots. The optional `enemyDrops` snapshot array holds up to 16 entries of `[x, y, gun, secondsRemaining]`. The gun field uses the internal ammo index or `-1` for health. These items expire after ten seconds. Consumers treat a missing array as empty. Fixed pickup timers and weapon cache positions keep their existing order.
 

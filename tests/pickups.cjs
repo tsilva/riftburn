@@ -82,7 +82,8 @@ require('./simulation.cjs')(`
   assert.equal(me.ammo[k],0);
   assert.equal(me.gun,ranks[(i+1)%6]);
   assert.equal(visibleGun(me),k);
-  assert.equal(me.cool,cooldown[k]);
+  assert.equal(me.ready[k],clock+cooldown[k]);
+  assert.equal(me.cool,max(.105,me.ready[me.gun]-clock));
   assert.equal(me.ammo[me.gun],capacities[me.gun]);
  }
  assert.equal(rails.length,1);assert.equal(orbs.length,1);
@@ -126,7 +127,7 @@ require('./simulation.cjs')(`
  }
  place(near,0,.8);near.immune=1;slash();assert.equal(near.hp,100);
  near.immune=0;near.hp=45;slash();assert(near.dead);assert.equal(me.kills,1);
- assert.deepEqual(me.ammo,ammo);
+ ammo[3]++;assert.deepEqual(me.ammo,ammo);
  // Both stand within reach, on opposite sides of the same solid corner.
  spawn(me,{x:18.68,y:3.5});spawn(near,{x:19.5,y:2.68});
  near.immune=near.armor=0;near.hp=100;
@@ -225,7 +226,8 @@ require('./simulation.cjs')(`
   assert(!enemyDrops.length);tick(.01);assert.equal(me.hp,55);
   me.hp=100;me.ammo.fill(0);me.gun=fang;
   enemy.id=bastionId;spawn(enemy,starts[3]);enemy.immune=0;
-  Object.assign(enemy,{x:1.5,y:.5,z:8});damage(enemy,me,300);
+  // A rocket in flight still earns a normal drop after auto-switching to Fang.
+  Object.assign(enemy,{x:1.5,y:.5,z:8});damage(enemy,me,300,false,{owner:me,life:me.deaths,gun:2});
   const d=enemyDrops[0];assert(free(d.x,d.y));assert.equal(d.gun,1);
   assert(!travel[floor(d.x)+N*floor(d.y)]);
   Object.assign(me,{x:d.x,y:d.y,z:ground(d.x,d.y)});tick(.01);

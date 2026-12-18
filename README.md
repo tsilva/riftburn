@@ -2,13 +2,15 @@
   <img src="logo.png" width="280" alt="Riftburn logo" />
   <br />
   <!-- repo-tagline:start -->
-  <strong>🔥 Join a two-minute retro deathmatch 💀</strong>
+  <strong>🔥 Fight in retro deathmatches or survive solo waves 💀</strong>
   <!-- repo-tagline:end -->
 </p>
 
 [Play Riftburn](https://riftburn.tsilva.eu/) with your keyboard and mouse or rotate your phone to landscape. No account or installation needed. Compete with up to 20 players across three rotating maps.
 
 ## Play
+
+Choose [**Horde**](docs/playing.md#horde) to survive solo waves or try the daily challenge. Press **E** or tap **Fang** to finish a flashing enemy and recover health. Hold **R** or **Hook** to grapple toward your next target.
 
 Choose **Join Arena** and pick a public nickname. Each elimination earns a frag. Watch the leaderboard in the upper right to see who leads. The most frags wins, with fewer deaths breaking a tie.
 
