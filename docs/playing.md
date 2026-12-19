@@ -24,7 +24,7 @@ On a killing hit, your grip slips and the weapon falls out of view. Dual pistols
 
 Your hands dip at takeoff, lean against an air dash and rebound when you land. A double jump gives the weapon a second kick. You can fire immediately during any of these movements. Firing steadies the weapon without changing your aim. Turn off **Shake** in **Options** to disable breathing, movement sway and airborne effects.
 
-Each weapon has its own firing animation, from the alternating dual pistols to the shotgun’s pump and shell ejection. When you pause between shots, your other hand reloads the weapon. This animation stops immediately when you fire, charge the railgun or switch weapons. It never adds ammo or delays a shot.
+Each weapon has its own firing animation, from the alternating dual pistols to the shotgun’s pump and shell ejection. When your magazine runs dry, your other hand reloads the weapon automatically.
 
 A fresh arena starts with you and 11 tier 1 enemies. Each of the next four players replaces two bots. After that, each arrival replaces one bot. At eight players and above, the arena is human-only. Bots return as people leave. If anyone uses an older client, bots fill only the first eight seats.
 
@@ -76,9 +76,22 @@ Second Wind restores up to 75 health in a full arena. It cannot exceed your star
 
 Health packs restore up to 40 health, capped at 100. They cannot replenish the extra spawn health. Packs return faster as the round progresses, from eight seconds down to five. Blue vests add 50 armor, up to 200, and return after 11 seconds at the start and nine near the end. You can run or jump over a vest to collect it. At full armor the vest stays available for others.
 
-## Berserk
+## Power drops
 
-At 20 seconds into each round, the announcer calls “Drop inbound in three seconds!” When it lands, follow the red diamond and distance on your screen. A side arrow tells you which way to turn, even with the minimap hidden. The distance is a straight line in meters, counting one map tile as one meter. The marker disappears when the orb expires or someone takes it. Run into the floating red orb to claim it. Only human players can collect it. The orb disappears after 20 seconds if nobody takes it. Later warnings come 55 to 80 seconds apart, and each drop lands in a random location.
+At 20 seconds into each round, the announcer calls “Drop inbound in three seconds!” When it lands, follow the colored diamond and distance on your screen. A side arrow tells you which way to turn, even with the minimap hidden. The distance is a straight line in meters, counting one map tile as one meter. The marker disappears when the orb expires or someone takes it. Run into the floating orb to claim it. Only human players can collect it. The orb disappears after 20 seconds if nobody takes it. Later warnings come 55 to 80 seconds apart, and each drop lands in a random location.
+
+The game shuffles all six powers and deals each one once before reshuffling, even across map changes. Your timer shows how long your power lasts. You lose it on death.
+
+| Power | Duration | Screen effect | What it does |
+| --- | ---: | --- | --- |
+| Berserk | 12 s | Red double heartbeat | Blocks all damage and kills in one hit. |
+| Overdrive | 12 s | Orange ammo belts | Gives every gun you own infinite reserve ammo, 4× faster reloads and 50% faster fire between reloads. |
+| Vampire | 12 s | Purple trails flowing inward | Heals you for 40% of damage dealt to others, including armor damage, up to your starting health. Excess damage beyond a kill does not count. |
+| Phantom | 10 s | Teal ripples | Bots lose your trail. Firing reveals you to bots for 0.8 seconds. Melee stays silent. Other players see a moving blur with no name or map marker. They can still hit you. |
+| Haste | 10 s | Gold speed lines | Doubles movement speed and allows another air dash as soon as the previous dash ends. |
+| Frostbite | 12 s | Ice-blue crystals | Each hit halves the target’s movement speed for two seconds. Further hits restart the timer. |
+
+During Overdrive the ammo counter shows **INF** next to your magazine. Even empty guns work again. Your saved ammo and any pickups remain when the effect ends.
 
 When you hear “Berserk!”, the player who grabbed the orb glows red. If it’s you, the edges of your view pulse red like a heartbeat, your avatar’s eyes turn white and a timer shows how long you have left. For 12 seconds, you take no damage. Every hit kills, even against a spawn shield or a fully armored hunter. This includes melee strikes, area attacks and rocket splash damage. Rockets and piercing bolts fired during Berserk keep their power until impact.
 
@@ -114,7 +127,18 @@ The white arrow on the minimap shows your position and facing. Skulls mark oppon
 
 You start each life with the map’s **starter pistol** in slot 1 and 48 rounds. Find a violet **piercing rifle** pickup to unlock slot 5 and get three bolts. Violet ammo packs add two bolts, up to five.
 
-The last shot switches you to the next loaded gun in slot order, wrapping from 6 to 1. Empty and unowned guns are skipped. When all guns are empty, you draw your melee weapon. Collect ammo to switch back to a loaded gun.
+The large ammo number shows rounds loaded. The smaller number after the slash shows your reserve. Your starting pistol holds **12 / 36**. When the magazine empties, **RELOAD** and a gold bar show how long until you can fire again. You can move, slash or switch guns while it fills. Switching back early leaves the remaining wait in place.
+
+| Slot | Weapon | Magazine | Time from last shot to ready |
+| --- | --- | ---: | ---: |
+| 1 | Starter pistol | 12 | 1.1 s |
+| 2 | Dual pistols | 16 | 1.3 s |
+| 3 | Shotgun | 4 | 1.4 s |
+| 4 | Coil | 4 | 1.3 s |
+| 5 | Piercing rifle | 2 | 1.5 s |
+| 6 | Rocket launcher | 1 | 1.7 s |
+
+With no reserve, the last shot switches you to the next loaded gun in slot order, wrapping from 6 to 1. Empty and unowned guns are skipped. When all guns are empty, you draw your melee weapon. Collect ammo to switch back to a loaded gun.
 
 Each weapon recovers independently. Switch to a ready weapon for a faster follow-up shot. The old weapon drops out of view, then the new one rises into place. You can fire as soon as the weapon is ready, even while your hands are still moving. Turn off **Shake** in **Options** to skip this animation.
 
@@ -179,7 +203,7 @@ The following combat bonuses apply only to the offline race.
 
 A kill adds 10 heat. An airborne kill adds another 15, an execution adds 15 and a chain kill adds 20. A perfect dodge or landing hits with two weapons on the same enemy within 1.1 seconds adds 10. Heat drains after three quiet seconds.
 
-**Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement and **Overdrive** at 75 speeds up weapon swaps. At 100, **Riftburn** gives six seconds of faster fire and one explosive melee swing. Use it before the meter resets. Turn off Shake to disable the brief pause on heavy solo kills.
+**Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement and **Quickdraw** at 75 speeds up weapon swaps. At 100, **Riftburn** gives six seconds of faster fire and one explosive melee swing. Use it before the meter resets. Turn off Shake to disable the brief pause on heavy solo kills.
 
 ## Controls
 

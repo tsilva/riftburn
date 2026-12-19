@@ -4,34 +4,34 @@ const source=require('node:fs').readFileSync('src/game.js','utf8');
 simulate(`
  for(let map=0;map<layouts.length;map++){
   startMatch(map);
-  players=[me];
+  powerBag.splice(0,powerBag.length,'BERSERK');players=[me];
   for(let i=0;i<1799;i++)tick(1/90);
-  assert.equal(berserk,null);
-  tick(1/90);assert.equal(berserk.until,23);assert.equal(berserk.x,undefined);
+  assert.equal(powerDrop,null);
+  tick(1/90);assert.equal(powerDrop.until,23);assert.equal(powerDrop.x,undefined);
   assert(nextDrop>=75&&nextDrop<=100);
   for(let i=0;i<269;i++)tick(1/90);
-  assert.equal(berserk.x,undefined);
+  assert.equal(powerDrop.x,undefined);
   tick(1/90);
-  const {x,y,until}=berserk;
+  const {x,y,until}=powerDrop;
   assert.equal(until,43);
   assert(free(x,y)&&!travel[floor(x)+floor(y)*N]);
-  assert(drops.every(d=>dist(d,berserk)>1));
-  assert(dist(me,berserk)>2);
-  clock=43;updateBerserk();assert.equal(berserk,null);
-  clock=nextDrop;updateBerserk();assert.equal(berserk.until,clock+3);
-  clock+=3;updateBerserk();
-  Object.assign(me,{x:berserk.x,y:berserk.y,z:ground(berserk.x,berserk.y)});
-  tick(1/90);assert(empowered(me));assert.equal(berserk.until,clock+12);
+  assert(drops.every(d=>dist(d,powerDrop)>1));
+  assert(dist(me,powerDrop)>2);
+  clock=43;updatePowerDrop();assert.equal(powerDrop,null);
+  powerBag.splice(0,powerBag.length,'BERSERK');clock=nextDrop;updatePowerDrop();assert.equal(powerDrop.until,clock+3);
+  clock+=3;updatePowerDrop();
+  Object.assign(me,{x:powerDrop.x,y:powerDrop.y,z:ground(powerDrop.x,powerDrop.y)});
+  tick(1/90);assert(empowered(me));assert.equal(powerDrop.until,clock+12);
  }
- startMatch();assert.equal(berserk,null);assert.equal(nextDrop,20);
- clock=23;updateBerserk();
- const monster=players[1],spot={x:berserk.x,y:berserk.y,z:ground(berserk.x,berserk.y)};
- Object.assign(monster,spot);claimBerserk(monster);assert(!empowered(monster));
- Object.assign(me,spot);claimBerserk(me);
+ startMatch();assert.equal(powerDrop,null);assert.equal(nextDrop,20);
+ powerBag.splice(0,powerBag.length,'BERSERK');clock=23;updatePowerDrop();
+ const monster=players[1],spot={x:powerDrop.x,y:powerDrop.y,z:ground(powerDrop.x,powerDrop.y)};
+ Object.assign(monster,spot);claimPower(monster);assert(!empowered(monster));
+ Object.assign(me,spot);claimPower(me);
  const hp=me.hp,armor=me.armor;
  damage(me,monster,999);damage(me,me,999);assert.equal(me.hp,hp);assert.equal(me.armor,armor);
- clock=34.99;updateBerserk();assert(empowered(me));damage(me,monster,40);assert.equal(me.hp,hp);
- clock=35;updateBerserk();assert(!empowered(me));damage(me,monster,40);assert(me.hp<hp);
+ clock=34.99;updatePowerDrop();assert(empowered(me));damage(me,monster,40);assert.equal(me.hp,hp);
+ clock=35;updatePowerDrop();assert(!empowered(me));damage(me,monster,40);assert(me.hp<hp);
  console.log('Berserk timing, placement, human pickup, protection and expiry passed')
 `);
 
@@ -42,7 +42,7 @@ simulate(`
   Object.assign(me,{x:9.5,y:9.5,z:0,angle:0,gun,cool:0,immune:0});
   Object.assign(enemy,{id:skeletonId,peer:gun===2?'target':null,x:10.6,y:9.5,z:0,hp:100,armor:200,immune:2});
   if(gun!==fang)me.ammo[gun]=2;
-  berserk={holder:me,until:.001};
+  powerDrop={kind:'BERSERK',holder:me,until:.001};
   shoot(me,0);
   // Projectiles must retain the power of the shot across expiry.
   for(let i=0;i<12&&!enemy.dead;i++)tick(1/90);
@@ -50,31 +50,31 @@ simulate(`
  }
  startMatch();room={ready:true};arena.roster('self',[['other',{suit:1,nickname:'RUBY'}]]);
  const rival=players.find(p=>p.peer==='other');
- clock=20;updateBerserk();
+ powerBag.splice(0,powerBag.length,'BERSERK');clock=20;updatePowerDrop();
  const snap=()=>JSON.parse(JSON.stringify(arena.snapshot()));
  const warning=snap();
- clock=23;updateBerserk();
+ clock=23;updatePowerDrop();
  const drop=snap();
  for(const p of [rival,me]){
-  Object.assign(p,{x:berserk.x??rival.x,y:berserk.y??rival.y});
-  p.z=ground(p.x,p.y);claimBerserk(p)
+  Object.assign(p,{x:powerDrop.x??rival.x,y:powerDrop.y??rival.y});
+  p.z=ground(p.x,p.y);claimPower(p)
  }
  assert(empowered(rival)&&!empowered(me));
  const active=snap();
  assert.equal(active.berserk.until,active.t+10);
  assert(arena.receive('self',{...active,berserk:{holder:rival.slot,until:33}}));
- assert.equal(berserk.until,33);assert.equal(berserk.life,10);
+ assert.equal(powerDrop.until,33);assert.equal(powerDrop.life,10);
  for(const state of [warning,drop,active,active])assert(arena.receive('self',state));
- assert.equal(berserk.until,35);assert.equal(berserk.life,12);
+ assert.equal(powerDrop.until,35);assert.equal(powerDrop.life,12);
  assert(!arena.receive('self',{...active,berserk:{...active.berserk,endsAt:36}}));
  const owner=players.find(p=>p.peer==='other');
  assert(empowered(owner));
  me.immune=2;me.armor=200;damage(me,owner,1);assert(me.dead);
  for(const bad of [{until:999},{until:26,x:-2,y:1},{until:24,holder:99},{until:25,holder:owner.slot,x:2,y:3}])
   assert(!arena.receive('self',{...active,berserk:bad}));
- assert(arena.receive('self',{...active,berserk:undefined}));assert.equal(berserk,null);
- assert(arena.receive('self',active));arena.roster('self',[]);assert.equal(berserk,null);
- resetArena();assert.equal(nextDrop,20);assert.equal(berserk,null);
+ assert(arena.receive('self',{...active,berserk:undefined}));assert.equal(powerDrop,null);
+ assert(arena.receive('self',active));arena.roster('self',[]);assert.equal(powerDrop,null);
+ resetArena();assert.equal(nextDrop,20);assert.equal(powerDrop,null);
  console.log('Berserk all weapons, shields, rival ownership, legacy snapshots and disconnect passed')
 `);
 
@@ -84,13 +84,13 @@ simulate(`
   createBufferSource:()=>({connect(){},start(){played.push(this.buffer)},stop(){}})};
  ${source.slice(source.indexOf('const voices=new Map()'),source.indexOf('function loadSamples('))}
  for(const key of calls)voices.set(key,key);
- startMatch();clock=20;updateBerserk();callAnnouncer();callAnnouncer();
+ startMatch();powerBag.splice(0,powerBag.length,'BERSERK');clock=20;updatePowerDrop();callAnnouncer();callAnnouncer();
  medal={title:'REVENGE',time:20};callAnnouncer();
- clock=23;updateBerserk();callAnnouncer();
- Object.assign(me,{x:berserk.x,y:berserk.y,z:ground(berserk.x,berserk.y)});
- claimBerserk(me);callAnnouncer();callAnnouncer();
+ clock=23;updatePowerDrop();callAnnouncer();
+ Object.assign(me,{x:powerDrop.x,y:powerDrop.y,z:ground(powerDrop.x,powerDrop.y)});
+ claimPower(me);callAnnouncer();callAnnouncer();
  assert.deepEqual(played,['DROP INBOUND','BERSERK']);
- opts.voice=0;berserk=null;callAnnouncer();berserk={until:26};callAnnouncer();
+ opts.voice=0;powerDrop=null;callAnnouncer();powerDrop={kind:'BERSERK',until:26};callAnnouncer();
  assert.equal(played.length,2);
  console.log('Berserk calls play once, take priority over medals and respect voice settings')
 `);
@@ -105,4 +105,121 @@ simulate(`
  assert(pulse.slice(60).every(v=>v===0));
  assert(Math.abs(berserkPulse(.84)-peaks[0])<.01);
  console.log('Berserk heartbeat has a strong beat, softer beat and rest')
+`);
+
+simulate(`
+ const seen=new Set();
+ for(let i=0;i<6;i++){
+  startMatch(i%layouts.length);clock=20;updatePowerDrop();
+  const {kind}=powerDrop;
+  assert(!seen.has(kind));seen.add(kind);
+  clock=23;updatePowerDrop();
+  Object.assign(me,{x:powerDrop.x,y:powerDrop.y,z:ground(powerDrop.x,powerDrop.y)});
+  claimPower(me);assert(hasPower(me,kind));
+  assert.equal(powerDrop.until,23+(['PHANTOM','HASTE'].includes(kind)?10:12));
+  clock=powerDrop.until;updatePowerDrop();assert.equal(powerDrop,null)
+ }
+ assert.equal(new Set(Object.values(powers).map(p=>p.color)).size,6);
+ console.log('Six distinct colors, pickup durations and rotation across rounds passed')
+`);
+
+simulate(`
+ for(const gun of ranks){
+  startMatch();players=[me];drops=[];clock=23;
+  Object.assign(me,{gun,owned:63});me.ammo.fill(0);
+  powerDrop={kind:'OVERDRIVE',x:me.x,y:me.y};claimPower(me);
+  const {magazine,reload}=arsenal[gun];
+  for(let n=0;n<magazine;n++){
+   me.cool=0;shoot(me,0);
+   assert.equal(me.cool,n===magazine-1?reload/4:cooldown[gun]/1.5);
+   assert.equal(loaded(me,gun),magazine-n-1)
+  }
+  assert.equal(me.ammo[gun],0);assert(reloading(me));
+  while(clock<23+reload/4)tick(.01);
+  assert.equal(loaded(me,gun),magazine);
+  replenish(me,gun,1);shoot(me,0);
+  assert.equal(me.ammo[gun],1);
+  clock=35;updatePowerDrop();assert.equal(supply(me,gun),1);
+  assert(!available(me,ranks.find(k=>k!==gun)))
+ }
+ startMatch();me.mag[1]=1;me.cool=0;shoot(me,0);
+ const wait=me.cool,reserve=me.ammo[1];
+ powerDrop={kind:'OVERDRIVE',x:me.x,y:me.y};claimPower(me);
+ assert.equal(me.cool,wait/4);assert.equal(me.ammo[1],reserve);
+ console.log('Overdrive speeds up active and new reloads, revives dry guns and preserves ammo')
+`);
+
+simulate(`
+ startMatch();const enemy=players[1];players=[me,enemy];
+ spawn(enemy,starts[1]);Object.assign(enemy,{hp:100,immune:0,armor:20});me.hp=20;
+ powerDrop={kind:'VAMPIRE',holder:me,until:12};
+ damage(enemy,me,25);assert.equal(me.hp,30);
+ me.immune=0;me.armor=0;damage(me,me,10);assert.equal(me.hp,20);
+ damage(enemy,me,10,false,{gun:1,owner:me,life:me.deaths-1});assert.equal(me.hp,20);
+ me.hp=me.spawnHealth-1;damage(enemy,me,10);assert.equal(me.hp,me.spawnHealth);
+ me.hp=20;enemy.armor=0;enemy.hp=5;damage(enemy,me,100);assert.equal(me.hp,22);
+ console.log('Vampire counts armor, excludes overkill, self and stale hits, and respects health caps')
+`);
+
+simulate(`
+ startMatch();const enemy=players[1];players=[me,enemy];
+ const x=10.5+inset,y=15.5+inset;
+ spawn(me,{x,y:y-3});me.immune=0;
+ powerDrop={kind:'PHANTOM',holder:me,until:10};
+ for(const id of [impId,ravagerId,bastionId,veilId,skeletonId]){
+  enemy.id=id;spawn(enemy,{x,y});
+  Object.assign(enemy,{target:me,think:1,windup:.2,salvo:1,charging:2,rush:2});
+  bot(enemy,.01);
+  assert(!enemy.target&&!enemy.windup&&!enemy.salvo&&!enemy.charging&&!enemy.rush);
+  assert(!chooseTarget(enemy,q=>dist(q,enemy),false))
+ }
+ shoot(me,0);assert(cloaked(me));
+ quickStrike(me);assert(cloaked(me));
+ me.cool=0;shoot(me,0);assert(!cloaked(me));assert(phantom(me));
+ assert.equal(chooseTarget(enemy,q=>1,true),me);
+ clock=.8;assert(cloaked(me));
+ assert(!chooseTarget(enemy,q=>1,true));
+ enemy.peer='rival';damage(me,enemy,20);assert(me.hp<me.spawnHealth);
+ damage(me,enemy,999);assert.equal(powerDrop,null);
+ console.log('Phantom breaks every bot lock, exposes real attacks and leaves PvP damage intact')
+`);
+
+simulate(`
+ startMatch();players=[me];const x=10.5+inset,y=15.5+inset;
+ function distance(){
+  Object.assign(me,{x,y,z:ground(x,y),angle:0,vx:0,vy:0});
+  drive(me,.025,1,0,false);return me.x-x
+ }
+ const normal=distance();assert(normal>0);
+ powerDrop={kind:'HASTE',holder:me,until:10};
+ assert(abs(distance()-2*normal)<1e-8);
+ me.air=true;assert(airDash(me,1,0,0));assert(!airDash(me,1,0,0));
+ me.dash.t=0;assert(airDash(me,1,0,0));
+ clock=10;me.dash.t=0;assert(!airDash(me,1,0,0));
+ me.dash=null;me.air=false;me.immune=0;
+ const shooter={...me,peer:'other'};
+ powerDrop={kind:'FROSTBITE',holder:shooter,until:12};
+ damage(me,shooter,5);assert(abs(distance()-.5*normal)<1e-8);
+ clock=11;damage(me,shooter,5);clock=12;updatePowerDrop();
+ assert(chilled(me));clock=13;assert(!chilled(me));assert.equal(distance(),normal);
+ console.log('Haste doubles speed and chains air dashes. Frostbite refreshes without stacking')
+`);
+
+simulate(`
+ startMatch();room={ready:true};arena.roster('self',[['other',{suit:1,nickname:'RUBY'}]]);
+ const snap=()=>JSON.parse(JSON.stringify(arena.snapshot()));
+ for(const kind of ['OVERDRIVE','PHANTOM','HASTE','VAMPIRE','FROSTBITE']){
+  powerDrop={kind,holder:me,until:powers[kind].life};
+  if(kind==='PHANTOM')powerDrop.reveal=.8;
+  players.find(p=>p.peer==='other').frostUntil=2;
+  const state=snap();
+  assert(arena.receive('self',state),kind);assert(hasPower(me,kind));
+  assert(chilled(players.find(p=>p.peer==='other')));
+  if(kind==='PHANTOM')assert(!cloaked(me));
+  for(const power of [{kind:'UNKNOWN',until:1},{...state.power,holder:999},{...state.power,reveal:2}])
+   assert(!arena.receive('self',{...state,power}));
+  assert(!arena.receive('self',{...state,berserk:{until:1}}));
+  assert(!arena.receive('self',{...state,frost:[[me.slot,3]]}))
+ }
+ console.log('New powers, reveal and slow timers survive snapshot round trips and reject malformed frames')
 `);

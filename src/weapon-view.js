@@ -71,7 +71,7 @@ function carryPose(gun,side,{phase,amp,run},strength){
  return {x:side*strength*dx/viewScale,y:strength*dy/viewScale,roll:side*strength*roll,
   depth:1+strength*carry*(.012+.014*run)*(-Math.cos(2*p-.83)-1.9*hand)}
 }
-// These times only stage the view model. The next shot always takes priority.
+// Leave space for recoil before the loading hand enters the frame.
 const reloadStart=[.58,.36,.91,.72,.56,.34];
 function motionRise(t,a,b){
  const v=(t-a)/(b-a);
@@ -425,7 +425,7 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry){
 export function createWeaponView(surface){
  let active,color,tinted,firing=false;
  const advance=createStride(),advanceFlight=createAirMotion(),advanceSwitch=createSwitchMotion();
- return function drawWeapon(g,player,palette,aimY,swap,x,bottom,scale,glow,gun=player.gun,motion){
+ return function drawWeapon(g,player,palette,aimY,swap,x,bottom,scale,glow,gun=player.gun,motion,reloadTime){
   scale*=viewScale;
   const change=advanceSwitch(player,gun,motion);
   if(change)gun=change.gun;
@@ -445,11 +445,13 @@ export function createWeaponView(surface){
   }
   if(active!==weapon.hand){active=weapon.hand;firing=false}
   const age=shotAge(gun,burst);
-  const progress=weapon.blade?0:(age-reloadStart[gun])/(gun===5?.96:.78);
-  // Only a witnessed shot can start a reload. Spawn and equip also use
-  // negative burst values and must never manufacture a reload on their own.
-  if(change||swap||player.immune>0||player.dead||player.charge>0||progress>=1)firing=false;
-  else if(burst>0||weapon.blade)firing=true;
+  const loading=!player.dead&&gun===player.gun&&player.mag?.[gun]===0;
+  // Rejoin a holstered reload at its current frame. Older arenas only send shot age.
+  const progress=weapon.blade?0:loading?1-player.cool/(reloadTime-Math.min(reloadStart[gun],reloadTime*.55)):
+   player.mag?-1:(age-reloadStart[gun])/(gun===5?.96:.78);
+  if(change||swap||player.immune>0||player.dead||player.charge>0||progress>=1||
+    player.mag&&!loading&&age>=shotDuration[gun])firing=false;
+  else if(burst>0||weapon.blade||loading)firing=true;
   const frame=firing?firingFrame(gun,burst):-1;
   const fatal=motion&&player.dead&&player.flinch;
   const stride=advance(fatal?null:motion);
@@ -473,7 +475,7 @@ export function createWeaponView(surface){
   let muzzle;
   const sides=gun!==5?[1]:fatal&&Math.sin(fatal.angle)>0?[1,-1]:[-1,1];
   for(const side of sides){
-   const live=gun!==5||(ammo[gun]%2?-1:1)===side;
+   const live=gun!==5||((player.mag?.[gun]??ammo[gun])%2?-1:1)===side;
    const carry=carryPose(gun,side,stride,strength);
    g.save();g.translate(x,bottom);g.scale(side*scale,scale);
    if(flight)applyFlight(g,weapon,gun,side,carry,flight,strength,support,paint);

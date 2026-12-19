@@ -615,7 +615,7 @@ test('same-name players remain distinct across roster changes and legacy clients
   assert(malformed.step(.05).p.filter(p=>p[1]).every(p=>/^[A-Z0-9]{1,8}$/.test(p[7])&&!['BOT','YOU'].includes(p[7])))
 });
 
-test('one Berserk countdown and landing spot for the whole arena, including late arrivals',()=>{
+test('one power drop countdown and landing spot for the whole arena, including late arrivals',()=>{
   let now=0;
   const match=createMatch(()=>now);
   const alice=['a',{suit:2,nickname:'ORBIT'}],bob=['b',{suit:3,nickname:'DAWN'}];
@@ -625,18 +625,19 @@ test('one Berserk countdown and landing spot for the whole arena, including late
     while(now<ms){now+=50;state=match.step(.05)}
     return state
   }
-  assert.equal(until(19950).berserk,undefined);
-  const warning=until(20000).berserk;
+  const dropOf=s=>s.power??s.berserk;
+  assert.equal(dropOf(until(19950)),undefined);
+  const warning=dropOf(until(20000));
   assert.equal(warning.until,23);
   assert.equal(warning.x,undefined);
-  assert.equal(until(22950).berserk.x,undefined);
-  const orb=until(23000).berserk;
+  assert.equal(dropOf(until(22950)).x,undefined);
+  const orb=dropOf(until(23000));
   assert(Number.isFinite(orb.x)&&Number.isFinite(orb.y));
   assert.equal(orb.until,43);
   match.roster([alice,bob]);
-  assert.deepEqual(until(23050).berserk,orb);
+  assert.deepEqual(dropOf(until(23050)),orb);
   now=125000;
-  assert.equal(match.step(.05).berserk,undefined)
+  assert.equal(dropOf(match.step(.05)),undefined)
 });
 
 test('one deadline across late joins, intermission, departures and a full map cycle',()=>{

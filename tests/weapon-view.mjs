@@ -156,7 +156,7 @@ test('first-person weapon poses follow map, suit, hand, shot and recovery',()=>{
  }
 });
 
-test('all map weapons animate at the original cadence and reloads can always be interrupted',()=>{
+test('timed magazines and legacy reloads animate on every map',()=>{
  for(const map of [0,1,2]){
   const art=testMap(map),layers=[];
   const draw=createWeaponView(()=>({
@@ -169,7 +169,7 @@ test('all map weapons animate at the original cadence and reloads can always be 
    const render=(age,extra={},swap=0)=>{
     layers.length=0;
     const player=Object.freeze({gun,ammo,burst:(gun===5?.06:.095)-age,...extra});
-    draw(g,player,suit,158,swap,320,319,1,()=>{});
+    draw(g,player,suit,158,swap,320,319,1,()=>{},gun,null,weapons[base].reload);
     return layers.filter(image=>art.reload.includes(image))
    };
    if(gun===6){
@@ -199,7 +199,16 @@ test('all map weapons animate at the original cadence and reloads can always be 
    render(0);
    if(gun===0)assert.deepEqual(render(.3),[art.reload[5]]);
    assert.deepEqual(render(insert+(gun===5?.1:.18)),[art.reload[5]]);
-   assert.deepEqual(render(2),[])
+   assert.deepEqual(render(2),[]);
+   // Timed magazines only show the hand on an empty gun. Returning to a
+   // holstered reload uses remaining time even if the last shot was unseen.
+   const mag=[];
+   mag[gun]=1;
+   render(0,{mag});
+   assert.deepEqual(render(insert,{mag}),[]);
+   mag[gun]=0;
+   assert.deepEqual(render(2,{mag,cool:.4}),[art.reload[item]]);
+   assert.deepEqual(render(2,{mag,cool:0}),[])
   }
  }
 });
@@ -702,4 +711,36 @@ test('pickups and projected players use the same weapon art and alternate the du
  testMap(1);
  assert.notEqual(walk(0),prior);
  assert.notEqual(sideWeapon(6),blade)
+});
+
+test('drop overlays animate distinct shapes, balance canvas state and mask the arena for Phantom',async()=>{
+ const {createPowerEffects}=await import('../src/power-effects.js');
+ const kinds=['OVERDRIVE','PHANTOM','VAMPIRE','HASTE','FROSTBITE'];
+ const powers=Object.fromEntries(kinds.map(kind=>[kind,{color:'#abcdef'}]));
+ let ops=[],depth=0;
+ const surface=(width,height)=>new Proxy({
+  canvas:{width,height},save(){depth++},restore(){depth--;assert(depth>=0)},
+  createRadialGradient(){return {addColorStop(_,color){assert(color.startsWith('#abcdef'))}}}
+ },{get:(g,k)=>g[k]??((...args)=>{
+  assert(args.every(n=>typeof n!=='number'||Number.isFinite(n)));
+  ops.push([k,...args])
+ })});
+ const art=createPowerEffects(surface,powers),g=surface(640,310);
+ function frame(kind,time){
+  ops=[];art.overlay(g,kind,640,310,time,time,false);assert.equal(depth,0);
+  return ops
+ }
+ const shapes=new Set();
+ for(const kind of kinds){
+  assert(art.orbs[kind]&&art.marks[kind]);
+  const early=frame(kind,.1),late=frame(kind,.8);
+  assert.notDeepEqual(early,late);
+  shapes.add(early.map(([op])=>op).join(','))
+ }
+ assert.equal(shapes.size,kinds.length);
+ ops=[];const suit={};art.cloak(g,suit,120,100,45,75,.25);
+ const images=ops.filter(([op])=>op==='drawImage').map(([,image])=>image);
+ assert(images.slice(0,-2).every(source=>source===g.canvas));
+ assert.equal(images.at(-2),suit);
+ assert.notEqual(images.at(-1),suit);assert.equal(depth,0)
 });

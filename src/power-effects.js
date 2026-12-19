@@ -1,0 +1,113 @@
+// Match-only art. All motion is deterministic and independent of simulation RNG.
+export function createPowerEffects(surface,powers){
+ const {PI,sin,cos,min,max}=Math,tau=2*PI;
+ const icons={
+  OVERDRIVE:['..##.','.##..','#####','..##.','.##..'],
+  VAMPIRE:['##.##','#####','#####','.###.','..#..'],
+  PHANTOM:['.###.','#####','#.#.#','#####','#.#.#'],
+  HASTE:['#.#.#','.##.#','..###','.##.#','#.#.#'],
+  FROSTBITE:['#.#.#','.###.','#####','.###.','#.#.#']
+ };
+ const orbs={},marks={};
+ for(const [kind,rows] of Object.entries(icons)){
+  const {color}=powers[kind],o=surface(64,64),m=surface(9,9);
+  o.translate(32,32);o.shadowColor=color;o.shadowBlur=10;
+  o.beginPath();o.arc(0,0,21,0,tau);o.fillStyle='#160f20';o.fill();
+  o.lineWidth=3;o.strokeStyle=color;o.stroke();
+  for(let i=0;i<8;i++){o.rotate(PI/4);o.fillStyle=color;o.fillRect(-2,-27,4,4)}
+  m.fillStyle='#100914';m.fillRect(1,1,7,7);
+  m.fillStyle=color;o.fillStyle='#fffced';
+  rows.forEach((row,y)=>[...row].forEach((v,x)=>{
+   if(v==='#'){o.fillRect(5*x-12.5,5*y-12.5,5,5);m.fillRect(x+2,y+2,1,1)}
+  }));
+  orbs[kind]=o.canvas;marks[kind]=m.canvas
+ }
+
+ // Sample the scene already drawn behind this fighter. Keep the distortion
+ // inside the animated suit silhouette and the caller's wall clip.
+ const mask=surface(96,128);
+ function cloak(g,img,x,y,w,h,t){
+  x-=w/2;y-=h/2;
+  mask.clearRect(0,0,96,128);
+  for(let i=0;i<32;i++){
+   const shift=sin(i*.51+t*6)*.035+cos(i*.22-t*4)*.025;
+   mask.drawImage(g.canvas,x+w*shift,y+h*i/32,w,h/32,0,i*4,96,4)
+  }
+  mask.globalCompositeOperation='destination-in';
+  mask.drawImage(img,0,0,96,128);
+  mask.globalCompositeOperation='source-over';
+  g.save();g.imageSmoothingEnabled=true;g.filter='blur(1.3px)';
+  g.shadowColor='#adffec66';g.shadowBlur=3;
+  g.drawImage(mask.canvas,x,y,w,h);g.restore()
+ }
+ function overlay(g,kind,w,h,t,elapsed,revealed){
+  const c=powers[kind].color;
+  g.save();
+  const edge=g.createRadialGradient(w/2,h/2,h*.11,w/2,h/2,w*.56);
+  edge.addColorStop(0,c+'15');edge.addColorStop(.63,c+'4a');edge.addColorStop(1,c+'a8');
+  g.fillStyle=edge;g.fillRect(0,0,w,h);
+  g.translate(w/2,h/2);g.scale(w/640,h/310);
+  g.strokeStyle=c;g.fillStyle=c;g.lineCap='round';
+  if(kind==='OVERDRIVE'){
+   // Opposed ammunition belts running through the margins.
+   for(const side of [-1,1]){
+    g.save();g.scale(side,side);g.translate(318,0);g.rotate(-.08);
+    for(let i=-12;i<=12;i++){
+     g.save();g.translate(-12,i*17+(t*110)%17);
+     g.rotate(-.16);g.fillStyle='#66321088';g.fillRect(-7,-8,14,17);
+     g.fillStyle='#ffae44d6';g.fillRect(-9,-5,18,10);g.fillRect(11,-5,2,10);
+     g.fillStyle='#fff2ba';g.fillRect(-9,-4,17,2);
+     g.beginPath();g.moveTo(-9,-5);g.lineTo(-16,0);g.lineTo(-9,5);g.fill();g.restore()
+    }
+    g.restore()
+   }
+  }else if(kind==='PHANTOM'){
+   // Traveling bands bend toward the center, breaking apart while exposed.
+   for(const side of [-1,1])for(let i=0;i<5;i++){
+    g.beginPath();
+    for(let y=-160;y<=160;y+=5){
+     const x=314-i*9+12*sin(y*.035+t*3+i*.55)+6*sin(y*.08-t*5);
+     g.lineTo(side*x,y)
+    }
+    g.strokeStyle=revealed?'#f0fff9':'#81ffe3';g.globalAlpha=(5-i)*.083;
+    g.lineWidth=revealed?1:4;g.stroke()
+   }
+  }else for(let i=0;i<44;i++){
+   // Evenly distributed on a rectangle, leaving the central sight line open.
+   const a=i*2.39996,u=(t*.86+i*.414)%1;
+   const r=1/max(Math.abs(cos(a))/320,Math.abs(sin(a))/155);
+   g.save();g.rotate(a);
+   if(kind==='HASTE'){
+    g.globalAlpha=.72*sin(PI*u);
+    g.strokeStyle=i%3?c:'#fffbd1';g.lineWidth=1+i%3;
+    g.beginPath();g.moveTo(r*(.55+.45*u),0);g.lineTo(r*(.58+.6*u),0);g.stroke()
+   }else if(kind==='VAMPIRE'){
+    g.globalAlpha=.8*sin(PI*u);
+    g.translate(r*(1.04-.48*u),sin(u*PI)*18);
+    g.lineWidth=1+i%3;g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(13,-6,36,0);g.stroke();
+    g.fillStyle='#f0b5ff';g.beginPath();g.arc(0,0,1.5+i%3,0,tau);g.fill()
+   }else{
+    const length=(15+i%7*6)*min(1,elapsed*1.6/(1+i%5*.25));
+    g.translate(r,0);g.globalAlpha=.55+.19*sin(t*3+i);
+    g.fillStyle='#cbf4ff';g.beginPath();g.moveTo(0,7);g.lineTo(-length,0);g.lineTo(1,-6);g.fill();
+    g.fillStyle='#348bff';g.beginPath();g.moveTo(0,6);g.lineTo(-length,0);g.lineTo(0,0);g.fill();
+    for(const side of [-1,1]){
+     g.strokeStyle='#e7fcff';g.beginPath();g.moveTo(-length*.38,0);g.lineTo(-length*.68,side*9);g.stroke()
+    }
+   }
+   g.restore()
+  }
+  g.restore()
+ }
+ function windup(ac,bus,volume){
+  const gain=ac.createGain(),now=ac.currentTime;
+  gain.connect(bus);gain.gain.value=volume*.035;
+  for(let i=0;i<8;i++){
+   const tone=ac.createOscillator(),start=now+i*.104-i*i*.005;
+   tone.type='square';tone.frequency.setValueAtTime(175+31*i,start);
+   tone.frequency.exponentialRampToValueAtTime(70,start+.032);
+   tone.connect(gain);tone.start(start);tone.stop(start+.035)
+  }
+ }
+ return {orbs,marks,cloak,overlay,windup}
+}

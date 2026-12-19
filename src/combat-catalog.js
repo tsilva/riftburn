@@ -51,32 +51,32 @@ export const weapons={
  pulse:{
   tier:1,name:'PULSE',type:'pistol',delivery:'hitscan',range:12,
   power:14,cooldown:.22,sound:'pulse',recoil:.25,
-  capacity:48,pack:24,refill:24,ammoDelay:5
+  capacity:48,magazine:12,reload:1.1,pack:24,refill:24,ammoDelay:5
  },
  reapers:{
   tier:2,name:'REAPERS',type:'dual-pistols',delivery:'hitscan',range:9,
   power:17,cooldown:.16,sound:'twins',recoil:.18,
-  capacity:36,pack:20,refill:16,ammoDelay:6
+  capacity:36,magazine:16,reload:1.3,pack:20,refill:16,ammoDelay:6
  },
  scatter:{
   tier:3,name:'SCATTER',type:'shotgun',delivery:'hitscan',range:6,
   power:63,cooldown:.5,sound:'blast',recoil:1,
-  capacity:10,pack:5,refill:3,ammoDelay:7
+  capacity:10,magazine:4,reload:1.4,pack:5,refill:3,ammoDelay:7
  },
  arc:{
   tier:4,name:'ARC',type:'coil',delivery:'area',range:5,
   power:70,cooldown:.48,sound:'arc',recoil:.45,
-  capacity:8,pack:5,refill:3,ammoDelay:7
+  capacity:8,magazine:4,reload:1.3,pack:5,refill:3,ammoDelay:7
  },
  railgun:{
   tier:5,name:'RAILGUN',type:'piercing-rifle',delivery:'projectile',range:Infinity,
   power:110,cooldown:.61,sound:'railgun',recoil:.95,
-  capacity:5,pack:3,refill:2,ammoDelay:9
+  capacity:5,magazine:2,reload:1.5,pack:3,refill:2,ammoDelay:9
  },
  nova:{
   tier:6,name:'NOVA',type:'rocket-launcher',delivery:'projectile',range:16,
   power:230,cooldown:.85,sound:'nova',recoil:.72,
-  capacity:3,pack:1,refill:1,ammoDelay:11
+  capacity:3,magazine:1,reload:1.7,pack:1,refill:1,ammoDelay:11
  }
 };
 
@@ -139,6 +139,8 @@ function resolveTiers(tiers,catalog,choices={}){
   if(variant!==base)checkVariant(key,variant,base);
   const entry={...base,...variant};
   if(!(entry.range>(entry.minRange??0)))throw Error('Invalid range for '+key);
+  if(entry.capacity&&(!Number.isInteger(entry.magazine)||entry.magazine<1||entry.magazine>entry.capacity||
+    !(entry.reload>entry.cooldown)))throw Error('Invalid magazine or reload for '+key);
   const band=entry.delivery==='melee'?'melee':entry.range<=6?'short':entry.range<=10?'medium':'long';
   entries[rule.id]={...entry,...rule,key,band,label:rule.tier+' '+entry.name}
  }

@@ -153,3 +153,54 @@ simulate(`
  assert.equal(me.hp,30);assert(shooter.arc.targets.includes(me));
  console.log('Arena uses the coil shooter’s viewport and preserves legacy controls')
 `);
+
+simulate(`
+ for(let map=0;map<layouts.length;map++){
+  for(const k of ranks){
+   startMatch(map);players=[me];drops=[];me.owned=63;
+   const {magazine,reload,capacity}=arsenal[k];
+   assert(Number.isInteger(magazine)&&magazine>0&&magazine<capacity&&reload>cooldown[k]);
+   me.gun=k;me.ammo[k]=capacity;
+   for(let n=0;n<magazine;n++){
+    me.cool=0;shoot(me,0);
+    assert.equal(loaded(me,k),magazine-n-1);
+    assert.equal(me.cool,n===magazine-1?reload:cooldown[k])
+   }
+   const reserve=capacity-magazine;
+   assert.equal(me.ammo[k],reserve);assert.equal(me.gun,k);
+   const deadline=clock+reload;
+   equip(me,fang);equip(me,k);
+   assert.equal(me.ready[k],deadline);
+   while(clock+.011<deadline)tick(.01);
+   trigger(me,.005,true,true);
+   assert.equal(me.charge,0);assert.equal(me.ammo[k],reserve);
+   tick(.012);
+   assert.equal(loaded(me,k),min(magazine,reserve));
+   assert.equal(me.ammo[k],reserve);
+   shoot(me,0);assert.equal(me.ammo[k],reserve-1)
+  }
+ }
+ console.log('Timed magazines, reserve conservation and switch protection passed on all maps')
+`);
+
+simulate(`
+ startMatch();room={ready:true};arena.roster('self',[['other',{suit:1,nickname:'RUBY'}]]);
+ const snap=()=>JSON.parse(JSON.stringify(arena.snapshot()));
+ const initial=snap();
+ for(let i=0;i<arsenal[1].magazine;i++){me.cool=0;shoot(me,0)}
+ const pending=snap();
+ assert.equal(loaded(me,1),0);
+ replenish(me,1);assert.equal(loaded(me,1),0);
+ const total=me.ammo[1];
+ equip(me,fang);quickStrike(me);
+ for(let i=0;i<150;i++)tick(1/90);
+ equip(me,1);assert.equal(loaded(me,1),arsenal[1].magazine);
+ assert.equal(me.ammo[1],total);
+ spawn(me);assert.equal(loaded(me,1),arsenal[1].magazine);
+ assert(arena.receive('self',pending));assert.equal(loaded(me,1),0);
+ assert.equal(me.cool,arsenal[1].reload);
+ assert(!arena.receive('self',{...pending,magazines:[-1]}));
+ assert(arena.receive('self',{...initial,magazines:undefined}));
+ assert(!me.mag);
+ console.log('Holstered reload, pickups, spawn and arena magazine snapshots passed')
+`);

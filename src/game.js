@@ -328,7 +328,7 @@ function jump(p){
 // A spent dash stays on the fighter until landing, even after a double jump.
 const dashDuration=.16,dashDistance=3.2;
 function airDash(p,f,l,angle){
- if(!p?.air||p.dead||p.dash)return false;
+ if(!p?.air||p.dead||p.dash&&(p.dash.t>0||!hasPower(p,'HASTE')))return false;
  const a=angle+(f||l?atan2(l,f):0);
  p.dash={x:cos(a),y:sin(a),t:dashDuration};
  if(p===me)sound('jump',.48);
@@ -660,7 +660,7 @@ const flames=Array.from({length:6},()=>sprite(32,56,()=>{
  for(let i=0;i<10;i++){let x=rng()*12+10;poly(i<5?'#ff3a07':'#ffb316',x-4,31,x+5,31,x+rng()*12-6,3+rng()*23)}
  poly('#fff998',12,31,16,15,20,31);poly(black,6,30,26,30,20,39,12,39);rect(8,31,16,2,'#b36a32')
 }));
-let drawWeapon;
+let drawWeapon,powerArt;
 
 let cameraZ=0,land=0,look=0,showMap=true,mode='menu',page='home',sel=0,keys={},mouse=false,held=false,players=[],me,clock=0,feed=[],particles=[],orbs=[],rails=[],corpses=[],flash=0,ouch=0,hit=0,kick=0,swap=0,notice='',noteTime=0,walk=0,winner=null,deathBy='',yawHit=0;
 const opts={skill:1,sens:3,sound:4,music:2,shake:1,voice:1,autoEquip:1},limit=10;
@@ -767,7 +767,7 @@ function rollGun(n=rand()*cacheWeight){
 }
 function relocate(d){
  const region=locations.filter(p=>!travel[floor(p.x)+floor(p.y)*N]&&
-  (berserk?.x==null||dist(p,berserk)>1)&&(max(abs(p.x-N/2),abs(p.y-N/2))>=10)===d.outer);
+  (powerDrop?.x==null||dist(p,powerDrop)>1)&&(max(abs(p.x-N/2),abs(p.y-N/2))>=10)===d.outer);
  const valid=region.filter(p=>dist(p,d)>2.5&&caches.every(q=>q===d||!q.x||dist(q,p)>4)&&
   players.every(q=>q.dead||dist(q,p)>2));
  const spot=choice(valid.length?valid:region);
@@ -777,40 +777,85 @@ const enemyDropLife=10,enemyDropLimit=16;
 let enemyDrops=[];
 // One contested drop per arena. The simulation owns the deadline at each
 // stage, so neither a late join nor a slow renderer restarts a countdown.
-const firstDrop=20,dropWarning=3,orbLife=20,berserkLife=12,legacyBerserkLife=10;
-let nextDrop=firstDrop,berserk=null;
-const empowered=p=>!!p&&berserk?.holder===p&&clock<berserk.until;
-function updateBerserk(){
- if(!berserk&&clock+1e-8>=nextDrop){
-  berserk={until:nextDrop+dropWarning};
+const firstDrop=20,dropWarning=3,orbLife=20,legacyBerserkLife=10;
+const powers={
+ BERSERK:{life:12,color:'#ff3542'},OVERDRIVE:{life:12,color:'#ff8a19'},
+ VAMPIRE:{life:12,color:'#c153ff'},PHANTOM:{life:10,color:'#35f4bc'},
+ HASTE:{life:10,color:'#ffe341'},FROSTBITE:{life:12,color:'#55caff'}
+};
+const powerBag=[];
+let nextDrop=firstDrop,powerDrop=null;
+const holdsPower=p=>!!p&&powerDrop?.holder===p&&clock<powerDrop.until;
+const hasPower=(p,kind)=>holdsPower(p)&&powerDrop.kind===kind;
+const empowered=p=>hasPower(p,'BERSERK');
+const boosted=p=>hasPower(p,'OVERDRIVE');
+const phantom=p=>hasPower(p,'PHANTOM');
+const cloaked=p=>phantom(p)&&!(powerDrop.reveal>clock);
+const chilled=p=>p?.frostUntil>clock;
+const reloadTime=p=>arsenal[p.gun].reload/(boosted(p)?4:1);
+function updatePowerDrop(){
+ if(!powerDrop&&clock+1e-8>=nextDrop){
+  // Keep the bag across map changes. A round normally has only two drops.
+  if(!powerBag.length)powerBag.push(...Object.keys(powers));
+  const [kind]=powerBag.splice(floor(rand()*powerBag.length),1);
+  powerDrop={kind,until:nextDrop+dropWarning};
   nextDrop+=55+floor(rand()*26)
  }
- if(!berserk||clock+1e-8<berserk.until)return;
- if(berserk.holder||berserk.x!=null){berserk=null;return}
+ if(!powerDrop||clock+1e-8<powerDrop.until)return;
+ const {holder,kind}=powerDrop;
+ if(holder||powerDrop.x!=null){
+  powerDrop=null;
+  if(holder&&kind==='OVERDRIVE'){
+   for(const k of ranks){
+    if(!holder.ammo[k])holder.mag[k]=undefined;
+    else if(holder.mag[k]>holder.ammo[k])holder.mag[k]=holder.ammo[k]
+   }
+   if(!available(holder,holder.gun))equip(holder,nextWeapon(holder))
+  }
+  return
+ }
  const floorSpots=locations.filter(d=>!travel[floor(d.x)+floor(d.y)*N]&&
   drops.every(q=>dist(d,q)>1));
  const open=floorSpots.filter(d=>players.every(p=>p.dead||dist(d,p)>2));
- berserk={...choice(open.length?open:floorSpots),until:berserk.until+orbLife}
+ powerDrop={kind,...choice(open.length?open:floorSpots),until:powerDrop.until+orbLife}
 }
-function claimBerserk(p){
- if(berserk?.x==null||!human(p)||p.dead||!inReach(p,berserk))return;
- berserk={holder:p,until:clock+berserkLife,life:berserkLife};
+function claimPower(p){
+ if(powerDrop?.x==null||!human(p)||p.dead||!inReach(p,powerDrop))return;
+ const {kind}=powerDrop,{life}=powers[kind];
+ powerDrop={holder:p,kind,until:clock+life,life};
+ if(boosted(p)){
+  for(const k of ranks)if(p.owned&(1<<k)){
+   if(p.mag[k]===0){
+    p.ready[k]=clock+max(0,p.ready[k]-clock)/4;
+    if(k===p.gun)p.cool=p.ready[k]-clock
+   }else if(!p.ammo[k])fillMagazine(p,k)
+  }
+  if(p.gun===fang&&!p.ammo.some(Boolean))equip(p,nextWeapon(p))
+ }
  p.immune=0;
  sound('power',1,p)
 }
 function resetLoot(){
- berserk=null;nextDrop=firstDrop;
+ powerDrop=null;nextDrop=firstDrop;
  enemyDrops=[];
  for(const d of drops)d.t=0;
  for(const d of caches){d.x=0;d.y=0}
  for(const d of caches)relocate(d)
 }
-const outOfAmmo=p=>p.gun===fang&&!p.ammo.some(n=>n>0);
+const outOfAmmo=p=>p.gun===fang&&!boosted(p)&&!p.ammo.some(n=>n>0);
 const needsAmmo=(p,k)=>(p.owned&(1<<k))&&p.ammo[k]<capacities[k];
+// Ammo includes loaded rounds. A pickup goes into reserve unless the gun was dry.
+const supply=(p,k)=>boosted(p)&&(p.owned&(1<<k))?capacities[k]:p.ammo[k];
+const loaded=(p,k)=>min(supply(p,k),p.mag?.[k]??arsenal[k].magazine);
+const reloading=p=>p.mag?.[p.gun]===0;
+function fillMagazine(p,k){
+ p.mag[k]=min(supply(p,k),arsenal[k].magazine)
+}
 function replenish(p,k,amount=refills[k]){
  if(!needsAmmo(p,k))return;
  const empty=outOfAmmo(p),gain=min(amount,capacities[k]-p.ammo[k]);
  p.ammo[k]+=gain;
+ if(p.mag&&p.ammo[k]===gain&&!boosted(p))fillMagazine(p,k);
  if(empty)equip(p,k);
  return weaponNames[k]+' +'+gain
 }
@@ -855,9 +900,10 @@ function dropFromEnemy(p,q){
 }
 function takeWeapon(p,k){
  if(p.ammo[k]>=capacities[k])return;
- const first=!(p.owned&(1<<k)),empty=outOfAmmo(p);
+ const first=!(p.owned&(1<<k)),empty=outOfAmmo(p),dry=!p.ammo[k];
  p.owned|=1<<k;
  p.ammo[k]=min(capacities[k],p.ammo[k]+packs[k]);
+ if(p.mag&&dry&&(first||!boosted(p)))fillMagazine(p,k);
  const auto=p===me?opts.autoEquip:!p.manualPickup;
  if((first&&auto)||empty){
   equip(p,k);
@@ -1070,7 +1116,7 @@ function walkSpeed(p){
 }
 function drive(p,dt,f,l,sprint){
  const lift=lifts[p.lift];
- const speed=(solo(p)?(p.speedUntil>clock?1.38:p.heat>=50?1.14:1):1)*(lift?(sprint&&p.lift===3?14:lift.carry):sprint?6.6:4.65)/max(1,hypot(f,l));
+ const speed=(hasPower(p,'HASTE')?2:1)*(solo(p)?(p.speedUntil>clock?1.38:p.heat>=50?1.14:1):1)*(lift?(sprint&&p.lift===3?14:lift.carry):sprint?6.6:4.65)/max(1,hypot(f,l));
  // Turning the camera alone does not turn the jump. Coast when released.
  const carry=solo(p)&&(p.glide>clock||!p.air&&p.carryUntil>clock);
  const k=1-Math.exp(-(carry?1.7:lift?(f||l?4:1):p.boost?1.2:14)*dt);
@@ -1099,12 +1145,13 @@ function resetTrigger(p){
  p.charge=0;p.queuedRail=null;p.pressed=false
 }
 function trigger(p,dt,down,tapped){
+ if(reloading(p)){resetTrigger(p);return}
  if(p.gun!==3){
   resetTrigger(p);
   if(down||tapped)shoot(p,p.angle);
   return
  }
- if(down&&p.ammo[3]){
+ if(down&&supply(p,3)){
   p.charge=min(railChargeTime,p.charge+dt);
   return
  }
@@ -1183,7 +1230,7 @@ const arena={
   for(const p of players)if(p.arc)p.arc.targets=p.arc.targets.filter(q=>players.includes(q));
   orbs=orbs.filter(o=>players.includes(o.owner));
   rails=rails.filter(r=>players.includes(r.owner));
-  if(berserk?.holder&&!players.includes(berserk.holder))berserk=null;
+  if(powerDrop?.holder&&!players.includes(powerDrop.holder))powerDrop=null;
   feed=feed.filter(h=>players.includes(h.p)&&players.includes(h.q));
   for(const p of players){
    if(p.target&&!players.includes(p.target))p.target=null;
@@ -1217,9 +1264,11 @@ const arena={
   }
  },
  snapshot(){
-  const elevated=[];
+  const elevated=[],magazines=[];
   return {r:roundId,t:quant(clock),m:mapId,left:secondsLeft,nextIn,champion,elevated,
     manualPickup:true,steepAim:true,arcView:true,crowded:activeLevel.crowded,
+    magazines,
+    frost:players.filter(chilled).map(p=>[p.slot,quant(p.frostUntil-clock)]),
     recovery:secondWindActive()?players.map(p=>p.recovery):undefined,
     // Keep the four legacy body IDs in the packed rows, including for older clients.
     avatars:players.some(p=>p.peer&&p.suit>=4)?players.map(p=>p.peer?p.suit:0):undefined,
@@ -1233,13 +1282,19 @@ const arena={
     rushing:players.filter(p=>p.windup>0).map(p=>p.slot),
     split:nextIn?players.filter(human).map(p=>[p.slot,p.humanFrags||0,p.botFrags||0]):undefined,
     // Older clients reject the whole frame if a holder has over ten seconds left.
-    berserk:berserk?.holder?{holder:berserk.holder.slot,until:quant(min(berserk.until,clock+legacyBerserkLife)),endsAt:quant(berserk.until)}:
-      berserk?{until:quant(berserk.until),x:berserk.x,y:berserk.y}:undefined,
+    berserk:powerDrop?.kind!=='BERSERK'?undefined:powerDrop.holder?
+     {holder:powerDrop.holder.slot,until:quant(min(powerDrop.until,clock+legacyBerserkLife)),endsAt:quant(powerDrop.until)}:
+     {until:quant(powerDrop.until),x:powerDrop.x,y:powerDrop.y},
+    power:powerDrop&&powerDrop.kind!=='BERSERK'?{kind:powerDrop.kind,x:powerDrop.x,y:powerDrop.y,until:quant(powerDrop.until),
+     holder:powerDrop.holder?.slot,reveal:powerDrop.reveal>clock?quant(powerDrop.reveal):undefined}:undefined,
     w:players.includes(winner)?winner.slot:-1,
     // Older pages require a walkable position below z=5 and read air as a
     // boolean. Send the actual position separately when over a roof or high up.
     p:players.map(p=>{
      const v=packed.map(k=>quant(p[k]));
+     const ammo=boosted(p)?p.ammo.map((_,k)=>supply(p,k)):p.ammo;
+     if(p.peer&&p.gun!==fang&&loaded(p,p.gun)<min(ammo[p.gun],arsenal[p.gun].magazine))
+      magazines.push([p.slot,loaded(p,p.gun)]);
      if(p.dead&&!v[9])v[9]=.001; // Don't round the last fraction of a tick into a live player.
      if(p.gun===fang)v[6]=1; // Older pages can display Pulse in its place.
      let air=p.lift?p.lift+2:p.boost?2:+p.air;
@@ -1253,7 +1308,7 @@ const arena={
      // Older clients only accept four skins and ignore bot tags. They
      // display a skeleton. Newer clients recognize the reserved Imp tag.
      const imp=p.id===impId;
-     const row=[p.slot,p.peer||'',imp?skeletonId:p.id,v,p.ammo,air,p.peer?(p.tag??-1):imp?impTag:-1,p.peer?p.name:''];
+     const row=[p.slot,p.peer||'',imp?skeletonId:p.id,v,ammo,air,p.peer?(p.tag??-1):imp?impTag:-1,p.peer?p.name:''];
      // Keep the killer available during respawn if a busy fight pushes
      // this death out of the three-entry feed. Old clients ignore the tail.
      if(p.dead&&p.killedBy&&!feed.some(h=>h.q===p))row.push(p.killedBy.slot);
@@ -1364,6 +1419,20 @@ const arena={
    if(!p?.peer||p.gun!==1)return false;
    p.gun=fang
   }
+  // Only the equipped gun needs to be drawn. The server keeps holstered timers.
+  if(s.magazines!==undefined){
+   if(!Array.isArray(s.magazines)||s.magazines.length>next.length)return false;
+   for(const p of next)if(p.peer&&p.gun!==fang){
+    p.mag=[];p.mag[p.gun]=min(p.ammo[p.gun],level.roster.arsenal[p.gun].magazine)
+   }
+   const seenMagazines=new Set();
+   for(const row of s.magazines){
+    if(!finiteList(row,2))return false;
+    const [slot,n]=row,p=next.find(q=>q.slot===slot);
+    if(!p?.mag||seenMagazines.has(slot)||!Number.isInteger(n)||n<0||n>=p.mag[p.gun])return false;
+    seenMagazines.add(slot);p.mag[p.gun]=n
+   }
+  }
   const airDashes=s.airDashes??[];
   if(!Array.isArray(airDashes)||airDashes.length>next.length)return false;
   for(const entry of airDashes){
@@ -1455,23 +1524,37 @@ const arena={
    if(!p?.peer||p.botFrags!=null)return false;
    p.humanFrags=row[1];p.botFrags=row[2]
   }
+  const frost=s.frost??[];
+  if(!Array.isArray(frost)||frost.length>next.length)return false;
+  for(const row of frost){
+   if(!finiteList(row,2))return false;
+   const [slot,left]=row,p=bySlot(slot);
+   if(!p||p.frostUntil!=null||left<0||left>2)return false;
+   p.frostUntil=s.t+left
+  }
   let event=null;
-  if(s.berserk!=null){
-   const {until,x,y,holder,endsAt}=s.berserk;
+  if(s.berserk!=null&&s.power!=null)return false;
+  if(s.berserk!=null||s.power!=null){
+   const {until,x,y,holder,endsAt,reveal}=s.berserk??s.power;
+   const kind=s.berserk!=null?'BERSERK':s.power.kind;
+   if(typeof kind!=='string'||!Object.hasOwn(powers,kind)||
+      s.power!=null&&(kind==='BERSERK'||endsAt!=null))return false;
+   if(reveal!=null&&(kind!=='PHANTOM'||holder==null||!Number.isFinite(reveal)||reveal<s.t||reveal>s.t+.801))return false;
    const remaining=until-s.t;
    if(!Number.isFinite(until)||remaining<0)return false;
    if(holder!=null){
     const owner=bySlot(holder);
-    if(!owner?.peer||owner.dead||x!=null||y!=null||remaining>legacyBerserkLife+.001)return false;
-    if(endsAt!=null&&(!Number.isFinite(endsAt)||endsAt<until||endsAt-s.t>berserkLife+.001))return false;
-    event={holder:owner,until:endsAt??until,life:endsAt==null?legacyBerserkLife:berserkLife}
+    const life=kind==='BERSERK'&&endsAt==null?legacyBerserkLife:powers[kind].life;
+    if(!owner?.peer||owner.dead||x!=null||y!=null||remaining>(kind==='BERSERK'?legacyBerserkLife:life)+.001)return false;
+    if(endsAt!=null&&(!Number.isFinite(endsAt)||endsAt<until||endsAt-s.t>life+.001))return false;
+    event={kind,holder:owner,until:endsAt??until,life,reveal}
    }else if(x!=null||y!=null){
     if(remaining>orbLife+.001||!level.locations.some(p=>p.x===x&&p.y===y)||
       level.travel[floor(x)+floor(y)*N])return false;
-    event={x,y,until}
+    event={kind,x,y,until}
    }else{
     if(remaining>dropWarning+.001)return false;
-    event={until}
+    event={kind,until}
    }
   }
   const first=me.peer!==self||me.slot!==local.slot||roundId!==s.r||activeLevel!==level||!me.synced;
@@ -1547,7 +1630,7 @@ const arena={
        flash=.16;notify((recovered?'SECOND WIND +':'HEALTH +')+(p.hp-old.hp));sound('pick')
       }
       const refill=ranks.find(k=>p.ammo[k]>old.ammo[k]);
-      if(refill!==undefined&&p.owned===old.owned){
+      if(refill!==undefined&&p.owned===old.owned&&!(event?.kind==='OVERDRIVE'&&event.holder===p)){
        flash=.16;notify(weaponNames[refill]+' +'+(p.ammo[refill]-old.ammo[refill]));sound('ammo')
       }
       if(p.armor>old.armor){flash=.16;notify('ARMOR +'+(p.armor-old.armor));sound('pick')}
@@ -1567,7 +1650,7 @@ const arena={
   canKeepGun=s.manualPickup===true;
   canAimSteep=s.steepAim===true;canSlash=Array.isArray(s.cuts);
   canSendArcView=s.arcView===true;
-  local.synced=true;me=local;players=next;roundId=s.r;clock=s.t;berserk=event;
+  local.synced=true;me=local;players=next;roundId=s.r;clock=s.t;powerDrop=event;
   enemyDrops=rewards.map(([x,y,gun,t])=>({x,y,k:gun===-1?'h':'i',gun,t:0,until:clock+t}));
   s.d.forEach((t,i)=>drops[i].t=t);
   s.loot.forEach(([x,y,gun],i)=>Object.assign(caches[i],{x,y,gun}));
@@ -1604,7 +1687,8 @@ function requestDash(){
  if(airDash(me,f,l,me.angle)&&room)dashPressed=true
 }
 function predict(dt){
- if(me.gun===3&&!me.dead&&me.ammo[3]&&(mouse||keys.KeyJ))me.charge=min(railChargeTime,me.charge+dt);
+ if(reloading(me))me.cool=max(0,me.cool-dt);
+ else if(me.gun===3&&!me.dead&&supply(me,3)&&(mouse||keys.KeyJ))me.charge=min(railChargeTime,me.charge+dt);
  for(const r of rails)r.age+=dt;
  for(const event of activity)event.t-=dt;
  while(activity.length&&activity[0].t<=0)activity.shift();
@@ -1758,7 +1842,7 @@ function spawnAngle(pos){
  return atan2(N/2-pos.y,N/2-pos.x)
 }
 function spawn(p,start,population=populationSize()){
- p.airFrag=p.arc=null;
+ p.frostUntil=0;p.airFrag=p.arc=null;
  if(!room){
   Object.assign(p,{stagger:0,fired:false,rushLine:null,grounded:0,exposed:0,broken:false,charging:0,previousHit:null,regen:0});
   if(p===me)Object.assign(p,{heat:0,lastHeat:0,frenzyUntil:0,blast:false,
@@ -1768,7 +1852,7 @@ function spawn(p,start,population=populationSize()){
  resetTrigger(p);
  p.incoming=p.flinch=null;
  p.dash=p.dashRequest=null;p.refunded=p.quick=false;p.markerUntil=0;
- if(human(p))p.ready=Array(7).fill(0);
+ if(human(p)){p.ready=Array(7).fill(0);p.mag=[];p.mag[1]=arsenal[1].magazine}
  p.airJumped=p.boost=false;p.lift=0;p.killedBy=null;
  const pos=start??p.rift?.point??spawnPoint(p,p.id,population);
  p.rift=null;
@@ -1789,7 +1873,7 @@ function spawn(p,start,population=populationSize()){
  if(p===me){smirk=pain=0;cameraZ=p.z;look=land=0;ouch=kick=hit=walk=swap=noteTime=0;flash=.2;if(!start)sound('respawn')}
 }
 function preparePlayer(id,avatar){
- lostLife();berserk=null;
+ lostLife();powerDrop=null;
  activateMap(id);enemyDrops=[];nextIn=0;champion=null;secondsLeft=roundSeconds;
  suit=avatar??floor(rand()*4);
  clock=0;feed=[];orbs=[];rails=[];particles=[];corpses=[];winner=null;
@@ -1968,6 +2052,7 @@ function sight(a,b){
 }
 function free(x,y,r=.235,tiles=map){return !(wall(x-r,y-r,tiles)||wall(x+r,y-r,tiles)||wall(x-r,y+r,tiles)||wall(x+r,y+r,tiles))}
 function move(p,dx,dy){
+ if(chilled(p)){dx*=.5;dy*=.5}
  for(let q of players)if(p!==q&&!q.dead&&abs(p.z-q.z)<.87){
  let d=dist(q,p);if(d>0&&d<.62){let f=(.62-d)*.13/d;dx+=(p.x-q.x)*f;dy+=(p.y-q.y)*f}
  }
@@ -2015,7 +2100,7 @@ function swipe(p,t){
 function chooseTarget(p,priority,visible){
  let best,cost=Infinity,foundPlayer=false;
  for(const q of players){
-  if(q===p||q.dead||!hostile(p,q)||visible&&q.immune>0)continue;
+  if(q===p||q.dead||cloaked(q)||!hostile(p,q)||visible&&q.immune>0)continue;
   const player=human(q);
   if(foundPlayer&&!player)continue;
   const score=priority(q);
@@ -2109,7 +2194,7 @@ function flyBastion(p,dt){
  if(!t)return;
  const d=dist(p,t),a=atan2(t.y-p.y,t.x-p.x);
  p.angle=a;
- const stride=dt*(5.8+difficulty()*.65);
+ const stride=dt*(5.8+difficulty()*.65)*(chilled(p)?.5:1);
  // Close even while firing. Don't stop on a ledge above the target.
  // A player can stand on a roof. Descend there once the surface is visible.
  const roof=!free(t.x,t.y)||t.z>=6;
@@ -2188,6 +2273,10 @@ function fireAtTarget(p,t,d,a){
 }
 
 function bot(p,dt){
+ if(cloaked(p.target)){
+  p.target=p.rushLine=null;p.path=[];
+  p.think=p.charging=p.windup=p.salvo=p.rush=0
+ }
  if(!room){
   if(p.grounded>clock||p.stagger>clock){
    if(p.id===bastionId){
@@ -2209,7 +2298,7 @@ function bot(p,dt){
  p.rush=max(0,p.rush-dt);
  p.think-=dt;p.roam-=dt;p.react-=dt;
  // Interrupt a duel before the next swing if a player steps into view.
- if(p.think>0&&p.target&&!human(p.target)&&players.some(q=>human(q)&&!q.dead&&q.immune<=0&&sight(p,q)))p.think=0;
+ if(p.think>0&&p.target&&!human(p.target)&&players.some(q=>human(q)&&!q.dead&&!cloaked(q)&&q.immune<=0&&sight(p,q)))p.think=0;
  if(p.id===impId)return impBrain(p,dt);
  if(role.movement==='flying')return flyBastion(p,dt);
  if(p.think<=0){
@@ -2369,7 +2458,12 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  if(!lethal&&p!==q)value*=1-spawnGuard(q);
  const absorb=crowned(q) ? .6 : .42;
  const v=round(value),save=min(q.armor,round(v*absorb));
- if(!lethal)earnRecovery(p,q,shot,min(v,q.hp+save));
+ const dealt=min(v,q.hp+save);
+ if(!lethal)earnRecovery(p,q,shot,dealt);
+ if(dealt>0&&p!==q&&!p.dead&&(!shot.owner||shot.life===p.deaths)){
+  if(hasPower(p,'VAMPIRE'))p.hp=min(p.spawnHealth,p.hp+round(dealt*.4));
+  if(hasPower(p,'FROSTBITE'))q.frostUntil=clock+2
+ }
  q.armor-=save;q.hp-=v-save;q.hurt=.12;
  if(v>0&&human(q)){
   const event={at:quant(clock),yaw:hitBearing(q,p,shot),amount:v};
@@ -2394,6 +2488,8 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
   bit.vx+=(q.x-p.x)*force;bit.vy+=(q.y-p.y)*force
  }
  if(q.hp<=0){
+ if(powerDrop?.holder===q)powerDrop=null;
+ q.frostUntil=0;
  resetTrigger(q);q.hp=0;q.deaths++;
  q.dead=human(q)?playerRespawnDelay():q.id===impId?1.25-.5*pressure():2.65-pressure();
  p.kills+=q===p?-1:1;
@@ -2433,7 +2529,7 @@ function selectGun(k){
  equip(me,k)
 }
 function available(p,k){
- return k===fang?human(p):!!(p.owned&(1<<k))&&p.ammo[k]>0
+ return k===fang?human(p):!!(p.owned&(1<<k))&&supply(p,k)>0
 }
 function nextWeapon(p,dir=1,manual=false){
  const start=rank(p.gun);
@@ -2484,7 +2580,7 @@ function railLineup(p,slope){
  const muzzle={x:p.x,y:p.y,z:p.z+.54},dx=cos(p.angle),dy=sin(p.angle);
  let count=0,range;
  for(const q of players){
-  if(q===p||q.dead||empowered(q)||(q.immune>0&&!empowered(p)))continue;
+  if(q===p||q.dead||phantom(q)||empowered(q)||(q.immune>0&&!empowered(p)))continue;
   const d=railDistance(muzzle,dx,dy,slope,q);
   if(d===Infinity)continue;
   range??=railRange(p,dx,dy,slope);
@@ -2515,12 +2611,14 @@ function advanceRails(dt){
 }
 function shoot(p,a,charge=0){
  const k=p.gun;
- if(p.dead||p.cool>0||winner||melee(p))return;
- if(k!==fang&&p.ammo[k]<=0){
+ if(p.dead||p.cool>0||winner||melee(p)||reloading(p))return;
+ if(k!==fang&&supply(p,k)<=0){
   if(human(p))equip(p,nextWeapon(p));
   return
  }
+ if(k!==fang&&phantom(p))powerDrop.reveal=clock+.8;
  p.lastGun=null;p.cool=cooldown[k]*(solo(p)&&frenzy() ? .68 : 1);
+ if(k!==fang&&boosted(p))p.cool/=1.5;
  if(p.ready)p.ready[k]=clock+p.cool;
  p.burst=k===5?.06:.095;
  if(p.immune>0)p.immune=0; // Repeated shots must never restart the guard.
@@ -2545,9 +2643,14 @@ function shoot(p,a,charge=0){
  if(!room&&p===me){
   const {x,y}=landingPoint(p);lastShot={x,y,time:clock}
  }
- p.ammo[k]--;
+ if(p.mag)p.mag[k]=supply(p,k)===1?undefined:loaded(p,k)-1;
+ if(!boosted(p))p.ammo[k]--;
+ if(reloading(p)){
+  p.cool=reloadTime(p);
+  p.ready[k]=clock+p.cool
+ }
  fireGun(p,a,k,charge);
- if(!p.ammo[k]&&human(p)){
+ if(!supply(p,k)&&human(p)){
   resetTrigger(p);p.lastGun=k;p.gun=nextWeapon(p);
   if(p.ready)p.cool=max(.105,p.ready[p.gun]-clock)
  }
@@ -2599,7 +2702,7 @@ function fireGun(p,a,k,charge){
  // a closer fighter on a different floor pull the shot off the crosshair.
  const steep=k!==4&&human(p)&&abs(pitch)>=.38;
  const targets=players.filter(q=>{
-  if(q===p||q.dead||!hostile(p,q)||q.immune>0&&!empowered(p))return false;
+  if(q===p||q.dead||(!human(p)&&cloaked(q))||!hostile(p,q)||q.immune>0&&!empowered(p))return false;
   const d=dist(p,q);
   if(hypot(d,q.z-p.z)>range)return false;
   if(view&&!view.arcPoint(p,q,cs,sn,p.z+.54))return false;
@@ -2682,7 +2785,7 @@ function takeSupply(p,d){
 function tick(dt){
  clock+=dt;flash=max(0,flash-dt);ouch=max(0,ouch-dt);kick=max(0,kick-3.8*dt);swap=max(0,swap-dt);hit-=dt;noteTime-=dt;
  advanceFlinch(dt);
- updateBerserk();
+ updatePowerDrop();
  while(enemyDrops.length&&enemyDrops[0].until<=clock)enemyDrops.shift();
  for(let d of drops){if(d.t>0&&(d.t-=dt)<=0&&d.k==='w')relocate(d)}
  for(let p of players){
@@ -2705,6 +2808,9 @@ function tick(dt){
   continue
  }
  p.cool-=dt;p.burst-=dt;p.hurt-=dt;p.immune-=dt;
+ if(p.mag)for(const k of ranks){
+  if(p.mag[k]===0&&p.ready[k]<=clock)fillMagazine(p,k)
+ }
  if(p===me){
  if(!room){
   if(p.heat===100&&!frenzy()){p.heat=0;p.blast=false}
@@ -2716,7 +2822,7 @@ function tick(dt){
  trigger(p,dt,mouse||keys.KeyJ,held);held=false
  }else if(p.peer)remote(p,dt);else bot(p,dt);
  if(human(p)||botRoles[p.id].movement!=='flying')gravity(p,dt);
- if(berserk?.x!=null)claimBerserk(p);
+ if(powerDrop?.x!=null)claimPower(p);
  if(p!==me&&p.id===impId)continue;
  for(const d of drops)if(d.t<=0&&inReach(p,d)&&takeSupply(p,d))d.t=supplyDelay(d);
  if(human(p))for(let i=enemyDrops.length-1;i>=0;i--){
@@ -3348,11 +3454,11 @@ function world(){
   const height=heights[tier];
   const hover=tier===4?.09+.035*sin(q.anim):0;
   const sprite=q.peer?null:currentArt.enemy(q,m,tier,clock);
-  project(q,q.z+height*.5+hover,height,sprite,{q,aspect:q.peer?modelAspect:undefined,shadow:true,light:empowered(q)?'#ff00196b':null})
+  project(q,q.z+height*.5+hover,height,sprite,{q,aspect:q.peer?modelAspect:undefined,shadow:true,light:holdsPower(q)&&!phantom(q)?powers[powerDrop.kind].color+'6b':null})
  }
- if(berserk?.x!=null){
-  const d=berserk;
-  project(d,ground(d.x,d.y)+.65+.09*sin(clock*3.6),.82+.035*sin(clock*5),items.berserk,{light:'#ff002448',shadow:true})
+ if(powerDrop?.x!=null){
+  const d=powerDrop;
+  project(d,ground(d.x,d.y)+.65+.09*sin(clock*3.6),.82+.035*sin(clock*5),powerArt.orbs[d.kind]??items.berserk,{light:powers[d.kind].color+'58',shadow:true})
  }
  for(const p of corpses){
   if(p.peer){
@@ -3447,7 +3553,7 @@ function world(){
   }
   continue
  }
- const aura=empowered(q)?min(32,max(4,s*.2)):0;
+ const aura=holdsPower(q)&&!phantom(q)?min(32,max(4,s*.2)):0;
  let wide=s*(aspect||(img?img.width/img.height:1)),l=max(0,floor(X-wide*.5-aura)),r=min(w,Math.ceil(X+wide*.5+aura));
  if(l>=r)continue;
  if(color){
@@ -3473,20 +3579,25 @@ function world(){
  // so players behind cover don't evict visible frames from the sprite cache.
  if(q?.peer){
   const gun=visibleGun(q),shot=q.immune>0||q.lastGun!=null&&q.burst<=0?-1:firingFrame(gun,q.burst);
-  img=model(suitArt,q.suit??q.id,q.angle-atan2(m.y-q.y,m.x-q.x),q.anim,q.air,shot,palette(q),gun,q.ammo[5]%2?-1:1)
+  img=model(suitArt,q.suit??q.id,q.angle-atan2(m.y-q.y,m.x-q.x),q.anim,q.air,shot,palette(q),gun,(q.mag?.[5]??q.ammo[5])%2?-1:1)
  }else if(corpse)img=model(suitArt,corpse.suit??corpse.id,0,0,false,-1,palette(corpse),corpse.gun);
  g.clip();
+ if(phantom(q)){
+  powerArt.cloak(g,img,X,Y,wide,s,viewTime);g.restore();continue
+ }
  if(flip||img.flip){g.translate(2*X,0);g.scale(-1,1)}
  if(rift!=null){drawRift(img,X,Y,s,baseY,rift);g.restore();continue}
  if(shadow){g.beginPath();g.ellipse(X,baseY,wide*.45,wide*.1,0,0,TAU);g.fillStyle='#10091496';g.fill()}
  if(q&&q.immune>0)g.globalAlpha=.5+sin(clock*24)*.25;
  if(aura){
-  glow(X,Y,s*.76,'#ff0016ed');
-  g.shadowColor='#ff001e';g.shadowBlur=aura;
+  const tint=powers[powerDrop.kind].color;
+  glow(X,Y,s*.76,tint+'ed');
+  g.shadowColor=tint;g.shadowBlur=aura;
   drawSprite(img,X,Y,wide,s);
   g.shadowColor='#fff1a1';g.shadowBlur=min(8,max(2,s*.035))
  }
- if(q&&!room&&q.stagger>clock)g.filter='brightness('+ (1.45+.45*sin(clock*24))+') sepia(1) saturate(6)';
+ if(chilled(q))g.filter='grayscale(1) sepia(1) hue-rotate(155deg) saturate(4)';
+ else if(q&&!room&&q.stagger>clock)g.filter='brightness('+ (1.45+.45*sin(clock*24))+') sepia(1) saturate(6)';
  else if(q?.windup>0)g.filter='brightness(180%) saturate(180%)';
  else if(q&&q.hurt>(q.peer?0:.07))g.filter='brightness(180%)';
  drawSprite(img,X,Y,wide,s);
@@ -3567,7 +3678,7 @@ function world(){
  }
  const slashing=showingSlash(m);
  const motion=opts.shake?{walk,speed:velocity,now:viewTime,round:roundId,dashDuration,w,h}:null;
- const muzzle=drawWeapon(g,m,palette(m),h*.51,m.burst>0?0:swap,w/2,bottom+recoil,size,glow,slashing?fang:visibleGun(m),motion);
+ const muzzle=drawWeapon(g,m,palette(m),h*.51,m.burst>0?0:swap,w/2,bottom+recoil,size,glow,slashing?fang:visibleGun(m),motion,reloadTime(m));
  if(players.some(p=>p.arc))drawLightning(camera,m,cs,sn,eye,muzzle.x,muzzle.y,size);
  if(discharge)railDischarge(discharge.r,muzzle.x,muzzle.y,discharge.X,discharge.Y,size);
  if(!swap)chargeDisplay(m,muzzle.x,bottom,size,muzzle.y);
@@ -3580,6 +3691,9 @@ function world(){
    gr.addColorStop(0,'#aa000000');gr.addColorStop(1,'#ff1300');
    g.globalAlpha=ouch*1.6;rect(0,0,w,h,gr);g.globalAlpha=1
   }
+ }
+ if(holdsPower(m)&&!empowered(m)){
+  powerArt.overlay(g,powerDrop.kind,w,h,viewTime,powerDrop.life+clock-powerDrop.until,!!(powerDrop.reveal>clock))
  }
  if(empowered(m)){
   // Keep the reticle, HUD and white eyes at full contrast above the tint.
@@ -3761,22 +3875,22 @@ function dropBearing(p,drop,w,h){
  return {x:round(x),side,distance:max(1,round(hypot(dist(p,drop),z))),z}
 }
 function drawDrop(p,h){
- const mark=dropBearing(p,berserk,W,h);
+ const mark=dropBearing(p,powerDrop,W,h);
  if(!mark)return;
  const {x,side,distance,z}=mark;
  // Stay below the map and clear the crosshair when facing the drop.
  const edge=clamp((178-min(x,W-x))/31);
  const y=round(h*.51-53+edge*53);
- const red='#ff404a',paper='#fff6d7';
+ const accent=powers[powerDrop.kind].color,paper='#fff6d7';
  rect(x-26,y-11,52,22,'#1b0309ee');
- rect(x-26,y-11,52,1,red);
+ rect(x-26,y-11,52,1,accent);
  txt(distance+'M',x+6,y-5,1.5,paper,'center',1);
  const u=x-17;
- poly(red,u,y-7,u+6,y,u,y+7,u-6,y);
+ poly(accent,u,y-7,u+6,y,u,y+7,u-6,y);
  poly(paper,u,y-3,u+3,y,u,y+3,u-3,y);
  const dx=side,dy=side?0:z>1?-1:1;
  const ax=x+dx*28,ay=y+dy*13;
- for(const [size,color] of [[9,ink],[6,red]]){
+ for(const [size,color] of [[9,ink],[6,accent]]){
   poly(color,ax+dx*size,ay+dy*size,ax-dy*size,ay+dx*size,ax+dy*size,ay-dx*size)
  }
 }
@@ -3791,7 +3905,10 @@ function paintStatus(p){
  g.save();g.translate(W/2,0);g.scale(min(1,W/640),1);g.translate(-320,0);
  g.drawImage(bar,0,0);
  if(p.gun!==fang)g.drawImage(ammoSprites[p.gun],10,14,26,21);
- const counter=p.gun===fang?[63,weaponNames[p.gun],'MELEE',gold]:[63,p.ammo[p.gun],weaponNames[p.gun],gold];
+ const magazine=p.mag?.[p.gun],busy=reloading(p);
+ const counter=p.gun===fang?[63,weaponNames[p.gun],'MELEE',gold]:
+  [63,magazine??p.ammo[p.gun],busy?'RELOAD':weaponNames[p.gun],busy?'#ff633b':gold];
+ if(magazine!=null)txt(boosted(p)?'INF':'/'+(p.ammo[p.gun]-magazine),102,16,1.5,bone,'center',1);
  for(let [x,n,label,c] of [counter,[177,p.hp,'HEALTH','#ff522f'],[463,p.armor,'ARMOR','#55dfed'],[577,p.kills,'FRAGS',bone]]){
  txt(n,x+1,12,3,black,'center',2,1,3);txt(n,x,10,3,gradient(10,21,'#fff5ce',c,c),'center',2,1,3);
  if(label==='FRAGS'&&streak>=2)txt('FRAGS / '+streak+' STREAK',x,35,1,gold,'center');
@@ -3800,14 +3917,14 @@ function paintStatus(p){
  for(let j=0;j<slots.length;j++){
   const x=j?254+((j-1)%3)*12:242,y=j===0?19:j<=3?10:27;
   const k=slots[j];if(k===p.gun)bevel(x-6,y-2,12,15,'#b57836','#682719','#321614');
-  txt(j,x,y,1.5,k===p.gun?gold:k===fang?bone:p.ammo[k]?tierColors[j-1]:p.owned&(1<<k)?dim:'#44393d','center',1)
+  txt(j,x,y,1.5,k===p.gun?gold:k===fang?bone:supply(p,k)?tierColors[j-1]:p.owned&(1<<k)?dim:'#44393d','center',1)
  }
  txt(room?'MAP':'LIMIT',380,12,1,dim,'center',0,2);
  txt(room?mapId+1:limit,380,24,2,gold,'center',1);g.restore();
 }
 function hud(h){
  const p=me;
- const key=[W,mapId,p.gun,p.ammo,p.owned,p.hp,p.armor,p.kills,streak,room?'map'+mapId:'limit'+limit].join('|');
+ const key=[W,mapId,p.gun,p.ammo,p.mag?.[p.gun],boosted(p),p.owned,p.hp,p.armor,p.kills,streak,room?'map'+mapId:'limit'+limit].join('|');
  if(key!==statusKey){
   if(statusStrip?.canvas.width!==W)statusStrip=surface(W,50);
   const previous=g;
@@ -3817,6 +3934,10 @@ function hud(h){
  }
  g.drawImage(statusStrip.canvas,0,h);
  g.save();g.translate(W/2,h);g.scale(min(1,W/640),1);g.translate(-320,0);
+ if(!p.dead&&reloading(p)){
+  rect(12,5,102,3,'#451719');
+  rect(12,5,round(102*clamp(1-p.cool/reloadTime(p))),3,gold)
+ }
  if(secondWindActive()&&!p.dead&&p.recovery<recoveryTarget){
   rect(139,5,76,3,'#451719');
   rect(139,5,floor(76*p.recovery/recoveryTarget),3,'#ff815e')
@@ -3867,22 +3988,24 @@ function hud(h){
  }
  else if(!p.dead&&p.armor>=armorCap&&drops.some(d=>d.k==='a'&&d.t<=0&&inReach(p,d)))heavy('ARMOR FULL',W/2,33,2,'#55dfed','center');
  const guard=spawnGuard(p),shielded=p.immune>0&&!p.dead;
- if(berserk&&!arenaWaiting()){
-  const remaining=berserk.until-clock;
-  const waiting=!berserk.holder&&berserk.x==null;
-  const mine=empowered(p);
-  const label=waiting?'DROP INBOUND IN '+max(1,Math.ceil(remaining-1e-8))+'S':
-   mine?'BERSERK  /  '+max(1,Math.ceil(remaining))+'S':
-   berserk.holder?berserk.holder.name+' IS BERSERK': 'BERSERK DROP';
-  if(mine||waiting||remaining>(berserk.holder?berserk.life:orbLife)-2){
+ if(powerDrop&&!arenaWaiting()){
+  const remaining=powerDrop.until-clock;
+  const waiting=!powerDrop.holder&&powerDrop.x==null;
+  const mine=holdsPower(p),{kind}=powerDrop,{color}=powers[kind];
+  const name=mine&&kind==='PHANTOM'&&!cloaked(p)?'REVEALED':kind;
+  const label=waiting?kind+' IN '+max(1,Math.ceil(remaining-1e-8))+'S':
+   mine?name+'  /  '+max(1,Math.ceil(remaining))+'S':
+   powerDrop.holder?powerDrop.holder.name+' / '+kind:kind+' DROP';
+  if(mine||waiting||remaining>(powerDrop.holder?powerDrop.life:orbLife)-2){
    const y=h-(shielded||guard?56:30)-(room?0:17);
-   rect(W/2-103,y,206,24,'#340013ee');
-   rect(W/2-103,y,206,1,'#ff4246');
+   rect(W/2-111,y,222,24,'#120b16ee');
+   rect(W/2-111,y,222,1,color);
    heavy(label,W/2,y+5,1.5,'#fff4de','center');
-   const duration=mine?berserk.life:waiting?dropWarning:0;
-   if(duration)rect(W/2-80,y+19,round(160*clamp(remaining/duration)),3,'#ff3542')
+   const duration=mine?powerDrop.life:waiting?dropWarning:0;
+   if(duration)rect(W/2-80,y+19,round(160*clamp(remaining/duration)),3,color)
   }
  }
+ if(chilled(p)&&!p.dead)txt('SLOWED',W/2,h*.51+22,1.5,'#89eaff','center',1);
  if((shielded||guard)&&!arenaWaiting()){
   const width=round(96*(guard||clamp(p.immune/spawnShield)));
   const label=guard?'GUARD '+Math.ceil(100*guard)+'%':'SPAWN SHIELD';
@@ -3893,7 +4016,7 @@ function hud(h){
  }
  if(!room&&!p.dead){
   const level=floor(p.heat/25),color=['#ffa557','#ffac45','#ff7539','#ff4740','#ffda5c'][level];
-  const label=['HEAT','HEATED','BURNING','OVERDRIVE','RIFTBURN'][level];
+  const label=['HEAT','HEATED','BURNING','QUICKDRAW','RIFTBURN'][level];
   const y=h-14;
   rect(W/2-89,y-3,178,17,'#10050cef');
   txt(label,W/2-82,y,1,color,'left',1);
@@ -3982,7 +4105,7 @@ function mapKey(){
   const x=102+(i-1)*86;
   stamp(mapLifts[i],x,331,2);txt(lifts[i].name,x+10,328,1,lifts[i].color,'left',1)
  }
- stamp(mapItems.berserk,358,331,2);txt('BERSERK',370,328,1,bone,'left',1);
+ stamp(mapItems.berserk,358,331,2);txt('POWER',370,328,1,bone,'left',1);
  txt('STEER IN THE AIR',534,328,1,bone,'right',1)
 }
 function mapFloor(level){
@@ -4022,17 +4145,18 @@ function automap(){
    if(needsAmmo(me,d.gun))stamp(mapAmmo[d.gun],x,y)
   }else stamp(d.k==='w'?mapGuns[rank(d.gun)-1]:mapItems[d.k],x,y)
  }
- for(const q of players)if(q!==me&&!q.dead){
+ for(const q of players)if(q!==me&&!q.dead&&!phantom(q)){
   const x=floor(q.x*scale),y=floor(q.y*scale);
   stamp(q.peer?mapHumans[q.color??q.slot]:mapBots[q.id],x,y);
   if(abs(q.z-me.z)>.48)rect(x-1,y+(q.z>me.z?-4:4),3,1,bone)
  }
- if(berserk?.x!=null){
-  const x=floor(berserk.x*scale),y=floor(berserk.y*scale),pulse=clock%1;
-  glow(x,y,12+4*sin(clock*TAU),'#ff001fee');
-  g.save();g.globalAlpha=1-pulse;g.strokeStyle='#ff9280';g.lineWidth=1.5;
+ if(powerDrop?.x!=null){
+  const x=floor(powerDrop.x*scale),y=floor(powerDrop.y*scale),pulse=clock%1;
+  const tint=powers[powerDrop.kind].color;
+  glow(x,y,12+4*sin(clock*TAU),tint+'ee');
+  g.save();g.globalAlpha=1-pulse;g.strokeStyle=tint;g.lineWidth=1.5;
   g.beginPath();g.arc(x,y,6+8*pulse,0,TAU);g.stroke();g.restore();
-  stamp(mapItems.berserk,x,y)
+  stamp(powerArt.marks[powerDrop.kind]??mapItems.berserk,x,y)
  }
  const index=indexAt(me.x,me.y),layer=levelOf(terrain[index]);
  txt(steps[index]?'STAIRS':levelNames[layer],1,mapPixels+4,1,bone,'left',1);
@@ -4084,9 +4208,16 @@ const voices=new Map();
 let speaking,lastDropCall,dropVoice;
 function callAnnouncer(){
  // Compare stages, not object identity. Each network snapshot rebuilds them.
- const call=berserk&&!arenaWaiting()&&berserk.x==null?(berserk.holder?'BERSERK':'DROP INBOUND'):null;
- const fresh=call&&lastDropCall!==call&&berserk.until-clock>(berserk.holder?berserk.life:dropWarning)-.4;
+ const call=powerDrop&&!arenaWaiting()&&powerDrop.x==null?(powerDrop.holder?powerDrop.kind:'DROP INBOUND'):null;
+ const fresh=call&&lastDropCall!==call&&powerDrop.until-clock>(powerDrop.holder?powerDrop.life:dropWarning)-.4;
  lastDropCall=call;
+ if(fresh&&call!=='BERSERK'&&call!=='DROP INBOUND'){
+  if(ac?.state==='running'&&opts.sound&&!document.hidden){
+   if(call==='OVERDRIVE')powerArt.windup(ac,bus,opts.sound);
+   else sound('power',.8,null,me,call==='HASTE'?1.5:call==='VAMPIRE'?.7:1)
+  }
+  return
+ }
  const award=medal&&!medal.called&&clock-medal.time<=.4;
  if(medal)medal.called=true;
  const signature=award&&medal.pierced>=3;
@@ -4409,6 +4540,7 @@ async function prepareScenery(level){
 const match=matchLoader(async()=>{
  drawWeapon=createWeaponView(surface);
  const audio=window.AudioContext?import('./match-audio.js'):null;
+ const art=import('./power-effects.js');
  // Yield between batches to keep input responsive on slower devices.
  async function paint(){
   for(const batch of [paintFields,paintPortals]){
@@ -4418,7 +4550,8 @@ const match=matchLoader(async()=>{
  }
  const suits=offline?null:playerSheet(import('./suits.webp?inline'));
  const heads=offline?null:playerSheet(import('../image-assets/avatars/heads.webp?inline'),40);
- const [effects,body,faces]=await Promise.all([audio,suits,heads,paint(),loadPilots()]);
+ const [effects,body,faces,visuals]=await Promise.all([audio,suits,heads,art,paint(),loadPilots()]);
+ powerArt=visuals.createPowerEffects(surface,powers);
  suitArt={body,faces};
  if(offline)await prepareScene(prepareMap(0));
  return effects
