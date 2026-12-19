@@ -4821,7 +4821,7 @@ function action(){
    startPrepared(()=>startMatch(s==='NEXT MAP'?nextMap():0))
   })
  }
- else if(s==='END MATCH'||s==='MAIN MENU'){const online=!!room;disconnect();menu();if(online)loadRecords()}
+ else if(s==='END MATCH'||s==='MAIN MENU'){const ranked=room&&!room.code;disconnect();menu();if(ranked)loadRecords()}
  else if(s==='BACK')menu(from);
  else if(s==='CONTROLS'||s==='OPTIONS'){from=page;menu(s.toLowerCase())}
  else if(page==='options'){change(1);sound('menu')}
@@ -4955,7 +4955,7 @@ async function loadRecords(){
   showRecords(null,'SCORES OFFLINE');
  }
 }
-if(connectRoom)loadRecords();
+
 // The sparks move every frame. Repaint the lettering, shadow and controls
 // only when the selection changes. The score panel updates independently.
 let homePanel;
@@ -4985,6 +4985,9 @@ function drawHomePanel(){
  g.drawImage(homePanel.layer.canvas,0,0)
 }
 function drawMenu(){
+ // A direct invitation can go straight into a private match without ever
+ // showing the leaderboard or loading its character portraits.
+ if(connectRoom&&!records&&page==='home'&&!joinDialog.open&&!loading.open)loadRecords();
  buttons=[];g=ctx;menuTransform=null;
  if(page==='pause'||page==='end'||((page==='options'||page==='controls')&&from==='pause')){world();rect(0,0,W,H,'#0e060ade')}
  else art();

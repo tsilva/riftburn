@@ -225,9 +225,44 @@ try{
   }
   console.log(capacity,'sessions received at least',Math.min(...first.map(ws=>ws.frames)),'frames over',duration/1000,'seconds');
 
+  const saturation=process.argv.includes('--capacity');
+  async function exercise(all,period){
+    const ack=p=>p.state.ack[p.state.p.findIndex(row=>row[1]===p.id)];
+    const previous=all.map(p=>p.frames),before=all.map(ack),started=Date.now();
+    // Exercise every control path while all room timers run concurrently.
+    while(Date.now()-started<4000){
+      const time=performance.now();
+      for(const p of all){
+        p.turn=Math.sin(samples/20);
+        p.link.update(time);
+      }
+      samples++;
+      await delay(period);
+    }
+    const minFrames=Math.min(...all.map((p,i)=>p.frames-previous[i]));
+    const minInputs=Math.min(...all.map((p,i)=>ack(p)-before[i]));
+    console.log(all.length,'seats over',Date.now()-started,'ms, minimum frames',minFrames,'minimum input advance',minInputs);
+    assert(minInputs>=15,'Every seat must receive fresh acknowledgements');
+    // A single simulated host should sustain the same floor as the first room.
+    // The local runtime also runs all seven hosts on one machine. Report that
+    // throughput separately from the per-host check and the admission limit.
+    if(all.length===72)assert(minFrames>=40,'Shared host below 10 snapshots/s');
+    else if(minFrames<40)console.warn('Fleet below 10 snapshots/s on this machine');
+    assert(all.every(p=>p.sockets.filter(s=>!s.aux).length===1));
+  }
+  async function privateParty(i){
+    const owner=player('create');
+    await until(()=>owner.created,'Cannot open private room '+i);
+    const party=[owner,...Array.from({length:31},()=>player(owner.created))];
+    await until(()=>party.every(p=>humans(p).length===32),'Private seats missing');
+    const members=new Set(party.map(p=>p.id));
+    for(const p of party)assert.deepEqual(new Set(humans(p)),members);
+    return party;
+  }
+  const parties=[];
   const publicClients=first.slice(1);
   for(let i=1;i<arenas;i++){
-    const group=Array.from({length:capacity},()=>open());
+    const group=Array.from({length:capacity},()=>saturation?player():open());
     publicClients.push(...group);
     try{
       await until(()=>group.every(ws=>ws.id),'Reserved room did not admit its players');
@@ -236,29 +271,24 @@ try{
         .map(ws=>ws.failure||ws.code||ws.readyState));
       throw error;
     }
+    if(saturation&&i===1){
+      parties.push(...await privateParty(0));
+      await exercise([...first,...group,...parties],50);
+    }
   }
   const overflow=open();
   await until(()=>overflow.code,'No overflow response');
   assert(overflow.full);assert.equal(overflow.code,4001);
   first[0].link.leave();
   await until(()=>humans(first[1]).length===capacity-1,'Closed session retained its seat',4000);
-  const replacement=open();
+  const replacement=saturation?player():open();
   await until(()=>humans(replacement).length===capacity,'Vacated seat not reassigned',4000);
   assert(replacement.state.p.some(row=>row[1]===first[1].id));
   assert(!replacement.state.p.some(row=>row[1]===first[0].id));
   console.log(capacity*arenas,'seats, overflow, disposal and vacancy routing passed');
-  if(process.argv.includes('--capacity')){
+  if(saturation){
     publicClients.push(replacement);
-    const parties=[];
-    for(let i=0;i<8;i++){
-      const owner=player('create');
-      await until(()=>owner.created,'Cannot open private room '+i);
-      const party=[owner,...Array.from({length:31},()=>player(owner.created))];
-      await until(()=>party.every(p=>humans(p).length===32),'Private seats missing');
-      const members=new Set(party.map(p=>p.id));
-      for(const p of party)assert.deepEqual(new Set(humans(p)),members);
-      parties.push(...party)
-    }
+    for(let i=1;i<8;i++)parties.push(...await privateParty(i));
     const extra=player('create'),full=player(parties[0].created);
     await until(()=>extra.error&&full.error,'Missing private overflow response');
     assert.equal(extra.error,'ROOMS BUSY');
@@ -266,6 +296,7 @@ try{
     const all=[...publicClients,...parties],previous=all.map(p=>p.frames);
     assert.equal(new Set(all.map(p=>p.id)).size,456);
     await until(()=>all.every((p,i)=>p.frames>previous[i]),'Missing concurrent snapshots');
+    await exercise(all,150);
     console.log('200 public and 256 private players received concurrent frames, both private limits enforced')
   }
 }finally{

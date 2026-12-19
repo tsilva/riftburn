@@ -41,7 +41,7 @@ function needsUpdate(input,previous,elapsed){
 // The primary socket owns the seat and works on its own. Use a separate
 // input session for frequent changes, bounded by work rather than elapsed
 // time. An idle client doesn't need to renew its input connection.
-function inputChannel(primary,key,Socket){
+function inputChannel(primary,key,Socket,deferred){
   let link,active=false,closed=false,retry,handshake,watchdog;
   let count=0,sequence=0,ack=0,latest,failed=0,renewAt=0;
   function reset(){
@@ -74,9 +74,12 @@ function inputChannel(primary,key,Socket){
     };
     ws.onerror=ws.onclose=()=>{if(link===ws)fallback()};
   }
-  open();
+  if(!deferred)open();
   return {
     send(input){
+      // A creator copying the link only sends menu heartbeats. Keep them
+      // on the primary socket until the first gameplay sample.
+      if(deferred&&input[2]!==4){deferred=false;open()}
       latest=JSON.stringify([...input,++sequence]);
       if(!active||renewAt)return primary.send(latest);
       if(link.readyState!==1||link.bufferedAmount>4096)return fallback();
@@ -157,7 +160,7 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,o
       if(!api.receive(self,state))return;
       if(!ready){
         previous=null;last=sent=-Infinity;suspended=false;
-        if(typeof key==='string')channel=inputChannel(ws,key,Socket);
+        if(typeof key==='string')channel=inputChannel(ws,key,Socket,creating);
       }
       if(channel)channel.confirm(state.ack?.[state.p.findIndex(row=>row[1]===self)]);
       ready=true;failures=fullAttempts=0;

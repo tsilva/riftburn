@@ -84,26 +84,31 @@ function matchmaking(){
   const ROOM={
     idFromName:name=>name,
     get(name){
-      assert.match(name,/^arena-([1-9]|10)$/);
-      if(!rooms.has(name))rooms.set(name,0);
-      return {async fetch(input){
+      assert.match(name,/^games-[0-4]$/);
+      const base=Number(name.slice(-1))*2;
+      const pair=['arena-'+(base+1),'arena-'+(base+2)];
+      return {async fetch(input,options){
         const path=new URL(input.url??input).pathname;
         if(path==='/count'){
           probes.push(name);
-          if(offline.has(name))throw Error('Unavailable');
-          return {ok:true,json:async()=>rooms.get(name)};
+          if(pair.some(key=>offline.has(key)))throw Error('Unavailable');
+          return Response.json(pair.map(key=>rooms.get(key)??0));
         }
+        const index=Number(options.headers['X-Room']);
+        assert.equal(Math.floor(index/2),base/2);
+        const key=pair[index%2];
+        if(!rooms.has(key))rooms.set(key,0);
         assert.equal(input,'https://arena.internal/reserve');
         await new Promise(resolve=>setImmediate(resolve));
-        if(rooms.get(name)===publicSeats)return new Response(null,{status:409});
-        rooms.set(name,rooms.get(name)+1);
-        return name;
+        if(rooms.get(key)===publicSeats)return new Response(null,{status:409});
+        rooms.set(key,rooms.get(key)+1);
+        return key;
       }};
     }
   };
   const restart=()=>new Crucible({storage},{ROOM});
   let lobby=restart();
-  const vacant=name=>lobby.fetch(new Request('https://arena.internal/vacant?id='+name));
+  const vacant=name=>lobby.fetch(new Request('https://arena.internal/vacant?room='+(Number(name.split('-')[1])-1)));
   const join=(target=lobby)=>target.fetch(new Request('https://arena.internal/match'));
   return {rooms,probes,join,restart:()=>lobby=restart(),offline,vacant};
 }
@@ -117,7 +122,7 @@ test('simultaneous arrivals fill ten independent rooms, reserving each slot once
   const results=await Promise.all([...first,...overlap]);
   assert.deepEqual(results,Array.from({length:publicSeats*10},(_,i)=>'arena-'+(1+Math.floor(i/publicSeats))));
   assert.deepEqual([...rooms.values()],Array(10).fill(publicSeats));
-  assert.deepEqual(probes,['arena-1']);
+  assert.deepEqual(probes,['games-0']);
   assert.equal((await join()).status,409);
   assert.equal(rooms.size,10);
   probes.length=0;
@@ -126,7 +131,7 @@ test('simultaneous arrivals fill ten independent rooms, reserving each slot once
   rooms.set('arena-9',publicSeats-1);
   await vacant('arena-9');
   assert.equal(await join(),'arena-9');
-  assert.deepEqual(probes,['arena-9']);
+  assert.deepEqual(probes,['games-4']);
 });
 
 test('a cold lobby recovers from an occupied room discovered at reservation time',async()=>{
@@ -142,10 +147,10 @@ test('a cold lobby confirms overflow only after checking all ten rooms',async()=
   const {rooms,join,probes}=matchmaking();
   for(let i=1;i<=10;i++)rooms.set('arena-'+i,publicSeats);
   assert.equal((await join()).status,409);
-  assert.deepEqual(probes,[...rooms.keys()]);
+  assert.deepEqual(probes,['games-0','games-1','games-2','games-3','games-4']);
 });
 
-test('a missed vacancy notice expires and partial rooms are always ranked live',async t=>{
+test('a probe refreshes both rooms even after a missed vacancy notice',async t=>{
   t.mock.timers.enable({apis:['Date'],now:100});
   const {join,rooms,probes}=matchmaking();
   await join();
@@ -154,7 +159,8 @@ test('a missed vacancy notice expires and partial rooms are always ranked live',
   rooms.set('arena-1',publicSeats-1);
   probes.length=0;
   await join();
-  assert.deepEqual(probes,['arena-2']);
+  assert.deepEqual(probes,['games-0']);
+  rooms.set('arena-1',publicSeats-1);
   t.mock.timers.tick(5000);
   assert.equal(await join(),'arena-1');
 });
@@ -165,11 +171,11 @@ test('only the first departure from a full room notifies the lobby',async()=>{
     assert.equal(id,'matchmaker');
     return {fetch:async url=>requests.push(url)};
   }};
-  const room=new Crucible({id:'arena-3',waitUntil:p=>tasks.push(p)},{ROOM});
-  for(let i=0;i<publicSeats;i++)room.clients.set(i,{pending:true});
+  const room=new Crucible({id:'games-1',waitUntil:p=>tasks.push(p)},{ROOM}).room('2');
+  for(let i=0;i<publicSeats;i++)room.clients.set(i,{pending:true,room:2});
   room.remove(1);room.remove(2);room.remove(1);
   await Promise.all(tasks);
-  assert.deepEqual(requests,['https://arena.internal/vacant?id=arena-3']);
+  assert.deepEqual(requests,['https://arena.internal/vacant?room=2']);
 });
 
 test('fullest non-full room wins across departures, ties, eviction and idle cleanup',async()=>{
@@ -187,17 +193,17 @@ test('fullest non-full room wins across departures, ties, eviction and idle clea
   assert.equal(await join(),'arena-2');
   probes.length=0;
   assert.equal(await join(),'arena-2');
-  assert.deepEqual(probes,['arena-2']);
+  assert.deepEqual(probes,['games-0']);
   rooms.set('arena-2',0);
   assert.equal(await join(),'arena-1');
 });
 
-test('one unavailable room does not block the rest and is checked again',async()=>{
+test('one unavailable host does not block the rest and is checked again',async()=>{
   const {rooms,join,offline}=matchmaking();
   await join();
   rooms.set('arena-1',publicSeats-2);
   offline.add('arena-1');
-  assert.equal(await join(),'arena-2');
+  assert.equal(await join(),'arena-3');
   offline.clear();
   assert.equal(await join(),'arena-1');
 });
@@ -250,16 +256,16 @@ function receiver(){
   };
 }
 async function reserve(room){
-  return (await room.fetch(new Request('https://arena.internal/reserve'))).json();
+  return (await room.reservePublic(0)).json();
 }
 
 test('public reservations and private player and spectator limits are independent',async t=>{
   t.mock.timers.enable({apis:['setInterval']});
-  const arena=new Crucible({id:'arena-1'});
+  const arena=new Crucible({id:'games-0'}).room('0');
   for(let i=0;i<publicSeats;i++)assert((await reserve(arena)).id);
-  assert.equal((await arena.fetch(new Request('https://arena.internal/reserve'))).status,409);
+  assert.equal((await arena.reservePublic(0)).status,409);
 
-  const friends=new Crucible({id:'private'});
+  const friends=new Crucible({id:'games-0'}).room('A');
   const host=friends.reservePrivate(false);
   assert(friends.attach(host.id,receiver(),false,0));
   for(let i=0;i<8;i++)assert(friends.reservePrivate(true).id);
@@ -271,7 +277,7 @@ test('public reservations and private player and spectator limits are independen
 
 test('only the private input key controls the seat and only the primary socket owns it',async t=>{
   t.mock.timers.enable({apis:['setInterval']});
-  const room=new Crucible({id:'arena-1'});
+  const room=new Crucible({id:'games-0'}).room('0');
   const a=receiver(),b=receiver();
   const first=await reserve(room),second=await reserve(room);
   const keyA=room.attach(first.id,a,false,1),keyB=room.attach(second.id,b,true,1);
@@ -320,7 +326,7 @@ test('only the private input key controls the seat and only the primary socket o
 
 test('unclaimed, malformed and idle sessions expire without leaving a simulation running',async t=>{
   t.mock.timers.enable({apis:['setInterval','Date'],now:100});
-  const room=new Crucible({id:'arena-1'});
+  const room=new Crucible({id:'games-0'}).room('0');
   const a=receiver(),b=receiver(),c=receiver();
   const abandoned=await reserve(room);
   room.attach((await reserve(room)).id,a,true,0);
@@ -340,7 +346,7 @@ test('unclaimed, malformed and idle sessions expire without leaving a simulation
 
 test('a congested primary socket never holds up the room',async t=>{
   t.mock.timers.enable({apis:['setInterval','Date'],now:100});
-  const room=new Crucible({id:'arena-1'});
+  const room=new Crucible({id:'games-0'}).room('0');
   const slow=receiver(),fast=receiver();
   slow.bufferedAmount=300000;
   room.attach((await reserve(room)).id,slow,false,0);
@@ -547,7 +553,7 @@ test('names are sent once per connection, never in the address',t=>{
 test('the arena keeps chosen suits and resolves color conflicts without moving anyone',async t=>{
   t.mock.timers.enable({apis:['setInterval']});
   // Use the private pool so the three requested colors have no other claimants.
-  const room=new Crucible({id:'private'});
+  const room=new Crucible({id:'games-0'}).room('A');
   const a=receiver(),b=receiver(),c=receiver();
   for(const [client,suit,color] of [[a,3,17],[b,2,17],[c,0,'17']]){
     const {id}=room.reservePrivate(false);
@@ -651,7 +657,7 @@ test('one power drop countdown and landing spot for the whole arena, including l
 
 test('an empty room draws a fresh starting map each time it reopens',t=>{
   t.mock.timers.enable({apis:['setInterval','Date'],now:100});
-  const room=new Crucible({id:'arena-1'});
+  const room=new Crucible({id:'games-0'}).room('0');
   const random=t.mock.method(Math,'random');
   for(const [roll,map] of [[0,0],[1/3,1],[2/3,2],[.999,2],[.25,0]]){
     random.mock.mockImplementationOnce(()=>roll);
@@ -791,6 +797,8 @@ test('online bots fill eight seats, step aside for humans and return without res
 test('private directory serializes simultaneous reservations and recycles only vacant rooms',async t=>{
   t.mock.timers.enable({apis:['setInterval']});
   const storage=new Map(),pool=new Map();
+  let reads=0;
+  storage.get=key=>{reads++;return Map.prototype.get.call(storage,key)};
   storage.put=storage.set;
   const ROOM={idFromName:name=>name,get(name){
     if(!pool.has(name))pool.set(name,new Crucible({id:name},{ROOM}));
@@ -802,7 +810,10 @@ test('private directory serializes simultaneous reservations and recycles only v
   assert.notEqual(a.id,b.id);
   for(let i=1;i<8;i++)assert.equal((await lobby.findSeat(String(i),false)).index,i);
   assert.equal((await lobby.findSeat('other',false)).reason,'ROOMS BUSY');
-  const room=pool.get('friends-0');
+  assert.deepEqual([...pool.keys()],['games-0','games-1','games-2','games-3','games-5','games-6']);
+  assert.deepEqual([...pool.values()].map(host=>[...host.rooms.keys()]),[['A'],['B'],['C'],['D'],['E','F'],['G','H']]);
+  assert.equal(reads,1);
+  const room=pool.get('games-0').rooms.get('A');
   room.remove(a.id);
   assert.equal((await lobby.findSeat('other',false)).reason,'ROOMS BUSY');
   room.remove(b.id);
@@ -812,7 +823,7 @@ test('private directory serializes simultaneous reservations and recycles only v
 
 test('private spectators cannot send a move, hold a player seat or keep an empty room running',t=>{
   t.mock.timers.enable({apis:['setInterval','Date'],now:100});
-  const room=new Crucible({});
+  const room=new Crucible({}).room('A');
   const player=room.reservePrivate(false);
   assert(room.attach(player.id,receiver(),false,0));
   const viewers=Array.from({length:8},()=>room.reservePrivate(true));
@@ -944,7 +955,7 @@ test('empty public arenas simulate combat before the first spawn exactly once, e
 
 test('a pending seat does not keep an empty public match alive',t=>{
   t.mock.timers.enable({apis:['setInterval','Date'],now:100});
-  const room=new Crucible({id:'arena-1'});
+  const room=new Crucible({id:'games-0'}).room('0');
   const a=room.reserve(0),b=room.reserve(0),client=receiver();
   room.attach(a.id,receiver(),false,0);
   room.attach(b.id,client,true,0);
@@ -1004,7 +1015,7 @@ test('public pilots stagger visits, keep their identity across maps and yield to
 
 test('public pilots compete with player gear without taking a connection or a high score',t=>{
   t.mock.timers.enable({apis:['setInterval','Date'],now:100});
-  const room=new Crucible({id:'arena-1'});
+  const room=new Crucible({id:'games-0'}).room('0');
   const client=receiver(),{id}=room.reserve(0);
   room.attach(id,client,true,0);
   room.control(id,'{"nickname":"ACE","impSeats":true}');
@@ -1096,7 +1107,7 @@ test('private directory evicts the last player, stale callbacks and pending hand
   const directory=ROOM.get('friends-directory');
   const seat=(code,action='join')=>directory.findSeat(code,false,action);
   assert.equal((await seat('old')).reason,'NO PLAYERS');
-  const host=await seat('old','create'),room=ROOM.get('friends-0');
+  const host=await seat('old','create'),room=ROOM.get('games-0').rooms.get('A');
   assert(room.attach(host.id,receiver(),false,0));
   const guest=await seat('old');
   assert(room.attach(guest.id,receiver(),false,0));
@@ -1121,7 +1132,7 @@ test('private directory evicts the last player, stale callbacks and pending hand
 test('private opening waits for Play or a second participant, then never pauses again',t=>{
   t.mock.timers.enable({apis:['setInterval','Date'],now:100});
   for(const solo of [true,false]){
-    const room=new Crucible({});
+    const room=new Crucible({}).room('A');
     const host=room.reservePrivate(false,0,'code','create'),client=receiver();
     room.attach(host.id,client,false,0);
     const paused='[0,0,4,0,0,1,0,0]';
@@ -1139,4 +1150,61 @@ test('private opening waits for Play or a second participant, then never pauses 
     assert.equal(client.state.left,118);
     room.remove(host.id)
   }
+});
+
+test('one host keeps two public matches and a private match isolated and disposes them separately',async t=>{
+  t.mock.timers.enable({apis:['Date','setInterval'],now:100});
+  const host=new Crucible({});
+  const counts=()=>host.fetch(new Request('https://arena.internal/count')).json();
+  const reservePublic=i=>host.fetch(new Request('https://arena.internal/reserve',{headers:{'X-Room':String(i)}})).json();
+  const seats=[await reservePublic(0),await reservePublic(1),host.reservePrivate(false,0,'party','create')];
+  const clients=seats.map(()=>receiver());
+  const keys=seats.map(({room,id},i)=>host.rooms.get(String(room)).attach(id,clients[i],false,0));
+  assert.equal(host.rooms.size,3);
+  assert.deepEqual(await counts(),[1,1]);
+  assert(host.occupied(0));
+  assert.equal(host.attachInput('A'+keys[0].slice(1)),null);
+  const control=host.attachInput(keys[2]);
+  assert(control.input('[1,0,0,0,0,1,0,0,7]'));
+  t.mock.timers.tick(100);
+  for(const [i,{id}] of seats.entries()){
+    const {p,ack}=clients[i].state;
+    assert.equal(ack[p.findIndex(row=>row[1]===id)],i===2?7:0);
+    for(const other of seats)if(other.id!==id)assert(!p.some(row=>row[1]===other.id));
+  }
+  host.rooms.get('A').remove(seats[2].id);
+  assert(!host.occupied(0));
+  assert(!control.input('[1,0,0,0,0,1,0,0,8]'));
+  assert.equal(host.rooms.size,2);
+  assert.equal(host.reservePrivate(false,0,'party','join').reason,'NO PLAYERS');
+  assert.equal(host.rooms.size,2);
+  host.rooms.get('0').remove(seats[0].id);
+  assert.deepEqual(await counts(),[0,1]);
+  host.rooms.get('1').remove(seats[1].id);
+  assert.equal(host.rooms.size,0);
+});
+
+test('a creator waiting on the invite dialog needs only one socket',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  let paused=true;
+  const sockets=[];
+  class Socket {
+    constructor(url){this.url=url;sockets.push(this)}
+    readyState=1;bufferedAmount=0;sent=[];
+    send(data){this.sent.push(data)}
+    close(){this.readyState=3}
+    message(state){this.onmessage({data:JSON.stringify(state)})}
+  }
+  const link=connectRoom({suit:()=>0,receive:()=>true,hidden:()=>false,paused:()=>paused,
+    controls:()=>[1,0,0,0,0,1,0,0]},{Socket,invite:'create'});
+  const primary=sockets[0];
+  primary.message({id:'player',input:'private-key'});
+  primary.message({p:[[0,'player']],ack:[0]});
+  link.update(0);link.update(10000);
+  assert.equal(sockets.length,1);
+  assert.deepEqual(primary.sent.map(data=>JSON.parse(data)[2]),[4,4]);
+  paused=false;link.update(10050);
+  assert.equal(sockets.length,2);
+  assert.equal(JSON.parse(primary.sent[2])[8],3);
+  link.leave();
 });
