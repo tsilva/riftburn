@@ -103,10 +103,9 @@ cwebp -q 79 -m 6 -sharp_yuv -resize 1280 720 image-assets/sources/cover-source.p
 cwebp -q 79 -m 6 -sharp_yuv -resize 800 450 image-assets/sources/cover-source.png -o src/cover-small.webp
 ```
 
-CI exercises independent media URLs. Production still versions the entire
-graph together until the shared broker revision is trusted and pinned
-in both delivery workflows. Verify the reader's exact workflow reference
-and both registered digests before switching.
+Keep the CI fixture on the same packager revision used by the shared
+Riftburn build step. When updating the broker, verify the reader's exact
+workflow reference and both registered workflow digests before switching.
 
 Cloudflare caches the sealed Vite modules and the social card. Standalone
 WebP and compressed JSON paths returned DYNAMIC on the production asset

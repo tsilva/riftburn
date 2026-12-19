@@ -15,7 +15,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/broker-r2.yml@e51d3b38eb48591c8d10353cb571998a6a7d8e5d
+    uses: tsilva/.github/.github/workflows/broker-r2.yml@4e22e7ef05d762ee4341b2b2f0afffbb9b4d7cf1
     with:
       promote: true
       assets: true
@@ -113,7 +113,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@e51d3b38eb48591c8d10353cb571998a6a7d8e5d
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@4e22e7ef05d762ee4341b2b2f0afffbb9b4d7cf1
     with:
       operation: promote
       deployment: ${{ needs.stage.outputs.deployment }}
