@@ -1,9 +1,9 @@
 // Tiers own the odds and network IDs. Adding a variant never adds another
 // ticket to the draw. Keep these lists in progression / keyboard order.
 export const enemyTiers=[
- {tier:1,id:4,base:'imp',      unlock:0, weight:45,late:30},
- {tier:2,id:1,base:'ravager',  unlock:8, weight:28,late:26},
- {tier:3,id:3,base:'veil',     unlock:20,weight:16,late:23},
+ {tier:1,id:4,base:'imp',      unlock:0, weight:45,late:30,packSize:5,joinChance:1},
+ {tier:2,id:1,base:'ravager',  unlock:8, weight:28,late:26,packSize:3,joinChance:.4},
+ {tier:3,id:3,base:'veil',     unlock:20,weight:16,late:23,packSize:2,joinChance:.1},
  {tier:4,id:2,base:'bastion',  unlock:40,weight:8, late:14,unique:true},
  {tier:5,id:0,base:'skeleton', unlock:60,weight:3, late:7, unique:true}
 ];

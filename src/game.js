@@ -1030,9 +1030,12 @@ function resetArena(){
  rollRoster();
  for(const p of players){
   const waiting=p.paused&&p.dead;
-  p.kills=p.deaths=p.humanFrags=p.botFrags=0;spawn(p,starts[p.slot%starts.length]);
+  p.kills=p.deaths=p.humanFrags=p.botFrags=0;
+  if(!human(p))continue;
+  spawn(p,starts[p.slot%starts.length]);
   if(waiting){p.dead=awaitingResume;p.hp=0}
  }
+ spawnSwarm();
  resetLoot()
 }
 function finishArena(){
@@ -1663,7 +1666,9 @@ function reinforcement(p){
  if(botRoles[id].unique&&(skill===2&&occupied||!introducedOrIncoming(id)&&(me.dead||me.immune>0)))return veilId;
  return id
 }
+const packsByEnemy=new Map();
 function rollRoster(){
+ packsByEnemy.clear();
  introduced.clear();lastShot=investigator=null;nextSearch=alertUntil=0;alertText='';matchPoint=false;
  const bots=players.filter(p=>!human(p));
  // A new round starts with no elite slots reserved by the old lineup.
@@ -1675,6 +1680,24 @@ const crowned=p=>!human(p)&&p.id===skeletonId;
 function fighterLabel(p){
  return human(p)?p.name:botRoles[p.id].label??p.name
 }
+// Keep a short run of reinforcements on the same side of the nearest player.
+// Always measure from the first portal so a pack can't wrap around the player.
+function packPoint(pack){
+ const {point,pilot}=pack;
+ if(pilot.dead||!players.includes(pilot)||dist(pilot,point)<3)return;
+ const angle=atan2(point.y-pilot.y,point.x-pilot.x);
+ let best=Infinity,pos;
+ for(const candidate of starts){
+  const distance=dist(candidate,point);
+  if(distance>9)continue;
+  const offset=abs(wrap(atan2(candidate.y-pilot.y,candidate.x-pilot.x)-angle));
+  if(offset>Math.PI/5||players.some(q=>q.rift?.point===candidate||
+   !q.dead&&dist(q,candidate)<(human(q)?5:1.5)))continue;
+  const score=distance+offset*6+(sight(point,candidate)?0:4);
+  if(score<best){best=score;pos=candidate}
+ }
+ return pos
+}
 function spawnPoint(p,id,population){
  let pos;
  // Score each start once. Equal scores keep map order.
@@ -1684,10 +1707,10 @@ function spawnPoint(p,id,population){
  let best=-Infinity;
  for(const candidate of starts){
   if(reserved.has(candidate))continue;
-  let nearest=Infinity,playerDistance=Infinity,risk=10;
+  let nearest=Infinity,playerDistance=Infinity,pilot,risk=10;
   for(const q of rivals){
    const d=dist(q,candidate);
-   if(human(q))playerDistance=min(playerDistance,d);
+   if(human(q)&&d<playerDistance){playerDistance=d;pilot=q}
    nearest=min(nearest,d);
    if(d-6<risk)risk=min(risk,d-(sight(q,candidate)?6:0))
   }
@@ -1695,15 +1718,29 @@ function spawnPoint(p,id,population){
   // Favor the outer four lanes by one full risk score, but never boost
   // a start within three tiles of a rival. Keep all starts as fallbacks.
   const perimeter=usePerimeter&&nearest>=3&&max(abs(candidate.x-N/2),abs(candidate.y-N/2))>=14;
-  // Keep one-hit enemies in the fight without spawning on top of anyone.
+  // Favor the side the nearest player can defend when starting a new swarm.
   const nearby=id===impId&&nearest>=3&&playerDistance>=5&&playerDistance<=10;
-  const score=risk-max(0,nearest-10)*.3+(perimeter?10:0)+(nearby?14:0);
+  const swarm=nearby?14+8*cos(atan2(candidate.y-pilot.y,candidate.x-pilot.x)-pilot.angle):0;
+  // Independent arrivals should also spread away from pending portals.
+  if(!human(p))for(const point of reserved)risk=min(risk,dist(point,candidate)-6);
+  const score=risk-max(0,nearest-10)*.3+(perimeter?10:0)+swarm;
   if(!pos||score>best){best=score;pos=candidate}
  }
  return pos
 }
 function openRift(p,id){
- p.rift={point:spawnPoint(p,id,populationSize()),id}
+ const {packSize,joinChance}=botRoles[id],pack=packsByEnemy.get(id);
+ // Moving a blocked portal doesn't count as another reinforcement.
+ if(!p.rift&&pack&&clock<pack.until&&pack.size<packSize&&(joinChance===1||rand()<joinChance)){
+  const point=packPoint(pack);
+  if(point){pack.size++;p.rift={point,id};return}
+ }
+ const point=spawnPoint(p,id,populationSize());
+ if(!p.rift&&packSize){
+  const pilot=players.filter(q=>human(q)&&!q.dead).sort((a,b)=>dist(a,point)-dist(b,point))[0];
+  if(pilot)packsByEnemy.set(id,{point,pilot,size:1,until:clock+4})
+ }
+ p.rift={point,id}
 }
 function spawnAngle(pos){
  // Corner spawns look along the staircase, clear of the corner buttresses.
@@ -1847,19 +1884,39 @@ function rewardKill(q,gun,aerial,execution){
  gainHeat(10+(aerial?15:0)+(execution?15:0)+(chain>=2?20:0));
  if(opts.shake&&(execution||gun===2||gun===3||gun===0))me.freeze=.04
 }
+// Line up the opening swarm ahead of each player. Only the opening
+// can use plain floor tiles. Later portals need networked start indices.
+function spawnSwarm(){
+ const bots=players.filter(p=>!human(p));
+ if(!bots.length)return;
+ const pilots=players.filter(human),placed=[];
+ // Leave the numbered starts clear for humans joining before the first tick.
+ const spots=locations.filter(q=>!travel[floor(q.x)+floor(q.y)*N]);
+ for(const [i,p] of bots.entries()){
+  if(!pilots.length){spawn(p,starts[p.slot]);continue}
+  const pilot=pilots[i%pilots.length];
+  const c=cos(pilot.angle),s=sin(pilot.angle);
+  // Keep the easy solo target just right of the crosshair.
+  if(!room&&!i){
+   const x=pilot.x+3*c-.95*s,y=pilot.y+3*s+.95*c;
+   if(free(x,y)&&sight(pilot,{x,y})){spawn(p,{x,y});placed.push(p);continue}
+  }
+  const depth=5+floor(i/pilots.length)*1.25;
+  const goal={x:pilot.x+c*depth,y:pilot.y+s*depth};
+  let best=Infinity,pos;
+  for(const q of spots){
+   const d=dist(q,goal);
+   if(d>=best||pilots.some(t=>dist(q,t)<5)||placed.some(t=>dist(q,t)<1.5))continue;
+   best=d;pos=q
+  }
+  spawn(p,pos);placed.push(p)
+ }
+}
 function startMatch(id=0){
  preparePlayer(id);
  for(let slot=1;slot<=7;slot++)players.push({name:'BOT',slot,kills:0,deaths:0});
  rollRoster();
- const firstImp=players.find(p=>p.id===impId);
- for(const p of players){
-  if(p===me)continue;
-  if(p!==firstImp){spawn(p,starts[p.slot]);continue}
-  // Give the player an easy first target just right of the crosshair.
-  const c=cos(me.angle),s=sin(me.angle);
-  const x=me.x+3*c-.95*s,y=me.y+3*s+.95*c;
-  spawn(p,free(x,y)&&sight(me,{x,y,z:ground(x,y)})?{x,y}:starts[p.slot])
- }
+ spawnSwarm();
  resetLoot();play();sound('begin')
 }
 let pad;

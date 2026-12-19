@@ -436,6 +436,65 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
+ function checkOpening(count){
+  const [pilot,...bots]=players;
+  assert.equal(bots.length,count);
+  for(const p of bots){
+   assert.equal(p.id,impId);
+   assert(abs(wrap(atan2(p.y-pilot.y,p.x-pilot.x)-pilot.angle))<Math.PI/7);
+   assert(free(p.x,p.y)&&!travel[floor(p.x)+floor(p.y)*N]);
+   assert(players.every(q=>q===p||dist(p,q)>=1.5));
+   if(room)assert(dist(pilot,p)>=5&&starts.every(s=>dist(s,p)>1.5))
+  }
+ }
+ for(let m=0;m<layouts.length;m++){startMatch(m);checkOpening(7)}
+ room={};me={x:N/2,y:N/2};players=[];
+ arena.roster(null,[['one',{suit:0,impSeats:true}]]);
+ for(let m=0;m<layouts.length;m++){
+  resetArena();assert.equal(mapId,m);checkOpening(11);
+  const [pilot,a,b,c]=players;
+  for(const p of players.slice(1))p.dead=riftTime;
+  for(const p of [a,b,c])openRift(p,impId);
+  const points=[a,b,c].map(p=>p.rift.point);
+  assert.equal(new Set(points).size,3);
+  const angle=q=>atan2(q.y-pilot.y,q.x-pilot.x);
+  for(const point of points){
+   assert(starts.includes(point)&&dist(point,pilot)>=5);
+   assert(abs(wrap(angle(point)-angle(points[0])))<=Math.PI/5)
+  }
+  assert(arena.snapshot().rifts.every(([,index])=>index>=0))
+ }
+ console.log('Solo and arena swarms open ahead of the player and reserve distinct portals on one side')
+`);
+
+require('./simulation.cjs')(`
+ // Sample the join roll evenly. A separate arrival has open starts on the far side.
+ for(let m=0;m<layouts.length;m++){
+  startMatch(m);
+  const [pilot,a,b]=players;players=[pilot,a,b];
+  a.dead=b.dead=riftTime;
+  const pairs=[impId,ravagerId,veilId,bastionId].map(id=>{
+   let joined=0;
+   for(let i=0;i<10;i++){
+    Math.random=()=>(i+.5)/10;
+    packsByEnemy.clear();a.rift=b.rift=null;
+    openRift(a,id);openRift(b,id===bastionId?skeletonId:id);
+    if(dist(a.rift.point,b.rift.point)<=9)joined++
+   }
+   return joined
+  });
+  assert.deepEqual(pairs,[10,4,1,0]);
+  // A later death can follow a living leader after its warning has closed.
+  a.rift=b.rift=null;openRift(a,impId);spawn(a);
+  clock=1;openRift(b,impId);
+  assert(dist(a,b.rift.point)>=1.5&&dist(a,b.rift.point)<=9);
+  clock=5;b.rift=null;openRift(b,impId);
+  assert(dist(a,b.rift.point)>9)
+ }
+ console.log('Reinforcement grouping declines with tier and expires after a short run')
+`);
+
+require('./simulation.cjs')(`
  for(let map=0;map<layouts.length;map++){
   startMatch(map);clock=5;
   const [pilot,a,b]=players;players=[pilot,a,b];

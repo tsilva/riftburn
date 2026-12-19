@@ -14,6 +14,8 @@ Choose the closest existing combat role. Enemy tiers determine unlock time, spaw
 | 4 | Bastion | Gunship | Flying | Tactical | Projectile volley | 2.4 to 11 | 8 → 14 |
 | 5 | Crowned Skeleton | Hunter | Ground | Adaptive | Projectile burst or rocket | 12 | 3 → 7 |
 
+After the tier draw, `joinChance` controls whether a reinforcement tries to follow an earlier portal of its own tier. The first portal sets the direction and starts a four-second timer. `packSize` includes the first enemy. Swarms always try to group up to five, chargers have a 40% chance to join a group of up to three, and skirmishers have a 10% chance to form a pair. A full group, expired timer, failed roll or lack of a safe spot starts a new group. The two unique tiers spawn independently.
+
 Intelligence describes observed tactics. Basic enemies chase visible targets. Reactive enemies time a rush and recover. Tactical enemies manage distance or firing angles. Adaptive enemies prioritize vulnerable targets, dodge and lead shots. Changing this tag alone leaves the AI unchanged. The offline Bot Skill setting applies separately.
 
 Weapon tiers match keyboard slots. Tier 0 is always available, tier 1 is the starter and tiers 2 through 6 share the cache draw. A higher tier can have shorter reach. For example, Arc hits every enemy in view within five meters, provided terrain doesn’t block the shot.

@@ -44,6 +44,8 @@ Every bot starts the round in the map’s tier 1 swarm. Bots fight only at close
 
 From 1:00 remaining to 0:10, each new enemy is gradually more likely to be a shooter. Swarm enemies return in 1.25 seconds at the start and 0.75 seconds at the end. Other bots take 2.65 to 1.65 seconds.
 
+Look ahead at the start of a round. The swarm lines up in front of you, with separate groups for different players. Later, new swarms favor the direction the nearest player is facing. Watch the side where the first portal opens. Up to four more swarm enemies can follow from that direction over the next four seconds if there’s room. Chargers sometimes arrive in groups of two or three. Skirmishers rarely pair up. Gunships and hunters choose their own entry points.
+
 Players normally respawn after 2.1 seconds. In online rooms above eight players, the delay shortens with each additional player, with another 0.2 to 0.3 seconds taken off when Second Wind is active. You can still take damage with the online arena menu open. If you die, the countdown runs while the menu is open. Once it ends, you respawn as soon as you resume play, with your full spawn shield.
 
 Watch for **fiery floor portals**. During the last 0.7 seconds of a bot’s respawn, a ring opens and the enemy rises through it. It can’t attack or take damage until the ring closes. If someone stands on the opening, the portal reopens elsewhere with a fresh warning. Bots filling empty seats mid-round arrive the same way. Only cyan portals teleport you.

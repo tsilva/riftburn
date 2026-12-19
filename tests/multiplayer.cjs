@@ -73,7 +73,8 @@ require('./simulation.cjs')(`
  assert.notEqual(palette(other)[0],palette(me)[0]);
  assert.equal(new Set(humanColors.map(c=>c[0])).size,humanColors.length);
  const old=other.y;
- arena.input('second',[1,0,0,Math.PI/2,0,1,1,0]);
+ // Fire into the floor to avoid killing a swarm enemy before the scripted frag.
+ arena.input('second',[1,0,0,Math.PI/2,-.5,1,1,0]);
  for(let i=0;i<30;i++)tick(.01);
  assert(other.y>old);
  assert(other.ammo[1]<48);
