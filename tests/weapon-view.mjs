@@ -3,57 +3,84 @@ import assert from 'node:assert/strict';
 import {createWeaponView,tintArmor,firingFrame} from '../src/weapon-view.js';
 
 import {model,modelAspect} from '../src/models.js';
-import {sideWeapon,pickupFrames,pumpTravel} from '../src/armory.js';
+import {equipArt,sideWeapon,pickupFrames,pumpTravel} from '../src/armory.js';
 
-const suit=['#119aab','#6ffdfc','#154169','#48ffee'];
-test('only armor paint, highlights and shadows follow the suit',()=>{
- const pixels=new Uint8ClampedArray([0,255,1,255,0,255,2,255,0,255,3,255,0,255,0,255,10,255,1,255,0,0,0,0]);
- tintArmor(pixels,suit);
- assert.deepEqual([...pixels],[17,154,171,255,111,253,252,255,21,65,105,255,0,255,0,255,10,255,1,255,0,0,0,0]);
+import {mapSprites,regions} from '../src/map-art.js';
+import {weaponTiers} from '../src/combat-catalog.js';
+import {readFileSync} from 'node:fs';
+
+const slots=weaponTiers.map(t=>t.id);
+function testMap(id){
+ const surface=(width,height)=>({
+  canvas:{width,height},drawImage(){},getImageData(){return {data:[]}},putImageData(){}
+ });
+ const art=mapSprites(id,{}, {},surface);
+ equipArt(art,slots);
+ return art
+}
+
+test('each map ships transparent sprites for all poses, gear and projectiles',()=>{
+ for(const [id,name] of ['crucible','frost','cinder'].entries()){
+  const {mobs,guns}=regions[id];
+  for(const [group,rects,count] of [['enemies',mobs.flat(),15],['weapons',guns.flat(),16]]){
+   const data=readFileSync('src/'+name+'-'+group+'.webp');
+   assert.equal(data.toString('ascii',8,16),'WEBPVP8X');
+   assert(data[20]&16);
+   const w=1+data.readUIntLE(24,3),h=1+data.readUIntLE(27,3);
+   assert.equal(rects.length,count);
+   for(const [x,y,width,height] of rects){
+    assert(width>80&&height>80&&x>=0&&y>=0&&x+width<=w&&y+height<=h)
+   }
+  }
+ }
 });
 
-test('each gun has an independent firing cycle and a cached suit-colored strip',()=>{
- let reads=0,slot,frame,facing;
- const strip={
-  clearRect(){},putImageData(){},
-  drawImage(_,x,y){slot=y/320},
-  getImageData(){reads++;return {data:new Uint8ClampedArray(4)}}
- };
- const draw=createWeaponView({naturalWidth:2688,complete:true},()=>strip);
- const g={
-  save(){},restore(){},translate(){},scale(x){facing=x},
-  drawImage(_,x,y){frame=y/160*12+x/224}
- };
+const suit=['#119aab','#6ffdfc','#154169','#48ffee'];
+test('wrist tint preserves transparent pixels, bright metal and saturated colors',()=>{
+ const pixels=new Uint8ClampedArray([80,80,80,255,255,0,20,255,80,80,80,255,80,80,80,0]);
+ tintArmor(pixels,suit,2,2);
+ assert.deepEqual([...pixels.slice(0,8)],[80,80,80,255,255,0,20,255]);
+ assert(pixels[8]<80&&pixels[9]>80&&pixels[10]>80);
+ assert.deepEqual([...pixels.slice(12)],[80,80,80,0])
+});
+
+test('first-person weapon poses follow map, suit, hand, shot and recovery',()=>{
+ let reads=0,source,flashes;
+ const draw=createWeaponView((width,height)=>({
+  canvas:{width,height},drawImage(image){source=image},putImageData(){},
+  getImageData(){reads++;return {data:new Uint8ClampedArray(0)}}
+ }));
+ const g=new Proxy({},{get:()=>()=>{}});
  const player={ammo:Array(6).fill(2)};
  const render=(burst,swap=0,colors=suit)=>{
-  player.burst=burst;
-  draw(g,player,colors,0,swap,0,160,1,()=>{});
-  return frame;
+  player.burst=burst;flashes=0;
+  return draw(g,player,colors,0,swap,0,160,1,()=>flashes++)
  };
- for(const [index,gun] of [1,5,0,4,3,2].entries()){
-  player.gun=gun;
-  assert.equal(render(0),16);
-  assert.equal(slot,index);
-  assert.equal(render(gun===5?.06:.095),0);
-  assert.ok(render(-.06)>0&&frame<16);
-  assert.equal(render(-1),16);
-  assert.equal(reads,index+1);
+ for(let id=0;id<3;id++){
+  const art=testMap(id);
+  for(const [tier,gun] of slots.entries()){
+   const before=reads;
+   player.gun=gun;
+   const rest=render(-1);
+   assert.equal(source,art.hands[tier]);
+   assert.equal(flashes,0);
+   const shot=render(gun===5?.06:.095);
+   assert.equal(flashes,1);assert.notDeepEqual(shot,rest);
+   assert.deepEqual(render(-1),rest);
+   assert.equal(reads,before+1);
+   if(tier===0)assert(render(-.025).x<rest.x);
+   if(tier===2){
+    assert(shot.x>0);player.ammo[gun]=1;
+    assert(render(.06).x<0);player.ammo[gun]=2
+   }
+   assert.deepEqual(render(.05,.2),rest);
+   player.immune=2;
+   assert.deepEqual(render(.05),rest);player.immune=0
+  }
+  const before=reads;
+  render(-1,0,['#e42b1b','#ff9763','#891322']);
+  assert.equal(reads,before+1)
  }
- player.gun=5;
- render(.06);
- assert.equal(facing,1);
- player.ammo[5]--;
- render(.06);
- assert.equal(facing,-1);
- player.gun=0;
- assert.equal(render(.05,.2),16);
- assert.equal(render(-.1),16);
- assert.equal(render(.095),0);
- player.immune=2;
- assert.equal(render(0),16);
- const before=reads;
- render(0,0,['#e42b1b','#ff9763','#891322']);
- assert.equal(reads,before+1);
 });
 
 test('shot timing follows the arena countdown through the pump stroke',()=>{
@@ -65,7 +92,7 @@ test('shot timing follows the arena countdown through the pump stroke',()=>{
  assert.equal(pumpTravel(-1),0)
 });
 
-test('pickups and projected players use the same weapon art and alternate the Reapers',t=>{
+test('pickups and projected players use the same weapon art and alternate the dual pistols',t=>{
  const old=globalThis.document;
  t.after(()=>{if(old)globalThis.document=old;else delete globalThis.document});
  // Record canvas composition without a DOM or a native graphics dependency.
@@ -80,6 +107,7 @@ test('pickups and projected players use the same weapon art and alternate the Re
   return context
  }
  globalThis.document={createElement:()=>surface().canvas};
+ testMap(0);
  const walk=(step,air=false)=>model(2,0,step,air,-1,suit);
  assert.equal(walk(0).width/walk(0).height,modelAspect);
  assert.equal(walk(0),walk(2));
@@ -121,12 +149,8 @@ test('pickups and projected players use the same weapon art and alternate the Re
  const ready=model(2,0,1,false,-1,suit,6),cut=model(2,0,1,false,4,suit,6);
  assert.deepEqual(ready.layers,[blade]);assert.deepEqual(cut.layers,[blade]);
  assert.ok(ready.positions[0]>cut.positions[0]);
- const draw=createWeaponView({naturalWidth:2688,complete:true},()=>assert.fail('Fang should skip the atlas'));
- const render=burst=>{
-  const g=surface();
-  draw(g,{gun:6,burst},suit,0,0,0,160,1,()=>{});
-  assert.deepEqual(g.canvas.layers,[blade]);return g.canvas.positions[0]
- };
- assert.ok(render(-1)>render(.095-.12));
- assert.equal(render(-1),render(-.4));
+ const prior=walk(0);
+ testMap(1);
+ assert.notEqual(walk(0),prior);
+ assert.notEqual(sideWeapon(6),blade)
 });

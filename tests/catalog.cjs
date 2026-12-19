@@ -35,8 +35,8 @@ simulate(`
 simulate(`
  // Synthetic map replacements keep the same seats, slots and draw boundaries.
  enemies.frostwing={tier:4,name:'FROSTWING',armor:70,range:9};
- weapons.hail={tier:3,name:'HAIL',range:7,power:60,refill:4};
- layouts[1].roster={enemies:{4:'frostwing'},weapons:{3:'hail'}};
+ weapons.snowblast={tier:3,name:'SNOWBLAST',range:7,power:60,refill:4};
+ layouts[1].roster={enemies:{4:'frostwing'},weapons:{3:'snowblast'}};
  const original=botRoles[bastionId];
  prepareMap(1);
  assert.equal(botRoles[bastionId],original);
@@ -46,7 +46,7 @@ simulate(`
  assert.equal(role.movement,'flying');assert.equal(role.band,'medium');
  assert.equal(role.unlock,40);assert(role.unique);
  assert.equal(role.weight,8);assert.equal(role.late,14);
- assert.equal(weaponNames[gun],'HAIL');assert.equal(weaponRange[gun],7);
+ assert.equal(weaponNames[gun],'SNOWBLAST');assert.equal(weaponRange[gun],7);
  assert.equal(power[gun],60);assert.equal(refills[gun],4);
  assert.equal(rollGun(45),gun);assert.equal(rollGun(72.99),gun);
  assert.equal(rollGun(73),slots[4]);
@@ -56,20 +56,20 @@ simulate(`
  assert.equal(flyer.armor,70);assert.equal(combatName(flyer),'FROSTWING');
  for(let i=0;i<100;i++)assert.notEqual(rollBot(null,i/100),bastionId);
  startMatch(2);
- assert.equal(botRoles[bastionId].key,'bastion');
- assert.equal(weaponNames[gun],'SCATTER');assert.equal(power[gun],63);
+ assert.equal(botRoles[bastionId].key,'bellows');
+ assert.equal(weaponNames[gun],'FLAK');assert.equal(power[gun],63);
  startMatch(1);
- assert.equal(arsenal[gun].key,'hail');
+ assert.equal(arsenal[gun].key,'snowblast');
  room={};arena.roster('host',[['guest',{suit:2}]]);
  const snapshot=JSON.parse(JSON.stringify(arena.snapshot()));
  activateMap(0);
  assert(arena.receive('guest',snapshot));
  assert.equal(mapId,1);
  assert.equal(botRoles[bastionId].key,'frostwing');
- assert.equal(weaponNames[gun],'HAIL');
+ assert.equal(weaponNames[gun],'SNOWBLAST');
  assert.throws(()=>combatRoster({enemies:{2:'veil'}}),/Invalid tier/);
  assert.throws(()=>combatRoster({weapons:{3:'missing'}}),/Invalid tier/);
- assert.throws(()=>combatRoster({weapons:{7:'hail'}}),/Unknown combat tier/);
+ assert.throws(()=>combatRoster({weapons:{7:'snowblast'}}),/Unknown combat tier/);
  enemies.fault={tier:2,name:'FAULT',weight:99};
  assert.throws(()=>combatRoster({enemies:{2:'fault'}}),/Unknown field/);
  weapons.fault={tier:3,name:'FAULT',delivery:'projectile'};
@@ -77,4 +77,43 @@ simulate(`
  weapons.fault={tier:3,name:'FAULT',cooldown:0};
  assert.throws(()=>combatRoster({weapons:{3:'fault'}}),/Invalid cooldown/);
  console.log('Per-map tier swaps, selection odds, isolation and invalid rosters passed')
+`);
+
+simulate(`
+ const enemyKeys=[
+  ['wick','penitent','cantor','thurible','high-judge'],
+  ['skitter','tusk','mirror','manta','whiteout'],
+  ['clamp','piston','welder','bellows','foreman']
+ ];
+ const weaponKeys=[
+  ['tithe','vesper','choir','dirge','toll','edict','requiem'],
+  ['rime','glint','sleet','hail','halo','prism','calve'],
+  ['shear','rivet','drivers','flak','dynamo','spike','slag']
+ ];
+ const base=combatRoster();
+ const patterns=new Set();
+ for(const map of [0,1,2,0]){
+  startMatch(map);
+  assert.deepEqual(byDifficulty.map(id=>botRoles[id].key),enemyKeys[map]);
+  assert.deepEqual(slots.map(id=>arsenal[id].key),weaponKeys[map]);
+  for(const [entries,defaults] of [[botRoles,base.botRoles],[arsenal,base.arsenal]]){
+   const stats=({key,name,label,...stats})=>stats;
+   assert.deepEqual(entries.map(stats),defaults.map(stats))
+  }
+  assert(players.slice(1).every(p=>combatName(p)===enemyKeys[map][0].toUpperCase()));
+  const counts=slots.map(()=>0);
+  for(let i=0;i<100;i++)counts[rank(rollGun(i+.5))]++;
+  assert.deepEqual(counts,[0,0,45,28,16,8,3]);
+  for(const [time,expected] of [[60,[45,28,16,8,3]],[110,[30,26,23,14,7]]]){
+   clock=time;
+   const mix=byDifficulty.map(()=>0);
+   for(let i=0;i<100;i++)mix[byDifficulty.indexOf(rollBot(null,(i+.5)/100))]++;
+   assert.deepEqual(mix,expected)
+  }
+  const offsets=Array.from({length:10},(_,i)=>pelletOffset(arsenal[0].key,i,0));
+  assert(abs(offsets.reduce((sum,n)=>sum+n,0))<1e-8);
+  patterns.add(offsets.join(','))
+ }
+ assert.equal(patterns.size,3);
+ console.log('All 36 map variants retain inherited stats, base and late spawns, and cache odds')
 `);

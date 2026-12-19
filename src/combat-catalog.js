@@ -80,6 +80,34 @@ export const weapons={
  }
 };
 
+// The map and tier identify the artwork and attack, including on late joins.
+// Keep content names here so the browser, offline builds and server agree.
+function collection(enemyKeys,weaponKeys){
+ function register(catalog,keys,first){
+  const choices={};
+  keys.forEach((key,i)=>{
+   if(Object.hasOwn(catalog,key))throw Error('Duplicate combat key '+key);
+   const tier=first+i;
+   catalog[key]={tier,name:key.replaceAll('-',' ').toUpperCase()};
+   choices[tier]=key
+  });
+  return choices
+ }
+ return {enemies:register(enemies,enemyKeys,1),weapons:register(weapons,weaponKeys,0)}
+}
+
+export const rosters={
+ crucible:collection(
+  ['wick','penitent','cantor','thurible','high-judge'],
+  ['tithe','vesper','choir','dirge','toll','edict','requiem']),
+ frost:collection(
+  ['skitter','tusk','mirror','manta','whiteout'],
+  ['rime','glint','sleet','hail','halo','prism','calve']),
+ cinder:collection(
+  ['clamp','piston','welder','bellows','foreman'],
+  ['shear','rivet','drivers','flak','dynamo','spike','slag'])
+};
+
 function checkVariant(key,variant,base){
  for(const [field,value] of Object.entries(variant)){
   if(!Object.hasOwn(base,field))throw Error('Unknown field '+field+' for '+key);

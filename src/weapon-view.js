@@ -1,8 +1,4 @@
-import {equipment,sideWeapon,swing} from './armory.js';
-// Two rows per slot in arsenal.webp. The first 16 cells form the shot,
-// the last eight loop at rest. Source cells include their own recoil.
-const cellWidth=224,cellHeight=160,columns=12;
-const slotByGun=[2,0,5,4,3,1];
+import {equipment,swing,pumpTravel} from './armory.js';
 const shotDuration=[.5,.32,.74,.66,.5,.32,.46];
 
 // The arena supplies the same countdown as solo physics. Negative values
@@ -15,120 +11,129 @@ export function firingFrame(gun,burst){
  return age>=shotDuration[gun]?-1:Math.floor(16*age/shotDuration[gun])
 }
 
-export function tintArmor(pixels,palette){
- const colors=palette.slice(0,3).map(hex=>Number.parseInt(hex.slice(1),16));
- // The atlas reserves #00ff01, #00ff02 and #00ff03 for paint, rim and shadow.
- for(let i=0;i<pixels.length;i+=4){
-  if(pixels[i]!==0||pixels[i+1]!==255)continue;
-  const shade=colors[pixels[i+2]-1];
-  if(shade===undefined)continue;
-  pixels[i]=shade>>16;pixels[i+1]=(shade>>8)&255;pixels[i+2]=shade&255;
+// Recolor the neutral gauntlet plates at the wrist, preserving the inlaid
+// metal, glowing cores and the weapon's own material colors.
+export function tintArmor(pixels,palette,width,height){
+ const shades=palette.slice(0,3).map(hex=>Number.parseInt(hex.slice(1),16));
+ for(let y=Math.floor(height*.63);y<height;y++)for(let x=Math.floor(width*.46);x<width;x++){
+  const i=(y*width+x)*4;
+  if(!pixels[i+3])continue;
+  const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+  if(Math.max(r,g,b)-Math.min(r,g,b)>36||r<24||r>196)continue;
+  const shade=shades[r<56?2:r>120?1:0];
+  for(let j=0;j<3;j++)pixels[i+j]=pixels[i+j]*.44+((shade>>(16-8*j))&255)*.56
  }
 }
 
-function drawFang(g,gun,pose,palette,time,x,bottom,scale,glow){
- const t=swing(pose),lift=Math.sin(t*Math.PI);
- const [paint,rim,shade]=palette,ink='#100c17',iron='#433945';
- const cut=pose>=0&&pose<6;
- const handX=100-158*t,handY=-48-(cut?38:-10)*lift+12*t+Math.sin(time*3)*2;
- function plate(color,...points){
-  g.beginPath();
-  for(let i=0;i<points.length;i+=2)g.lineTo(points[i],points[i+1]);
-  g.closePath();g.fillStyle=color;g.fill()
+// Vertical reach and fractional muzzle coordinates in each HUD sprite.
+// The same point anchors the flash, charge and projected shot.
+const reach=[125,109,127,122,118,107,119];
+const tips=[
+ [[.08,.16],[.07,.14],[.05,.17],[.37,.26],[.17,.33],[.07,.14],[.06,.27]],
+ [[.06,.2],[.07,.17],[.06,.19],[.07,.17],[.39,.49],[.06,.14],[.21,.06]],
+ [[.05,.16],[.06,.13],[.05,.17],[.06,.16],[.08,.26],[.06,.14],[.16,.22]]
+];
+function shotFlash(g,x,y,r,color,glow){
+ glow(x,y,r*1.6,color+'ae');
+ g.beginPath();
+ for(let i=0;i<16;i++){
+  const a=i*Math.PI/8,d=r*(i%2?.24:i%4?.64:1);
+  g.lineTo(x+d*Math.cos(a),y+d*Math.sin(a))
  }
- g.save();g.translate(x,bottom);g.scale(scale,scale);
- if(cut&&pose>0&&pose<5){
-  // The leading edge crosses the reticle during the first three frames.
-  g.beginPath();g.moveTo(98,-196);
-  g.quadraticCurveTo(-4,-215,handX-98*t,handY-130+94*t);
-  g.quadraticCurveTo(-4,-193,98,-196);
-  g.fillStyle=pose<4?'#ff8b3099':'#ff611738';g.fill()
- }
- g.translate(handX,handY);
- // Anchor the gauntlet to the wrist as the blade crosses the body.
- const elbow=60+125*t;
- plate(ink,-20,7,18,-15,elbow+48,95,elbow-30,110);
- plate(shade,-15,7,17,-10,elbow+37,95,elbow-25,105);
- plate(paint,-11,6,16,-7,elbow+32,95,elbow+3,100);
- plate(rim,11,-7,17,-8,elbow+35,95,elbow+28,94);
- // Layered wrist seal and inset brass fasteners.
- g.save();g.rotate(-Math.atan2(elbow,100));
- g.fillStyle=ink;g.fillRect(-21,9,44,13);
- g.fillStyle=shade;g.fillRect(-19,11,40,9);
- g.fillStyle=rim;g.fillRect(-18,11,38,2);
- for(const u of [-15,15]){
-  g.fillStyle=ink;g.fillRect(u-2,14,5,5);
-  g.fillStyle='#ffbb59';g.fillRect(u-1,15,3,2)
- }
- for(let v=26;v<=40;v+=6){
-  plate(ink,-8,v,8,v,6,v+4,-10,v+4);
-  g.fillStyle=shade;g.fillRect(-6,v+1,11,1)
- }
- g.restore();
- g.rotate(-.43-1.42*t+(cut?.16:-.12)*lift);
- g.save();g.rotate(-Math.PI/2);g.scale(2,-2);
- glow(42,5,21,'#ff44004d');
- g.drawImage(sideWeapon(gun),-equipment[gun].grip,-20);
- g.restore();
- // Four articulated finger plates with a contrasting thumb and cuff.
- for(let i=0;i<4;i++){
-  const y=-15+8*i,w=27-Math.abs(1-i)*3;
-  g.fillStyle=ink;g.fillRect(-15,y,w,10);
-  g.fillStyle=iron;g.fillRect(-13,y+1,w-4,6);
-  g.fillStyle=paint;g.fillRect(-12,y+1,12,5);
-  g.fillStyle=rim;g.fillRect(-12,y+1,10,1)
- }
- plate(ink,0,-12,14,-19,23,-12,21,12,8,16,5,5,11,-4,1,-1);
- plate(paint,2,-11,14,-16,20,-11,18,10,10,12,8,6,15,-7,3,-4);
- plate(rim,2,-11,14,-16,20,-11,13,-13,4,-9);
- g.restore()
+ g.fillStyle=color;g.fill();
+ g.fillStyle='#fffee4';g.beginPath();g.arc(x,y,r*.25,0,Math.PI*2);g.fill()
 }
-
-export function createWeaponView(atlas,surface){
- let active=-1,paint=null,strip=null,firing=false;
- function prepare(gun,palette){
-  const width=columns*cellWidth,height=2*cellHeight;
-  // Retain just the equipped gun, even across a full 32-player roster.
-  strip??=surface(width,height);
-  strip.clearRect(0,0,width,height);
-  strip.drawImage(atlas,0,slotByGun[gun]*height,width,height,0,0,width,height);
-  const image=strip.getImageData(0,0,width,height);
-  tintArmor(image.data,palette);
-  strip.putImageData(image,0,0);
-  active=gun;paint=palette[0];
+// These short-lived streaks are part of the view model. They never roll
+// additional pellets or consume randomness in the gameplay simulation.
+function shotDetails(g,theme,gun,pose,fire,offset){
+ const t=pose/4;
+ g.strokeStyle=fire;g.fillStyle='#fffee4';g.lineWidth=1.5;
+ if(gun===1||gun===5){
+  if(theme===2){
+   for(let i=0;i<3;i++){
+    g.beginPath();g.strokeStyle='#ffedcd88';
+    g.arc(i*9-9,-8-pose*6,3+i+pose*2,0,Math.PI*2);g.stroke()
+   }
+  }else{
+   // Converge both pistols toward the crosshair.
+   g.rotate(-Math.atan2(offset,58));
+   g.fillStyle=fire;g.fillRect(-1,-18-40*t,2,theme===1?22:14);
+   g.fillStyle='#fff';g.fillRect(-.5,-18-40*t,1,11)
+  }
+ }else if(gun===0){
+  for(let i=0;i<10;i++){
+   const x=theme===0?(i%5-2)*5+(i<5?-6:6):theme===1?(i<4?i-1.5:15*Math.cos(i*Math.PI/3)):(i-4.5)*6;
+   const y=theme===1&&i>=4?12*Math.sin(i*Math.PI/3):i%3*3;
+   g.fillRect(x*(.5+t),y-13-40*t,2,theme===2?3:6)
+  }
+ }else if(gun===4&&theme===0){
+  g.beginPath();g.arc(0,0,23+55*t,0,Math.PI*2);g.stroke()
+ }else if(gun===4&&theme===1||gun===6&&theme!==0){
+  const ice=theme===1;
+  for(let i=0;i<6;i++){
+   const a=ice?i*Math.PI/3:Math.PI*(.17+i*.13),x=Math.cos(a),y=Math.sin(a);
+   const d=10+30*t;
+   g.beginPath();g.moveTo(x*d,-y*d);g.lineTo(x*(d+10),-y*(d+10));g.stroke()
+  }
  }
+}
+export function createWeaponView(surface){
+ let active,paint,hand,firing=false;
  return function drawWeapon(g,player,palette,time,swap,x,bottom,scale,glow,gun=player.gun){
-  const {burst,ammo}=player;
-  if(equipment[gun].blade){
-   firing=false;
-   const pose=swap||player.immune>0||player.lastGun!=null?-1:firingFrame(gun,burst);
-   drawFang(g,gun,pose,palette,time,x,bottom,scale,glow);
-   return
+  const {burst,ammo}=player,{hand:source,theme,fire,blade}=equipment[gun];
+  if(active!==source||paint!==palette[0]){
+   const {width,height}=source;
+   const art=surface(width,height);
+   art.drawImage(source,0,0);
+   const image=art.getImageData(0,0,width,height);
+   tintArmor(image.data,palette,width,height);
+   art.putImageData(image,0,0);
+   active=source;paint=palette[0];hand=art.canvas;firing=false
   }
-  if(!atlas.naturalWidth||!atlas.complete)return;
-  if(gun!==active||paint!==palette[0]){
-   prepare(gun,palette);
-   firing=false;
-  }
-  // Both solo physics and arena snapshots count burst down past zero.
-  // Never start a cycle from residual cooldown on a switch or respawn.
-  if(swap>0||player.immune>0)firing=false;
-  else if(burst>0)firing=true;
-  const age=shotAge(gun,burst);
   const shot=firingFrame(gun,burst);
-  if(shot<0)firing=false;
-  const frame=firing?shot:16+Math.floor(time*10)%8;
-  const mirror=gun===5&&firing&&ammo[gun]%2===1;
-  const top=bottom-cellHeight*scale;
-  g.save();
-  g.translate(x,top);
-  g.scale(mirror?-scale:scale,scale);
-  if(firing&&age<.105){
-   const radius=(gun===1||gun===5?42:68)*(1-age/.105);
-   glow(gun===5?-42:0,gun===5?67:gun===3?34:52,radius,equipment[gun].fire+'aa');
+  if(swap||player.immune>0||shot<0)firing=false;
+  else if(burst>0||blade)firing=true;
+  const frame=firing?shot:-1;
+  const [u,v]=tips[theme][gun],height=reach[gun],width=height*hand.width/hand.height;
+  const dual=gun===5;
+  let muzzle;
+  for(const side of dual?[-1,1]:[1]){
+   const live=!dual||(ammo[gun]%2?-1:1)===side;
+   const pose=live?frame:-1;
+   const recoil=[.45,1,.85,.58,.35,.15][pose]??0;
+   const cut=blade?swing(pose):0;
+   const pump=gun===0?pumpTravel(pose):0;
+   const rise=Math.sin(cut*Math.PI);
+   const chop=blade&&theme===1;
+   const angle=blade?-.24+(chop?.62:1.12)*cut:recoil*.103-pump*.008;
+   const left=(dual?36:blade?37:0)-width*u+recoil*8+pump*.8-cut*(chop?50:114);
+   const top=5-height+recoil*4+pump*.7-rise*(pose<6?28:-20)+(chop?cut*36:0);
+   g.save();g.translate(x,bottom);g.scale(side*scale,scale);
+   const mx=width*u,my=height*v;
+   g.translate(left+mx,top+my);g.rotate(angle);
+   // Extend the gauntlet under the HUD during a raised swing.
+   if(blade)g.drawImage(hand,0,hand.height-6,hand.width,6,-mx,height-my-1,width,85);
+   g.drawImage(hand,-mx,-my,width,height);
+   if(live)muzzle={x:x+side*scale*(left+mx),y:bottom+scale*(top+my)};
+   if(pose>=0&&pose<4){
+    shotDetails(g,theme,gun,pose,fire,left+mx);
+    if(blade||gun===4){
+     const radius=14+pose*8;
+     glow(0,0,radius,fire+'9a');
+     g.strokeStyle=fire;g.lineWidth=2;g.beginPath();
+     g.arc(0,0,radius,blade?2.6:0,blade?4.7:Math.PI*2);g.stroke()
+    }else shotFlash(g,0,0,[20,31,20,10][pose]*(dual?.74:1),fire,glow)
+   }
+   if(gun===0&&pose>=8){
+    for(let i=0;i<2;i++){
+     const t=pose-8-i;
+     if(t<0)continue;
+     g.save();g.translate(60+t*13,33-t*(18-i*3)+2*t*t);g.rotate(.8*t+i);
+     g.fillStyle=fire;g.fillRect(-6,-3,13,6);g.fillStyle='#ffdd83';g.fillRect(-6,-3,3,6);g.restore()
+    }
+   }
+   g.restore()
   }
-  g.drawImage(strip.canvas,frame%columns*cellWidth,Math.floor(frame/columns)*cellHeight,
-   cellWidth,cellHeight,-cellWidth/2,0,cellWidth,cellHeight);
-  g.restore();
- };
+  return muzzle
+ }
 }

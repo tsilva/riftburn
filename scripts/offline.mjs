@@ -7,21 +7,22 @@ const cover = readFileSync('src/cover.webp').toString('base64');
 const sounds = JSON.parse(read('src/sounds.json'));
 const menuSound = JSON.parse(read('src/menu.json'));
 assert.equal(Object.keys({...menuSound,...sounds}).length, 21);
-const art = Object.fromEntries(['fiends','arsenal'].map(name =>
-  [name+'URL','data:image/webp;base64,'+readFileSync('src/'+name+'.webp','base64')]));
+const art = {sheets:['crucible','frost','cinder'].map(map=>['enemies','weapons'].map(group=>
+  'data:image/webp;base64,'+readFileSync('src/'+map+'-'+group+'.webp','base64')))};
 const score = read('src/soundtrack.js').replace('export ', '')
   .replace("import {trackBytes,unpackTrack} from './track-cache.js';", () => read('src/track-cache.js').replaceAll('export ', ''))
   .replace(/import\('\.\/([\w-]+\.mp3)\?inline'\)/g, (_,file) =>
     'Promise.resolve({default:"data:audio/mpeg;base64,' + readFileSync('src/'+file).toString('base64') + '"})');
 assert(!score.includes('import('));
 const code = read('src/game.js')
-  .replace("import {enemyTiers,weaponTiers,combatRoster} from './combat-catalog.js';", () => read('src/combat-catalog.js').replaceAll('export ', ''))
+  .replace("import {enemyTiers,weaponTiers,combatRoster,rosters} from './combat-catalog.js';", () => read('src/combat-catalog.js').replaceAll('export ', ''))
+  .replace("import {mapSprites} from './map-art.js';", () => read('src/map-art.js').replaceAll('export ', ''))
   .replace('const offline=false;', 'const offline=true;')
   .replace("import {createScore} from './soundtrack.js';", () => score)
   .replace("import {connectRoom,readHighScores} from './room.js';", 'const connectRoom=null,readHighScores=null;')
   .replace("import {touchControls} from './touch.js';", () => read('src/touch.js').replaceAll('export ', ''))
-  .replace("import {pickupFrames} from './armory.js';", () => read('src/armory.js').replaceAll('export ', ''))
-  .replace("import {createWeaponView,firingFrame} from './weapon-view.js';", () => read('src/weapon-view.js').replace("import {equipment,sideWeapon,swing} from './armory.js';", '').replaceAll('export ', ''))
+  .replace("import {pickupFrames,equipArt} from './armory.js';", () => read('src/armory.js').replaceAll('export ', ''))
+  .replace("import {createWeaponView,firingFrame} from './weapon-view.js';", () => read('src/weapon-view.js').replace("import {equipment,swing,pumpTravel} from './armory.js';", '').replaceAll('export ', ''))
   .replace("import {matchLoader} from './match-loader.js';", () => read('src/match-loader.js').replace('export ', ''))
   .replace("import('./match-art.js')", () => 'Promise.resolve('+JSON.stringify(art)+')')
   .replace("import('./match-audio.js')", () => 'Promise.resolve({calls:'+read('src/announcer.json')+',samples:'+JSON.stringify(sounds)+'})')

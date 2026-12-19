@@ -19,7 +19,7 @@ function armorWear(suit){
 export function model(suit,theta,step,air,shot,palette,gun=1,hand=1){
  const turn=Math.round(theta*8/Math.PI)&15;
  const stride=air?.86:[0,1,0,-1][Math.floor(step)&3];
- const key=[suit,palette[0],turn,stride,gun,shot,gun===5&&shot>=0?hand:0].join('/');
+ const key=[equipment[gun].theme,suit,palette[0],turn,stride,gun,shot,gun===5&&shot>=0?hand:0].join('/');
  if(cache.has(key))return cache.get(key);
  const c=document.createElement('canvas');
  c.width=poseWidth;c.height=poseHeight;

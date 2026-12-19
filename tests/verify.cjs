@@ -205,7 +205,7 @@ require('./simulation.cjs')(`
 require('./simulation.cjs')(`
  ${source.slice(source.indexOf('function lens('),source.indexOf('function rayProfile('))}
  ${source.slice(source.indexOf('function drawLightning('),source.indexOf('function chargeDisplay('))}
- const paths=[],tips=[];
+ const paths=[],tips=[],currentArt={flashes:{4:'#ff3529'}};
  const g={save(){},restore(){},beginPath(){paths.push([])},stroke(){},
   moveTo(x,y){paths.at(-1).push([x,y])},lineTo(x,y){paths.at(-1).push([x,y])}};
  const glow=(x,y)=>tips.push([x,y]);

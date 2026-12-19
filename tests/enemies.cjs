@@ -173,7 +173,7 @@ require('./simulation.cjs')(`
  king.id=skeletonId;heavy.id=bastionId;
  players.push(king,heavy);
  for(const p of players)spawn(p,starts[p.slot]);
- assert.equal(fighterLabel(king),'5 SKELETON');
+ assert.equal(fighterLabel(king),'5 HIGH JUDGE');
  for(let i=0;i<100;i++)assert(![skeletonId,bastionId].includes(rollBot(null,(i+.5)/100)));
  assert.equal(rollBot(king,.999),skeletonId);
  king.immune=pilot.immune=0;

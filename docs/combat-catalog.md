@@ -1,6 +1,6 @@
 # Enemy and weapon variants
 
-[The combat catalog](../src/combat-catalog.js) supplies the browser, offline game and arena server. Each map selects one enemy per threat tier and one weapon per equipment slot. All three maps currently use the defaults.
+[The combat catalog](../src/combat-catalog.js) supplies the browser, offline game and arena server. Each map selects one enemy per threat tier and one weapon per equipment slot. The Crucible, Frost Vault and Cinder Spire each have a separate roster. The defaults below are templates. See the [enemy](playing.md#enemy-tiers) and [weapon](playing.md#finding-weapons) tables for the names in each arena.
 
 ## Choosing a tier
 
@@ -32,24 +32,9 @@ The catalog derives `band` from delivery and maximum range. Melee has its own ba
 
 ## Assigning variants to a map
 
-1. Add a unique key to `enemies` or `weapons` in the catalog. Include the tier, an uppercase display name and any changed stats. Omitted values come from the tier's default. These examples are test fixtures.
+1. In `rosters`, supply unique keys to `collection` in enemy tier order (1 through 5) and weapon slot order (0 through 6). The catalog generates uppercase names, turning hyphens into spaces, and inherits the stats of each template. For example, Frost Vault’s fourth enemy is Manta. It unlocks after 40 seconds and has a one-at-a-time limit. Hail occupies slot 3 and gets 28% of gun caches.
+2. Select the roster on the corresponding layout in [game.js](../src/game.js). The simulation uses the selected keys for special behavior such as Skitter’s approach, Manta’s volley and Hail’s pellet pattern. Keep the tier rules unchanged when adding a variant.
+3. Keep the same map order in [match-art.js](../src/match-art.js), [map-art.js](../src/map-art.js) and [the offline bundler](../scripts/offline.mjs). Enemy sheets have one column per tier and three poses. Weapon sheets include side profiles, first-person views and projectiles. Check the hunter’s weak point and the muzzle anchors in [weapon-view.js](../src/weapon-view.js) when replacing art.
+4. Update the roster expectations in `tests/catalog.cjs`. Run `pnpm test`, `pnpm build --mode test` and `pnpm offline`. Check the first-person view, pickups, enemy poses and attacks on each map. Preserving spawn odds does not guarantee identical combat difficulty.
 
-   ```js
-   // In enemies
-   frostwing: {tier:4, name:'FROSTWING', armor:70, range:9}
-
-   // In weapons
-   hail: {tier:3, name:'HAIL', range:7, power:60, refill:4}
-   ```
-
-2. Set `roster` on the intended layout in [game.js](../src/game.js). Use tier numbers as keys. Other tiers and maps retain their defaults.
-
-   ```js
-   roster: {enemies:{4:'frostwing'}, weapons:{3:'hail'}}
-   ```
-
-3. Run `node tests/catalog.cjs` and `pnpm test`. Check the changed stats against the default opponent or weapon in play. Tier assignment preserves spawn odds but cannot guarantee equal combat strength.
-
-The example replaces Bastion and Scatter on one map. Frostwing still unlocks after 40 seconds and has a one-at-a-time limit. Hail still occupies slot 3 and gets 28% of gun caches. The map and tier together identify the variant for late joiners. Keep client and arena catalog revisions in sync.
-
-Variants reuse their slot's artwork, movement, attack implementation and loadout. New models, AI routines or firing mechanics need corresponding renderer or simulation changes. Supporting multiple variants of one tier at once would also require a way to distinguish them in multiplayer snapshots.
+Map and tier together identify a variant for late joiners. Keep client and arena catalog revisions in sync. Supporting multiple variants of one tier at once would require a way to distinguish them in multiplayer snapshots.

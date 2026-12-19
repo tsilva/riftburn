@@ -56,11 +56,11 @@ require('./simulation.cjs')(`
  startMatch();
  assert(players.slice(1).every(p=>p.name==='BOT'));
  players[1].immune=0;damage(players[1],me,300);
- assert.equal(notice,'FRAGGED AN IMP');
- assert.equal(feed[0].victim,'IMP');
+ assert.equal(notice,'FRAGGED A WICK');
+ assert.equal(feed[0].victim,'WICK');
  players[1].id=bastionId;
- assert.equal(feed[0].victim,'IMP');
- for(const [id,type] of [[skeletonId,'A SKELETON'],[ravagerId,'A RAVAGER'],[bastionId,'A BASTION'],[veilId,'A VEIL'],[impId,'AN IMP']]){
+ assert.equal(feed[0].victim,'WICK');
+ for(const [id,type] of [[skeletonId,'A HIGH JUDGE'],[ravagerId,'A PENITENT'],[bastionId,'A THURIBLE'],[veilId,'A CANTOR'],[impId,'A WICK']]){
   assert.equal(fragNotice({id}),'FRAGGED '+type)
  }
  assert.equal(fragNotice(null),'FRAG');
@@ -100,12 +100,12 @@ require('./simulation.cjs')(`
   assert.equal(rankedPlayers()[0],me);
   assert.equal(me.kills,count);
  };
- frag(botTarget,1);assert.equal(notice,'FRAGGED AN IMP');assert(smirk>0);
- assert.equal(feed[0].victim,'IMP');
+ frag(botTarget,1);assert.equal(notice,'FRAGGED A WICK');assert(smirk>0);
+ assert.equal(feed[0].victim,'WICK');
  const respawn=JSON.parse(JSON.stringify(arena.snapshot()));
  const row=respawn.p.find(p=>p[0]===botTarget.slot);
  row[2]=bastionId;row[6]=-1;
- assert(arena.receive('second',respawn));assert.equal(feed[0].victim,'IMP');
+ assert(arena.receive('second',respawn));assert.equal(feed[0].victim,'WICK');
  frag(rival,2);assert.equal(notice,'FRAGGED '+rival.name);
  assert.deepEqual(rankedPlayers().map(p=>p.name).filter(n=>n==='BOT'),Array(6).fill('BOT'));
  arena.roster('second',[]);

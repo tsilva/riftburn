@@ -1,9 +1,10 @@
 import {renderScale,depthLookup} from './render-scale.js';
-import {enemyTiers,weaponTiers,combatRoster} from './combat-catalog.js';
+import {enemyTiers,weaponTiers,combatRoster,rosters} from './combat-catalog.js';
 import {touchControls} from './touch.js';
 import {connectRoom,readHighScores} from './room.js';
 import {model,modelAspect} from './models.js';
-import {pickupFrames} from './armory.js';
+import {pickupFrames,equipArt} from './armory.js';
+import {mapSprites} from './map-art.js';
 import {createWeaponView,firingFrame} from './weapon-view.js';
 import {matchLoader} from './match-loader.js';
 import {badgeAnchor,badgeBoxes} from './badges.js';
@@ -110,7 +111,7 @@ const perimeterAt=28;
 // lane kept clear of randomized gun caches. The pickup timer count is fixed.
 const ammoTile=k=>'123456'.includes(k);
 const layouts=[
- {name:'The Crucible',levels:['PIT','ALTAR','GALLERY'],
+ {name:'The Crucible',roster:rosters.crucible,levels:['PIT','ALTAR','GALLERY'],
   pillars:[[15,28],[28,18],[20,28],[22,8],[4,30],[2,21],[6,4]],
   ramps:[[6,17,1,0],[30,18,-1,0]],portals:[[6,7],[30,31]],
   fields:[[6,3,1],[31,6,1],[5,30,1],[16,10,2],[20,27,2],[18,18,3]],
@@ -152,7 +153,7 @@ const layouts=[
 "#........B##.h....T...6......h.P#####",
 "#........###............###....######",
 "#B#P##W#######W##B#P##W####P##W######"]},
- {name:'Frost Vault',levels:['FLOE','BRIDGE','RIDGE'],
+ {name:'Frost Vault',roster:rosters.frost,levels:['FLOE','BRIDGE','RIDGE'],
   pillars:[[15,8],[28,18],[5,24],[25,28],[31,23],[8,17],[13,4],[4,32],[4,19]],
   ramps:[[6,17,1,0],[25,17,-1,0]],portals:[[7,4],[30,26]],
   fields:[[6,7,1],[33,5,1],[6,31,1],[16,10,2],[22,23,2],[17,18,3]],
@@ -195,7 +196,7 @@ const layouts=[
 "#.....PP##W.PP......P######PP1......P",
 "P.....PP###PPPPPPPPP#######PP.......P",
 "###P#P#######################PP#W##P#"]},
- {name:'Cinder Spire',levels:['MILL','DOCK','GANTRY'],
+ {name:'Cinder Spire',roster:rosters.cinder,levels:['MILL','DOCK','GANTRY'],
   ramps:[[22,16,1,0],[11,25,0,-1]],portals:[[6,5],[30,21]],
   fields:[[9,6,1],[31,8,1],[32,29,1],[16,12,2],[23,26,2],[19,20,3]],
   wings:[[33,34],[2,4],[31,4],[4,31],[33,19],[18,34],[18,2],[2,16],[10,3],[25,30],[24,6],[34,10],[4,10],[4,22],[10,32],[33,25],[28,34],[26,2],[32,14],[2,26]],
@@ -527,124 +528,15 @@ function sprite(w,h,draw,noise=0){
 }
 function mirror(fn){for(let sign of [1,-1]){g.save();g.scale(sign,1);fn(sign);g.restore()}}
 const black='#0d0911',steel='#817c7a',shine='#d3c4a8',iron='#3c3740';
-// The original sentry wears the crown and mantle from the title art.
-function crownedSkull(broken){
- const ivory='#ffe1a5',ochre='#c39267',rust='#74402f',rim='#f8b457';
- mirror(()=>{
-  // A curling ridged horn on each side, lit along the outside edge.
-  const horn=[[11,20,7],[20,18,6],[27,14,5],[30,9,4],[29,5,3],[25,2,2],[20,1,1],[16,3,0]];
-  for(let i=horn.length-2;i>=0;i--){
-   const [x,y,r]=horn[i],[u,v]=horn[i+1];
-   line(x,y,u,v,black,r*2+2);circ(x,y,r+1,black);
-   line(x,y,u,v,'#492729',r*1.7);circ(x,y,r,'#321a20');
-   circ(x-1,y-1,r*.79,'#85452e');circ(x-1,y,r*.67,'#3f2324');
-   line(x-r*.68,y-r*.56,x+r*.23,y-r*.88,rim,1)
-  }
-  poly(black,-1,8,11,8,16,16,15,28,12,39,7,36,5,42,-1,42);
-  poly(rust,0,10,9,10,13,16,12,27,8,30,7,37,2,40,-1,40);
-  poly(ochre,0,16,10,14,11,22,12,26,6,27,4,32,-1,31);
-  poly(ivory,1,19,6,15,10,15,8,18,2,21);
-  poly(black,1,22,5,19,12,17,10,23,6,25,2,24);
-  poly('#d5220b',3,22,9,19,8,23,5,24);
-  rect(4,21,4,2,'#ff7608');rect(5,21,2,2,'#fff78a');
-  glow(6,22,7,'#ff3700ae');
-  poly(black,-1,22,3,28,1,29,-1,28);
-  poly(ivory,4,25,10,23,13,25,10,25,6,28);
-  poly('#321319',4,28,10,26,8,33,6,31);
-  poly(black,-1,30,8,29,7,35,3,38,-1,37);
-  for(let j=0;j<3;j++){
-   rect(j*2.5,30-j*.5,2,j===2?4:3,ivory);
-   rect(j*2.5,34-j*.5,2,2,ochre)
-  }
-  poly(ochre,0,37,6,36,9,31,7,38,3,40,-1,40);
-  rect(0,37,4,1,ivory);
-  if(broken)return;
-  // Iron diadem and long blade-shaped temple guards.
-  poly(black,-1,2,6,9,11,4,13,11,17,9,15,23,18,34,13,31,11,38,11,16,6,15,-1,19);
-  poly('#51404a',0,4,6,12,11,7,12,13,15,12,13,21,16,31,13,29,12,34,12,15,6,14,-1,18);
-  poly('#a68777',1,5,6,13,11,8,9,14,5,14,0,18);
-  line(0,17,6,13,'#ffdfaa');line(12,15,15,27,'#c79a79');
-  poly(black,0,4,4,11,0,16,-1,14);
-  rect(0,10,1,3,'#ea6327')
- })
-}
 const colors=[['#c46e1c','#ffdc78','#782917','#ff3300'],['#e42b1b','#ff9763','#891322','#ffff68'],['#119aab','#6ffdfc','#154169','#48ffee'],['#9742d1','#f491ff','#531c7b','#ffcf22'],['#80be29','#c0ff64','#28723e','#ffff86']];
-const sentryAccent=colors[0][1];
-const sentry=[-1,0,1,0,-1,0,1,0].map((p,i)=>sprite(88,108,()=>{
- const a='#53404a',b='#b59078',c='#241b28';
- g.translate(44,11);
- mirror(s=>{
-  const hem=s*p*3;
-  poly(black,4,26,25,25,34,50,42+hem,81,28,74,25,85,11,68);
-  poly('#730d1b',6,29,24,28,37+hem,75,27,68,25,79,10,61);
-  poly('#d42519',23,30,31,54,34+hem,68,29,60);
-  poly('#390e1a',18,37,27,56,30,70,21,61)
- });
- mirror(s=>{
- let d=p*s*5;
- g.save();g.translate(0,-max(0,d));
- poly(black,1,52,16,51,21+d,72,21+d,82,26+d,88,26+d,93,6+d,93,4+d,74);
- poly(iron,3,57,14,57,18+d,70,7+d,72);
- poly(c,6+d,71,16+d,67,20+d,72,18+d,85,7+d,86);
- poly(a,7+d,71,15+d,69,18+d,73,9+d,76);
- poly(b,8+d,71,15+d,69,17+d,70,8+d,73);
- rect(8+d,78,3,7,a);rect(8+d,87,13,3,iron);rect(10+d,87,8,1,steel);g.restore();
- });
- g.translate(0,abs(p)*-2);
- mirror(()=>{
- poly(black,-1,23,20,26,23,39,14,58,8,64,-1,60);
- poly(c,-1,29,17,28,12,48,3,52,-1,48);
- poly(a,-1,33,16,30,12,40,1,44);
- poly(b,1,34,14,31,11,34,2,37);
- for(let y=46;y<57;y+=4)poly(iron,0,y,12,y-3,11,y,0,y+3);
- rect(0,55,14,4,'#7f5732');rect(3,55,3,2,shine);
- poly(black,12,23,20,23,24,14,25,24,35,18,31,30,36,39,31,41,29,58,18,60,13,52,16,39,9,34);
- poly(c,12,26,22,25,31,31,33,37,19,40,11,35);
- poly(a,12,26,22,25,31,31,17,34,11,30);
- poly(b,12,26,21,25,27,28,19,28,14,30);
- poly(shine,20,26,23,18,23,25);poly(steel,25,28,33,21,29,30);
- poly(iron,19,42,30,39,27,54,17,57);rect(23,43,4,7,a);
- });
- // Torn crimson sash, with a chain over the breastplate.
- poly('#470611',-25,28,-15,27,23,46,15,61,9,56,11,68,-7,51);
- poly('#b71b1b',-22,28,-17,27,20,46,14,58,8,52,9,62,-5,47);
- poly('#fe4721',-20,29,4,42,18,45,11,48,1,45);
- for(let j=0;j<9;j++){
-  const x=22-j*4,y=29+j*2;
-  circ(x,y,3,black);circ(x,y,2,steel);rect(x-1,y,2,1,black)
- }
- g.save();g.translate(0,-7);crownedSkull(i>=4);g.restore();
- poly(black,-23,41,-16,35,15,39,23,47,18,57,-19,52);
- rect(-17,39,30,9,iron);rect(-16,39,27,2,steel);rect(-11,44,22,2,sentryAccent);
- circ(5,46,9,black);circ(5,46,7,steel);circ(5,46,6,iron);circ(5,46,5,black);circ(5,46,3,'#ff681d');
- for(let j=0;j<3;j++){rect(-21+j,43+j*3,9,2,steel);rect(14,46+j*3,6,2,steel)}
-},16));
-// One row per new bot, eight movement cells followed by four recoil cells.
-// Reuse the same countdown and animation clock in solo and arena snapshots.
-const fiends=new Image(),fiendFrames=[];
+let currentArt;
+function botPose(p){
+ const age=.095-p.burst;
+ const attack=p.immune<=0&&age>=0&&age<.2;
+ return attack?2:floor(p.anim)&1
+}
 function botImage(p,fallen=false){
- if(!p.id||!fiends.complete||!fiends.naturalWidth)return sentry[(p.broken?4:0)+(fallen?1:floor(p.anim)%4)];
- const age=(p.gun===5 ? .06 : .095)-p.burst;
- const firing=p.immune<=0&&age>=0&&age<.2;
- const frame=fallen?0:firing?8+floor(age*20):floor(p.anim)%8;
- const row=p.id-1,index=row*12+frame;
- if(!fiendFrames[index]){
-  const cell=surface(112,112);
-  if(p.id===ravagerId&&firing){
-   // A forward lunge and three curved claw trails replace the cannon flash.
-   const swing=frame-8,push=[3,8,6,1][swing];
-   cell.drawImage(fiends,(swing+2)*112,0,112,112,-push,-push,112+2*push,112+2*push);
-   cell.globalAlpha=[.6,1,.85,.38][swing];
-   for(let j=0;j<3;j++){
-    const x=12+j*6+swing*10,y=32+j*3+swing*6;
-    cell.beginPath();cell.moveTo(x,y);cell.quadraticCurveTo(x+7,y+24,x+42,y+32);
-    cell.quadraticCurveTo(x+9,y+29,x,y);
-    cell.fillStyle='#ff632e';cell.fill();cell.strokeStyle='#ffecb7';cell.stroke()
-   }
-  }else cell.drawImage(fiends,frame*112,row*112,112,112,0,0,112,112);
-  fiendFrames[index]=cell.canvas
- }
- return fiendFrames[index]
+ return currentArt.sprites[fallen?0:botPose(p)][botRoles[p.id].tier-1]
 }
 const items={
  berserk:sprite(64,64,()=>{
@@ -741,11 +633,13 @@ const [impId,ravagerId,veilId,bastionId,skeletonId]=byDifficulty,impTag=-2;
 const slots=weaponTiers.map(t=>t.id),[fang,...ranks]=slots,rank=k=>slots.indexOf(k);
 const cacheTiers=weaponTiers.filter(t=>t.source==='cache');
 const cacheWeight=cacheTiers.reduce((sum,t)=>sum+t.weight,0);
-let botRoles,arsenal,weaponNames,weaponSounds,weaponRange,power,cooldown,capacities,packs,refills;
+let showRoster,botRoles,arsenal,weaponNames,weaponSounds,weaponRange,power,cooldown,capacities,packs,refills;
 // Show the outgoing gun's flash even though the next slot is already active.
 const visibleGun=p=>p.burst>0&&p.lastGun!=null?p.lastGun:p.gun;
 function shotSound(p,listener){
- sound(melee(p)?'hit':weaponSounds[visibleGun(p)],p===listener?1:.36,p,listener)
+ const k=visibleGun(p);
+ const pitch=[.9,1.18,.8][mapId]*(k===5&&p.ammo?.[5]%2?1.13:1);
+ sound(melee(p)?'hit':weaponSounds[k],p===listener?1:.36,p,listener,pitch)
 }
 const tierColors=['#d2d7d9','#81ff9a','#4addff','#c48aff','#ffac3a','#ff4863'];
 const arcDuration=.18;
@@ -823,7 +717,8 @@ function activateMap(id,crowded=false){
  const guns=arsenal.slice(0,fang);
  capacities=guns.map(w=>w.capacity);
  packs=guns.map(w=>w.pack);
- refills=guns.map(w=>w.refill)
+ refills=guns.map(w=>w.refill);
+ showRoster?.(id)
 }
 activateMap(0);
 function rollGun(n=rand()*cacheWeight){
@@ -1563,7 +1458,7 @@ const arena={
     identity(h.q)===identity(q)&&h.q.deaths===q.deaths&&identity(h.p)===identity(p))));
   if(me.dead){
    const killer=bySlot(me.killer)??feed.find(h=>h.q===me)?.p;
-   deathBy=killer===me?'NOVA BLAST':killer?combatName(killer):'ARENA'
+   deathBy=killer===me?weaponNames[2]+' BLAST':killer?combatName(killer):'ARENA'
   }
   winner=bySlot(s.w)||null;
   if(first&&!wait)roundEvent?.('start');
@@ -1732,7 +1627,7 @@ function gainHeat(n){
  me.heat=min(100,me.heat+n);
  if(me.heat===100){
   me.frenzyUntil=clock+6;me.blast=true;
-  sound('power');alertFight('RIFTBURN / FANG BLAST')
+  sound('power');alertFight('RIFTBURN / '+weaponNames[fang]+' BLAST')
  }
 }
 function hook(down){
@@ -1770,7 +1665,7 @@ function perfectDodge(q){
 }
 function quickFang(){
  if(!me||me.dead||winner||arenaWaiting())return;
- if(room){if(canSlash)fangPressed=true;else notify('USE FANG / SLOT 0');return}
+ if(room){if(canSlash)fangPressed=true;else notify('USE '+weaponNames[fang]+' / SLOT 0');return}
  quickStrike(me)
 }
 function quickStrike(p){
@@ -1810,9 +1705,9 @@ function rewardKill(q,gun,aerial,execution){
    me.safeUntil=clock+.38;me.cut=clock+.27;flash=.21;
    sound('gib');sound('slash');color='#ff5832'
   }else color='#ffd46d';
-  notify([execution?'EXECUTION':'FANG',ammo].filter(Boolean).join(' / '))
+  notify([execution?'EXECUTION':weaponNames[fang],ammo].filter(Boolean).join(' / '))
  }else if(gun===0&&dist(me,q)<2.6){
-  me.armor=min(armorCap,me.armor+15);color='#55eaff';notify('SCATTER / ARMOR')
+  me.armor=min(armorCap,me.armor+15);color='#55eaff';notify(weaponNames[0]+' / ARMOR')
  }
  if(color)for(let i=0;i<10;i++){
   particles.push({x:q.x+rand()-.5,y:q.y+rand()-.5,z:q.z+.25+rand(),c:color,t:.35,size:.055,reward:true})
@@ -1957,7 +1852,9 @@ function impBrain(p,dt){
   const d=dist(p,t);
   p.angle=atan2(t.y-y,t.x-x);
   const step=min(max(0,d-.61),dt*(3.25+.3*difficulty()));
-  move(p,step*cos(p.angle),step*sin(p.angle));
+  // Skitter scuttles across the approach but closes straight for the bite.
+  const approach=p.angle+(botRoles[p.id].key==='skitter'&&d>1.2?.38*sin(p.anim*1.6):0);
+  move(p,step*cos(approach),step*sin(approach));
   swipe(p,t)
  }else{
   if(lastShot)investigate(p);
@@ -2061,6 +1958,9 @@ function fireAtTarget(p,t,d,a){
   const lead=min(.65,d/10);
   a=atan2(t.y-p.y+t.vy*lead,t.x-p.x+t.vx*lead)
  }
+ // Bellows sweeps left to right. Manta fires from alternating wings.
+ if(role.key==='bellows')a+=(p.salvo-1)*.045;
+ if(role.key==='manta')a+=[-.035,.035,0][p.salvo];
  shoot(p,a+err);p.fired=true;p.charged=false;
  if(king&&p.gun===primary){
   p.salvo=(p.salvo+1)%4;
@@ -2244,7 +2144,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
   p.marker=q.hp<=0?'#ffe660':save?'#52edff':'#ff4120';
   if(save&&!q.armor){spray(q.x,q.y,q.z+.6,'#72deff',18,4);sound('fracture');sound('blast',.4)}
   if(q.hp>0&&q.hp<=q.spawnHealth*.25&&!q.stagger){
-   q.stagger=clock+1.6;q.windup=q.charging=q.rush=0;alertFight('FINISH WITH FANG')
+   q.stagger=clock+1.6;q.windup=q.charging=q.rush=0;alertFight('FINISH WITH '+weaponNames[fang])
   }
  }
  const count=local?min(16,4+floor(v/10)):5;
@@ -2273,7 +2173,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
   matchPoint=true;alertFight('MATCH POINT / '+seatName(p))
  }
  q.killedBy=p===q?null:p;
- if(q===me){deathBy=p===q?'NOVA BLAST':combatName(p);lostLife(p===q?null:p)}
+ if(q===me){deathBy=p===q?weaponNames[2]+' BLAST':combatName(p);lostLife(p===q?null:p)}
  if(p===me&&q!==me){
   if(!p.dead)earnedFrag(q,clock,aerial,pierced);
   smirk=1.35;notify(fragNotice(q));sound('frag');hit=.3;
@@ -2417,6 +2317,13 @@ function launchOrb(p,gun,a,slope,speed,range){
  orbs.push({gun,x:p.x,y:p.y,z:p.z+.54,vx:cos(a)*horizontal,vy:sin(a)*horizontal,vz:horizontal*slope,
   owner:p,life:p.deaths,air:p.air,lethal:empowered(p),t:range/speed})
 }
+// Ten pellets, one damage budget. Project the pattern onto the horizontal
+// aim plane used by the raycaster. Keep a single random sample per pellet.
+function pelletOffset(key,i,jitter){
+ if(key==='dirge')return (i%5-2)*.034+(i<5?-.023:.023)+jitter*.016;
+ if(key==='hail')return (i<4?(i-1.5)*.021:.094*cos((i-4)*TAU/6))+jitter*.016;
+ return (i-4.5)*(key==='flak'?.024:.021)+jitter*.016
+}
 function fireGun(p,a,k,charge){
  const role=human(p)?null:botRoles[p.id];
  const range=role?.range??weaponRange[k];
@@ -2470,7 +2377,7 @@ function fireGun(p,a,k,charge){
  }
  const dealt=new Map();
  for(let i=0;i<(k?1:10);i++){
-  let angle=a+(k?(rand()-.5)*(k===5?.095:.021):(i-4.5)*.021+(rand()-.5)*.016);
+  let angle=a+(k?(rand()-.5)*(k===5?.095:.021):pelletOffset(arsenal[k].key,i,rand()-.5));
   let q=targets.find(q=>onLine(q,angle));
   if(q)dealt.set(q,(dealt.get(q)||0)+power[k]*(k===0?.1:1)*(human(p)?1:.78));
   else if(i===0)impact()
@@ -2555,7 +2462,7 @@ function tick(dt){
  if(blocked){o.x-=step*o.vx;o.y-=step*o.vy;o.z-=step*o.vz}
  if(o.gun===1){
   if(target)damage(target,o.owner,power[1]*.78,false,o);
-  spray(o.x,o.y,o.z,'#ffb432',6,1.6);o.t=0;continue
+  spray(o.x,o.y,o.z,mapId===1?'#ad75ff':'#ffb432',6,1.6);o.t=0;continue
  }
  const origin={x:o.x,y:o.y,z:o.z-.53};
  for(let q of players){
@@ -2570,7 +2477,7 @@ function tick(dt){
   }
  }
  }
- spray(o.x,o.y,o.z,'#ff6212',36,4);spray(o.x,o.y,o.z,'#fff478',20,3);sound('explode',1,origin);o.t=0
+ spray(o.x,o.y,o.z,mapId===1?'#38dcff':'#ff6212',36,4);spray(o.x,o.y,o.z,mapId===1?'#e7fbff':'#fff478',20,3);sound('explode',1,origin);o.t=0
  }
  }
  orbs=orbs.filter(o=>o.t>0);
@@ -2589,9 +2496,12 @@ let frame,depth,pixels,columnRays,fw,fh,viewId=0;
 const viewProfiles=[];
 const resolution=renderScale();
 let reduced,depthAt,displayWidth,displayHeight;
-// Starter Pulse is never dropped. Bake every rarity contour once.
+// Art follows activation, never speculative preparation of the next map.
 let pickupSprites,plates,fieldArt,portals;
-function paintPickups(){
+function showArt(art){
+ if(currentArt===art)return;
+ currentArt=art;
+ equipArt(art,slots);
  pickupSprites=capacities.map((_,k)=>k===ranks[0]?null:pickupFrames(k,tierColors[rank(k)-1],surface));
 }
 
@@ -2703,17 +2613,17 @@ function railDischarge(r,ox,muzzle,tipX,tipY,scale){
  const sx=ox+(x-ox)*tail,sy=muzzle+(y-muzzle)*tail;
  g.save();g.globalAlpha=fade;
  if(tail<1){
-  line(sx,sy,x,y,'#6424e999',width*12);
-  line(sx,sy,x,y,'#de65ff',width*6);
+  line(sx,sy,x,y,currentArt.flashes[5]+'66',width*12);
+  line(sx,sy,x,y,currentArt.flashes[5],width*6);
   line(sx,sy,x,y,'#fffcff',width*2.7)
  }
  const size=width*(26-12*progress);
- glow(x,y,size*1.35,'#b12bffcc');
+ glow(x,y,size*1.35,currentArt.flashes[5]+'cc');
  g.drawImage(items.rail,x-size,y-size,size*2,size*2);
  // An expanding shock ring makes the bolt readable against bright walls.
  const radius=width*(6+progress*6+max(0,t-r.range/railSpeed)*58);
  g.beginPath();g.arc(x,y,radius,0,TAU);
- g.lineWidth=width*2.4;g.strokeStyle='#9429e6';g.stroke();
+ g.lineWidth=width*2.4;g.strokeStyle=currentArt.flashes[5];g.stroke();
  g.lineWidth=width;g.strokeStyle='#fff0ff';g.stroke();
  g.restore()
 }
@@ -2742,26 +2652,29 @@ function drawLightning(camera,m,cs,sn,eye,w,h,ox,muzzle,size){
    const steps=clamp(round(length/(12*size)),6,32);
    // Flicker without consuming the simulation's random sequence.
    const phase=floor(p.arc.t*32)+q.slot*13;
+   const tint=currentArt.flashes[4];
    g.beginPath();g.moveTo(from.X,from.Y);
    for(let i=1;i<steps;i++){
-    const u=i/steps,jitter=(sin(i*4.2+phase)+.6*sin(i*13.9-phase))*min(8*size,length*.12);
+    const u=i/steps;
+    const jitter=(mapId===0?sin(2*TAU*u+phase*.18):mapId===1?(i%2?.28:-.28)
+     :sin(i*4.2+phase)+.6*sin(i*13.9-phase))*min(8*size,length*.12);
     g.lineTo(from.X+dx*u-dy/length*jitter,from.Y+dy*u+dx/length*jitter)
    }
    g.lineTo(to.X,to.Y);
-   for(const [width,color] of [[10,'#16ff8b55'],[4,'#21ff92'],[1.6,'#efffff']]){
+   for(const [width,color] of [[10,tint+'55'],[4,tint],[1.6,'#efffff']]){
     g.lineWidth=width*size;g.strokeStyle=color;g.stroke()
    }
-   glow(to.X,to.Y,19*size,'#a4ffdeee')
+   glow(to.X,to.Y,19*size,tint+'ee')
   }
   g.restore()
  }
 }
-function chargeDisplay(p,ox,bottom,size){
+function chargeDisplay(p,ox,bottom,size,y){
  const power=railStrength(p);
  if(!power||p.gun!==3)return;
- const y=bottom-126*size,r=(3+power*7)*size;
- glow(ox,y,r*3.4,'#b436ffcf');
- circ(ox,y,r,'#e478ff');circ(ox,y,r*.58,'#fffaff');
+ const r=(3+power*7)*size;
+ glow(ox,y,r*3.4,currentArt.flashes[5]+'cf');
+ circ(ox,y,r,currentArt.flashes[5]);circ(ox,y,r*.58,'#fffaff');
  for(let i=0;i<8;i++){
   const a=i*TAU/8+clock*5,d=r*(1.2+1.6*((i/8-clock*1.7%1+1)%1));
   line(ox+d*cos(a),y+d*sin(a),ox+d*.7*cos(a),y+d*.7*sin(a),'#ffd9ff',size)
@@ -2769,8 +2682,8 @@ function chargeDisplay(p,ox,bottom,size){
  const bar=round(58*size),top=bottom-70*size;
  rect(ox-bar/2-2,top-2,bar+4,8,'#10051f');
  rect(ox-bar/2,top,bar,4,'#472467');
- rect(ox-bar/2,top,bar*power,4,power===1?'#ffffff':'#ea92ff');
- if(power===1)glow(ox,bottom-30*size,36*size,'#db69ffbb')
+ rect(ox-bar/2,top,bar*power,4,power===1?'#ffffff':currentArt.flashes[5]);
+ if(power===1)glow(ox,bottom-30*size,36*size,currentArt.flashes[5]+'bb')
 }
 let lavaSea,lavaBake;
 // The same rotation maps the view rays into the world and points back
@@ -2997,7 +2910,10 @@ function world(){
  list.push({X,Y,s,d,img,baseY:base?base.Y:Y,...extra})
  }
  for(const q of players)if(q!==m&&!q.dead){
-  project(q,q.z+.55,1.1,q.peer?null:botImage(q),{q,aspect:q.peer?modelAspect:undefined,shadow:true,light:empowered(q)?'#ff00196b':null})
+  const tier=q.peer?0:botRoles[q.id].tier;
+  const height=[1.1,.78,1.02,1.04,.91,1.1][tier];
+  const hover=tier===4?.09+.035*sin(q.anim):0;
+  project(q,q.z+height*.5+hover,height,q.peer?null:botImage(q),{q,aspect:q.peer?modelAspect:undefined,shadow:true,light:empowered(q)?'#ff00196b':null})
  }
  if(berserk?.x!=null){
   const d=berserk;
@@ -3028,8 +2944,9 @@ function world(){
     fieldArt[tier].frames[floor(clock*15)%12],{light:lifts[tier].color+'44'})
  }
  for(let o of orbs){
-  project(o,o.z,o.gun===1?.46:.88,items.orb,{light:'#ff521447'});
-  for(let i=1;i<=4;i++)project({x:o.x-o.vx*.019*i,y:o.y-o.vy*.019*i},o.z-o.vz*.019*i,.14-i*.022,null,{color:i<3?'#ffe75a':'#ff5513'})
+  const bolt=o.gun===1,tint=currentArt.flashes[bolt?1:6];
+  project(o,o.z,bolt?.28:.34,bolt?currentArt.bolt:currentArt.rocket,{light:tint+'77',flip:o.vy*cs-o.vx*sn<0});
+  for(let i=1;i<=4;i++)project({x:o.x-o.vx*.019*i,y:o.y-o.vy*.019*i},o.z-o.vz*.019*i,.14-i*.022,null,{color:i<3?'#fffbd9':tint})
  }
  for(const r of rails){
   // Clip the world beam to the same depth buffer as the other sprites.
@@ -3063,7 +2980,7 @@ function world(){
    if(t===tail)break
   }
   const fade=1-(travel-head)/length;
-  project({x:r.x+r.dx*head,y:r.y+r.dy*head},height(head),.62*(1+r.charge)*fade,items.rail,{light:'#b54aff83'})
+  project({x:r.x+r.dx*head,y:r.y+r.dy*head},height(head),.62*(1+r.charge)*fade,items.rail,{light:currentArt.flashes[5]+'83'})
  }
  if(!ice)for(let p of torches)project(p,ground(p.x,p.y)+.96,.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});
  for(let i=0;i<(ice?470:240);i++){
@@ -3074,14 +2991,14 @@ function world(){
  for(let p of particles)project(p,p.z,p.size,null,{color:p.c});
  list.sort((a,b)=>b.d-a.d);
  g.save();g.beginPath();g.rect(0,0,w,h);g.clip();
- for(let {X,Y,s,d,img,q,corpse,light,shadow,color,aspect,baseY,rail} of list){
+ for(let {X,Y,s,d,img,q,corpse,light,shadow,color,aspect,baseY,rail,flip} of list){
  if(rail){
   const {x,y,heat}=rail,px=floor((X+x)/2),py=floor((Y+y)/2);
   if(px>=0&&px<w&&py>=0&&py<h&&depthAt(px,py)>=d){
    const size=clamp(s,1,4.5);
    g.globalAlpha=heat;
-   line(X,Y,x,y,'#962dff55',size*5);
-   line(X,Y,x,y,'#d779ff',size*2.4);
+   line(X,Y,x,y,currentArt.flashes[5]+'55',size*5);
+   line(X,Y,x,y,currentArt.flashes[5],size*2.4);
    line(X,Y,x,y,'#fffaff',size);
    g.globalAlpha=1
   }
@@ -3116,6 +3033,7 @@ function world(){
   img=model(q.id,q.angle-atan2(m.y-q.y,m.x-q.x),q.anim,q.air,shot,palette(q),gun,q.ammo[5]%2?-1:1)
  }else if(corpse)img=corpse.peer?model(corpse.id,0,0,false,-1,palette(corpse),corpse.gun):botImage(corpse,true);
  g.clip();
+ if(flip){g.translate(2*X,0);g.scale(-1,1)}
  if(shadow){g.beginPath();g.ellipse(X,baseY,wide*.45,wide*.1,0,0,TAU);g.fillStyle='#10091496';g.fill()}
  if(q&&q.immune>0)g.globalAlpha=.5+sin(clock*24)*.25;
  if(aura){
@@ -3138,8 +3056,16 @@ function world(){
     line(u,v,u+s*.038,v+s*.048,'#ff401e',max(1,s*.014))
    }
   }
-  if(crowned(q)&&!q.broken||q.id===bastionId&&!(q.grounded>clock)){
-   const v=Y+s*(crowned(q)?-.36:.28),r=max(2,s*.044);
+  if(crowned(q)){
+   // The diamond moves with the illustrated brow, especially when firing.
+   const [u,v]=currentArt.brows[botPose(q)];
+   const x=X+wide*(u-.5),y=Y+s*(v-.5),r=max(2,s*.044);
+   if(q.broken){
+    poly(ink,x-r,y,x,y-r*1.35,x+r,y,x,y+r*1.35);
+    line(x+.4*r,y-r,x-.4*r,y+r,'#ff4328',max(1,r*.22))
+   }else glow(x,y,r*2.7,'#ff9b2066')
+  }else if(q.id===bastionId&&!(q.grounded>clock)){
+   const v=Y+s*.28,r=max(2,s*.044);
    glow(X,v,r*3,'#ff5a0ac9');poly('#fff573',X-r,v,X,v-r,X+r,v,X,v+r)
   }
   if(q.stagger>clock)glow(X,Y,s*.64,'#ff7b116b')
@@ -3150,7 +3076,7 @@ function world(){
  if(X>=0&&X<w&&Y>=0&&Y<h&&center>=d){
   if(light)glow(X,Y-s*.1,min(s*1.1,h*.54),light);
   if(q&&!room){
-   const label=q.stagger>clock?'FANG':q.charging>clock?'PULSE':q.exposed>clock?'EXPOSED':'';
+   const label=q.stagger>clock?weaponNames[fang]:q.charging>clock?weaponNames[1]:q.exposed>clock?'EXPOSED':'';
    if(label)heavy(label,X,max(1,Y-s*.6-10),1,gold,'center');
    if(q.hp<q.spawnHealth){
     rect(X-16,Y-s*.53,32,2,black);
@@ -3162,7 +3088,7 @@ function world(){
    heavy('RUSH',X,max(1,Y-s*.6-10),1,gold,'center')
   }
 
-  if(q&&q.burst>0&&!q.peer&&q.id===skeletonId){glow(X,Y,s*.55,'#ff7600de');g.drawImage(items.orb,X-s*.17,Y-s*.17,s*.34,s*.34)}
+
  }
  }
  let vig=g.createRadialGradient(w/2,h/2,h*.33,w/2,h/2,w*.59);vig.addColorStop(0,'#09030700');vig.addColorStop(1,'#0e0309b0');rect(0,0,w,h,vig);
@@ -3202,14 +3128,14 @@ function world(){
  }
  if(!room&&m.cut>clock){
   const progress=1-(m.cut-clock)/.27;
-  line(w*.18,h*(.12+progress*.5),w*.82,h*(.46+progress*.5),'#ff572b99',6);
+  line(w*.18,h*(.12+progress*.5),w*.82,h*(.46+progress*.5),currentArt.flashes[0]+'99',6);
   line(w*.18,h*(.12+progress*.5),w*.82,h*(.46+progress*.5),'#ffecbe',2)
  }
  const slashing=m.lastGun===fang&&m.burst>-.17;
- drawWeapon(g,slashing?{...m,lastGun:null}:m,palette(m),clock,swap,ox,bottom+recoil,size,glow,slashing?fang:visibleGun(m));
- if(players.some(p=>p.arc))drawLightning(camera,m,cs,sn,eye,w,h,ox,bottom+recoil-108*size,size);
- if(discharge)railDischarge(discharge.r,ox,bottom+recoil-121*size,discharge.X,discharge.Y,size);
- if(!swap)chargeDisplay(m,ox,bottom,size);
+ const muzzle=drawWeapon(g,slashing?{...m,lastGun:null}:m,palette(m),clock,swap,ox,bottom+recoil,size,glow,slashing?fang:visibleGun(m));
+ if(players.some(p=>p.arc))drawLightning(camera,m,cs,sn,eye,w,h,muzzle.x,muzzle.y,size);
+ if(discharge)railDischarge(discharge.r,muzzle.x,muzzle.y,discharge.X,discharge.Y,size);
+ if(!swap)chargeDisplay(m,muzzle.x,bottom,size,muzzle.y);
  if(flash>0){g.globalAlpha=flash;rect(0,0,w,h,'#ffcf50');g.globalAlpha=1}
  if(ouch>0){
  let gr=g.createRadialGradient(w/2,h/2,1,w/2,h/2,w*.54);gr.addColorStop(0,'#aa000000');gr.addColorStop(1,'#ff1300');g.globalAlpha=ouch*1.6;rect(0,0,w,h,gr);g.globalAlpha=1;
@@ -3492,7 +3418,7 @@ function paintStatus(p){
 }
 function hud(h){
  const p=me;
- const key=[W,p.gun,p.ammo,p.owned,p.hp,p.armor,p.kills,streak,room?'map'+mapId:'limit'+limit].join('|');
+ const key=[W,mapId,p.gun,p.ammo,p.owned,p.hp,p.armor,p.kills,streak,room?'map'+mapId:'limit'+limit].join('|');
  if(key!==statusKey){
   if(statusStrip?.canvas.width!==W)statusStrip=surface(W,50);
   const previous=g;
@@ -3585,7 +3511,7 @@ function hud(h){
   rect(W/2-11,y+1,94,5,'#4e2018');
   rect(W/2-11,y+1,94*(frenzy()?(p.frenzyUntil-clock)/6:p.heat/100),5,color);
   for(let i=1;i<4;i++)rect(W/2-11+i*23.5,y,1,7,black);
-  if(p.blast)heavy('FANG BLAST READY',W/2,h*.67,1,gold,'center')
+  if(p.blast)heavy(weaponNames[fang]+' BLAST READY',W/2,h*.67,1,gold,'center')
  }
  if(showMap&&!arenaWaiting())automap();
  if(!arenaWaiting())drawDrop(p,h);
@@ -3835,7 +3761,7 @@ function loadEffects({calls,samples}){
   soundBank.set(name,{buffer:clip,level:.74,tail:.18,last:-1})
  }
 }
-function sound(name,vol=1,where=null,listener=me){
+function sound(name,vol=1,where=null,listener=me,pitch=1){
  if(!ac||!opts.sound||vol<=0)return;
  const spatial=where&&where!==listener;
  let output=bus;
@@ -3853,7 +3779,8 @@ function sound(name,vol=1,where=null,listener=me){
  clip.last=t;
  const src=ac.createBufferSource(),gain=ac.createGain();
  src.buffer=clip.buffer;
- const len=min(clip.buffer.duration,clip.tail),peak=vol*clip.level*opts.sound*.23;
+ if(src.playbackRate)src.playbackRate.value=pitch;
+ const len=min(clip.buffer.duration,clip.tail)/pitch,peak=vol*clip.level*opts.sound*.23;
  const fade=min(.09,len*.26);
  gain.gain.setValueAtTime(0,t);
  gain.gain.linearRampToValueAtTime(peak,t+.0015);
@@ -3995,17 +3922,24 @@ async function bakeScene(level){
  level.cells=renderCells(level)
 }
 const match=matchLoader(async()=>{
- const art=import('./match-art.js').then(async({fiendsURL,arsenalURL})=>{
-  fiends.src=fiendsURL;
-  const atlas=new Image();
-  atlas.src=arsenalURL;
-  await Promise.all([fiends.decode(),atlas.decode()]);
-  drawWeapon=createWeaponView(atlas,surface)
+ const art=import('./match-art.js').then(async({sheets})=>{
+  const maps=[];
+  // Decode one pair at a time. Only the trimmed sprite cells survive loading.
+  for(const [id,pair] of sheets.entries()){
+   const [enemies,weapons]=await Promise.all(pair.map(async url=>{
+    const image=new Image();image.src=url;await image.decode();return image
+   }));
+   maps.push(mapSprites(id,enemies,weapons,surface));
+   await yieldPaint()
+  }
+  showRoster=id=>showArt(maps[id]);
+  showRoster(mapId);
+  drawWeapon=createWeaponView(surface)
  });
  const audio=window.AudioContext?import('./match-audio.js'):null;
  // Yield between batches to keep input responsive on slower devices.
  async function paint(){
-  for(const batch of [paintPickups,paintFields,paintPortals]){
+  for(const batch of [paintFields,paintPortals]){
    await yieldPaint();
    batch()
   }
@@ -4240,12 +4174,12 @@ function drawMenu(){
   ['WEAPON','TWO ARROWS'],['MAP','TAP MAP'],['MENU','PAUSE ICON'],['FULLSCREEN','CORNERS ICON']
  ]:[['MOVE','W A S D'],['LOOK','MOUSE / ARROWS'],['CENTER VIEW','Q'],['FIRE','CLICK / J'],['JUMP / DOUBLE','SPACE ONCE / TWICE'],['SPRINT','SHIFT'],['WEAPON','0-6 / WHEEL'],['SCORES','HOLD TAB'],['MAP','M'],['PAUSE','ESC / P'],['FULLSCREEN','F']];
  rows.splice(6,0,['AIR DASH',pad.enabled?'DASH IN AIR':'TAP SHIFT IN AIR']);
- rows.push(['QUICK FANG',pad.enabled?'FANG':'E']);
+ rows.push(['QUICK MELEE',pad.enabled?'MELEE':'E']);
  if(offline)rows.push(['GRAPPLE',pad.enabled?'HOLD HOOK':'HOLD R']);
- rows.splice(4,0,['RAILGUN','HOLD TO CHARGE']);
+ rows.splice(4,0,['SLOT 5','HOLD TO CHARGE']);
  rows.forEach(([a,b],i)=>{txt(a,40,78+i*12,1,dim,'left',1,2);txt(b,308,78+i*12,1,bone,'right',1,2)});
  if(offline)txt('WALL JUMP / JUMP AGAIN NEAR A WALL',40,265,1,gold,'left',1);
- txt('GOLD RAMP  /  CYAN PORTAL  /  NOVA DOWN TO JUMP',40,280,1,bone);
+ txt('GOLD RAMP  /  CYAN PORTAL  /  SLOT 6 DOWN TO JUMP',40,280,1,bone);
  row(0,34,292,200,'BACK')
  }else{
  txt('SOUND FX / FREEDOOM 0.13.0',41,73,1,dim);

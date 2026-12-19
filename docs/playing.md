@@ -10,37 +10,37 @@ Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** 
 
 **High Scores** on the title screen shows the five best rounds across all online arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. More frags win, then fewer deaths, then the earlier entry. Bots cannot take a spot. Nicknames are shared, so anyone using the same name can improve its record.
 
-Human players wear colored armor. The nickname badge above each visible player matches their leaderboard color. Your gloves and forearm plates match your suit. Each weapon has its own firing animation, from the alternating Reapers to Scatter’s pump and shell ejection. A fresh arena starts with you and 11 Imps. Each new player replaces a bot until all 12 fighters are human. More people can join up to the 20-player limit. When an older client joins, the game fills only eight seats with players and bots for compatibility. When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
+Human players wear colored armor. The nickname badge above each visible player matches their leaderboard color. Your gloves and forearm plates match your suit. Each weapon has its own firing animation, from the alternating dual pistols to the shotgun’s pump and shell ejection. A fresh arena starts with you and 11 tier 1 enemies. Each new player replaces a bot until all 12 fighters are human. More people can join up to the 20-player limit. When an older client joins, the game fills only eight seats with players and bots for compatibility. When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
 
 If the arena service is unavailable after four connection attempts, choose **Join Arena** to retry or **Main Menu** to go back.
 
 ## Enemy tiers
 
-Every online round starts with Imps. Bots fight only at close range for the first 20 seconds. Four extra bot seats are reserved for Imps until players take those seats. The other bot seats use these chances once all tiers unlock.
+Every online round starts with the map’s tier 1 swarm. Bots fight only at close range for the first 20 seconds. Four extra bot seats are reserved for the swarm until players take those seats. The other bot seats use these chances once all tiers unlock.
 
-| Rank | Enemy | Attack | Eligible after | Base chance | Last 10 seconds |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Imp | Melee | Start | 45% | 30% |
-| 2 | Ravager | Melee | 8 seconds | 28% | 26% |
-| 3 | Veil | Instant shot within 4 m | 20 seconds | 16% | 23% |
-| 4 | Bastion | Three-bolt volley | 40 seconds | 8% | 14% |
-| 5 | Crowned Skeleton | Four-bolt burst or rocket | 60 seconds | 3% | 7% |
+| Tier | The Crucible | Frost Vault | Cinder Spire | Attack | Eligible after | Base chance | Last 10 seconds |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Wick | Skitter | Clamp | Melee | Start | 45% | 30% |
+| 2 | Penitent | Tusk | Piston | Melee rush | 8 seconds | 28% | 26% |
+| 3 | Cantor | Mirror | Welder | Instant shot within 4 m | 20 seconds | 16% | 23% |
+| 4 | Thurible | Manta | Bellows | Three-bolt volley | 40 seconds | 8% | 14% |
+| 5 | High Judge | Whiteout | Foreman | Four-bolt burst or rocket | 60 seconds | 3% | 7% |
 
-From 1:00 remaining to 0:10, each new enemy is gradually more likely to be a shooter. Imps return in 1.25 seconds at the start and 0.75 seconds at the end. Other bots take 2.65 to 1.65 seconds.
+From 1:00 remaining to 0:10, each new enemy is gradually more likely to be a shooter. Swarm enemies return in 1.25 seconds at the start and 0.75 seconds at the end. Other bots take 2.65 to 1.65 seconds.
 
 Players normally respawn after 2.1 seconds. In online rooms above eight players, the delay shortens with each additional player, with another 0.2 to 0.3 seconds taken off when Second Wind is active. You can still take damage with the online arena menu open. If you die, the countdown runs while the menu is open. Once it ends, you respawn as soon as you resume play, with your full spawn shield.
 
-The game picks from eligible types when a bot joins or respawns. A living bot keeps its type. Its score carries over to its next life. Each arena allows one living Bastion and one living Skeleton. Locked or occupied types share their chances proportionally among the remaining types.
+The game picks from eligible types when a bot joins or respawns. A living bot keeps its type. Its score carries over to its next life. Each arena allows one living gunship and one living hunter. Locked or occupied types share their chances proportionally among the remaining types.
 
 The timer resets on every new map. If you join an online round in progress, the arena keeps its current tier and looks for a spawn point away from opponents and their lines of sight.
 
-- **Imp** wanders and claws nearby targets. One Pulse hit drops it. During the first eight seconds, it rushes the nearest visible unshielded fighter. After that it favors players.
-- **Ravager** charges, slashes at arm’s length and circles while it recovers. When it flashes and **Rush** appears, you have about 0.3 seconds to sidestep. Both melee enemies leave guns and ammo alone.
-- **Veil** closes to within four meters, fires an instant shot and sidesteps. Back away or break its line of sight before it fires.
-- **Bastion** locks onto a player and flies over walls to follow them. It backs off if you move underneath it. It cannot shoot within 2.4 tiles or from more than about 18 degrees above you. Strafe when you see its three glowing bolts. Each flies straight at seven meters per second and stops on impact without exploding.
-- **Crowned Skeleton** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Sidestep its four-shot bursts. The bolts fly at nine meters per second. It can also pick up Nova rockets and aim ahead of you, so change direction when it fires one.
+- **Swarm (1)** attacks up close. Skitter moves sideways on approach. One starter pistol hit drops any swarm enemy. During the first eight seconds, it rushes the nearest visible unshielded fighter. After that it favors players.
+- **Charger (2)** charges, slashes at arm’s length and circles while it recovers. When it flashes and **Rush** appears, you have about 0.3 seconds to sidestep. Both melee enemies leave guns and ammo alone.
+- **Skirmisher (3)** closes to within four meters, fires an instant shot and sidesteps. Back away or break its line of sight before it fires.
+- **Gunship (4)** locks onto a player and flies over walls to follow them. It backs off if you move underneath it. It cannot shoot within 2.4 tiles or from more than about 18 degrees above you. Thurible aims directly, Manta alternates sides before firing down the middle and Bellows sweeps from left to right. Each flies straight at seven meters per second and stops on impact without exploding.
+- **Hunter (5)** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Sidestep its four-shot bursts. The bolts fly at nine meters per second. It can also pick up rockets and aim ahead of you, so change direction when it fires one.
 
-Your spawn shield lasts 2.5 seconds or until you fire or swing Fang. Bots give you time to react, and a single bot hit cannot defeat you at full health.
+Your spawn shield lasts 2.5 seconds or until you fire or swing your melee weapon. Bots give you time to react, and a single bot hit cannot defeat you at full health.
 
 In online rooms above eight players, **Guard** reduces incoming damage for five seconds after the shield ends, even if you ended it by attacking. You can hit each other immediately. The starting reduction scales with the room size, from 50% at 16 players to 75% at 20 or more. It fades steadily to zero. In a full room, Guard still absorbs 15% after four seconds. Firing again never restarts it. Your green meter shows the current reduction. A green bar under a rival's name shows theirs. Guard does not reduce your own blast damage or stop Berserk hits.
 
@@ -56,11 +56,11 @@ Health packs restore up to 40 health, capped at 100. They cannot replenish the e
 
 At 20 seconds into each round, the announcer calls “Drop inbound in three seconds!” When it lands, follow the red diamond and distance on your screen. A side arrow tells you which way to turn, even with the minimap hidden. The distance is a straight line in meters, counting one map tile as one meter. The marker disappears when the orb expires or someone takes it. Run into the floating red orb to claim it. Only human players can collect it. The orb disappears after 20 seconds if nobody takes it. Later warnings come 55 to 80 seconds apart, and each drop lands in a random location.
 
-When you hear “Berserk!”, the player who grabbed the orb glows red. If it’s you, your view turns red, your avatar’s eyes turn white and a timer shows how long you have left. For 10 seconds, you take no damage. Every hit kills, even against a spawn shield or a fully armored Crowned Skeleton. This includes Fang, Arc lightning and Nova splash damage. Rockets and Railgun bolts fired during Berserk keep their power until impact.
+When you hear “Berserk!”, the player who grabbed the orb glows red. If it’s you, your view turns red, your avatar’s eyes turn white and a timer shows how long you have left. For 10 seconds, you take no damage. Every hit kills, even against a spawn shield or a fully armored hunter. This includes melee strikes, area attacks and rocket splash damage. Rockets and piercing bolts fired during Berserk keep their power until impact.
 
 ## Streaks and revenge
 
-Fire while airborne and score a frag to earn **Death From Above**. A bolt or rocket counts even if you land before impact. Try charging the Railgun as you ride the violet Sky Lift. Hold **A** or **D** and tap **Shift** to dash sideways into position. While you charge in the air, the diamonds above the crosshair show how many exposed opponents line up with your shot. Three gold diamonds mean at least three are in line. Release before they scatter.
+Fire while airborne and score a frag to earn **Death From Above**. A bolt or rocket counts even if you land before impact. Try charging your slot 5 rifle as you ride the violet Sky Lift. Hold **A** or **D** and tap **Shift** to dash sideways into position. While you charge in the air, the diamonds above the crosshair show how many exposed opponents line up with your shot. Three gold diamonds mean at least three are in line. Release before they scatter.
 
 Pierce three enemies for three frags with one airborne bolt and the announcer calls **“Triple Kill! Death From Above!”** The two awards share a violet banner. You can earn the medal with any weapon and at any charge level.
 
@@ -88,43 +88,43 @@ The white arrow on the minimap shows your position and facing. Skulls mark oppon
 
 ## Finding weapons
 
-You start each life with only the **Pulse pistol** in slot 1 and 48 rounds. Find a violet **Railgun** pickup to unlock slot 5 and get three bolts. Violet ammo packs add two bolts, up to five.
+You start each life with the map’s **starter pistol** in slot 1 and 48 rounds. Find a violet **piercing rifle** pickup to unlock slot 5 and get three bolts. Violet ammo packs add two bolts, up to five.
 
-The last shot switches you to the next loaded gun in slot order, wrapping from 6 to 1. Empty and unowned guns are skipped. When all guns are empty, you draw **Fang**. Collect ammo to switch back to a loaded gun.
+The last shot switches you to the next loaded gun in slot order, wrapping from 6 to 1. Empty and unowned guns are skipped. When all guns are empty, you draw your melee weapon. Collect ammo to switch back to a loaded gun.
 
 Each weapon recovers independently. Switch to a ready weapon for a faster follow-up shot. The crosshair flashes blue on armor hits, red on flesh and gold on kills.
 
-Press **E** or tap **Fang** for a quick slash in any mode. Press **0** to draw **Fang** at any time. Face an opponent at arm’s length and press fire to slash. Each swing deals 45 damage before armor to the nearest opponent in front of you. Hold fire to keep swinging. Fang never needs ammo.
+Press **E** or tap **Melee** for a quick slash in any mode. Press **0** to draw your melee weapon at any time. Face an opponent at arm’s length and press fire to slash. Each swing deals 45 damage before armor to the nearest opponent in front of you. Hold fire to keep swinging. Melee attacks never need ammo.
 
-Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. Look for the same details on pickups and in other players’ hands, such as Scatter’s twin barrels and Arc’s green core. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. New weapons equip immediately by default. Turn off **Options → Auto Equip** to keep aiming with your current weapon while collecting a new one. Duplicates refill ammo. If all guns are empty, the first usable pickup still equips a gun.
+Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. Look for the same details on pickups and in other players’ hands, such as Halo’s crystal ring and Slag’s pressure gauge. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. New weapons equip immediately by default. Turn off **Options → Auto Equip** to keep aiming with your current weapon while collecting a new one. Duplicates refill ammo. If all guns are empty, the first usable pickup still equips a gun.
 
-**Arc** fires a bolt of green lightning at every exposed opponent within five meters, including those behind you. Each shot costs one round and deals 70 damage to each target before armor. Walls block the bolts. You can fire without aiming.
+**Slot 4** hits every exposed opponent within five meters, including those behind you. Each shot costs one round and deals 70 damage to each target before armor. Walls block the attack. You can fire without aiming.
 
-**Railgun** has no distance limit. Its bolts pierce fighters until they hit terrain. **Nova** rockets explode on impact or after flying 16 meters. The blast can reach another 2.65 meters.
+The **slot 5 rifle** has no distance limit. Its bolts pierce fighters until they hit terrain. **Slot 6** rockets explode on impact or after flying 16 meters. The blast can reach another 2.65 meters.
 
-**Scatter** deals up to 63 damage per blast when all ten pellets connect. Two close-range blasts can defeat a player with 100 health and 25 armor once the shield ends. Crowded rooms can require another blast. At longer distances, spread makes that harder.
+The **slot 3 shotgun** deals up to 63 damage per blast when all ten pellets connect. Two close-range blasts can defeat a player with 100 health and 25 armor once the shield ends. Crowded rooms can require another blast. Dirge throws two overlapping fans. Hail groups four pellets in the center and six around them. Flak spreads scrap across a wider lane.
 
 Look for the ammo shown next to your shot count. Each pack refills only its matching gun, up to capacity. If you have a full supply or lack the gun, the pack stays for another player. Each type has fixed locations in both the central court and outer wings. Plan a loop between them as the fight heats up.
 
-| Slot | Weapon | Reach | Chance per gun pickup | Ammo pack | Rounds | Refill time, start to finish |
-| --- | --- | --- | --- | --- | --- | --- |
-| 0 | Fang | 1.35 m | Always available | None | Unlimited | N/A |
-| 1 | Pulse | 12 m | Starting gun | Cyan cell | 24 | 5 to 3 seconds |
-| 2 | Reapers | 9 m | 45% | Twin gold drums | 16 | 6 to 4 seconds |
-| 3 | Scatter | 6 m | 28% | Red shells | 3 | 7 to 5 seconds |
-| 4 | Arc | 5 m | 16% | Green coil | 3 | 7 to 5 seconds |
-| 5 | Railgun | Unlimited | 8% | Violet bolts | 2 | 9 to 7 seconds |
-| 6 | Nova | 16 m | 3% | Orange rocket | 1 | 11 to 9 seconds |
+| Slot | The Crucible | Frost Vault | Cinder Spire | Reach | Chance per gun pickup | Ammo pack | Rounds | Refill time, start to finish |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | Tithe | Rime | Shear | 1.35 m | Always available | None | Unlimited | N/A |
+| 1 | Vesper | Glint | Rivet | 12 m | Starting gun | Cyan cell | 24 | 5 to 3 seconds |
+| 2 | Choir | Sleet | Drivers | 9 m | 45% | Twin gold drums | 16 | 6 to 4 seconds |
+| 3 | Dirge | Hail | Flak | 6 m | 28% | Red shells | 3 | 7 to 5 seconds |
+| 4 | Toll | Halo | Dynamo | 5 m | 16% | Green coil | 3 | 7 to 5 seconds |
+| 5 | Edict | Prism | Spike | Unlimited | 8% | Violet bolts | 2 | 9 to 7 seconds |
+| 6 | Requiem | Calve | Slag | 16 m | 3% | Orange rocket | 1 | 11 to 9 seconds |
 
 Supply times assume one human player. Each additional player shortens the wait for new guns, ammo, health and armor by 3.5%, up to a 35% reduction.
 
 **Enemy drops.** When you kill a bot, look for a small medkit or ammo pack bouncing above the body. Any player can collect it once by passing within 1.15 tiles at roughly the same height with clear sight. Bots leave it alone. It blinks for the last two seconds and disappears after ten. Medkits restore up to 20 health. Ammo packs hold half the usual amount, rounded up.
 
-The drop depends on the killer’s supplies. Full health and full guns give no drop. At 20 health or less with full ammo, the chance of a medkit is 55%. With full health and all guns empty, the chance of a Pulse cell is 52%. When you need both, the combined chance tops out at 65%. Ammo favors depleted guns you own, with extra weight for the one in your hands. Killing another player never produces a drop.
+The drop depends on the killer’s supplies. Full health and full guns give no drop. At 20 health or less with full ammo, the chance of a medkit is 55%. With full health and all guns empty, the chance of a pistol cell is 52%. When you need both, the combined chance tops out at 65%. Ammo favors depleted guns you own, with extra weight for the one in your hands. Killing another player never produces a drop.
 
-**Railgun** fires on release. Tap the mouse button, **J** or the touch target for 110 damage. Hold to grow the violet charge between the rails, then release to fire. The bar fills in 1.2 seconds for up to 220 damage before armor. Every shot uses one round. Line up several enemies to hit each one for full damage with the same bolt. Only solid terrain stops it. Lead moving targets across long sightlines.
+The **slot 5 rifle** fires on release. Tap the mouse button, **J** or the touch target for 110 damage. Hold to grow the charge, then release to fire. The bar fills in 1.2 seconds for up to 220 damage before armor. Every shot uses one round. Line up several enemies to hit each one for full damage with the same bolt. Only solid terrain stops it. Lead moving targets across long sightlines.
 
-**Rocket jump** with the Nova by looking sharply down and firing at the floor just in front of you. The blast launches you up and away from the impact. It costs ammo and deals splash damage, so check your health first.
+**Rocket jump** with the slot 6 launcher by looking sharply down and firing at the floor just in front of you. The blast launches you up and away from the impact. It costs ammo and deals splash damage, so check your health first.
 
 Higher slots hit harder. Each of the four suits has a matching portrait in your armor color. Your pilot grins after a frag and shows more wounds as health falls. Health packs heal the portrait too.
 
@@ -142,22 +142,22 @@ Open `offline/Riftburn.html` in a browser and select **Play** to race seven bots
 
 The following combat bonuses apply only to the offline race.
 
-- Press **E** or tap **Fang** within arm's reach to slash and return to your gun. A Fang kill refills your most depleted owned gun. Finish an Imp or a flashing enemy to also recover up to 25 health and resist damage for 0.38 seconds. A wounded enemy staggers once for 1.6 seconds at a quarter of its starting health or less.
-- Finish an enemy at close range with **Scatter** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
+- Press **E** or tap **Melee** within arm's reach to slash and return to your gun. A melee kill refills your most depleted owned gun. Finish a swarm enemy or a flashing enemy to also recover up to 25 health and resist damage for 0.38 seconds. A wounded enemy staggers once for 1.6 seconds at a quarter of its starting health or less.
+- Finish an enemy at close range with a **shotgun** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
 - Aim at a visible enemy and hold **R** or **Hook** to pull yourself toward it. Release early to coast. The hook recharges in 2.5 seconds. After a double jump, jump near a wall to kick away once per flight. Jump again just after a fast landing to carry speed.
-- Sidestep a **Ravager** rush for a speed boost and a chance to deal extra damage. Interrupt a **Veil** with Pulse when its charge prompt appears. Aim low at a **Bastion** to ground it. Break a **Skeleton’s** crown to strip its armor and stop regeneration, dodges, rockets and rapid bursts. Aim for the gold diamond with a bullet or Railgun bolt.
+- Sidestep a **charger** rush for a speed boost and a chance to deal extra damage. Interrupt a **skirmisher** with your starter pistol when its charge prompt appears. Aim low at a **gunship** to ground it. Break a **hunter’s** weak point to strip its armor and stop regeneration, dodges, rockets and rapid bursts. Aim for the gold diamond with a bullet or piercing bolt.
 
 ### Heat
 
 A kill adds 10 heat. An airborne kill adds another 15, an execution adds 15 and a chain kill adds 20. A perfect dodge or landing hits with two weapons on the same enemy within 1.1 seconds adds 10. Heat drains after three quiet seconds.
 
-**Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement and **Overdrive** at 75 speeds up weapon swaps. At 100, **Riftburn** gives six seconds of faster fire and one explosive Fang swing. Use it before the meter resets. Turn off Shake to disable the brief pause on heavy solo kills.
+**Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement and **Overdrive** at 75 speeds up weapon swaps. At 100, **Riftburn** gives six seconds of faster fire and one explosive melee swing. Use it before the meter resets. Turn off Shake to disable the brief pause on heavy solo kills.
 
 ## Controls
 
 On a phone or tablet, you can browse the menu in either orientation. If you choose a match in portrait, turn to landscape to continue or tap **Back to menu** to cancel. Starting a match requests fullscreen. Use the corners icon beside the timer to exit or re-enter fullscreen on supported browsers.
 
-Hold either side of **TURN** to rotate in place. Slide across the control to change direction. Drag the left stick to move or strafe, and push it to the edge to sprint. Drag the view to aim, or hold and drag the target button to aim while firing. Tap the up arrow to jump and the paired arrows to cycle through loaded guns and Fang. Tap the minimap to hide it and the map icon to bring it back.
+Hold either side of **TURN** to rotate in place. Slide across the control to change direction. Drag the left stick to move or strafe, and push it to the edge to sprint. Drag the view to aim, or hold and drag the target button to aim while firing. Tap the up arrow to jump and the paired arrows to cycle through loaded guns and your melee weapon. Tap the minimap to hide it and the map icon to bring it back.
 
 Rotating to portrait blocks input and freezes solo play. Online rounds continue while the rotation prompt is visible.
 
@@ -171,7 +171,7 @@ Rotating to portrait blocks input and freezes solo play. Online rounds continue 
 | Switch weapons | 0 through 6 or scroll wheel |
 | Jump / double jump | Space, then Space again in midair |
 | Air dash | Tap Shift in midair, optionally with WASD |
-| Quick Fang | E |
+| Quick melee | E |
 | Grapple in solo play | Hold R |
 | Toggle minimap | M |
 | Show scores | Hold Tab |
