@@ -101,7 +101,8 @@ try{
     return Object.assign(player,{link});
   }
   const a=friend('ABCD2345'),b=friend('ABCD2345'),c=friend('ABCD2346');
-  const humans=p=>p.state?.p.filter(row=>row[1]).map(row=>row[1])??[];
+  const isPilot=row=>row[1].startsWith('pilot:');
+  const humans=p=>p.state?.p.filter(row=>row[1]&&!isPilot(row)).map(row=>row[1])??[];
   await until(()=>humans(a).includes(b.id)&&humans(c).length===1,'Private routing');
   const spectator=friend('ABCD2345',true),empty=friend('ABCD2347',true);
   await until(()=>humans(spectator).includes(b.id)&&empty.error==='NO PLAYERS','Spectating');
@@ -148,16 +149,20 @@ try{
   assert.equal(first[0].state.colors[opening.findIndex(p=>p[1]===first[0].id)],17);
   assert.equal(opening.filter(p=>!p[1]&&p[6]===-2).length,11);
   assert.deepEqual(opening.find(p=>p[1]===first[0].id)[4],[0,48,0,0,0,0]);
+  await until(()=>first[0].state.p.some(isPilot),'No pilot joined the quiet arena',9000);
+  const visitor=first[0].state.p.find(isPilot)[1];
+  assert.equal(first[0].state.p.length,12);
   first.push(...Array.from({length:capacity-1},player));
-  await until(()=>first.every(ws=>ws.state?.p.length===capacity),'First room did not fill');
+  await until(()=>first.every(ws=>humans(ws).length===capacity),'First room did not fill');
   const ids=new Set(first.map(ws=>ws.id));
   assert.equal(ids.size,capacity);
   for(const ws of first){
     assert.equal(ws.state.m,openingMap);
-    assert.deepEqual(new Set(ws.state.p.map(row=>row[1])),ids);
-    assert.equal(new Set(ws.state.colors).size,capacity);
+    assert.deepEqual(new Set(humans(ws)),ids);
+    assert.equal(ws.state.p.find(isPilot)?.[1],visitor);
+    assert.equal(new Set(ws.state.colors).size,capacity+1);
     assert.deepEqual(ws.state.colors,first[0].state.colors);
-    assert.equal(new Set(ws.state.p.map(row=>row[7])).size,capacity);
+    assert.equal(new Set(ws.state.p.map(row=>row[7])).size,capacity+1);
   }
   await until(()=>first.every(ws=>ws.sockets[1]?.readyState===WebSocket.OPEN),'No input channel');
   const start=Date.now();
@@ -166,7 +171,7 @@ try{
   while(Date.now()-start<duration){
     if(first[0].state.nextIn&&!finalScores){
       const {p:rows,colors}=first[0].state;
-      finalScores=rows.filter(p=>p[1]&&p[3][7]>0)
+      finalScores=rows.filter(p=>p[1]&&!isPilot(p)&&p[3][7]>0)
         .sort((a,b)=>b[3][7]-a[3][7]).slice(0,5)
         .map(p=>({name:p[7],kills:p[3][7],suit:p[2],avatar:35,color:colors?.[rows.indexOf(p)]??p[0]}));
     }
@@ -215,9 +220,9 @@ try{
   await until(()=>overflow.code,'No overflow response');
   assert(overflow.full);assert.equal(overflow.code,4001);
   first[0].link.leave();
-  await until(()=>first[1].state.p.length===capacity-1,'Closed session retained its seat',4000);
+  await until(()=>humans(first[1]).length===capacity-1,'Closed session retained its seat',4000);
   const replacement=open();
-  await until(()=>replacement.state?.p.length===capacity,'Vacated seat not reassigned',4000);
+  await until(()=>humans(replacement).length===capacity,'Vacated seat not reassigned',4000);
   assert(replacement.state.p.some(row=>row[1]===first[1].id));
   assert(!replacement.state.p.some(row=>row[1]===first[0].id));
   console.log(capacity*arenas,'seats, overflow, disposal and vacancy routing passed');

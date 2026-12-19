@@ -1,12 +1,13 @@
 import {DurableObject,RpcTarget} from 'cloudflare:workers';
 
 // The build inlines the same rules as Solo Match without the rendering loop.
-export function createMatch(now=Date.now,onFinish=()=>{}){
+export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false){
   const gold='#ffb549',fire='#ff4a21',sound=()=>{};
   // GAME_SIMULATION
   // Use a neutral listener for spatial effects. Every human is remote.
   me={x:N/2,y:N/2};room={};
   const openingMap=floor(rand()*layouts.length);
+  const visitors=publicArena?pilotVisits():null;
   // Wall time drives the deadline even when physics has to skip a slow frame.
   let deadline,mixed=false;
   function begin(time){
@@ -16,7 +17,8 @@ export function createMatch(now=Date.now,onFinish=()=>{}){
   }
   return {
     roster(peers){
-      arena.roster(null,peers);
+      if(visitors)visitors.roster(peers,now());
+      else arena.roster(null,peers);
       if(!roundId)begin(now());
     },
     input:arena.input,
@@ -24,7 +26,7 @@ export function createMatch(now=Date.now,onFinish=()=>{}){
       const time=now();
       if(time>=deadline&&!nextIn){
         finishArena();
-        const scores=topFive([],players.filter(p=>p.peer&&p.kills>0))
+        const scores=topFive([],players.filter(p=>p.peer&&!aiPilot(p)&&p.kills>0))
           .map(({name,kills,id,suit,color})=>scoreFields({name,kills,suit:id,color,avatar:suit}));
         if(scores.length)onFinish(scores,mixed?'mixed':'players');
       }
@@ -34,7 +36,8 @@ export function createMatch(now=Date.now,onFinish=()=>{}){
         nextIn=Math.ceil((deadline+breakSeconds*1000-time)/1000);
       }else{
         // A single bot-active interval makes the entire round mixed.
-        if(players.some(p=>!p.peer))mixed=true;
+        visitors?.update(time,elapsed);
+        if(players.some(p=>!p.peer||aiPilot(p)))mixed=true;
         secondsLeft=Math.ceil((deadline-time)/1000);
         for(let t=Math.min(.12,elapsed);t>0;t-=1/90)tick(Math.min(t,1/90));
       }
@@ -447,7 +450,7 @@ export class Crucible extends DurableObject {
     const id=crypto.randomUUID();
     this.clients.set(id,{id,room,watch,privateMatch,pending:true,last:Date.now()});
     if(!this.match){
-      this.match=createMatch(Date.now,privateMatch?undefined:(scores,category)=>this.publishScores(scores,category));
+      this.match=createMatch(Date.now,privateMatch?undefined:(scores,category)=>this.publishScores(scores,category),!privateMatch);
       this.last=Date.now();
       this.timer=setInterval(()=>this.frame(),50);
     }

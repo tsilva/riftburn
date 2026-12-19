@@ -5,5 +5,6 @@ const worker=readFileSync('arena/worker.mjs','utf8');
 const marker='  // GAME_SIMULATION';
 if(worker.split(marker).length!==2)throw Error('Missing simulation marker');
 mkdirSync('arena-build',{recursive:true});
-writeFileSync('arena-build/arena.mjs',worker.replace(marker,()=>simulation())
+const pilots=readFileSync('arena/pilots.js','utf8');
+writeFileSync('arena-build/arena.mjs',worker.replace(marker,()=>simulation()+'\n'+pilots)
   .replace('__AVATAR_COUNT__',String(4+JSON.parse(readFileSync('image-assets/avatars/roster.json')).characters.length)));

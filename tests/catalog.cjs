@@ -122,7 +122,8 @@ simulate(`
  const maps=Array.from({length:256},(_,i)=>({...templates[i%templates.length],
   name:'Arena '+i,enemies:Array.from({length:5},(_,t)=>'enemy-'+i+'-'+t)}));
  const simulation=require('../scripts/simulation.cjs')(maps,512);
- const worker=fs.readFileSync('arena/worker.mjs','utf8').replace('  // GAME_SIMULATION',()=>simulation);
+ const worker=fs.readFileSync('arena/worker.mjs','utf8').replace('  // GAME_SIMULATION',
+  ()=>simulation+'\n'+fs.readFileSync('arena/pilots.js','utf8'));
  assert(Buffer.byteLength(worker)<500000);
  new Function('assert','maps','screenEl','sound','document','gold',simulation+`
   assert.equal(avatarCount,512);

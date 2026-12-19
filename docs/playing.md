@@ -12,11 +12,13 @@ Enemies appear only when the live arena is ready. During connection retries and 
 
 An empty arena picks a starting map at random when the first player joins. Each map has an equal chance. Two-minute rounds then cycle through **The Crucible**, **Frost Vault** and **Cinder Spire** in that order, wrapping back to **The Crucible**. If you join mid-round, you play on the current map for the time remaining.
 
-You keep your avatar and assigned color across respawns and maps. The leaderboard in the upper right ranks human players by frags and highlights your nickname. Hold Tab to see deaths as well. Both tables show only human players. Bots can still win the round. The kill feed shows an elimination only when a human player is involved. Frag messages identify enemies by type and players by nickname.
+You keep your avatar and assigned color across respawns and maps. The leaderboard in the upper right ranks pilots by frags and highlights your nickname. Hold Tab to see deaths as well. Both tables include human and AI pilots. Monsters can win a round but stay off the tables. The kill feed shows eliminations involving a pilot. Frag messages identify monsters by type and pilots by nickname.
 
-**High Scores** on the title screen shows the five best rounds across all online arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. Only frags count. On a tie, the existing record keeps its place. Players who tie in the same round appear in roster order. Bots cannot take a spot. Nicknames are shared, so anyone using the same name can improve its record.
+In quiet public arenas, AI pilots compete with the same weapons, movement and pickups as you. They wear player armor and use nicknames. Add `?showPilots=1` to the game URL to prefix names on both scoreboards with **H** for human or **AI** for computer-controlled. This affects only your view. Anyone can use the flag.
 
-Human players wear colored armor. The badge above each visible player shows their avatar, nickname and current weapon, even when they face away. The stripe matches their leaderboard color. Your gloves and forearm plates match your suit. Your hands sway as you walk and swing farther when you sprint. Dual pistols move in alternating steps.
+**High Scores** on the title screen shows the five best rounds across all online arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. Only frags count. On a tie, the existing record keeps its place. Players who tie in the same round appear in roster order. Only human players can post High Scores. Nicknames are shared, so anyone using the same name can improve its record.
+
+Pilots wear colored armor. The badge above each visible player shows their avatar, nickname and current weapon, even when they face away. The stripe matches their leaderboard color. Your gloves and forearm plates match your suit. Your hands sway as you walk and swing farther when you sprint. Dual pistols move in alternating steps.
 
 When you stand still, your hands and weapon rise and fall with a four-second breath. Heavier weapons move less. Your crosshair stays fixed.
 
@@ -30,7 +32,11 @@ Your hands dip at takeoff, lean against an air dash and rebound when you land. A
 
 Listen for Chainbreaker’s rattling links, the alternating pitches of Spite & Malice and the bell that rings when Gravebell fires. When your magazine runs dry, your other hand reloads the weapon automatically.
 
-A fresh arena starts with you and 11 tier 1 enemies. Each of the next four players replaces two bots. After that, each arrival replaces one bot. At eight players and above, the arena is human-only. Bots return as people leave. If anyone uses an older client, bots fill only the first eight seats.
+A fresh public arena starts with you and 11 tier 1 enemies. The first AI pilot joins after 2 to 7 seconds if the arena is still quiet. Further arrivals are spaced 30 seconds to 3 minutes apart. Each takes a monster slot. The arena stops adding AI pilots when five pilots are playing, including you.
+
+Each AI pilot gets a play style and a 4 to 12 minute visit. They keep their name, appearance and habits across deaths and maps. Human arrivals shorten the remaining visits. Pilots usually leave after a death, with a short timeout for survivors. They never reserve human seats. When the last person leaves, the arena closes.
+
+Each of the next four human players reduces the total number of fighters by one, down to eight. At eight people the monsters are gone, though AI pilots may still be finishing their visits. Monsters return as people leave. Older clients limit monster slots to the first eight seats.
 
 When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
 
@@ -40,7 +46,7 @@ If the arena service is unavailable after four connection attempts, choose **Joi
 
 Watch for glowing eyes and flames in The Crucible, pink crystals in Frost Vault and turquoise sensors in Cinder Spire. These lights brighten as an enemy closes in for a bite, winds up a rush or gets ready to fire. A brighter light can also mean the enemy is attacking another fighter.
 
-Every bot starts the round in the map’s tier 1 swarm. Bots fight only at close range for the first 20 seconds. Up to four extra seats are reserved for swarm enemies in arenas with fewer than five players. The other bot seats use these chances once all tiers unlock.
+Every monster starts the round in the map’s tier 1 swarm. Monsters fight only at close range for the first 20 seconds. Up to four extra seats are reserved for swarm enemies in arenas with fewer than five players. The other bot seats use these chances once all tiers unlock.
 
 | Tier | The Crucible | Frost Vault | Cinder Spire | Attack | Eligible after | Base chance | Last 10 seconds |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -86,7 +92,7 @@ In solo and multiplayer, your free hand pulls in a medkit, locks an armor plate 
 
 ## Power drops
 
-The first warning comes 15 to 25 seconds into each round. The announcer calls “Drop inbound in three seconds!” When it lands, follow the colored diamond and distance on your screen. A side arrow tells you which way to turn, even with the minimap hidden. The distance is a straight line in meters, counting one map tile as one meter. The marker disappears when the orb expires or someone takes it. Run into the floating orb to claim it. Only human players can collect it. The orb disappears after 20 seconds if nobody takes it. Later warnings come 55 to 80 seconds apart, and each drop lands in a random location.
+The first warning comes 15 to 25 seconds into each round. The announcer calls “Drop inbound in three seconds!” When it lands, follow the colored diamond and distance on your screen. A side arrow tells you which way to turn, even with the minimap hidden. The distance is a straight line in meters, counting one map tile as one meter. The marker disappears when the orb expires or someone takes it. Run into the floating orb to claim it. Only pilots can collect it. The orb disappears after 20 seconds if nobody takes it. Later warnings come 55 to 80 seconds apart, and each drop lands in a random location.
 
 In solo and multiplayer, your hands react once when you collect a power. Berserk crushes the orb, Overdrive taps the weapon twice, and Vampire draws energy into your palm. Phantom makes your hands fade and return, Haste leaves gold trails, and Frostbite coats the weapon in ice before it shatters. With dual pistols, both weapons move together or in sequence. Firing interrupts the gesture immediately. Turn off **Shake** to skip these gestures.
 
@@ -111,7 +117,7 @@ Fire while airborne and score a frag to earn **Death From Above**. A bolt or roc
 
 Pierce three enemies for three frags with one airborne bolt and the announcer calls **“Triple Kill! Death From Above!”** The two awards share a violet banner. You can earn the medal with any weapon and at any charge level.
 
-Land consecutive frags within three seconds of each other for **Double Kill**, **Triple Kill** and **Slaughter**. Stay alive for three, five or eight frags to earn **Killing Spree**, **Rampage** and **Unstoppable**. Only human players have overhead badges. If another player killed you, their badge shows a red skull when you see them again. Frag your last killer to claim **Revenge**, even if it was a bot. These awards leave the score unchanged. Turn off the voice under **Options → Announcer** to keep just the visual awards.
+Land consecutive frags within three seconds of each other for **Double Kill**, **Triple Kill** and **Slaughter**. Stay alive for three, five or eight frags to earn **Killing Spree**, **Rampage** and **Unstoppable**. Only pilots have overhead badges. If another player killed you, their badge shows a red skull when you see them again. Frag your last killer to claim **Revenge**, even if it was a bot. These awards leave the score unchanged. Turn off the voice under **Options → Announcer** to keep just the visual awards.
 
 ## Learning the maps
 
@@ -180,7 +186,7 @@ Look for the ammo shown next to your shot count. Each pack refills only its matc
 | 5 | Kingslayer | Unlimited | 8% | Violet bolts | 2 | 9 to 7 seconds |
 | 6 | Hellmouth | 16 m | 3% | Orange rocket | 1 | 11 to 9 seconds |
 
-Supply times assume one human player. Each additional player shortens the wait for new guns, ammo, health and armor by 3.5%, up to a 35% reduction.
+Supply times assume one pilot. Each additional pilot shortens the wait for new guns, ammo, health and armor by 3.5%, up to a 35% reduction.
 
 **Enemy drops.** When you kill a bot, look for a small medkit or ammo pack bouncing above the body. Any player can collect it once by passing within 1.15 tiles at roughly the same height with clear sight. Bots leave it alone. It blinks for the last two seconds and disappears after ten. Medkits restore up to 20 health. Ammo packs hold half the usual amount, rounded up.
 

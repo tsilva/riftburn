@@ -51,6 +51,21 @@ require('./simulation.cjs')(`
 
 // Exercise the menu grid and pointer mapping without a browser canvas.
 const source=require('node:fs').readFileSync('src/game.js','utf8');
+{
+ const assert=require('node:assert/strict');
+ const labels=new Function('location','URLSearchParams',`
+  const room={},seatName=p=>p.name;
+  ${source.slice(source.indexOf('const pilotId='),source.indexOf('const feuds='))}
+  ${source.slice(source.indexOf('const showPilots='),source.indexOf('function leaderboard('))}
+  return scoreName
+ `);
+ const rows=[{name:'ACE',peer:'one'},{name:'OWL',peer:'pilot:1'}];
+ const normal=labels({search:''},URLSearchParams);
+ const inspect=labels({search:'?showPilots=1'},URLSearchParams);
+ assert.deepEqual(rows.map(inspect),['H ACE','AI OWL']);
+ assert.deepEqual(rows.map(normal),['ACE','OWL']);
+ assert.deepEqual(rows.map(labels({search:'?showPilots=0'},URLSearchParams)),['ACE','OWL'])
+}
 const menus=source.slice(source.indexOf('const settings='),source.indexOf('// Native touch'));
 const settings=source.slice(source.indexOf('function change(delta)'),source.indexOf('const joinDialog='));
 const actions=source.slice(source.indexOf('function action()'),source.indexOf('function badge('));

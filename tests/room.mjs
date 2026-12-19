@@ -807,7 +807,7 @@ test('private directory serializes simultaneous reservations and recycles only v
 });
 
 test('private spectators cannot send a move, hold a player seat or keep an empty room running',t=>{
-  t.mock.timers.enable({apis:['setInterval']});
+  t.mock.timers.enable({apis:['setInterval','Date'],now:100});
   const room=new Crucible({});
   const player=room.reservePrivate(false);
   assert(room.attach(player.id,receiver(),false,0));
@@ -817,7 +817,8 @@ test('private spectators cannot send a move, hold a player seat or keep an empty
   room.attach(viewers[0].id,observer,true,0);
   assert(!room.control(viewers[0].id,'[1,0,0,0,0,1,1,0]'));
   assert(room.control(viewers[0].id,'ping'));
-  room.frame();assert.equal(observer.state.p.filter(row=>row[1]).length,1);
+  t.mock.timers.tick(8000);
+  assert.equal(observer.state.p.filter(row=>row[1]).length,1);
   room.remove(player.id);assert.equal(room.clients.size,0);assert.equal(room.match,null)
 });
 
@@ -896,4 +897,82 @@ test('public arenas thin the swarm as players join and restore it as they leave'
   assert(mixed.every(row=>row[0]<8));
   check(people.slice(0,2),9);
   check([people[0]],11);
+});
+
+test('public pilots stagger visits, keep their identity across maps and yield to people gradually',()=>{
+  let now=0;
+  const match=createMatch(()=>now,undefined,true);
+  const people=Array.from({length:20},(_,i)=>['id'+i,{suit:0,nickname:'P'+i,impSeats:true}]);
+  const at=time=>{now=time;return match.step(.05)};
+  const pilots=s=>s.p.filter(row=>row[1].startsWith('pilot:'));
+  const identity=(s,row)=>[row[1],row[7],row[6],s.avatars?.[s.p.indexOf(row)]??row[2],s.colors?.[s.p.indexOf(row)]??row[0]];
+  match.roster(people.slice(0,1));
+  assert.equal(pilots(at(1900)).length,0);
+  const start=at(7100),first=identity(start,pilots(start)[0]);
+  assert.equal(start.p.length,12);
+  assert.equal(pilots(at(36000)).length,1);
+  assert.equal(at(120000).nextIn,5);
+  const reset=at(125000);
+  assert.equal(reset.r,2);
+  assert.deepEqual(identity(reset,pilots(reset)[0]),first);
+  const pair=at(188000);
+  assert.equal(pilots(pair).length,2);
+  assert.equal(pair.p.length,12);
+  const ids=pilots(pair).map(row=>row[1]);
+  match.roster(people);
+  const full=at(188050);
+  assert.deepEqual(pilots(full).map(row=>row[1]),ids);
+  assert.equal(full.p.length,22);
+  assert(people.every(([id])=>full.p.some(row=>row[1]===id)));
+  assert.equal(pilots(at(198000)).length,2);
+  let count=2;
+  for(let t=199000;t<=298000;t+=1000){
+    const current=pilots(at(t)).length;
+    assert(count-current===0||count-current===1);
+    count=current
+  }
+  assert.equal(count,0);
+  match.roster(people.slice(0,1));
+  const replacement=pilots(at(306000));
+  assert.equal(replacement.length,1);
+  assert(!ids.includes(replacement[0][1]))
+});
+
+test('public pilots compete with player gear without taking a connection or a high score',t=>{
+  t.mock.timers.enable({apis:['setInterval','Date'],now:100});
+  const room=new Crucible({id:'arena-1'});
+  const client=receiver(),{id}=room.reserve(0);
+  room.attach(id,client,true,0);
+  room.control(id,'{"nickname":"ACE","impSeats":true}');
+  t.mock.timers.tick(7100);
+  assert.equal(room.clients.size,1);
+  const pilot=client.state.p.find(row=>row[1].startsWith('pilot:'));
+  assert(pilot);
+  assert.equal(room.attachInput(pilot[1]),null);
+  room.remove(id);
+  assert.equal(room.match,null);
+
+  let now=0,seed=353;
+  const original=Math.random;
+  Math.random=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
+  try{
+    const published=[];
+    const match=createMatch(()=>now,(scores,category)=>published.push({scores,category}),true);
+    match.roster([['one',{suit:0,nickname:'ACE',impSeats:true}]]);
+    let shots=false,looted=false,jumped=false;
+    for(;now<120000;now+=50){
+      match.input('one',[1,0,0,Math.sin(now/3000)*3,0,1,1,0]);
+      const state=match.step(.05);
+      for(const row of state.p)if(row[1].startsWith('pilot:')){
+        shots||=state.discharges.some(([slot])=>slot===row[0]);
+        looted||=row[3][18]>2;
+        jumped||=row[3][17]>11
+      }
+    }
+    const end=match.step(.05);
+    assert(shots&&looted&&jumped);
+    assert(end.p.some(row=>row[1].startsWith('pilot:')&&row[3][7]>0));
+    assert.deepEqual(end.split.map(row=>row[0]),[0]);
+    assert.deepEqual(published.map(r=>[r.category,r.scores.map(s=>s.name)]),[['mixed',['ACE']]])
+  }finally{Math.random=original}
 });

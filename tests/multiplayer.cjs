@@ -989,3 +989,37 @@ require('./simulation.cjs')(`
  assert(arena.receive('other',{...alive,r:join.r+1}));assert(me.arrival.respawn);
  console.log('Solo and network arrivals follow each life exactly once, including missed death frames')
 `);
+
+require('./simulation.cjs')(`
+ ${require('node:fs').readFileSync('arena/pilots.js','utf8')}
+ me={x:N/2,y:N/2};room={};
+ const visits=pilotVisits(),peers=[['real',{suit:0,nickname:'ACE',impSeats:true}]];
+ const profiles=new Map(),control=pilotInput;
+ pilotInput=(p,profile,dt)=>{
+  if(profiles.has(p.peer))assert.equal(profile,profiles.get(p.peer));
+  else profiles.set(p.peer,profile);
+  control(p,profile,dt)
+ };
+ visits.roster(peers,0);resetArena();
+ let peak=0;
+ for(let ms=1000;ms<=900000;ms+=1000){
+  if(ms%125000===0)resetArena();
+  if(ms%30000===0)visits.roster(peers,ms);
+  visits.update(ms,.05);tick(.01);
+  const visitors=players.filter(aiPilot);
+  assert(visitors.length<=4);
+  assert.equal(new Set(visitors.map(p=>profiles.get(p.peer).style)).size,visitors.length);
+  peak=max(peak,visitors.length);
+  if(ms%20000===0)for(const p of visitors)spawn(p)
+ }
+ assert.equal(peak,4);
+ assert(profiles.size>4);
+ const pilot=players.find(aiPilot),ace=players.find(p=>p.peer==='real');
+ pilot.immune=0;damage(pilot,ace,300);
+ assert.equal(ace.botFrags,1);assert.equal(ace.humanFrags,0);
+ const state=JSON.parse(JSON.stringify(arena.snapshot()));
+ preparePlayer(0,0);
+ assert(arena.receive('real',state));
+ assert(standings().some(p=>aiPilot(p)&&p.name===pilot.name));
+ console.log('AI profiles stay distinct across visits and persist through deaths and map rotation')
+`);

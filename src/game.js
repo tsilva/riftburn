@@ -847,13 +847,17 @@ function fragNotice(victim){
 function fragEvent(p,q,t,previous){
  return {p,q,t,killer:previous?.killer??combatName(p),victim:previous?.victim??combatName(q)}
 }
+// Human-style fighters share one ruleset and wire format. Only real
+// connections have UUIDs. The server reserves a separate ID space for AI.
 const human=p=>p===me||!!p.peer;
+const pilotId=id=>id?.startsWith('pilot:')===true;
+const aiPilot=p=>pilotId(p.peer);
 // Each map has one species per tier. A player's suit can share a bot ID.
 const feuds=[[impId,ravagerId],[veilId,bastionId],[ravagerId,skeletonId]];
 function hostile(p,q,sourceId=p.id){
  return human(p)||human(q)||feuds.some(([a,b])=>sourceId===a&&q.id===b||sourceId===b&&q.id===a)
 }
-// Keep bot scores for round outcomes, separate from the human scoreboard.
+// Monsters can win the round but don't appear on the pilot scoreboard.
 const playerScores=()=>rankedPlayers().filter(human);
 const seatName=p=>human(p)?p.name:'BOT '+(p.slot+(room?1:0));
 const standings=()=>room?playerScores():rankedPlayers();
@@ -1074,7 +1078,8 @@ const arena={
   // Retire one extra swarm seat per additional player. Older clients
   // reject snapshots with bots beyond the eight regular seats.
   const extraSwarm=peers.length&&peers.every(([,data])=>data.impSeats===true);
-  const seats=extraSwarm?max(arenaMinimum,impSeats-(population-1)):arenaMinimum;
+  const connections=population-peers.filter(([id])=>pilotId(id)).length;
+  const seats=extraSwarm?max(arenaMinimum,impSeats-(connections-1)):arenaMinimum;
   players=players.filter(p=>p===me||(p.peer?known.has(p.peer):p.slot<seats));
   // Players can keep high slots after others leave. Count the remaining
   // bots so a batch of arrivals never pushes the room over its target.
@@ -1150,7 +1155,7 @@ const arena={
     rushing:players.filter(p=>p.windup>0).map(p=>p.slot),
     // Keep attack cues out of the fixed-width player rows used by older clients.
     threats:players.filter(p=>!human(p)&&!p.dead&&p.threat>0).map(p=>[p.slot,Math.ceil(p.threat*255)]),
-    split:nextIn?players.filter(human).map(p=>[p.slot,p.humanFrags||0,p.botFrags||0]):undefined,
+    split:nextIn?players.filter(p=>human(p)&&!aiPilot(p)).map(p=>[p.slot,p.humanFrags||0,p.botFrags||0]):undefined,
     // Older clients reject the whole frame if a holder has over ten seconds left.
     berserk:powerDrop?.kind!=='BERSERK'?undefined:powerDrop.holder?
      {holder:powerDrop.holder.slot,until:quant(min(powerDrop.until,clock+legacyBerserkLife)),endsAt:quant(powerDrop.until)}:
@@ -2483,7 +2488,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  if(aerial)p.airFrag={score:p.kills,pierced,time:clock};
  else if(p===q)p.airFrag=null;
  if(p!==q&&human(p)){
-  if(human(q))p.humanFrags=(p.humanFrags||0)+1;
+  if(human(q)&&!aiPilot(q))p.humanFrags=(p.humanFrags||0)+1;
   else p.botFrags=(p.botFrags||0)+1
  }
  if(!room&&!matchPoint&&p.kills===limit-1){
@@ -3847,12 +3852,17 @@ function portrait(p){
 // Keep only the current panel. Online snapshots replace player objects
 // at 20 Hz, so compare displayed values rather than player references.
 let scorePanel,scoreKey;
+const showPilots=typeof location!=='undefined'&&new URLSearchParams(location.search).get('showPilots')==='1';
+const scoreColumnWidth=()=>showPilots&&room?124:103;
+function scoreName(p){
+ return showPilots&&room&&p.peer?(aiPilot(p)?'AI ':'H ')+p.name:seatName(p)
+}
 function leaderboard(order){
- const perColumn=16,width=103,columns=Math.ceil(order.length/perColumn);
+ const perColumn=16,width=scoreColumnWidth(),columns=Math.ceil(order.length/perColumn);
  const top=7,rows=min(order.length,perColumn),bottom=top+20+rows*13;
  if(!columns)return bottom;
  let key=room?'online':'limit'+limit;
- for(const q of order)key+='|'+seatName(q)+':'+q.kills+':'+palette(q)[1]+(q===me?'*':'');
+ for(const q of order)key+='|'+scoreName(q)+':'+q.kills+':'+palette(q)[1]+(q===me?'*':'');
  if(key!==scoreKey){
   const w=columns*width,h=16+rows*13;
   if(scorePanel?.canvas.width!==w||scorePanel.canvas.height!==h)scorePanel=surface(w,h);
@@ -3872,15 +3882,15 @@ function paintStandings(order,perColumn,width,columns){
   rect(x,top,width-2,16+group.length*13,'#0e090deb');
   rect(x,top,width-2,1,'#a78261');
   txt(room?'PLAYER':'FIGHTER',x+6,top+4,1,gold,'left',1);
-  txt('FRAGS',x+96,top+4,1,gold,'right',1);
+  txt('FRAGS',x+width-7,top+4,1,gold,'right',1);
   group.forEach((q,i)=>{
    const y=top+14+i*13,accent=palette(q)[1];
    if(q===me)rect(x+1,y,width-4,12,'#752316');
    else if(i%2)rect(x+1,y,width-4,12,'#ffffff0d');
    rect(x+3,y+1,3,10,accent);
    if(q===me)poly('#fff3bc',x+8,y+2,x+13,y+6,x+8,y+10);
-   txt(seatName(q),x+16,y+2,1,q===me?'#fff5cf':accent,'left',1);
-   txt(room?q.kills:q.kills+'/'+limit,x+95,y+2,1,bone,'right',1)
+   txt(scoreName(q),x+16,y+2,1,q===me?'#fff5cf':accent,'left',1);
+   txt(room?q.kills:q.kills+'/'+limit,x+width-8,y+2,1,bone,'right',1)
   })
  }
 }
@@ -4003,7 +4013,7 @@ function hud(h,pickupAge){
  const urgent=room&&seconds<=10;
  const accent=urgent?'#ff583e':layouts[mapId].theme===1?'#8fe6ff':gold;
  const order=standings();
- const center=order.length>16?min(W/2,W-295):W/2;
+ const center=order.length>16?min(W/2,W-2*scoreColumnWidth()-89):W/2;
  if(!room||room.ready){
   rect(center-78,7,156,21,'#10090deb');rect(center-78,7,156,1,accent);
   txt(title,center-26,14,1,bone,'center',1,2);
@@ -4088,7 +4098,7 @@ function hud(h,pickupAge){
  if(room){
   const label=room.status;
   const phase=nextIn?'Next map '+upcoming+' in '+nextIn:timer+' remaining';
-  const status=room.ready?title+'. '+phase+'. You are '+me.name+'. Armor '+me.armor+'. Frags. '+order.map(q=>seatName(q)+' '+q.kills).join(', '):label;
+  const status=room.ready?title+'. '+phase+'. You are '+me.name+'. Armor '+me.armor+'. Frags. '+order.map(q=>scoreName(q)+' '+q.kills).join(', '):label;
   if(screenEl.getAttribute('aria-label')!==status)screenEl.setAttribute('aria-label',status);
   if(!room.ready){
    rect(0,h/2-27,W,53,'#0a0409ed');heavy(label,W/2,h/2-17,2,gold,'center');
@@ -4108,7 +4118,7 @@ function scores(y,order=standings()){
  g.save();const scale=min(1,(page==='end'&&mode==='menu'?OY+238-y:H-77-y)/(order.length*28+22));g.translate(W/2,y);g.scale(scale,scale);g.translate(-W/2,-y);
  let x=W/2;txt('FIGHTER',x-115,y,1,dim,'left',1,2);txt('FRAGS',x+32,y,1,dim,'center',1,2);txt('DEATHS',x+96,y,1,dim,'center',1,2);
  order.forEach((p,i)=>{
- const name=human(p)?fighterLabel(p):seatName(p)+' '+combatName(p);
+ const name=human(p)?scoreName(p):seatName(p)+' '+combatName(p);
  let t=y+17+i*28;rect(x-127,t,254,26,p===me?'#771b17bf':'#100d10de');skull(x-110,t+14,.89,palette(p)[1]);heavy((p===me&&p.peer?'YOU ':'' )+name,x-90,t+6,(p.peer&&p===me)||name.length>6?1:2,palette(p)[1]);heavy(p.kills,x+32,t+6,2,bone,'center');heavy(p.deaths,x+96,t+6,2,dim,'center')
  });g.restore()
 }
