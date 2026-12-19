@@ -132,11 +132,25 @@ require('./simulation.cjs')(`
     assert(me.z>startZ,'ramp missed its raised landing on '+layouts[id].name);
    }
   }
-  for(const [x,y] of layouts[id].portals){
-   const {exit}=travel[x+y*N];
-   const offset=[1,-1].find(dx=>free(x+.5+dx,y+.5));
-   spawn(me,{x:x+.5+offset,y:y+.5});me.angle=offset===1?Math.PI:0;
-   for(let i=0;i<45&&dist(me,exit)>1;i++)advance(me,1);
+  for(const [x,y,dx,dy] of layouts[id].portals){
+   const gate=travel[x+y*N],{exit}=gate;
+   const other=travel[floor(exit.x)+floor(exit.y)*N];
+   assert(dx===-other.dx&&dy===-other.dy);
+   assert(wall(x+dx,y+dy)&&free(gate.x,gate.y)&&free(exit.x,exit.y));
+   assert.equal(ground(gate.x+dx,gate.y+dy),ground(gate.x,gate.y));
+   assert(surfaceZ(x+dx,y+dy)>=ground(gate.x,gate.y)+1.44);
+   // Cross the approach tile sideways, including the space in front of the portal.
+   const side=[1,-1].find(k=>free(gate.x+k*dy,gate.y+k*dx));
+   spawn(me,{x:gate.x+dy*side,y:gate.y+dx*side});me.angle=atan2(-dx*side,-dy*side);
+   for(let i=0;i<23;i++)advance(me,1);
+   assert(dist(me,gate)<.3);
+   spawn(me,{x:gate.x-dx,y:gate.y-dy});const heading=me.angle=atan2(dy,dx);
+   let approached=false;
+   for(let i=0;i<45&&dist(me,exit)>1;i++){
+    advance(me,1);
+    if(dist(me,gate)<.12)approached=true
+   }
+   assert(approached);assert.equal(me.angle,heading);assert(me.vx*dx+me.vy*dy>4);
    assert(dist(me,exit)<.05);assert.equal(me.z,ground(exit.x,exit.y));
    assert.equal(me.hp,100);assert.equal(me.kills,0);
    for(let i=0;i<180;i++)advance(me,0);

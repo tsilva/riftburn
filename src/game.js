@@ -112,10 +112,12 @@ const perimeterAt=28;
 // Digits are fixed ammo stations in weapon slot order. '=' marks a return
 // lane kept clear of randomized gun caches. The pickup timer count is fixed.
 const ammoTile=k=>'123456'.includes(k);
+// Portal coordinates mark the clear approach tile, then the step into its wall.
+// Opposite faces let players keep their heading and momentum through the pair.
 const layouts=[
  {name:'The Crucible',roster:rosters.crucible,levels:['PIT','ALTAR','GALLERY'],
   pillars:[[15,28],[28,18],[20,28],[22,8],[4,30],[2,21],[6,4]],
-  ramps:[[6,17,1,0],[30,18,-1,0]],portals:[[6,7],[30,31]],
+  ramps:[[6,17,1,0],[30,18,-1,0]],portals:[[6,8,0,1],[30,30,0,-1]],
   fields:[[6,3,1],[31,6,1],[5,30,1],[16,10,2],[20,27,2],[18,18,3]],
   wings:[[2,34],[32,2],[2,4],[30,34],[34,19],[17,3],[3,19],[16,32],[31,11],[5,11],[31,26],[10,2],[4,26],[23,31],[23,6],[7,32],[26,2],[30,17],[12,34],[2,14]],tiles:[
 "#BWP#############BWP#####BW######BWP#",
@@ -157,7 +159,7 @@ const layouts=[
 "#B#P##W#######W##B#P##W####P##W######"]},
  {name:'Frost Vault',roster:rosters.frost,levels:['FLOE','BRIDGE','RIDGE'],
   pillars:[[15,8],[28,18],[5,24],[25,28],[31,23],[8,17],[13,4],[4,32],[4,19]],
-  ramps:[[6,17,1,0],[25,17,-1,0]],portals:[[7,4],[30,26]],
+  ramps:[[6,17,1,0],[25,17,-1,0]],portals:[[7,5,1,0],[30,26,-1,0]],
   fields:[[6,7,1],[33,5,1],[6,31,1],[16,10,2],[22,23,2],[17,18,3]],
   wings:[[2,34],[3,2],[31,2],[33,30],[2,18],[18,34],[17,3],[34,16],[5,26],[2,10],[25,30],[25,6],[10,2],[33,23],[11,34],[30,12],[33,7],[15,30],[23,2],[30,18]],
   starts:[[4,9],[18,10],[10,2],[8,18],[2,1],[3,19],[18,4],[15,18],[12,9],[8,6],[2,13],[13,13]],tiles:[
@@ -199,7 +201,7 @@ const layouts=[
 "P.....PP###PPPPPPPPP#######PP.......P",
 "###P#P#######################PP#W##P#"]},
  {name:'Cinder Spire',roster:rosters.cinder,levels:['MILL','DOCK','GANTRY'],
-  ramps:[[22,16,1,0],[11,25,0,-1]],portals:[[6,5],[30,21]],
+  ramps:[[22,16,1,0],[11,25,0,-1]],portals:[[6,4,0,-1],[28,21,0,1]],
   fields:[[9,6,1],[31,8,1],[32,29,1],[16,12,2],[23,26,2],[19,20,3]],
   wings:[[33,34],[2,4],[31,4],[4,31],[33,19],[18,34],[18,2],[2,16],[10,3],[25,30],[24,6],[34,10],[4,10],[4,22],[10,32],[33,25],[28,34],[26,2],[32,14],[2,26]],
   starts:[[18,13],[2,2],[2,12],[11,18],[8,2],[18,2],[7,14],[15,11],[7,6],[17,7],[3,18],[14,2]],tiles:[
@@ -296,7 +298,8 @@ function surfaceZ(x,y,level=activeLevel){
  return level.terrain[indexAt(i+.5,j+.5)]+wallHeight(level.map[j][i],i,j,level.id)
 }
 // A boot still touching the rim supports the player. Keep stairs sampled at center.
-function standingZ(x,y,level=activeLevel,r=.235){
+const playerRadius=.235;
+function standingZ(x,y,level=activeLevel,r=playerRadius){
  let z=level.terrain[indexAt(x,y)];
  for(const u of [x-r,x+r])for(const v of [y-r,y+r]){
   if(wall(u,v,level.map))z=max(z,surfaceZ(u,v,level))
@@ -726,9 +729,9 @@ function prepareMap(id,crowded=false){
    terrain[indexAt(x+u,y+v)]+=(u-.5)*dx+(v-.5)*dy>0?.16:.06
   }
  }
- for(const [i,[x,y]] of layout.portals.entries()){
+ for(const [i,[x,y,dx,dy]] of layout.portals.entries()){
   const [u,v]=layout.portals[1-i];
-  travel[x+y*N]={x:x+.5,y:y+.5,exit:{x:u+.5,y:v+.5}}
+  travel[x+y*N]={x:x+.5,y:y+.5,dx,dy,exit:{x:u+.5,y:v+.5}}
  }
  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
   const pt={x:x+.5,y:y+.5},k=tiles[y][x];
@@ -1095,8 +1098,14 @@ function finishArena(){
  champion=winner?.name??null;
  secondsLeft=0;nextIn=breakSeconds
 }
-// Trigger only on crossing into a tile. Arriving at the center of the paired
-// portal therefore can't bounce us back, even after snapshot reconciliation.
+// Collision stops the player short of the wall. Test the intended step against
+// the opening so a glancing pass along the wall or an exit never teleports.
+function entersPortal(p,gate,x,y,dx,dy){
+ const toward=dx*gate.dx+dy*gate.dy;
+ const offset=(p.x-gate.x)*gate.dy-(p.y-gate.y)*gate.dx;
+ const distance=.5-(x-gate.x)*gate.dx-(y-gate.y)*gate.dy;
+ return toward>0&&abs(offset)<.46&&distance<=playerRadius+toward*(chilled(p)?frostSpeed:1)
+}
 function traverse(p,tile,dx=p.vx,dy=p.vy){
  if(tile.tier){
   const lift=lifts[tile.tier];
@@ -1133,8 +1142,9 @@ function drive(p,dt,f,l,sprint){
   dx+=p.dash.x*d;dy+=p.dash.y*d;p.dash.t-=step
  }
  move(p,dx,dy);
- const after=floor(p.x)+floor(p.y)*N;
- if(!p.air&&before!==after&&travel[after]&&p.z<=ground(p.x,p.y)+.19)traverse(p,travel[after],p.x-x,p.y-y);
+ const after=floor(p.x)+floor(p.y)*N,tile=travel[after];
+ if(!p.air&&tile&&p.z<=ground(p.x,p.y)+.19&&
+    (tile.exit?entersPortal(p,tile,x,y,dx,dy):before!==after))traverse(p,tile,p.x-x,p.y-y);
  const v=walkSpeed(p);
  p.anim+=v*dt*2;
  if(p===me)walk+=v*dt*2.5
@@ -2137,7 +2147,7 @@ function sight(a,b){
  }
  return true
 }
-function free(x,y,r=.235,tiles=map){return !(wall(x-r,y-r,tiles)||wall(x+r,y-r,tiles)||wall(x-r,y+r,tiles)||wall(x+r,y+r,tiles))}
+function free(x,y,r=playerRadius,tiles=map){return !(wall(x-r,y-r,tiles)||wall(x+r,y-r,tiles)||wall(x-r,y+r,tiles)||wall(x+r,y+r,tiles))}
 function move(p,dx,dy){
  if(chilled(p)){dx*=frostSpeed;dy*=frostSpeed}
  for(let q of players)if(p!==q&&!q.dead&&abs(p.z-q.z)<.87){
@@ -3057,7 +3067,8 @@ portals=Array.from({length:12},(_,i)=>{
   rect(x,y,1,1,c)
  }
  skull(24,33,1.05,'#b4ffff','#586de4');
- const result=g.canvas;g=previous;return result
+ const result=new Uint32Array(g.getImageData(0,0,48,64).data.buffer);
+ g=previous;return result
 });
 }
 
@@ -3173,6 +3184,8 @@ function rayProfile(){
 }
 function renderCells(level){
  const {terrain,map,steps,travel,id}=level,ice=id===1,mill=id===2;
+ const gates=new Map();
+ for(const [x,y,dx,dy] of layouts[id].portals)gates.set(x+dx+(y+dy)*N,travel[x+y*N]);
  let highest=-Infinity;
  const cells=Array.from(terrain,(height,idx)=>{
   const bx=(idx%D)>>1,by=floor(idx/D)>>1,kind=map[by][bx],solid='#PBWT'.includes(kind);
@@ -3182,7 +3195,7 @@ function renderCells(level){
   const tile=travel[bx+by*N];
   const plateArt=tile?.tier?fieldArt[tile.tier].pixels:tile&&!tile.exit?plates[tile.dx===1?0:tile.dy===1?1:tile.dx===-1?2:3]:null;
   const grate=ice?top>.36:mill?top>.36&&(bx===inset+17||by===inset+3||top<1):!solid&&((abs(bx-centerTile)<2&&abs(by-centerTile)<2)||(abs(by-centerTile)<2&&abs(bx-centerTile)===4));
-  return {bx,by,kind,solid,base,top,plateArt,grate,tread:steps[idx]&&!solid}
+  return {bx,by,kind,solid,base,top,gate:gates.get(bx+by*N),plateArt,grate,tread:steps[idx]&&!solid}
  });
  level.highest=highest;
  return cells
@@ -3360,12 +3373,15 @@ function world(){
    return horizon[row*1536+ray.sky]
   }
  }
- function faceLight(ray,face,d,kind){
+ function faceLight(ray,face,d,{kind,gate}){
   const side=face<0,ax=m.x+d*ray.dx,ay=m.y+d*ray.dy;
   const u=floor((side?ax:ay)*64)&63;
   ray.u=(side?ray.dy>0:ray.dx<0)?63-u:u;
   // Sample just outside the face, so it never casts a shadow on itself.
   const facing=side?ray.dy:ray.dx;
+  // Only the designated face receives the animated texture. The ray's
+  // wall coordinates and depth handle oblique views and occlusion.
+  ray.portal=gate&&(side?gate.dy:gate.dx)*facing>0?portals[floor(clock*12)%12]:null;
   const x=clamp(floor(ax*lightScale-(side?0:Math.sign(facing)*.5)),0,lightSize-1);
   const y=clamp(floor(ay*lightScale-(side?Math.sign(facing)*.5:0)),0,lightSize-1);
   const k=x+y*lightSize;
@@ -3382,6 +3398,10 @@ function world(){
   const gap=z-ray.base;
   const v=ray.v*(z<ray.shadow?.64:1)*(gap<.1?.58:gap<.24?.8:1);
   if(solid&&z>=base){
+   if(ray.portal&&z<base+1.44){
+    const pixel=ray.portal[(63-floor((z-base)*64/1.44))*48+floor(u*48/64)];
+    if(pixel)return pixel
+   }
    c=col[(clamp(floor((top-z)*128/(top-base)),0,127)<<6)+u];
    const lit=ice?(kind==='T'||kind==='B')&&((c>>8)&255)>210:
      (kind==='T'||kind==='W')&&(c&255)>178&&((c>>16)&255)<94;
@@ -3451,7 +3471,7 @@ function world(){
     const cell=cells[idx],face=ray.front[n];
     if(face){
      const d=abs(face);
-     faceLight(ray,face,d,cell.kind);
+     faceLight(ray,face,d,cell);
      do{
       depth[at]=d;
       buf[at]=wallPixel(ray,cell,slopes[y],d);
@@ -3508,7 +3528,7 @@ function world(){
      const d=abs(face);
      if(ray.wall!==n){
       ray.wall=n;
-      faceLight(ray,face,d,cell.kind)
+      faceLight(ray,face,d,cell)
      }
      buf[at]=wallPixel(ray,cell,elevation,d);
      depth[at]=d*f/scale;
@@ -3585,10 +3605,6 @@ function world(){
  for(const d of caches)if(d.t<=0&&dist(m,d)>.35){
   const n=rank(d.gun);
   project(d,ground(d.x,d.y)+.41+.045*sin(clock*3+d.x),.56,pickupSprites[d.gun][floor(clock*10+d.x)&7],{light:tierColors[n-1]+'2b',shadow:true})
- }
- for(const [x,y] of layout.portals){
-  const gate=travel[x+y*N];
-  if(dist(m,gate)>.48)project(gate,ground(gate.x,gate.y)+.72,1.44,portals[floor(clock*12)%12],{light:'#37ecff4a'})
  }
  for(const [x,y,tier] of layout.fields){
   const field=travel[x+y*N],height=1+tier*.28;
@@ -4238,7 +4254,7 @@ function mapFloor(level){
   if(steps[i]===2)rect(px+1,py,1,tilePixels,'#ffcb71');
   if(steps[i]===1)rect(px,py+1,tilePixels,1,'#ffcb71')
  }
- for(const [x,y] of layouts[mapId].portals)stamp(mapItems.portal,x*tilePixels+1,y*tilePixels+1);
+ for(const [x,y,dx,dy] of layouts[mapId].portals)stamp(mapItems.portal,x*tilePixels+1+dx,y*tilePixels+1+dy);
  for(const [x,y,tier] of layouts[mapId].fields)stamp(mapLifts[tier],x*tilePixels+1,y*tilePixels+1);
  for(const [x,y,dx,dy] of layouts[mapId].ramps){
   g.save();g.translate(x*tilePixels+1,y*tilePixels+1);g.rotate(atan2(dy,dx));

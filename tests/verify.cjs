@@ -284,6 +284,7 @@ require('./simulation.cjs')(`
  let g;
  const tile=Uint32Array.from({length:8192},(_,i)=>0xff103000+i);
  const plates=Array(4).fill(tile),fieldArt=plates.map(pixels=>({pixels}));
+ const portalFrame=new Uint32Array(48*64),portals=Array(12).fill(portalFrame);
  const tex=new Proxy({}, {get:()=>tile});
  const horizon=Uint32Array.from({length:1536*256},(_,i)=>0xff000000+i);
  for(const layout of layouts)layout.art={tex,horizon};
@@ -307,7 +308,30 @@ require('./simulation.cjs')(`
    assert.deepEqual(pixels,colors);
    assert.deepEqual(depth,distances)
   }
-  // Every portal must fit on a single level floor tile.
+  // Travel portals change only the pixels on the chosen wall plane.
+  for(const [x,y,dx,dy] of layouts[id].portals){
+   const gate=travel[x+y*N],z=ground(gate.x,gate.y);
+   for(const [pitch,offset] of [[0,0],[.12,.34]]){
+    spawn(me,{x:gate.x-dx+dy*offset,y:gate.y-dy+dx*offset});
+    me.angle=atan2(dy,dx);cameraZ=z;look=pitch;
+    portalFrame.fill(0);world();
+    const bare=pixels.slice(),distances=depth.slice();
+    portalFrame.fill(0xff00fe77);world();
+    assert.deepEqual(depth,distances);
+    const {f,mid,c,s}=lens(W,H-50,pitch);
+    let visible=0;
+    for(let i=0;i<pixels.length;i++)if(pixels[i]!==bare[i]){
+     const down=((floor(i/fw)+.5)*(H-50)/fh-mid)/f;
+     assert(abs(depth[i]*(c+down*s)-1.5)<.001);
+     const height=.55+depth[i]*(s-down*c);
+     assert(height>=0&&height<=1.44);
+     assert.equal(pixels[i],0xff00fe77);visible++
+    }
+    assert(visible>100)
+   }
+   portalFrame.fill(0)
+  }
+  // Enemy portals still fit on a single level floor tile.
   for(const {x,y} of starts)for(const u of [-.49,.49])for(const v of [-.49,.49]){
    assert.equal(surfaceZ(x+u,y+v),ground(x,y));
    assert(!travel[floor(x)+N*floor(y)])
@@ -338,5 +362,5 @@ require('./simulation.cjs')(`
   }
   assert(visible>100)
  }
- console.log('Level and tilted views agree on colors, depth and portal floor placement')
+ console.log('Level and tilted views preserve depth for travel portals on walls and enemy portals on floors')
 `);

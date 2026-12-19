@@ -334,6 +334,16 @@ require('./simulation.cjs')(`
  for(let id=0;id<layouts.length;id++){
   startMatch(id);room={};
   arena.roster('self',[['other',{suit:2,nickname:'PILOT'}]]);
+  for(const gate of travel.filter(t=>t?.exit)){
+   const {x,y,dx,dy,exit}=gate;
+   spawn(me,{x,y});
+   me.cmd=[1,0,1,atan2(dy,dx),0,me.gun,0,0];me.at=Date.now();
+   for(let i=0;i<15&&dist(me,exit)>1;i++)remote(me,1/60);
+   assert.equal(dist(me,exit),0);
+   assert(arena.receive('self',JSON.parse(JSON.stringify(arena.snapshot()))));
+   assert.equal(dist(me,exit),0);
+   predict(1/60);assert(dist(me,exit)<.2)
+  }
   for(const field of travel.filter(t=>t?.tier)){
    spawn(me,{x:field.x,y:field.y});traverse(me,field);
    for(let i=0;i<60;i++)gravity(me,1/90);
