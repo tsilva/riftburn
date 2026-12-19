@@ -48,60 +48,6 @@ function supplyPose(gun,side,age,kind,weight){
  return {x:x*gain,y:y*gain,roll:roll*gain,depth:1+(depth-1)*gain,hand,gx,gy,tilt,size,power,flash,t}
 }
 
-// Bake the two small pickup sprites once, independently of the player's tint.
-function supplySprite(surface,w,h,sample){
- const g=surface(w,h),pixels=g.getImageData(0,0,w,h);
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const c=sample(x-(w>>1),y-(h>>1));
-  if(c==null)continue;
-  const i=4*(y*w+x);
-  pixels.data[i]=c>>16;pixels.data[i+1]=c>>8&255;pixels.data[i+2]=c&255;pixels.data[i+3]=255
- }
- g.putImageData(pixels,0,0);
- return g.canvas
-}
-function kitPixel(i,j){
- const {abs}=Math;
- const u=abs(i),v=abs(j)
- if(j< -22&&u<=15){
-  if(j>-29&&u<10)return
-  return j===-32||u===15?0x170e15:j===-31||i===-14?0xd9cdad:0x67636a
- }
- if(u>36||v>23||u+v>56)return
- if(u>=35||v>=22||u+v>=55)return 0x190f16
- if(j>18)return j===19?0x797374:0x42343b
- if(u>=31||j< -19||j>15)return i<=-32||j<=-21?0xfffadc:i>=33?0x554445:0xc9ae87
- if((u===28||u===27)&&v<17)return 0x877363
- if(u>=18&&u<=24&&j<-6)return j<-17?0x383342:j<-13?0xffcf72:j<-10?0xb78349:0x473633
- if((u<=5&&abs(j+2)<=15)||(u<=15&&abs(j+2)<=5)){
-  if(j===13||i===15||j===3&&u>5)return 0x8a1323
-  return j<-6?0xff4541:0xdd1527
- }
- if(u>=21&&u<=23&&j>9&&j<13)return 0x473634
- if(j===-18||i===-30)return 0xfffee7
- return j>7?0xd3c39f:(i*17+j*57)%31===0?0xdaccaa:0xf2e5c4
-}
-function platePixel(i,j,seat){
- const {abs,min,max}=Math;
- const u=abs(i),v=j+u*.48
- const d=min(33-u,36-v,j+24+.24*u,32-u-.18*max(0,j))
- if(d<0||j<-30)return
- if(d<2)return 0x0b121e
- if(d<4)return j<0||i<0?0xc2ecfc:0x29648e
- if(d<7)return j<0||i<0?0x488ba6:0x14283a
- if(d<9)return 0x122336
- if(u>19&&abs(j+14)<2)return 0xffd790
- if(abs(v-20)<2||abs(v-12)<2)return seat>.4?0xbbffff:0x5bc5db
- if(abs(v-24)<2||abs(v-16)<2||v<-13)return 0x102e52
- if(v<6){
-  if(u<2)return 0xd1ffff
-  if(v<-9)return 0xaafaff
-  if(v<-4)return 0x23dbef
-  return i>0?0x148db4:0x1bc5d2
- }
- return i>0?0x134263:0x18628a
-}
-
 function supplyEffects(g,kind,ink,pose,x,y){
  const {t,flash}=pose,{sin,cos,PI}=Math;
  function streak(x,y,u,v,color,width,alpha){
@@ -156,9 +102,10 @@ function supplyEffects(g,kind,ink,pose,x,y){
  g.restore()
 }
 
-export function createSupplyMotion(surface){
- let seen,start,kit,plate,litPlate;
+export function createSupplyMotion(collectibles){
+ let seen,start;
  function collect(g,event,pose,paint,reload,ammoColor){
+  const {kit,plate}=collectibles;
   const {kind,item}=event,{hand,gx,gy,tilt,size,flash,t}=pose;
   const armor=kind==='armor',health=kind==='health';
   const ink=armor?'#57e6ff':health?'#ff595e':ammoColor;
@@ -177,8 +124,7 @@ export function createSupplyMotion(surface){
    }
    g.drawImage(image,-w/2,-h/2,w,h);
    if(health){
-    kit??=supplySprite(surface,77,65,kitPixel);
-    g.save();g.translate(dx,dy);g.rotate(.027);g.drawImage(kit,-38,-32);g.restore();
+    g.save();g.translate(dx,dy);g.rotate(.027);g.drawImage(kit,-37,-30,74,58);g.restore();
     // Wrap the actual fingertips and thumb back over the case.
     g.beginPath();g.rect(-w/2,-h/2,w*.82,h*.226);
     g.rect(.10*w,-.045*h,.4*w,.205*h);g.rect(-w/2,-.19*h,.44*w,.69*h);
@@ -186,11 +132,14 @@ export function createSupplyMotion(surface){
    }
    g.restore();
    if(armor){
-    plate??=supplySprite(surface,71,81,(i,j)=>platePixel(i,j,false));
-    litPlate??=supplySprite(surface,71,81,(i,j)=>platePixel(i,j,true));
     const slide=1-motionRise(t,.074,.179);
     g.save();g.translate(px-35*slide,py+26*slide);g.rotate(tilt-.57+.44*slide);
-    g.drawImage(flash>.4?litPlate:plate,-35,-40);g.restore()
+    g.drawImage(plate,-31,-35,62,73);
+    if(flash){
+     g.globalCompositeOperation='lighter';g.globalAlpha=.6*flash;
+     g.drawImage(plate,-31,-35,62,73)
+    }
+    g.restore()
    }
   }
   supplyEffects(g,kind,ink,pose,px,py)

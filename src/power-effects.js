@@ -8,19 +8,15 @@ export function createPowerEffects(surface,powers){
   HASTE:['#.#.#','.##.#','..###','.##.#','#.#.#'],
   FROSTBITE:['#.#.#','.###.','#####','.###.','#.#.#']
  };
- const orbs={},marks={};
+ const marks={};
  for(const [kind,rows] of Object.entries(icons)){
-  const {color}=powers[kind],o=surface(64,64),m=surface(9,9);
-  o.translate(32,32);o.shadowColor=color;o.shadowBlur=10;
-  o.beginPath();o.arc(0,0,21,0,tau);o.fillStyle='#160f20';o.fill();
-  o.lineWidth=3;o.strokeStyle=color;o.stroke();
-  for(let i=0;i<8;i++){o.rotate(PI/4);o.fillStyle=color;o.fillRect(-2,-27,4,4)}
+  const {color}=powers[kind],m=surface(9,9);
   m.fillStyle='#100914';m.fillRect(1,1,7,7);
-  m.fillStyle=color;o.fillStyle='#fffced';
+  m.fillStyle=color;
   rows.forEach((row,y)=>[...row].forEach((v,x)=>{
-   if(v==='#'){o.fillRect(5*x-12.5,5*y-12.5,5,5);m.fillRect(x+2,y+2,1,1)}
+   if(v==='#')m.fillRect(x+2,y+2,1,1)
   }));
-  orbs[kind]=o.canvas;marks[kind]=m.canvas
+  marks[kind]=m.canvas
  }
 
  // Sample the scene already drawn behind this fighter. Keep the distortion
@@ -109,5 +105,5 @@ export function createPowerEffects(surface,powers){
    tone.connect(gain);tone.start(start);tone.stop(start+.035)
   }
  }
- return {orbs,marks,cloak,overlay,windup}
+ return {marks,cloak,overlay,windup}
 }

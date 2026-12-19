@@ -1,4 +1,4 @@
-// Side elevations for the player rig and floating loot. Coordinates are in
+// Side elevations for the player rig. Coordinates are in
 // 88 x 44 art pixels. The grip and bore marks anchor the model's hands.
 export const equipment=[
  {grip:25,bore:80,reach:36,fire:'#ff921c'}, // Gravebell
@@ -53,22 +53,67 @@ export function sideWeapon(gun,frame=-1,beat=0,side=1){
  return canvas
 }
 
-// A pickup is the same profile at a slight tilt. Keep the rarity outline
-// outside the art so the weapon's own identification colors stay intact.
+// Bake the color into the silhouette once. The middle stays untinted so
+// small painted details survive against both ice and lava.
+function outlined(surface,image,color,r){
+ const w=image.width+2*r,h=image.height+2*r;
+ const out=surface(w,h);
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4;
+  out.drawImage(image,r+Math.round(r*Math.cos(a)),r+Math.round(r*Math.sin(a)))
+ }
+ out.globalCompositeOperation='source-in';out.fillStyle=color;out.fillRect(0,0,w,h);
+ out.globalCompositeOperation='source-over';out.drawImage(image,r,r);
+ return out.canvas
+}
+
+// Tight crop rectangles in the 768px sheet. Ammo follows internal weapon
+// IDs, not keyboard slots. Keep orb names independent of spawn order.
+export function collectibleArt(surface,sheet,ammoColors,powers,supplyColors){
+ function crop(x,y,w,h){
+  const cell=surface(w,h);
+  cell.drawImage(sheet,x,y,w,h,0,0,w,h);
+  return cell.canvas
+ }
+ const ammo=[
+  [398,37,164,141],[587,6,173,179],[36,194,122,184],
+  [222,196,132,182],[407,204,146,170],[578,220,188,140]
+ ].map((rect,i)=>outlined(surface,crop(...rect),ammoColors[i],7));
+ const orbs={};
+ const kinds=['BERSERK','OVERDRIVE','VAMPIRE','PHANTOM','HASTE','FROSTBITE'];
+ kinds.forEach((kind,i)=>{
+  const jewel=crop(i%4*192+4,i<4?385:577,184,184);
+  orbs[kind]=outlined(surface,jewel,powers[kind].color,5)
+ });
+ return {
+  h:outlined(surface,crop(14,18,166,165),supplyColors.h,7),
+  a:outlined(surface,crop(197,9,180,180),supplyColors.a,7),
+  ammo,orbs,plate:crop(401,578,158,184),kit:crop(579,596,184,144)
+ }
+}
+
+// Sample the original profiles directly. The smaller player rig would
+// otherwise downsample the engraving twice before the camera sees it.
 export function pickupFrames(gun,tier,surface){
+ const {profile,leftProfile}=equipment[gun];
+ const art=surface(276,138);
+ art.translate(138,69);art.rotate(-.11);
+ art.imageSmoothingQuality='high';
+ if(gun===5){
+  art.drawImage(leftProfile,-45,-54,158,88);
+  art.drawImage(profile,-113,-29,158,84)
+ }else{
+  const w=Math.min(246,110*profile.width/profile.height);
+  const h=w*profile.height/profile.width;
+  art.drawImage(profile,-w/2,-h/2,w,h)
+ }
+ const base=outlined(surface,art.canvas,tier,6);
  return Array.from({length:8},(_,beat)=>{
-  const art=surface(96,50);
-  art.imageSmoothingEnabled=false;
-  art.translate(48,25);art.rotate(-.11);
-  const source=sideWeapon(gun,-1,beat);
-  if(gun===5){
-   art.drawImage(sideWeapon(gun,-1,beat,-1),-42,-23,98,40);
-   art.drawImage(source,-57,-11,98,40)
-  }else art.drawImage(source,-44,-22);
-  const out=surface(100,54);
-  for(const [x,y] of [[0,2],[4,2],[2,0],[2,4]])out.drawImage(art.canvas,x,y);
-  out.globalCompositeOperation='source-in';out.fillStyle=tier;out.fillRect(0,0,100,54);
-  out.globalCompositeOperation='source-over';out.drawImage(art.canvas,2,2);
-  return out.canvas
+  const frame=surface(base.width,base.height);
+  frame.drawImage(base,0,0);
+  frame.globalCompositeOperation='source-atop';
+  frame.fillStyle='#fff9df38';
+  frame.fillRect(26+beat*32,0,12,base.height);
+  return frame.canvas
  })
 }

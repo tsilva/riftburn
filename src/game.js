@@ -4,7 +4,7 @@ import {enemyTiers,weaponTiers,combatRoster,rosters} from './combat-catalog.js';
 import {touchControls} from './touch.js';
 import {connectRoom,readHighScores} from './room.js';
 import {model,modelAspect,tintedSprites} from './models.js';
-import {pickupFrames,equipArt} from './armory.js';
+import {pickupFrames,equipArt,collectibleArt} from './armory.js';
 import {mapSprites} from './map-art.js';
 import {rosterLoader} from './match-art.js';
 import {matchLoader} from './match-loader.js';
@@ -575,27 +575,10 @@ function sprite(w,h,draw,noise=0){
  g=surface(w,h);draw();if(noise)grain(g,noise);
  let c=g.canvas;g=ctx;return c
 }
-function mirror(fn){for(let sign of [1,-1]){g.save();g.scale(sign,1);fn(sign);g.restore()}}
-const black='#0d0911',steel='#817c7a',shine='#d3c4a8',iron='#3c3740';
+const black='#0d0911',steel='#817c7a',iron='#3c3740';
 const colors=[['#c46e1c','#ffdc78','#782917','#ff3300'],['#e42b1b','#ff9763','#891322','#ffff68'],['#119aab','#6ffdfc','#154169','#48ffee'],['#9742d1','#f491ff','#531c7b','#ffcf22'],['#80be29','#c0ff64','#28723e','#ffff86']];
 let currentArt;
 const items={
- berserk:sprite(64,64,()=>{
-  glow(32,32,32,'#ff0022');
-  circ(32,32,22,'#ff3248');circ(32,32,20,'#fff4c2');
-  circ(32,32,19,'#ff0918');circ(32,32,16,'#a00025');circ(32,30,14,'#46001b');
-  glow(32,20,16,'#ff1622');
-  g.translate(32,32);
-  mirror(()=>{
-   poly('#ffb587',3,-16,10,-13,15,-6,9,-10);
-   poly('#ff251e',1,3,14,-7,11,5,4,8);
-   poly('#fff',1,1,13,-5,9,3,4,4);
-   poly('#ffb587',2,14,9,10,14,5,11,12)
-  })
- }),
- h:sprite(32,26,()=>{bevel(1,5,30,20,shine,'#958b7d',black);bevel(3,6,26,16,'#fffcef','#ded8b9',iron);rect(13,7,6,14,'#de111b');rect(9,11,14,6,'#de111b');rect(10,2,12,3,steel)}),
- a:sprite(32,30,()=>{g.translate(16,0);mirror(()=>{poly('#091929',-1,4,4,4,8,0,15,3,14,13,11,14,10,27,-1,30);poly('#0e6288',-1,6,5,6,9,2,14,4,13,11,9,13,9,25,-1,28);poly('#12cde5',0,8,12,4,10,13,0,17);poly('#9dfaff',1,8,13,4,11,7,1,11);for(let y of [19,23])line(0,y,8,y-3,'#40d9ea',2)})}),
- n:sprite(36,36,()=>{glow(18,18,18,'#ff4a00');circ(18,18,12,'#ff7512');circ(18,18,9,'#921522');skull(18,18,1,'#fff596');}),
  rail:sprite(64,64,()=>{
   glow(32,32,32,'#9b37ff');glow(32,32,21,'#f77aff');
   circ(32,32,10,'#da9bff');circ(32,32,7,'#ffffff');
@@ -605,59 +588,9 @@ const items={
 };
 // Fixed silhouettes stay legible on the floor and beside the ammo counter.
 const ammoColors=['#ff5044','#39edff','#ff8628','#d586ff','#40ff9b','#ffc544'];
+const supplyColors={h:'#ff3542',a:'#39edff'};
 const tierColors=weaponTiers.slice(1).map(({id})=>ammoColors[id]);
-const ammoSprites=ammoColors.map((hot,k)=>sprite(32,26,()=>{
- const white='#fff7e2',brass='#d3892b',rim='#ffe388',dark='#241e2a';
- const plate=(x,y,w,h)=>{rect(x,y,w,h,black);bevel(x+1,y+1,w-2,h-2,shine,iron,dark)};
- if(k===0){ // Scatter shells
-  for(const x of [2,12,22]){
-   rect(x,4,9,21,black);bevel(x+1,5,7,17,hot,'#ba1620','#65121c');
-   rect(x+2,7,2,12,'#ff7460');rect(x+1,9,7,2,'#531224');
-   bevel(x,19,9,5,rim,brass,'#76372a');rect(x+2,20,2,3,rim);rect(x,23,9,1,rim)
-  }
- }else if(k===1){ // Pulse cell
-  plate(3,5,26,20);
-  for(const x of [6,12,18,24])bevel(x,2,4,5,rim,brass,black);
-  rect(6,9,20,13,black);rect(2,12,3,7,steel);rect(27,12,3,7,steel);
-  for(const x of [8,14,20]){
-   bevel(x,10,5,11,white,hot,'#105380');rect(x+1,11,2,7,'#d1ffff')
-  }
-  rect(6,23,20,1,hot)
- }else if(k===2){ // Nova rocket
-  for(const x of [6,19]){
-   rect(x,13,7,12,black);bevel(x+1,15,5,8,hot,'#ce3719','#6e1723')
-  }
-  plate(10,6,12,19);rect(12,9,8,10,steel);rect(13,10,3,8,white);
-  for(let i=0;i<5;i++){
-   rect(14-i,1+i*2,4+i*2,3,black);
-   rect(15-i,1+i*2,2+i*2,2,'#e1420d');rect(15-i,1+i*2,2,2,hot)
-  }
-  rect(11,12,10,3,dark);rect(12,12,8,2,hot);rect(12,21,8,2,rim)
- }else if(k===3){ // Railgun sabot pair
-  for(const x of [6,18]){
-   plate(x,6,8,18);
-   for(let i=0;i<4;i++)rect(x+3-i,1+2*i,2+i*2,2,i===0?white:hot);
-   rect(x+1,7,6,12,'#69218e');rect(x+2,6,4,13,hot);rect(x+3,4,2,14,'#ffecff')
-  }
-  plate(3,17,26,8);rect(6,20,20,2,hot);rect(13,18,6,6,dark);rect(15,19,2,4,white)
- }else if(k===4){ // Arc coil
-  plate(7,3,18,21);plate(5,2,22,6);plate(4,19,24,6);
-  rect(10,6,12,15,'#085d4d');rect(13,6,6,15,hot);rect(15,6,2,15,white);
-  for(const y of [8,12,16]){
-   rect(3,y,26,4,black);bevel(4,y,24,3,hot,'#05ad69','#085d4d');rect(8,y,9,1,white)
-  }
-  rect(9,22,14,1,hot)
- }else{ // Reapers drums
-  plate(7,3,18,15);rect(10,5,12,3,brass);
-  for(const x of [8,24]){
-   circ(x,16,8,black);circ(x,16,7,brass);circ(x,16,6,dark);
-   for(let i=0;i<8;i++){
-    const a=TAU*i/8;rect(x-1+4.5*cos(a),15+4.5*sin(a),2,2,hot)
-   }
-   bevel(x-2,14,4,4,white,steel,black)
-  }
- }
-}));
+let collectibles;
 const flames=Array.from({length:6},()=>sprite(32,56,()=>{
  glow(16,22,16,'#ff4a0099');rect(14,32,4,24,black);rect(15,35,1,20,'#99725d');
  for(let i=0;i<10;i++){let x=rng()*12+10;poly(i<5?'#ff3a07':'#ffb316',x-4,31,x+5,31,x+rng()*12-6,3+rng()*23)}
@@ -3584,7 +3517,7 @@ function world(){
  }
  if(powerDrop?.x!=null){
   const d=powerDrop;
-  project(d,ground(d.x,d.y)+.65+.09*sin(clock*3.6),.82+.035*sin(clock*5),powerArt.orbs[d.kind]??items.berserk,{light:powers[d.kind].color+'58',shadow:true})
+  project(d,ground(d.x,d.y)+.65+.09*sin(clock*3.6),.82+.035*sin(clock*5),collectibles.orbs[d.kind],{pickup:powers[d.kind].color,shadow:true})
  }
  for(const p of corpses){
   // Keep the living scale throughout the collapse. Airborne bodies
@@ -3596,15 +3529,15 @@ function world(){
  }
  for(const group of [drops,enemyDrops])for(const d of group)if(d.k!=='w'&&d.t<=0&&dist(m,d)>.44){
   if(d.until&&d.until-clock<2&&floor(clock*6)%2)continue;
-  const ammo=d.k==='i',image=ammo?ammoSprites[d.gun]:items[d.k];
-  const light=ammo?ammoColors[d.gun]+'55':d.k==='h'?'#ff312933':'#14eaff55';
+  const ammo=d.k==='i',image=ammo?collectibles.ammo[d.gun]:collectibles[d.k];
+  const pickup=ammo?ammoColors[d.gun]:supplyColors[d.k];
   const age=d.until?enemyDropLife+clock-d.until:1;
   const pop=age<.45 ? .34*sin(age*Math.PI/.45) : 0;
-  project(d,ground(d.x,d.y)+.22+pop+.035*sin(clock*3+d.x),d.until ? .27 : ammo ? .35 : .31,image,{light,shadow:true})
+  project(d,ground(d.x,d.y)+.22+pop+.035*sin(clock*3+d.x),d.until ? .27 : ammo ? .35 : .31,image,{pickup,shadow:true})
  }
  for(const d of caches)if(d.t<=0&&dist(m,d)>.35){
   const n=rank(d.gun);
-  project(d,ground(d.x,d.y)+.41+.045*sin(clock*3+d.x),.56,pickupSprites[d.gun][floor(clock*10+d.x)&7],{light:tierColors[n-1]+'2b',shadow:true})
+  project(d,ground(d.x,d.y)+.41+.045*sin(clock*3+d.x),.56,pickupSprites[d.gun][floor(clock*10+d.x)&7],{pickup:tierColors[n-1],shadow:true})
  }
  for(const [x,y,tier] of layout.fields){
   const field=travel[x+y*N],height=1+tier*.28;
@@ -3659,7 +3592,7 @@ function world(){
  for(let p of particles)project(p,p.z,p.size,null,{color:p.c});
  list.sort((a,b)=>b.d-a.d);
  g.save();g.beginPath();g.rect(0,0,w,h);g.clip();
- for(let {X,Y,s,d,img,q,corpse,light,shadow,color,aspect,baseY,rail,flip,rift} of list){
+ for(let {X,Y,s,d,img,q,corpse,light,pickup,shadow,color,aspect,baseY,rail,flip,rift} of list){
  if(rail){
   const {x,y,heat}=rail,px=floor((X+x)/2),py=floor((Y+y)/2);
   if(px>=0&&px<w&&py>=0&&py<h&&depthAt(px,py)>=d){
@@ -3672,7 +3605,7 @@ function world(){
   }
   continue
  }
- const aura=holdsPower(q)&&!phantom(q)?min(32,max(4,s*.2)):0;
+ const aura=pickup?s*.72:holdsPower(q)&&!phantom(q)?min(32,max(4,s*.2)):0;
  let wide=s*(aspect||(img?img.width/img.height:1)),l=max(0,floor(X-wide*.5-aura)),r=min(w,Math.ceil(X+wide*.5+aura));
  if(l>=r)continue;
  if(color){
@@ -3711,7 +3644,11 @@ function world(){
  if(rift!=null){drawRift(img,X,Y,s,baseY,rift);g.restore();continue}
  if(shadow){g.beginPath();g.ellipse(X,baseY,wide*.45,wide*.1,0,0,TAU);g.fillStyle='#10091496';g.fill()}
  if(q&&q.immune>0)g.globalAlpha=.5+sin(clock*24)*.25;
- if(aura){
+ if(pickup){
+  // Leave the painted face clear. Keep the halo inside the wall mask.
+  glow(X,Y,s*1.1,pickup+'a0');
+  if(s<img.height){g.imageSmoothingEnabled=true;g.imageSmoothingQuality='medium'}
+ }else if(aura){
   const tint=powers[powerDrop.kind].color;
   glow(X,Y,s*.76,tint+'ed');
   g.shadowColor=tint;g.shadowBlur=aura;
@@ -4030,7 +3967,13 @@ function paintStatus(p){
  }
  g.save();g.translate(W/2,0);g.scale(min(1,W/640),1);g.translate(-320,0);
  g.drawImage(bar,0,0);
- if(p.gun!==fang)g.drawImage(ammoSprites[p.gun],10,14,26,21);
+ if(p.gun!==fang){
+  const icon=collectibles.ammo[p.gun],scale=min(27/icon.width,24/icon.height);
+  const w=round(icon.width*scale),h=round(icon.height*scale);
+  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='medium';
+  g.drawImage(icon,round(23-w/2),round(25-h/2),w,h);
+  g.imageSmoothingEnabled=false
+ }
  const magazine=p.mag?.[p.gun],busy=reloading(p);
  const counter=p.gun===fang?[63,'MELEE',weaponNames[p.gun],gold]:
   [63,magazine??p.ammo[p.gun],busy?'RELOAD':weaponNames[p.gun],busy?'#ff633b':gold];
@@ -4682,6 +4625,7 @@ const match=matchLoader(async()=>{
  const view=import('./weapon-view.js');
  const audio=window.AudioContext?import('./match-audio.js'):null;
  const art=import('./power-effects.js');
+ const loot=playerImage(import('./collectibles.webp?inline'));
  // Yield between batches to keep input responsive on slower devices.
  async function paint(){
   for(const batch of [paintFields,paintPortals]){
@@ -4692,9 +4636,10 @@ const match=matchLoader(async()=>{
  const suits=offline?null:playerImage(import('./suits.webp?inline'));
  const heads=offline?null:playerSheet(import('../image-assets/avatars/heads.webp?inline'),40);
  const angles=offline?null:playerSheet(import('../image-assets/avatars/turns.webp?inline'),40);
- const [effects,body,faces,turns,renderer,visuals]=await Promise.all([audio,suits,heads,angles,view,art,paint(),loadPilots()]);
+ const [effects,body,faces,turns,renderer,visuals,sheet]=await Promise.all([audio,suits,heads,angles,view,art,loot,paint(),loadPilots()]);
  powerArt=visuals.createPowerEffects(surface,powers);
- drawWeapon=renderer.createWeaponView(surface);
+ collectibles=collectibleArt(surface,sheet,ammoColors,powers,supplyColors);
+ drawWeapon=renderer.createWeaponView(surface,collectibles);
  firingFrame=renderer.firingFrame;
  if(body)suitArt={body:tintedSprites(body,surface,128,160,40),base:tintedSprites(body,surface,40),faces,turns};
  if(offline)await prepareScene(prepareMap(0));

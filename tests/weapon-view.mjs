@@ -4,7 +4,7 @@ import {createWeaponView,tintArmor,firingFrame} from '../src/weapon-view.js';
 import {createAirMotion} from '../src/air-motion.js';
 
 import {model as playerModel,modelAspect,tintedSprites} from '../src/models.js';
-import {equipArt,sideWeapon,pickupFrames,pumpTravel} from '../src/armory.js';
+import {equipArt,sideWeapon,pickupFrames,pumpTravel,collectibleArt} from '../src/armory.js';
 
 import {mapSprites,regions,motionRegions} from '../src/map-art.js';
 import {weaponTiers,weapons} from '../src/combat-catalog.js';
@@ -711,8 +711,8 @@ function playerCanvas(t){
  const sheets={body:(paint,tile)=>({tile}),base:()=>({index:-1}),faces:(paint,index)=>({index}),
   turns:(paint,index)=>({index,turn:true,paint})};
  const model=(...args)=>playerModel(sheets,...args);
- function surface(){
-  const canvas={layers:[],positions:[],getContext:()=>context};
+ function surface(width,height){
+  const canvas={width,height,layers:[],positions:[],getContext:()=>context};
   const context=new Proxy({
    canvas,translate(x){this.x=x},scale(x){this.scaleX=x},
    drawImage(image,x,y){
@@ -761,7 +761,7 @@ test('all avatars turn their heads with the eight body views',t=>{
 
 test('pickups and projected players use the same weapon art and alternate the dual pistols',t=>{
  const {model,surface}=playerCanvas(t);
- testMap(0);
+ const art=testMap(0);
  const walk=(step,air=false)=>model(2,0,step,air,-1,suit,1,1,{vx:1,vy:0});
  assert.equal(walk(0).width/walk(0).height,modelAspect);
  assert.equal(walk(0),walk(4));
@@ -778,10 +778,11 @@ test('pickups and projected players use the same weapon art and alternate the du
   if(gun===1)continue;
   const frames=pickupFrames(gun,'#ff4863',surface);
   assert.equal(frames.length,8);
-  frames.forEach((f,i)=>{
-   const sources=f.layers.at(-1).layers;
-   assert.equal(sources.length,gun===5?2:1);
-   assert.deepEqual(sources,gun===5?[sideWeapon(gun,-1,i,-1),sideWeapon(gun,-1,i)]:[sideWeapon(gun,-1,i)])
+  frames.forEach(f=>{
+   assert(f.width>idle.width*2);
+   const sources=f.layers[0].layers.at(-1).layers;
+   const profile=art.profiles[slots.indexOf(gun)];
+   assert.deepEqual(sources,gun===5?[art.spite,profile]:[profile])
   })
  }
  const left=model(2,0,1,false,1,suit,5,-1);
@@ -859,7 +860,7 @@ test('drop overlays animate distinct shapes, balance canvas state and mask the a
  }
  const shapes=new Set();
  for(const kind of kinds){
-  assert(art.orbs[kind]&&art.marks[kind]);
+  assert(art.marks[kind]);
   const early=frame(kind,.1),late=frame(kind,.8);
   assert.notDeepEqual(early,late);
   shapes.add(early.map(([op])=>op).join(','))
@@ -873,6 +874,34 @@ test('drop overlays animate distinct shapes, balance canvas state and mask the a
 });
 
 const powers=['BERSERK','OVERDRIVE','VAMPIRE','PHANTOM','HASTE','FROSTBITE'];
+test('collectibles have distinct transparent atlas cells and matching color rims',()=>{
+ const bytes=readFileSync('src/collectibles.webp');
+ assert.equal(bytes.toString('ascii',8,16),'WEBPVP8X');
+ assert(bytes[20]&16);
+ const w=bytes.readUIntLE(24,3)+1,h=bytes.readUIntLE(27,3)+1;
+ const sheet={},cells=new Set();
+ const surface=(width,height)=>({
+  canvas:{width,height},
+  drawImage(src,x,y,cw,ch){
+   if(src!==sheet){this.canvas.cell=src.cell;return}
+   assert(x>=0&&y>=0&&x+cw<=w&&y+ch<=h);
+   this.canvas.cell=Math.floor((y+ch/2)/192)*4+Math.floor((x+cw/2)/192);
+   cells.add(this.canvas.cell)
+  },
+  fillRect(){this.canvas.rim=this.fillStyle}
+ });
+ const colors=['red','cyan','orange','violet','green','gold'];
+ const catalog=Object.fromEntries(powers.map(color=>[color,{color}]));
+ const loot=collectibleArt(surface,sheet,colors,catalog,{h:'red',a:'blue'});
+ assert.equal(cells.size,16);
+ assert.deepEqual([loot.h,loot.a,...loot.ammo,...powers.map(k=>loot.orbs[k])].map(a=>a.cell),
+  Array.from({length:14},(_,i)=>i));
+ assert.deepEqual(loot.ammo.map(a=>a.rim),colors);
+ assert.deepEqual(powers.map(k=>loot.orbs[k].rim),powers);
+ assert.deepEqual([loot.plate.cell,loot.kit.cell],[14,15])
+});
+
+const handArt={kit:{src:'kit'},plate:{src:'plate'}};
 function powerView(gun,kind){
  const layers=new Set(),balance=new Map();
  function context(width,height){
@@ -885,7 +914,7 @@ function powerView(gun,kind){
   },{get:(target,key)=>target[key]??(()=>{})});
   return ctx
  }
- const draw=createWeaponView(context),g=context(640,310);
+ const draw=createWeaponView(context,handArt),g=context(640,310);
  const cue=kind?Object.freeze({kind,gun,color:'#55caff',elapsed:0}):null;
  return (t,extra={},motion=flightAt(t),event=cue)=>{
   layers.clear();
@@ -958,6 +987,7 @@ test('supply gestures show the collected item across every map and loadout, then
     render(0,extra);idle(0);
     const pose=render(.14+(gun===5?.081:0),extra);
     assert(pose.layers.includes(art.reload[hand]));
+    if(item<0)assert(pose.layers.includes(item===-1?'kit':'plate'));
     signatures.add(JSON.stringify(pose.tip));
     if(gun!==6)assert(pose.tip.y>158);
     assert.deepEqual(render(.61,extra),idle(.61))

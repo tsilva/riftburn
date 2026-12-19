@@ -561,10 +561,10 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
  if(t>=5&&t<=28)loadHand(g,weapon,gun,t,x-Math.sin(angle)*seam,y+Math.cos(angle)*seam,paint,glow);
  return {x,y}
 }
-export function createWeaponView(surface){
+export function createWeaponView(surface,collectibles){
  let active,color,tinted,firing=false;
  const advanceArrival=createArrivalMotion(),advancePickup=createPowerMotion(surface);
- const advanceSupply=createSupplyMotion(surface);
+ const advanceSupply=createSupplyMotion(collectibles);
  const advance=createStride(),advanceFlight=createAirMotion(),advanceSwitch=createSwitchMotion();
  return function drawWeapon(g,player,palette,aimY,swap,x,bottom,scale,glow,gun=player.gun,motion,reloadTime,pickup){
   scale*=viewScale;
