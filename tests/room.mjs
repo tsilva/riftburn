@@ -1166,7 +1166,7 @@ test('moderation applies to assigned names, legacy scores and new records',async
   assert.deepEqual(await readHighScores(async()=>Response.json([blocked,clean])),[clean])
 });
 
-test('one private link survives reconnects and never enters a public URL',t=>{
+test('one private link survives reconnects and stays out of WebSocket URLs',t=>{
   t.mock.timers.enable({apis:['setTimeout']});
   let ws,shown=0,error;
   class Socket{
@@ -1175,7 +1175,7 @@ test('one private link survives reconnects and never enters a public URL',t=>{
     close(){}
   }
   const link=connectRoom({suit:()=>1,receive:()=>true},{Socket,invite:'create',nickname:'ACE',
-    onCreated:code=>{assert.equal(code,link.code);shown++},onUnavailable:r=>error=r});
+    onInvite:code=>{assert.equal(code,link.code);shown++},onUnavailable:r=>error=r});
   assert.equal(inviteCode('#room/'+link.code),link.code);
   for(const hash of ['#room/',' #room/'+link.code,'#room/'+link.code+'!','#room/<script>'])assert.equal(inviteCode(hash),null);
   for(const action of ['create','join']){
@@ -1280,7 +1280,7 @@ test('one host keeps two public matches and a private match isolated and dispose
   assert.equal(host.rooms.size,0);
 });
 
-test('a creator waiting on the invite dialog needs only one socket',t=>{
+test('a creator paused before the first gameplay sample needs only one socket',t=>{
   t.mock.timers.enable({apis:['setTimeout']});
   let paused=true;
   const sockets=[];

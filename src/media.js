@@ -1,4 +1,5 @@
 import {cachedArt} from './art-cache.js';
+import {mediaURL} from './media-url.js';
 
 // Fetch data without importing the module. Imported exports (including their
 // base64 strings) would stay rooted for the entire lifetime of the tab.
@@ -11,8 +12,7 @@ export async function media(name){
  return download(name,file)
 }
 async function download(name,file){
- const url=import.meta.env.DEV?'/riftburn-media/'+name:
-  import.meta.resolve?import.meta.resolve('./'+file):new URL(file,import.meta.url);
+ const url=import.meta.env.DEV?'/riftburn-media/'+name:mediaURL(file,import.meta);
  const response=await fetch(url);
  if(!response.ok)throw Error('Media unavailable '+name);
  // The release may add debug IDs around the export. Never execute the response.

@@ -13,7 +13,6 @@ For changes confined to `arena/` or `scripts/build-arena.mjs`, release only the
 arena. Documentation and tests alone need no runtime release. Keep CI on each
 change. Include the website when shared game code changes or the comparison
 is incomplete. Batch compatible website edits into one promotion when possible.
-A new Vite graph versions every chunk, including unchanged media.
 
 Run **Production delivery** on main as the owner after the exact push passes CI.
 The separate arena workflow is unnecessary for website-only releases. Select
@@ -104,11 +103,25 @@ cwebp -q 79 -m 6 -sharp_yuv -resize 1280 720 image-assets/sources/cover-source.p
 cwebp -q 79 -m 6 -sharp_yuv -resize 800 450 image-assets/sources/cover-source.png -o src/cover-small.webp
 ```
 
-Cloudflare caches the sealed Vite graph and the social card. Standalone
+CI exercises independent media URLs. Production still versions the entire
+graph together until the shared broker revision is trusted and pinned
+in both delivery workflows. Verify the reader's exact workflow reference
+and both registered digests before switching.
+
+Cloudflare caches the sealed Vite modules and the social card. Standalone
 WebP and compressed JSON paths returned DYNAMIC on the production asset
 host even with immutable browser headers. Keep both covers and individual
-songs in separate Vite modules. The HTML preloads only the selected
-cover using the same URL and CORS mode as the dynamic import. Each map
+songs in separate Vite modules. The independent media packager gives
+each self-contained WebP or MP3 module its own
+`site-assets/vite/<sha256>/assets/<file>?v=<sha256>` URL. The digest covers
+the final module bytes, including any injected debug ID. Executable
+chunks that use relative imports still share a versioned directory.
+The first switch to independent URLs can cause a cold download. Later
+code-only releases reuse the media URLs and incremental uploads skip
+those objects after checking the prior manifest and stored bytes.
+
+The HTML preloads only the selected cover using the same URL and CORS
+mode as the dynamic import. Each map
 loads its song when the scene is ready and music is enabled.
 The media loader resolves the versioned URL through the import map and
 reads the data URL without executing the response. This lets the browser
@@ -119,16 +132,18 @@ It keeps up to six recordings after successful storage writes.
 A separate cache holds up to 16 WebP data URLs for avatar pages and enemy
 sheets. The media index includes the SHA-256 of each original data URL.
 Check the digest before reuse, even across releases. This saves repeat
-downloads and potential R2 reads. It does not reduce uploaded graph size.
+downloads and potential R2 reads.
 It never executes code from that cache. Changing a song replaces only its
 slot. Missing, damaged or blocked storage falls back to the lazy module.
-The offline download uses its embedded songs. Before moving media to
-independent CDN paths, extend the reviewed cache policy and prove edge
-HITs on those paths.
+The offline download uses its embedded songs. Verify edge HITs on the
+published media URLs. New standalone formats still require a reviewed
+cache policy and verified HITs before adoption.
 
 The packaging fixture checks both preload URLs against the import map
-and verifies the embedded WebP and MP3 bytes. Keep prior release URLs
-available for old tabs and rollback. The gzipped entry must stay below 90,000 bytes. Including the
+and verifies the embedded WebP and MP3 bytes. It also packages a second
+release with a changed entry and verifies that the publisher reuses all
+unchanged media. Keep prior release URLs available for old tabs and
+rollback. The gzipped entry must stay below 90,000 bytes. Including the
 gzipped CSS and the selected cover, the budget is 175,000 bytes on small
 screens and 255,000 elsewhere. Shared match modules have a separate
 1,600,000-byte gzip budget before map and optional character media. These figures exclude HTML, icons,
@@ -186,7 +201,7 @@ The [Production Delivery skill](https://github.com/tsilva/private-skills/tree/ma
 
 CI builds and tests the standalone arena module from the browser game rules. Run `pnpm arena` locally to inspect the module. The server chooses public rooms and owns every online simulation. The existing SQLite Durable Object binding hosts the public matchmaker, up to ten public arenas and a separate private pool. The public Worker validates both WebSocket upgrades and forwards the primary upgrade to the selected room. The public `/health` endpoint reports the arena limit, per-room capacity, browser protocol version and internal transport.
 
-Deploy the arena before the website. Public matches use `/ws`. A private invitation carries a random 16-character code in a `#room/` fragment, removed before joining. The client sends it in the `riftburn-` WebSocket subprotocol on `/friends`. Only creation uses `action=create`. Forwarded links and reconnects use `action=join` and require an active player. Older eight-character clients use a separate code format. Private inputs use the same split transport with slot prefixes A through H.
+Deploy the arena before the website. Public matches use `/ws`. A private invitation carries a random 16-character code in a `#room/` fragment. The client clears incoming codes during setup and puts the validated link in the address bar after joining. Leaving removes the code. No navigation or HTTP request is needed. The client sends it in the `riftburn-` WebSocket subprotocol on `/friends`. Only creation uses `action=create`. Forwarded links and reconnects use `action=join` and require an active player. Older eight-character clients use a separate code format. Private inputs use the same split transport with slot prefixes A through H.
 
 The private directory serializes reservations and releases and persists up to eight code digests in slot order. The first round waits for the creator to play or another player to join. After the last player leaves, the room closes remaining spectators and incomplete joins, clears the timer and simulation, then releases the mapping. The directory checks the digest and occupancy before clearing a slot. If a notification is lost, the directory can still reclaim an empty slot when full. Legacy viewers are limited to eight per room and cannot play. Private results stay out of public scores. The public health endpoint describes only the public pool.
 
@@ -194,7 +209,7 @@ The matchmaker persists only the indexes of rooms to check. It reads the index o
 
 The Worker requests an internal reservation from the matchmaker. It has five seconds to claim that seat directly in the selected room. The room owns the primary WebSocket at `/ws`, sends snapshots directly and releases the seat on close. Older clients can send all controls on this socket. The public Worker performs no per-frame work on that path. Abandoned reservations, missing nickname handshakes and silent clients expire automatically.
 
-The primary handshake includes a private input key. After receiving a valid snapshot, the client sends this key as the first frame of a separate `/input` WebSocket. A creator waiting in the invite dialog defers that upgrade until the first gameplay sample. Menu heartbeats use the primary socket in the meantime. An input socket silent for 22 seconds releases its RPC target even if the primary connection disappeared without closing it. Keep it out of URLs, logs and broadcasts. The Worker binds one RPC target to that seat. Each sample has an increasing sequence number. The room ignores late or duplicate samples and includes acknowledgments in player order with the next snapshot. Calling the Durable Object stub per input would open a new billable session each time.
+The primary handshake includes a private input key. After receiving a valid snapshot, the client sends this key as the first frame of a separate `/input` WebSocket. The creator defers that upgrade until the first gameplay sample. Menu heartbeats use the primary socket in the meantime. An input socket silent for 22 seconds releases its RPC target even if the primary connection disappeared without closing it. Keep it out of URLs, logs and broadcasts. The Worker binds one RPC target to that seat. Each sample has an increasing sequence number. The room ignores late or duplicate samples and includes acknowledgments in player order with the next snapshot. Calling the Durable Object stub per input would open a new billable session each time.
 
 Input sessions renew after 1,000 commands, bounding the work per invocation. Controls travel immediately over the primary socket during setup and renewal. If the input session fails or acknowledgments stop advancing for 750 ms, the client resends the latest unconfirmed command directly and reconnects only the input channel with backoff. The simulation, player ID and score stay with the primary connection.
 

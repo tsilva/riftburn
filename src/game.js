@@ -896,7 +896,11 @@ function earnedFrag(victim,time,aerial=false,pierced=0){
  }
 }
 function disconnect(){
- if(room?.code)inviteDialog.close();
+ if(room?.code){
+  inviteDialog.close();
+  hideInviteBanner();
+  if(location.hash.startsWith('#room/'))setRoomAddress(null)
+ }
  room?.leave();room=null;activity=[];lostLife()
 }
 // Compare accepted snapshots by connection ID. Slots and names can be reused.
@@ -917,10 +921,10 @@ function online(nickname,random,avatar,color){
  // Only the server knows which map and fighters we are joining.
  disconnect();preparePlayer(0,avatar);play();
  unavailableReason='ARENA UNAVAILABLE';
- room=connectRoom(arena,{nickname,random,color,invite:invitation,onCreated(code){
+ room=connectRoom(arena,{nickname,random,color,invite:invitation,onInvite(code){
   invitation=code;
-  if(mode==='play')pause();
-  showInvite()
+  setRoomAddress(code);
+  invitePending=true
  },onUnavailable(reason){
   unavailableReason=reason||'ARENA UNAVAILABLE';
   disconnect();menu('unavailable')
@@ -4749,6 +4753,26 @@ function startPrepared(play){
  })
 }
 const inviteDialog=document.getElementById('invite');
+const inviteBanner=document.getElementById('invite-banner');
+let invitePending=false,inviteTimer;
+function setRoomAddress(code){
+ // Keep the code in the fragment and leave tracking parameters out of invites.
+ const path=location.pathname+(code?'#room/'+code:location.search);
+ history.replaceState(history.state,'',path)
+}
+function hideInviteBanner(){
+ clearTimeout(inviteTimer);
+ invitePending=false;
+ inviteBanner.hidden=true
+}
+function showInviteBanner(){
+ invitePending=false;
+ inviteBanner.hidden=false;
+ inviteBanner.textContent=document.fullscreenElement||document.webkitFullscreenElement
+  ?'Pause and choose Invite Friends to share this arena.'
+  :'Share the link in your address bar so friends can join.';
+ inviteTimer=setTimeout(hideInviteBanner,8000)
+}
 const linkField=inviteDialog.querySelector('textarea');
 const [copyLink,enterGame]=inviteDialog.querySelectorAll('button');
 const copyLabel=copyLink.querySelector('span');
@@ -4799,7 +4823,7 @@ joinForm.onsubmit=e=>{
  joinDialog.close();
  // The device may have rotated again while the nickname form was open.
  pad.inLandscape(()=>{
-  if(pad.enabled)pad.fullscreen(true);
+  if(pad.enabled&&!invitation)pad.fullscreen(true);
   startPrepared(()=>{
    savePlayer(profile);
    online(name,random,profile.suit,profile.color);
@@ -5165,9 +5189,13 @@ pad=touchControls(document.getElementById('stage'),{
 });
 if(pad.enabled)menu();
 function openInvitation(){
+ if(room?.code&&room.ready){
+  if(inviteCode(location.hash)!==room.code)setRoomAddress(room.code);
+  return
+ }
  if(!location.hash.startsWith('#room/'))return;
  const code=inviteCode(location.hash);
- history.replaceState(null,'',location.pathname+location.search);
+ setRoomAddress(null);
  if(room||page!=='home'||joinDialog.open||loading.open)return;
  if(code)pad.inLandscape(()=>askName(code));
  else{unavailableReason='INVITE EXPIRED';menu('unavailable')}
@@ -5211,6 +5239,7 @@ function loop(time){
  if(menuCanvas){if(time-lastMenu>=32){drawMenu();lastMenu=time}}
  else{
   const drawn=world();
+  if(drawn&&invitePending)showInviteBanner();
   if(drawn&&!arenaWaiting())resolution.sample(performance.now()-began,interval)
  }
  requestAnimationFrame(loop)

@@ -283,6 +283,13 @@ html,body{overscroll-behavior:none}
 #pad [data-pad=hook]{right:calc(4% + 1.33 * var(--unit))}
 #pad [data-pad=dash]{right:calc(4% + 2.66 * var(--unit))}
 
+#invite-banner{
+  position:absolute;z-index:2;top:max(18%,64px);left:50%;transform:translateX(-50%);
+  width:max-content;max-width:min(82%,540px);padding:8px 14px;pointer-events:none;
+  background:#190b0bf2;border:1px solid #af5328;border-top:2px solid #ffac50;
+  color:#fff0cd;box-shadow:0 3px 12px #0008;text-align:center;text-wrap:balance;
+  font:600 clamp(12px,1.8vh,16px)/1.35 system-ui;
+}
 #invite{
   max-width:94vw;max-height:calc(100dvh - 24px);overflow:auto;
   padding:0 var(--gutter) var(--gutter)

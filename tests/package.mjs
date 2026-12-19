@@ -1,4 +1,4 @@
-import {readFile,cp,readdir,unlink,rm} from 'node:fs/promises';
+import {readFile,cp,readdir,unlink,rm,writeFile,appendFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {mkdtemp} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -7,7 +7,9 @@ import {pathToFileURL} from 'node:url';
 const tools = pathToFileURL(resolve(process.argv[2],'.github/actions')).href;
 import assert from 'node:assert/strict';
 import {stageAssets} from '../.github/staging/assets.mjs';
+import {mediaURL} from '../src/media-url.js';
 const {projectFor} = await import(tools + '/publish-r2-assets/projects.mjs');
+const {makeHandoff} = await import(tools + '/r2-prebuilt/asset-handoff.mjs');
 const {packageVite} = await import(tools + '/r2-prebuilt/package-vite.mjs');
 const {publishSiteAssets} = await import(tools + '/publish-r2-assets/publish.mjs');
 const {sha256Of} = await import(tools + '/publish-r2-assets/assets.mjs');
@@ -60,13 +62,26 @@ const entry=inventory.find(item=>item.key.includes('/assets/index-')&&item.key.e
 const code=await readFile(join(pub,entry.key),'utf8');
 const index=inventory.find(item=>item.key.includes('/assets/media-'));
 const addresses=await readFile(join(pub,index.key),'utf8');
+const mediaNames=new Set([...shared,...players,...sheets,...tracks,'cover','cover-small']);
+const independent=[];
+function checkModule(name,chunk){
+ const file=chunk.key.split('/').pop();
+ // The import map resolves relative to the importing module, even when
+ // the target has its own directory. Preloads use the final URL directly.
+ const relative=new URL(file,entry.url).href;
+ assert.equal(imports[relative],chunk.url);
+ if(mediaNames.has(name)){
+  assert.equal(chunk.key,'site-assets/vite/'+chunk.sha256+'/assets/'+file);
+  independent.push(chunk);
+ }else assert.equal(relative,project.cdn+'/'+chunk.key)
+}
 assert(tags.some(tag=>tag.includes('src="'+entry.url+'"')));
 for(const name of lazy){
  const chunks=inventory.filter(item=>item.key.includes('/assets/'+name+'-'));
  assert.equal(chunks.length,1);
  const [chunk]=chunks;
  assert.equal(chunk.contentType,'text/javascript');
- assert.equal(imports[project.cdn+'/'+chunk.key],chunk.url);
+ checkModule(name,chunk);
  assert(!tags.some(tag=>tag.includes(chunk.url)),name+' must stay lazy');
  assert((code+addresses).includes(chunk.key.split('/').pop()));
  if(shared.includes(name)||players.includes(name)){
@@ -133,7 +148,7 @@ for(const [file,media,budget] of [
  const [cover]=covers;
  assert(html.includes('rel="preload" as="script" crossorigin href="'+cover.url+'" media="'+media+'"'));
  assert.equal(cover.contentType,'text/javascript');
- assert.equal(imports[project.cdn+'/'+cover.key],cover.url);
+ checkModule(name,cover);
  assert(code.includes(cover.key.split('/').pop()));
  const data=await readFile(join(pub,cover.key));
  assert(data.includes('data:image/webp;base64,'+await readFile('src/'+file,'base64')));
@@ -170,5 +185,40 @@ for (const icon of app.icons) {
   assert.equal(icon.src,'data:image/png;base64,'+await readFile('public/'+file,'base64'));
 }
 assert.equal((await readdir(root+'/assets')).length,0);
+// Change only the entry in a second release. The prior manifest must
+// omit all unchanged media from the transfer and verify them in storage.
+assert.equal(independent.length,mediaNames.size);
+const second=join(dir,'second'),nextPub=join(dir,'next'),transfer=join(dir,'transfer');
+const next={...project,deploymentId:'gha-2-1'};
+await cp(build,second,{recursive:true});
+for(const file of await readdir(second+'/assets'))if(file.endsWith('.map'))await unlink(second+'/assets/'+file);
+await appendFile(join(second,'assets',entry.key.split('/').pop()),'\n// fixture code change\n');
+const page=join(second,'index.html');
+await writeFile(page,(await readFile(page,'utf8')).replace('gha-1-1',next.deploymentId));
+stageAssets(second,nextPub,next.deploymentId);
+await packageVite(second,nextPub,next,'all');
+const plan=await readFile(nextPub+'/publication.json');
+const updated=JSON.parse(plan).objects;
+const newEntry=updated.find(item=>item.key.endsWith('/'+entry.key.split('/').pop()));
+assert.notEqual(newEntry.url,entry.url);
+const newPage=await readFile(page,'utf8');
+const textContent=newPage.match(/<script type="importmap">(.*?)<\/script>/)[1];
+const newImports=JSON.parse(textContent).imports;
+const loader=updated.find(item=>item.key.includes('/assets/media-'));
+const doc={querySelector:selector=>selector==='script[type="importmap"]'?{textContent}:null};
+for(const item of independent){
+ const file=item.key.split('/').pop();
+ assert.deepEqual(updated.find(o=>o.key===item.key),item);
+ assert.equal(newImports[new URL(file,newEntry.url).href],item.url);
+ assert.equal(imports[new URL(file,entry.url).href],item.url);
+ assert.equal(mediaURL(file,{url:loader.url},doc),item.url);
+ assert.equal(mediaURL(file,{url:loader.url},{querySelector:()=>null}),new URL(file,loader.url).href);
+}
+const handoff=await makeHandoff(nextPub,transfer,pub+'/publication.json',true);
+assert.equal(handoff.omitted,independent.length+1); // Also retain the social card.
+const receipt=await publishSiteAssets(transfer,next,sha256Of(plan),fake,async()=>'fixture',{mode:'storage',incremental:true});
+assert.equal(receipt.reused,handoff.omitted);
+assert.equal(receipt.uploaded,assetCount-handoff.omitted);
+console.log('Reused media files and bytes across releases',independent.length,independent.reduce((sum,o)=>sum+o.size,0));
 console.log('Versioned graph, isolated publisher, manifest and repeat publication passed');
 }finally{await rm(dir,{recursive:true})}

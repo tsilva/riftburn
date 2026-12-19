@@ -78,7 +78,7 @@ function inputChannel(primary,key,Socket,deferred,hidden){
   if(!deferred)open();
   return {
     send(input){
-      // A creator copying the link only sends menu heartbeats. Keep them
+      // A creator paused before playing only sends menu heartbeats. Keep them
       // on the primary socket until the first gameplay sample.
       if(deferred&&input[2]!==4){deferred=false;open()}
       latest=JSON.stringify([...input,++sequence]);
@@ -106,7 +106,7 @@ const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export function inviteCode(hash){
   return /^#room\/[A-HJ-NP-Z2-9]{16}$/.test(hash)?hash.slice(6):null;
 }
-export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,onCreated,onUnavailable,jitter=Math.random}={}){
+export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,onInvite,onUnavailable,jitter=Math.random}={}){
   let creating=invite==='create';
   const code=creating?Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>alphabet[b%32]).join(''):invite;
   let channel;
@@ -169,7 +169,11 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,o
       if(channel)channel.confirm(state.ack?.[state.p.findIndex(row=>row[1]===self)]);
       ready=true;failures=fullAttempts=0;
       label='';
-      if(creating){creating=false;onCreated?.(code)}
+      if(code&&onInvite){
+        const joined=onInvite;onInvite=null;
+        joined(code)
+      }
+      creating=false;
       clearTimeout(timer);timer=setTimeout(timeout,5000);
     };
   }

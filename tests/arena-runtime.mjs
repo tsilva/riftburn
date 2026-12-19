@@ -138,7 +138,7 @@ try{
         ws.id=id;ws.frames++;ws.state=state;
         return true;
       }
-    },{Socket:TrackedSocket,invite,onCreated:code=>ws.created=code,onUnavailable:reason=>ws.error=reason,nickname:'SIRGOOSE',random:true,color:17});
+    },{Socket:TrackedSocket,invite,onInvite:code=>ws.created=code,onUnavailable:reason=>ws.error=reason,nickname:'SIRGOOSE',random:true,color:17});
     links.push(ws.link);
     return ws;
   }
