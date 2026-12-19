@@ -47,6 +47,8 @@ The arena repeats each player's latest shot for up to 240 ms in the optional `di
 
 ## Sprite sheets
 
+The [cyan travel portals](../src/portals.webp) share a transparent 6 × 4 sheet across all maps. Read the 128 × 184 frames left to right, then top to bottom at 16 fps. Keep the rim fixed and use fully transparent pixels outside it so the wall shows through. Fiery enemy openings use a separate floor effect.
+
 Each enemy WebP contains 20 columns and 15 rows of 160 × 128 tiles. Each tier occupies three rows, read from left to right. Keep the feet on the same baseline even as bodies fall.
 
 | Tiles within tier | Facing | Frames in order |

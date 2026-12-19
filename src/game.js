@@ -2933,7 +2933,7 @@ function showArt(art){
  pickupSprites=capacities.map((_,k)=>k===ranks[0]?null:pickupFrames(k,tierColors[rank(k)-1],surface));
 }
 
-// Bake the four directional plates and the rift animation outside the frame loop.
+// Bake the four directional plates outside the frame loop.
 function plate(dx,dy){
  const previous=g;g=surface(64,64);g.translate(32,32);g.rotate(atan2(dy,dx)+Math.PI/2);
  bevel(-32,-32,64,64,'#ac8c75','#20191b','#070813');
@@ -2988,23 +2988,6 @@ fieldArt=lifts.map((lift,tier)=>{
  return {pixels:new Uint32Array(disc.getContext('2d').getImageData(0,0,64,64).data.buffer),frames}
 });
 }
-function paintPortals(){
-portals=Array.from({length:12},(_,i)=>{
- const previous=g;g=surface(48,64);
- for(let y=0;y<64;y++)for(let x=0;x<48;x++){
-  const u=(x-23.5)/21,v=(y-31.5)/30,r=hypot(u,v);
-  if(r>1.06)continue;
-  const wave=sin(atan2(v,u)*3+r*16+i*TAU/12);
-  const c=r>1?'#6022c2':r>.94?'#f5faff':r>.82?'#25edff':r>.74?'#5361fa':
-   wave>.9?'#9a58fc':wave>.45?'#49299c':'#130932';
-  rect(x,y,1,1,c)
- }
- skull(24,33,1.05,'#b4ffff','#586de4');
- const result=new Uint32Array(g.getImageData(0,0,48,64).data.buffer);
- g=previous;return result
-});
-}
-
 const testColor=(r,g,b)=>(255<<24)|(min(255,b|0)<<16)|(min(255,g|0)<<8)|min(255,r|0);
 function shade(c,v,light){
  return testColor((c&255)*v*(light&1023)+6,((c>>8)&255)*v*((light>>10)&1023)+4,((c>>16)&255)*v*(light>>20)+9)
@@ -3107,6 +3090,18 @@ function chargeDisplay(p,ox,bottom,size,y){
  if(power===1)glow(ox,bottom-30*size,36*size,currentArt.flashes[5]+'bb')
 }
 let lavaSea,lavaBake;
+// Each frame is a view into the same six-column sheet. Read it once per match load.
+const portalWidth=128,portalHeight=184,portalColumns=6,portalStride=portalWidth*portalColumns;
+function portalPixels(sheet){
+ if(sheet.width!==portalStride||sheet.height!==portalHeight*4)throw Error('Invalid travel portal sheet');
+ const art=surface(sheet.width,sheet.height);
+ art.drawImage(sheet,0,0);
+ return new Uint32Array(art.getImageData(0,0,sheet.width,sheet.height).data.buffer)
+}
+function portalOffset(time){
+ const frame=floor(time*16)%24;
+ return frame%portalColumns*portalWidth+floor(frame/portalColumns)*portalHeight*portalStride
+}
 // A pitched screen column crosses several bearings. Cache a vertical
 // profile per bearing and sample it by elevation, including past vertical.
 // Each half-tile can contribute one riser and one horizontal surface.
@@ -3306,15 +3301,18 @@ function world(){
    return horizon[row*1536+ray.sky]
   }
  }
+ const portalStart=portalOffset(clock);
  function faceLight(ray,face,d,{kind,gate}){
   const side=face<0,ax=m.x+d*ray.dx,ay=m.y+d*ray.dy;
-  const u=floor((side?ax:ay)*64)&63;
-  ray.u=(side?ray.dy>0:ray.dx<0)?63-u:u;
+  // The portal has twice the horizontal resolution of the surrounding masonry.
+  const column=floor((side?ax:ay)*portalWidth)&(portalWidth-1);
+  const u=(side?ray.dy>0:ray.dx<0)?portalWidth-1-column:column;
+  ray.u=u>>1;
   // Sample just outside the face, so it never casts a shadow on itself.
   const facing=side?ray.dy:ray.dx;
   // Only the designated face receives the animated texture. The ray's
   // wall coordinates and depth handle oblique views and occlusion.
-  ray.portal=gate&&(side?gate.dy:gate.dx)*facing>0?portals[floor(clock*12)%12]:null;
+  ray.portal=gate&&(side?gate.dy:gate.dx)*facing>0?portalStart+u:-1;
   const x=clamp(floor(ax*lightScale-(side?0:Math.sign(facing)*.5)),0,lightSize-1);
   const y=clamp(floor(ay*lightScale-(side?Math.sign(facing)*.5:0)),0,lightSize-1);
   const k=x+y*lightSize;
@@ -3331,8 +3329,9 @@ function world(){
   const gap=z-ray.base;
   const v=ray.v*(z<ray.shadow?.64:1)*(gap<.1?.58:gap<.24?.8:1);
   if(solid&&z>=base){
-   if(ray.portal&&z<base+1.44){
-    const pixel=ray.portal[(63-floor((z-base)*64/1.44))*48+floor(u*48/64)];
+   if(ray.portal>=0&&z<base+1.44){
+    const row=portalHeight-1-floor((z-base)*portalHeight/1.44);
+    const pixel=portals[ray.portal+row*portalStride];
     if(pixel)return pixel
    }
    c=col[(clamp(floor((top-z)*128/(top-base)),0,127)<<6)+u];
@@ -4626,17 +4625,14 @@ const match=matchLoader(async()=>{
  const audio=window.AudioContext?import('./match-audio.js'):null;
  const art=import('./power-effects.js');
  const loot=playerImage(import('./collectibles.webp?inline'));
- // Yield between batches to keep input responsive on slower devices.
- async function paint(){
-  for(const batch of [paintFields,paintPortals]){
-   await yieldPaint();
-   batch()
-  }
- }
+ const gates=playerImage(import('./portals.webp?inline')).then(portalPixels);
  const suits=offline?null:playerImage(import('./suits.webp?inline'));
  const heads=offline?null:playerSheet(import('../image-assets/avatars/heads.webp?inline'),40);
  const angles=offline?null:playerSheet(import('../image-assets/avatars/turns.webp?inline'),40);
- const [effects,body,faces,turns,renderer,visuals,sheet]=await Promise.all([audio,suits,heads,angles,view,art,loot,paint(),loadPilots()]);
+ const [effects,body,faces,turns,renderer,visuals,sheet,gatePixels]=await Promise.all([
+  audio,suits,heads,angles,view,art,loot,gates,yieldPaint().then(paintFields),loadPilots()
+ ]);
+ portals=gatePixels;
  powerArt=visuals.createPowerEffects(surface,powers);
  collectibles=collectibleArt(surface,sheet,ammoColors,powers,supplyColors);
  drawWeapon=renderer.createWeaponView(surface,collectibles);

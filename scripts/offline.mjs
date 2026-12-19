@@ -25,6 +25,8 @@ const code = read('src/game.js')
   .replace("import('../image-assets/avatars/heads.webp?inline')", 'null')
   .replace("import('../image-assets/avatars/turns.webp?inline')", 'null')
   .replace("import('./suits.webp?inline')", 'null')
+  .replace("import('./portals.webp?inline')", () =>
+    'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/portals.webp','base64') + '"})')
   .replace("import('./collectibles.webp?inline')", () =>
     'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/collectibles.webp','base64') + '"})')
   .replace("import('./pilots.webp?inline')", () =>

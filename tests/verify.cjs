@@ -284,7 +284,7 @@ require('./simulation.cjs')(`
  let g;
  const tile=Uint32Array.from({length:8192},(_,i)=>0xff103000+i);
  const plates=Array(4).fill(tile),fieldArt=plates.map(pixels=>({pixels}));
- const portalFrame=new Uint32Array(48*64),portals=Array(12).fill(portalFrame);
+ const portals=new Uint32Array(768*736);
  const tex=new Proxy({}, {get:()=>tile});
  const horizon=Uint32Array.from({length:1536*256},(_,i)=>0xff000000+i);
  for(const layout of layouts)layout.art={tex,horizon};
@@ -295,6 +295,11 @@ require('./simulation.cjs')(`
  ${source.slice(source.indexOf('let lavaSea,'),source.indexOf(' if(reduced){'))}
  }
  lavaSea=()=>0xff553311;
+ for(let i=0;i<24;i++){
+  const start=(i%6)*128+floor(i/6)*184*768;
+  assert.equal(portalOffset(i/16),start);
+  assert.equal(portalOffset((i+24)/16),start)
+ }
  for(let id=0;id<layouts.length;id++){
   startMatch(id);
   activeLevel.lighting=lighting(activeLevel);
@@ -314,9 +319,13 @@ require('./simulation.cjs')(`
    for(const [pitch,offset] of [[0,0],[.12,.34]]){
     spawn(me,{x:gate.x-dx+dy*offset,y:gate.y-dy+dx*offset});
     me.angle=atan2(dy,dx);cameraZ=z;look=pitch;
-    portalFrame.fill(0);world();
+    clock=1.5;portals.fill(0);world();
     const bare=pixels.slice(),distances=depth.slice();
-    portalFrame.fill(0xff00fe77);world();
+    // Paint only the last tile. A wrong stride or adjacent frame leaks wall pixels.
+    clock=23/16;
+    const start=portalOffset(clock);
+    for(let j=0;j<184;j++)portals.fill(0xff00fe77,start+j*768,start+j*768+128);
+    world();
     assert.deepEqual(depth,distances);
     const {f,mid,c,s}=lens(W,H-50,pitch);
     let visible=0;
@@ -327,9 +336,10 @@ require('./simulation.cjs')(`
      assert(height>=0&&height<=1.44);
      assert.equal(pixels[i],0xff00fe77);visible++
     }
-    assert(visible>100)
+    assert(visible>100);
+    clock=1.5;world();assert.deepEqual(pixels,bare)
    }
-   portalFrame.fill(0)
+   portals.fill(0)
   }
   // Enemy portals still fit on a single level floor tile.
   for(const {x,y} of starts)for(const u of [-.49,.49])for(const v of [-.49,.49]){
