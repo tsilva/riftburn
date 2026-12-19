@@ -176,12 +176,40 @@ function eject(g,gun,theme,age){
   g.fillStyle='#ffdc92';g.fillRect(0,-2,13,1);g.fillRect(0,-3,3,6);g.restore()
  }
 }
+// Strike, counter-swing and settle. The wrist follows the arm by 16 ms.
+function impactPose(gun,side,{angle,age,power},strength,brace){
+ const right=Math.sin(angle),front=Math.cos(angle),dual=gun===5,blade=gun===6;
+ const heft=weaponWeight[gun],near=side*right,lateral=Math.abs(right);
+ const time=age-(dual?.012*(1-near):0);
+ const peak=.055+.023*heft,back=.174+.043*heft;
+ function strike(t){
+  if(t<=0||t>=.406)return 0;
+  if(t<peak)return Math.sin(Math.PI*.5*t/peak);
+  if(t<back)return 1-1.21*motionRise(t,peak,back);
+  return -.21*(1-motionRise(t,back,.406))
+ }
+ const amp=strength*power*(1.09-.18*heft);
+ const hit=strike(time)*amp,tilt=strike(time-.016)*amp;
+ const x=-(blade?33:dual?32:38)*right*hit+(dual?side*7:blade?9:0)*front*hit;
+ const y=(lateral*(dual?15+near*12:14)+Math.max(0,front)*41+Math.min(0,front)*(blade?5:dual?17:20))*hit;
+ const roll=(-right*(dual?.245:blade?.25:.30)+(dual?side*.09:blade?-.14:.045)*front)*tilt;
+ const depth=1+(.106*front+(dual?.035*near:.012*lateral))*hit;
+ return {x:x/viewScale,y:y/viewScale,roll,depth,hit,right,front,
+  brace:dual?0:brace*motionRamp(age,.012,.114,.15,.355)*Math.min(1,power)}
+}
+function impactGrip(g,image,x,y,w,angle){
+ const h=w*image.height/image.width;
+ const edge=1/viewScale-Math.cos(angle)*h*.5+Math.max(0,Math.sin(angle)*w*.48);
+ angledGrip(g,image,x,Math.max(y,edge),w,angle)
+}
 function drawCut(g,cuts,frame,paint,fire,glow,carry){
  const pose=[1,1,1,2,2,2,3,3,3,3,4,4,4,4,0,0][frame]??0;
  const hand=paint(cuts[pose]),w=[151,128,212,214,119][pose]*carry.depth,h=w*hand.height/hand.width;
  const angle=carry.roll*1.38;
  const x=[66,103+4*frame,6-18*(frame-4),-30+3*(frame-6),49][pose]+carry.x+Math.sin(angle)*h*.45;
- g.save();g.translate(x,7+carry.y-h/2);g.rotate(angle);
+ const y=7+carry.y-h/2;
+ const edge=7/viewScale-Math.cos(angle)*h*.5-Math.min(0,Math.sin(angle)*w*.49);
+ g.save();g.translate(x,carry.shock?Math.max(y,edge):y);g.rotate(angle);
  g.drawImage(hand,-w/2,-h/2,w,h);g.restore();
  if(frame>=3&&frame<10){
   glow(12-(frame-3)*5,-116,50,fire+'9a');
@@ -328,7 +356,9 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry){
  const top=5-height+tilt*4+dip*120+close*7+open*8-kick*[11,12,11,11,10,12][gun]+pump*9;
  const y=top+tip-action+carry.y;
  // Project each moving sight through the fixed reticle.
- const angle=(spread?-Math.atan2(spread,y-aim):0)-tilt*[.41,.59,.47,.34,.26,.19][gun]+carry.roll;
+ const shock=carry.shock;
+ const sight=y-aim+(shock?(height-tip)*(shock.depth-1)/shock.depth-shock.y:0);
+ const angle=(spread?-Math.atan2(spread,sight):0)-tilt*[.41,.59,.47,.34,.26,.19][gun]+carry.roll;
  const x=offset+Math.sin(angle)*tilt*(height-tip)+carry.x+carry.roll*height*.48;
  const seam=collar-tip+action;
  g.save();g.translate(x,y);g.rotate(angle);
@@ -343,7 +373,12 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry){
  if(age<9)fireEffect(g,gun,age,fire,Math.hypot(x,y-aim),glow);
  g.restore();
  if(scatter||gun===1||dual)eject(g,gun,theme,age);
- if(carry.release!=null&&carry.release<1){
+ if(shock?.brace&&gun!==1){
+  const {brace,front,hit}=shock,loc=height*.68-tip;
+  const gx=x-Math.sin(angle)*loc-(41+60*(1-brace))/viewScale;
+  const gy=62/viewScale+(y+Math.cos(angle)*loc-(53+18*Math.max(0,front)*hit)/viewScale)*brace;
+  impactGrip(g,paint(weapon.reload[5]),gx,gy,98*carry.depth/viewScale,.1+angle*.68)
+ }else if(carry.release!=null&&carry.release<1){
   const loc=height*.68-tip,leave=carry.release;
   const gx=x-Math.sin(angle)*loc-(34+37*leave)*gloveScale;
   const gy=y+Math.cos(angle)*loc+(18+73*leave)*gloveScale;
@@ -412,7 +447,19 @@ export function createWeaponView(surface){
    g.save();g.translate(x,bottom);g.scale(side*scale,scale);
    if(flight)applyFlight(g,weapon,gun,side,carry,flight,strength,support,paint);
    if(change)applySwitch(g,weapon,gun,side,carry,change,paint);
-   if(idle)applyBreathing(carry,gun,side,motion.now,idle,aim);
+   const shock=motion&&player.flinch&&strength&&!player.dead&&!change&&!swap&&!player.charge
+    ?impactPose(gun,side,player.flinch,strength,flight?0:support):null;
+   if(idle)applyBreathing(carry,gun,side,motion.now,idle*(1-Math.min(1,Math.abs(shock?.hit??0))),aim);
+   if(shock){
+    const {hit,right,front,brace}=shock;
+    carry.shock=shock;
+    carry.x+=side*shock.x;carry.y+=shock.y;
+    carry.roll+=side*shock.roll;carry.depth*=shock.depth;
+    if(brace&&(weapon.blade||gun===1)){
+     impactGrip(g,paint(weapon.reload[0]),(-143+42*brace-24*hit*right)/viewScale,
+      (71-111*brace+6*hit*front)/viewScale,119/viewScale,-.42+.52*brace-.26*hit*right)
+    }
+   }
    const tip=weapon.blade?drawCut(g,weapon.cuts,frame,paint,weapon.fire,glow,carry):
     drawGun(g,weapon,gun,paint(weapon.hand),live?frame:-1,live&&firing?age*20:Infinity,
      firing?progress*(gun===5?35:30):-1,side,aim,paint,glow,carry);

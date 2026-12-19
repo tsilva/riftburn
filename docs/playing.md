@@ -18,6 +18,8 @@ Human players wear colored armor. The nickname badge above each visible player m
 
 When you stand still, your hands and weapon rise and fall with a four-second breath. Heavier weapons move less. Your crosshair stays fixed.
 
+In solo and multiplayer, a red edge flash and arrow show where a hit came from. Side hits knock your hands away from the blow. Front hits pull the weapon down toward you and rear hits lift it forward. Stronger hits move it farther. You can aim and fire throughout. Turn off **Shake** to keep the warning without the hand movement.
+
 Your hands dip at takeoff, lean against an air dash and rebound when you land. A double jump gives the weapon a second kick. You can fire immediately during any of these movements. Firing steadies the weapon without changing your aim. Turn off **Shake** in **Options** to disable breathing, movement sway and airborne effects.
 
 Each weapon has its own firing animation, from the alternating dual pistols to the shotgun’s pump and shell ejection. When you pause between shots, your other hand reloads the weapon. This animation stops immediately when you fire, charge the railgun or switch weapons. It never adds ammo or delays a shot.

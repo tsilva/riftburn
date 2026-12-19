@@ -740,3 +740,63 @@ require('./simulation.cjs')(`
  for(const p of players.filter(p=>p.peer))assert.equal(palette(p),humanColors[p.slot]);
  console.log('Chosen avatar and colors, corpse tint, invalid and legacy snapshots passed')
 `);
+
+require('./simulation.cjs')(`
+ startMatch();
+ const attacker=players[1],right=Math.PI/2;
+ me.angle=0;me.immune=1;
+ damage(me,attacker,5);
+ assert(!me.flinch);
+ me.immune=0;me.safeUntil=0;
+ const bolt={owner:attacker,gun:1,vx:0,vy:1};
+ damage(me,attacker,5,false,bolt);
+ assert.equal(me.flinch.angle,-right);
+ assert.equal(me.flinch.power,.55);
+ me.angle=1;tick(.04);
+ assert.equal(me.flinch.angle,-right);
+ assert.equal(me.flinch.age,.04);
+ assert.equal(hitBearing(me,attacker,{owner:attacker,gun:3,dx:0,dy:-1}),right);
+ damage(me,me,30,false,{owner:me,gun:2,x:me.x,y:me.y+1});
+ assert.equal(me.flinch.angle,right-1);
+ assert(Math.abs(me.flinch.power-1.3)<1e-6);
+ spawn(me,starts[0]);
+ assert(!me.flinch&&!me.incoming);
+ console.log('Solo impact direction follows incoming bolts, rails and self blasts and resets on spawn')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();room={ready:true};
+ arena.roster('self',[['other',{suit:1,nickname:'ACE'}]]);
+ const pilot=players.find(p=>p.peer==='other');
+ pilot.angle=0;pilot.immune=0;
+ const snap=()=>JSON.parse(JSON.stringify(arena.snapshot()));
+ const initial=snap();
+ clock=.1;
+ damage(pilot,me,20,false,{owner:me,gun:1,vx:0,vy:-2});
+ const first=snap();
+ assert.deepEqual(first.incoming,[[pilot.slot,.1,1.571,20]]);
+ clock=.2;
+ damage(pilot,me,5,false,{owner:me,gun:3,dx:0,dy:1});
+ const second=snap();
+ clock=.5;assert.deepEqual(snap().incoming,[]);
+ assert(arena.receive('other',initial));
+ const row=first.incoming[0];
+ for(const incoming of [[row,row],[[-1,.1,0,20]],[[pilot.slot,.1,4,20]],[[pilot.slot,.1,0,0]],
+    [[pilot.slot,.2,0,10]],[[pilot.slot,.1,NaN,2]],{}]){
+  assert(!arena.receive('other',{...first,incoming}));assert(!me.flinch)
+ }
+ assert(arena.receive('other',first));
+ assert(Math.abs(me.flinch.angle-1.571)<.001);assert.equal(me.flinch.power,1);
+ predict(.05);me.angle=.4;
+ assert(arena.receive('other',first));assert.equal(me.flinch.age,.05);
+ assert(Math.abs(me.flinch.angle-1.571)<.001);
+ assert(arena.receive('other',second));
+ assert(Math.abs(me.flinch.angle+1.971)<.001);assert.equal(me.flinch.age,0);
+ for(let i=0;i<10;i++)predict(.05);
+ assert(!me.flinch);
+ assert(arena.receive('other',second));assert(!me.flinch);
+ assert(arena.receive('other',initial));
+ assert(arena.receive('other',{...first,incoming:undefined}));
+ assert(!me.flinch&&ouch>0);
+ console.log('Network impacts validate, trigger once, preserve local facing and support older arenas')
+`);

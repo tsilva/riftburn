@@ -310,6 +310,33 @@ function switchView(){
   return {tip,layers:[...new Set(layers)]}
  }
 }
+test('all 21 weapons brace, rebound and settle for eight directions without delaying a shot',()=>{
+ for(const map of [0,1,2]){
+  const art=testMap(map);
+  for(const gun of slots){
+   const render=switchView(),rest=render(1,gun);
+   const impact=(angle,age=.085,power=1)=>({flinch:Object.freeze({angle,age,power})});
+   for(let i=0;i<8;i++){
+    const angle=i*Math.PI/4;
+    const {tip,layers}=render(1,gun,impact(angle));
+    assert(Number.isFinite(tip.x)&&Number.isFinite(tip.y));
+    assert.equal(layers.includes(art.reload[gun===1||gun===6?0:5]),gun!==5);
+    if(i%4){
+     const direction=Math.sign(Math.sin(angle));
+     assert((tip.x-rest.tip.x)*direction<-8);
+     assert((render(1,gun,impact(angle,.22)).tip.x-rest.tip.x)*direction>0)
+    }else if(gun===6&&i===4)assert(tip.y>rest.tip.y&&tip.y<rest.tip.y+15); // The blade recedes.
+    else assert((tip.y-rest.tip.y)*Math.cos(angle)>0)
+    assert.deepEqual(render(1,gun,impact(angle,.46)),rest)
+   }
+   const right=Math.PI/2;
+   assert(render(1,gun,impact(right,.08,1.3)).tip.x<render(1,gun,impact(right,.08,.55)).tip.x);
+   assert.deepEqual(render(1,gun,impact(right),null),render(1,gun,{},null));
+   const shot={burst:gun===5?.06:.095};
+   assert.deepEqual(render(1,gun,{...shot,...impact(right)}),switchView()(1,gun,shot))
+  }
+ }
+});
 test('all 126 switches lower the old sprite, clear the view and settle at the original aim',()=>{
  for(const map of [0,1,2]){
   const art=testMap(map);
