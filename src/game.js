@@ -1131,16 +1131,21 @@ const arena={
   const known=new Map(peers);
   // Give simultaneous arrivals the same start regardless of insertion order.
   const population=known.size+Number(!!self&&!known.has(self));
-  // Older clients reject an entire snapshot with a bot in slot 8 or above.
-  const seats=peers.length&&peers.every(([,data])=>data.impSeats===true)?impSeats:arenaMinimum;
+  // Retire one extra swarm seat per additional player. Older clients
+  // reject snapshots with bots beyond the eight regular seats.
+  const extraSwarm=peers.length&&peers.every(([,data])=>data.impSeats===true);
+  const seats=extraSwarm?max(arenaMinimum,impSeats-(population-1)):arenaMinimum;
   players=players.filter(p=>p===me||(p.peer?known.has(p.peer):p.slot<seats));
+  // Players can keep high slots after others leave. Count the remaining
+  // bots so a batch of arrivals never pushes the room over its target.
+  const botLimit=max(0,seats-population);
+  let bots=players.filter(p=>!human(p)).length;
+  while(bots>botLimit){
+   players.splice(players.findIndex(p=>!human(p)),1);
+   bots--
+  }
   for(const [id,data] of peers){
    if(players.some(p=>p.peer===id))continue;
-   // Fill vacant seats first, then replace one bot per additional human.
-   if(players.length>=seats){
-    const botIndex=players.findIndex(p=>!p.peer);
-    if(botIndex>=0)players.splice(botIndex,1)
-   }
    let i=0;while(players.some(p=>p.slot===i))i++;
    if(i>=32)break;
    players.push(allocate(i,id,data.suit,data.nickname,data.random,population))

@@ -764,20 +764,36 @@ test('one bot interval classifies the round even after the eighth human joins',(
   }
 });
 
-test('extra Imp seats yield to humans and legacy clients without a round reset',()=>{
+test('public arenas thin the swarm as players join and restore it as they leave',()=>{
   const match=createMatch(()=>0);
-  const people=Array.from({length:13},(_,i)=>['id'+i,{suit:i%4,nickname:'P'+i,impSeats:true}]);
-  for(const n of [1,5,8,11,12,13,1]){
-    match.roster(people.slice(0,n));
+  const people=Array.from({length:publicSeats},(_,i)=>['id'+i,{suit:i%4,nickname:'P'+i,impSeats:true}]);
+  const check=(peers,expected)=>{
+    match.roster(peers);
     const {p,r}=match.step(.01);
+    const bots=p.filter(row=>!row[1]);
     assert.equal(r,1);
-    assert.equal(p.length,Math.max(12,n));
-    assert.equal(p.filter(row=>!row[1]&&row[6]===-2).length,Math.max(0,12-n));
+    assert.equal(p.length,peers.length+expected);
+    assert.equal(bots.length,expected);
+    assert(bots.every(row=>row[6]===-2));
     assert.equal(new Set(p.map(row=>row[0])).size,p.length);
-    assert.equal(p.find(row=>row[1]==='id0')[3][4],100);
+    return p;
+  };
+  const counts=[11,9,7,5,3,2,1,0];
+  for(const n of [1,2,3,4,5,6,7,8,9,12,20,7,6,5,4,3,2,1]){
+    const p=check(people.slice(0,n),counts[n-1]??0);
+    const first=p.find(row=>row[1]==='id0');
+    assert.equal(first[0],0);
+    assert.equal(first[3][4],100);
   }
-  match.roster([people[0],['old',{suit:2}]]);
-  assert.equal(match.step(.01).p.length,8);
-  match.roster([people[0]]);
-  assert.equal(match.step(.01).p.length,12);
+  // The last player from a full room keeps their high slot during backfill.
+  check(people,0);
+  for(const n of [1,2,4,8]){
+    const p=check(people.slice(-n),counts[n-1]);
+    assert.equal(p.find(row=>row[1]==='id19')[0],19);
+  }
+  check([people[0]],11);
+  const mixed=check([people[0],['old',{suit:2}]],6);
+  assert(mixed.every(row=>row[0]<8));
+  check(people.slice(0,2),9);
+  check([people[0]],11);
 });

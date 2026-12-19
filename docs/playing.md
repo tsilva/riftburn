@@ -16,13 +16,15 @@ Your hands dip at takeoff, lean against an air dash and rebound when you land. A
 
 Each weapon has its own firing animation, from the alternating dual pistols to the shotgun’s pump and shell ejection. When you pause between shots, your other hand reloads the weapon. This animation stops immediately when you fire, charge the railgun or switch weapons. It never adds ammo or delays a shot.
 
-A fresh arena starts with you and 11 tier 1 enemies. Each new player replaces a bot until all 12 fighters are human. More people can join up to the 20-player limit. When an older client joins, the game fills only eight seats with players and bots for compatibility. When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
+A fresh arena starts with you and 11 tier 1 enemies. Each of the next four players replaces two bots. After that, each arrival replaces one bot. At eight players and above, the arena is human-only. Bots return as people leave. If anyone uses an older client, bots fill only the first eight seats.
+
+When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
 
 If the arena service is unavailable after four connection attempts, choose **Join Arena** to retry or **Main Menu** to go back.
 
 ## Enemy tiers
 
-Every online round starts with the map’s tier 1 swarm. Bots fight only at close range for the first 20 seconds. Four extra bot seats are reserved for the swarm until players take those seats. The other bot seats use these chances once all tiers unlock.
+Every bot starts the round in the map’s tier 1 swarm. Bots fight only at close range for the first 20 seconds. Up to four extra seats are reserved for swarm enemies in arenas with fewer than five players. The other bot seats use these chances once all tiers unlock.
 
 | Tier | The Crucible | Frost Vault | Cinder Spire | Attack | Eligible after | Base chance | Last 10 seconds |
 | --- | --- | --- | --- | --- | --- | --- | --- |
