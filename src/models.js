@@ -1,33 +1,22 @@
-import {equipment,sideWeapon,pumpTravel,swing} from './armory.js';
-// Orthographic sprite rig. Project each joint, then paint from back to front.
-// The same coordinates drive both the forearms and the held equipment.
-const poseWidth=152,poseHeight=112;
+import {equipment,sideWeapon,swing} from './armory.js';
+// Leave space outside the 160 x 128 body tile for barrels and muzzle flashes.
+const poseWidth=192,poseHeight=128;
 export const modelAspect=poseWidth/poseHeight;
-const cache=new Map(),wearBySuit=new Map();
-// Each suit has the same wear pattern at every angle and animation step.
-function armorWear(suit){
- if(wearBySuit.has(suit))return wearBySuit.get(suit);
- const wear=new Int8Array(poseWidth*poseHeight);
- let seed=315+suit;
- for(let i=0;i<wear.length;i++){
-  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-  wear[i]=(seed>>>28)-8
- }
- wearBySuit.set(suit,wear);
- return wear
-}
-// The HUD caches one expression strip per pilot, the rig one atlas per color.
-export function tintedSprites(image,surface,height=image.height){
+const cache=new Map();
+
+// Tint just the requested expression strip or body tile, never the full
+// player sheet for every color in a crowded match.
+export function tintedSprites(image,surface,height=image.height,width=image.width,top=0){
  const sheets=new Map();
  return (palette,index=0)=>{
   const key=index+'/'+palette[0];
   if(sheets.has(key))return sheets.get(key);
-  const row=surface(image.width,height);
-  row.drawImage(image,0,index*height,image.width,height,0,0,image.width,height);
+  const row=surface(width,height),columns=image.width/width;
+  row.drawImage(image,index%columns*width,top+Math.floor(index/columns)*height,width,height,0,0,width,height);
   // The blue enamel is the dye mask. Keep the warm metal trim, skin and
   // reflections, shading the plates from black through paint to the rim.
   const [paint,rim]=palette.map(hex=>parseInt(hex.slice(1),16));
-  const pixels=row.getImageData(0,0,image.width,height),data=pixels.data;
+  const pixels=row.getImageData(0,0,width,height),data=pixels.data;
   for(let i=0;i<data.length;i+=4){
    const blue=data[i+2],chroma=blue-Math.max(data[i],data[i+1]);
    if(chroma<=6)continue;
@@ -39,25 +28,108 @@ export function tintedSprites(image,surface,height=image.height){
    }
   }
   row.putImageData(pixels,0,0);
+  if(sheets.size>=96)sheets.delete(sheets.keys().next().value);
   sheets.set(key,row.canvas);
   return row.canvas
  }
 }
-export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1){
+
+// Poses are rows of suits.webp. Columns run from front to back via the
+// right profile. Helmet and grip centers use the same five columns.
+// The prone tile already has its head against the ground.
+const suitPoses=[
+ //                 helmet x,y                         grip x,y
+ [[80,18,87,18,94,18,86,16,80,16],      [80,48,96,47,105,47,110,47,80,48]], // ready
+ [[82,20,96,20,101,21,93,19,80,19],      [80,48,98,47,111,46,116,46,80,48]], // right stride
+ [[82,20,90,20,94,21,91,19,81,19],      [80,48,97,47,107,47,111,46,80,48]], // left stride
+ [[81,23,92,23,93,22,88,21,80,21],      [80,48,96,47,103,47,106,47,80,48]], // jump
+ [[80,20,87,20,93,20,86,18,80,18],      [80,38,103,37,120,37,121,37,80,38]], // fire
+ [[84,27,90,26,95,26,88,24,81,24],      [61,45,115,40,126,40,123,40,110,41]], // strike
+ [[74,22,60,22,51,24,58,23,82,24],      [80,64,76,60,82,61,101,59,80,62]], // hit
+ [[81,45,103,45,102,47,73,43,79,43],    [80,83,86,83,96,84,102,83,80,83]], // brace
+ [[82,53,93,52,105,56,85,49,80,49],     [80,102,90,103,98,103,99,104,80,102]], // knees
+ [[80,48,62,49,56,52,65,49,79,49],      [80,93,90,93,98,94,99,94,80,93]], // tip back
+ [[79,60,60,61,47,63,48,61,77,61],      [80,110,90,110,98,110,99,110,80,110]], // seated
+ [null,                                 [80,112,90,112,98,112,99,112,80,112]], // prone
+ [[80,18,87,18,98,18,86,16,79,16],      [80,48,96,47,105,46,106,46,80,48]], // pass
+ [[80,18,87,18,97,18,85,16,80,16],      [80,48,96,47,105,46,106,46,80,48]], // pass
+ [[49,27,58,27,58,27,60,26,65,26],      [79,53,70,53,86,55,105,53,80,53]], // stagger
+ [[84,25,91,25,97,25,88,24,79,24],      [80,55,95,54,102,54,105,54,80,55]]  // rise
+];
+const runRows=[12,1,13,2];
+function suitRow(actor,step,air,shot,blade){
+ if(actor?.lifetime!=null){
+  const age=actor.lifetime-actor.t;
+  return age<.2?6:age<.35?8:age<.5?9:age<.7?10:11
+ }
+ if(actor&&(actor.immune??0)<=0){
+  if(actor.hurt>0)return Math.abs(Math.sin(actor.hitAngle??0))>.5?14:6;
+  if(actor.hitAngle!=null&&actor.hurt>-.14)return actor.hurt>-.07?7:15
+ }
+ if(air)return 3;
+ if(blade&&swing(shot)>.55)return 5;
+ if(actor?Math.hypot(actor.vx,actor.vy)>.15:step!==0)return runRows[Math.floor(step)&3];
+ return shot>=0&&shot<4?4:0
+}
+
+// Front and profile come from the original strips. The other views share
+// one strip per avatar, including the four original pilots.
+const turnFrames=[null,0,null,1,2];
+function drawHead(g,armor,suit,palette,row,column){
+ let strip,frame=turnFrames[column];
+ if(frame!=null)strip=armor.turns(palette,suit);
+ else if(suit<4){
+  strip=armor.base(palette);frame=suit+(column===2?4:0)
+ }else{
+  strip=armor.faces(palette,suit-4);frame=column===2?1:0
+ }
+ const leanedBack=row===6||row===9||row===10,bowed=row===7||row===8;
+ if(column>=3){
+  // Seat the rear of the head behind the collar and near shoulder.
+  const rim=leanedBack?9:bowed?-1:3;
+  g.beginPath();
+  g.moveTo(-15,-15);g.lineTo(15,-15);
+  g.lineTo(15,rim+(column===3?5:0));g.lineTo(-15,rim);
+  g.closePath();g.clip()
+ }
+ const side=column>0&&column<4;
+ if(row===14)g.rotate(-.43);
+ else if(side&&bowed)g.rotate(.45);
+ else if(side&&leanedBack)g.rotate(-.4);
+ // All head sheets face left while the unmirrored body faces right.
+ if(side)g.scale(-1,1);
+ g.drawImage(strip,frame*40,0,40,40,-13,-13,26,26)
+}
+
+export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor){
  const turn=Math.round(theta*8/Math.PI)&15;
- const stride=air?.86:[0,1,0,-1][Math.floor(step)&3];
- const key=[equipment[gun].theme,suit,palette[0],turn,stride,gun,shot,gun===5&&shot>=0?hand:0].join('/');
+ const view=Math.round(theta*4/Math.PI)&7,column=Math.min(view,8-view);
+ const dual=gun===5,{grip,bore,reach,fire,blade}=equipment[gun];
+ const row=suitRow(actor,step,air,shot,blade),fallen=actor?.lifetime!=null;
+ const lateral=row===14&&(column===0||column===4);
+ // Positive theta points toward screen left, the atlas points right.
+ const flip=lateral?(actor.hitAngle>0)!==(column===4):view>0&&view<4;
+ const key=[equipment[gun].theme,suit,palette[0],turn,column,flip,row,fallen,gun,shot,dual&&shot>=0?hand:0].join('/');
  if(cache.has(key))return cache.get(key);
- const plates=armor.body(palette);
  const c=document.createElement('canvas');
  c.width=poseWidth;c.height=poseHeight;
- const g=c.getContext('2d',{willReadFrequently:true}),layers=[];
+ const g=c.getContext('2d'),layers=[];
+ g.imageSmoothingEnabled=false;
+ const [heads,grips]=suitPoses[row],dir=flip?-1:1;
+ layers.push({x:poseWidth/2,y:0,z:0,draw(){
+  g.scale(dir,1);
+  g.drawImage(armor.body(palette,row*5+column),-80,0);
+  if(!heads)return;
+  g.translate(heads[column*2]-80,heads[column*2+1]);
+  drawHead(g,armor,suit,palette,row,column)
+ }});
+ // Keep the weapon's 16 aim angles, including depth ordering behind the
+ // shoulders, while its grip follows the hand painted into this frame.
  const angle=turn*Math.PI/8,cs=Math.cos(angle),sn=Math.sin(angle);
- const [paint,rim,shade]=palette;
- const ink='#0c0912',iron='#413948',steel='#867987',silver='#d2c4b8',white='#fff3c9';
- const bob=air?-3:-Math.abs(stride)*2;
- const abs=Math.abs,round=Math.round;
- const project=([x,y,z])=>[round(76+x*cs-z*sn),round(y+.105*(x*sn+z*cs)),x*sn+z*cs];
+ const originX=poseWidth/2+dir*(grips[column*2]-80),originY=grips[column*2+1]-5;
+ const openHands=row===6||row===14;
+ const round=Math.round,ink='#0c0912',iron='#413948',steel='#867987',silver='#d2c4b8',white='#fff3c9';
+ const project=([x,y,z])=>[round(originX+x*cs-z*sn),round(originY+y+.105*(x*sn+z*cs)),x*sn+(z+24)*cs];
  function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(round(x),round(y),round(w),round(h))}
  function poly(color,...p){
   g.beginPath();
@@ -82,80 +154,33 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1){
    line(-1,-w*.22,u-x-1,v-y-w*.22,Math.max(1,w*.26),edge)
   }})
  }
- // Front and side heads occupy the first two rows. Mirror profiles and
- // limbs in local space so the hand and muzzle anchors stay in world space.
- function tile(index,x,y,w,h,flip=false,sheet=plates){
-  if(flip){g.save();g.scale(-1,1)}
-  g.drawImage(sheet,index%4*40,Math.floor(index/4)*40,40,40,x,y,w,h);
-  if(flip)g.restore()
- }
- // Center each plate on its projected limb, including foreshortened poses.
- function limb(a,b,shin=false){
-  const [x,y,z]=project(a),[u,v,t]=project(b);
-  layers.push({x,y,z:(z+t)/2+(shin?2:1),draw:()=>{
-   const length=round(Math.hypot(u-x,v-y));
-   g.rotate(Math.atan2(v-y,u-x)-(shin?Math.PI/2:0));
-   if(shin)tile(12,-9,-7,18,length+5);
-   else tile(15,-7,-8,length+11,16)
-  }})
- }
- for(const s of [-1,1]){
-  const swing=stride*s,lift=air?(s===1?10:4):Math.max(0,swing)*6;
-  const hip=[s*9,61+bob,0],knee=[s*12,77-lift,4+swing*10],ankle=[s*13,97-lift,swing*14];
-  limb(hip,knee);limb(knee,ankle,true);
-  const toe=round(abs(sn)*6);
-  part(ankle,()=>tile(13,-11-toe,-10,19+toe,19,toe?sn<0:s>0),3)
- }
- part([0,45+bob,0],()=>{
-  const width=round(34+10*abs(cs));
-  tile(cs<0?10:9,-round(width/2),-21,width,44,sn<0)
- });
- for(const s of [-1,1]){
-  const width=[27,32,25,24][suit%4];
-  part([s*22,35+bob,0],()=>tile(11,-round(width/2),-14,width,26,s<0),7);
-  if(suit===2)part([s*15,29+bob,-12],()=>{
-   rect(-4,-10,8,28,ink);rect(-2,-8,4,23,paint);rect(-2,-8,2,19,rim)
-  })
- }
- part([0,19+bob,1],()=>{
-  const x=-14-round(2*sn);
-  if(suit>=4&&cs>=-.5){
-   // Share the articulated body. The second tile is the mirrored profile.
-   tile(cs>.7?0:1,x,-15,29,31,cs<=.7&&sn<0,armor.faces(palette,suit-4))
-  }else{
-   const head=cs<-.5?8:cs>.7?suit:suit+4;
-   tile(head,x,-15,29,31,sn<0&&head>=4)
-  }
- },3);
- // A single profile drives the side silhouette and the hand placement.
- // Project its grip and bore independently, then cap the exposed barrel.
- const dual=gun===5,{grip,bore,reach,fire,blade}=equipment[gun];
- const recoil=blade?0:[2,4,4,3,2,2,1,1][shot]??0;
- const cut=blade?swing(shot):0;
+
+ const recoil=[2,4,4,3,2,2,1,1][shot]??0;
  const active=side=>!dual||side===hand;
- const pump=gun===0?pumpTravel(shot):0;
  function mount(side,t,cross=0,down=0){
   const kick=active(side)?recoil:0;
-  const x=dual?side*14:6-t*.2;
-  return [x+cross,41+bob+down+(dual?side*1.5:0)-t*(.055+.036*kick),20+t-kick]
+  const stagger=row===14&&column===0;
+  const spread=stagger?32:openHands?41:15;
+  const x=dual?side*spread:(openHands?spread:4)-t*.15;
+  const drop=stagger?5-dir*side*10:0;
+  return [x+cross,down+drop-t*(.055+.036*kick),t-kick]
  }
- for(const s of [-1,1]){
-  const shoulder=[s*21,38+bob,1],elbow=[s*22,53+bob,8-(active(s)?recoil:0)];
-  const support=gun===0?(55-pump-grip)*reach/(bore-grip):gun===1?8:16;
-  const palm=blade
-   ?s===1?[21-35*cut,48+bob-9*Math.sin(cut*Math.PI),20+13*cut]:[-17,52+bob,15]
-   :dual||s===1?mount(s,1,0,10):mount(s,support,-5,gun===2?12:9);
-  if(blade&&s===1)part(palm,()=>{
-   const across=(.42-1.6*cut)*cs-.68*sn;
+ if(fallen){
+  for(const s of dual?[-1,1]:[1])layers.push({x:poseWidth/2+s*39,y:112,z:1,draw(){
+   g.scale(-s*.5,.45);g.drawImage(sideWeapon(gun,-1,0,s),-grip,-20)
+  }})
+ }else if(blade){
+  const cut=swing(shot);
+  // Carry the axe outboard of the helmet until the swing crosses the chest.
+  const offset=column===1?dir*11:15-32*cut;
+  part([offset,Math.max(0,43-originY),0],()=>{
+   const across=column===1?dir*(.8+cut*.4):(.42-1.6*cut)*cs-.68*sn;
    g.rotate(Math.atan2(-.9+cut*.6,across));
    g.scale(.49,across>0?.52:-.52);
    g.drawImage(sideWeapon(gun),-grip,-20)
-  },4);
-  link(shoulder,elbow,11,iron,shade);limb(elbow,palm);
-  part(elbow,()=>tile(12,-7,-7,14,14),5);
-  part(palm,()=>tile(14,-7,-7,14,14,s>0),6)
+  },4)
  }
- if(!blade)for(const side of dual?[-1,1]:[1]){
+ if(!blade&&!fallen)for(const side of dual?[-1,1]:[1]){
   const frame=active(side)?shot:-1;
   const at=(t,x=0,y=0)=>mount(side,t,x,y);
   const [gx,gy]=project(at(0)),[mx,my]=project(at(reach));
@@ -167,7 +192,7 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1){
   part(at(0),()=>{
    g.imageSmoothingEnabled=false;
    g.transform(dx,dy,0,height,0,0);
-   g.drawImage(sideWeapon(gun,frame),-grip,-20)
+   g.drawImage(sideWeapon(gun,frame,0,side),-grip,-20)
   },4);
   // At shallow angles the long side collapses. Show the top of the
   // receiver behind the bore to keep the weapon attached to the grip.
@@ -184,7 +209,7 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1){
     link(from,to,3,steel,gun===0?silver:fire)
    }
   }
-  if(front>.08){
+  if(front>.28){
    const cap=(pos,r,accent,hole)=>{
     part(pos,()=>{
      g.scale(Math.max(.24,front),1);
@@ -193,9 +218,13 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1){
     },3)
    };
    if(gun===0){
-    for(const s of [-1,1])cap(at(reach,s*4),4,iron,2.4);
+    for(const s of [-1,1])cap(at(reach,s*5),5,'#c27a26',3.3);
     part(at(reach,0,-6),()=>rect(-1,-1,2,3,'#ff401e'),4)
    }else if(gun===3){
+    if(front>.65)part(at(7,0,-7),()=>{
+     poly('#e7aa3f',-6,1,-7,-5,-3,-2,0,-8,3,-2,7,-5,6,1);
+     disk(0,-2,1.5,fire)
+    },4);
     for(const s of [-1,1]){
      const gap=s*(5+Math.round(recoil/2));
      const y=gap*(1-Math.min(1,front));
@@ -208,25 +237,27 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1){
      },4)
     }
    }else if(gun===4&&front>.55){
-    const gap=8+recoil;
-    for(const s of [-1,1]){
-     link(at(8,s*4,2),at(22,s*gap,-5),4,'#b96526','#ffe391');
-     link(at(22,s*gap,-5),at(reach,s*6,-1),3,'#ffb343','#fff0bc')
-    }
-    part(at(22),()=>{
-     disk(0,0,8,ink);disk(0,0,7,'#058257');disk(0,-1,6-recoil*.5,fire);
-     disk(-2,-3,2,white)
+    part(at(reach),()=>{
+     g.scale(front,1);
+     for(let i=0;i<8;i++){
+      g.rotate(Math.PI/4);
+      poly(ink,-5,-9,-3,-12,0,-15,3,-12,5,-9,4,-7,-4,-7);
+      poly(steel,-4,-9,0,-13,4,-9);
+      if(i%2)line(0,-7,0,0,fire,1)
+     }
+     disk(0,0,4+recoil*.5,fire);disk(0,0,2,white)
     },6)
    }else if(gun===2){
-    cap(at(reach),9,fire,5);
+    cap(at(reach),10,fire,6);
     part(at(reach),()=>{
-     for(let i=0;i<6;i++){
-      const a=i*Math.PI/3+Math.max(0,frame)*Math.PI/48;
-      rect(7*front*Math.cos(a)-1,7*Math.sin(a)-1,2,2,'#ffdf67')
+     g.scale(front,1);
+     for(const s of [-1,1])for(const x of [-6,-2,2,6]){
+      const y=s*(8+recoil*.6);
+      poly('#ffe1ac',x-2,y,x+2,y,x,y-s*4)
      }
     },4)
    }else if(gun!==4){
-    cap(at(reach),4,fire,2);
+    cap(at(reach),4,dual?(side<0?'#fff0c8':iron):fire,2);
     part(at(reach,0,-6),()=>rect(-2,-1,4,2,fire),4)
    }
   }
@@ -250,15 +281,6 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1){
  for(const layer of layers.sort((a,b)=>a.z-b.z)){
   g.save();g.translate(layer.x,layer.y);layer.draw();g.restore()
  }
- // One-pixel chips break up large plates without changing the game RNG.
- const pixels=g.getImageData(0,0,c.width,c.height),data=pixels.data;
- const wear=armorWear(suit);
- for(let i=0;i<data.length;i+=4){
-  if(!data[i+3])continue;
-  const noise=wear[i>>2];
-  for(let j=0;j<3;j++)data[i+j]+=noise
- }
- g.putImageData(pixels,0,0);
  if(cache.size>=160)cache.delete(cache.keys().next().value);
  cache.set(key,c);
  return c

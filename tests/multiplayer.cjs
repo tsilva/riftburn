@@ -750,6 +750,15 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
+ const fighter={gun:3,lastGun:0,burst:.05};
+ assert.equal(heldWeapon(fighter),0);
+ fighter.burst=-.02;assert.equal(heldWeapon(fighter),3);
+ fighter.lastGun=fang;assert.equal(heldWeapon(fighter),fang);
+ fighter.burst=-.18;assert.equal(heldWeapon(fighter),3);
+ console.log('Player sprites and badges finish the outgoing shot and quick melee swing before changing weapons')
+`);
+
+require('./simulation.cjs')(`
  startMatch();
  const attacker=players[1],right=Math.PI/2;
  me.angle=0;me.immune=1;
@@ -810,6 +819,41 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
+ const fire='#ff3212';
+ startMatch();room={ready:true};
+ arena.roster('self',[['other',{suit:2,nickname:'ACE'}]]);
+ const pilot=players.find(p=>p.peer==='other');
+ const snap=()=>JSON.parse(JSON.stringify(arena.snapshot()));
+ pilot.angle=0;pilot.immune=0;
+ const initial=snap();
+ clock=.1;damage(pilot,me,20,false,{owner:me,gun:1,vx:0,vy:-2});
+ const struck=snap();
+ clock=.25;pilot.angle=2;pilot.hurt=-.03;
+ const recovery=snap();
+ clock=.3;pilot.air=true;pilot.z=2;
+ damage(pilot,me,300,false,{owner:me,gun:1,vx:0,vy:2});
+ const killed=snap();
+ const observerView=()=>players.find(p=>p.peer==='other');
+ assert(arena.receive('self',initial));assert.equal(observerView().hitAngle,undefined);
+ assert(arena.receive('self',struck));const direction=observerView().hitAngle;
+ assert(Math.abs(direction-1.571)<.001);
+ assert(arena.receive('self',recovery));assert.equal(observerView().hitAngle,direction);
+ assert(arena.receive('self',killed));assert.equal(corpses.length,1);
+ const body=corpses[0];
+ assert.equal(body.hitAngle,wrap(-1.571-2));
+ assert.equal(body.angle,2);assert.equal(body.startZ,2);
+ assert.equal(body.z,surfaceZ(body.x,body.y));
+ predict(.25);assert(arena.receive('self',killed));
+ assert.equal(corpses.length,1);assert.equal(body.lifetime-body.t,.25);
+ predict(8);assert.equal(corpses.length,0);
+ assert(arena.receive('self',initial));assert.equal(observerView().hitAngle,undefined);
+ assert(arena.receive('self',{...struck,incoming:undefined}));
+ assert(arena.receive('self',{...recovery,incoming:undefined}));
+ assert.equal(observerView().hitAngle,0);
+ console.log('Remote hit direction, recovery, airborne death and remains lifetime passed')
+`);
+
+require('./simulation.cjs')(`
  startMatch();me.immune=0;me.angle=0;me.gun=1;me.lastGun=fang;me.burst=-.1;
  const delay=playerRespawnDelay();
  damage(me,me,300,false,{owner:me,gun:2,x:me.x-1,y:me.y});
@@ -856,6 +900,53 @@ require('./simulation.cjs')(`
  me.synced=false;
  assert(arena.receive('other',fatal));assert(!me.flinch);
  console.log('One fall per death across repeated hits, late frames, legacy rooms and reconnects')
+`);
+
+require('./simulation.cjs')(`
+ const heard=[];
+ sound=(name,volume,source,listener,pitch)=>{
+  if(source?.peer==='shooter'&&listener?.peer==='watch')heard.push([name,pitch])
+ };
+ for(const id of layouts.keys())for(const k of [...slots,'quick','last']){
+  room=null;startMatch(id);room={};
+  arena.roster('watch',[['shooter',{suit:1}]]);
+  players=players.filter(p=>p.peer);
+  const remotePilot=()=>players.find(p=>p.peer==='shooter');
+  const p=remotePilot(),gun=k==='quick'?fang:k==='last'?2:k;
+  Object.assign(p,{gun:k==='quick'?1:gun,owned:63,ammo:capacities.slice(),cool:0,immune:0});
+  if(k==='last')p.ammo[2]=1;
+  const snapshot=()=>JSON.parse(JSON.stringify(arena.snapshot()));
+  const initial=snapshot();
+  clock=1;
+  if(k==='quick')quickStrike(p);
+  else shoot(p,p.angle);
+  // Miss both initial updates. The raw flash and the outgoing gun may be gone.
+  clock+=.12;p.burst-=.12;p.cool-=.12;
+  const late=snapshot();
+  assert(p.burst<0);
+  if(k==='last')assert.notEqual(p.gun,gun);
+  assert(arena.receive('watch',initial));
+  heard.length=0;
+  const [row]=late.discharges;
+  assert.equal(row[2],gun);
+  for(const malformed of [[row,row],[[p.slot,1,7,0]],[[p.slot,2,gun,0]],[[p.slot,1,gun,2]]])
+   assert(!arena.receive('watch',{...late,discharges:malformed}));
+  assert(arena.receive('watch',late));
+  assert.equal(heldWeapon(remotePilot()),gun);
+  assert.equal(remotePilot().burst,flashTime(gun));
+  predict(.03);
+  const afterPrediction=remotePilot().burst;
+  assert(arena.receive('watch',late));
+  assert.equal(remotePilot().burst,afterPrediction);
+  assert(arena.receive('watch',{...late,t:late.t+.05}));
+  assert(remotePilot().burst<flashTime(gun));
+  assert.deepEqual(heard,[[weaponSounds[gun],gun===5?1.189:1]]);
+  // An observer joining mid-shot must not replay it on the next update.
+  me.synced=false;heard.length=0;
+  assert(arena.receive('watch',late));assert(arena.receive('watch',late));
+  assert.equal(heard.length,0)
+ }
+ console.log('Remote fire, quick strikes and last shots survive skipped and repeated updates on every map')
 `);
 
 require('./simulation.cjs')(`

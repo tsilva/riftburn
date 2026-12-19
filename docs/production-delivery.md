@@ -43,8 +43,7 @@ with full transfer. Never fall back to an older workflow without a purge.
 
 The menu preloads one WebP cover. The preload and game use the same
 800 CSS pixel breakpoint. Opening **Join Arena** loads the weapon renderer and prepares the shared
-effects and audio. The first server snapshot selects one map's enemy
-and weapon sheets. The client decodes those sheets while preparing
+effects and audio. The first server snapshot selects one map's enemy sheet. The client loads the shared arsenal alongside it and reuses the decoded weapon sprites across maps. It decodes the enemy sheet while preparing
 textures, lighting, the minimap and cells. Geometry variants share one
 set of sprites. During the countdown it prepares the next map without
 switching the active level or equipped artwork. A cold join displays a loading screen until the scene is ready.
@@ -59,9 +58,9 @@ With level aim, the renderer draws consecutive pixels of the same surface
 in a single pass down the column. Looking up or down uses the general
 projection for each pixel.
 Actors and the HUD always retain their original resolution.
-The renderer checks wall cover before building multiplayer poses. The
-two identical neutral steps share a cached sprite. Armor wear is computed
-once per suit and reused across poses.
+The renderer checks wall cover before composing multiplayer sprites.
+It tints individual body tiles on demand and caches up to 96 of them,
+along with up to 160 complete poses with character heads and weapons.
 
 When measuring startup, record the first 30 seconds separately. Compare
 fresh navigations with and without a browser tool actively attached.
@@ -165,15 +164,15 @@ The optional arena snapshot field `incoming` repeats the latest hit per player f
 
 The sprint input uses bit 0 for held sprint and bit 1 for a new air dash press. The server normally allows one dash per landing, independent of the double jump. Haste allows another dash after each one finishes. An airborne kill restores a spent dash once per flight. The optional `dashRefunds` slot list distinguishes this from a pending local dash. Optional `airDashes` entries carry `[slot, directionX, directionY, secondsRemaining]`. Zero seconds marks a spent dash until landing.
 
-The browser and Worker share the movement code for ramps, portals and gravity fields. Fields launch players along the direction they moved into the tile after collision checks. A second jump near the apex clears the tallest column. The server allows one midair jump per landing and lists the slots that have used it in the optional `airJumps` array. Movement, landing and shot collision use the rendered height of each wall. Players can stand on roofs and walk off the edge. The Worker resolves Nova blasts.
+The browser and Worker share the movement code for ramps, portals and gravity fields. Fields launch players along the direction they moved into the tile after collision checks. A second jump near the apex clears the tallest column. The server allows one midair jump per landing and lists the slots that have used it in the optional `airJumps` array. Movement, landing and shot collision use the rendered height of each wall. Players can stand on roofs and walk off the edge. The Worker resolves Hellmouth blasts.
 
-Player rows use airborne value 1 for a normal jump or fall, 2 for a ramp or Nova boost and 3, 4 and 5 for green, blue and violet lifts. For high flights and rooftops, the ordinary position fields carry a walkable fallback capped at height 5. High violet lift flights inside the legacy bounds retain the exact `[x,y,z]` airborne field. Other positions requiring a fallback use `elevated` entries of `[slot,x,y,z]` so the jump type stays intact.
+Player rows use airborne value 1 for a normal jump or fall, 2 for a ramp or Hellmouth boost and 3, 4 and 5 for green, blue and violet lifts. For high flights and rooftops, the ordinary position fields carry a walkable fallback capped at height 5. High violet lift flights inside the legacy bounds retain the exact `[x,y,z]` airborne field. Other positions requiring a fallback use `elevated` entries of `[slot,x,y,z]` so the jump type stays intact.
 
-Every spawn grants only Pulse with 48 rounds. The arena switches players to the next loaded gun when both the magazine and reserve run out. Weapon slot 0 (Fang) uses input ID 6. The optional `blades` array lists the player slots holding Fang. Their packed weapon ID stays at 1 so older clients display Pulse. The six ammo counts and ownership bits still represent guns only.
+Every spawn grants Chainbreaker and Ghostlight with 48 rounds. The arena switches players to the next loaded gun when both the magazine and reserve run out. Weapon slot 0 (Chainbreaker) uses input ID 6. The optional `blades` array lists the player slots holding Chainbreaker. Their packed weapon ID stays at 1 so older clients display their starter pistol. The six ammo counts and ownership bits still represent guns only.
 
 The optional `magazines` array lists `[slot, loadedRounds]` for equipped player guns with fewer rounds loaded than their magazine size and total ammo allow. Zero loaded with ammo remaining means the packed cooldown is the time left to reload. The server keeps reloads running while weapons are holstered. Clients use the total ammo display when the array is absent.
 
-The server tracks recovery separately for each weapon. When the snapshot includes `cuts`, bit 4 of the requested weapon field signals a quick Fang strike. The low three bits still identify the selected gun and bit 3 retains the manual pickup preference. The server checks Fang recovery and reach. Optional `cuts` lists swinging slots and `impacts` carries shooter slot, hit type and remaining marker time. Older clients ignore these fields.
+The server tracks recovery separately for each weapon. When the snapshot includes `cuts`, bit 4 of the requested weapon field signals a quick Chainbreaker strike. The low three bits still identify the selected gun and bit 3 retains the manual pickup preference. The server checks Chainbreaker recovery and reach. Optional `cuts` lists swinging slots and `impacts` carries shooter slot, hit type and remaining marker time. Older clients ignore these fields.
 
 The optional `rifts` snapshot array lists opening enemy portals as `[slot, startIndex, enemyId]`. The index selects a start on the current map. The bot stays dead until its countdown reaches zero. The last 0.7 seconds drive the animation, so late joiners see the same stage. An absent array means no portal previews.
 
@@ -183,7 +182,7 @@ Other powers use the optional `power` object instead of `berserk`. Its `kind` na
 
 For a Berserk holder, `berserk.endsAt` gives the expiry time of the 12-second effect. The arena caps `berserk.until` at ten seconds ahead of the snapshot time so older clients keep accepting frames. When `endsAt` is absent, clients use the original ten-second timer and `until`. Drop warnings and unclaimed orbs still use `until` alone.
 
-The arena measures Railgun holds and fires once on release. Aim assist leaves a shot on its original line if it already intersects a fighter. A bolt damages each fighter on its path once, up to the first solid surface. The fire input uses 1 for held, 0 for released and -1 for cancellation. Stale input cancels the charge. Snapshots carry `charging` pairs of `[slot,seconds]` and a `railPower` fraction per bolt in `rails` order. Clients can omit these optional fields when reading older snapshots.
+The arena measures Kingslayer holds and fires once on release. Aim assist leaves a shot on its original line if it already intersects a fighter. A bolt damages each fighter on its path once, up to the first solid surface. The fire input uses 1 for held, 0 for released and -1 for cancellation. Stale input cancels the charge. Snapshots carry `charging` pairs of `[slot,seconds]` and a `railPower` fraction per bolt in `rails` order. Clients can omit these optional fields when reading older snapshots.
 
 Bastion uses the same airborne representation during powered flight. Above the walls it sends the same safe fallback position.
 

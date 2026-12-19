@@ -57,7 +57,7 @@ simulate(`
  for(let i=0;i<100;i++)assert.notEqual(rollBot(null,i/100),bastionId);
  startMatch(2);
  assert.equal(botRoles[bastionId].key,'bellows');
- assert.equal(weaponNames[gun],'FLAK');assert.equal(power[gun],63);
+ assert.equal(weaponNames[gun],'GRAVEBELL');assert.equal(power[gun],63);
  startMatch(1);
  assert.equal(arsenal[gun].key,'snowblast');
  room={};arena.roster('host',[['guest',{suit:2}]]);
@@ -85,17 +85,14 @@ simulate(`
   ['skitter','tusk','mirror','manta','whiteout'],
   ['clamp','piston','welder','bellows','foreman']
  ];
- const weaponKeys=[
-  ['tithe','vesper','choir','dirge','toll','edict','requiem'],
-  ['rime','glint','sleet','hail','halo','prism','calve'],
-  ['shear','rivet','drivers','flak','dynamo','spike','slag']
- ];
+ const names=['CHAINBREAKER','GHOSTLIGHT','SPITE & MALICE','GRAVEBELL','BLACK HALO','KINGSLAYER','HELLMOUTH'];
  const base=combatRoster();
  const patterns=new Set();
  for(const map of [0,1,2,0]){
   startMatch(map);
   assert.deepEqual(byDifficulty.map(id=>botRoles[id].key),enemyKeys[map]);
-  assert.deepEqual(slots.map(id=>arsenal[id].key),weaponKeys[map]);
+  assert.deepEqual(slots.map(id=>arsenal[id].name),names);
+  assert.deepEqual(arsenal,base.arsenal);
   for(const [entries,defaults] of [[botRoles,base.botRoles],[arsenal,base.arsenal]]){
    const stats=({key,name,label,...stats})=>stats;
    assert.deepEqual(entries.map(stats),defaults.map(stats))
@@ -110,10 +107,10 @@ simulate(`
    for(let i=0;i<100;i++)mix[byDifficulty.indexOf(rollBot(null,(i+.5)/100))]++;
    assert.deepEqual(mix,expected)
   }
-  const offsets=Array.from({length:10},(_,i)=>pelletOffset(arsenal[0].key,i,0));
+  const offsets=Array.from({length:10},(_,i)=>pelletOffset(i,0));
   assert(abs(offsets.reduce((sum,n)=>sum+n,0))<1e-8);
   patterns.add(offsets.join(','))
  }
- assert.equal(patterns.size,3);
- console.log('All 36 map variants retain inherited stats, base and late spawns, and cache odds')
+ assert.equal(patterns.size,1);
+ console.log('All 15 enemies and seven shared weapons retain inherited stats, base and late spawns, and cache odds')
 `);

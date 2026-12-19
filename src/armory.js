@@ -1,13 +1,13 @@
 // Side elevations for the player rig and floating loot. Coordinates are in
 // 88 x 44 art pixels. The grip and bore marks anchor the model's hands.
 export const equipment=[
- {grip:25,bore:80,reach:36,fire:'#ff921c'}, // Scatter
- {grip:24,bore:70,reach:26,fire:'#18edff'}, // Pulse
- {grip:24,bore:79,reach:33,fire:'#ff5514'}, // Nova
- {grip:23,bore:81,reach:37,fire:'#d76cff'}, // Railgun
- {grip:22,bore:80,reach:33,fire:'#36ff93'}, // Arc
- {grip:24,bore:70,reach:25,fire:'#ff5422'}, // Reapers
- {grip:14,fire:'#ff5219',blade:true}         // Fang
+ {grip:25,bore:80,reach:36,fire:'#ff921c'}, // Gravebell
+ {grip:24,bore:70,reach:26,fire:'#18edff'}, // Ghostlight
+ {grip:24,bore:79,reach:33,fire:'#ff5514'}, // Hellmouth
+ {grip:23,bore:81,reach:37,fire:'#d76cff'}, // Kingslayer
+ {grip:22,bore:80,reach:33,fire:'#36ff93'}, // Black Halo
+ {grip:24,bore:70,reach:25,fire:'#ff5422'}, // Spite & Malice
+ {grip:14,fire:'#ff5219',blade:true}         // Chainbreaker
 ];
 // Fast cut across the body, brief follow-through, then a slower return.
 export function swing(frame){
@@ -19,20 +19,23 @@ export function pumpTravel(frame){
 }
 // Keep the rig's grip and bore coordinates stable across changes of map.
 export function equipArt(art,slots){
- profiles.clear();
+ if(equipment[5].profile!==art.profiles[2])profiles.clear();
+ equipment[5].leftProfile=art.spite;equipment[5].leftHand=art.spiteHand;
  for(const [tier,gun] of slots.entries()){
   Object.assign(equipment[gun],{theme:art.id,fire:art.flashes[tier],profile:art.profiles[tier],hand:art.hands[tier],
    reload:art.reload,cuts:art.cuts})
  }
 }
 
-export function sideWeapon(gun,frame=-1,beat=0){
- const key=gun+'/'+(frame<0?'rest'+beat:frame);
+export function sideWeapon(gun,frame=-1,beat=0,side=1){
+ const ivory=gun===5&&side===-1;
+ const key=gun+(ivory?'/ivory':'')+'/'+(frame<0?'rest'+beat:frame);
  if(profiles.has(key))return profiles.get(key);
  const canvas=document.createElement('canvas');
  canvas.width=88;canvas.height=44;
  const g=canvas.getContext('2d');
- const {profile,fire,bore=85,blade}=equipment[gun];
+ const {fire,bore=85,blade}=equipment[gun];
+ const profile=ivory?equipment[gun].leftProfile:equipment[gun].profile;
  const recoil=blade?0:[2,5,5,4,3,2,1,1][frame]??0;
  const height=Math.min(40,Math.round((bore-3)*profile.height/profile.width));
  g.imageSmoothingQuality='high';
@@ -59,7 +62,7 @@ export function pickupFrames(gun,tier,surface){
   art.translate(48,25);art.rotate(-.11);
   const source=sideWeapon(gun,-1,beat);
   if(gun===5){
-   art.drawImage(source,-42,-23,98,40);
+   art.drawImage(sideWeapon(gun,-1,beat,-1),-42,-23,98,40);
    art.drawImage(source,-57,-11,98,40)
   }else art.drawImage(source,-44,-22);
   const out=surface(100,54);

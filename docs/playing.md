@@ -10,11 +10,13 @@ Matchmaking puts you in the fullest arena with a free spot. Each of the ten publ
 
 Enemies appear only when the live arena is ready. During connection retries and the five-second map countdown, the arena shows the scenery without fighters or minimap markers.
 
-Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** in two-minute rounds. You keep your avatar and assigned color across respawns and maps. The leaderboard in the upper right ranks human players by frags and highlights your nickname. Hold Tab to see deaths as well. Both tables show only human players. Bots can still win the round. The kill feed shows an elimination only when a human player is involved. Frag messages identify enemies by type and players by nickname.
+An empty arena picks a starting map at random when the first player joins. Each map has an equal chance. Two-minute rounds then cycle through **The Crucible**, **Frost Vault** and **Cinder Spire** in that order, wrapping back to **The Crucible**. If you join mid-round, you play on the current map for the time remaining.
+
+You keep your avatar and assigned color across respawns and maps. The leaderboard in the upper right ranks human players by frags and highlights your nickname. Hold Tab to see deaths as well. Both tables show only human players. Bots can still win the round. The kill feed shows an elimination only when a human player is involved. Frag messages identify enemies by type and players by nickname.
 
 **High Scores** on the title screen shows the five best rounds across all online arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. Only frags count. On a tie, the existing record keeps its place. Players who tie in the same round appear in roster order. Bots cannot take a spot. Nicknames are shared, so anyone using the same name can improve its record.
 
-Human players wear colored armor. The nickname badge above each visible player matches their leaderboard color. Your gloves and forearm plates match your suit. Your hands sway as you walk and swing farther when you sprint. Dual pistols move in alternating steps.
+Human players wear colored armor. The badge above each visible player shows their avatar, nickname and current weapon, even when they face away. The stripe matches their leaderboard color. Your gloves and forearm plates match your suit. Your hands sway as you walk and swing farther when you sprint. Dual pistols move in alternating steps.
 
 When you stand still, your hands and weapon rise and fall with a four-second breath. Heavier weapons move less. Your crosshair stays fixed.
 
@@ -26,7 +28,7 @@ On a killing hit, your grip slips and the weapon falls out of view. Dual pistols
 
 Your hands dip at takeoff, lean against an air dash and rebound when you land. A double jump gives the weapon a second kick. You can fire immediately during any of these movements. Firing steadies the weapon without changing your aim. Turn off **Shake** in **Options** to disable breathing, movement sway and airborne effects.
 
-Each weapon has its own firing animation, from the alternating dual pistols to the shotgun’s pump and shell ejection. When your magazine runs dry, your other hand reloads the weapon automatically.
+Listen for Chainbreaker’s rattling links, the alternating pitches of Spite & Malice and the bell that rings when Gravebell fires. When your magazine runs dry, your other hand reloads the weapon automatically.
 
 A fresh arena starts with you and 11 tier 1 enemies. Each of the next four players replaces two bots. After that, each arrival replaces one bot. At eight players and above, the arena is human-only. Bots return as people leave. If anyone uses an older client, bots fill only the first eight seats.
 
@@ -131,7 +133,7 @@ With stereo audio, turn toward the louder ear to face the source. Movement, gunf
 
 ## Finding weapons
 
-You start each life with the map’s **starter pistol** in slot 1 and 48 rounds. Find a violet **piercing rifle** pickup to unlock slot 5 and get three bolts. Violet ammo packs add two bolts, up to five.
+All three maps share the same seven weapons. You start each life with **Chainbreaker** in slot 0 and **Ghostlight** in slot 1 with 48 rounds. Find the violet **Kingslayer** pickup to unlock slot 5 and get three bolts. Violet ammo packs add two bolts, up to five.
 
 The large ammo number shows rounds loaded. The smaller number after the slash shows your reserve. Your starting pistol holds **12 / 36**. When the magazine empties, **RELOAD** and a gold bar show how long until you can fire again. You can move, slash or switch guns while it fills. Switching back early leaves the remaining wait in place.
 
@@ -152,25 +154,25 @@ The crosshair flashes blue on armor hits, red on flesh and gold on kills.
 
 Press **E** or tap **Melee** for a quick slash in any mode. Press **0** to draw your melee weapon at any time. Face an opponent at arm’s length and press fire to slash. Each swing deals 45 damage before armor to the nearest opponent in front of you. Hold fire to keep swinging. Melee attacks never need ammo.
 
-Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. Look for the same details on pickups and in other players’ hands, such as Halo’s crystal ring and Slag’s pressure gauge. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. New weapons equip immediately by default. Turn off **Options → Auto Equip** to keep aiming with your current weapon while collecting a new one. Duplicates refill ammo. If all guns are empty, the first usable pickup still equips a gun.
+Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. Look for the same details on pickups and in other players’ hands, such as Black Halo’s broken ring and Hellmouth’s iron jaws. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. New weapons equip immediately by default. Turn off **Options → Auto Equip** to keep aiming with your current weapon while collecting a new one. Duplicates refill ammo. If all guns are empty, the first usable pickup still equips a gun.
 
 The **slot 4 coil** strikes every opponent in view within five meters. Keep the center of each target on screen with a clear line of sight. You don’t need to put the crosshair on them. Each shot costs one round and deals 70 damage per target before armor.
 
 The **slot 5 rifle** has no distance limit. Its bolts pierce fighters until they hit terrain. **Slot 6** rockets explode on impact or after flying 16 meters. The blast can reach another 2.65 meters.
 
-The **slot 3 shotgun** deals up to 63 damage per blast when all ten pellets connect. Two close-range blasts can defeat a player with 100 health and 25 armor once the shield ends. Crowded rooms can require another blast. Dirge throws two overlapping fans. Hail groups four pellets in the center and six around them. Flak spreads scrap across a wider lane.
+The **slot 3 shotgun** deals up to 63 damage per blast when all ten pellets connect. Two close-range blasts can defeat a player with 100 health and 25 armor once the shield ends. Crowded rooms can require another blast. Gravebell fires two overlapping fans on every map.
 
 Look for the ammo shown next to your shot count. Each pack refills only its matching gun, up to capacity. If you have a full supply or lack the gun, the pack stays for another player. Each type has fixed locations in both the central court and outer wings. Plan a loop between them as the fight heats up.
 
-| Slot | The Crucible | Frost Vault | Cinder Spire | Reach | Chance per gun pickup | Ammo pack | Rounds | Refill time, start to finish |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0 | Tithe | Rime | Shear | 1.35 m | Always available | None | Unlimited | N/A |
-| 1 | Vesper | Glint | Rivet | 12 m | Starting gun | Cyan cell | 24 | 5 to 3 seconds |
-| 2 | Choir | Sleet | Drivers | 9 m | 45% | Twin gold drums | 16 | 6 to 4 seconds |
-| 3 | Dirge | Hail | Flak | 6 m | 28% | Red shells | 3 | 7 to 5 seconds |
-| 4 | Toll | Halo | Dynamo | 5 m | 16% | Green coil | 3 | 7 to 5 seconds |
-| 5 | Edict | Prism | Spike | Unlimited | 8% | Violet bolts | 2 | 9 to 7 seconds |
-| 6 | Requiem | Calve | Slag | 16 m | 3% | Orange rocket | 1 | 11 to 9 seconds |
+| Slot | Weapon | Reach | Chance per gun pickup | Ammo pack | Rounds | Refill time, start to finish |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | Chainbreaker | 1.35 m | Always available | None | Unlimited | N/A |
+| 1 | Ghostlight | 12 m | Starting gun | Cyan cell | 24 | 5 to 3 seconds |
+| 2 | Spite & Malice | 9 m | 45% | Twin gold drums | 16 | 6 to 4 seconds |
+| 3 | Gravebell | 6 m | 28% | Red shells | 3 | 7 to 5 seconds |
+| 4 | Black Halo | 5 m | 16% | Green coil | 3 | 7 to 5 seconds |
+| 5 | Kingslayer | Unlimited | 8% | Violet bolts | 2 | 9 to 7 seconds |
+| 6 | Hellmouth | 16 m | 3% | Orange rocket | 1 | 11 to 9 seconds |
 
 Supply times assume one human player. Each additional player shortens the wait for new guns, ammo, health and armor by 3.5%, up to a 35% reduction.
 
@@ -246,7 +248,7 @@ Scenery resolution adapts automatically to keep movement smooth. Players, weapon
 
 ## Development
 
-The [combat catalog guide](combat-catalog.md) lists enemy and weapon classifications and shows how to assign same-tier variants to individual maps.
+The [combat catalog guide](combat-catalog.md) lists enemy and weapon classifications and shows how to assign enemy variants to individual maps.
 
 Run `pnpm install --frozen-lockfile --ignore-scripts` with pnpm 10.33.0. Use `pnpm test` to check arena connectivity, movement between floors, combat and scoring. Run `pnpm build --mode test` to check the web build.
 

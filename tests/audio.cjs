@@ -19,12 +19,15 @@ if(begin<0||end<=begin)throw Error('Missing audio mixer');
 
 // Capture the scheduled Web Audio envelope and routing without a sound device.
 const mixer=`
+ ${fs.readFileSync('src/weapon-audio.js','utf8').replace('export ','')}
  ${source.slice(begin,end)}
  const bus={},muffled={},events=[];
  const soundBank=new Map([...weaponSounds,'begin','thump'].map(key=>[key,{level:1,tail:1,buffer:{duration:1}}]));
  ${fs.readFileSync('src/spatial-audio.js','utf8').replace('export ','')}
  ${source.slice(source.indexOf('let spatialAudio;'),begin)}
- function loadSamples(){}
+ function loadSamples(){
+  for(const name of weaponSounds)soundBank.set(name,{level:1,tail:1,buffer:ac.createBuffer(1,22050,22050)})
+ }
  const ac={
   currentTime:1,state:'running',
   createBuffer(ch,n,hz){
@@ -65,7 +68,14 @@ simulate(mixer+`
  const before=events.length;
  shot(23.5);shot(25.5);opts.sound=0;shot(11.5);opts.sound=4;
  assert.equal(events.length,before);
- loadEffects({bakeSpatialSounds,calls:{},samples:{}});
+ loadEffects({bakeSpatialSounds,calls:{},samples:{},forgeShot});
+ const layers=weaponSounds.map(name=>soundBank.get(name).buffer.getChannelData(0));
+ assert.equal(layers.length,7);
+ for(const clip of layers){
+  assert(clip.every(x=>Number.isFinite(x)&&abs(x)<=1));
+  assert(clip.some(x=>abs(x)>.1));
+ }
+ assert.equal(new Set(layers.map(clip=>clip.slice(0,2205).join())).size,7);
  const front=soundBank.get('rift').buffer,rear=soundBank.get('riftRear').buffer;
  assert(front.duration<riftTime&&front.duration===rear.duration);
  const a=front.getChannelData(0),b=rear.getChannelData(0);
@@ -116,7 +126,7 @@ simulate(mixer+`
 `);
 
 simulate(mixer+`
- loadEffects({bakeSpatialSounds,calls:{},samples:{}});
+ loadEffects({bakeSpatialSounds,calls:{},samples:{},forgeShot});
  const fire='orange',boots=soundBank.get('boots').buffer;
  for(const name of ['jump','land','fall'])soundBank.set(name,{level:1,tail:1,buffer:{duration:1}});
  const sounds=new Set();
@@ -177,7 +187,7 @@ simulate(mixer+`
 `);
 
 simulate(mixer+`
- startMatch();loadEffects({bakeSpatialSounds,calls:{},samples:{}});
+ startMatch();loadEffects({bakeSpatialSounds,calls:{},samples:{},forgeShot});
  Object.assign(me,{x:11.5,y:9.5,z:0,angle:-Math.PI/2});
  const left={x:10.5,y:9.5,z:0},right={x:12.5,y:9.5,z:0};
  function playAt(name,volume,p){

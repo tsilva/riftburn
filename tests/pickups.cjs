@@ -170,7 +170,7 @@ require('./simulation.cjs')(`
  tick(.01);const after=JSON.parse(JSON.stringify(arena.snapshot()));
  assert(arena.receive('second',before));assert.equal(me.ammo[3],0);assert.equal(d.t,0);
  assert(arena.receive('second',after));assert.equal(me.ammo[3],2);assert.equal(d.gun,3);
- assert.equal(notice,'EDICT +2');assert(d.t>0);assert.equal(me.gun,1);
+ assert.equal(notice,'KINGSLAYER +2');assert(d.t>0);assert.equal(me.gun,1);
  console.log('Remote ammo, cooldown and pickup notice agree with the shared arena')
 `);
 

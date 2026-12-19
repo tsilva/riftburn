@@ -138,20 +138,35 @@ test('match art loads only the requested roster and retries failed transfers',as
  const loads=[0,1,2].map(id=>async()=>{
   calls.push(id);
   if(id===1&&calls.filter(x=>x===1).length===1)throw Error('offline');
-  return {enemies:'enemy'+id,weapons:'gun'+id}
+  return {enemies:'enemy'+id}
  });
  const load=rosterLoader((id,...parts)=>[id,...parts],null,loads,async name=>{
   images.push(name);return name
- });
+ },async()=>'arsenal');
  const first=load(2);
  assert.equal(first,load(2));
- assert.deepEqual(await first,[2,'enemy2','gun2',null]);
+ assert.deepEqual(await first,[2,'enemy2','arsenal',null]);
  assert.deepEqual(calls,[2]);
  await assert.rejects(load(1),/offline/);
  assert.equal(await load(2),await first);
- assert.deepEqual(await load(1),[1,'enemy1','gun1',null]);
+ assert.deepEqual(await load(1),[1,'enemy1','arsenal',null]);
  assert.deepEqual(calls,[2,1,1]);
- assert.deepEqual(images,['enemy2','gun2','enemy1','gun1'])
+ assert.deepEqual(images,['enemy2','arsenal','enemy1'])
+});
+
+test('two maps share a pending arsenal download and can retry a failed decode',async()=>{
+ const {rosterLoader}=await import('../src/match-art.js');
+ let calls=0;
+ const loaders=[0,1].map(enemies=>async()=>({enemies}));
+ const load=rosterLoader((id,mobs,guns)=>guns,null,loaders,async src=>{
+  if(src==='gear'&&calls===1)throw Error('decode');
+  return src
+ },async()=>{calls++;return 'gear'});
+ const failures=await Promise.allSettled([load(0),load(1)]);
+ assert(failures.every(r=>r.reason.message==='decode'));
+ assert.equal(calls,1);
+ assert.deepEqual(await Promise.all([load(0),load(1)]),['gear','gear']);
+ assert.equal(calls,2)
 });
 
 test('spare a missed refresh on fast displays without downscaling idle tabs',async()=>{

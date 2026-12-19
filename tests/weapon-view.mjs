@@ -20,6 +20,22 @@ function testMap(id){
  return art
 }
 
+test('all chambers reuse the same hands, profiles, reloads and projectiles',()=>{
+ const gear={},surface=(width,height)=>({
+  canvas:{width,height},drawImage(){},getImageData(){return {data:[]}},putImageData(){}
+ });
+ const first=mapSprites(0,{},gear,surface);
+ assert.notEqual(first.spite,first.profiles[2]);
+ assert.notEqual(first.spiteHand,first.hands[2]);
+ for(const id of [1,2]){
+  const art=mapSprites(id,{},gear,surface);
+  assert.notEqual(first.enemy,art.enemy);
+  for(const key of ['hands','profiles','spite','spiteHand','reload','cuts','bolt','rocket','flashes']){
+   assert.equal(first[key],art[key])
+  }
+ }
+});
+
 test('each map ships transparent sprites for all poses, gear and projectiles',()=>{
  for(const [id,name] of ['crucible','frost','cinder'].entries()){
   const {enemy}=testMap(id),mobs=[];
@@ -39,14 +55,14 @@ test('each map ships transparent sprites for all poses, gear and projectiles',()
    for(const tile of tiles)mobs.push(tile.split(',').map(Number))
   }
   assert.equal(new Set(mobs.map(String)).size,295);
-  for(const [group,rects,count] of [['enemies',mobs,295],['weapons',regions[id].flat(),16],['weapons',motionRegions[id],11]]){
-   const data=readFileSync('src/'+name+'-'+group+'.webp');
+  for(const [group,rects,count] of [['enemies',mobs,295],['weapons',regions.flat(),18],['weapons',motionRegions,12]]){
+   const data=readFileSync(group==='weapons'?'src/kings-arsenal.webp':'src/'+name+'-enemies.webp');
    assert.equal(data.toString('ascii',8,16),'WEBPVP8X');
    assert(data[20]&16);
    const w=1+data.readUIntLE(24,3),h=1+data.readUIntLE(27,3);
    assert.equal(rects.length,count);
    for(const [x,y,width,height] of rects){
-    assert(width>80&&height>(rects===motionRegions[id]?64:80)&&x>=0&&y>=0&&x+width<=w&&y+height<=h)
+    assert(width>80&&height>64&&x>=0&&y>=0&&x+width<=w&&y+height<=h)
    }
   }
  }
@@ -131,13 +147,13 @@ test('first-person weapon poses follow map, suit, hand, shot and recovery',()=>{
    assert.equal(source,tier===0?art.cuts[0]:art.hands[tier]);
    assert.equal(flashes,0);
    const shot=render(gun===5?.06:.095);
-   assert.equal(flashes,tier===0?0:1);assert.notDeepEqual(shot,rest);
+   assert.equal(flashes,tier===0?0:tier===6?2:1);assert.notDeepEqual(shot,rest);
    if(tier!==0&&tier!==2){
     assert.equal(rest.x,0);assert.equal(shot.x,0);
     assert(rest.y>24&&shot.y>rest.y)
    }
    assert.deepEqual(render(-2),rest);
-   assert.equal(reads,before+(tier===0?2:1));
+   assert.equal(reads,before+(tier===0||tier===2?2:1));
    if(tier===0){
     assert(render(-.025).x<rest.x);
     assert.equal(flashes,1)
@@ -180,7 +196,7 @@ test('timed magazines and legacy reloads animate on every map',()=>{
    }
    const delay=weapons[base].cooldown;
    const insert=[.91,.69,1.24,1.05,.89,.54][gun];
-   const item=[2,1,4,1,3,map===0?1:2][gun];
+   const item=[2,1,4,7,3,6][gun];
    assert.deepEqual(render(insert),[]);
    for(let i=0;i<3;i++){
     assert.deepEqual(render(0),[]);
@@ -230,7 +246,7 @@ test('larger guns stay below the reticle through recoil and reload',()=>{
     assert(tip.y>=aim+12,`map ${map}, gun ${gun}, tick ${tick}`);
     if(tick===108){
      // Halo fires from the center of its ring, below the top of the sprite.
-     assert(tip.y<aim+(map===1&&gun===4?56:42));
+     assert(tip.y<aim+(gun===4?56:42));
      if(gun!==5)assert.equal(tip.x,320)
     }
    }
@@ -255,7 +271,7 @@ function strideAt(now,speed){
 function flightAt(now,round=1){
  return Object.freeze({now,round,walk:0,speed:0,dashDuration:.16,w:640,h:310})
 }
-test('all 21 idle poses breathe over four seconds and settle more gently with heavy weapons',()=>{
+test('idle poses across all three maps breathe over four seconds and settle more gently with heavy weapons',()=>{
  for(const map of [0,1,2]){
   testMap(map);
   const travel=[];
@@ -356,7 +372,7 @@ test('a shot, switch, jump, charge, hit or reduced motion cancels the draw for t
   assert.deepEqual(render(.16,active,{arrival}),baseline(.16,active))
  }
 });
-test('all 21 weapons brace, rebound and settle for eight directions without delaying a shot',()=>{
+test('all seven weapons on each map brace, rebound and settle for eight directions without delaying a shot',()=>{
  for(const map of [0,1,2]){
   const art=testMap(map);
   for(const gun of slots){
@@ -432,7 +448,7 @@ test('all 126 switches lower the old sprite, clear the view and settle at the or
    assert.deepEqual(settled,switchView()(.5,b));
    assert(draw.tip.y>settled.tip.y);
    assert(catchGrip.tip.y<settled.tip.y);
-   assert.deepEqual(settled.layers,[sprite(b)])
+   assert.deepEqual(settled.layers,b===5?[art.spiteHand,sprite(b)]:[sprite(b)])
   }
  }
 });
@@ -555,7 +571,7 @@ test('every weapon dips, banks in four directions, lands and settles without mov
  }
 });
 
-test('all 21 weapons sway more at a sprint and settle when ground travel stops',()=>{
+test('all seven weapons on each map sway more at a sprint and settle when ground travel stops',()=>{
  for(const map of [0,1,2]){
   testMap(map);
   for(const gun of slots){
@@ -647,8 +663,9 @@ test('lossless pilot, suit and head sheets cover the full roster',()=>{
  const {characters,rowHeight}=JSON.parse(readFileSync(folder+'roster.json','utf8'));
  const rosterHeight=characters.length*rowHeight;
  for(const [file,width,height,alpha] of [
-  ['src/pilots.webp',176,160,false],['src/suits.webp',160,160,true],
-  [folder+'portraits.webp',4*44,rosterHeight,false],[folder+'heads.webp',2*40,rosterHeight,true]
+  ['src/pilots.webp',176,160,false],['src/suits.webp',5*160,40+16*128,true],
+  [folder+'portraits.webp',4*44,rosterHeight,false],[folder+'heads.webp',2*40,rosterHeight,true],
+  [folder+'turns.webp',3*40,rosterHeight+4*rowHeight,true]
  ]){
   const data=readFileSync(file);
   assert.equal(data.toString('ascii',8,16),'WEBPVP8L');
@@ -675,19 +692,40 @@ test('pilot sheets tint enamel only and cache by suit row and player color',()=>
  assert.notEqual(row(['#ed5555','#fffaaa'],2),face)
 });
 
-test('pickups and projected players use the same weapon art and alternate the dual pistols',t=>{
+test('only the requested body tile is tinted and cached, skipping the head strip',()=>{
+ const tile=tintedSprites({width:800,height:2088},(w,h)=>({
+  canvas:{w,h},drawImage(src,x,y){this.canvas.crop=[x,y]},
+  getImageData(){return {data:[]}},putImageData(){}
+ }),128,160,40);
+ const first=tile(suit,0);
+ assert.deepEqual(first,{w:160,h:128,crop:[0,40]});
+ assert.equal(tile(suit,0),first);
+ assert.deepEqual(tile(suit,79).crop,[640,1960]);
+ assert.notEqual(tile(['#ff8844','#ffeeaa'],0),first)
+});
+
+function playerCanvas(t){
  const old=globalThis.document;
  t.after(()=>{if(old)globalThis.document=old;else delete globalThis.document});
  // Record canvas composition without a DOM or a native graphics dependency.
- const armor={},sheets={body:()=>armor,faces:(paint,index)=>({index})};
+ const sheets={body:(paint,tile)=>({tile}),base:()=>({index:-1}),faces:(paint,index)=>({index}),
+  turns:(paint,index)=>({index,turn:true,paint})};
  const model=(...args)=>playerModel(sheets,...args);
  function surface(){
-  const canvas={layers:[],plates:[],positions:[],getContext:()=>context};
+  const canvas={layers:[],positions:[],getContext:()=>context};
   const context=new Proxy({
-   canvas,translate(x){this.x=x},
+   canvas,translate(x){this.x=x},scale(x){this.scaleX=x},
    drawImage(image,x,y){
-    if(Number.isInteger(image.index))canvas.face=[image.index,x,y];
-    if(image===armor){canvas.plates.push(y/40*4+x/40);return}
+    if(Number.isInteger(image.index)){
+     canvas.face=[image.index,x,y];
+     canvas.headScale=this.scaleX;
+     if(image.turn)canvas.turnPaint=image.paint;
+     return
+    }
+    if(Number.isInteger(image.tile)){
+     canvas.tile=image.tile;canvas.flip=this.scaleX<0;
+     return
+    }
     canvas.layers.push(image);canvas.positions.push(this.x)
    },
    getImageData(){return {data:new Uint8ClampedArray([10,20,30,255,1,2,3,0,10,20,30,255])}},
@@ -696,27 +734,40 @@ test('pickups and projected players use the same weapon art and alternate the du
   return context
  }
  globalThis.document={createElement:()=>surface().canvas};
+ return {model,surface}
+}
+
+test('all avatars turn their heads with the eight body views',t=>{
+ const {model}=playerCanvas(t);
  testMap(0);
- for(let id=4;id<34;id++){
-  for(const angle of [0,Math.PI/2,-Math.PI/2,Math.PI]){
-   const pose=model(id,angle,0,false,-1,suit);
-   if(angle===Math.PI)assert(pose.plates.includes(8));
-   else assert.deepEqual(pose.face,[id-4,angle?40:0,0]);
-   assert(pose.plates.includes(11))
+ const extra=JSON.parse(readFileSync('image-assets/avatars/roster.json')).characters;
+ for(let id=0;id<4+extra.length;id++){
+  for(let view=0;view<8;view++){
+   const pose=model(id,view*Math.PI/4,0,false,-1,suit);
+   const column=[0,1,2,3,4,3,2,1][view];
+   assert.equal(pose.tile,column);
+   assert.equal(pose.flip,view>0&&view<4);
+   if(column===0||column===2){
+    const profile=column===2;
+    assert.deepEqual(pose.face,id<4?[-1,(id+(profile?4:0))*40,0]:[id-4,profile?40:0,0])
+   }else{
+    assert.deepEqual(pose.face,[id,{1:0,3:40,4:80}[column],0]);
+    assert.equal(pose.turnPaint,suit)
+   }
+   if(column>0&&column<4)assert.equal(pose.headScale,-1)
   }
  }
- const walk=(step,air=false)=>model(2,0,step,air,-1,suit);
+});
+
+test('pickups and projected players use the same weapon art and alternate the dual pistols',t=>{
+ const {model,surface}=playerCanvas(t);
+ testMap(0);
+ const walk=(step,air=false)=>model(2,0,step,air,-1,suit,1,1,{vx:1,vy:0});
  assert.equal(walk(0).width/walk(0).height,modelAspect);
- assert.equal(walk(0),walk(2));
- for(const [angle,head,body] of [[0,2,9],[Math.PI/2,6,9],[Math.PI,8,10]]){
-  const {plates}=model(2,angle,0,false,-1,suit);
-  for(const tile of [head,body,11,12,13,14,15])assert.ok(plates.includes(tile))
- }
- assert.equal(new Set([walk(0),walk(1),walk(3),walk(0,true)]).size,4);
- // Transparent pixels still advance the original seeded wear pattern.
- assert.deepEqual(walk(0).pixels,[7,17,27,255,1,2,3,0,15,25,35,255]);
- assert.deepEqual(walk(1).pixels,walk(0).pixels);
- assert.notDeepEqual(model(1,0,0,false,-1,suit).pixels,walk(0).pixels);
+ assert.equal(walk(0),walk(4));
+ assert.deepEqual([0,1,2,3].map(i=>walk(i).tile),[60,5,65,10]);
+ assert.equal(walk(0,true).tile,15);
+ assert.equal(model(2,0,0,false,1,suit).tile,20);
  for(const gun of [1,5,0,4,3,2]){
   const pose=frame=>model(2,-Math.PI/2,1,false,frame,suit,gun);
   const idle=sideWeapon(gun);
@@ -730,18 +781,19 @@ test('pickups and projected players use the same weapon art and alternate the du
   frames.forEach((f,i)=>{
    const sources=f.layers.at(-1).layers;
    assert.equal(sources.length,gun===5?2:1);
-   assert.ok(sources.every(src=>src===sideWeapon(gun,-1,i)))
+   assert.deepEqual(sources,gun===5?[sideWeapon(gun,-1,i,-1),sideWeapon(gun,-1,i)]:[sideWeapon(gun,-1,i)])
   })
  }
  const left=model(2,0,1,false,1,suit,5,-1);
  const right=model(2,0,1,false,1,suit,5,1);
  // Recoil shifts depth order. Compare the projected attachment points.
  for(const pose of [left,right]){
+  const side=pose===left?-1:1;
   assert.equal(pose.layers.length,2);
-  assert.ok(pose.layers.includes(sideWeapon(5)));
-  assert.ok(pose.layers.includes(sideWeapon(5,1)))
+  assert.ok(pose.layers.includes(sideWeapon(5,-1,0,-side)));
+  assert.ok(pose.layers.includes(sideWeapon(5,1,0,side)))
  }
- const firingX=pose=>pose.positions[pose.layers.indexOf(sideWeapon(5,1))];
+ const firingX=pose=>pose.positions[pose.layers.indexOf(sideWeapon(5,1,0,pose===left?-1:1))];
  assert.ok(firingX(left)<left.width/2);
  assert.ok(firingX(right)>right.width/2);
 
@@ -749,11 +801,43 @@ test('pickups and projected players use the same weapon art and alternate the du
  const blade=sideWeapon(6);
  const ready=model(2,0,1,false,-1,suit,6),cut=model(2,0,1,false,4,suit,6);
  assert.deepEqual(ready.layers,[blade]);assert.deepEqual(cut.layers,[blade]);
+ assert.equal(cut.tile,25);
  assert.ok(ready.positions[0]>cut.positions[0]);
  const prior=walk(0);
  testMap(1);
  assert.notEqual(walk(0),prior);
  assert.notEqual(sideWeapon(6),blade)
+});
+
+test('players face their target, flinch, recover and collapse across all 16 aim angles',t=>{
+ const {model}=playerCanvas(t);
+ testMap(2);
+ const pose=(angle,actor,shot=-1,air=false)=>model(2,angle,0,air,shot,suit,1,1,actor);
+ const hit={hurt:.12,hitAngle:1.5};
+ const ready=pose(0,{});
+ assert.equal(pose(0,{hurt:0}),ready);
+ assert.equal(pose(0,{...hit,immune:1}),ready);
+ assert.equal(pose(0,{...hit,hurt:-.15}),ready);
+ assert.equal(pose(0,hit).flip,true);
+ assert.equal(pose(0,{...hit,hitAngle:-1.5}).flip,false);
+ assert.equal(pose(0,{...hit,hitAngle:0}).tile,30);
+ assert.ok(pose(0,hit,1,true).layers.includes(sideWeapon(1,1)));
+ for(let i=0;i<16;i++){
+  const angle=i*Math.PI/8;
+  const [idle,impact,brace,recover]=[{},hit,{...hit,hurt:-.02},{...hit,hurt:-.1}].map(actor=>pose(angle,actor));
+  assert.deepEqual([idle,impact,brace,recover].map(c=>Math.floor(c.tile/5)),[0,14,7,15]);
+  if(i%2===0){
+   assert.equal(idle.tile,[0,1,2,3,4,3,2,1][i/2]);
+   assert.equal(idle.flip,i>0&&i<8)
+  }
+  const fall=age=>pose(angle,{...hit,lifetime:8,t:8-age});
+  const frames=[0,.25,.4,.6,.75].map(fall);
+  for(const pose of [impact,brace,recover,...frames.slice(0,4)])assert.deepEqual(pose.face,idle.face);
+  assert.equal(frames[4].face,undefined);
+  assert.deepEqual(frames.map(c=>Math.floor(c.tile/5)),[6,8,9,10,11]);
+  assert.equal(fall(7.9),frames[4]);
+  assert.ok(frames.every(c=>c.layers.includes(sideWeapon(1))))
+ }
 });
 
 test('drop overlays animate distinct shapes, balance canvas state and mask the arena for Phantom',async()=>{

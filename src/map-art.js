@@ -1,23 +1,15 @@
-// Side profiles, rocket, first-person views and bolt, in slot order.
+// Profiles and hands follow keyboard order, with the two pistols separate.
 export const regions=[
- [
-  [[34,42,237,170],[319,45,259,139],[607,46,246,132],[905,44,273,127]],
-  [[24,242,207,166],[277,251,309,144],[610,242,278,158],[918,272,257,97]],
-  [[35,456,262,202],[395,452,110,256],[695,452,109,256],[989,452,121,256]],
-  [[86,712,128,256],[305,712,290,256],[680,712,139,256],[984,756,133,129]]
- ],
- [
-  [[31,27,245,190],[352,51,207,138],[653,43,194,149],[899,54,289,121]],
-  [[18,238,231,165],[290,262,302,116],[609,267,288,132],[939,280,218,93]],
-  [[47,455,237,204],[365,452,170,256],[665,452,170,256],[965,452,170,256]],
-  [[66,712,167,256],[365,712,170,256],[663,712,174,256],[939,760,235,130]]
- ],
- [
-  [[22,37,262,155],[342,53,230,136],[648,34,171,166],[888,54,302,130]],
-  [[19,262,267,132],[308,265,267,125],[617,254,267,137],[947,277,219,89]],
-  [[58,452,235,208],[387,452,126,256],[689,452,122,256],[988,452,124,256]],
-  [[77,712,145,256],[388,712,123,256],[670,712,160,256],[962,768,164,107]]
- ]
+ [[30,3,300,176],[407,3,266,176],[743,3,314,176],[21,185,318,176],
+  [363,197,354,151],[731,185,337,176],[3,367,354,175],[384,367,311,176]],
+ [[40,549,189,264],[350,549,109,264],[614,549,121,264],[884,549,121,264],
+  [67,819,136,264],[322,819,165,264],[617,819,116,264],[875,819,140,264]],
+ [[723,380,354,150],[469,560,138,76]]
+];
+export const motionRegions=[
+ [21,1089,227,212],[299,1089,211,212],[569,1089,211,212],[823,1089,243,212],
+ [18,1307,233,212],[298,1307,213,212],[565,1307,219,212],[833,1307,223,212],
+ [31,1525,208,212],[282,1525,246,212],[543,1552,264,158],[838,1525,213,212]
 ];
 
 // Each tier spans three rows of 20 tiles. The first 15 are the full
@@ -71,33 +63,27 @@ function enemyViews(sheet,id){
  }
 }
 
-// Open glove, small charge, pair, orb, warhead, fist, then five melee poses.
-export const motionRegions=[
- [[2,996,196,176],[202,981,196,191],[409,976,182,196],[602,986,196,186],[804,976,192,196],[1002,1023,196,149],[2,1228,196,144],[226,1176,149,196],[402,1197,196,175],[602,1297,196,75],[832,1176,137,196]],
- [[2,995,196,177],[202,985,196,187],[413,976,175,196],[602,991,196,181],[816,976,168,196],[1002,1020,196,152],[2,1241,196,131],[211,1176,179,196],[402,1190,196,182],[602,1289,196,83],[816,1176,169,196]],
- [[2,992,196,180],[202,977,196,195],[408,976,185,196],[602,978,196,194],[812,976,177,196],[1002,1014,196,158],[2,1242,196,130],[210,1176,180,196],[402,1204,196,168],[602,1306,196,66],[818,1176,165,196]]
-];
-
-// Color by equipment slot, independent of the rarity outline on loot.
-const flashes=[
- ['#ff4a26','#ff3834','#ff8470','#ff5e29','#ff3529','#ff2038','#ff3c18'],
- ['#55dfff','#6cfaff','#ff579e','#b9efff','#29deff','#c34aff','#3cdcff'],
- ['#ffaa32','#ffa03a','#ffce64','#ff7414','#19ffec','#ff940f','#ff5109']
-];
-
-export function mapSprites(id,monsters,gear,surface){
- const guns=regions[id];
- function cell(source,[x,y,w,h]){
+const sheets=new WeakMap();
+function sharedGear(gear,surface){
+ if(sheets.has(gear))return sheets.get(gear);
+ function cell([x,y,w,h]){
   const art=surface(w,h);
-  art.drawImage(source,x,y,w,h,0,0,w,h);
+  art.drawImage(gear,x,y,w,h,0,0,w,h);
   // Discard faint matte noise so it cannot pick up a rarity outline.
   const pixels=art.getImageData(0,0,w,h);
   for(let i=3;i<pixels.data.length;i+=4)if(pixels.data[i]<36)pixels.data[i]=0;
   art.putImageData(pixels,0,0);
   return art.canvas
  }
- const parts=guns.flat().map(rect=>cell(gear,rect));
- const motion=motionRegions[id].map(rect=>cell(gear,rect));
- return {id,reload:motion.slice(0,6),cuts:motion.slice(6),enemy:enemyViews(monsters,id),profiles:parts.slice(0,7),hands:parts.slice(8,15),
-  rocket:parts[7],bolt:parts[15],flashes:flashes[id]}
+ const [profiles,hands,[rocket,bolt]]=regions.map(row=>row.map(cell));
+ const [spite]=profiles.splice(2,1),[spiteHand]=hands.splice(2,1);
+ const [open,cellPack,shells,drum,core,crystal,warhead,fist,...swing]=motionRegions.map(cell);
+ const art={profiles,hands,spite,spiteHand,rocket,bolt,cuts:[hands[0],...swing],
+  reload:[open,cellPack,shells,core,warhead,fist,drum,crystal],
+  flashes:['#ffda91','#37ecff','#ffbf32','#ff5331','#36ff72','#c34aff','#ff7219']};
+ sheets.set(gear,art);
+ return art
+}
+export function mapSprites(id,monsters,gear,surface){
+ return {id,enemy:enemyViews(monsters,id),...sharedGear(gear,surface)}
 }

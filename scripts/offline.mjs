@@ -8,9 +8,11 @@ const sounds = JSON.parse(read('src/sounds.json'));
 const menuSound = JSON.parse(read('src/menu.json'));
 assert.equal(Object.keys({...menuSound,...sounds}).length, 21);
 const art = read('src/match-art.js').replaceAll('export ', '')
+  .replace("import('./kings-arsenal.webp?inline')", () =>
+    'Promise.resolve({default:"data:image/webp;base64,'+readFileSync('src/kings-arsenal.webp','base64')+'"})')
   .replace(/import\('\.\/(crucible|frost|cinder)-art\.js'\)/g, (_,map) => {
     const sheet = group => 'data:image/webp;base64,'+readFileSync('src/'+map+'-'+group+'.webp','base64');
-    return 'Promise.resolve('+JSON.stringify({enemies:sheet('enemies'),weapons:sheet('weapons')})+')';
+    return 'Promise.resolve('+JSON.stringify({enemies:sheet('enemies')})+')';
   });
 const score = read('src/soundtrack.js').replace('export ', '')
   .replace("import {trackBytes,unpackTrack} from './track-cache.js';", () => read('src/track-cache.js').replaceAll('export ', ''))
@@ -21,6 +23,7 @@ const code = read('src/game.js')
   .replace("import roster from '../image-assets/avatars/roster.json';", 'const roster={characters:[]};')
   .replace("import('../image-assets/avatars/portraits.webp?inline')", 'null')
   .replace("import('../image-assets/avatars/heads.webp?inline')", 'null')
+  .replace("import('../image-assets/avatars/turns.webp?inline')", 'null')
   .replace("import('./suits.webp?inline')", 'null')
   .replace("import('./pilots.webp?inline')", () =>
     'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/pilots.webp','base64') + '"})')
@@ -39,11 +42,11 @@ const code = read('src/game.js')
   .replace("import {matchLoader} from './match-loader.js';", () => read('src/match-loader.js').replace('export ', ''))
   .replace("import {rosterLoader} from './match-art.js';", () => art)
   .replace("import('./power-effects.js')", () => 'Promise.resolve({createPowerEffects:'+read('src/power-effects.js').replace('export ', '')+'})')
-  .replace("import('./match-audio.js')", () => 'Promise.resolve({bakeSpatialSounds:'+read('src/spatial-audio.js').replace('export ', '')+',calls:'+read('src/announcer.json')+',samples:'+JSON.stringify(sounds)+'})')
-  .replace("import {model,modelAspect,tintedSprites} from './models.js';", () => read('src/models.js').replace("import {equipment,sideWeapon,pumpTravel,swing} from './armory.js';", '').replaceAll('export ', ''))
+  .replace("import('./match-audio.js')", () => 'Promise.resolve({bakeSpatialSounds:'+read('src/spatial-audio.js').replace('export ', '')+',forgeShot:'+read('src/weapon-audio.js').replace('export ', '')+',calls:'+read('src/announcer.json')+',samples:'+JSON.stringify(sounds)+'})')
+  .replace("import {model,modelAspect,tintedSprites} from './models.js';", () => read('src/models.js').replace("import {equipment,sideWeapon,swing} from './armory.js';", '').replaceAll('export ', ''))
   .replace("import {createEnvironment,createLava} from './environments.js';", () => read('src/environments.js').replaceAll('export ', ''))
   .replace("import {renderScale,depthLookup} from './render-scale.js';", () => read('src/render-scale.js').replaceAll('export ', ''))
-  .replace("import {badgeAnchor,badgeBoxes} from './badges.js';", () => read('src/badges.js').replaceAll('export ', ''))
+  .replace("import {badgeAnchor,badgeBoxes,badgeLoadout} from './badges.js';", () => read('src/badges.js').replaceAll('export ', ''))
   .replace("import {offerMonitoring} from './monitoring.js';", '')
   .replace(/^if \(import\.meta\.env\.PROD\) offerMonitoring.*$/m, '')
   .replace(/const coverArt=[\s\S]*?\.catch\(\(\)=>\{\}\);/, () => 'cover.src="data:image/webp;base64,' + cover + '";')

@@ -644,6 +644,22 @@ test('one power drop countdown and landing spot for the whole arena, including l
   assert.equal(dropOf(match.step(.05)),undefined)
 });
 
+test('an empty room draws a fresh starting map each time it reopens',t=>{
+  t.mock.timers.enable({apis:['setInterval','Date'],now:100});
+  const room=new Crucible({id:'arena-1'});
+  const random=t.mock.method(Math,'random');
+  for(const [roll,map] of [[0,0],[1/3,1],[2/3,2],[.999,2],[.25,0]]){
+    random.mock.mockImplementationOnce(()=>roll);
+    const {id}=room.reserve(0);
+    const client=receiver();
+    room.attach(id,client,false,0);
+    room.frame();
+    assert.deepEqual([client.state.m,client.state.r,client.state.left],[map,1,120]);
+    room.remove(id);
+    assert.equal(room.match,null);
+  }
+});
+
 test('one deadline across late joins, intermission, departures and a full map cycle',()=>{
   let now=1000;
   const match=createMatch(()=>now);
@@ -657,14 +673,14 @@ test('one deadline across late joins, intermission, departures and a full map cy
   }
   first.p.forEach(checkLoadout);
   assert.equal(first.left,120);
-  assert.equal(first.m,0);
+  assert([0,1,2].includes(first.m));
   for(let i=0;i<3;i++){
     const start=now;
     now=start+87321;
     match.roster([a,b]);
     const joined=match.step(.05);
     checkLoadout(joined.p.find(p=>p[1]==='b'));
-    assert.deepEqual([joined.m,joined.r,joined.left],[i,i+1,33]);
+    assert.deepEqual([joined.m,joined.r,joined.left],[(first.m+i)%3,i+1,33]);
     now=start+119999;
     assert.equal(match.step(.05).left,1);
     now++;
@@ -680,7 +696,7 @@ test('one deadline across late joins, intermission, departures and a full map cy
     match.roster([a,b]);
     now++;
     const next=match.step(.05);
-    assert.deepEqual([next.r,next.m,next.left,next.nextIn],[i+2,(i+1)%3,120,0]);
+    assert.deepEqual([next.r,next.m,next.left,next.nextIn],[i+2,(first.m+i+1)%3,120,0]);
     assert.deepEqual(next.p.filter(p=>p[1]).map(p=>[p[1],p[2],p[7]]),[['a',2,'ORBIT'],['b',3,'DAWN']]);
     next.p.forEach(checkLoadout);
     assert(next.p.every(p=>p[3][7]===0&&p[3][8]===0));
@@ -701,13 +717,29 @@ test('badges stay legible at range, stack and disappear behind cover',async()=>{
   const helmet=badgeAnchor(320,150,80,5,depthAt,w,h);
   assert(helmet);
   const add=(anchor,name)=>({anchor,q:{name}});
-  const labels=[add(far,'FROST123'),add(far,'STONE'),add(helmet,'GLASS'),add({x:1,y:0},'EMBER')];
+  const labels=[add(far,'FROST123'),add(far,'STONE'),add(helmet,'GLASS'),{...add({x:1,y:0},'EMBER'),marked:true}];
   const boxes=badgeBoxes(labels,w,h);
   assert.equal(boxes.length,labels.length);
   for(const a of boxes){
+    assert(a.w>=a.q.name.length*7+51+(a.marked?10:0));
     assert(a.x>=0&&a.x+a.w<=w&&a.y>=0&&a.y+a.h<=h);
     for(const b of boxes)if(a!==b)assert(a.x>=b.x+b.w||b.x>=a.x+a.w||a.y>=b.y+b.h||b.y>=a.y+a.h);
   }
+});
+
+test('a badge shows the assigned color, avatar and equipped weapon from every angle',async()=>{
+ const {badgeLoadout}=await import('../src/badges.js');
+ const art={profiles:Array.from({length:7},(_,i)=>'gun'+i),spite:'ivory'};
+ const armor={base:color=>[color,0],faces:(color,row)=>[color,row+4]};
+ const {default:roster}=await import('../image-assets/avatars/roster.json',{with:{type:'json'}});
+ for(let suit=0;suit<4+roster.characters.length;suit++)for(let tier=0;tier<7;tier++){
+  const calls=[],paint=['#123456','#abcdef'];
+  const g={drawImage(...args){calls.push(args)}};
+  badgeLoadout(g,0,0,80,{id:suit%4,suit},paint,armor,art,tier);
+  const [head,...weapons]=calls;
+  assert.deepEqual(head.slice(0,5),[[paint,suit<4?0:suit],suit<4?suit*40:0,0,40,40]);
+  assert.deepEqual(weapons.map(([image])=>image),tier===2?['ivory','gun2']:['gun'+tier])
+ }
 });
 
 test('online bots fill eight seats, step aside for humans and return without resetting the match',()=>{
@@ -808,10 +840,12 @@ test('mixed and human-only boards stay separate while legacy records survive',as
   assert.equal((await get('https://arena.example/scores/mixed')).headers.get('cache-control'),'public, max-age=60')
 });
 
-test('one bot interval classifies the round even after the eighth human joins',()=>{
+test('one bot interval classifies the round even after the eighth human joins',t=>{
   const peers=Array.from({length:8},(_,i)=>['id'+i,{suit:i%4,nickname:'P'+i}]);
+  const random=t.mock.method(Math,'random');
   for(const size of [7,8]){
     let now=0,kind,scores;
+    random.mock.mockImplementationOnce(()=>0); // The Crucible's galleries.
     const match=createMatch(()=>now,(rows,category)=>{scores=rows;kind=category});
     match.roster(peers.slice(0,size));match.step(.05);match.roster(peers);
     // Close the 14 m gap between galleries before firing Pulse.

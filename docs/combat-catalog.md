@@ -1,6 +1,6 @@
-# Enemy and weapon variants
+# Enemy variants and shared weapons
 
-[The combat catalog](../src/combat-catalog.js) supplies the browser, offline game and arena server. Each map selects one enemy per threat tier and one weapon per equipment slot. The Crucible, Frost Vault and Cinder Spire each have a separate roster. The defaults below are templates. See the [enemy](playing.md#enemy-tiers) and [weapon](playing.md#finding-weapons) tables for the names in each arena.
+[The combat catalog](../src/combat-catalog.js) supplies the browser, offline game and arena server. Each map selects one enemy per threat tier. The seven weapons use the same slots, stats, artwork and audio across all three maps. See the [enemy](playing.md#enemy-tiers) and [weapon](playing.md#finding-weapons) tables for the names in each arena.
 
 ## Choosing a tier
 
@@ -18,28 +18,32 @@ After the tier draw, `joinChance` controls whether a reinforcement tries to foll
 
 Intelligence describes observed tactics. Basic enemies chase visible targets. Reactive enemies time a rush and recover. Tactical enemies manage distance or firing angles. Adaptive enemies prioritize vulnerable targets, dodge and lead shots. Changing this tag alone leaves the AI unchanged. The offline Bot Skill setting applies separately.
 
-Weapon tiers match keyboard slots. Tier 0 is always available, tier 1 is the starter and tiers 2 through 6 share the cache draw. A higher tier can have shorter reach. For example, Arc hits every enemy in view within five meters, provided terrain doesn’t block the shot.
+Weapon tiers match keyboard slots. Tier 0 is always available, tier 1 is the starter and tiers 2 through 6 share the cache draw. A higher tier can have shorter reach. For example, Black Halo hits every enemy in view within five meters, provided terrain doesn’t block the shot.
 
-| Tier | Default | Type | Delivery | Reach (m) | Cache chance |
+| Tier | Weapon | Type | Delivery | Reach (m) | Cache chance |
 | --- | --- | --- | --- | --- | --- |
-| 0 | Fang | Blade | Melee | 1.35 | Always held |
-| 1 | Pulse | Pistol | Hitscan | 12 | Starter |
-| 2 | Reapers | Dual pistols | Hitscan | 9 | 45% |
-| 3 | Scatter | Shotgun | Hitscan | 6 | 28% |
-| 4 | Arc | Coil | Area | 5 | 16% |
-| 5 | Railgun | Piercing rifle | Projectile | Until terrain | 8% |
-| 6 | Nova | Rocket launcher | Projectile | 16 before splash | 3% |
+| 0 | Chainbreaker | Blade | Melee | 1.35 | Always held |
+| 1 | Ghostlight | Pistol | Hitscan | 12 | Starter |
+| 2 | Spite & Malice | Dual pistols | Hitscan | 9 | 45% |
+| 3 | Gravebell | Shotgun | Hitscan | 6 | 28% |
+| 4 | Black Halo | Coil | Area | 5 | 16% |
+| 5 | Kingslayer | Piercing rifle | Projectile | Until terrain | 8% |
+| 6 | Hellmouth | Rocket launcher | Projectile | 16 before splash | 3% |
 
 The catalog derives `band` from delivery and maximum range. Melee has its own band. Ranged attacks are short up to 6 m, medium above 6 through 10 m, and long above 10 m. Hitscan resolves immediately, area affects exposed targets in range, and projectiles travel over time. Enemy loadouts refer to weapon **tiers**. Veil fires the starter as hitscan, while Bastion and Skeleton fire traveling bolts. Skeleton can also use tier 6.
 
 ## Assigning variants to a map
 
-1. In `rosters`, supply unique keys to `collection` in enemy tier order (1 through 5) and weapon slot order (0 through 6). The catalog generates uppercase names, turning hyphens into spaces, and inherits the stats of each template. For example, Frost Vault’s fourth enemy is Manta. It unlocks after 40 seconds and has a one-at-a-time limit. Hail occupies slot 3 and gets 28% of gun caches.
-2. Select the roster on the corresponding layout in [game.js](../src/game.js). The simulation uses the selected keys for special behavior such as Skitter’s approach, Manta’s volley and Hail’s pellet pattern. Keep the tier rules unchanged when adding a variant.
+1. In `rosters`, supply unique keys to `collection` in enemy tier order (1 through 5). The catalog generates uppercase names, turning hyphens into spaces, and inherits the stats of each template. For example, Frost Vault’s fourth enemy is Manta. It unlocks after 40 seconds and has a one-at-a-time limit.
+2. Select the roster on the corresponding layout in [game.js](../src/game.js). The simulation uses the selected keys for special behavior such as Skitter’s approach and Manta’s volley. Keep the tier rules unchanged when adding a variant.
 3. Keep the same map order in [match-art.js](../src/match-art.js), [map-art.js](../src/map-art.js) and [the offline bundler](../scripts/offline.mjs). Follow the sheet layout below.
 4. Update the roster expectations in `tests/catalog.cjs`. Run `pnpm test`, `pnpm build --mode test` and `pnpm offline`. Check the first-person view, pickups, enemy poses and attacks on each map. Preserving spawn odds does not guarantee identical combat difficulty.
 
-Map and tier together identify a variant for late joiners. Keep client and arena catalog revisions in sync. Supporting multiple variants of one tier at once would require a way to distinguish them in multiplayer snapshots.
+Map and tier together identify an enemy variant for late joiners. Keep client and arena catalog revisions in sync. Supporting multiple variants of one tier at once would require a way to distinguish them in multiplayer snapshots.
+
+## Multiplayer weapon effects
+
+The arena repeats each player's latest shot for up to 240 ms in the optional `discharges` list. Each row carries the player's slot, shot time, weapon ID and left-pistol flag. A newer shot replaces the previous one. Observers use the shot time to play the animation and positional sound once, even if they missed the muzzle flash or the shooter ran out of ammo and switched weapons. Joining mid-shot does not replay the sound. Older arenas still use the flash and cooldown timers.
 
 ## Sprite sheets
 
@@ -58,4 +62,12 @@ The renderer mirrors the three angled views for the left side. Avoid lettering a
 
 The renderer picks the nearest 45° view from the enemy’s heading and the direction to the observer. Check a circle around a stationary enemy, then watch a strafing enemy fire. It should face its target even when moving sideways.
 
-Weapon sheets contain seven profiles and a rocket, then seven first-person sprites and a bolt. The last two rows hold six support hand poses and five melee poses. Update `regions` for the base sprites and `motionRegions` for the extra poses when changing the crops. Draw ranged weapons from directly behind with the barrel centered over the wrist. [The weapon renderer](../src/weapon-view.js) tilts the two pistols toward the crosshair and keeps the melee swing off center. The renderer uses the shot countdown for recoil and the remaining reload time for hand movement. Each ranged template sets `magazine` in rounds and `reload` in seconds from the last shot until the gun is ready. `capacity` includes loaded rounds. Keep fire intervals and ammo rules in the combat simulation. Check muzzle flashes, the charged bolt and area effects at the new anchors.
+The [multiplayer suit sheet](../src/suits.webp) starts with a 40-pixel strip of four front and four profile heads. Below it, 16 rows each contain five 160 × 128 body sprites facing front, front right, right, back right and back. The [player renderer](../src/models.js) mirrors the angled views for eight body directions. Weapons keep 16 aim angles. Update the helmet and grip centers in `suitPoses` when changing the art. Blue enamel takes the player's color. The [additional characters](../image-assets/avatars/README.md) share the body frames and supply their own heads.
+
+The head follows the same 45° view as the body. The [turn sheet](../image-assets/avatars/turns.webp) adds front three-quarter, rear three-quarter and back views for every character. The renderer clips rear heads at the shoulder and collar. Check turns in both directions, including the transition across the rear view. Badges always show the face from the front.
+
+Rows count from zero below the head strip. Row 0 is ready, rows 12, 1, 13 and 2 form a run cycle, and rows 3 through 5 show jumping, firing and melee. Hits use row 6 or the sideways stagger in row 14 for 120 ms. Rows 7 and 15 each play for 70 ms during recovery. The client remembers the impact bearing across snapshots. Older arenas without bearings use the general flinch.
+
+Death uses the enemy timing. Row 6 leads into rows 8 through 11 as the knees buckle and the player falls onto their back. Keep the standing canvas size and boot baseline throughout the fall. The final pose holds from 0.7 seconds until the remains expire. Check both sides, the rear view and a death above a raised floor.
+
+The shared `kings-arsenal.webp` sheet contains eight profiles, eight first-person sprites and two projectiles. Spite (ivory, left) and Malice (black, right) have separate art in the same slot. The last three rows contain eight support hand poses and four Chainbreaker swing poses. The idle axe uses its first-person sprite. Update `regions` and `motionRegions` in [map-art.js](../src/map-art.js) when changing the crops. Draw ranged weapons from directly behind with the barrel centered over the wrist. [The weapon renderer](../src/weapon-view.js) tilts the two pistols toward the crosshair and keeps the melee swing off center. The renderer uses the shot countdown for recoil and the remaining reload time for hand movement. Each ranged template sets `magazine` in rounds and `reload` in seconds from the last shot until the gun is ready. `capacity` includes loaded rounds. Keep fire intervals and ammo rules in the combat simulation. Check muzzle flashes, the charged bolt and area effects at the new anchors.

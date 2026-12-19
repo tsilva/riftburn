@@ -221,7 +221,7 @@ function fireEffect(g,gun,age,color,distance,glow){
  }
  weaponSparks(g,0,0,age,scatter?22:11,scatter?13:8,color)
 }
-function eject(g,gun,theme,age){
+function eject(g,gun,age){
  const shell=gun===0;
  for(let j=0;j<(shell?2:1);j++){
   const t=age-(shell?5:1)-j*.6;
@@ -230,7 +230,7 @@ function eject(g,gun,theme,age){
   g.rotate(.77*t);
   if(!shell)g.scale(.67,.67);
   g.fillStyle='#1b1017';g.fillRect(-1,-4,16,8);
-  g.fillStyle=theme===1?'#53bdf9':shell?'#bb301b':'#cb7d28';g.fillRect(0,-3,13,6);
+  g.fillStyle=gun===1?'#53bdf9':shell?'#bb301b':'#cb7d28';g.fillRect(0,-3,13,6);
   g.fillStyle='#ffdc92';g.fillRect(0,-2,13,1);g.fillRect(0,-3,3,6);g.restore()
  }
 }
@@ -281,14 +281,19 @@ function impactGrip(g,image,x,y,w,angle){
 }
 function drawCut(g,cuts,frame,paint,fire,glow,carry){
  const pose=[1,1,1,2,2,2,3,3,3,3,4,4,4,4,0,0][frame]??0;
- const hand=paint(cuts[pose]),w=[151,128,212,214,119][pose]*carry.depth,h=w*hand.height/hand.width;
- const angle=carry.roll*1.38;
+ const hand=paint(cuts[pose]),w=[92,137,176,224,129][pose]*carry.depth,h=w*hand.height/hand.width;
+ const angle=carry.roll*1.38+([.08,.16,.22,.32,.25,.19,.15,.12,.08,.04,.18,.13,.09,.04,0,0][frame]??0);
  const x=[66,103+4*frame,6-18*(frame-4),-30+3*(frame-6),49][pose]+carry.x+Math.sin(angle)*h*.45;
  const y=7+carry.y-h/2;
- const edge=7/viewScale-Math.cos(angle)*h*.5-Math.min(0,Math.sin(angle)*w*.49);
- g.save();g.translate(x,carry.shock||carry.arrival?Math.max(y,edge):y);g.rotate(angle);
+ // Anchor the trailing edge of the gauntlet below the HUD even at full extension.
+ const edge=10-Math.cos(angle)*h*.5-Math.min(0,Math.sin(angle)*w*.49);
+ g.save();g.translate(x,Math.max(y,edge));g.rotate(angle);
  g.drawImage(hand,-w/2,-h/2,w,h);g.restore();
  if(frame>=3&&frame<10){
+  g.save();g.globalAlpha=(10-frame)/7;
+  g.beginPath();g.moveTo(143,-153);
+  g.quadraticCurveTo(51,-170,-135,-61);g.quadraticCurveTo(51,-147,143,-153);
+  g.fillStyle='#ffebb9';g.fill();g.restore();
   glow(12-(frame-3)*5,-116,50,fire+'9a');
   weaponSparks(g,0,-116,frame-3,21,12,fire)
  }
@@ -384,12 +389,12 @@ function applySwitch(g,weapon,gun,side,carry,{from,to,t},paint){
  angledGrip(g,paint(weapon.reload[0]),x*gloveScale,y*gloveScale,(102-9*close)*gloveScale,
   -.45+.53*reach+.15*pull)
 }
-function breech(g,gun,theme,width,gap,fire,inserted,glow){
+function breech(g,gun,width,gap,fire,inserted,glow){
  const r=Math.min(28,width*.29);
  g.fillStyle='#241e28';g.fillRect(-r,-gap,2*r,gap+1);
- g.fillStyle=theme===1?'#88afdf':'#ab8063';
+ g.fillStyle='#ab8063';
  for(const side of [-1,1])g.fillRect(side*r*.84-2,-gap,4,gap+1);
- const twin=gun===0&&theme===0;
+ const twin=gun===0;
  for(const x of twin?[-8,8]:[0]){
   const radius=twin?7:10;
   g.fillStyle=inserted?fire:'#190e21';g.strokeStyle='#ffdfac';g.lineWidth=2;
@@ -398,9 +403,9 @@ function breech(g,gun,theme,width,gap,fire,inserted,glow){
  glow(0,-gap*.55,18,fire+'8a')
 }
 function loadHand(g,weapon,gun,t,cx,cy,paint,glow){
- const {reload,theme,fire}=weapon;
+ const {reload,fire}=weapon;
  const lift=motionRamp(t,5,12,21,28),push=motionRamp(t,12,17,22,27);
- const item=[2,1,4,1,3,theme===0?1:2][gun];
+ const item=[2,1,4,7,3,6][gun];
  const hand=paint(reload[t<18?item:t<22?5:0]);
  const w=(gun===2?120:gun===5?94:gun===0?111:105)*(1-.11*push);
  const x=cx-23-55*(1-lift)-44*(1-push);
@@ -411,8 +416,63 @@ function loadHand(g,weapon,gun,t,cx,cy,paint,glow){
   if(t>17)weaponSparks(g,cx,cy-6,t-17,7,6,fire)
  }
 }
-function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry){
- const {theme,fire}=weapon,dual=gun===5,scatter=gun===0;
+// Draw moving parts in the weapon's local coordinates so they follow the
+// sights under recoil, air movement, left-handed reflection and flinches.
+function mechanism(g,gun,width,height,tip,age,charge,time,fire){
+ const pulse=Math.sin(time*8),hot=1-motionRise(age,0,5);
+ g.save();g.globalCompositeOperation='lighter';
+ if(gun===1){
+  // Three soul flames rise independently from the windows.
+  for(let i=-1;i<=1;i++){
+   const x=i*width*.18,y=height*.24-tip;
+   const wave=Math.sin(time*11+i*2.7),h=10+wave*4+hot*17;
+   g.fillStyle='#4fefff94';g.beginPath();g.moveTo(x-3,y);
+   g.quadraticCurveTo(x+2+wave*4,y-h*.4,x+wave*4,y-h);
+   g.quadraticCurveTo(x+6,y-h*.4,x+3,y);g.fill()
+  }
+ }else if(gun===5&&age<4){
+  // Index the brass drum of the firing pistol by one chamber.
+  for(let i=0;i<8;i++){
+   const a=(i+motionRise(age,0,4))*Math.PI/4;
+   g.fillStyle='#ffba4099';g.fillRect(width*.39*Math.cos(a)-1,height*.46-tip+7*Math.sin(a),2,2)
+  }
+ }else if(gun===0&&age<5){
+  // Pressure waves leave both bells.
+  g.strokeStyle='#ffb555';g.globalAlpha=hot;g.lineWidth=1.7;
+  for(const side of [-1,1]){
+   g.beginPath();g.ellipse(side*width*.18,-age*3,8+age*4,4+age*2,0,0,Math.PI*2);g.stroke()
+  }
+ }else if(gun===4){
+  g.lineWidth=1+hot;g.strokeStyle='#58ff83';
+  for(let i=0;i<4;i++){
+   const a=i*Math.PI/2+.63+Math.sin(time*3)*.14;
+   g.beginPath();g.moveTo(0,0);
+   for(let j=1;j<=6;j++){
+    const r=j*width*.048,d=Math.sin(time*31+i*8+j*4)*(j===6?0:2+hot*2);
+    g.lineTo(r*Math.cos(a)-d*Math.sin(a),r*Math.sin(a)+d*Math.cos(a))
+   }
+   g.stroke()
+  }
+ }else if(gun===3){
+  // The split crystal reconnects as the rails settle.
+  const energy=Math.min(1,charge/1.2),gap=energy*(3+pulse)+hot*8;
+  g.fillStyle=fire;g.globalAlpha=.4+energy*.5;
+  for(const side of [-1,1]){
+   const x=side*gap,y=height*.21-tip;
+   g.beginPath();g.moveTo(x,y-8);g.lineTo(x+side*5,y);g.lineTo(x,y+8);g.fill()
+  }
+ }else if(gun===2){
+  // Furnace vents belch sparks from both stacks.
+  for(const side of [-1,1])for(let i=0;i<5;i++){
+   const u=(time*1.7+i*.2)%1;
+   g.globalAlpha=(1-u)*(.48+hot*.5);g.fillStyle=fire;
+   g.fillRect(side*width*.37+Math.sin(i+time*8)*3,height*.14-tip-u*(14+hot*25),2,3+hot*3)
+  }
+ }
+ g.restore()
+}
+function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,charge,time){
+ const {fire}=weapon,dual=gun===5,scatter=gun===0;
  const t=dual?(reload-(side===1?0:16))*1.65:reload;
  const tilt=motionRamp(t,0,7,23,30),open=motionRamp(t,4,10,19,23);
  const close=motionRamp(t,17,20,20,23);
@@ -427,7 +487,7 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry){
  const split=dual||gun===1?.47:scatter?.57:gun===3?.46:.49;
  const action=open*(gun===2?19:13)-slide*(gun===4?1:6)-pump*5;
  const collar=height*split,cut=hand.height*split;
- const tip=height*(gun===4&&theme===1?.25:muzzleInset);
+ const tip=height*(gun===4?.22:muzzleInset);
  const spread=(dual?dualSpread:0)+(carry.sight??0);
  const offset=spread+tilt*[47,47,54,48,39,2][gun];
  const top=5-height+tilt*4+dip*120+close*7+open*8-kick*[11,12,11,11,10,12][gun]+pump*9;
@@ -448,13 +508,27 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry){
  g.drawImage(hand,0,hand.height-6,hand.width,6,-width/2,height-tip+action-1,width,85);
  g.drawImage(hand,0,cut,hand.width,hand.height-cut,-width/2,seam,width,height-collar);
  const barrel=width*(1+slide*.055);
- g.drawImage(hand,0,0,hand.width,cut,-barrel/2,-tip,barrel,collar+.5);
+ if(gun===2&&age<6){
+  const jaw=motionRamp(age,-1,1,2,6)*8;
+  const hinge=height*.18;
+  const lip=hinge-tip-jaw;
+  g.fillStyle='#461508';g.fillRect(-barrel*.22,lip,barrel*.44,jaw+1);
+  glow(0,lip+jaw*.5,barrel*.26,'#ff6300cc');
+  for(let i=-2;i<=2;i++){
+   const x=i*barrel*.083;
+   g.fillStyle=i%2?'#dca366':'#ffe6ad';
+   g.beginPath();g.moveTo(x-2,lip);g.lineTo(x,lip+Math.min(jaw+1,i%2?6:4));g.lineTo(x+2,lip);g.fill()
+  }
+  g.drawImage(hand,0,0,hand.width,hand.height*.18,-barrel/2,-tip-jaw,barrel,hinge+.5);
+  g.drawImage(hand,0,hand.height*.18,hand.width,cut-hand.height*.18,-barrel/2,hinge-tip,barrel,collar-hinge+.5)
+ }else g.drawImage(hand,0,0,hand.width,cut,-barrel/2,-tip,barrel,collar+.5);
+ mechanism(g,gun,barrel,height,tip,age,charge,time,fire);
  if(open>.12){
-  g.save();g.translate(0,seam);breech(g,gun,theme,width,action,fire,t>=18,glow);g.restore()
+  g.save();g.translate(0,seam);breech(g,gun,width,action,fire,t>=18,glow);g.restore()
  }
  if(age<9)fireEffect(g,gun,age,fire,Math.hypot(x,y-aim),glow);
  g.restore();
- if(scatter||gun===1||dual)eject(g,gun,theme,age);
+ if(scatter||gun===1||dual)eject(g,gun,age);
  if(arrival?.hand&&!dual&&gun!==1){
   const {hand:reach,lock}=arrival,loc=height*.68-tip;
   const gx=(1-lock)*(-163+48*reach)/viewScale+lock*(x-Math.sin(angle)*loc-40/viewScale);
@@ -578,8 +652,8 @@ export function createWeaponView(surface){
     }
    }
    const tip=weapon.blade?drawCut(g,weapon.cuts,frame,paint,weapon.fire,glow,carry):
-    drawGun(g,weapon,gun,paint(weapon.hand),live?frame:-1,live&&firing?age*20:Infinity,
-     firing?progress*(gun===5?35:30):-1,side,aim,paint,glow,carry);
+    drawGun(g,weapon,gun,paint(side<0?weapon.leftHand:weapon.hand),live?frame:-1,live&&firing?age*20:Infinity,
+     firing?progress*(gun===5?35:30):-1,side,aim,paint,glow,carry,player.charge||0,motion?.now??0);
    g.restore();
    if(live)muzzle={x:x+side*scale*tip.x,y:bottom+scale*tip.y}
   }

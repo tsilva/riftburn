@@ -6,10 +6,11 @@ export function createMatch(now=Date.now,onFinish=()=>{}){
   // GAME_SIMULATION
   // Use a neutral listener for spatial effects. Every human is remote.
   me={x:N/2,y:N/2};room={};
+  const openingMap=floor(rand()*layouts.length);
   // Wall time drives the deadline even when physics has to skip a slow frame.
   let deadline,mixed=false;
   function begin(time){
-    resetArena();
+    resetArena(openingMap);
     mixed=false;
     deadline=time+roundSeconds*1000;
   }

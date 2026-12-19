@@ -19,7 +19,7 @@ export const weaponTiers=[
 ];
 
 // Enemy delivery describes the bot's attack, even when it uses a player
-// weapon slot. Loadouts reference tiers so map replacements carry through.
+// weapon slot. Loadouts reference shared weapon tiers.
 export const enemies={
  imp:{
   tier:1,name:'IMP',type:'swarm',movement:'ground',intelligence:'basic',
@@ -45,67 +45,56 @@ export const enemies={
 
 export const weapons={
  fang:{
-  tier:0,name:'FANG',type:'blade',delivery:'melee',range:1.35,
+  tier:0,name:'CHAINBREAKER',type:'blade',delivery:'melee',range:1.35,
   power:45,cooldown:.46,sound:'slash',recoil:.28
  },
  pulse:{
-  tier:1,name:'PULSE',type:'pistol',delivery:'hitscan',range:12,
+  tier:1,name:'GHOSTLIGHT',type:'pistol',delivery:'hitscan',range:12,
   power:14,cooldown:.22,sound:'pulse',recoil:.25,
   capacity:48,magazine:12,reload:1.1,pack:24,refill:24,ammoDelay:5
  },
  reapers:{
-  tier:2,name:'REAPERS',type:'dual-pistols',delivery:'hitscan',range:9,
+  tier:2,name:'SPITE & MALICE',type:'dual-pistols',delivery:'hitscan',range:9,
   power:17,cooldown:.16,sound:'twins',recoil:.18,
   capacity:36,magazine:16,reload:1.3,pack:20,refill:16,ammoDelay:6
  },
  scatter:{
-  tier:3,name:'SCATTER',type:'shotgun',delivery:'hitscan',range:6,
+  tier:3,name:'GRAVEBELL',type:'shotgun',delivery:'hitscan',range:6,
   power:63,cooldown:.5,sound:'blast',recoil:1,
   capacity:10,magazine:4,reload:1.4,pack:5,refill:3,ammoDelay:7
  },
  arc:{
-  tier:4,name:'ARC',type:'coil',delivery:'area',range:5,
+  tier:4,name:'BLACK HALO',type:'coil',delivery:'area',range:5,
   power:70,cooldown:.48,sound:'arc',recoil:.45,
   capacity:8,magazine:4,reload:1.3,pack:5,refill:3,ammoDelay:7
  },
  railgun:{
-  tier:5,name:'RAILGUN',type:'piercing-rifle',delivery:'projectile',range:Infinity,
+  tier:5,name:'KINGSLAYER',type:'piercing-rifle',delivery:'projectile',range:Infinity,
   power:110,cooldown:.61,sound:'railgun',recoil:.95,
   capacity:5,magazine:2,reload:1.5,pack:3,refill:2,ammoDelay:9
  },
  nova:{
-  tier:6,name:'NOVA',type:'rocket-launcher',delivery:'projectile',range:16,
+  tier:6,name:'HELLMOUTH',type:'rocket-launcher',delivery:'projectile',range:16,
   power:230,cooldown:.85,sound:'nova',recoil:.72,
   capacity:3,magazine:1,reload:1.7,pack:1,refill:1,ammoDelay:11
  }
 };
 
-// The map and tier identify the artwork and attack, including on late joins.
-// Keep content names here so the browser, offline builds and server agree.
-function collection(enemyKeys,weaponKeys){
- function register(catalog,keys,first){
-  const choices={};
-  keys.forEach((key,i)=>{
-   if(Object.hasOwn(catalog,key))throw Error('Duplicate combat key '+key);
-   const tier=first+i;
-   catalog[key]={tier,name:key.replaceAll('-',' ').toUpperCase()};
-   choices[tier]=key
-  });
-  return choices
- }
- return {enemies:register(enemies,enemyKeys,1),weapons:register(weapons,weaponKeys,0)}
+// Weapon slots keep the same identity in every chamber. Only enemies vary.
+function collection(keys){
+ const choices={};
+ keys.forEach((key,i)=>{
+  if(Object.hasOwn(enemies,key))throw Error('Duplicate combat key '+key);
+  enemies[key]={tier:i+1,name:key.replaceAll('-',' ').toUpperCase()};
+  choices[i+1]=key
+ });
+ return {enemies:choices}
 }
 
 export const rosters={
- crucible:collection(
-  ['wick','penitent','cantor','thurible','high-judge'],
-  ['tithe','vesper','choir','dirge','toll','edict','requiem']),
- frost:collection(
-  ['skitter','tusk','mirror','manta','whiteout'],
-  ['rime','glint','sleet','hail','halo','prism','calve']),
- cinder:collection(
-  ['clamp','piston','welder','bellows','foreman'],
-  ['shear','rivet','drivers','flak','dynamo','spike','slag'])
+ crucible:collection(['wick','penitent','cantor','thurible','high-judge']),
+ frost:collection(['skitter','tusk','mirror','manta','whiteout']),
+ cinder:collection(['clamp','piston','welder','bellows','foreman'])
 };
 
 function checkVariant(key,variant,base){

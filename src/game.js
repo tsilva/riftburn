@@ -8,7 +8,7 @@ import {pickupFrames,equipArt} from './armory.js';
 import {mapSprites} from './map-art.js';
 import {rosterLoader} from './match-art.js';
 import {matchLoader} from './match-loader.js';
-import {badgeAnchor,badgeBoxes} from './badges.js';
+import {badgeAnchor,badgeBoxes,badgeLoadout} from './badges.js';
 import {createEnvironment,createLava} from './environments.js';
 import {offerMonitoring} from './monitoring.js';
 import menuSound from './menu.json';
@@ -53,7 +53,7 @@ function gradient(y,h,...cs){let a=g.createLinearGradient(0,y,0,y+h);cs.forEach(
 const letters={
  A:'0e11111f111111',B:'1e11111e11111e',C:'0f10101010100f',D:'1e11111111111e',E:'1f10101e10101f',F:'1f10101e101010',G:'0f10101711110f',H:'1111111f111111',I:'0e04040404040e',J:'0702020212120c',K:'11121418141211',L:'1010101010101f',M:'111b1515111111',N:'11191915131311',O:'0e11111111110e',P:'1e11111e101010',Q:'0e11111115120d',R:'1e11111e141211',S:'0f10100e01011e',T:'1f040404040404',U:'1111111111110e',V:'11111111110a04',W:'1111111515150a',X:'11110a040a1111',Y:'11110a04040404',Z:'1f01020408101f',
  0:'0e11111111110e',1:'040c040404040e',2:'1e01010e10101f',3:'1e01010e01011e',4:'02060a121f0202',5:'1f10101e01011e',6:'0e10101e11110e',7:'1f010204080808',8:'0e11110e11110e',9:'0e11110f01010e',
- '-':'0000001f000000','+':'0004041f040400',':':'00040400040400','.':'00000000000606','/':'01010204081010','%':'19190204081313','>':'00100804081000','<':'00010204020100','!':'04040404040004','[':'0e08080808080e',']':'0e02020202020e','?':'0e110204040004','=':'00001f001f0000'
+ '&':'0c12140815120d','-':'0000001f000000','+':'0004041f040400',':':'00040400040400','.':'00000000000606','/':'01010204081010','%':'19190204081313','>':'00100804081000','<':'00010204020100','!':'04040404040004','[':'0e08080808080e',']':'0e02020202020e','?':'0e110204040004','=':'00001f001f0000'
 };
 for(let l in letters)letters[l]=letters[l].match(/../g).map(a=>parseInt(a,16));
 const bone='#ffe7bc',gold='#ffb549',fire='#ff4a21',dim='#b09c91',ink='#110c10';
@@ -525,10 +525,10 @@ function lighting(level){
 }
 
 const combatLights=weaponLights(lightSize);
-const violet=[.79,.28,1],amber=[1,.52,.16],cyan=[.17,.82,1],ember=[1,.29,.06];
+const violet=[.79,.28,1],amber=[1,.52,.16],cyan=[.17,.82,1],ember=[1,.29,.06],emerald=[.14,1,.36];
 let previousOrbs=[],blastLights=[],lastScene,lastRound,lastClock;
 function lightCombat(m,heights){
- const blast=mapId===1?cyan:ember;
+ const blast=ember;
  const add=(p,color,power,z=p.z)=>combatLights.add(p.x,p.y,z,color,power,dist(m,p));
  if(arenaWaiting()||lastScene!==activeLevel||lastRound!==roundId||clock<lastClock){
   previousOrbs=[];blastLights=[]
@@ -554,7 +554,7 @@ function lightCombat(m,heights){
   if(!(p.burst>0)||p.dead||melee(p))continue;
   const gun=visibleGun(p);
   if(gun===fang)continue;
-  const color=gun===3?violet:gun===4?cyan:gun===2?blast:mapId===1?cyan:amber;
+  const color=gun===3?violet:gun===4?emerald:gun===2?blast:gun===1?cyan:amber;
   add(p,color,130*min(1,p.burst/(gun===5?.06:.095)),p.z+.54)
  }
  for(const o of orbs)add(o,o.gun===1?amber:blast,o.gun===1?86:165);
@@ -602,6 +602,7 @@ const items={
 };
 // Fixed silhouettes stay legible on the floor and beside the ammo counter.
 const ammoColors=['#ff5044','#39edff','#ff8628','#d586ff','#40ff9b','#ffc544'];
+const tierColors=weaponTiers.slice(1).map(({id})=>ammoColors[id]);
 const ammoSprites=ammoColors.map((hot,k)=>sprite(32,26,()=>{
  const white='#fff7e2',brass='#d3892b',rim='#ffe388',dark='#241e2a';
  const plate=(x,y,w,h)=>{rect(x,y,w,h,black);bevel(x+1,y+1,w-2,h-2,shine,iron,dark)};
@@ -675,12 +676,12 @@ let showRoster,botRoles,arsenal,weaponNames,weaponSounds,weaponRange,power,coold
 // Show the outgoing gun's flash even though the next slot is already active.
 const visibleGun=p=>p.burst>0&&p.lastGun!=null?p.lastGun:p.gun;
 const showingSlash=p=>p.lastGun===fang&&p.burst>-.17;
-function shotSound(p,listener){
- const k=visibleGun(p);
- const pitch=[.9,1.18,.8][mapId]*(k===5&&p.ammo?.[5]%2?1.13:1);
+const heldWeapon=p=>showingSlash(p)?fang:visibleGun(p);
+const flashTime=k=>k===5?.06:.095;
+function shotSound(p,listener,remaining=p.mag?.[5]??p.ammo?.[5],k=visibleGun(p)){
+ const pitch=k===5&&remaining%2?1.189:1;
  sound(melee(p)?'hit':weaponSounds[k],p===listener?1:.36,p,listener,pitch)
 }
-const tierColors=['#d2d7d9','#81ff9a','#4addff','#c48aff','#ffac3a','#ff4863'];
 const arcDuration=.18;
 const armorCap=200,legacySlots=3,spawnShield=2.5,riftTime=.7;
 // In crowded rooms, spend more of each life fighting through crossfire
@@ -1066,9 +1067,9 @@ function allocate(slot,peer,skin,nickname,random,population){
 }
 // Zero means alive. A negative timer keeps a finished countdown dead on the wire.
 const awaitingResume=-1;
-function resetArena(){
+function resetArena(openingMap=0){
  // Lock cover for the round. Roster changes must never move a wall under a player.
- const id=roundId?nextMap():0;
+ const id=roundId?nextMap():openingMap;
  activateMap(id,!!layouts[id].pillars&&players.length>=perimeterAt);
  roundId++;clock=0;winner=null;champion=null;secondsLeft=roundSeconds;nextIn=0;
  feed=[];orbs=[];rails=[];corpses=[];particles=[];
@@ -1323,6 +1324,10 @@ const arena={
     arcs:players.filter(p=>p.arc?.targets.length).map(p=>[p.slot,quant(p.arc.t),...p.arc.targets.map(q=>q.slot)]),
     // Optional so a page from the previous release can stay connected.
     cuts:players.filter(p=>p.peer&&p.lastGun===fang&&p.burst>-.17).map(p=>p.slot),
+    // A pistol flash can finish between two updates. Repeat the latest shot
+    // with its original weapon and hand, even after an automatic switch.
+    discharges:players.filter(p=>p.peer&&p.discharge&&clock-p.discharge.at<.24)
+     .map(({slot,discharge:d})=>[slot,d.at,d.gun,d.left]),
     dashRefunds:players.filter(p=>p.peer&&p.refunded&&p.air).map(p=>p.slot),
     impacts:players.filter(p=>p.peer&&p.markerUntil>clock).map(p=>[p.slot,p.markerKind,quant(p.markerUntil-clock)]),
     // Repeat the latest hit across snapshots so a dropped update can't hide it.
@@ -1429,6 +1434,15 @@ const arena={
     if(!p?.mag||seenMagazines.has(slot)||!Number.isInteger(n)||n<0||n>=p.mag[p.gun])return false;
     seenMagazines.add(slot);p.mag[p.gun]=n
    }
+  }
+  const discharges=s.discharges??[];
+  if(!Array.isArray(discharges)||discharges.length>next.length)return false;
+  for(const row of discharges){
+   if(!finiteList(row,4))return false;
+   const [slot,at,gun,left]=row,p=next.find(q=>q.slot===slot);
+   if(!p?.peer||p.discharge||at<0||at>s.t||s.t-at>.241||!slots.includes(gun)||
+      !(left===0||left===1&&gun===5))return false;
+   p.discharge={at,gun,left}
   }
   const airDashes=s.airDashes??[];
   if(!Array.isArray(airDashes)||airDashes.length>next.length)return false;
@@ -1575,6 +1589,15 @@ const arena={
   }
   for(const p of next){
    const old=players.find(q=>q.slot===p.slot&&q.peer===p.peer);
+   // Freeze the impact in suit space. Turning between snapshots must not
+   // reverse a flinch, and older arenas only send the hurt countdown.
+   if(p.peer&&p!==local){
+    const sameLife=!first&&old&&!old.dead&&old.deaths===p.deaths;
+    if(p.incoming)p.hitAngle=sameLife&&old.incoming?.at===p.incoming.at
+     ?old.hitAngle:wrap(p.incoming.yaw-p.angle);
+    else if(p.hurt>0)p.hitAngle=0;
+    else if(sameLife&&p.hurt>-.14)p.hitAngle=old.hitAngle
+   }
    // The map owns the start points, so repeated snapshots share the same
    // point even though they rebuild the bot. A replacement seat has no old bot.
    if(!first&&!nextIn&&p.rift&&p.rift.point!==old?.rift?.point)riftSound(p.rift.point,local);
@@ -1591,15 +1614,32 @@ const arena={
     leaveRemains(p,8);
     spray(p.x,p.y,p.z+.52,fire,18,3);sound('fall',.42,p,local)
    }
-   if(p.burst>0&&old.gun!==p.gun&&old.ammo[old.gun]>p.ammo[old.gun])p.lastGun=old.gun;
-   else if(p.gun===old.gun&&p.cool<=old.cool)p.lastGun=old.lastGun;
-   if(p.cutting){
-    p.lastGun=fang;
-    if(!old.cutting)sound('slash',p===local?1:.36,p,local)
-   }else if(p.burst>0&&p.cool>old.cool+.016){
-    shotSound(p,local);
-    if(p===local){
-     kick=arsenal[visibleGun(p)].recoil;if([0,2,3].includes(visibleGun(p)))sound('thump')
+   const d=p.discharge;
+   let fired;
+   if(d){
+    const fresh=d.at!==old.discharge?.at;
+    if(fresh)fired=d.gun;
+    // Start the remote pose at the flash on receipt. Subsequent snapshots
+    // advance it from the same point instead of restarting the animation.
+    if(p!==local){
+     d.seen=fresh?s.t:old.discharge.seen??d.at;
+     if(fresh)p.burst=flashTime(d.gun);
+     else if(p.burst>-1)p.burst=min(old.burst,flashTime(d.gun)-(s.t-d.seen))
+    }
+    p.lastGun=p.gun===d.gun?null:d.gun
+   }else{
+    // Older arenas and bots only send the cooldown and flash countdown.
+    if(p.burst>0&&old.gun!==p.gun&&old.ammo[old.gun]>p.ammo[old.gun])p.lastGun=old.gun;
+    else if(p.gun===old.gun&&p.cool<=old.cool)p.lastGun=old.lastGun;
+    if(p.cutting){
+     p.lastGun=fang;
+     if(!old.cutting)fired=fang
+    }else if(p.burst>0&&p.cool>old.cool+.016)fired=visibleGun(p)
+   }
+   if(fired!=null){
+    shotSound(p,local,d?.left,fired);
+    if(p===local&&fired!==fang){
+     kick=arsenal[fired].recoil;if([0,2,3].includes(fired))sound('thump')
     }
    }
    if(p===local){
@@ -1853,7 +1893,7 @@ function spawnAngle(pos){
  return atan2(N/2-pos.y,N/2-pos.x)
 }
 function spawn(p,start,population=populationSize()){
- p.frostUntil=0;p.airFrag=p.arc=null;
+ p.frostUntil=0;p.airFrag=p.arc=p.discharge=null;
  if(!room){
   Object.assign(p,{stagger:0,fired:false,rushLine:null,grounded:0,exposed:0,broken:false,charging:0,previousHit:null,regen:0});
   if(p===me)Object.assign(p,{heat:0,lastHeat:0,frenzyUntil:0,blast:false,
@@ -1965,7 +2005,7 @@ function counterHit(q,gun,shot){
  const z=shot===me?me.z+look*d-q.z:shot.z-.54+shot.slope*d-q.z;
  if(crowned(q)&&!q.broken&&z>.22&&z<=.55){
   q.broken=true;q.ammo[2]=0;q.salvo=0;q.armor=0;
-  alertFight('CROWN SHATTERED');sound('blast',.46,q);spray(q.x,q.y,q.z+.93,gold,15,3)
+  alertFight('CROWN SHATTERED');sound('shatter',.46,q);spray(q.x,q.y,q.z+.93,gold,15,3)
  }
  if(q.id===bastionId&&z<-.17&&z>=-.56&&!(q.grounded>clock)){
   q.grounded=clock+2.4;q.vz=0;q.exposed=q.grounded;
@@ -2416,7 +2456,7 @@ function spray(x,y,z,c,n,power){
 }
 function notify(s){notice=s;noteTime=1.5}
 function leaveRemains(p,t){
- corpses.push({x:p.x,y:p.y,z:surfaceZ(p.x,p.y),startZ:p.z,lifetime:t,angle:p.angle,id:p.id,suit:p.suit,peer:p.peer,slot:p.slot,color:p.color,gun:p.gun,broken:p.broken,t})
+ corpses.push({x:p.x,y:p.y,z:surfaceZ(p.x,p.y),startZ:p.z,lifetime:t,angle:p.angle,id:p.id,suit:p.suit,peer:p.peer,slot:p.slot,color:p.color,gun:p.gun,hitAngle:p.hitAngle,broken:p.broken,t})
 }
 function earnRecovery(p,q,shot,amount){
  // Only credit actual damage from this life. A delayed rocket can outlive
@@ -2493,7 +2533,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  }
  if(local){
   p.marker=q.hp<=0?'#ffe660':save?'#52edff':'#ff4120';
-  if(save&&!q.armor){spray(q.x,q.y,q.z+.6,'#72deff',18,4);sound('fracture',1,q);sound('blast',.4,q)}
+  if(save&&!q.armor){spray(q.x,q.y,q.z+.6,'#72deff',18,4);sound('fracture',1,q);sound('shatter',.4,q)}
   if(q.hp>0&&q.hp<=q.spawnHealth*.25&&!q.stagger){
    q.stagger=clock+1.6;q.windup=q.charging=q.rush=0;alertFight('FINISH WITH '+weaponNames[fang])
   }
@@ -2637,9 +2677,11 @@ function shoot(p,a,charge=0){
  p.lastGun=null;p.cool=cooldown[k]*(solo(p)&&frenzy() ? .68 : 1);
  if(k!==fang&&boosted(p))p.cool/=1.5;
  if(p.ready)p.ready[k]=clock+p.cool;
- p.burst=k===5?.06:.095;
+ p.burst=flashTime(k);
+ const left=k===5?(loaded(p,k)-1)%2:0;
+ if(p.peer)p.discharge={at:quant(clock),gun:k,left};
  if(p.immune>0)p.immune=0; // Repeated shots must never restart the guard.
- shotSound(p,me);
+ shotSound(p,me,left);
  if(p===me){kick=arsenal[k].recoil;if([0,2,3].includes(k))sound('thump')}
  if(k===fang){
   let target=null,reach=weaponRange[k];
@@ -2679,10 +2721,8 @@ function launchOrb(p,gun,a,slope,speed,range){
 }
 // Ten pellets, one damage budget. Project the pattern onto the horizontal
 // aim plane used by the raycaster. Keep a single random sample per pellet.
-function pelletOffset(key,i,jitter){
- if(key==='dirge')return (i%5-2)*.034+(i<5?-.023:.023)+jitter*.016;
- if(key==='hail')return (i<4?(i-1.5)*.021:.094*cos((i-4)*TAU/6))+jitter*.016;
- return (i-4.5)*(key==='flak'?.024:.021)+jitter*.016
+function pelletOffset(i,jitter){
+ return (i%5-2)*.034+(i<5?-.023:.023)+jitter*.016
 }
 // The same rotation maps the view rays into the world and points back
 // onto the screen. The lens never changes with the player's pitch.
@@ -2761,7 +2801,7 @@ function fireGun(p,a,k,charge){
  }
  const dealt=new Map();
  for(let i=0;i<(k?1:10);i++){
-  let angle=a+(k?(rand()-.5)*(k===5?.095:.021):pelletOffset(arsenal[k].key,i,rand()-.5));
+  let angle=a+(k?(rand()-.5)*(k===5?.095:.021):pelletOffset(i,rand()-.5));
   let q=targets.find(q=>onLine(q,angle));
   if(q)dealt.set(q,(dealt.get(q)||0)+power[k]*(k===0?.1:1)*(human(p)?1:.78));
   else if(i===0)impact()
@@ -2880,7 +2920,7 @@ function tick(dt){
   }
  }
  }
- spray(o.x,o.y,o.z,mapId===1?'#38dcff':'#ff6212',36,4);spray(o.x,o.y,o.z,mapId===1?'#e7fbff':'#fff478',20,3);sound('explode',1,origin);o.t=0
+ spray(o.x,o.y,o.z,'#ff6212',36,4);spray(o.x,o.y,o.z,'#fff478',20,3);sound('explode',1,origin);o.t=0
  }
  }
  orbs=orbs.filter(o=>o.t>0);
@@ -2903,8 +2943,10 @@ let reduced,depthAt,displayWidth,displayHeight;
 let pickupSprites,plates,fieldArt,portals;
 function showArt(art){
  if(currentArt===art)return;
+ const sameGear=currentArt?.hands===art.hands;
  currentArt=art;
  equipArt(art,slots);
+ if(sameGear)return;
  pickupSprites=capacities.map((_,k)=>k===ranks[0]?null:pickupFrames(k,tierColors[rank(k)-1],surface));
 }
 
@@ -2989,15 +3031,15 @@ function drawBadges(labels,width,height){
   const tip=clamp(anchor.x,x+5,x+w-5);
   if(anchor.y>y+h+7)line(tip,y+h,anchor.x,anchor.y-2,palette(q)[1]);
  }
- for(const {x,y,w,h,anchor,q} of boxes){
-  const marked=identity(q)===revengeTarget;
-  const [accent,rim]=marked?['#ff3524','#ff7438']:palette(q),tip=clamp(anchor.x,x+5,x+w-5);
+ for(const {x,y,w,h,anchor,q,marked} of boxes){
+  const paint=palette(q),rim=marked?'#ff7438':paint[1],tip=clamp(anchor.x,x+5,x+w-5);
   rect(x-1,y-1,w+2,h+2,'#090710');
   rect(x,y,w,h,marked?'#611011f5':'#10101bef');
   rect(x,y,w,1,rim);
-  if(marked)skull(x+6,y+8,.48,'#ffe799','#c22910');
-  else rect(x+3,y+4,3,7,accent);
-  txt(q.name,x+11,y+4,1,'#fff7e2','left',1);
+  rect(x,y+1,3,h-1,paint[0]);
+  badgeLoadout(g,x,y,w,q,paint,suitArt,currentArt,rank(heldWeapon(q)));
+  if(marked)skull(x+26,y+10,.48,'#ffe799','#c22910');
+  txt(q.name,x+(marked?33:23),y+6,1,'#fff7e2','left',1);
   const guard=spawnGuard(q);
   if(guard)rect(x,y+h-2,round(w*guard),2,'#58efb9');
   poly('#090710',tip-5,y+h,tip+5,y+h,tip,y+h+5);
@@ -3052,8 +3094,7 @@ function drawLightning(camera,m,cs,sn,eye,ox,muzzle,size){
    g.beginPath();g.moveTo(from.X,from.Y);
    for(let i=1;i<steps;i++){
     const u=i/steps;
-    const jitter=(mapId===0?sin(2*TAU*u+phase*.18):mapId===1?(i%2?.28:-.28)
-     :sin(i*4.2+phase)+.6*sin(i*13.9-phase))*min(8*size,length*.12);
+    const jitter=(sin(i*4.2+phase)+.6*sin(i*13.9-phase))*min(8*size,length*.12);
     g.lineTo(from.X+dx*u-dy/length*jitter,from.Y+dy*u+dx/length*jitter)
    }
    g.lineTo(to.X,to.Y);
@@ -3486,15 +3527,12 @@ function world(){
   project(d,ground(d.x,d.y)+.65+.09*sin(clock*3.6),.82+.035*sin(clock*5),powerArt.orbs[d.kind]??items.berserk,{light:powers[d.kind].color+'58',shadow:true})
  }
  for(const p of corpses){
-  if(p.peer){
-   project(p,p.z+.054,.11,null,{corpse:p,aspect:5.2,shadow:true});
-   continue
-  }
-  // Draw falling enemies at living scale. Empty space above the wreckage
-  // belongs to the animation. Drop airborne bodies onto the local floor.
-  const tier=botRoles[p.id].tier,height=heights[tier],age=p.lifetime-p.t;
+  // Keep the living scale throughout the collapse. Airborne bodies
+  // descend to the local floor independently of the pose timer.
+  const tier=p.peer?0:botRoles[p.id].tier,height=heights[tier],age=p.lifetime-p.t;
   const lift=max(0,p.startZ-p.z+(tier===4?.09:0)-12*age*age);
-  project(p,p.z+lift+height*.5,height,currentArt.enemy(p,m,tier),{shadow:true})
+  if(p.peer)project(p,p.z+lift+height*.5,height,null,{corpse:p,aspect:modelAspect,shadow:true});
+  else project(p,p.z+lift+height*.5,height,currentArt.enemy(p,m,tier),{shadow:true})
  }
  for(const group of [drops,enemyDrops])for(const d of group)if(d.k!=='w'&&d.t<=0&&dist(m,d)>.44){
   if(d.until&&d.until-clock<2&&floor(clock*6)%2)continue;
@@ -3602,10 +3640,13 @@ function world(){
  if(!visible){g.restore();continue}
  // Projection and clipping only need the aspect ratio. Build poses on demand
  // so players behind cover don't evict visible frames from the sprite cache.
- if(q?.peer){
-  const gun=visibleGun(q),shot=q.immune>0||q.lastGun!=null&&q.burst<=0?-1:firingFrame(gun,q.burst);
-  img=model(suitArt,q.suit??q.id,q.angle-atan2(m.y-q.y,m.x-q.x),q.anim,q.air,shot,palette(q),gun,(q.mag?.[5]??q.ammo[5])%2?-1:1)
- }else if(corpse)img=model(suitArt,corpse.suit??corpse.id,0,0,false,-1,palette(corpse),corpse.gun);
+ if(q?.peer||corpse){
+  const actor=corpse??q,paint=palette(actor),gun=heldWeapon(actor);
+  const shot=corpse||q.immune>0||q.lastGun!=null&&q.burst<=0&&!showingSlash(q)?-1:firingFrame(gun,q.burst);
+  const angle=actor.angle-atan2(m.y-actor.y,m.x-actor.x);
+  const left=q?.discharge?.left??(q?.mag?.[5]??q?.ammo[5])%2;
+  img=model(suitArt,actor.suit??actor.id,angle,actor.anim??0,actor.air,shot,paint,gun,left?-1:1,actor)
+ }
  g.clip();
  if(phantom(q)){
   powerArt.cloak(g,img,X,Y,wide,s,viewTime);g.restore();continue
@@ -3676,7 +3717,7 @@ function world(){
   const {X,Y,s,d,q}=fighters[i];
   if(!q.peer)continue;
   const anchor=badgeAnchor(X,Y,s,d,depthAt,w,h,fighters.slice(i+1));
-  if(anchor)labels.push({anchor,q})
+  if(anchor)labels.push({anchor,q,marked:identity(q)===revengeTarget})
  }
  if(labels.length)drawBadges(labels,w,h);
  if(!m.dead){
@@ -3751,14 +3792,15 @@ const bar=sprite(640,50,()=>{
  for(let i of [x+3,x+w-5])for(let j of [3,46])stud(i,j)
  }
 },17);
-// Scores need only the faces. Load the articulated suits on match entry.
+// Scores need only the faces. Load the directional suits on match entry.
 let pilotRow,pilotLoad,suitArt;
-async function playerSheet(source,height){
+async function playerImage(source){
  const image=new Image();
  image.src=(await source).default;
  await image.decode();
- return tintedSprites(image,surface,height)
+ return image
 }
+const playerSheet=async(source,height)=>tintedSprites(await playerImage(source),surface,height);
 function loadPilots(){
  return pilotLoad??=Promise.all([
   playerSheet(import('./pilots.webp?inline'),40),
@@ -3931,7 +3973,7 @@ function paintStatus(p){
  g.drawImage(bar,0,0);
  if(p.gun!==fang)g.drawImage(ammoSprites[p.gun],10,14,26,21);
  const magazine=p.mag?.[p.gun],busy=reloading(p);
- const counter=p.gun===fang?[63,weaponNames[p.gun],'MELEE',gold]:
+ const counter=p.gun===fang?[63,'MELEE',weaponNames[p.gun],gold]:
   [63,magazine??p.ammo[p.gun],busy?'RELOAD':weaponNames[p.gun],busy?'#ff633b':gold];
  if(magazine!=null)txt(boosted(p)?'INF':'/'+(p.ammo[p.gun]-magazine),102,16,1.5,bone,'center',1);
  for(let [x,n,label,c] of [counter,[177,p.hp,'HEALTH','#ff522f'],[463,p.armor,'ARMOR','#55dfed'],[577,p.kills,'FRAGS',bone]]){
@@ -4286,7 +4328,7 @@ function movementSounds(){
  }
  spatialAudio.update(players,me,botRoles,mapId,activeLevel,roundId,clock)
 }
-function loadEffects({bakeSpatialSounds,calls,samples}){
+function loadEffects({bakeSpatialSounds,calls,samples,forgeShot}){
  // Decode once, off the combat path. Visual awards work without audio.
  for(const [title,encoded] of Object.entries(calls)){
   const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
@@ -4294,16 +4336,8 @@ function loadEffects({bakeSpatialSounds,calls,samples}){
  }
  loadSamples(samples);
  spatialAudio=bakeSpatialSounds(ac,soundBank,layouts.length,sound);
- // A short falling sweep of filtered noise. Keep audio out of the game RNG.
- const buffer=ac.createBuffer(1,4410,22050),samplesOut=buffer.getChannelData(0);
- let noise=71,low=0;
- for(let i=0;i<samplesOut.length;i++){
-  const t=i/samplesOut.length;
-  noise=(Math.imul(noise,1664525)+1013904223)>>>0;
-  low+=(noise/2147483648-1-low)*(.48-.43*t);
-  samplesOut[i]=low*sin(Math.PI*t)
- }
- soundBank.set('slash',{buffer,level:1.35,tail:.2,last:-1});
+ soundBank.set('shatter',soundBank.get('blast'));
+ for(const name of weaponSounds)soundBank.set(name,forgeShot(ac,name,soundBank.get(name)));
  for(const name of ['fracture','thump']){
   const clip=ac.createBuffer(1,3969,22050),out=clip.getChannelData(0);
   let phase=0;
@@ -4592,13 +4626,14 @@ const match=matchLoader(async()=>{
    batch()
   }
  }
- const suits=offline?null:playerSheet(import('./suits.webp?inline'));
+ const suits=offline?null:playerImage(import('./suits.webp?inline'));
  const heads=offline?null:playerSheet(import('../image-assets/avatars/heads.webp?inline'),40);
- const [effects,body,faces,renderer,visuals]=await Promise.all([audio,suits,heads,view,art,paint(),loadPilots()]);
+ const angles=offline?null:playerSheet(import('../image-assets/avatars/turns.webp?inline'),40);
+ const [effects,body,faces,turns,renderer,visuals]=await Promise.all([audio,suits,heads,angles,view,art,paint(),loadPilots()]);
  powerArt=visuals.createPowerEffects(surface,powers);
  drawWeapon=renderer.createWeaponView(surface);
  firingFrame=renderer.firingFrame;
- suitArt={body,faces};
+ if(body)suitArt={body:tintedSprites(body,surface,128,160,40),base:tintedSprites(body,surface,40),faces,turns};
  if(offline)await prepareScene(prepareMap(0));
  return effects
 },loading);

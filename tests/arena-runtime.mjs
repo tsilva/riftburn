@@ -142,6 +142,8 @@ try{
   const first=[player()];
   await until(()=>first[0].state?.p.length===12,'Extra Imp seats missing');
   const opening=first[0].state.p;
+  const openingMap=first[0].state.m;
+  assert([0,1,2].includes(openingMap));
   assert.equal(first[0].state.avatars[opening.findIndex(p=>p[1]===first[0].id)],35);
   assert.equal(first[0].state.colors[opening.findIndex(p=>p[1]===first[0].id)],17);
   assert.equal(opening.filter(p=>!p[1]&&p[6]===-2).length,11);
@@ -151,6 +153,7 @@ try{
   const ids=new Set(first.map(ws=>ws.id));
   assert.equal(ids.size,capacity);
   for(const ws of first){
+    assert.equal(ws.state.m,openingMap);
     assert.deepEqual(new Set(ws.state.p.map(row=>row[1])),ids);
     assert.equal(new Set(ws.state.colors).size,capacity);
     assert.deepEqual(ws.state.colors,first[0].state.colors);
@@ -191,7 +194,7 @@ try{
   console.log('Input fallback and recovery passed. Primary samples',first[1].sockets[0].controls,
     'RPC samples by session',first[1].sockets.slice(1).map(s=>s.controls));
   if(duration>125000){
-    assert(first.every(ws=>ws.state.r===2&&ws.state.m===1));
+    assert(first.every(ws=>ws.state.r===2&&ws.state.m===(openingMap+1)%3));
     assert(finalScores?.length>0);
     assert.deepEqual(await scores(),finalScores);
     console.log('Stored high scores match the frag totals of round one');

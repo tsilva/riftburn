@@ -2,7 +2,7 @@ node_modules/
 /dist/
 /offline/
 /.vercel/
-/.internal/
+/.local/
 .env*
 .DS_Store
 __pycache__/
