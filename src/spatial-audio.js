@@ -1,0 +1,80 @@
+// Synthesized once alongside the other match effects, after the menu.
+export function bakeSpatialSounds(ac,soundBank,movementProfiles,mapCount){
+ const {round,floor,sin,min}=Math,TAU=Math.PI*2;
+ // Rising transporter hum with short, overlapping chimes. Repeat the
+ // opening pulse from behind so the warning also works in mono.
+ function makeRiftSound(context,rear){
+  const rate=22050,base=185,buffer=context.createBuffer(1,round(rate*.67),rate);
+  const out=buffer.getChannelData(0);
+  function pulse(t){
+   if(t<=0)return 0;
+   const attack=t<.035?sin(t/.035*Math.PI/2)**2:Math.exp(-19*(t-.035));
+   const p=TAU*(2*base*t-3*(1-Math.exp(-45*t)));
+   return attack*(.46*sin(p)+.31*sin(1.502*p)+.24*sin(2.01*p)+.14*sin(3*p))
+  }
+  // Stagger the harmonics so the shimmer moves up through the chord.
+  for(let j=0;j<39;j++){
+   const start=round(rate*(.012+j*.013)),length=round(rate*.135);
+   const hz=base*(4+j%5+floor(j/10))+11*sin(j*17);
+   for(let k=0;k<length;k++){
+    const t=k/rate;
+    out[start+k]+=.075*sin(Math.PI*k/length)**2*sin(TAU*(hz*t+88*t*t))
+   }
+  }
+  // Soften the upper chimes once when baking the clip.
+  const cutoff=1-Math.exp(-TAU*1050/rate);
+  let filtered=0;
+  for(let i=0;i<out.length;i++){
+   const t=i/rate,p=TAU*base*(t+.75*t*t);
+   const swell=sin(Math.PI*i/out.length)**2*(.15+.04*sin(TAU*16*t));
+   const hum=swell*(sin(p)+.6*sin(2.014*p)+.42*sin(3*p));
+   filtered+=cutoff*(Math.tanh(out[i]+hum+pulse(t)+(rear?pulse(t-.19):0))-filtered);
+   out[i]=filtered
+  }
+  return {buffer,level:1,tail:buffer.duration,last:-1}
+ }
+ // Each family keeps its rhythm across maps. The same step rings on the
+ // Crucible's stone, crunches on ice and rattles on the Spire's metal.
+ function makeMovementSound(context,tier,arenaId){
+  const rate=22050,{duration}=movementProfiles[tier];
+  const buffer=context.createBuffer(1,round(rate*duration),rate),out=buffer.getChannelData(0);
+  let seed=73+tier,air=0,bass=0;
+  const tap=t=>t<0?0:Math.exp(-85*t);
+  const thud=(t,hz)=>sin(TAU*(hz*t+1.5*(1-Math.exp(-65*t))))*Math.exp(-27*t);
+  for(let i=0;i<out.length;i++){
+   const t=i/rate,u=i/out.length;
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+   const noise=seed/2147483648-1;
+   air+=(noise-air)*.38;bass+=(air-bass)*.068;
+   let v;
+   switch(tier){
+    case 0: // Player boots, heel to toe
+     v=.55*thud(t,103)+air*(tap(t)+.76*tap(t-.052))+3*bass*Math.exp(-19*t);break;
+    case 1: // Paired claw taps
+     v=(1.35*air+.4*sin(TAU*645*t))*(tap(t)+.8*tap(t-.042));break;
+    case 2: // Heavy hoof strike
+     v=.88*thud(t,72)+.5*thud(t,138)+4*bass*Math.exp(-14*t)+air*tap(t-.018);break;
+    case 3: // Sliding scuff
+     v=(air*1.6+bass)*sin(Math.PI*u)**2+.38*thud(t,195);break;
+    case 4: // Pulsing turbines
+     v=(1.6*bass+.52*air+.36*sin(TAU*(98*t+76*t*t)))*(.8+.2*sin(TAU*26*t))*sin(Math.PI*u);break;
+    case 5: // Armor plates settling after a stomp
+     v=.7*thud(t,92)+(air+.38*sin(TAU*390*t)+.26*sin(TAU*875*t))*(tap(t)+tap(t-.065)+.6*tap(t-.096));break
+   }
+   if(tier){
+    const accent=tier===4?sin(Math.PI*u):Math.exp(-20*t);
+    if(arenaId===0)v+=accent*.24*sin(TAU*(245+tier*41)*t);
+    if(arenaId===1)v+=accent*(noise-air)*.67*(.6+.4*sin(TAU*63*t));
+    if(arenaId===2)v+=tap(t-.032)*(.85*air+.44*sin(TAU*526*t))
+   }
+   out[i]=Math.tanh(1.5*v)*min(1,t*500,(1-u)*5)
+  }
+  return {buffer,level:1,tail:buffer.duration,last:-1}
+ }
+ soundBank.set('rift',makeRiftSound(ac,false));
+ soundBank.set('riftRear',makeRiftSound(ac,true));
+ soundBank.set('boots',makeMovementSound(ac,0));
+ for(let id=0;id<mapCount;id++)for(let tier=1;tier<movementProfiles.length;tier++){
+  soundBank.set('move'+id+'-'+tier,makeMovementSound(ac,tier,id))
+ }
+}

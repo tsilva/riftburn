@@ -50,7 +50,7 @@ Look ahead at the start of a round. The swarm lines up in front of you, with sep
 
 Players normally respawn after 2.1 seconds. In online rooms above eight players, the delay shortens with each additional player, with another 0.2 to 0.3 seconds taken off when Second Wind is active. You can still take damage with the online arena menu open. If you die, the countdown runs while the menu is open. Once it ends, you respawn as soon as you resume play, with your full spawn shield.
 
-Watch for **fiery floor portals**. During the last 0.7 seconds of a bot’s respawn, a ring opens and the enemy rises through it. It can’t attack or take damage until the ring closes. If someone stands on the opening, the portal reopens elsewhere with a fresh warning. Bots filling empty seats mid-round arrive the same way. Only cyan portals teleport you.
+Watch for **fiery floor portals**. Listen for a rising electronic shimmer. Two quick pulses at the start mean the portal opened behind you. Stereo sound tells you which side it’s on. During the last 0.7 seconds of a bot’s respawn, a ring opens and the enemy rises through it. It can’t attack or take damage until the ring closes. If someone stands on the opening, the portal reopens elsewhere with a fresh warning. Bots filling empty seats mid-round arrive the same way. Only cyan portals teleport you.
 
 The game picks from eligible types when a bot joins or its portal opens. A living bot keeps its type. Its score carries over to its next life. Each arena allows one living gunship and one living hunter. Locked or occupied types share their chances proportionally among the remaining types.
 
@@ -117,7 +117,11 @@ Step into a glowing **gravity field** to jump in the direction you're moving. St
 
 The Sky Lift takes you above the walls. Look down to see the arena, aim and shoot as usual. Release movement to coast, steer with the movement keys or left stick, and push back to slow down. Sprint for the longest jumps.
 
-The white arrow on the minimap shows your position and facing. Skulls mark opponents. Look for crosses to heal, shields for armor and colored ammo icons for guns you own that need a refill. In offline matches, pause to see the icon key. Gunfire gets quieter with distance, and walls muffle shots. Stereo sound helps you tell which side a shot came from.
+The white arrow on the minimap shows your position and facing. Skulls mark opponents. Look for crosses to heal, shields for armor and colored ammo icons for guns you own that need a refill. In offline matches, pause to see the icon key.
+
+Listen for movement outside your view. Other players wear heavy boots. Swarms make quick pairs of claw taps, chargers thud, skirmishers scuff, gunships hum in pulses and hunters clank as their armor settles. Each map gives these sounds a different texture.
+
+With stereo audio, turn toward the louder ear to face the source. Movement, gunfire and portal sounds get louder as you get closer. Walls muffle them. When several footsteps overlap on one side, they soften so you can still hear a portal or someone approaching from the other side.
 
 - **The Crucible** has a raised altar and twin galleries. Use the pillars for cover. Follow the gold-edged passage north of the southeast portal to a vest and the east gallery. The four central starts each require a short detour for armor.
 - **Frost Vault** has a high western ridge above a frozen channel. Cross the narrow ice bridge or follow the frozen channel through the eastern caves to flank shooters on the ridge.

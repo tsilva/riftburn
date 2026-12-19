@@ -1578,7 +1578,15 @@ const arena={
   }
   for(const p of next){
    const old=players.find(q=>q.slot===p.slot&&q.peer===p.peer);
+   // The map owns the start points, so repeated snapshots share the same
+   // point even though they rebuild the bot. A replacement seat has no old bot.
+   if(!first&&!nextIn&&p.rift&&p.rift.point!==old?.rift?.point)riftSound(p.rift.point,local);
    if(first||!old)continue;
+   if(p.peer&&p!==local&&!p.dead&&!old.dead&&old.deaths===p.deaths&&!nextIn&&
+      !local.dead&&mode==='play'&&!document.hidden){
+    if(p.air&&!old.air&&p.vz>0)sound('jump',.38,p,local);
+    if(!p.air&&old.air&&old.vz<-3)sound('land',.55,p,local)
+   }
    if(old.armor>0&&!p.armor&&p.hp<old.hp){
     spray(p.x,p.y,p.z+.6,'#72deff',16,4);sound('fracture',.7,p,local)
    }
@@ -1950,11 +1958,11 @@ function counterHit(q,gun,shot){
  const z=shot===me?me.z+look*d-q.z:shot.z-.54+shot.slope*d-q.z;
  if(crowned(q)&&!q.broken&&z>.22&&z<=.55){
   q.broken=true;q.ammo[2]=0;q.salvo=0;q.armor=0;
-  alertFight('CROWN SHATTERED');sound('blast',.46);spray(q.x,q.y,q.z+.93,gold,15,3)
+  alertFight('CROWN SHATTERED');sound('blast',.46,q);spray(q.x,q.y,q.z+.93,gold,15,3)
  }
  if(q.id===bastionId&&z<-.17&&z>=-.56&&!(q.grounded>clock)){
   q.grounded=clock+2.4;q.vz=0;q.exposed=q.grounded;
-  alertFight('ENGINES DOWN');sound('explode',.45);spray(q.x,q.y,q.z+.2,'#5eefff',15,3)
+  alertFight('ENGINES DOWN');sound('explode',.45,q);spray(q.x,q.y,q.z+.2,'#5eefff',15,3)
  }
 }
 function rewardKill(q,gun,aerial,execution){
@@ -1966,7 +1974,7 @@ function rewardKill(q,gun,aerial,execution){
   if(execution){
    me.hp=min(me.spawnHealth,me.hp+25);
    me.safeUntil=clock+.38;me.cut=clock+.27;flash=.21;
-   sound('gib');sound('slash');color='#ff5832'
+   sound('gib',1,q);sound('slash',1,q);color='#ff5832'
   }else color='#ffd46d';
   notify([execution?'EXECUTION':weaponNames[fang],ammo].filter(Boolean).join(' / '))
  }else if(gun===0&&dist(me,q)<2.6){
@@ -2476,7 +2484,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  }
  if(local){
   p.marker=q.hp<=0?'#ffe660':save?'#52edff':'#ff4120';
-  if(save&&!q.armor){spray(q.x,q.y,q.z+.6,'#72deff',18,4);sound('fracture');sound('blast',.4)}
+  if(save&&!q.armor){spray(q.x,q.y,q.z+.6,'#72deff',18,4);sound('fracture',1,q);sound('blast',.4,q)}
   if(q.hp>0&&q.hp<=q.spawnHealth*.25&&!q.stagger){
    q.stagger=clock+1.6;q.windup=q.charging=q.rush=0;alertFight('FINISH WITH '+weaponNames[fang])
   }
@@ -2782,6 +2790,14 @@ function takeSupply(p,d){
  if(msg&&p===me){flash=.16;notify(msg);sound(d.k==='w'?'power':d.k==='i'?'ammo':'pick')}
  return msg
 }
+function riftSound(point,listener){
+ if(listener.dead||mode!=='play'||document.hidden)return;
+ sound('rift',.9,{...point,z:ground(point.x,point.y)},listener)
+}
+function warnOfSpawn(p,id){
+ openRift(p,id);
+ if(!room)riftSound(p.rift.point,me)
+}
 function tick(dt){
  clock+=dt;flash=max(0,flash-dt);ouch=max(0,ouch-dt);kick=max(0,kick-3.8*dt);swap=max(0,swap-dt);hit-=dt;noteTime-=dt;
  advanceFlinch(dt);
@@ -2793,13 +2809,13 @@ function tick(dt){
  fadeArc(p,dt);
  if(p.dead){
   gravity(p,dt);p.dead-=dt;
-  if(!human(p)&&!p.rift&&p.dead<=riftTime)openRift(p,reinforcement(p));
+  if(!human(p)&&!p.rift&&p.dead<=riftTime)warnOfSpawn(p,reinforcement(p));
   if(p.dead<=0){
    if(p.paused){p.dead=awaitingResume;continue}
    if(p.rift){
     // If someone stepped onto the opening, warn again at a clear start.
     if(players.some(q=>q!==p&&!q.dead&&dist(q,p.rift.point)<.7)){
-     p.dead=riftTime;openRift(p,p.rift.id);continue
+     p.dead=riftTime;warnOfSpawn(p,p.rift.id);continue
     }
     p.id=p.rift.id
    }
@@ -4252,13 +4268,62 @@ function loadSamples(samples){
   soundBank.set(key,{buffer,level,tail,last:-1})
  }
 }
-function loadEffects({calls,samples}){
+// Player boots first, then enemy tiers in combat catalog order.
+const movementProfiles=[
+ {duration:.17,stride:1.36,volume:.57},
+ {duration:.13,stride:.71,volume:.44},
+ {duration:.24,stride:1.32,volume:.57},
+ {duration:.20,stride:1.04,volume:.34},
+ {duration:.34,stride:1.75,volume:.48},
+ {duration:.23,stride:1.57,volume:.57}
+];
+const strides=[];
+let strideTime=-1,strideRound,strideMap;
+function movementSounds(){
+ if(!ac||ac.state!=='running'||!opts.sound||mode!=='play'||!me||me.dead||
+    document.hidden||arenaWaiting()||winner||!soundBank.has('boots')){
+  strides.length=0;strideTime=-1;return
+ }
+ // Only sample new simulation positions. Online snapshots rebuild each
+ // player, and several render frames can share a single snapshot.
+ const dt=clock-strideTime;
+ if(strideRound!==roundId||strideMap!==activeLevel||dt<0||dt>.25)strides.length=0;
+ else if(dt===0)return;
+ strideRound=roundId;strideMap=activeLevel;
+ for(const p of players){
+  const tier=human(p)?0:botRoles[p.id].tier;
+  if(p===me||p.dead||p.air&&tier!==4||dist(p,me)>11){
+   strides[p.slot]=null;continue
+  }
+  const s=strides[p.slot];
+  if(!s||s.time!==strideTime||s.peer!==p.peer||s.tier!==tier||s.deaths!==p.deaths){
+   strides[p.slot]={x:p.x,y:p.y,z:p.z,time:clock,peer:p.peer,tier,deaths:p.deaths,
+    left:.18+.07*(p.slot%5),last:-1,alternate:false};
+   continue
+  }
+  const moved=hypot(p.x-s.x,p.y-s.y,tier===4?p.z-s.z:0);
+  s.x=p.x;s.y=p.y;s.z=p.z;s.time=clock;
+  // Ignore idle sway, small corrections and discontinuous portal travel.
+  if(moved>dt*14+.06){strides[p.slot]=null;continue}
+  if(moved<dt*(tier===4?.5:.2))continue;
+  s.left-=moved;
+  if(s.left>0||clock-s.last<(tier===4?.27:.14))continue;
+  const {stride,volume}=movementProfiles[tier];
+  s.last=clock;s.left=max(stride*.5,s.left+stride);
+  s.alternate=!s.alternate;
+  const pitch=(tier?[1,1.12,.87][mapId]:1)*(s.alternate?1:.94);
+  sound(tier?'move'+mapId+'-'+tier:'boots',volume,p,me,pitch)
+ }
+ strideTime=clock
+}
+function loadEffects({bakeSpatialSounds,calls,samples}){
  // Decode once, off the combat path. Visual awards work without audio.
  for(const [title,encoded] of Object.entries(calls)){
   const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
   ac.decodeAudioData(bytes.buffer).then(clip=>voices.set(title,clip)).catch(()=>{})
  }
  loadSamples(samples);
+ bakeSpatialSounds(ac,soundBank,movementProfiles,layouts.length);
  // A short falling sweep of filtered noise. Keep audio out of the game RNG.
  const buffer=ac.createBuffer(1,4410,22050),samplesOut=buffer.getChannelData(0);
  let noise=71,low=0;
@@ -4281,20 +4346,38 @@ function loadEffects({calls,samples}){
   soundBank.set(name,{buffer:clip,level:.74,tail:.18,last:-1})
  }
 }
+// Soften overlapping cues on the same side without turning down the other
+// flank, weapon sounds, or the portal warning under a crowd of footsteps.
+const movementMix={gain:.32,limit:.22,release:.105,sides:[{},{}]};
+const portalMix={gain:.55,limit:.72,release:.18,sides:[{},{}]};
+function mixCue(mix,volume,pan,time){
+ const side=mix.sides[pan<0?0:1];
+ const recent=side.time==null?0:side.level*Math.exp((side.time-time)/mix.release);
+ const level=volume*mix.gain*max(0,1-recent/mix.limit);
+ side.time=time;side.level=recent+level;
+ return level
+}
 function sound(name,vol=1,where=null,listener=me,pitch=1){
  if(!ac||!opts.sound||vol<=0)return;
- const spatial=where&&where!==listener;
- let output=bus;
+ const spatial=where&&where!==listener,t=ac.currentTime;
+ let output=bus,balance=0;
  if(spatial){
   // Fade each short sample at its source. Cull distant bursts before tracing
   // cover or allocating Web Audio nodes, even on devices without stereo pan.
-  const d2=(where.x-listener.x)**2+(where.y-listener.y)**2+(where.z-listener.z)**2;
-  const range2=14*14;
+  const dx=where.x-listener.x,dy=where.y-listener.y,d2=dx*dx+dy*dy+(where.z-listener.z)**2;
+  // Openings are commonly 5–10 tiles away. Keep the warning audible there.
+  const rift=name==='rift',range2=rift?18*18:14*14;
   if(d2>=range2)return;
-  vol*=(1-d2/range2)**2/(1+d2/20);
+  if(rift&&dx*cos(listener.angle)+dy*sin(listener.angle)<0)name='riftRear';
+  vol*=(1-d2/range2)**2/(1+d2/(rift?60:20));
   if(!sight(listener,where)){vol*=.35;output=muffled}
+  balance=.78*sin(atan2(dy,dx)-listener.angle);
+  if(rift)vol=mixCue(portalMix,vol,balance,t);
+  else if(name==='boots'||name==='jump'||name==='land'||name.startsWith('move')){
+   vol=mixCue(movementMix,vol,balance,t)
+  }
  }
- const clip=soundBank.get(name),t=ac.currentTime;
+ const clip=soundBank.get(name);
  if(name==='hurt'&&t-clip.last<.24)return;
  clip.last=t;
  const src=ac.createBufferSource(),gain=ac.createGain();
@@ -4309,7 +4392,7 @@ function sound(name,vol=1,where=null,listener=me,pitch=1){
  src.connect(gain);
  if(spatial&&ac.createStereoPanner){
   const pan=ac.createStereoPanner();
-  pan.pan.value=.78*sin(atan2(where.y-listener.y,where.x-listener.x)-listener.angle);
+  pan.pan.value=balance;
   gain.connect(pan);pan.connect(output)
  }else gain.connect(output);
  src.start(t,0,len)
@@ -4944,6 +5027,7 @@ function loop(time){
  const began=performance.now(),interval=time-last;
  let delta=min(.09,interval/1000);last=time;tNow=time/1000;
  if(pad.blocked){
+  strides.length=0;
   music();room?.update(time);
   requestAnimationFrame(loop);return
  }
@@ -4960,6 +5044,7 @@ function loop(time){
   room?.update(time);
   if(mode==='play'||page==='end')callAnnouncer();
  }
+ movementSounds();
  music();
  if((nextIn&&room?.ready)||(offline&&page==='end'&&mode==='menu')){
   const id=nextMap();

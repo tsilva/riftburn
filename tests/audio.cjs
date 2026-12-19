@@ -18,15 +18,22 @@ const begin=source.indexOf('function sound('),end=source.indexOf('function music
 if(begin<0||end<=begin)throw Error('Missing audio mixer');
 
 // Capture the scheduled Web Audio envelope and routing without a sound device.
-simulate(`
+const mixer=`
  ${source.slice(begin,end)}
  const bus={},muffled={},events=[];
  const soundBank=new Map([...weaponSounds,'begin','thump'].map(key=>[key,{level:1,tail:1,buffer:{duration:1}}]));
+ ${fs.readFileSync('src/spatial-audio.js','utf8').replace('export ','')}
+ ${source.slice(source.indexOf('const movementProfiles='),begin)}
+ function loadSamples(){}
  const ac={
-  currentTime:1,
+  currentTime:1,state:'running',
+  createBuffer(ch,n,hz){
+   const data=new Float32Array(n);
+   return {duration:n/hz,sampleRate:hz,getChannelData:()=>data}
+  },
   createBufferSource(){
    const event={peak:0,pan:0};events.push(event);
-   return {connect(){},start(){event.started=true}}
+   return {connect(){},start(){event.started=true;event.buffer=this.buffer}}
   },
   createGain(){
    const event=events.at(-1);
@@ -38,6 +45,8 @@ simulate(`
    return {pan:{value:0},connect(output){event.output=output;event.pan=this.pan.value}}
   }
  };
+`;
+simulate(mixer+`
  // Place the listener in a clear east-west lane with a wall to the west.
  startMatch();
  Object.assign(me,{x:9.5,y:9.5,z:0,angle:-Math.PI/2});
@@ -56,7 +65,32 @@ simulate(`
  const before=events.length;
  shot(23.5);shot(25.5);opts.sound=0;shot(11.5);opts.sound=4;
  assert.equal(events.length,before);
+ loadEffects({bakeSpatialSounds,calls:{},samples:{}});
+ const front=soundBank.get('rift').buffer,rear=soundBank.get('riftRear').buffer;
+ assert(front.duration<riftTime&&front.duration===rear.duration);
+ const a=front.getChannelData(0),b=rear.getChannelData(0);
+ assert(a.every(v=>Number.isFinite(v)&&abs(v)<=1));
+ assert(b.every(v=>Number.isFinite(v)&&abs(v)<=1));
+ const sample=t=>round(t*front.sampleRate);
+ const energy=(data,t)=>data.slice(sample(t),sample(t+.05)).reduce((sum,v)=>sum+v*v,0);
+ assert.deepEqual(a.slice(0,sample(.18)),b.slice(0,sample(.18)));
+ // Rear openings have a distinct second pulse after the initial swell fades.
+ assert(energy(b,.215)>3*energy(b,.14));
+ assert(energy(b,.215)>4*energy(a,.215));
+ assert(energy(b,.215)>.3*energy(b,.025));
+ const opening=(x,y)=>{ac.currentTime+=1;riftSound({x,y},me);return events.at(-1)};
+ me.angle=0;
+ assert.equal(opening(11.5,9.5).buffer,front);
+ assert.equal(opening(7.5,9.5).buffer,rear);
+ assert.equal(events.at(-1).output,muffled);
+ assert(opening(7.5,8.5).pan<0&&opening(7.5,10.5).pan>0);
+ assert(opening(17.5,9.5).peak>far.peak);
+ const count=events.length;
+ opening(29.5,9.5);opts.sound=0;opening(7.5,9.5);opts.sound=4;
+ assert.equal(events.length,count);
  delete ac.createStereoPanner;
+ assert.equal(opening(7.5,9.5).buffer,rear);
+ me.angle=Math.PI;assert.equal(opening(7.5,9.5).buffer,front);
  assert.equal(shot(17.5).peak,far.peak);
  assert.equal(shot(7.5).output,muffled);
  assert(events.every(e=>e.started));
@@ -79,6 +113,129 @@ simulate(`
  assert.deepEqual(events.map(e=>e.peak),[near.peak,own.peak]);
  assert(arena.receive('self',snap));assert.equal(events.length,2);
  console.log('Positional shots, cover, stereo, mono, mute, culling and online listener passed')
+`);
+
+simulate(mixer+`
+ loadEffects({bakeSpatialSounds,calls:{},samples:{}});
+ const fire='orange',boots=soundBank.get('boots').buffer;
+ for(const name of ['jump','land','fall'])soundBank.set(name,{level:1,tail:1,buffer:{duration:1}});
+ const sounds=new Set();
+ for(let id=0;id<layouts.length;id++){
+  startMatch(id);
+  const bot=players[1];
+  for(const [enemyId,role] of botRoles.entries()){
+   Object.assign(me,{x:9.5,y:9.5,z:0,angle:-Math.PI/2});
+   Object.assign(bot,{id:enemyId,x:14,y:9.5,z:0,air:role.movement==='flying'});
+   players=[bot,me];roundId++;events.length=0;
+   movementSounds();
+   for(let i=0;i<8;i++){
+    bot.x-=.4;clock+=.1;ac.currentTime+=.1;movementSounds();movementSounds()
+   }
+   const first=events[0],last=events.at(-1);
+   assert(events.length>=2&&events.length<=5,role.key);
+   assert(first.pan>.7&&last.peak>first.peak);
+   assert.equal(first.buffer,soundBank.get('move'+id+'-'+role.tier).buffer);
+   const data=first.buffer.getChannelData(0);
+   assert(data.every(v=>Number.isFinite(v)&&abs(v)<=1)&&data.some(v=>abs(v)>.2));
+   sounds.add(data.slice(0,200).join(','));
+   events.length=0;
+   for(let i=0;i<10;i++){clock+=.1;ac.currentTime+=.1;bot.angle+=.5;movementSounds()}
+   assert.equal(events.length,0)
+  }
+ }
+ assert.equal(sounds.size,15);
+ startMatch();room={ready:true};arena.roster('self',[['other',{suit:1}]]);
+ const snap=arena.snapshot();
+ const mine=snap.p.find(p=>p[1]==='self'),other=snap.p.find(p=>p[1]==='other');
+ snap.p=[mine,other];
+ function frame(x){
+  snap.t+=.1;ac.currentTime+=.1;
+  for(const row of snap.p){
+   row[3][0]=row===mine?9.5:x;row[3][1]=9.5;row[3][2]=0;row[3][3]=-Math.PI/2
+  }
+  assert(arena.receive('self',snap));movementSounds();
+  assert(arena.receive('self',snap));movementSounds()
+ }
+ frame(13);events.length=0;
+ frame(12.5);assert.equal(events.length,1);
+ assert.equal(events[0].buffer,boots);assert(events[0].pan>.7);
+ me.angle=Math.PI/2;frame(12);frame(11.5);frame(11);
+ assert.equal(events.length,2);assert(events[1].pan<-.7);
+ // Teleports, midair suits, dead players, mute and reconnects stay silent.
+ frame(16);other[5]=1;other[3][17]=5;frame(15.5);
+ assert.equal(events.at(-1).buffer,soundBank.get('jump').buffer);
+ assert(events.at(-1).pan<-.7);
+ other[3][17]=-4;frame(15);
+ other[5]=0;other[3][17]=0;frame(14.5);
+ assert.equal(events.at(-1).buffer,soundBank.get('land').buffer);
+ assert(events.at(-1).pan<-.7);
+ other[3][9]=1;frame(14);
+ other[3][9]=0;opts.sound=0;frame(13.5);frame(13);
+ opts.sound=4;frame(12.5);snap.r++;frame(12);
+ assert.equal(events.filter(e=>e.buffer===boots).length,2);
+ console.log('All 15 enemy movement sounds, approach distance, stereo turns and online bootsteps passed')
+`);
+
+simulate(mixer+`
+ startMatch();loadEffects({bakeSpatialSounds,calls:{},samples:{}});
+ Object.assign(me,{x:11.5,y:9.5,z:0,angle:-Math.PI/2});
+ const left={x:10.5,y:9.5,z:0},right={x:12.5,y:9.5,z:0};
+ function playAt(name,volume,p){
+  sound(name,volume,p,me);
+  return events.at(-1).peak
+ }
+ const gun=playAt('pulse',.36,left);
+ const step=playAt('boots',movementProfiles[0].volume,left);
+ assert(step>0&&step<gun*.55);
+ let total=step;
+ for(let i=0;i<19;i++)total+=playAt('move0-2',movementProfiles[2].volume,left);
+ assert(total<gun&&total>step);
+ assert.equal(playAt('boots',movementProfiles[0].volume,right),step);
+ const portal=playAt('rift',.9,left);
+ assert(portal>step&&portal<opts.sound*.23*.51);
+ assert(playAt('rift',.9,left)<portal*.5);
+ assert.equal(playAt('rift',.9,right),portal);
+ assert.equal(playAt('pulse',.36,left),gun);
+ ac.currentTime+=.5;
+ assert(playAt('boots',movementProfiles[0].volume,left)>step*.99);
+ assert(playAt('rift',.9,left)>portal*.9);
+ console.log('Crowd mix limits overlapping cues independently per side and leaves gunfire unchanged')
+`);
+
+simulate(`
+ const heard=[];
+ function sound(name,vol,point,listener){
+  if(name==='rift')heard.push({point,listener})
+ }
+ startMatch();clock=4;
+ const enemy=players[1];players=[me,enemy];
+ enemy.dead=riftTime+.02;
+ tick(.01);assert.equal(heard.length,0);
+ tick(.02);tick(.02);
+ assert.equal(heard.length,1);assert.equal(heard[0].listener,me);
+ assert.equal(dist(heard[0].point,enemy.rift.point),0);
+ assert.equal(heard[0].point.z,ground(enemy.rift.point.x,enemy.rift.point.y));
+ spawn(me,enemy.rift.point);tick(1);
+ assert.equal(heard.length,2);assert.equal(dist(heard[1].point,enemy.rift.point),0);
+ assert(dist(heard[1].point,heard[0].point)>0);
+
+ startMatch();room={ready:true};arena.roster('self',[]);
+ const snap=arena.snapshot(),botRow=snap.p[1],slot=botRow[0];
+ botRow[3][packed.indexOf('dead')]=.65;
+ snap.p.reverse();
+ heard.length=0;
+ assert(arena.receive('self',snap));assert.equal(heard.length,0);
+ snap.rifts=[[slot,2,impId]];
+ assert(arena.receive('self',snap));assert.equal(heard.length,1);
+ assert.equal(heard[0].listener,me);assert.equal(dist(heard[0].point,starts[2]),0);
+ predict(.03);assert(arena.receive('self',snap));assert.equal(heard.length,1);
+ snap.rifts=[[slot,3,impId]];
+ assert(arena.receive('self',snap));assert.equal(heard.length,2);
+ assert.equal(dist(heard[1].point,starts[3]),0);
+ assert(arena.receive('self',{...snap,p:snap.p.filter(row=>row!==botRow),rifts:[]}));
+ assert(arena.receive('self',snap));assert.equal(heard.length,3);
+ assert(arena.receive('self',{...snap,r:snap.r+1}));assert.equal(heard.length,3);
+ console.log('Portal cues follow openings, relocations and new seats without snapshot repeats')
 `);
 
 // Drive the actual music controller with a delayed decode and a virtual clock.
