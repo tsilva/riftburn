@@ -1036,10 +1036,22 @@ test('public pilots compete with player gear without taking a connection or a hi
     match.roster([['one',{suit:0,nickname:'ACE',impSeats:true}]]);
     const openingScores=new Map();
     let shots=false,looted=false,jumped=false;
-    const deadline=match.step(0).left*1000;
+    let state=match.step(0);
+    const deadline=state.left*1000;
     for(;now<deadline;now+=50){
-      match.input('one',[1,0,0,Math.sin(now/3000)*3,0,1,1,0]);
-      const state=match.step(.05);
+      // Aim from the previous snapshot so a human frag doesn't depend on
+      // a pilot wandering into a fixed firing pattern.
+      const [x,y,z]=state.p.find(row=>row[1]==='one')[3];
+      let yaw=0,pitch=0,nearest=Infinity;
+      for(const [,id,,v] of state.p){
+        if(id==='one'||v[9]||v[10]>0)continue;
+        const distance=Math.hypot(v[0]-x,v[1]-y);
+        if(distance>=nearest)continue;
+        nearest=distance;yaw=Math.atan2(v[1]-y,v[0]-x);
+        pitch=Math.max(-6,Math.min(6,(v[2]-z)/Math.max(.5,distance)))
+      }
+      match.input('one',[1,0,0,yaw,pitch,1,1,0]);
+      state=match.step(.05);
       for(const row of state.p)if(row[1].startsWith('pilot:')){
         if(!now)openingScores.set(row[1],row[3][7]);
         shots||=state.discharges.some(([slot])=>slot===row[0]);

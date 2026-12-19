@@ -100,8 +100,10 @@ function pilotVisits(){
 // The killer's subsequent movements are unknown until spotted again.
 function rememberKiller(p){
   const b=p.brain;
-  if(!b||b.remembered||!p.killedBy?.peer)return;
-  b.remembered={peer:p.killedBy.peer,x:p.x,y:p.y,until:clock+(b.style.persona==='avenger'?30:16)}
+  if(!b||b.fallen)return;
+  b.fallen=true;
+  if(p.incoming)b.memory.danger={x:p.x,y:p.y,yaw:p.incoming.yaw};
+  if(p.killedBy?.peer)b.remembered={peer:p.killedBy.peer,x:p.x,y:p.y,until:clock+(b.style.persona==='avenger'?30:16)}
 }
 
 function pilotScore(p,b){
@@ -135,8 +137,43 @@ function pilotListen(p,b){
   b.listenUntil=b.listenAt+.85
 }
 
+// Watch a fight only when both participants are in view. A flash and
+// the shooter's facing are clues a spectator could use too.
+function pilotIntervene(p,b,seen,target){
+  b.waitUntil=0;
+  if(clock>=b.watchEnd)b.pair=null;
+  if(!target||melee(target)||seen.length<2||p.hurt>0||p.incoming?.at>clock-.5||b.push>0||
+    dist(p,target)<3||b.commitUntil>clock)return target;
+  const firing=(a,q)=>(a.peer?a.discharge?.at>clock-.5&&a.discharge.gun!==fang:a.burst>0)&&
+    abs(wrap(atan2(q.y-a.y,q.x-a.x)-a.angle))<.32;
+  if(seen.some(q=>firing(q,p))){b.watchEnd=0;return target}
+  // Keep watching the same pair between bursts while both are visible.
+  const watching=b.pair?.includes(target);
+  const other=seen.find(q=>{
+    if(q===target)return false;
+    const exchanging=watching&&b.pair.includes(q)||firing(q,target)&&hostile(q,target)||
+      firing(target,q)&&hostile(target,q);
+    return exchanging&&sight(q,target)
+  });
+  if(!other)return target;
+  const prey=other.hp<target.hp?other:target;
+  if(prey.hp<45||dist(p,prey)<3){
+    b.commitUntil=clock+2;
+    return prey
+  }
+  if(clock>=b.watchAgain){
+    b.watchAgain=clock+5;
+    if(b.style.persona==='opportunist'||rand()<.35){
+      b.watchEnd=clock+between(.65,1.45);b.pair=[target,other]
+    }
+  }
+  if(b.pair?.includes(target)&&b.pair.includes(other))b.waitUntil=b.watchEnd;
+  return prey
+}
+
 function pilotTarget(p,b){
   let target,cost=Infinity;
+  const seen=[];
   b.threats=0;
   if(b.rival){
     const rival=players.find(q=>q.peer===b.rival.peer);
@@ -154,6 +191,7 @@ function pilotTarget(p,b){
       if(angle>cone&&rand()<(focused?.76:.36)+b.style.error)continue
     }
     if(!sight(p,q))continue;
+    if(!melee(q))seen.push(q);
     if(d<6||q.peer&&d<10)b.threats++;
     // Both kinds of pilots carry guns. Prefer a nearby firefight over a
     // distant swarm, but respond to melee enemies already within reach.
@@ -164,7 +202,7 @@ function pilotTarget(p,b){
   }
   if(target)b.listenUntil=0;
   else pilotListen(p,b);
-  return target
+  return pilotIntervene(p,b,seen,target)
 }
 
 function pilotLife(p,profile){
@@ -175,11 +213,57 @@ function pilotLife(p,profile){
   const style=losses<2?profile:{...profile,side:-profile.side,sector:profile.sector+TAU/2,
     retreat:profile.retreat+18,range:profile.range+2};
   const sector={x:N*(.5+.32*cos(style.sector)),y:N*(.5+.32*sin(style.sector))};
-  const rival=last?.round===roundId?last.remembered:null;
-  return {style,sector,rival,round:roundId,deaths:p.deaths,kills:p.kills,losses,
+  const sameRound=last?.round===roundId;
+  const rival=sameRound?last.remembered:null;
+  const memory=sameRound?last.memory:{supplies:new Map()};
+  return {style,sector,rival,memory,round:roundId,deaths:p.deaths,kills:p.kills,losses,
     push:0,threats:0,retreat:false,holdUntil:0,escapeUntil:0,
+    lastKills:p.kills,confidence:0,coolOff:0,boldness:0,frustratedUntil:losses>=2&&style.caution<=6?clock+5:0,
+    watchAgain:0,watchEnd:0,waitUntil:0,commitUntil:0,
+    observeAt:0,tryAt:clock+between(4,9),tried:0,
+    glanceAt:clock+between(4,9),glanceUntil:0,coastUntil:0,unstickUntil:0,
     think:0,planAt:0,change:0,path:[],jumps:0,side:style.side,forward:0,
     x:p.x,y:p.y,check:clock+.7,jumpAt:clock+1,gun:p.gun}
+}
+
+function pilotMood(p,b){
+  if(p.kills>b.lastKills){
+    b.frustratedUntil=0;
+    b.confidence=clock<b.coolOff?min(1,b.confidence+.35):.25;
+    b.coolOff=clock+7
+  }else if(clock>=b.coolOff)b.confidence=0;
+  b.lastKills=p.kills;
+  b.reckless=clock<b.frustratedUntil;
+  b.boldness=b.reckless?1:b.confidence
+}
+
+// Keep looking and moving independent. A glance can interrupt a walk,
+// but an incoming shot, a pursuit or an escape takes priority.
+function pilotTravel(p,b,point){
+  const heading=atan2(point.y-p.y,point.x-p.x);
+  if(b.retreat||b.listenUntil>clock||b.seenUntil>clock||p.hurt>0||p.air){
+    b.glanceUntil=b.coastUntil=b.unstickUntil=0;
+    return heading
+  }
+  if(clock<b.unstickUntil)return b.unstick;
+  if(b.waypoint!==point){
+    b.waypoint=point;
+    const momentum=atan2(p.vy,p.vx),bend=abs(wrap(heading-momentum));
+    if(bend>1.1&&bend<2.2&&hypot(p.vx,p.vy)>3&&rand()<b.style.error*2){
+      b.coast=momentum;b.coastUntil=clock+between(.07,.17)
+    }
+  }
+  const danger=b.memory.danger;
+  if(danger&&!b.checked&&b.style.level==='veteran'&&dist(p,danger)<5){
+    b.checked=true;b.glance=danger.yaw;
+    b.glanceUntil=clock+.65;b.glanceAt=clock+5;b.pause=false
+  }else if(clock>=b.glanceAt){
+    b.glanceAt=clock+between(6,13);
+    b.glance=wrap(heading+choice([-1,1])*between(1.3,2.85));
+    b.glanceUntil=clock+abs(wrap(b.glance-p.angle))/b.style.turn+between(.12,.32);
+    b.pause=rand()<.36
+  }
+  return clock<b.coastUntil?b.coast:heading
 }
 
 function pilotRetreat(p,b){
@@ -187,7 +271,7 @@ function pilotRetreat(p,b){
   const {retreat,caution,rivalry}=b.style;
   const outnumbered=b.threats>=2;
   const wary=rivalry<0&&b.rival&&b.target?.peer===b.rival.peer;
-  const threshold=clamp(retreat+caution-16*b.push+(wary?20:0),15,85);
+  const threshold=clamp(retreat+caution-16*b.push-12*b.boldness+(wary?20:0),15,85);
   const health=p.hp+min(p.armor,30)*.4;
   // Commit to getting clear even as the last opponent disappears from view.
   if(outnumbered&&health<85+caution-15*b.push)b.escapeUntil=clock+1.6;
@@ -216,6 +300,31 @@ function pilotCover(p,threat){
   }
 }
 
+// Remember places, not live pickup objects. A relocated weapon must be
+// spotted again. Experienced pilots already know the fixed supply sites.
+function pilotSupplies(p,b){
+  const sites=b.memory.supplies,level=b.style.level;
+  const visible=d=>{
+    const distance=dist(p,d);
+    return distance<12&&(distance<1.2||abs(wrap(atan2(d.y-p.y,d.x-p.x)-p.angle))<1.4)&&sight(p,d)
+  };
+  for(const [key,site] of sites){
+    if(clock>=site.until||site.k==='w'&&visible(site))sites.delete(key)
+  }
+  for(const d of drops){
+    const key=d.x+d.y*N;
+    const known=d.k!=='w'&&level!=='rookie';
+    const observed=visible(d);
+    if(!observed&&(!known||sites.has(key)))continue;
+    // Estimate a return time from an empty stand, without reading its timer.
+    const empty=observed&&d.t>0;
+    if(empty&&d.k==='w')continue;
+    const until=d.k!=='w'?Infinity:clock+(level==='veteran'?18:level==='regular'?10:5);
+    sites.set(key,{x:d.x,y:d.y,k:d.k,gun:d.gun,until,readyAt:empty?clock+3:clock})
+  }
+  b.observeAt=clock+.8
+}
+
 function pilotRoute(p,b,style){
   const retreat=b.retreat;
   b.planAt=clock+(retreat?.85:between(1.3,2.7));
@@ -232,8 +341,9 @@ function pilotRoute(p,b,style){
     if(score<cost){goal=d;cost=score}
   }
   if(powerDrop?.x!=null&&!retreat)consider(powerDrop,.36);
-  for(const d of drops){
-    if(d.t>0)continue;
+  pilotSupplies(p,b);
+  for(const d of b.memory.supplies.values()){
+    if(clock<d.readyAt)continue;
     if(d.k==='h'&&p.hp<(retreat?p.spawnHealth:82))consider(d,retreat?.15:.85);
     if(d.k==='a'&&p.armor<55)consider(d,retreat?.32:.85);
     if(retreat)continue;
@@ -261,6 +371,27 @@ function pilotRoute(p,b,style){
   b.path.push({x:goal.x,y:goal.y});
 }
 
+// Give an unfamiliar pickup a few shots. Stop forcing it on a miss streak,
+// an empty magazine, an unsafe rocket distance or a change of range.
+function pilotTrial(p,b,d){
+  const usable=k=>available(p,k)&&p.mag[k]!==0&&d<=weaponRange[k]&&(k!==2||d>=3);
+  if(!b.trial&&clock>=b.tryAt&&!b.retreat&&!p.charge){
+    b.tryAt=clock+between(8,16);
+    const options=ranks.filter(k=>k!==1&&k!==b.style.gun&&!(b.tried&(1<<k))&&usable(k));
+    if(options.length&&rand()<(b.style.level==='rookie'?.72:.38)){
+      const gun=choice(options);
+      b.tried|=1<<gun;
+      b.trial={gun,shots:0,until:clock+4,previous:p.discharge,marker:p.markerUntil}
+    }
+  }
+  const trial=b.trial;
+  if(!trial)return;
+  if(clock<trial.until&&usable(trial.gun)&&!b.retreat&&
+      (trial.hit||trial.shots<3||clock<trial.lastShot+.35))return trial.gun;
+  if(!trial.hit&&trial.shots>=3)b.rejected=trial.gun;
+  b.trial=null
+}
+
 function pilotGun(p,b,d){
   const style=b.style;
   // Magazines refill automatically. Decide once per reload whether to
@@ -271,11 +402,13 @@ function pilotGun(p,b,d){
     }
     if(b.wait)return p.gun
   }
+  const experimenting=pilotTrial(p,b,d);
+  if(experimenting!=null)return experimenting;
   let best=fang,score=-Infinity;
   for(const k of ranks){
     if(!available(p,k)||k===2&&d<3)continue;
     const value=(k===style.gun?2:0)+(k===p.gun?.55:0)+(k===1?0:1)
-      -(d>weaponRange[k]?5:0)-(p.mag[k]===0?4:0);
+      -(d>weaponRange[k]?5:0)-(p.mag[k]===0?4:0)-(k===b.rejected?2:0);
     if(value>score){best=k;score=value}
   }
   return best
@@ -286,27 +419,37 @@ function pilotGun(p,b,d){
 function pilotInput(p,profile,dt){
   if(!p.cmd)p.brain=pilotLife(p,profile);
   const b=p.brain,style=b.style;
+  const trial=b.trial;
+  if(trial){
+    if(p.discharge?.gun===trial.gun&&trial.previous!==p.discharge){
+      trial.previous=p.discharge;trial.shots++;trial.lastShot=clock
+    }
+    if(trial.shots&&trial.previous===p.discharge&&p.markerUntil>trial.marker&&p.markerUntil>clock)trial.hit=true;
+    trial.marker=p.markerUntil
+  }
   if(clock>=b.think){
     b.think=clock+between(.1,.22);
+    pilotMood(p,b);
     const push=pilotScore(p,b);
     if(push!==b.push){b.push=push;b.planAt=0}
     const target=pilotTarget(p,b);
     if(b.target!==target){
       b.holdUntil=!target&&style.persona==='camper'?clock+between(1.4,3):0;
       b.target=target;b.ready=clock+style.reaction*between(.75,1.4);
-      if(target&&rand()<style.hesitate)b.ready+=between(.18,.48);
+      if(target&&!b.reckless&&rand()<style.hesitate)b.ready+=between(.18,.48);
       b.overshoot=between(-2,2)*style.error;b.settleAt=b.ready+.32;
       b.planAt=0;b.forward=0;b.burstEnd=b.ready+style.burst
     }
     if(target){
+      if(clock>=b.observeAt)pilotSupplies(p,b);
       b.lastSeen={x:target.x,y:target.y,z:target.z};b.seenUntil=clock+2+b.push;
       if(b.rival&&target.peer===b.rival.peer)b.rival.searched=true;
-      b.error=between(-1,1)*style.error;
+      b.error=between(-1,1)*style.error*(b.reckless?1.45:1);
       const d=dist(p,target);
       b.gun=pilotGun(p,b,d);
       // Stop inside the preferred range instead of tapping forwards and
       // backwards every frame as the opponent crosses a single threshold.
-      const range=max(1.4,style.range-2*b.push+(style.persona==='camper'?1.5:0));
+      const range=max(1.4,style.range-2*b.push-1.6*b.boldness+(style.persona==='camper'?1.5:0));
       const gap=d-min(range,weaponRange[b.gun]*.8);
       b.forward=b.gun===fang?1:abs(gap)<.45?0:abs(gap)>.95?Math.sign(gap):b.forward;
       if(clock>b.burstEnd&&b.gun!==3){
@@ -315,15 +458,21 @@ function pilotInput(p,profile,dt){
       }
     }else b.gun=p.gun;
     if(clock>=b.check){
-      b.stuck=dist(p,b)<.45&&!p.air&&clock>=b.holdUntil;
+      b.stuck=dist(p,b)<.45&&!p.air&&clock>=b.holdUntil&&clock>=b.glanceUntil&&clock>=b.waitUntil;
       b.x=p.x;b.y=p.y;b.check=clock+.7;
-      if(b.stuck)b.planAt=0
+      if(b.stuck){
+        b.planAt=0;
+        if(!target){
+          b.unstick=wrap(p.angle+b.side*2.15);
+          b.unstickUntil=clock+.24
+        }
+      }
     }
     if(clock>=b.change||b.stuck){
       b.side=b.stuck?-b.side:rand()<.68?style.side:-style.side;
       b.change=clock+between(.36,1.25);
-      b.sprint=rand()<style.sprint+.2*b.push;
-      if(!p.air&&clock>b.jumpAt&&(b.stuck||target&&rand()<style.jump+(style.persona==='daredevil'?.38:0))){
+      b.sprint=rand()<style.sprint+.2*b.push+.25*b.boldness;
+      if(!p.air&&clock>b.jumpAt&&clock>=b.waitUntil&&(b.stuck||target&&rand()<style.jump+(style.persona==='daredevil'?.38:0))){
         b.jumps++;b.jumpAt=clock+between(1.7,4.6);
         b.dash=rand()<.4?clock+between(.14,.43):0
       }
@@ -335,8 +484,9 @@ function pilotInput(p,profile,dt){
   const t=b.target;
   const visible=t&&!t.dead&&players.includes(t)&&!cloaked(t)&&
     abs(wrap(atan2(t.y-p.y,t.x-p.x)-p.angle))<=1.4&&sight(p,t);
-  let forward=0,right=0,aim=p.angle,pitch=0,fire=0,quick=false,sprint=false;
+  let forward=0,right=0,aim=p.angle,pitch=0,fire=0,quick=false,sprint=false,travel;
   if(visible){
+    b.glanceUntil=b.coastUntil=b.unstickUntil=0;
     // Lead rockets only partway, since a long flight invites a dodge.
     const d=dist(p,t),lead=style.lead*(b.gun===3?d/railSpeed:b.gun===2?min(.48,d/14):0);
     const correction=b.overshoot*clamp((b.settleAt-clock)/.32);
@@ -345,7 +495,10 @@ function pilotInput(p,profile,dt){
     forward=b.forward;
     right=d>1.5&&clock<b.change-.8*(1-style.strafe)?b.side:0;
     sprint=forward>0&&d>6&&b.sprint;
-    if(clock>=b.ready&&t.immune<=0){
+    if(clock<b.waitUntil&&!b.retreat&&p.hurt<=0&&t.hp>=45&&d>=3){
+      forward=right=0;sprint=false;
+      if(p.charge)fire=-1
+    }else if(clock>=b.ready&&t.immune<=0){
       const aligned=abs(wrap(aim-p.angle))<.11;
       quick=d<1.23&&aligned&&abs(t.z-p.z)<.6&&p.ready[fang]<=clock;
       if(b.gun===3)fire=+(p.charge<style.charge||!aligned);
@@ -356,15 +509,21 @@ function pilotInput(p,profile,dt){
     while(b.path.length&&dist(p,b.path[0])<.37)b.path.shift();
     const point=b.path[0];
     if(point&&(b.retreat||b.push>0||clock>=b.holdUntil)){
-      const travel=atan2(point.y-p.y,point.x-p.x),delta=wrap(travel-p.angle);
-      if(!visible)aim=travel;
-      forward=round(cos(delta));right=round(sin(delta));sprint=b.sprint||b.retreat
+      travel=pilotTravel(p,b,point);
+      const glancing=clock<b.glanceUntil;
+      if(!visible&&clock>=b.unstickUntil)aim=glancing?b.glance:travel;
+      if(glancing&&b.pause)travel=undefined;
+      sprint=b.retreat||b.sprint&&!glancing&&clock>=b.unstickUntil
     }
     if(!visible&&clock>=b.listenAt&&clock<b.listenUntil)aim=b.bearing;
     if(!visible&&p.charge)fire=-1
   }
   const turn=style.turn*dt,angle=wrap(p.angle+clamp(wrap(aim-p.angle),-turn,turn));
+  if(travel!==undefined){
+    forward=round(cos(travel-angle));right=round(sin(travel-angle))
+  }
   const dash=b.dash&&clock>=b.dash&&p.air;
   if(dash)b.dash=0;
-  arena.input(p.peer,[forward,right,dash?2:+sprint,angle,pitch,b.gun|(quick?quickBit:0),fire,b.jumps])
+  const request=b.gun|(quick?quickBit:0)|(b.trial?manualPickupBit:0);
+  arena.input(p.peer,[forward,right,dash?2:+sprint,angle,pitch,request,fire,b.jumps])
 }

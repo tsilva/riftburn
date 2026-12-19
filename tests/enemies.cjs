@@ -683,10 +683,11 @@ require('./simulation.cjs')(`
  // Equidistant supplies, with the favorite weapon available on both sides.
  const profile={...regular,sector:0};
  const home=engage(profile);
- p.x=p.y=N/2;
- drops=[-3,3].map(offset=>({x:p.x+offset,y:p.y,t:0,k:'w',gun:profile.gun}));
+ home.memory.supplies.clear();
+ drops=[-2,2].map(offset=>({x:p.x+offset,y:p.y-1,t:0,k:'w',gun:profile.gun}));
+ assert(drops.every(d=>sight(p,d)));
  home.seenUntil=0;pilotRoute(p,home,profile);
- assert.equal(home.path.at(-1).x,p.x+3);
+ assert.equal(home.path.at(-1).x,p.x+2);
  p.deaths++;
  const once=engage(profile);
  assert.deepEqual(once.sector,home.sector);
@@ -696,9 +697,8 @@ require('./simulation.cjs')(`
  assert(adapted.style.retreat>profile.retreat);
  assert(adapted.style.range>profile.range);
  assert.equal(adapted.style.gun,profile.gun);
- p.x=p.y=N/2;
  adapted.seenUntil=0;pilotRoute(p,adapted,adapted.style);
- assert.equal(adapted.path.at(-1).x,p.x-3);
+ assert.equal(adapted.path.at(-1).x,p.x-2);
  p.kills++;p.deaths++;
  assert.equal(engage(profile).style,profile);
  p.deaths++;engage(profile);p.deaths++;
@@ -812,10 +812,145 @@ require('./simulation.cjs')(`
  assert(run.path.every(point=>dist(point,run.lastSeen)>=dist(p,run.lastSeen)-.3));
  players=[p];clock+=.3;pilotInput(p,avenger,.05);
  assert(run.retreat);
+ run.memory.supplies.clear();
  drops=[{x:x+1,y,k:'w',gun:avenger.gun,t:0},{x,y:y-3,k:'h',t:0}];
  pilotRoute(p,run,avenger);
  assert.equal(run.path.at(-1).y,y-3);
  clock+=2;pilotInput(p,avenger,.05);
  assert(!run.retreat);
  console.log('Pilot attention, sound bearings, grudges, scoreboard tactics, personalities and escape paths passed')
+`);
+
+require('./simulation.cjs')(`
+ ${require('node:fs').readFileSync('arena/pilots.js','utf8')}
+ startMatch();room={};
+ arena.roster('self',[['pilot:1',{suit:0}],['other',{suit:1}]]);
+ const p=players.find(aiPilot),other=players.find(q=>q.peer==='other');
+ const x=10.5+inset,y=15.5+inset;
+ const profile={...pilotProfile(pilotStyles[2],pilotSkills[2]),
+   ...pilotPersonalities.find(t=>t.persona==='opportunist')};
+ function place(q,dx=0,dy=0){
+  spawn(q,{x:x+dx,y:y+dy});
+  q.immune=0;q.angle=-TAU/4
+ }
+ clock=10;players=[p];place(p);
+ Math.random=()=>.01;
+ const turn={x,y:y-1};
+ const movement=pilotLife(p,profile);
+ p.vx=5;
+ assert.equal(pilotTravel(p,movement,turn),0);
+ clock+=.2;
+ assert.equal(pilotTravel(p,movement,turn),-TAU/4);
+ movement.sprint=false;movement.glanceAt=clock;movement.path=[turn];movement.think=clock+1;
+ p.cmd=[];p.brain=movement;
+ pilotInput(p,profile,.05);
+ assert(movement.glanceUntil>clock&&p.cmd[3]!==p.angle);
+ assert.deepEqual(p.cmd.slice(0,2),[0,0]);
+ movement.retreat=true;
+ pilotInput(p,profile,.05);
+ assert.equal(movement.glanceUntil,0);
+ assert.equal(p.cmd[0],1);
+ movement.retreat=false;movement.check=movement.think=clock;
+ pilotInput(p,profile,.05);
+ assert(movement.unstickUntil>clock);
+ assert(p.cmd[0]<0);
+
+ // Previous deaths change risk for a short time without changing the profile.
+ const aggressive={...profile,...pilotPersonalities.find(t=>t.persona==='avenger')};
+ p.deaths++;p.brain=pilotLife(p,aggressive);
+ p.deaths++;const mood=pilotLife(p,aggressive);
+ pilotMood(p,mood);
+ assert(mood.reckless);
+ p.kills++;pilotMood(p,mood);
+ assert(!mood.reckless);
+ const first=mood.confidence;
+ p.kills++;pilotMood(p,mood);
+ assert(mood.confidence>first);
+ p.hp=45;p.armor=0;assert(!pilotRetreat(p,mood));
+ clock+=8;pilotMood(p,mood);
+ assert.equal(mood.boldness,0);assert(pilotRetreat(p,mood));
+
+ // A visible firefight gives the opportunist a reason to hold fire.
+ players=[p,me,other];place(p);place(me,0,-4);place(other,1,-4);
+ me.angle=0;me.discharge={gun:1,at:clock};other.hp=80;
+ Math.random=()=>.5;
+ pilotInput(p,profile,.05);
+ const ambush=p.brain;
+ assert.equal(ambush.target,other);
+ assert(ambush.waitUntil>clock);
+ clock+=.4;me.discharge.at=clock;p.angle=atan2(other.y-p.y,other.x-p.x);
+ pilotInput(p,profile,.05);
+ assert(clock>=ambush.ready&&p.cmd[6]===0);
+ other.hp=30;clock+=.25;me.discharge.at=clock;
+ pilotInput(p,profile,.05);
+ assert.equal(p.cmd[6],1);
+ assert.equal(ambush.waitUntil,0);
+ const alert=pilotLife(p,profile);
+ me.angle=TAU/4;
+ pilotTarget(p,alert);assert.equal(alert.waitUntil,0);
+ place(other,-2,-4);me.angle=TAU/2;
+ pilotTarget(p,alert);assert.equal(alert.waitUntil,0);
+ const shooter={id:skeletonId,slot:3,kills:0,deaths:0};
+ place(shooter,1,-4);players=[p,me,shooter];
+ me.angle=0;me.discharge.at=clock;
+ const watching=pilotLife(p,profile);
+ pilotTarget(p,watching);assert(watching.waitUntil>clock);
+ me.discharge=null;
+ pilotTarget(p,watching);assert(watching.waitUntil>clock);
+ shooter.angle=atan2(p.y-shooter.y,p.x-shooter.x);shooter.burst=.09;
+ pilotTarget(p,watching);assert.equal(watching.waitUntil,0);
+
+ // Moving an unseen cache must not move its remembered position.
+ players=[p];place(p);p.brain=null;
+ const memory=pilotLife(p,profile);
+ const cache={x,y:y-3,k:'w',gun:0,t:0};
+ drops=[cache,{x:x-2,y:y-4,k:'h',t:0}];
+ assert(!sight(p,drops[1]));
+ pilotSupplies(p,memory);
+ assert.equal(memory.memory.supplies.size,2);
+ const novice=pilotLife(p,{...profile,...pilotSkills[0]});
+ pilotSupplies(p,novice);
+ assert.equal(novice.memory.supplies.size,1);
+ p.angle=TAU/4;cache.x=x-2;cache.y=y-4;
+ pilotSupplies(p,memory);
+ assert.equal(memory.memory.supplies.get(x+(y-3)*N).x,x);
+ clock+=6;pilotSupplies(p,novice);
+ assert.equal(novice.memory.supplies.size,0);
+ p.brain=memory;p.incoming={yaw:1,at:clock};p.killedBy=me;
+ rememberKiller(p);place(p);
+ const again=pilotLife(p,profile);
+ assert.equal(again.memory,memory.memory);
+ pilotTravel(p,again,turn);
+ assert.equal(again.glance,1);assert(again.glanceUntil>clock);
+ pilotSupplies(p,again);
+ assert(!again.memory.supplies.has(x+(y-3)*N));
+ roundId++;
+ assert.equal(pilotLife(p,profile).memory.supplies.size,0);
+
+ // An actual discharge counts once across repeated control frames.
+ function experiment(){
+  place(p);p.owned|=1<<0;p.ammo[0]=6;
+  const b=p.brain=pilotLife(p,profile);
+  p.cmd=[];b.tryAt=clock;b.think=clock+5;
+  Math.random=()=>.01;
+  assert.equal(pilotGun(p,b,4),0);
+  assert.equal(b.trial.gun,0);
+  for(let i=1;i<=3;i++){
+   clock+=.5;p.discharge={gun:0,at:clock};
+   pilotInput(p,profile,.05);pilotInput(p,profile,.05);
+   assert.equal(b.trial.shots,i)
+  }
+  return b
+ }
+ const missed=experiment();
+ clock+=.4;assert.equal(pilotGun(p,missed,4),1);
+ assert.equal(missed.rejected,0);
+ const hitTrial=experiment();
+ p.markerUntil=clock+.17;pilotInput(p,profile,.05);
+ clock+=.4;assert.equal(pilotGun(p,hitTrial,4),0);
+ assert(hitTrial.trial.hit);
+ p.ammo[0]=0;assert.equal(pilotGun(p,hitTrial,4),1);
+ p.owned|=1<<2;p.ammo[2]=2;hitTrial.tryAt=clock;
+ assert.equal(pilotGun(p,hitTrial,2),1);
+ console.log('Pilot movement, confidence, third-party fights, map memory and weapon experiments passed')
 `);
