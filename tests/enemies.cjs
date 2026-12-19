@@ -437,6 +437,37 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
+ for(const id of [0,1,2]){
+  room=null;startMatch(id);
+  const {edge,body}=boltPalettes[layouts[id].theme];
+  const colors=()=>particles.map(p=>p.c).sort();
+  const expected=[edge,edge,edge,edge,body,body].sort();
+  const x=map[1].indexOf('.')+.5,y=1.02,z=ground(x,y)+.54;
+  orbs=[{owner:players[1],gun:1,x,y,z,vx:0,vy:-7,vz:0,t:1}];
+  tick(.01);
+  assert.equal(orbs.length,0);
+  assert.deepEqual(colors(),expected);
+
+  // Two shots from one volley can occupy adjacent snapshot rows. Only the
+  // disappearing bolt should spark, even when the remaining row moves up.
+  startMatch(id);room={ready:true};arena.roster('self',[]);
+  const packet=arena.snapshot(),slot=players[1].slot;
+  const receive=(t,...lifetimes)=>arena.receive('self',{...packet,t,
+   o:lifetimes.map(life=>[slot,x,y+life*7,z,0,-7,0,life]),
+   bolts:lifetimes.map((_,i)=>i)});
+  assert(receive(1,.08,.23));
+  assert(receive(1.05,.03,.18));
+  assert.equal(particles.length,0);
+  assert(receive(1.1,.13));
+  assert.deepEqual(colors(),expected);
+  assert(receive(1.1,.13));
+  assert(receive(2));
+  assert.deepEqual(colors(),expected)
+ }
+ console.log('Solo and online impacts use the active bolt palette once per hit')
+`);
+
+require('./simulation.cjs')(`
  function checkOpening(count){
   const [pilot,...bots]=players;
   assert.equal(bots.length,count);

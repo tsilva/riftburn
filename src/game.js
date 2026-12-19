@@ -274,6 +274,12 @@ function gravity(p,dt){
  }
 }
 
+// Keep the bolt, its trail and its impact sparks on the same palette.
+const boltPalettes=[
+ {halo:'#ff3800',rim:'#bd1c06',edge:'#ff4908',body:'#ff9412',core:'#ffe43b',center:'#fffde1'},
+ {halo:'#9d18ff',rim:'#480697',edge:'#ab2cff',body:'#f475ff',core:'#ffc6ff',center:'#ffffff'},
+ {halo:'#00d9bb',rim:'#006683',edge:'#00cbbd',body:'#39fff2',core:'#acfff7',center:'#ffffff'}
+];
 const rgb=(r,g,b)=>'rgb('+r+','+g+','+b+')';
 function grain(c,k=20){
  let d=c.getImageData(0,0,c.canvas.width,c.canvas.height),p=d.data;
@@ -468,7 +474,7 @@ const items={
   poly('#fff8ff',4,32,30,30,32,15,34,30,60,32,34,34,32,49,30,34)
  }),
 };
-function boltArt(halo,rim,edge,body,core,center){
+function boltArt({halo,rim,edge,body,core,center}){
  const frames=Array.from({length:6},(_,i)=>sprite(32,32,()=>{
   const phase=i*TAU/6;
   glow(16,16,16,halo);
@@ -487,11 +493,7 @@ function boltArt(halo,rim,edge,body,core,center){
  return {frames,trail,light:edge+'55'}
 }
 // Gunships and hunters share each chamber's bolt, including in arena snapshots.
-const boltsByTheme=[
- boltArt('#ff3800','#bd1c06','#ff4908','#ff9412','#ffe43b','#fffde1'),
- boltArt('#9d18ff','#480697','#ab2cff','#f475ff','#ffc6ff','#ffffff'),
- boltArt('#00d9bb','#006683','#00cbbd','#39fff2','#acfff7','#ffffff')
-];
+const boltsByTheme=boltPalettes.map(boltArt);
 // Fixed silhouettes stay legible on the floor and beside the ammo counter.
 const ammoColors=['#ff5044','#39edff','#ff8628','#d586ff','#40ff9b','#ffc544'];
 const supplyColors={h:'#ff3542',a:'#39edff'};
@@ -1612,6 +1614,7 @@ const arena={
    if(powerDrop?.holder===me&&powerDrop.kind===event.kind)event.pickup=powerDrop.pickup;
    else if(elapsed<.8)event.pickup=pickupCue(event.kind,local.gun,elapsed)
   }
+  const elapsed=s.t-clock;
   local.synced=true;me=local;players=next;roundId=s.r;clock=s.t;powerDrop=event;
   enemyDrops=rewards.map(([x,y,gun,t])=>({x,y,k:gun===-1?'h':'i',gun,t:0,until:clock+t}));
   s.d.forEach((t,i)=>drops[i].t=t);
@@ -1621,7 +1624,18 @@ const arena={
     if(row)[d.x,d.y,d.gun,d.t]=row;
     else d.t=1; // Hide additional pickups until the server sends them.
   }
+  const previousShots=orbs;
   orbs=s.o.map(([i,x,y,z,vx,vy,vz,t],j)=>({gun:bolts.includes(j)?1:2,owner:bySlot(i),x,y,z,vx,vy,vz,t})).filter(o=>o.owner);
+  // Snapshots omit particles. Match each bolt by shooter and expiry time
+  // (rounded to milliseconds), so a later shot cannot hide an earlier hit.
+  if(!first&&!wait&&!ended&&elapsed>0&&elapsed<=.25){
+   for(const old of previousShots){
+    if(old.gun!==1)continue;
+    const owner=bySlot(old.owner.slot);
+    if(!owner||owner.peer!==old.owner.peer)continue;
+    if(!orbs.some(o=>o.gun===1&&o.owner===owner&&abs(old.t-elapsed-o.t)<.003))boltImpact(old)
+   }
+  }
   rails=shots.map(([i,x,y,z,dx,dy,slope,range,age],j)=>({owner:bySlot(i),x,y,z,dx,dy,slope,range,age,charge:strengths[j]??0})).filter(r=>r.owner);
   feed=s.f.map(([p,q,t])=>({p:bySlot(p),q:bySlot(q),t}))
    .filter(h=>h.p&&h.q&&showFrag(h.p,h.q))
@@ -2383,6 +2397,11 @@ function bot(p,dt){
 function spray(x,y,z,c,n,power){
  for(let i=0;i<n;i++)particles.push({x,y,z,c,vx:(rand()-.5)*power,vy:(rand()-.5)*power,vz:rand()*power*.8,t:.15+rand()*.35,size:.015+rand()*.04})
 }
+function boltImpact({x,y,z}){
+ const {edge,body}=boltPalettes[layouts[mapId].theme];
+ spray(x,y,z,edge,4,1.6);
+ spray(x,y,z,body,2,1.6)
+}
 function notify(s){notice=s;noteTime=1.5}
 function leaveRemains(p,t){
  corpses.push({x:p.x,y:p.y,z:surfaceZ(p.x,p.y),startZ:p.z,lifetime:t,angle:p.angle,id:p.id,suit:p.suit,peer:p.peer,slot:p.slot,color:p.color,gun:p.gun,hitAngle:p.hitAngle,broken:p.broken,t})
@@ -2842,7 +2861,7 @@ function tick(dt){
  if(blocked){o.x-=step*o.vx;o.y-=step*o.vy;o.z-=step*o.vz}
  if(o.gun===1){
   if(target)damage(target,o.owner,power[1]*.78,false,o);
-  spray(o.x,o.y,o.z,layouts[mapId].theme===1?'#ad75ff':'#ffb432',6,1.6);o.t=0;continue
+  boltImpact(o);o.t=0;continue
  }
  const origin={x:o.x,y:o.y,z:o.z-.53};
  for(let q of players){
