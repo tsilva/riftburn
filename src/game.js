@@ -1135,7 +1135,7 @@ const quant=v=>round(v*1000)/1000;
 const finiteList=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(v=>Number.isFinite(v)&&abs(v)<1e6);
 // Bit 3 is outside the seven weapon IDs. Use it only with a supporting arena.
 const manualPickupBit=8;
-let dashPressed=false,canKeepGun=false,canAimSteep=false;
+let dashPressed=false,canKeepGun=false,canAimSteep=false,canSendArcView=false;
 let fangPressed=false,canSlash=false;
 const quickBit=16;
 const arena={
@@ -1190,10 +1190,13 @@ const arena={
   const pitch=canAimSteep?look:clamp(look,-.52,.4);
   const data=[+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown),+!!keys.KeyD-!!keys.KeyA,
     +!!(keys.ShiftLeft||keys.ShiftRight)+(dashPressed?2:0),me.angle,pitch,me.gun|(fangPressed&&canSlash?quickBit:0)|(!opts.autoEquip&&canKeepGun?manualPickupBit:0),mouse||held||keys.KeyJ?1:cancelFire?-1:0,jumpSeq];
+  // Only the coil needs the shooter's viewport. Older arenas require eight fields.
+  if(canSendArcView&&me.gun===4)data.push(screenEl.width,screenEl.height-50);
   held=cancelFire=dashPressed=fangPressed=false;return data
  },
  input(peer,data){
-  if(!finiteList(data,8)||![0,1].every(i=>[-1,0,1].includes(data[i]))||abs(data[3])>3.15||
+  if(!finiteList(data,8)&&!(finiteList(data,10)&&data[8]>0&&data[9]>0))return;
+  if(![0,1].every(i=>[-1,0,1].includes(data[i]))||abs(data[3])>3.15||
    ![0,1,2,3,4].includes(data[2])||![-1,0,1].includes(data[6])||abs(data[4])>maxSlope||(!Number.isInteger(data[5])||data[5]<0||data[5]>=32||(data[5]&7)>fang)||!Number.isInteger(data[7]))return;
   const p=players.find(q=>q.peer===peer);
   if(p&&p!==me){
@@ -1211,7 +1214,7 @@ const arena={
  snapshot(){
   const elevated=[];
   return {r:roundId,t:quant(clock),m:mapId,left:secondsLeft,nextIn,champion,elevated,
-    manualPickup:true,steepAim:true,crowded:activeLevel.crowded,
+    manualPickup:true,steepAim:true,arcView:true,crowded:activeLevel.crowded,
     recovery:secondWindActive()?players.map(p=>p.recovery):undefined,
     colors:players.some(p=>p.peer&&p.color!=null&&p.color!==p.slot)
      ?players.map(p=>p.color??p.slot):undefined,
@@ -1550,6 +1553,7 @@ const arena={
   }
   canKeepGun=s.manualPickup===true;
   canAimSteep=s.steepAim===true;canSlash=Array.isArray(s.cuts);
+  canSendArcView=s.arcView===true;
   local.synced=true;me=local;players=next;roundId=s.r;clock=s.t;berserk=event;
   enemyDrops=rewards.map(([x,y,gun,t])=>({x,y,k:gun===-1?'h':'i',gun,t:0,until:clock+t}));
   s.d.forEach((t,i)=>drops[i].t=t);
@@ -2487,6 +2491,23 @@ function pelletOffset(key,i,jitter){
  if(key==='hail')return (i<4?(i-1.5)*.021:.094*cos((i-4)*TAU/6))+jitter*.016;
  return (i-4.5)*(key==='flak'?.024:.021)+jitter*.016
 }
+// The same rotation maps the view rays into the world and points back
+// onto the screen. The lens never changes with the player's pitch.
+function lens(w,h,slope,shake=0){
+ const f=max(w*.51,h*.77),mid=h*.51+shake,c=1/hypot(1,slope),s=slope*c;
+ return {f,mid,c,s,
+  project(forward,right,rise){
+   const d=forward*c+rise*s;
+   if(d<.09)return;
+   return {d,X:w/2+f*right/d,Y:mid+f*(forward*s-rise*c)/d}
+  },
+  arcPoint(p,q,cs,sn,eye){
+   const x=q.x-p.x,y=q.y-p.y;
+   const point=this.project(x*cs+y*sn,y*cs-x*sn,q.z+.54-eye);
+   if(point&&point.X>=0&&point.X<w&&point.Y>=0&&point.Y<h)return point
+  }
+ }
+}
 function fireGun(p,a,k,charge){
  const role=human(p)?null:botRoles[p.id];
  const range=role?.range??weaponRange[k];
@@ -2495,6 +2516,12 @@ function fireGun(p,a,k,charge){
   const slope=p.target?(p.target.z-p.z)/max(.1,dist(p,p.target)):0;
   launchOrb(p,k,a,slope,role.boltSpeed,range);return
  }
+ // Use the unshaken view at fire time. Legacy peers use the standard 640x360 canvas.
+ let view,cs,sn;
+ if(k===4){
+  view=p===me?lens(screenEl.width,screenEl.height-50,pitch):lens(p.cmd?.[8]??640,p.cmd?.[9]??310,pitch);
+  cs=cos(a);sn=sin(a)
+ }
  // Keep level auto-aim for keyboard play. When aiming steeply, don't let
  // a closer fighter on a different floor pull the shot off the crosshair.
  const steep=k!==4&&human(p)&&abs(pitch)>=.38;
@@ -2502,6 +2529,7 @@ function fireGun(p,a,k,charge){
   if(q===p||q.dead||!hostile(p,q)||q.immune>0&&!empowered(p))return false;
   const d=dist(p,q);
   if(hypot(d,q.z-p.z)>range)return false;
+  if(view&&!view.arcPoint(p,q,cs,sn,p.z+.54))return false;
   if(steep){
    if(abs(q.z-p.z-pitch*d)>.55+.08*d*hypot(1,pitch))return false
   }
@@ -2798,24 +2826,19 @@ function railDischarge(r,ox,muzzle,tipX,tipY,scale){
 }
 // Keep the bolt rooted in the first-person orb. Project other endpoints
 // from the fighters, including the last position of a lethal hit.
-function drawLightning(camera,m,cs,sn,eye,w,h,ox,muzzle,size){
- function endpoint(p,local){
+function drawLightning(camera,m,cs,sn,eye,ox,muzzle,size){
+ function endpoint(p){
   if(p===m)return {X:ox,Y:muzzle};
-  const x=p.x-m.x,y=p.y-m.y,right=y*cs-x*sn;
-  const point=camera.project(x*cs+y*sn,right,p.z+.54-eye);
-  if(!point)return local?{X:right<0?-8:w+8,Y:h+8}:null;
-  const {X,Y,d}=point;
-  if(X>=0&&X<w&&Y>=0&&Y<h&&depthAt(floor(X),floor(Y))+.08>=d)return point;
-  if(local&&(X<0||X>=w||Y<0||Y>=h))return {X:clamp(X,-8,w+8),Y:clamp(Y,-8,h+8)};
-  return null
+  const point=camera.arcPoint(m,p,cs,sn,eye);
+  if(point&&depthAt(floor(point.X),floor(point.Y))+.08>=point.d)return point
  }
  for(const p of players){
   if(!p.arc)continue;
-  const from=endpoint(p,false);
+  const from=endpoint(p);
   if(!from)continue;
   g.save();g.lineJoin='round';g.globalAlpha=clamp(p.arc.t*15);
   for(const q of p.arc.targets){
-   const to=endpoint(q,p===m);
+   const to=endpoint(q);
    if(!to)continue;
    const dx=to.X-from.X,dy=to.Y-from.Y,length=max(1,hypot(dx,dy));
    const steps=clamp(round(length/(12*size)),6,32);
@@ -2855,18 +2878,6 @@ function chargeDisplay(p,ox,bottom,size,y){
  if(power===1)glow(ox,bottom-30*size,36*size,currentArt.flashes[5]+'bb')
 }
 let lavaSea,lavaBake;
-// The same rotation maps the view rays into the world and points back
-// onto the screen. The lens never changes with the player's pitch.
-function lens(w,h,slope,shake=0){
- const f=max(w*.51,h*.77),mid=h*.51+shake,c=1/hypot(1,slope),s=slope*c;
- return {f,mid,c,s,
-  project(forward,right,rise){
-   const d=forward*c+rise*s;
-   if(d<.09)return;
-   return {d,X:w/2+f*right/d,Y:mid+f*(forward*s-rise*c)/d}
-  }
- }
-}
 // A pitched screen column crosses several bearings. Cache a vertical
 // profile per bearing and sample it by elevation, including past vertical.
 // Each half-tile can contribute one riser and one horizontal surface.
@@ -3454,7 +3465,7 @@ function world(){
  const slashing=m.lastGun===fang&&m.burst>-.17;
  const motion=opts.shake?{walk,speed:velocity,now:viewTime,round:roundId,dashDuration,w,h}:null;
  const muzzle=drawWeapon(g,m,palette(m),h*.51,m.burst>0?0:swap,w/2,bottom+recoil,size,glow,slashing?fang:visibleGun(m),motion);
- if(players.some(p=>p.arc))drawLightning(camera,m,cs,sn,eye,w,h,muzzle.x,muzzle.y,size);
+ if(players.some(p=>p.arc))drawLightning(camera,m,cs,sn,eye,muzzle.x,muzzle.y,size);
  if(discharge)railDischarge(discharge.r,muzzle.x,muzzle.y,discharge.X,discharge.Y,size);
  if(!swap)chargeDisplay(m,muzzle.x,bottom,size,muzzle.y);
  if(flash>0){g.globalAlpha=flash;rect(0,0,w,h,'#ffcf50');g.globalAlpha=1}

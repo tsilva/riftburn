@@ -294,6 +294,8 @@ test('only the private input key controls the seat and only the primary socket o
   assert(player(a.state)[4][1]<48);
   assert.equal(player(a.state)[3][3],1.57);
   assert.equal(a.state.ack[a.state.p.indexOf(player(a.state))],3);
+  assert(two.input('[0,0,0,0,0,4,1,0,640,310,4]'));
+  assert.equal(room.clients.get(second.id).sequence,4);
   const prev=b.state;
   room.remove(first.id);room.remove(first.id);
   assert.equal(a.code,1000);
@@ -435,6 +437,9 @@ test('all action edges and held-fire aim use the current 50 ms sample',t=>{
     link.update(time+=50);assert.equal(sent.length,before+1);
     assert.deepEqual(sent.at(-1),state);
   }
+  state.push(640,310);link.update(time+=50);
+  state[8]=800;link.update(time+=50);
+  assert.deepEqual(sent.at(-1),state);
 });
 
 test('small turns coalesce across the yaw wrap, flicks and shots use exact aim',t=>{

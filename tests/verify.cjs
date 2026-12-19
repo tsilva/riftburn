@@ -103,7 +103,7 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
- ${source.slice(source.indexOf('function lens('),source.indexOf('function world()'))}
+ ${source.slice(source.indexOf('function rayProfile('),source.indexOf('function world()'))}
  ${source.slice(source.indexOf('function dropBearing('),source.indexOf('function drawDrop('))}
  for(const [w,h] of [[640,310],[550,500],[860,310]]){
   const level=lens(w,h,0);
@@ -246,7 +246,6 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
- ${source.slice(source.indexOf('function lens('),source.indexOf('function rayProfile('))}
  ${source.slice(source.indexOf('function drawLightning('),source.indexOf('function chargeDisplay('))}
  const paths=[],tips=[],currentArt={flashes:{4:'#ff3529'}};
  const g={save(){},restore(){},beginPath(){paths.push([])},stroke(){},
@@ -259,7 +258,7 @@ require('./simulation.cjs')(`
  }
  me.gun=4;me.ammo[4]=2;me.cool=0;shoot(me,0);
  const camera=lens(640,310,0);
- const draw=()=>drawLightning(camera,me,1,0,.54,640,310,320,202,1);
+ const draw=(cs=1,sn=0)=>drawLightning(camera,me,cs,sn,.54,320,202,1);
  draw();assert.equal(paths.length,3);assert.equal(tips.length,3);
  for(const path of paths){
   assert.deepEqual(path[0],[320,202]);assert(path.length>=7);
@@ -270,7 +269,11 @@ require('./simulation.cjs')(`
   assert(tips.some(([x,y])=>abs(x-X)<.01&&abs(y-Y)<.01))
  }
  depthAt=()=>1;draw();assert.equal(paths.length,3);
- depthAt=()=>Infinity;tick(.2);draw();assert.equal(paths.length,3);
+ depthAt=()=>Infinity;
+ // Turning during the flash should never draw a bolt to the screen edge.
+ draw(-1,0);draw(0,1);
+ assert.equal(paths.length,3);
+ tick(.2);draw();assert.equal(paths.length,3);
  console.log('Lightning paths leave the orb, strike each projected target, respect depth and fade')
 `);
 

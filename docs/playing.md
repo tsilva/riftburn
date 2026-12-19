@@ -120,7 +120,7 @@ Press **E** or tap **Melee** for a quick slash in any mode. Press **0** to draw 
 
 Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. Look for the same details on pickups and in other players’ hands, such as Halo’s crystal ring and Slag’s pressure gauge. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. New weapons equip immediately by default. Turn off **Options → Auto Equip** to keep aiming with your current weapon while collecting a new one. Duplicates refill ammo. If all guns are empty, the first usable pickup still equips a gun.
 
-**Slot 4** hits every exposed opponent within five meters, including those behind you. Each shot costs one round and deals 70 damage to each target before armor. Walls block the attack. You can fire without aiming.
+The **slot 4 coil** strikes every opponent in view within five meters. Keep the center of each target on screen with a clear line of sight. You don’t need to put the crosshair on them. Each shot costs one round and deals 70 damage per target before armor.
 
 The **slot 5 rifle** has no distance limit. Its bolts pierce fighters until they hit terrain. **Slot 6** rockets explode on impact or after flying 16 meters. The blast can reach another 2.65 meters.
 

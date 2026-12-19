@@ -410,7 +410,8 @@ export class Crucible extends DurableObject {
       c.impSeats=!c.privateMatch&&command?.impSeats===true;
       c.pending=false;c.delivered=c.last=Date.now();this.sync();return true;
     }
-    if(Array.isArray(command)&&command.length===9){
+    // Sequenced controls have eight fields plus optional coil viewport dimensions.
+    if(Array.isArray(command)&&(command.length===9||command.length===11)){
       const sequence=command.pop();
       if(!Number.isSafeInteger(sequence)||sequence<1)return false;
       if(sequence<=c.sequence)return true;

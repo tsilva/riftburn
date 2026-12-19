@@ -88,19 +88,18 @@ simulate(`
 simulate(`
  startMatch();room={ready:true};arena.roster('self',[['other',{suit:2}]]);
  const other=players.find(p=>p.peer==='other');
- const [a,b,far,shield,high,hidden]=players.filter(q=>!q.peer);
- // The near corner blocks a target less than a meter away. The others
- // include a fighter behind the shooter and two in the same direction.
- for(const [q,x,y] of [[me,4.4,3.75],[other,6,3.75],[a,1.5,3.75],[b,9.4,3.75],
-     [far,9.42,3.75],[shield,4.6,3],[high,4.5,3],[hidden,3.75,4.4]]){
+ const [a,b,far,shield,behind,hidden]=players.filter(q=>!q.peer);
+ // One off-axis kill and two hits along the same bearing, up to exactly 5 m.
+ for(const [q,x,y] of [[me,4.4,3.75],[other,6,3.75],[a,6.5,2.25],[b,9.4,3.75],
+     [far,9.42,3.75],[shield,6,3],[behind,1.5,3.75],[hidden,3.75,4.4]]){
   spawn(q,{x,y});Object.assign(q,{immune:0,hp:100,armor:0})
  }
- assert(!sight(me,hidden));assert(sight(me,b));
- high.z=5;shield.immune=1;a.hp=14;
- takeWeapon(me,4);me.cool=0;me.ammo[4]=1;look=3;shoot(me,Math.PI/2);
+ assert(!sight(me,hidden));assert(sight(me,b));assert(sight(me,behind));
+ shield.immune=1;a.hp=14;
+ takeWeapon(me,4);me.cool=0;me.ammo[4]=1;shoot(me,0);
  assert.equal(me.ammo[4],0);assert.equal(me.hp,100);
  assert(a.dead);assert.equal(b.hp,30);assert.equal(other.hp,30);
- for(const q of [far,shield,high,hidden])assert.equal(q.hp,100);
+ for(const q of [far,shield,behind,hidden])assert.equal(q.hp,100);
  assert.equal(me.arc.targets.length,3);
  const snap=JSON.parse(JSON.stringify(arena.snapshot()));
  for(const bad of [[me.slot,.1,me.slot],[me.slot,.1,31],[me.slot,.1,a.slot,a.slot],[me.slot,1,b.slot]]){
@@ -112,5 +111,45 @@ simulate(`
  assert.equal(owner.arc.targets.length,3);
  predict(.2);assert(!owner.arc);
  assert(arena.receive('self',{...snap,arcs:undefined,bolts:undefined}));assert(!me.arc);
- console.log('Arc hits every exposed opponent once and shares exact targets across snapshots')
+ console.log('Arc hits every opponent in view and range once and shares exact targets across snapshots')
+`);
+
+simulate(`
+ startMatch();const q=players[1];players=[me,q];
+ spawn(me,{x:4.4,y:3.75});takeWeapon(me,4);
+ function check(x,y,z,angle,pitch,hit){
+  Object.assign(q,{x,y,z,immune:0,hp:100,armor:0});
+  look=pitch;fireGun(me,angle,4);
+  assert.equal(q.hp,hit?30:100);
+  assert.equal(me.arc.targets.includes(q),hit)
+ }
+ check(3.75,4.4,0,Math.PI*.75,0,false); // Centered but behind the corner.
+ check(5.5,2.5,0,0,0,false); // In front but beyond the left edge.
+ check(5.5,2.5,0,-.8,0,true);
+ check(6.4,3.75,2,0,0,false);
+ check(6.4,3.75,2,0,1,true);
+ check(6.4,3.75,0,0,1,false);
+ check(7.5,3.75,4,0,1,false); // Inside the view but beyond the 3D radius.
+ console.log('Arc respects cover, horizontal and vertical view limits and 3D range')
+`);
+
+simulate(`
+ startMatch();room={ready:true};arena.roster('self',[['other',{suit:2}]]);
+ const snap=arena.snapshot();
+ assert(arena.receive('self',{...snap,arcView:undefined}));
+ me.gun=4;assert.equal(arena.controls().length,8);
+ assert(arena.receive('self',snap));
+ const shooter=players.find(p=>p.peer==='other');players=[me,shooter];
+ spawn(shooter,{x:4.4,y:3.75});spawn(me,{x:6.4,y:2.15});
+ takeWeapon(shooter,4);shooter.cool=me.immune=me.armor=0;
+ me.gun=4;me.angle=0;keys.KeyJ=true;
+ // Same shot on a narrow canvas and a standard landscape canvas.
+ screenEl.width=550;screenEl.height=550;
+ const narrow=arena.controls();assert.deepEqual(narrow.slice(8),[550,500]);
+ arena.input('other',narrow);remote(shooter,.01);
+ assert.equal(me.hp,100);assert.equal(shooter.arc.targets.length,0);
+ screenEl.width=640;screenEl.height=360;shooter.cool=0;
+ arena.input('other',arena.controls());remote(shooter,.01);
+ assert.equal(me.hp,30);assert(shooter.arc.targets.includes(me));
+ console.log('Arena uses the coil shooter’s viewport and preserves legacy controls')
 `);

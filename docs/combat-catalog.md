@@ -16,7 +16,7 @@ Choose the closest existing combat role. Enemy tiers determine unlock time, spaw
 
 Intelligence describes observed tactics. Basic enemies chase visible targets. Reactive enemies time a rush and recover. Tactical enemies manage distance or firing angles. Adaptive enemies prioritize vulnerable targets, dodge and lead shots. Changing this tag alone leaves the AI unchanged. The offline Bot Skill setting applies separately.
 
-Weapon tiers match keyboard slots. Tier 0 is always available, tier 1 is the starter and tiers 2 through 6 share the cache draw. A higher tier can have shorter reach. For example, Arc trades range for hitting every exposed enemy nearby.
+Weapon tiers match keyboard slots. Tier 0 is always available, tier 1 is the starter and tiers 2 through 6 share the cache draw. A higher tier can have shorter reach. For example, Arc hits every enemy in view within five meters, provided terrain doesn’t block the shot.
 
 | Tier | Default | Type | Delivery | Reach (m) | Cache chance |
 | --- | --- | --- | --- | --- | --- |
