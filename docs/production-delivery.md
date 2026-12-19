@@ -171,6 +171,8 @@ Every spawn grants only Pulse with 48 rounds. The arena switches players to the 
 
 The server tracks recovery separately for each weapon. When the snapshot includes `cuts`, bit 4 of the requested weapon field signals a quick Fang strike. The low three bits still identify the selected gun and bit 3 retains the manual pickup preference. The server checks Fang recovery and reach. Optional `cuts` lists swinging slots and `impacts` carries shooter slot, hit type and remaining marker time. Older clients ignore these fields.
 
+The optional `rifts` snapshot array lists opening enemy portals as `[slot, startIndex, enemyId]`. The index selects a start on the current map. The bot stays dead until its countdown reaches zero. The last 0.7 seconds drive the animation, so late joiners see the same stage. An absent array means no portal previews.
+
 The arena rolls temporary pickups on human kills of bots. The optional `enemyDrops` snapshot array holds up to 16 entries of `[x, y, gun, secondsRemaining]`. The gun field uses the internal ammo index or `-1` for health. These items expire after ten seconds. Consumers treat a missing array as empty. Fixed pickup timers and weapon cache positions keep their existing order.
 
 For a Berserk holder, `berserk.endsAt` gives the expiry time of the 12-second effect. The arena caps `berserk.until` at ten seconds ahead of the snapshot time so older clients keep accepting frames. When `endsAt` is absent, clients use the original ten-second timer and `until`. Drop warnings and unclaimed orbs still use `until` alone.

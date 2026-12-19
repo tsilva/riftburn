@@ -304,6 +304,36 @@ require('./simulation.cjs')(`
    assert.deepEqual(pixels,colors);
    assert.deepEqual(depth,distances)
   }
+  // Every portal must fit on a single level floor tile.
+  for(const {x,y} of starts)for(const u of [-.49,.49])for(const v of [-.49,.49]){
+   assert.equal(surfaceZ(x+u,y+v),ground(x,y));
+   assert(!travel[floor(x)+N*floor(y)])
+  }
  }
- console.log('Level and tilted views agree on colors and depth')
+ // Compare the rendered opening to a world-space circle, including an
+ // off-axis view. The floor depth buffer must be identical with it open.
+ const point=starts[5],angle=spawnAngle(point);
+ spawn(me,{x:point.x+2*cos(angle),y:point.y+2*sin(angle)});
+ me.angle=angle+Math.PI+.18;
+ const foe=players[1];foe.dead=riftTime/2;
+ for(const [height,pitch] of [[0,0],[1.3,-.82],[4,-2.1]]){
+  cameraZ=ground(point.x,point.y)+height;look=pitch;
+  foe.rift=null;world();
+  const bare=pixels.slice(),distances=depth.slice();
+  foe.rift={point,id:foe.id};world();
+  assert.deepEqual(depth,distances);
+  const {f,mid,c,s}=lens(W,H-50,pitch);
+  let visible=0;
+  for(let i=0;i<pixels.length;i++){
+   const right=((i%fw+.5)*W/fw-W/2)/f,down=((floor(i/fw)+.5)*(H-50)/fh-mid)/f;
+   const forward=c+down*s;
+   const x=me.x+depth[i]*(cos(me.angle)*forward-sin(me.angle)*right);
+   const y=me.y+depth[i]*(sin(me.angle)*forward+cos(me.angle)*right);
+   const radius=hypot(x-point.x,y-point.y);
+   if(pixels[i]!==bare[i]){assert(radius<.481);visible++}
+   if(radius<.479)assert.notEqual(pixels[i],bare[i])
+  }
+  assert(visible>100)
+ }
+ console.log('Level and tilted views agree on colors, depth and portal floor placement')
 `);

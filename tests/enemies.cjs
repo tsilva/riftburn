@@ -434,3 +434,69 @@ require('./simulation.cjs')(`
  assert(!orbs.length);assert.equal(me.hp,100);assert.equal(me.armor,25);
  console.log('Veil range gate and dodgeable Bastion and Skeleton bolts passed')
 `);
+
+require('./simulation.cjs')(`
+ for(let map=0;map<layouts.length;map++){
+  startMatch(map);clock=5;
+  const [pilot,a,b]=players;players=[pilot,a,b];
+  assert(players.every(q=>!q.rift));
+  // Leave only exposed starts. Even simultaneous reinforcements need a
+  // distinct warning, and neither can be hit or move before activation.
+  const exposed=spot=>starts.filter(pt=>sight(spot,pt)&&dist(spot,pt)>1);
+  spawn(pilot,starts.find(spot=>exposed(spot).length>=2));
+  starts=exposed(pilot);
+  assert(starts.length>=2);
+  for(const p of [a,b]){damage(p,pilot,100);assert(p.dead>riftTime)}
+  const before=a.dead;
+  tick(before-riftTime-.01);assert(!a.rift);
+  tick(.02);
+  const target=a.rift.point,other=b.rift.point;
+  assert.notEqual(target,other);assert(sight(pilot,target));
+  damage(a,pilot,100,true);assert.equal(pilot.kills,2);
+  const at=[a.x,a.y];tick(.25);
+  assert.deepEqual([a.x,a.y],at);assert.equal(a.hp,0);assert.equal(a.rift.point,target);
+  tick(a.dead+.001);
+  assert.equal(dist(a,target),0);assert.equal(dist(b,other),0);
+  assert(!a.dead&&!a.rift&&!b.rift);assert.equal(a.immune,0);
+  assert(Math.abs(clock-5-before-.001)<1e-8);
+  damage(a,pilot,100);assert.equal(pilot.kills,3)
+ }
+ startMatch();clock=10;
+ const enemy=players[1];players=[me,enemy];
+ enemy.dead=.6;tick(.01);
+ const first=enemy.rift;
+ spawn(me,first.point);
+ tick(.6);assert.equal(enemy.dead,riftTime);
+ assert.notEqual(enemy.rift.point,first.point);assert.equal(enemy.rift.id,first.id);
+ tick(riftTime);assert(!enemy.dead&&!enemy.rift);
+ console.log('Exposed starts, simultaneous portals, spawn timing and occupied openings passed')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();room={ready:true};arena.roster('one',[]);clock=70;secondsLeft=50;
+ const [pilot,a,b]=players;
+ a.dead=b.dead=.6;openRift(a,skeletonId);openRift(b,bastionId);
+ for(let i=0;i<100;i++)assert(!botRoles[rollBot(null,i/100)].unique);
+ const snap=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert.equal(snap.rifts.length,2);
+ const [slot,index,id]=snap.rifts[0];
+ for(const invalid of [[[pilot.slot,index,id]],[[slot,-1,id]],[[slot,index,99]],
+   [[slot,index,id],[slot,index,id]],[[slot,index,id],[b.slot,index,bastionId]]]){
+  assert(!arena.receive('one',{...snap,rifts:invalid}));assert.equal(me,pilot)
+ }
+ assert(arena.receive('one',{...snap,rifts:undefined}));assert(!players[1].rift);
+ assert(arena.receive('one',snap));
+ const arriving=players[1];
+ assert.equal(arriving.rift.point,starts[index]);assert.equal(arriving.rift.id,id);
+ predict(.05);assert(arriving.rift.remaining<arriving.dead);assert.equal(arriving.dead,.6);
+ resetArena();assert(players.every(p=>!p.rift));
+ // A player leaving during combat opens a bot seat. Reclaiming the seat
+ // before the warning finishes must also remove the portal.
+ clock=10;
+ const peers=Array.from({length:7},(_,i)=>['peer'+i,{suit:0}]);
+ arena.roster('one',peers);arena.roster('one',peers.slice(1));
+ const replacement=players.find(p=>!p.peer);
+ assert(replacement.rift&&replacement.dead===riftTime);assert.equal(replacement.hp,0);
+ arena.roster('one',peers);assert.equal(arena.snapshot().rifts.length,0);
+ console.log('Portal snapshots, elite reservations, map changes and replacement seats passed')
+`);

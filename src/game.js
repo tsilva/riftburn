@@ -681,7 +681,7 @@ function shotSound(p,listener){
 }
 const tierColors=['#d2d7d9','#81ff9a','#4addff','#c48aff','#ffac3a','#ff4863'];
 const arcDuration=.18;
-const armorCap=200,legacySlots=3,spawnShield=2.5;
+const armorCap=200,legacySlots=3,spawnShield=2.5,riftTime=.7;
 // In crowded rooms, spend more of each life fighting through crossfire
 // and less of the round waiting to respawn. The full shield stays at 2.5s.
 const populationSize=()=>players.length<=impSeats?players.reduce((n,p)=>n+human(p),0):players.length;
@@ -1011,7 +1011,12 @@ function allocate(slot,peer,skin,nickname,random,population){
  const p={slot,peer,id:skin,suit:skin,name:'BOT',kills:0,deaths:0};
  // A late join gets the same cover and distance check as a respawn.
  spawn(p,peer&&clock>0?undefined:starts[slot%starts.length],population);
- if(peer)giveName(p,nickname,random)
+ if(peer)giveName(p,nickname,random);
+ else if(clock>0){
+  // A vacant seat filled during play needs the same warning as a respawn.
+  p.dead=riftTime;p.hp=0;
+  openRift(p,skin)
+ }
  return p
 }
 // Zero means alive. A negative timer keeps a finished countdown dead on the wire.
@@ -1213,6 +1218,8 @@ const arena={
     // Preserve the launch state even if the feed overflows or the shooter lands.
     airFrags:players.filter(p=>p.airFrag&&clock-p.airFrag.time<3)
      .map(p=>[p.slot,p.airFrag.score,p.airFrag.pierced]),
+    // The existing death timer drives the reveal, including for late joins.
+    rifts:players.filter(p=>p.rift).map(p=>[p.slot,starts.indexOf(p.rift.point),p.rift.id]),
     rushing:players.filter(p=>p.windup>0).map(p=>p.slot),
     split:nextIn?players.filter(human).map(p=>[p.slot,p.humanFrags||0,p.botFrags||0]):undefined,
     // Older clients reject the whole frame if a holder has over ten seconds left.
@@ -1380,6 +1387,17 @@ const arena={
   const local=next.find(p=>p.peer===self);
   if(!local||next.filter(p=>p.peer===self).length!==1)return false;
   const bySlot=i=>next.find(p=>p.slot===i);
+  const rifts=s.rifts??[];
+  if(!Array.isArray(rifts)||rifts.length>impSeats)return false;
+  const reserved=new Set();
+  for(const row of rifts){
+   if(!finiteList(row,3)||!row.every(Number.isInteger))return false;
+   const [slot,index,id]=row,p=bySlot(slot),point=level.starts[index];
+   if(!p||p.peer||p.rift||p.dead<=0||p.dead>riftTime||!point||reserved.has(index)||
+      !byDifficulty.includes(id)||slot>=arenaMinimum&&id!==impId)return false;
+   reserved.add(index);
+   p.rift={point,id,remaining:p.dead}
+  }
   const bolts=s.bolts??[],arcs=s.arcs??[];
   if(!Array.isArray(bolts)||bolts.length>s.o.length||
      !bolts.every(i=>Number.isInteger(i)&&i>=0&&i<s.o.length)||
@@ -1562,7 +1580,10 @@ function predict(dt){
   drive(me,dt,+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown),+!!keys.KeyD-!!keys.KeyA,keys.ShiftLeft||keys.ShiftRight);
   gravity(me,dt)
  }
- for(const p of players){p.burst-=dt;p.hurt-=dt;fadeArc(p,dt)}
+ for(const p of players){
+  p.burst-=dt;p.hurt-=dt;fadeArc(p,dt);
+  if(p.rift)p.rift.remaining=max(0,p.rift.remaining-dt)
+ }
  for(const h of particles){h.t-=dt;h.x+=h.vx*dt;h.y+=h.vy*dt;h.z+=h.vz*dt}
  particles=particles.filter(h=>h.t>0);corpses=corpses.filter(h=>(h.t-=dt)>0);
  ouch=max(0,ouch-dt);kick=max(0,kick-3.8*dt);hit-=dt;noteTime-=dt;swap=max(0,swap-dt);flash=max(0,flash-dt)
@@ -1587,10 +1608,11 @@ function supplyDelay(d){
  return (arsenal[d.gun].ammoDelay-2*heat)*crowd
 }
 // Bots keep their score and seat across lives. A human suit never reserves a boss.
+const incomingType=p=>p.dead?p.rift?.id:p.id;
 function rollBot(except=null,roll=rand()){
  const elapsed=roundElapsed();
  const pool=byDifficulty.filter(id=>botRoles[id].unlock<=elapsed&&
-  (!botRoles[id].unique||!players.some(q=>q!==except&&!human(q)&&!q.dead&&q.id===id)));
+  (!botRoles[id].unique||!players.some(q=>q!==except&&!human(q)&&incomingType(q)===id)));
  // Shift the mix over the second minute, leaving time for the last wave.
  const ramp=clamp((elapsed-60)/50);
  const chance=({weight,late})=>weight+(late-weight)*ramp;
@@ -1608,28 +1630,64 @@ function reinforcement(p){
  if(p.slot>=(room?arenaMinimum:5))return impId;
  if(room)return rollBot(p);
  const skill=difficulty(),lead=max(...players.map(q=>q.kills));
- if(skill&&lead>=3&&!introduced.has(ravagerId))return ravagerId;
- if(lead>=4&&!introduced.has(veilId))return veilId;
+ const introducedOrIncoming=id=>introduced.has(id)||players.some(q=>q.rift?.id===id);
+ if(skill&&lead>=3&&!introducedOrIncoming(ravagerId))return ravagerId;
+ if(lead>=4&&!introducedOrIncoming(veilId))return veilId;
  const elite=skill===2?skeletonId:bastionId;
- const occupied=players.some(q=>q!==p&&!human(q)&&!q.dead&&botRoles[q.id].unique);
- if(skill&&lead>=7&&!introduced.has(elite)&&!occupied&&!me.dead&&me.immune<=0)return elite;
+ const occupied=players.some(q=>q!==p&&!human(q)&&botRoles[incomingType(q)]?.unique);
+ if(skill&&lead>=7&&!introducedOrIncoming(elite)&&!occupied&&!me.dead&&me.immune<=0)return elite;
  const id=rollBot(p);
  // Avoid simultaneous elite fights on Hard, or introducing the late
  // opponent while the player is still waiting for a fresh life.
- if(botRoles[id].unique&&(skill===2&&occupied||!introduced.has(id)&&(me.dead||me.immune>0)))return veilId;
+ if(botRoles[id].unique&&(skill===2&&occupied||!introducedOrIncoming(id)&&(me.dead||me.immune>0)))return veilId;
  return id
 }
 function rollRoster(){
  introduced.clear();lastShot=investigator=null;nextSearch=alertUntil=0;alertText='';matchPoint=false;
  const bots=players.filter(p=>!human(p));
  // A new round starts with no elite slots reserved by the old lineup.
- for(const p of bots){p.id=null;p.dead=0}
+ for(const p of bots){p.id=null;p.dead=0;p.rift=null}
  for(const p of bots)p.id=rollBot()
 }
 const melee=p=>!human(p)&&botRoles[p.id]?.delivery==='melee';
 const crowned=p=>!human(p)&&p.id===skeletonId;
 function fighterLabel(p){
  return human(p)?p.name:botRoles[p.id].label??p.name
+}
+function spawnPoint(p,id,population){
+ let pos;
+ // Score each start once. Equal scores keep map order.
+ const rivals=players.filter(q=>q!==p&&!q.dead);
+ const reserved=new Set(players.filter(q=>q!==p&&q.rift).map(q=>q.rift.point));
+ const usePerimeter=activeLevel.crowded&&population>=perimeterAt;
+ let best=-Infinity;
+ for(const candidate of starts){
+  if(reserved.has(candidate))continue;
+  let nearest=Infinity,playerDistance=Infinity,risk=10;
+  for(const q of rivals){
+   const d=dist(q,candidate);
+   if(human(q))playerDistance=min(playerDistance,d);
+   nearest=min(nearest,d);
+   if(d-6<risk)risk=min(risk,d-(sight(q,candidate)?6:0))
+  }
+  if(!human(p)&&nearest<.7)continue;
+  // Favor the outer four lanes by one full risk score, but never boost
+  // a start within three tiles of a rival. Keep all starts as fallbacks.
+  const perimeter=usePerimeter&&nearest>=3&&max(abs(candidate.x-N/2),abs(candidate.y-N/2))>=14;
+  // Keep one-hit enemies in the fight without spawning on top of anyone.
+  const nearby=id===impId&&nearest>=3&&playerDistance>=5&&playerDistance<=10;
+  const score=risk-max(0,nearest-10)*.3+(perimeter?10:0)+(nearby?14:0);
+  if(!pos||score>best){best=score;pos=candidate}
+ }
+ return pos
+}
+function openRift(p,id){
+ p.rift={point:spawnPoint(p,id,populationSize()),id}
+}
+function spawnAngle(pos){
+ // Corner spawns look along the staircase, clear of the corner buttresses.
+ if(mapId===0&&abs(pos.x-N/2)===8&&abs(pos.y-N/2)===8)return pos.y<N/2?Math.PI/2:-Math.PI/2;
+ return atan2(N/2-pos.y,N/2-pos.x)
 }
 function spawn(p,start,population=populationSize()){
  p.airFrag=p.arc=null;
@@ -1643,29 +1701,8 @@ function spawn(p,start,population=populationSize()){
  p.dash=p.dashRequest=null;p.refunded=p.quick=false;p.markerUntil=0;
  if(human(p))p.ready=Array(7).fill(0);
  p.airJumped=p.boost=false;p.lift=0;p.killedBy=null;
- let pos=start;
- if(!pos){
-  // Score each start once. Equal scores keep map order.
-  const rivals=players.filter(q=>q!==p&&!q.dead);
-  const usePerimeter=activeLevel.crowded&&population>=perimeterAt;
-  let best=-Infinity;
-  for(const candidate of starts){
-   let nearest=Infinity,playerDistance=Infinity,risk=10;
-   for(const q of rivals){
-    const d=dist(q,candidate);
-    if(human(q))playerDistance=min(playerDistance,d);
-    nearest=min(nearest,d);
-    if(d-6<risk)risk=min(risk,d-(sight(q,candidate)?6:0))
-   }
-   // Favor the outer four lanes by one full risk score, but never boost
-   // a start within three tiles of a rival. Keep all starts as fallbacks.
-   const perimeter=usePerimeter&&nearest>=3&&max(abs(candidate.x-N/2),abs(candidate.y-N/2))>=14;
-   // Keep one-hit enemies in the fight without spawning on top of anyone.
-   const nearby=p.id===impId&&nearest>=3&&playerDistance>=5&&playerDistance<=10;
-   const score=risk-max(0,nearest-10)*.3+(perimeter?10:0)+(nearby?14:0);
-   if(!pos||score>best){best=score;pos=candidate}
-  }
- }
+ const pos=start??p.rift?.point??spawnPoint(p,p.id,population);
+ p.rift=null;
  const imp=p.id===impId,player=human(p);
  const ammo=[0,capacities[1],0,0,0,0];
  // Keep the starting health cap for the entire life, even if the roster changes.
@@ -1673,9 +1710,7 @@ function spawn(p,start,population=populationSize()){
  const hp=imp?power[1]:100+2*bonus,armor=player?25+bonus:botRoles[p.id??skeletonId].armor;
  p.spawnHealth=hp;p.recovery=0;
  const immune=player?spawnShield:imp?0:start?.7:1.35;
- Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp,armor,salvo:0,rush:0,dodge:0,vx:0,vy:0,dead:0,angle:atan2(N/2-pos.y,N/2-pos.x),cool:.28,immune,gun:1,owned:1<<1,ammo,pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:-1,lastGun:null,think:0,strafe:1,react:.6});
- // Corner spawns look along the staircase, clear of the corner buttresses.
- if(mapId===0&&abs(pos.x-N/2)===8&&abs(pos.y-N/2)===8)p.angle=pos.y<N/2?Math.PI/2:-Math.PI/2;
+ Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp,armor,salvo:0,rush:0,dodge:0,vx:0,vy:0,dead:0,angle:spawnAngle(pos),cool:.28,immune,gun:1,owned:1<<1,ammo,pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:-1,lastGun:null,think:0,strafe:1,react:.6});
  if(!player){
   p.quietSince=clock;p.windup=0;
   if(investigator===p)investigator=null;
@@ -2513,9 +2548,16 @@ function tick(dt){
  fadeArc(p,dt);
  if(p.dead){
   gravity(p,dt);p.dead-=dt;
+  if(!human(p)&&!p.rift&&p.dead<=riftTime)openRift(p,reinforcement(p));
   if(p.dead<=0){
    if(p.paused){p.dead=awaitingResume;continue}
-   if(!human(p))p.id=reinforcement(p);
+   if(p.rift){
+    // If someone stepped onto the opening, warn again at a clear start.
+    if(players.some(q=>q!==p&&!q.dead&&dist(q,p.rift.point)<.7)){
+     p.dead=riftTime;openRift(p,p.rift.id);continue
+    }
+    p.id=p.rift.id
+   }
    spawn(p)
   }
   continue
@@ -2841,6 +2883,43 @@ function drawSprite(img,X,Y,wide,s){
  if(img.sheet)g.drawImage(img.sheet,img.x,img.y,img.width,img.height,x,y,w,h);
  else g.drawImage(img,x,y,w,h)
 }
+// Each start is centered on a flat tile. Sample the opening in that tile's
+// world coordinates so it shares the floor's perspective and occlusion.
+const floorRifts=Array(N*N).fill(null);
+function riftSurface(p){
+ const {point,remaining=p.dead}=p.rift,t=clamp(1-remaining/riftTime);
+ const open=min(1,.15+t*4,(1-t)*6);
+ return {point,t,open,radius:.48*open}
+}
+function riftPixel(rift,x,y){
+ const {point,t,radius}=rift,dx=x-point.x,dy=y-point.y;
+ const d=dx*dx+dy*dy;
+ if(d>=radius*radius)return 0;
+ const r=sqrt(d)/radius,angle=atan2(dy,dx);
+ const flame=sin(angle*6-t*TAU*4+r*9);
+ if(r>.96)return 0xff0814ca;
+ if(r>.81)return flame>.2?0xffabfaff:0xff28acff;
+ if(r>.72+.035*flame)return 0xff074bff;
+ const heat=r*r*(1.15+.62*sin(angle*3+r*16-t*TAU*3));
+ return testColor(38+164*heat,4+22*heat,24+9*heat)
+}
+// Cut the rising sprite at the projected floor, then release the mask as
+// the rim closes so the last pose matches the living sprite at any pitch.
+function drawRift(img,x,y,size,baseY,rift){
+ const {t,open}=rift,rise=clamp((t-.18)/.77),lift=rise*rise*(3-2*rise);
+ if(open>0){
+  // Let the airborne glow fade to zero at the floor instead of slicing it
+  // in half with the depth mask. The ring supplies its own light below.
+  const radius=size*.45*open;
+  glow(x,baseY-radius,radius,'#ff45007f')
+ }
+ if(lift>0){
+  const cut=baseY+max(0,y+size*.5-baseY)*(1-open);
+  g.beginPath();g.rect(x-size,y-size,size*2,max(0,cut-y+size));g.clip();
+  g.globalAlpha=.5+.5*lift;
+  drawSprite(img,x,y+(baseY+size*.5-y)*(1-lift),img.width/img.height*size,size)
+ }
+}
 function berserkPulse(time){
  // Two soft beats, then a rest. Use the smooth view clock between network frames.
  const phase=time%.75;
@@ -2863,6 +2942,11 @@ function world(){
  }
  const layout=layouts[mapId],{lighting:{floor:floorLight,walls,horizon:shadowLine,heights:surfaceHeights,torches},cells}=activeLevel;
  const flashes=lightCombat(m,surfaceHeights);
+ floorRifts.fill(null);
+ if(!arenaWaiting())for(const p of players)if(p.rift){
+  const rift=riftSurface(p),{x,y}=rift.point;
+  floorRifts[floor(x)+floor(y)*N]=rift
+ }
  const ice=mapId===1,mill=mapId===2;
  const {tex,horizon}=layout.art;
  const pool=tex['~'],flow=ice?0:64*floor(clock*(mill?6:11));
@@ -2934,7 +3018,12 @@ function world(){
  }
  function floorPixel(cell,idx,t,ax,ay){
   const {kind,top,plateArt}=cell;
-  const u=floor((m.x+t*ax)*64),r=floor((m.y+t*ay)*64);
+  const x=m.x+t*ax,y=m.y+t*ay,rift=floorRifts[cell.bx+cell.by*N];
+  if(rift){
+   const pixel=riftPixel(rift,x,y);
+   if(pixel)return pixel
+  }
+  const u=floor(x*64),r=floor(y*64);
   const j=(u&63)+((r&63)<<6);
   if(plateArt)return plateArt[j];
   if(kind==='~')return pool[(j+flow)&4095];
@@ -3069,7 +3158,22 @@ function world(){
  list.push({X,Y,s,d,img,baseY:base?base.Y:Y,...extra})
  }
  const heights=[1.1,.78,1.02,1.04,.91,1.1];
- for(const q of players)if(q!==m&&!q.dead){
+ for(const q of players)if(q!==m){
+  if(q.rift){
+   const {point,id}=q.rift,tier=botRoles[id].tier,height=heights[tier];
+   const actor={...point,angle:spawnAngle(point),anim:0};
+   const img=currentArt.enemy(actor,m,tier,clock);
+   const rift=floorRifts[floor(point.x)+floor(point.y)*N],{t,open,radius}=rift;
+   const z=ground(point.x,point.y),hover=tier===4?.09*clamp((t-.8)*5):0;
+   project(point,z+height*.5+hover,height,img,{rift,shadow:true,aspect:1.4});
+   for(let i=0;i<14&&open>0;i++){
+    const phase=(i*.373+t*1.65)%1,a=i*2.4+t*2,r=radius*(.9-.32*phase);
+    const spark={x:point.x+cos(a)*r,y:point.y+sin(a)*r};
+    project(spark,z+phase*open*(.4+i%4*.2),.028*(1-.65*phase),null,{color:i%3?'#ff6020':'#fff895'})
+   }
+   continue
+  }
+  if(q.dead)continue;
   const tier=q.peer?0:botRoles[q.id].tier;
   const height=heights[tier];
   const hover=tier===4?.09+.035*sin(q.anim):0;
@@ -3160,7 +3264,7 @@ function world(){
  for(let p of particles)project(p,p.z,p.size,null,{color:p.c});
  list.sort((a,b)=>b.d-a.d);
  g.save();g.beginPath();g.rect(0,0,w,h);g.clip();
- for(let {X,Y,s,d,img,q,corpse,light,shadow,color,aspect,baseY,rail,flip} of list){
+ for(let {X,Y,s,d,img,q,corpse,light,shadow,color,aspect,baseY,rail,flip,rift} of list){
  if(rail){
   const {x,y,heat}=rail,px=floor((X+x)/2),py=floor((Y+y)/2);
   if(px>=0&&px<w&&py>=0&&py<h&&depthAt(px,py)>=d){
@@ -3203,6 +3307,7 @@ function world(){
  }else if(corpse)img=model(suitArt(palette(corpse)),corpse.id,0,0,false,-1,palette(corpse),corpse.gun);
  g.clip();
  if(flip||img.flip){g.translate(2*X,0);g.scale(-1,1)}
+ if(rift!=null){drawRift(img,X,Y,s,baseY,rift);g.restore();continue}
  if(shadow){g.beginPath();g.ellipse(X,baseY,wide*.45,wide*.1,0,0,TAU);g.fillStyle='#10091496';g.fill()}
  if(q&&q.immune>0)g.globalAlpha=.5+sin(clock*24)*.25;
  if(aura){

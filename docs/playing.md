@@ -44,7 +44,9 @@ From 1:00 remaining to 0:10, each new enemy is gradually more likely to be a sho
 
 Players normally respawn after 2.1 seconds. In online rooms above eight players, the delay shortens with each additional player, with another 0.2 to 0.3 seconds taken off when Second Wind is active. You can still take damage with the online arena menu open. If you die, the countdown runs while the menu is open. Once it ends, you respawn as soon as you resume play, with your full spawn shield.
 
-The game picks from eligible types when a bot joins or respawns. A living bot keeps its type. Its score carries over to its next life. Each arena allows one living gunship and one living hunter. Locked or occupied types share their chances proportionally among the remaining types.
+Watch for **fiery floor portals**. During the last 0.7 seconds of a bot’s respawn, a ring opens and the enemy rises through it. It can’t attack or take damage until the ring closes. If someone stands on the opening, the portal reopens elsewhere with a fresh warning. Bots filling empty seats mid-round arrive the same way. Only cyan portals teleport you.
+
+The game picks from eligible types when a bot joins or its portal opens. A living bot keeps its type. Its score carries over to its next life. Each arena allows one living gunship and one living hunter. Locked or occupied types share their chances proportionally among the remaining types.
 
 The timer resets on every new map. If you join an online round in progress, the arena keeps its current tier and looks for a spawn point away from opponents and their lines of sight.
 
