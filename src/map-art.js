@@ -20,31 +20,54 @@ export const regions=[
  ]
 ];
 
-// Each pose has five rows (tiers) and five columns (front through back).
-// Reference the decoded sheet directly instead of copying 75 canvases.
-const cellWidth=192,cellHeight=144;
-// Hunter weak points in tile pixels, per pose. Rear views hide the brow.
+// Each tier spans three rows of 20 tiles. The first 15 are the full
+// frontal animation. Other angles share recovery, hit and fall poses.
+const cellWidth=160,cellHeight=128;
+const angledFrames=[2,0,3,1,2,3,4,5,4,6,6,7,8,9,10];
+const angles=[0,1,2,3,4,3,2,1];
+// Hunter forehead anchors in tile pixels. Rear views hide the weak point.
 const brows=[
- [[[99,29],[99,27],[100,28]],[[98,24],[103,25],[109,27]],[[98,28],[99,28],[94,29]]],
- [[[98,32],[98,34],[111,37]],[[100,32],[101,34],[112,36]],[[100,34],[99,34],[111,36]]],
- [[[98,30],[101,30]],[[99,30],[104,30]],[[97,30],[100,30]]]
+ [[80,26],[83,26],[86,27]],
+ [[80,29],[83,30],[91,32]],
+ [[80,27],[84,27]]
 ];
+
+function enemyFrame(actor,tier,clock){
+ if(actor.hurt>0||actor.stagger>clock)return 9;
+ if(actor.hurt<0&&actor.hurt>-.06&&actor.burst<=0)return 5;
+ if(actor.windup>0||actor.charging>clock)return 6;
+ const age=.095-actor.burst;
+ if(actor.immune<=0&&age>=0){
+  // The strike starts on actual contact. Let each shot of a volley
+  // recoil independently, even during the hunter's shortest burst.
+  const strike=tier>=4?.075:tier===2?.16:.11;
+  if(age<strike)return 7;
+  if(age<strike+(tier>=4?.09:.13))return 8;
+  if(age<strike+.2)return 4;
+ }
+ return Math.floor(actor.anim)&3
+}
+
 function enemyViews(sheet,id){
- const poses=[0,1,2].map(pose=>[0,1,2,3,4].map(row=>
-  [0,1,2,3,4,3,2,1].map((column,view)=>{
-   const point=row===4&&brows[id][pose][column];
-   return {sheet,x:column*cellWidth,y:(pose*5+row)*cellHeight,width:cellWidth,height:cellHeight,
-    flip:view>4,brow:point&&[point[0]/cellWidth,point[1]/cellHeight]}
+ const poses=Array.from({length:5},(_,row)=>angles.map((column,view)=>
+  Array.from({length:15},(_,frame)=>{
+   const tile=row*60+(column?15+(column-1)*11+angledFrames[frame]:frame);
+   const point=row===4&&frame<10&&brows[id][column];
+   return {sheet,x:tile%20*cellWidth,y:Math.floor(tile/20)*cellHeight,
+    width:cellWidth,height:cellHeight,flip:view>4,
+    brow:point&&[point[0]/cellWidth,point[1]/cellHeight]}
   })
  ));
- return (actor,viewer,tier,fallen=false)=>{
-  // Facing is relative to the observer's position, independent of camera yaw.
+ return (actor,viewer,tier,clock=0)=>{
   const bearing=Math.atan2(viewer.y-actor.y,viewer.x-actor.x);
   const view=Math.round((bearing-actor.angle)*4/Math.PI)&7;
-  const age=.095-actor.burst;
-  const firing=actor.immune<=0&&age>=0&&age<.2;
-  const pose=fallen?0:firing?2:Math.floor(actor.anim)&1;
-  return poses[pose][tier-1][view]
+  const frames=poses[tier-1][view];
+  if(actor.lifetime!=null){
+   const age=actor.lifetime-actor.t;
+   return frames[age<.2?10:age<.35?11:age<.5?12:age<.7?13:14]
+  }
+  const frame=enemyFrame(actor,tier,clock);
+  return frames[frame]
  }
 }
 

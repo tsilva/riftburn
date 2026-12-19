@@ -2092,7 +2092,7 @@ function spray(x,y,z,c,n,power){
 }
 function notify(s){notice=s;noteTime=1.5}
 function leaveRemains(p,t){
- corpses.push({x:p.x,y:p.y,z:surfaceZ(p.x,p.y),angle:p.angle,id:p.id,peer:p.peer,slot:p.slot,gun:p.gun,broken:p.broken,t})
+ corpses.push({x:p.x,y:p.y,z:surfaceZ(p.x,p.y),startZ:p.z,lifetime:t,angle:p.angle,id:p.id,peer:p.peer,slot:p.slot,gun:p.gun,broken:p.broken,t})
 }
 function earnRecovery(p,q,shot,amount){
  // Only credit actual damage from this life. A delayed rocket can outlive
@@ -2958,11 +2958,12 @@ function world(){
  const base=extra.shadow&&camera.project(forward,right,surfaceZ(p.x,p.y)-eye);
  list.push({X,Y,s,d,img,baseY:base?base.Y:Y,...extra})
  }
+ const heights=[1.1,.78,1.02,1.04,.91,1.1];
  for(const q of players)if(q!==m&&!q.dead){
   const tier=q.peer?0:botRoles[q.id].tier;
-  const height=[1.1,.78,1.02,1.04,.91,1.1][tier];
+  const height=heights[tier];
   const hover=tier===4?.09+.035*sin(q.anim):0;
-  const sprite=q.peer?null:currentArt.enemy(q,m,tier);
+  const sprite=q.peer?null:currentArt.enemy(q,m,tier,clock);
   project(q,q.z+height*.5+hover,height,sprite,{q,aspect:q.peer?modelAspect:undefined,shadow:true,light:empowered(q)?'#ff00196b':null})
  }
  if(berserk?.x!=null){
@@ -2970,7 +2971,15 @@ function world(){
   project(d,ground(d.x,d.y)+.65+.09*sin(clock*3.6),.82+.035*sin(clock*5),items.berserk,{light:'#ff002448',shadow:true})
  }
  for(const p of corpses){
-  project(p,p.z+.054,.11,null,{corpse:p,aspect:5.2,shadow:true})
+  if(p.peer){
+   project(p,p.z+.054,.11,null,{corpse:p,aspect:5.2,shadow:true});
+   continue
+  }
+  // Draw falling enemies at living scale. Empty space above the wreckage
+  // belongs to the animation. Drop airborne bodies onto the local floor.
+  const tier=botRoles[p.id].tier,height=heights[tier],age=p.lifetime-p.t;
+  const lift=max(0,p.startZ-p.z+(tier===4?.09:0)-12*age*age);
+  project(p,p.z+lift+height*.5,height,currentArt.enemy(p,m,tier),{shadow:true})
  }
  for(const group of [drops,enemyDrops])for(const d of group)if(d.k!=='w'&&d.t<=0&&dist(m,d)>.44){
   if(d.until&&d.until-clock<2&&floor(clock*6)%2)continue;
@@ -3081,7 +3090,7 @@ function world(){
  if(q?.peer){
   const gun=visibleGun(q),shot=q.immune>0||q.lastGun!=null&&q.burst<=0?-1:firingFrame(gun,q.burst);
   img=model(q.id,q.angle-atan2(m.y-q.y,m.x-q.x),q.anim,q.air,shot,palette(q),gun,q.ammo[5]%2?-1:1)
- }else if(corpse)img=corpse.peer?model(corpse.id,0,0,false,-1,palette(corpse),corpse.gun):currentArt.enemy(corpse,m,botRoles[corpse.id].tier,true);
+ }else if(corpse)img=model(corpse.id,0,0,false,-1,palette(corpse),corpse.gun);
  g.clip();
  if(flip||img.flip){g.translate(2*X,0);g.scale(-1,1)}
  if(shadow){g.beginPath();g.ellipse(X,baseY,wide*.45,wide*.1,0,0,TAU);g.fillStyle='#10091496';g.fill()}
@@ -3094,7 +3103,7 @@ function world(){
  }
  if(q&&!room&&q.stagger>clock)g.filter='brightness('+ (1.45+.45*sin(clock*24))+') sepia(1) saturate(6)';
  else if(q?.windup>0)g.filter='brightness(180%) saturate(180%)';
- else if(q&&q.hurt>0)g.filter='brightness(210%)';
+ else if(q&&q.hurt>(q.peer?0:.07))g.filter='brightness(180%)';
  drawSprite(img,X,Y,wide,s);
  if(q&&!room){
   // Damage accumulates on the visible sprite, inside the wall mask.

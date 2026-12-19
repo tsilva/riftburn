@@ -22,14 +22,23 @@ function testMap(id){
 test('each map ships transparent sprites for all poses, gear and projectiles',()=>{
  for(const [id,name] of ['crucible','frost','cinder'].entries()){
   const {enemy}=testMap(id),mobs=[];
-  for(let tier=1;tier<=5;tier++)for(const [anim,burst] of [[0,-1],[1,-1],[0,.095]]){
-   for(let i=0;i<5;i++){
-    const {x,y,width,height}=enemy({x:0,y:0,angle:-i*Math.PI/4,anim,burst,immune:0},{x:1,y:0},tier);
-    mobs.push([x,y,width,height])
+  const states=[
+   ...[0,1,2,3].map(anim=>({anim})),{burst:-.17},{burst:-.22},{hurt:-.03},{windup:.3},
+   {burst:.095},{burst:-.08},{burst:-.04},{hurt:.1},
+   ...[0,.25,.4,.6,1].map(age=>({lifetime:8,t:8-age}))
+  ];
+  for(let tier=1;tier<=5;tier++)for(let i=0;i<5;i++){
+   const tiles=new Set();
+   for(const state of states){
+    const actor={x:0,y:0,angle:-i*Math.PI/4,anim:0,burst:-1,immune:0,...state};
+    const {x,y,width,height}=enemy(actor,{x:1,y:0},tier);
+    tiles.add([x,y,width,height].join(','))
    }
+   assert.equal(tiles.size,i===0?15:11);
+   for(const tile of tiles)mobs.push(tile.split(',').map(Number))
   }
-  assert.equal(new Set(mobs.map(String)).size,75);
-  for(const [group,rects,count] of [['enemies',mobs,75],['weapons',regions[id].flat(),16]]){
+  assert.equal(new Set(mobs.map(String)).size,295);
+  for(const [group,rects,count] of [['enemies',mobs,295],['weapons',regions[id].flat(),16]]){
    const data=readFileSync('src/'+name+'-'+group+'.webp');
    assert.equal(data.toString('ascii',8,16),'WEBPVP8X');
    assert(data[20]&16);
@@ -52,21 +61,43 @@ test('enemy faces the target, shows its back to a pursuer and turns in eight sec
     const observer={x:5+Math.cos(a),y:2+Math.sin(a),angle:1.6};
     for(let tier=1;tier<=5;tier++){
      const pose=enemy(actor,observer,tier);
-     assert.equal(pose.x,column*pose.width);
+     const tile=pose.y/pose.height*20+pose.x/pose.width;
+     assert.equal(tile,(tier-1)*60+(column?17+(column-1)*11:0));
      assert.equal(pose.flip,view>4);
      if(column>=3||tier<5)assert(!pose.brow);
      const firing=enemy({...actor,burst:.07},observer,tier);
-     assert.equal(firing.x,pose.x);assert.equal(firing.flip,pose.flip);
-     assert.equal(firing.y,pose.y+pose.height*10);
-     assert.equal(enemy({...actor,burst:.07},observer,tier,true),pose)
+     assert.equal(firing.flip,pose.flip);
+     assert.notEqual(firing,pose);
+     const fallen=[0,.25,.4,.6,.75,7].map(age=>enemy({...actor,lifetime:8,t:8-age,hurt:1},observer,tier));
+     assert.equal(new Set(fallen).size,5);
+     assert.equal(fallen[4],fallen[5]);
+     assert(fallen.every(frame=>frame.flip===pose.flip&&!frame.brow))
     }
    }
   }
   // Looking east, an enemy moving south crosses from left to right.
   const right=enemy({...actor,angle:Math.PI/2},{x:0,y:2},1);
-  assert.equal(right.flip,false);assert.equal(right.x,2*right.width);
+  assert.equal(right.flip,false);assert.equal(right.x,8*right.width);
   assert.equal(enemy({...actor,angle:-Math.PI/2},{x:0,y:2},1).flip,true)
  }
+});
+
+test('movement, hit recovery, windup and volleys use the simulation timeline',()=>{
+ const {enemy}=testMap(0);
+ const frame=(overrides,tier=5)=>enemy({x:0,y:0,angle:0,burst:-1,anim:0,immune:0,...overrides},{x:1,y:0},tier,2);
+ const walk=[0,1,2,3,4].map(anim=>frame({anim}));
+ assert.equal(new Set(walk).size,4);
+ assert.equal(walk[0],walk[4]);
+ const hit=frame({hurt:.12}),shot=frame({burst:.095}),charged=frame({charging:2.1});
+ assert.equal(frame({windup:.3}),charged);
+ assert.equal(frame({charging:1.9}),walk[0]);
+ assert.equal(frame({burst:.095,hurt:.1}),hit);
+ assert.equal(frame({stagger:2.2}),hit);
+ assert.equal(frame({burst:.095,immune:1}),walk[0]);
+ assert.equal(frame({hurt:-.07}),walk[0]);
+ assert.equal(new Set([walk[0],hit,charged,shot,frame({burst:.005}),frame({hurt:-.03})]).size,6);
+ assert.equal(frame({burst:.005},2),frame({burst:.095},2));
+ assert.notEqual(frame({burst:.005},4),frame({burst:.095},4));
 });
 
 const suit=['#119aab','#6ffdfc','#154169','#48ffee'];

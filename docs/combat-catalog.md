@@ -41,7 +41,18 @@ Map and tier together identify a variant for late joiners. Keep client and arena
 
 ## Sprite sheets
 
-Each enemy sheet contains three groups of five rows for idle, stride and attack. Each group lists tiers 1 through 5. The five 192 × 144 cells across each row show front, front right, right, back right and back. Keep the feet on the same baseline. The renderer mirrors the three angled views for the left side. Avoid lettering and other details that must stay on one side. Set the hunter’s visible forehead positions in `brows` in tile pixels.
+Each enemy WebP contains 20 columns and 15 rows of 160 × 128 tiles. Each tier occupies three rows, read from left to right. Keep the feet on the same baseline even as bodies fall.
+
+| Tiles within tier | Facing | Frames in order |
+| --- | --- | --- |
+| 0–14 | Front | Four steps or wingbeats, ready, hit recovery, windup, strike, recoil, hurt, five stages of death |
+| 15–25 | Front right | Two extra steps, ready, stride, windup, strike, hurt, four stages of collapse |
+| 26–36 | Right | Same order as front right |
+| 37–47 | Back right | Same order as front right |
+| 48–58 | Back | Same order as front right |
+| 59 | Reserved | Empty |
+
+The renderer mirrors the three angled views for the left side. Avoid lettering and other details that must stay on one side. Set the hunter’s visible forehead positions in `brows` in tile pixels. The angled views alternate the ready and stride poses with the two extra steps. They reuse the windup for recoil and start death with the hurt frame. The final pose stays until the existing remains timer expires.
 
 The renderer picks the nearest 45° view from the enemy’s heading and the direction to the observer. Check a circle around a stationary enemy, then watch a strafing enemy fire. It should face its target even when moving sideways.
 
