@@ -154,9 +154,51 @@ require('./simulation.cjs')(`
  console.log('Fixed focal length, steep projection, terrain profiles and drop navigation passed')
 `);
 
+const lightingSource=require('node:fs').readFileSync('src/lighting.js','utf8').replaceAll('export ','')+
+ source.slice(source.indexOf('const lightSize='),source.indexOf('function sprite('));
+require('./simulation.cjs')(`
+ ${lightingSource}
+ const heights=new Float32Array(16*16);
+ heights[4*16+4]=2;
+ const baked=bakeLights(0,heights,[]),red=(x,y)=>baked.floor[y*64+x]&1023;
+ // Shadow extends southeast, then clears. The other side has only contact shade.
+ assert(red(25,21)<red(7,21));
+ assert.equal(red(48,33),red(7,21));
+ assert(red(15,18)<red(14,18)&&red(14,18)<red(12,18));
+ assert.equal(red(16,16),red(7,21));
+ const source={x:4,y:4,color:'fire',radius:2,strength:1};
+ for(let id=0;id<3;id++){
+  const bright=bakeLights(id,heights,[source]),plain=bakeLights(id,heights,[]);
+  const i=32*64+32,spill=bright.floor[i]-plain.floor[i];
+  assert.equal(bright.floor[0],plain.floor[0]);
+  assert(id===1?spill>>20>(spill&1023):(spill&1023)>spill>>20)
+ }
+ const lights=weaponLights(64);
+ for(let i=20;i>=0;i--)lights.add(4,4,.5,[1,.5,0],150,i);
+ let visits=0;
+ const field=lights.paint(heights,()=>++visits);
+ assert.equal(visits,6);assert(field[32*64+32]>0);assert.equal(field[0],0);
+ lights.add(4,4,.5,[1,1,1],100,1);
+ assert(!lights.paint(heights,()=>false).some(Boolean));
+ lights.add(4,4,8,[1,1,1],100,1);
+ assert(!lights.paint(heights,()=>true).some(Boolean));
+ startMatch(0);players=[me];me.burst=0;
+ const terrainLight=lighting(activeLevel);
+ const combat=()=>lightCombat(me,terrainLight.heights);
+ const rocket={x:me.x,y:me.y,z:me.z+.54,gun:2,owner:me};
+ orbs=[rocket];assert(combat().some(Boolean));
+ orbs=[];assert(combat().some(Boolean));
+ clock+=.2;assert(!combat().some(Boolean));
+ me.burst=.09;me.gun=3;
+ const beam=combat().find(Boolean);
+ assert(beam>>20>(beam&1023));
+ me.burst=0;assert(!combat().some(Boolean));
+ console.log('Directional shade, contact bands, colored spill, bounded weapon lights and impact fade passed')
+`);
+
 // Baking the next map must not activate it or read geometry from this one.
 require('./simulation.cjs')(`
- ${source.slice(source.indexOf('const lightSize='),source.indexOf('function sprite('))}
+ ${lightingSource}
  ${source.slice(source.indexOf('function renderCells('),source.indexOf('function traceProfile('))}
  const plates=[1,2,3,4],fieldArt=[0,1,2,3].map(pixels=>({pixels}));
  const current=activeLevel,originalSeed=seed;
@@ -242,7 +284,7 @@ require('./simulation.cjs')(`
  const horizon=Uint32Array.from({length:1536*256},(_,i)=>0xff000000+i);
  for(const layout of layouts)layout.art={tex,horizon};
  const surface=()=>({}),renderScale=()=>({value:.4}),depthLookup=()=>null;
- ${source.slice(source.indexOf('const lightSize='),source.indexOf('function sprite('))}
+ ${lightingSource}
  ${source.slice(source.indexOf('let frame,depth'),source.indexOf('// Art follows activation'))}
  ${source.slice(source.indexOf('const testColor='),source.indexOf('function drawBadges'))}
  ${source.slice(source.indexOf('let lavaSea,'),source.indexOf(' if(reduced){'))}

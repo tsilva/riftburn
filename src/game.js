@@ -1,3 +1,4 @@
+import {lightScale,bakeLights,weaponLights} from './lighting.js';
 import {renderScale,depthLookup} from './render-scale.js';
 import {enemyTiers,weaponTiers,combatRoster,rosters} from './combat-catalog.js';
 import {touchControls} from './touch.js';
@@ -493,18 +494,14 @@ function environment(ice){
  }finally{g=previous;seed=previousSeed}
 }
 // Only the renderer needs a light field. Bake it once per visited map.
-const lightSize=N*16;
-// Every light is centered on the same subpixel grid. Reuse its falloff.
-let falloff;
+const lightSize=N*lightScale;
+const neutralLight=128|(128<<10)|(128<<20),iceLight=120|(146<<10)|(152<<20);
 function lighting(level){
- const {map,id}=level;
- falloff??=Float64Array.from({length:107*107},(_,i)=>
-  max(0,1-hypot((i%107-53)/16,(floor(i/107)-53)/16)/3.3)**2);
- const lm=new Float32Array(lightSize*lightSize),torches=[];
+ const {map,id,travel}=level,torches=[],sources=[];
+ const liftColors=[null,[18,112,52],[23,68,135],[110,32,144]];
+ const heights=Float32Array.from(level.terrain,(_,i)=>surfaceZ((i%D+.5)/2,(floor(i/D)+.5)/2,level));
  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
-  const k=map[y][x];
-  if(!ammoTile(k)&&!'~nT'.includes(k))continue;
-  const cx=x+.5,cy=y+.5;
+  const k=map[y][x],tile=travel[x+y*N],cx=x+.5,cy=y+.5;
   if(k==='T'){
    const dx=Math.sign(centerTile-x),dy=Math.sign(centerTile-y);
    for(const [a,b] of [[0,dy],[dx,0],[0,-dy],[-dx,0]]){
@@ -512,15 +509,63 @@ function lighting(level){
     torches.push({x:cx+a*.63,y:cy+b*.63});break
    }
   }
-  for(let j=max(0,cy*16-53);j<min(lightSize,cy*16+54);j++)
-   for(let i=max(0,cx*16-53);i<min(lightSize,cx*16+54);i++)
-    lm[j*lightSize+i]+=(k==='T'?1.5:k==='~'?.65:.72)*falloff[(j-cy*16+53)*107+i-cx*16+53]
+  if(k==='~'||k==='T'||k===(id===1?'B':'W')){
+   sources.push({x:cx,y:cy,color:k==='T'||k==='~'?'fire':'window',radius:k==='T'?2.65:2,strength:k==='T'?.9:.65})
+  }else if(tile?.exit||tile?.tier){
+   const color=tile.exit?[9,103,133]:liftColors[tile.tier];
+   sources.push({x:cx,y:cy,color,radius:2.1,strength:1})
+  }else if(ammoTile(k)||k==='n')sources.push({x:cx,y:cy,color:'fire',radius:1.75,strength:.38})
  }
  if(id===0){
   for(let x of [7,13])for(let y of [4,16])torches.push({x:inset+x+(x<10?1.13:-.13),y:inset+y+.5});
   for(let x of [4,16])for(let y of [4,16])torches.push({x:inset+x+.5,y:inset+y+(y<10?1.13:-.13)})
  }
- return {lm,torches}
+ if(id!==1)for(const {x,y} of torches)sources.push({x,y,color:'fire',radius:2,strength:.8});
+ return {...bakeLights(id,heights,sources),torches}
+}
+
+const combatLights=weaponLights(lightSize);
+const violet=[.79,.28,1],amber=[1,.52,.16],cyan=[.17,.82,1],ember=[1,.29,.06];
+let previousOrbs=[],blastLights=[],lastScene,lastRound,lastClock;
+function lightCombat(m,heights){
+ const blast=mapId===1?cyan:ember;
+ const add=(p,color,power,z=p.z)=>combatLights.add(p.x,p.y,z,color,power,dist(m,p));
+ if(arenaWaiting()||lastScene!==activeLevel||lastRound!==roundId||clock<lastClock){
+  previousOrbs=[];blastLights=[]
+ }
+ lastScene=activeLevel;lastRound=roundId;lastClock=clock;
+ if(arenaWaiting())return combatLights.paint(heights);
+ // Online snapshots replace projectile objects. A vanished rocket leaves
+ // a short pulse at its last observed position, without a protocol change.
+ if(previousOrbs!==orbs){
+  for(const old of previousOrbs){
+   if(old.gun!==2)continue;
+   const flying=orbs.some(o=>o===old||room&&o.gun===2&&o.owner.slot===old.owner.slot&&o.t<=old.t&&dist(o,old)<2);
+   if(!flying)blastLights.push({x:old.x,y:old.y,z:old.z,until:clock+.18})
+  }
+  previousOrbs=orbs
+ }
+ for(let i=blastLights.length-1;i>=0;i--){
+  const p=blastLights[i];
+  if(p.until<=clock)blastLights.splice(i,1);
+  else add(p,blast,230*(p.until-clock)/.18)
+ }
+ for(const p of players){
+  if(!(p.burst>0)||p.dead||melee(p))continue;
+  const gun=visibleGun(p);
+  if(gun===fang)continue;
+  const color=gun===3?violet:gun===4?cyan:gun===2?blast:mapId===1?cyan:amber;
+  add(p,color,130*min(1,p.burst/(gun===5?.06:.095)),p.z+.54)
+ }
+ for(const o of orbs)add(o,o.gun===1?amber:blast,o.gun===1?86:165);
+ for(const r of rails){
+  const head=min(r.age*railSpeed,r.range),fade=1-(r.age-head/railSpeed)/railTail;
+  if(fade<=0)continue;
+  for(let t=head;t>=max(0,head-4);t-=2){
+   add({x:r.x+r.dx*t,y:r.y+r.dy*t,z:r.z+r.slope*t},violet,(170+60*r.charge)*fade*(1-(head-t)/7))
+  }
+ }
+ return combatLights.paint(heights,p=>sight(m,{x:p.x,y:p.y,z:p.z-.54}))
 }
 
 function sprite(w,h,draw,noise=0){
@@ -2570,10 +2615,8 @@ portals=Array.from({length:12},(_,i)=>{
 }
 
 const testColor=(r,g,b)=>(255<<24)|(min(255,b|0)<<16)|(min(255,g|0)<<8)|min(255,r|0);
-function shade(c,v,l){
- if(mapId===1)return testColor((c&255)*v*.95+5,((c>>8)&255)*v*(1.03+l*.24)+10,((c>>16)&255)*v*1.03+18);
- if(mapId===2)return testColor((c&255)*v*(1.12+l*.6)+7,((c>>8)&255)*v*(1.08+l*.14)+5,((c>>16)&255)*v+8);
- return testColor((c&255)*v*(1.14+l*1.03)+7,((c>>8)&255)*v*(1+l*.03)+3,((c>>16)&255)*v*.96+6)
+function shade(c,v,light){
+ return testColor((c&255)*v*(light&1023)+6,((c>>8)&255)*v*((light>>10)&1023)+4,((c>>16)&255)*v*(light>>20)+9)
 }
 function drawBadges(labels,width,height){
  const boxes=badgeBoxes(labels,width,height);
@@ -2762,7 +2805,8 @@ function world(){
   }
   return false
  }
- const layout=layouts[mapId],{lighting:{lm,torches},cells}=activeLevel;
+ const layout=layouts[mapId],{lighting:{floor:floorLight,walls,horizon:shadowLine,heights:surfaceHeights,torches},cells}=activeLevel;
+ const flashes=lightCombat(m,surfaceHeights);
  const ice=mapId===1,mill=mapId===2;
  const {tex,horizon}=layout.art;
  const pool=tex['~'],flow=ice?0:64*floor(clock*(mill?6:11));
@@ -2781,13 +2825,13 @@ function world(){
  }
  const buf=pixels,a=m.angle,cs=cos(a),sn=sin(a),
  velocity=walkSpeed(m),bob=sin(walk*2)*velocity*.0026,eye=cameraZ+(m.dead?.22:.55)+bob-(opts.shake?land:0);
- const stamp=++viewId,burst=max(0,m.burst),floorArt=tex.f,grateArt=tex.d;
+ const stamp=++viewId,floorArt=tex.f,grateArt=tex.d;
  function background(ray,rise,elevation,ax,ay){
   if(eye>2&&rise<0){
    const t=-(eye+3)/rise,u=m.x+t*ax,v=m.y+t*ay;
    if(ice){
     const color=pool[((floor(v*9)&63)<<6)+(floor(u*9)&63)];
-    return shade(color,.65/(1+t*f*.055),0)
+    return shade(color,.65/(1+t*f*.055)/128,iceLight)
    }else return lavaSea(u,v,t*f,clock)
   }else{
    const row=clamp(floor(216-138*Math.atan(elevation*ray.scale)),0,255);
@@ -2798,14 +2842,23 @@ function world(){
   const side=face<0,ax=m.x+d*ray.dx,ay=m.y+d*ray.dy;
   const u=floor((side?ax:ay)*64)&63;
   ray.u=(side?ray.dy>0:ray.dx<0)?63-u:u;
-  const light=lm[clamp(floor(ax*16),0,lightSize-1)+clamp(floor(ay*16),0,lightSize-1)*lightSize]||0;
-  ray.lt=light;
-  ray.v=(side?1.14:.86)/(1+d*.083)*(1+light*.58+burst*5/(1+d));
+  // Sample just outside the face, so it never casts a shadow on itself.
+  const facing=side?ray.dy:ray.dx;
+  const x=clamp(floor(ax*lightScale-(side?0:Math.sign(facing)*.5)),0,lightSize-1);
+  const y=clamp(floor(ay*lightScale-(side?Math.sign(facing)*.5:0)),0,lightSize-1);
+  const k=x+y*lightSize;
+  ray.lt=walls[k]+flashes[k];
+  ray.base=surfaceHeights[(y>>2)*D+(x>>2)];
+  // Leeward faces already get the reduced directional term.
+  ray.shadow=facing<0?ray.base:shadowLine[k];
+  ray.v=(facing<0?.66:side?.87:1.04)/(1+d*.083)/128;
   ray.col=tex[kind]
  }
  function wallPixel(ray,{kind,solid,base,top},elevation,d){
-  const {u,lt,v,col}=ray;
+  const {u,lt,col}=ray;
   let z=eye+elevation*d,c;
+  const gap=z-ray.base;
+  const v=ray.v*(z<ray.shadow?.64:1)*(gap<.1?.58:gap<.24?.8:1);
   if(solid&&z>=base){
    c=col[(clamp(floor((top-z)*128/(top-base)),0,127)<<6)+u];
    const lit=ice?(kind==='T'||kind==='B')&&((c>>8)&255)>210:
@@ -2816,7 +2869,7 @@ function world(){
    const trim=ice?0x00fdef95:mill?0x001d9df0:lip>1.08?0x00ffd351:0x002f9bff;
    c=shade(tex['#'][(j<<6)+u],v*.76,lt);
    if(j===0||j===1)c=shade(0x00c5d0e0,v,lt);
-   if(j===2||j===3)c=shade(trim,1.08,0);
+   if(j===2||j===3)c=shade(trim,1.08/128,neutralLight);
    if(j===4||j===5)c=0xff151015;
    if(!ice&&j>6&&j%16<2)c=shade(0x00292b34,v,lt);
    if(!ice&&j>7&&(u<4||u>=60))c=shade(tex.P[(j<<6)+u],v,lt)
@@ -2829,8 +2882,9 @@ function world(){
   const j=(u&63)+((r&63)<<6);
   if(plateArt)return plateArt[j];
   if(kind==='~')return pool[(j+flow)&4095];
-  const l=lm[(u>>2)+(r>>2)*lightSize]||0;
-  const v=1.15/(1+t*f*.113)*(.82+l*.62+burst*4);
+  const k=(u>>3)+(r>>3)*lightSize;
+  const l=floorLight[k]+flashes[k];
+  const v=1/(1+t*f*.113)/128;
   let c=(cell.grate?grateArt:floorArt)[j];
   if(cell.tread){
    const {bx,by}=cell;
