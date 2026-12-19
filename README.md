@@ -6,6 +6,12 @@
   <!-- repo-tagline:end -->
 </p>
 
+<p align="center">
+  <a href="https://github.com/tsilva/riftburn/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/tsilva/riftburn/ci.yml?branch=main&amp;label=CI" alt="CI workflow status on main" /></a>
+  <a href="https://github.com/tsilva/riftburn/actions/workflows/production-delivery.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/tsilva/riftburn/production-delivery.yml?branch=main&amp;label=Deploy" alt="Production delivery workflow status on main" /></a>
+  <a href="https://github.com/tsilva/riftburn/blob/main/docs/playing.md"><img src="https://img.shields.io/badge/Node.js-24%2B-blue" alt="Node.js 24+" /></a>
+</p>
+
 [Play Riftburn](https://riftburn.tsilva.eu/) with your keyboard and mouse or rotate your phone to landscape. No account or installation needed. Compete with up to 20 players across three rotating maps.
 
 ## Play
