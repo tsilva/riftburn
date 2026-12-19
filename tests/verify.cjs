@@ -197,6 +197,37 @@ require('./simulation.cjs')(`
  console.log('Directional shade, contact bands, colored spill, bounded weapon lights and impact fade passed')
 `);
 
+// Tag the four corners and a gold chevron to check the sheet's orientation
+// and the illumination of a stationary plate across the animation cycle.
+{
+ const assert=require('node:assert/strict');
+ const {launchArt}=require('../src/launch-art.js');
+ const atlas=new Uint32Array(256*256);
+ atlas[0]=1;atlas[128]=2;atlas[128*256]=3;atlas[128*256+128]=4;
+ atlas[(128+20)*256+128+64]=0xff0099ff;
+ const gradient=()=>({addColorStop(){}});
+ const surface=(width,height)=>new Proxy({
+  canvas:{width,height,markers:0},getImageData(){return {data:atlas}},
+  createRadialGradient:gradient,createLinearGradient:gradient,
+  translate(){this.canvas.markers++}
+ },{get:(obj,key)=>obj[key]??(()=>{})});
+ const lifts=[null,...['#69ff82','#4eacff','#e067ff'].map(color=>({color}))];
+ const {plates,fieldArt}=launchArt({width:256,height:256},surface,lifts);
+ for(let tier=1;tier<=3;tier++){
+  const {pixels,frames}=fieldArt[tier];
+  assert.equal(frames.length,24);
+  assert(frames.every(c=>c.markers===tier));
+  assert(pixels.every(frame=>frame.length===128*128&&frame[0]===tier))
+ }
+ for(const [i,corner] of [127,16383,16256,0].entries()){
+  assert(plates[i].every(frame=>frame[corner]===4))
+ }
+ const north=plates[3].map(frame=>frame[20*128+64]);
+ assert(new Set(north).size>2);
+ assert.deepEqual(plates[0].map(frame=>frame[64*128+107]),north);
+ console.log('Lift markers match all three tiers and animated ramp textures turn with the launch direction')
+}
+
 // Baking the next map must not activate it or read geometry from this one.
 require('./simulation.cjs')(`
  ${lightingSource}
@@ -283,7 +314,7 @@ require('./simulation.cjs')(`
  const W=550,H=360,ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})};
  let g;
  const tile=Uint32Array.from({length:8192},(_,i)=>0xff103000+i);
- const plates=Array(4).fill(tile),fieldArt=plates.map(pixels=>({pixels}));
+ const plates=Array(4).fill(Array(12).fill(new Uint32Array(128*128))),fieldArt=plates.map(pixels=>({pixels}));
  const portals=new Uint32Array(768*736);
  const tex=new Proxy({}, {get:()=>tile});
  const horizon=Uint32Array.from({length:1536*256},(_,i)=>0xff000000+i);

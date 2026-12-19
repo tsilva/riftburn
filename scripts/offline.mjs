@@ -25,6 +25,8 @@ const code = read('src/game.js')
   .replace("import('../image-assets/avatars/heads.webp?inline')", 'null')
   .replace("import('../image-assets/avatars/turns.webp?inline')", 'null')
   .replace("import('./suits.webp?inline')", 'null')
+  .replace("import('./launch.webp?inline')", () =>
+    'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/launch.webp','base64') + '"})')
   .replace("import('./portals.webp?inline')", () =>
     'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/portals.webp','base64') + '"})')
   .replace("import('./collectibles.webp?inline')", () =>
@@ -34,6 +36,7 @@ const code = read('src/game.js')
   .replace("import {lightScale,bakeLights,weaponLights} from './lighting.js';", () => read('src/lighting.js').replaceAll('export ', ''))
   .replace("import {enemyTiers,weaponTiers,combatRoster,rosters} from './combat-catalog.js';", () => read('src/combat-catalog.js').replaceAll('export ', ''))
   .replace("import {mapSprites} from './map-art.js';", () => read('src/map-art.js').replaceAll('export ', ''))
+  .replace("import {launchArt} from './launch-art.js';", () => read('src/launch-art.js').replaceAll('export ', ''))
   .replace("import {createEnemyLighting} from './enemy-light.js';", () => read('src/enemy-light.js').replaceAll('export ', ''))
   .replace('const offline=false;', 'const offline=true;')
   .replace("import {createScore} from './soundtrack.js';", () => score)
