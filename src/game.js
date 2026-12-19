@@ -1,6 +1,8 @@
+import {loadLayout} from 'virtual:riftburn-maps';
+import {pageCache} from './page-cache.js';
 import {lightScale,bakeLights,weaponLights} from './lighting.js';
 import {renderScale,depthLookup} from './render-scale.js';
-import {enemyTiers,weaponTiers,combatRoster,rosters} from './combat-catalog.js';
+import {enemyTiers,weaponTiers,combatRoster,collection} from './combat-catalog.js';
 import {touchControls} from './touch.js';
 import {connectRoom,readHighScores} from './room.js';
 import {model,modelAspect,tintedSprites} from './models.js';
@@ -21,6 +23,7 @@ import {createScore} from './soundtrack.js';
 'use strict';
 // The standalone build replaces public matchmaking with a bot race.
 const offline=false;
+const media=async name=>(await import('./media.js')).media(name);
 const screenEl=document.getElementById('screen'),ctx=screenEl.getContext('2d',{alpha:false});
 const cover=document.querySelector('#join img');
 const coverArt=matchMedia('(max-width: 800px)').matches
@@ -116,135 +119,9 @@ const perimeterAt=28;
 const ammoTile=k=>'123456'.includes(k);
 // Portal coordinates mark the clear approach tile, then the step into its wall.
 // Opposite faces let players keep their heading and momentum through the pair.
-const layouts=[
- {name:'The Crucible',roster:rosters.crucible,levels:['PIT','ALTAR','GALLERY'],
-  pillars:[[15,28],[28,18],[20,28],[22,8],[4,30],[2,21],[6,4]],
-  ramps:[[6,17,1,0],[30,18,-1,0]],portals:[[6,8,0,1],[30,30,0,-1]],
-  fields:[[6,3,1],[31,6,1],[5,30,1],[16,10,2],[20,27,2],[18,18,3]],
-  wings:[[2,34],[32,2],[2,4],[30,34],[34,19],[17,3],[3,19],[16,32],[31,11],[5,11],[31,26],[10,2],[4,26],[23,31],[23,6],[7,32],[26,2],[30,17],[12,34],[2,14]],tiles:[
-"#BWP#############BWP#####BW######BWP#",
-"#.......##PB##P##..........B##......#",
-"#.h.....#B.....P#.4.................W",
-"#...........h..##..P....P.........a.#",
-"#...PB..............aBT....P##..P...#",
-"P.......P#P........P..B.Ph.B##...3..P",
-"W....a..W##..##PW..........###......#",
-"B.......B#B..#####B#B...B#B###B..#B##",
-"#.......PPP..W#PB#W#B...##PPP##..B###",
-"##PB..PBP...................P#P..#PB#",
-"####..#PW..h..1.....a.5..h..W#......W",
-"##....2.#..PP..PP....P..PP..##....h.#",
-"#B.........PPPBB.....B..PP......P...#",
-"##..T.B........P.6...P..............P",
-"#B......P.3..P............2.P#.1BP..#",
-"##......PP.PPP..P...P.PPPP.PP#......B",
-"#B..####B.aB...PT...TP...B..B#......#",
-"##..#..........~.....~.4........#..B#",
-"#B..W..........~..n..~..........#..##",
-"#......##....1.~.....~......#.......#",
-"#...5..#B..B...PT...TP...Ba.B..a....#",
-"P......BPP.PPPP.P...P..PPP.PP.....5.P",
-"W...B..PP.5..a.........P..1.....PP..#",
-"B.h............P.4...P........B.....B",
-"#..........PP..B.....BBPPP..B...T...#",
-"#......B#..PP..P....PP..PP..#.....h.#",
-"#B##..##W..h..3.a.....2..h..W.......W",
-"####..##P..................a==##..###",
-"#B#P..W#PPP##W..B#W#..#W##PPP=##..###",
-"P........##B............P##BP=#B..###",
-"W......1.B##............W##..=.P..###",
-"B...P.........BP.....P..B#P.......B##",
-"#..............B........#BW....B..W##",
-"#..a.TP..#PB...P..a..P.........B#####",
-"#........B##.h....T...6......h.P#####",
-"#........###............###....######",
-"#B#P##W#######W##B#P##W####P##W######"]},
- {name:'Frost Vault',roster:rosters.frost,levels:['FLOE','BRIDGE','RIDGE'],
-  pillars:[[15,8],[28,18],[5,24],[25,28],[31,23],[8,17],[13,4],[4,32],[4,19]],
-  ramps:[[6,17,1,0],[25,17,-1,0]],portals:[[7,5,1,0],[30,26,-1,0]],
-  fields:[[6,7,1],[33,5,1],[6,31,1],[16,10,2],[22,23,2],[17,18,3]],
-  wings:[[2,34],[3,2],[31,2],[33,30],[2,18],[18,34],[17,3],[34,16],[5,26],[2,10],[25,30],[25,6],[10,2],[33,23],[11,34],[30,12],[33,7],[15,30],[23,2],[30,18]],
-  starts:[[4,9],[18,10],[10,2],[8,18],[2,1],[3,19],[18,4],[15,18],[12,9],[8,6],[2,13],[13,13]],tiles:[
-"###########PWP####P#######PPWP#######",
-"#####PP##PP....PP..###P.PP......#####",
-"##W.........h..PP..#PP#.PP.1..a.#####",
-"#PP..a.......W............T.....PPP##",
-"W.PP............T........hW.~~.....P#",
-"P.PWW...PP#..3...a.#PP#......~PP...##",
-"P...PP..P##........####P...##PP.T..##",
-"#...PP..###P#P...P#####P...P#P.~...P#",
-"#......#PP##WW...PPPWW##...PPP..~.PP#",
-"#..h...#P....h1....~~~....aPP#P#~.PP#",
-"#...T........PP....~~..WW...P##P.~W##",
-"P.5..PP......WB..~~~...PP...#PPP.~PP#",
-"W....PP#W...4...~~~.5..B.........~..#",
-"P......##..WB...~~....a..h.......~2.P",
-"####..W#P.a..T...~.P....P..PPPP.T~..#",
-"#P#P..#PP....P..~~.TPh...PPPPPa.W~.h#",
-"#.......#.P2...B.W.~....6..PW.W.~~..W",
-"#.h................n.......a....~.PP#",
-"#..6..B............1...........~..PP#",
-"P..W...PP....T..P...~~..B...#..~....P",
-"W...a..PP.h..W..PP..~~W....3PP.~.##P#",
-"P.......P...5.....4...~~h.PPPP.~.P###",
-"##....WP#....P..B.....~~..WPPP..~.PP#",
-"#P...........P....PP...~~.....4.~.PP#",
-"##.........Wh..W..PT.B.~~B.....h.~.P#",
-"#..............P.....2..~~..#P...~.##",
-"#.PP...PPP..a..3....h...~~..#P..~..##",
-"P.P1...PPPP.......PP...~~~.PP#PP~.P##",
-"W......#PP###WW...PPWW##...PPPP#~.#P#",
-"P....PP######P#...##PP##.......~~...P",
-"P....PPPP##PP....PP.........h.~...PP#",
-"#..........PP....PP5.........W.PP.PP#",
-"#.h............W....WP##.....W.PT...W",
-"#......##PP.a.T..h..#####PP.......a.#",
-"#.....PP##W.PP......P######PP1......P",
-"P.....PP###PPPPPPPPP#######PP.......P",
-"###P#P#######################PP#W##P#"]},
- {name:'Cinder Spire',roster:rosters.cinder,levels:['MILL','DOCK','GANTRY'],
-  ramps:[[22,16,1,0],[11,25,0,-1]],portals:[[6,4,0,-1],[28,21,0,1]],
-  fields:[[9,6,1],[31,8,1],[32,29,1],[16,12,2],[23,26,2],[19,20,3]],
-  wings:[[33,34],[2,4],[31,4],[4,31],[33,19],[18,34],[18,2],[2,16],[10,3],[25,30],[24,6],[34,10],[4,10],[4,22],[10,32],[33,25],[28,34],[26,2],[32,14],[2,26]],
-  starts:[[18,13],[2,2],[2,12],[11,18],[8,2],[18,2],[7,14],[15,11],[7,6],[17,7],[3,18],[14,2]],tiles:[
-"##PP##BWP#PP##########BWP#P###BWP#PP#",
-"W...........W###W#P#W#.....###......W",
-"B.h.......a.P#P............W##.a....P",
-"#..BBBB.....###.h........2.###..PP..#",
-"#.......PP......BB..P#..T..PP#..TP..P",
-"P....1............6.P#.a............P",
-"P...........B##.....B#............h.B",
-"####..##..#######..####..#####WWW...#",
-"###P..BW..BPPPWWW..BBBP..WWPB#...B..#",
-"##P#..P#B....5....a.....1........B.5W",
-"B......PB....P.....PPP.....h........P",
-"#....h.#W....P....3....B....P#......#",
-"#.T.P.....a..BBP....h..B..a.W#PW#..P#",
-"P...P.........4..PP..WWT....W#.....##",
-"P...P..PB....~...PPB...~.PP.P#.....W#",
-"#.2....#W....~.h....a.B~....B#..#####",
-"P......WW....~.P.WTWP..~....B#..P####",
-"W..#W#P#P..1...P.WTWP..~....P#..W#P##",
-"B..W####P.....BP.WTWP....B..W.......P",
-"#..#####B.h......~~~..1..B....4...a.#",
-"#..PP#P==...a.42B....PP........WWW..P",
-"P......==....P....P..PP.h.......~~~.P",
-"P.h....PW....P..3.P......P..B..TP...B",
-"#..WW..#W....BBB..PWWP.B.P..P.h.P3..#",
-"P...T.....5.......~~......2.W.......#",
-"W....a.......a....~~.B......W#P#..P##",
-"B......PB......Ph....6....a.P##P..###",
-"#####..#B......P............B###..###",
-"####P..WBPPWWP..BPWWPBPP..PPB#PW..B##",
-"##W#P..#P#W#P#..P#W###............W##",
-"P..................W##.h...5...B..P##",
-"#....1.B........h..###..BBB..T.B..###",
-"P..PP..B...P##..W........~...P....P##",
-"W..PP..BT..###.4W........~~~~P....P##",
-"B.h......a.W##.....WP#.1.....P.a..###",
-"#..........###########............###",
-"##BPP#PW##B###########PW##BPP#PW#####"]}
-];
+const avatarCount=4+roster.characters.length;
+const layouts=__ARENAS__;
+let requestLayout;
 // The old 21-tile courtyards sit eight tiles inside the new perimeter.
 const N=layouts[0].tiles.length,centerTile=floor(N/2),inset=centerTile-10;
 const D=N*2,indexAt=(x,y)=>floor(x*2)+D*floor(y*2);
@@ -253,6 +130,7 @@ const nextMap=()=>(mapId+1)%layouts.length;
 const wall=(x,y,tiles=map)=>'#BPWT'.includes(tiles[floor(y)]?.[floor(x)]||'#');
 // Treads run along y (1) or x (2). Both physics and rendering sample this grid.
 function elevations(id){
+ id=layouts[id].theme;
  const terrain=new Float64Array(D*D),steps=new Uint8Array(D*D);
  for(let j=0;j<D;j++)for(let i=0;i<D;i++){
   const x=(i+.5)/2-inset,y=(j+.5)/2-inset,v=min(y,21-y),u=min(x,21-x),idx=j*D+i;
@@ -286,6 +164,7 @@ function elevations(id){
 }
 function ground(x,y){return terrain[indexAt(x,y)]||0}
 function wallHeight(kind,x,y,id=mapId){
+ id=layouts[id].theme;
  if(id===1)return kind==='T'?2.8:1.55+((x*13+y*7)%7)*.14;
  if(id===2)return kind==='T'?3.85:kind==='W'?2.6:kind==='B'?1.68:1.95;
  const ht=kind==='T'?2.45:kind==='P'?1.85:kind==='B'?2.24:kind==='W'?1.93:1.55;
@@ -411,7 +290,7 @@ function stud(x,y){rect(x-1,y-1,3,3,'#140f12');rect(x-1,y-1,2,2,'#766962');rect(
 // Build the first map only when a player heads into a match. Keep the
 // original texture seed independent of menu animations and other sprites.
 const cathedralSeed=seed;
-function paintCathedral(){
+function paintCathedral(layout){
 const previousSeed=seed;
 seed=cathedralSeed;
 const cathedral={};
@@ -485,7 +364,7 @@ for(let j=0;j<3;j++){
  }
  }
 }
-layouts[0].art={tex:cathedral,horizon:grain(g,11)};g=ctx;
+layout.art={tex:cathedral,horizon:grain(g,11)};g=ctx;
 seed=previousSeed
 }
 function environment(ice){
@@ -502,7 +381,7 @@ function environment(ice){
 const lightSize=N*lightScale;
 const neutralLight=128|(128<<10)|(128<<20),iceLight=120|(146<<10)|(152<<20);
 function lighting(level){
- const {map,id,travel}=level,torches=[],sources=[];
+ const {map,travel}=level,id=layouts[level.id].theme,torches=[],sources=[];
  const liftColors=[null,[18,112,52],[23,68,135],[110,32,144]];
  const heights=Float32Array.from(level.terrain,(_,i)=>surfaceZ((i%D+.5)/2,(floor(i/D)+.5)/2,level));
  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
@@ -644,7 +523,19 @@ function spawnGuard(p){
  if(!p.peer||p.dead||p.immune>0||p.immune<=-guardDuration||empowered(p))return 0;
  return .75*crowdPressure(20)*(1+p.immune/guardDuration)
 }
+// Keep the active arena and one pending destination. Evict by arena, so
+// switching between normal and crowded geometry cannot discard a live scene.
+const residentMaps=new Set();
 function prepareMap(id,crowded=false){
+ if(!residentMaps.has(id)){
+  if(residentMaps.size===2){
+   const old=[...residentMaps].find(key=>key!==mapId);
+   residentMaps.delete(old);
+   const previous=layouts[old];
+   previous.geometry=previous.crowdedGeometry=previous.art=previous.sprites=null
+  }
+  residentMaps.add(id)
+ }
  const layout=layouts[id];
  const key=crowded?'crowdedGeometry':'geometry';
  if(layout[key])return layout[key];
@@ -674,12 +565,15 @@ function prepareMap(id,crowded=false){
   if(ammoTile(k))drops.push({...pt,k:'i',gun:slots[+k],t:0});
   if('.n'.includes(k)&&!steps[indexAt(pt.x,pt.y)]&&starts.every(s=>dist(s,pt)>1.65))locations.push(pt)
  }
+ const cacheSites=new Uint8Array(N*N);
+ for(const {x,y} of locations)cacheSites[floor(x)+floor(y)*N]=1;
+ const validSite=(x,y)=>x>=0&&y>=0&&x<N&&y<N&&x%1===.5&&y%1===.5&&cacheSites[floor(x)+floor(y)*N]===1;
  const legacyDropCount=drops.length+legacySlots;
  // Keep weapons available in the center and in the connected wings.
  const caches=Array.from({length:10},(_,i)=>({k:'w',x:0,y:0,t:0,gun:1,outer:i>=4}));
  drops.push(...caches);
- const roster=combatRoster(layout.roster);
- return layout[key]={id,crowded,roster,starts,map:tiles,levelNames:layout.levels,terrain,steps,drops,locations,legacyDropCount,caches,travel}
+ const roster=combatRoster(layout.roster??=collection(layout.enemies));
+ return layout[key]={id,crowded,validSite,roster,starts,map:tiles,levelNames:layout.levels,terrain,steps,drops,locations,legacyDropCount,caches,travel}
 }
 function activateMap(id,crowded=false){
  mapId=id;
@@ -1304,9 +1198,10 @@ const arena={
     (s?.champion!=null&&s.champion!=='BOT'&&!validName(s.champion)))return false;
   // Validate against the incoming map before touching the current world.
   if(!s||(s.crowded!==undefined&&typeof s.crowded!=='boolean'))return false;
+  if(requestLayout&&!layouts[id].tiles){requestLayout(id);return false}
   if(s.crowded&&!layouts[id].pillars)return false;
   const level=prepareMap(id,s.crowded);
-  const validCrate=v=>ranks.slice(1).includes(v[2])&&level.locations.some(p=>p.x===v[0]&&p.y===v[1]);
+  const validCrate=v=>rank(v[2])>1&&level.validSite(v[0],v[1]);
   const extra=s?.moreLoot??[],shots=s?.rails??[],rewards=s?.enemyDrops??[];
   if(!Array.isArray(rewards)||rewards.length>enemyDropLimit||!rewards.every(v=>finiteList(v,4)&&
      free(v[0],v[1],.2,level.map)&&!level.travel[floor(v[0])+floor(v[1])*N]&&
@@ -1326,7 +1221,7 @@ const arena={
   if(s.recovery!==undefined&&(!finiteList(s.recovery,s.p.length)||
      !s.recovery.every(n=>Number.isInteger(n)&&n>=0&&n<=recoveryTarget)))return false;
   if(s.avatars!==undefined&&(!Array.isArray(s.avatars)||s.avatars.length!==s.p.length||
-     !s.avatars.every(i=>Number.isInteger(i)&&i>=0&&i<36)))return false;
+     !s.avatars.every(i=>Number.isInteger(i)&&i>=0&&i<avatarCount)))return false;
   if(s.colors!==undefined&&(!Array.isArray(s.colors)||s.colors.length!==s.p.length||!s.colors.every(validColor)))return false;
   const next=[],seen=new Set();
   for(const row of s.p){
@@ -1532,7 +1427,7 @@ const arena={
     if(endsAt!=null&&(!Number.isFinite(endsAt)||endsAt<until||endsAt-s.t>life+.001))return false;
     event={kind,holder:owner,until:endsAt??until,life,reveal}
    }else if(x!=null||y!=null){
-    if(remaining>orbLife+.001||!level.locations.some(p=>p.x===x&&p.y===y)||
+    if(remaining>orbLife+.001||!level.validSite(x,y)||
       level.travel[floor(x)+floor(y)*N])return false;
     event={kind,x,y,until}
    }else{
@@ -1875,7 +1770,7 @@ function openRift(p,id){
 }
 function spawnAngle(pos){
  // Corner spawns look along the staircase, clear of the corner buttresses.
- if(mapId===0&&abs(pos.x-N/2)===8&&abs(pos.y-N/2)===8)return pos.y<N/2?Math.PI/2:-Math.PI/2;
+ if(layouts[mapId].theme===0&&abs(pos.x-N/2)===8&&abs(pos.y-N/2)===8)return pos.y<N/2?Math.PI/2:-Math.PI/2;
  return atan2(N/2-pos.y,N/2-pos.x)
 }
 function spawn(p,start,population=populationSize()){
@@ -2917,7 +2812,7 @@ function tick(dt){
  if(blocked){o.x-=step*o.vx;o.y-=step*o.vy;o.z-=step*o.vz}
  if(o.gun===1){
   if(target)damage(target,o.owner,power[1]*.78,false,o);
-  spray(o.x,o.y,o.z,mapId===1?'#ad75ff':'#ffb432',6,1.6);o.t=0;continue
+  spray(o.x,o.y,o.z,layouts[mapId].theme===1?'#ad75ff':'#ffb432',6,1.6);o.t=0;continue
  }
  const origin={x:o.x,y:o.y,z:o.z-.53};
  for(let q of players){
@@ -2951,6 +2846,8 @@ let frame,depth,pixels,rises,slopes,fw,fh,viewId=0;
 const viewProfiles=[];
 const resolution=renderScale();
 let reduced,depthAt,displayWidth,displayHeight;
+let bearingKeys,skyRows,cachedPitch,cachedMid;
+const backdrop={};
 // Art follows activation, never speculative preparation of the next map.
 const drawEnemy=createEnemyLighting(surface);
 // Feet stay on the projected floor. Body collision and weapon traces are unchanged.
@@ -2981,7 +2878,7 @@ function drawBadges(labels,width,height){
   rect(x,y,w,h,marked?'#611011f5':'#10101bef');
   rect(x,y,w,1,rim);
   rect(x,y+1,3,h-1,paint[0]);
-  badgeLoadout(g,x,y,w,q,paint,suitArt,currentArt,rank(heldWeapon(q)));
+  badgeLoadout(g,x,y,w,q,paint,suitArt,currentArt,rank(heldWeapon(q)),visibleSuit(q));
   if(marked)skull(x+26,y+10,.48,'#ffe799','#c22910');
   txt(q.name,x+(marked?33:23),y+6,1,'#fff7e2','left',1);
   const guard=spawnGuard(q);
@@ -3084,11 +2981,13 @@ function portalOffset(time){
 // Each half-tile can contribute one riser and one horizontal surface.
 function rayProfile(){
  const length=D*4+2;
- return {slope:new Float64Array(length),cell:new Int16Array(length),
+ return {dx:0,dy:0,cursor:0,wall:-1,sky:0,scale:0,stamp:0,u:0,portal:-1,riser:0,
+  lt:0,base:0,shadow:0,v:0,col:null,
+  slope:new Float64Array(length),cell:new Int16Array(length),
   front:new Float32Array(length)}
 }
 function renderCells(level){
- const {terrain,map,steps,travel,id}=level,ice=id===1,mill=id===2;
+ const {terrain,map,steps,travel,id}=level,theme=layouts[id].theme,ice=theme===1,mill=theme===2;
  const gates=new Map();
  for(const [x,y,dx,dy] of layouts[id].portals)gates.set(x+dx+(y+dy)*N,travel[x+y*N]);
  let highest=-Infinity;
@@ -3100,7 +2999,8 @@ function renderCells(level){
   const tile=travel[bx+by*N];
   const plateArt=tile?.tier?fieldArt[tile.tier].pixels:tile&&!tile.exit?plates[tile.dx===1?0:tile.dy===1?1:tile.dx===-1?2:3]:null;
   const grate=ice?top>.36:mill?top>.36&&(bx===inset+17||by===inset+3||top<1):!solid&&((abs(bx-centerTile)<2&&abs(by-centerTile)<2)||(abs(by-centerTile)<2&&abs(bx-centerTile)===4));
-  return {bx,by,kind,solid,base,top,gate:gates.get(bx+by*N),plateArt,ramp:!!plateArt&&!tile.tier,grate,tread:steps[idx]&&!solid}
+  return {bx,by,kind,solid,base,top,tileIndex:bx+by*N,
+   emissive:ice?kind==='T'||kind==='B':kind==='T'||kind==='W',gate:gates.get(bx+by*N),plateArt,ramp:!!plateArt&&!tile.tier,grate,tread:steps[idx]&&!solid}
  });
  level.highest=highest;
  return cells
@@ -3240,12 +3140,14 @@ function world(){
  }
  const layout=layouts[mapId],{lighting:{floor:floorLight,walls,horizon:shadowLine,heights:surfaceHeights,torches},cells}=activeLevel;
  const flashes=lightCombat(m,surfaceHeights);
+ let dynamic=combatLights.active;
  floorRifts.fill(null);
  if(!arenaWaiting())for(const p of players)if(p.rift){
+  dynamic=true;
   const rift=riftSurface(p),{x,y}=rift.point;
   floorRifts[floor(x)+floor(y)*N]=rift
  }
- const ice=mapId===1,mill=mapId===2;
+ const ice=layout.theme===1,mill=layout.theme===2;
  const {tex,horizon}=layout.art;
  const pool=tex['~'],flow=ice?0:64*floor(clock*(mill?6:11));
  const camera=lens(w,h,look,opts.shake?kick*9:0);
@@ -3259,6 +3161,7 @@ function world(){
   frame=g.createImageData(rw,rh);depth=new Float32Array(rw*rh);
   depthAt=depthLookup(depth,rw,rh,w,h);
   pixels=new Uint32Array(frame.data.buffer);
+  bearingKeys=new Uint16Array(rw*rh);skyRows=new Uint8Array(rw*rh);cachedPitch=null;
   rises=new Float64Array(rh);slopes=new Float64Array(rh)
  }
  const fall=opts.shake&&m.dead&&m.flinch?m.flinch.age:.75;
@@ -3266,16 +3169,18 @@ function world(){
  velocity=walkSpeed(m),bob=sin(walk*2)*velocity*.0026,
  eye=cameraZ+.55-(m.dead?.33*deathFade(fall,.14,.66):0)+bob-(opts.shake?land:0);
  const stamp=++viewId,floorArt=tex.f,grateArt=tex.d;
- function background(ray,rise,elevation,ax,ay){
+ function background(ray,rise,elevation,ax,ay,at){
   if(eye>2&&rise<0){
    const t=-(eye+3)/rise,u=m.x+t*ax,v=m.y+t*ay;
    if(ice){
     const color=pool[((floor(v*9)&63)<<6)+(floor(u*9)&63)];
     return shade(color,.65/(1+t*f*.055)/128,iceLight)
-   }else return lavaSea(u,v,t*f,clock)
+   }else{dynamic=true;return lavaSea(u,v,t*f,clock)}
   }else{
-   const row=clamp(floor(216-138*Math.atan(elevation*ray.scale)),0,255);
-   return horizon[row*1536+ray.sky]
+   // At the same pitch the distance to the horizon depends only on
+   // screen position. Yaw changes the panorama column, never its row.
+   if(!skyRows[at])skyRows[at]=clamp(floor(216-138*Math.atan(elevation*ray.scale)),0,255);
+   return horizon[skyRows[at]*1536+ray.sky]
   }
  }
  const portalStart=portalOffset(clock),launchFrame=floor(clock*16)%24;
@@ -3292,7 +3197,9 @@ function world(){
   ray.portal=gate&&(side?gate.dy:gate.dx)*facing>0?portalStart+u:-1;
   // A ramp consists of two steps. Carry the chevron over the middle
   // riser so the usual stair trim doesn't cut the arrow in half.
+  if(ray.portal>=0)backdrop.portal=portalStart;
   if(ramp){
+   backdrop.plate=launchFrame>>1;
    const across=side?ay-by:ax-bx;
    ray.riser=abs(across-.5)<.001?plateArt[launchFrame>>1][side?column+64*128:column*128+64]:0
   }
@@ -3304,50 +3211,54 @@ function world(){
   // Leeward faces already get the reduced directional term.
   ray.shadow=facing<0?ray.base:shadowLine[k];
   ray.v=(facing<0?.66:side?.87:1.04)/(1+d*.083)/128;
-  ray.col=tex[kind]
+  ray.col=tex[kind];
  }
- function wallPixel(ray,{kind,solid,base,top,ramp},elevation,d){
-  const {u,lt,col}=ray;
-  let z=eye+elevation*d,c;
-  const gap=z-ray.base;
+ // Keep the common masonry path small. Most pixels never sample a
+ // portal, a stair riser or a glowing window.
+ function wallPixel(ray,cell,elevation,d){
+  const z=eye+elevation*d,gap=z-ray.base;
   const v=ray.v*(z<ray.shadow?.64:1)*(gap<.1?.58:gap<.24?.8:1);
-  if(solid&&z>=base){
-   if(ray.portal>=0&&z<base+1.44){
-    const row=portalHeight-1-floor((z-base)*portalHeight/1.44);
-    const pixel=portals[ray.portal+row*portalStride];
-    if(pixel)return pixel
-   }
-   c=col[(clamp(floor((top-z)*128/(top-base)),0,127)<<6)+u];
-   const lit=ice?(kind==='T'||kind==='B')&&((c>>8)&255)>210:
-     (kind==='T'||kind==='W')&&(c&255)>178&&((c>>16)&255)<94;
-   if(!lit)c=shade(c,v,lt)
-  }else{
-   let lip=solid?base:top,drop=lip-z,j=clamp(floor(drop*66),0,127);
-   if(ramp&&drop<.16){
-    if(ray.riser)return 0xff000000|(((ray.riser&0xfefefe)>>1)+((ray.riser&0xfcfcfc)>>2));
-    return j===0?0xff468bd6:j===2&&u%16<10?0xff12489b:0xff171119
-   }
-   const trim=ice?0x00fdef95:mill?0x001d9df0:lip>1.08?0x00ffd351:0x002f9bff;
-   c=shade(tex['#'][(j<<6)+u],v*.76,lt);
-   if(j===0||j===1)c=shade(0x00c5d0e0,v,lt);
-   if(j===2||j===3)c=shade(trim,1.08/128,neutralLight);
-   if(j===4||j===5)c=0xff151015;
-   if(!ice&&j>6&&j%16<2)c=shade(0x00292b34,v,lt);
-   if(!ice&&j>7&&(u<4||u>=60))c=shade(tex.P[(j<<6)+u],v,lt)
+  if(!cell.solid||z<cell.base)return riserPixel(ray,cell,z,v);
+  if(ray.portal>=0&&z<cell.base+1.44){
+   const row=portalHeight-1-floor((z-cell.base)*portalHeight/1.44);
+   const pixel=portals[ray.portal+row*portalStride];
+   if(pixel)return pixel
   }
-  return c
+  const row=clamp(floor((cell.top-z)*128/(cell.top-cell.base)),0,127);
+  const c=ray.col[(row<<6)+ray.u];
+  if(cell.emissive&&(ice?((c>>8)&255)>210:(c&255)>178&&((c>>16)&255)<94))return c;
+  return shade(c,v,ray.lt)
+ }
+ function riserPixel(ray,{solid,base,top,ramp},z,v){
+  const {u,lt}=ray,lip=solid?base:top,drop=lip-z,j=clamp(floor(drop*66),0,127);
+  if(ramp&&drop<.16){
+   if(ray.riser)return 0xff000000|(((ray.riser&0xfefefe)>>1)+((ray.riser&0xfcfcfc)>>2));
+   return j===0?0xff468bd6:j===2&&u%16<10?0xff12489b:0xff171119
+  }
+  if(j<2)return shade(0x00c5d0e0,v,lt);
+  if(j<4){
+   const trim=ice?0x00fdef95:mill?0x001d9df0:lip>1.08?0x00ffd351:0x002f9bff;
+   return shade(trim,1.08/128,neutralLight)
+  }
+  if(j<6)return 0xff151015;
+  if(!ice&&j>7&&(u<4||u>=60))return shade(tex.P[(j<<6)+u],v,lt);
+  if(!ice&&j>6&&j%16<2)return shade(0x00292b34,v,lt);
+  return shade(tex['#'][(j<<6)+u],v*.76,lt)
  }
  function floorPixel(cell,idx,t,ax,ay){
   const {kind,top,plateArt}=cell;
-  const x=m.x+t*ax,y=m.y+t*ay,rift=floorRifts[cell.bx+cell.by*N];
+  const x=m.x+t*ax,y=m.y+t*ay,rift=floorRifts[cell.tileIndex];
   if(rift){
    const pixel=riftPixel(rift,x,y);
    if(pixel)return pixel
   }
-  if(plateArt)return plateArt[launchFrame>>1][(floor(x*128)&127)+((floor(y*128)&127)<<7)];
+  if(plateArt){
+   backdrop.plate=launchFrame>>1;
+   return plateArt[launchFrame>>1][(floor(x*128)&127)+((floor(y*128)&127)<<7)]
+  }
   const u=floor(x*64),r=floor(y*64);
   const j=(u&63)+((r&63)<<6);
-  if(kind==='~')return pool[(j+flow)&4095];
+  if(kind==='~'){backdrop.flow=flow;return pool[(j+flow)&4095]}
   const k=(u>>3)+(r>>3)*lightSize;
   const l=floorLight[k]+flashes[k];
   const v=1/(1+t*f*.113)/128;
@@ -3360,108 +3271,131 @@ function world(){
    if(edge<3)c=ice?0x00ffffce:mill?0x0021a2ed:0x007eaddc;else if(edge<5)c=0x0015151d;
    if(((horizontal?r:u)&63)<3)c=0x002b2630
   }else if(kind==='='&&((u&63)<4||(r&63)<4))c=0x001eabff;
-  else if(!mapId&&top>1.08)c=(c&0xfefefe)+0x00180c00;
+  else if(!layout.theme&&top>1.08)c=(c&0xfefefe)+0x00180c00;
   return shade(c,v,l)
  }
- // With a level camera the bearing is constant down each column.
- // Walk the profile once and shade a whole visible span at a time.
- if(!s){
-  for(let y=0;y<rh;y++){
-   rises[y]=-((y+.5)*dy-mid);
-   slopes[y]=rises[y]/f
-  }
-  for(let x=0;x<rw;x++){
-   const right=(x+.5)*dx-w/2,v=round(right*bins/f)/bins;
-   const ray=viewProfiles[x]??=rayProfile();
-   traceProfile(ray,m,eye,cs-v*sn,sn+v*cs,cells,activeLevel.highest);
-   const ax=cs*f-sn*right,ay=sn*f+cs*right;
-   let y=rh-1,at=y*rw+x;
-   for(let n=0;y>=0;n++){
-    const edge=ray.slope[n];
-    if(slopes[y]>edge)continue;
-    const idx=ray.cell[n];
-    if(idx<0){
-     for(;y>=0;y--,at-=rw){
-      depth[at]=100;
-      buf[at]=background(ray,rises[y],slopes[y],ax,ay)
-     }
-     break
-    }
-    const cell=cells[idx],face=ray.front[n];
-    if(face){
-     const d=abs(face);
-     faceLight(ray,face,d,cell);
-     do{
-      depth[at]=d;
-      buf[at]=wallPixel(ray,cell,slopes[y],d);
-      y--;at-=rw
-     }while(y>=0&&slopes[y]<=edge)
-    }else{
-     const height=cell.top-eye;
-     do{
-      const t=height/rises[y];
-      depth[at]=t*f;
-      buf[at]=floorPixel(cell,idx,t,ax,ay);
-      y--;at-=rw
-     }while(y>=0&&slopes[y]<=edge)
-    }
+ // Reuse scenery and depth together when only the actors or HUD change.
+ // Animated surfaces invalidate the image only if they were in the view.
+ const cached=!dynamic&&backdrop.frame===frame&&backdrop.level===activeLevel&&
+  backdrop.x===m.x&&backdrop.y===m.y&&backdrop.eye===eye&&backdrop.angle===a&&
+  backdrop.pitch===look&&backdrop.mid===mid&&
+  (backdrop.portal<0||backdrop.portal===portalStart)&&
+  (backdrop.plate<0||backdrop.plate===(launchFrame>>1))&&
+  (backdrop.flow<0||backdrop.flow===flow);
+ if(!cached){
+  backdrop.portal=backdrop.plate=backdrop.flow=-1;
+  const reuse=cachedPitch===look&&cachedMid===mid;
+  if(!reuse)skyRows.fill(0);
+  cachedPitch=look;cachedMid=mid;
+  // With a level camera the bearing is constant down each column.
+  // Walk the profile once and shade a whole visible span at a time.
+  if(!s){
+   for(let y=0;y<rh;y++){
+    rises[y]=-((y+.5)*dy-mid);
+    slopes[y]=rises[y]/f
    }
-  }
- }else{
-  // Divide bearings into four 90-degree sectors. Quantize only the
-  // smaller horizontal component, so the poles never stretch a column.
-  for(let y=rh-1;y>=0;y--){
-   const down=(y+.5)*dy-mid,forward=f*c+down*s,rise=f*s-down*c;
-   const row=y*rw,straight=abs(forward)>=w/2;
-   const rowScale=abs(forward),rowSlope=rise/rowScale;
-   const across=cs*forward,along=sn*forward;
-   // Adjacent floor pixels on one terrace share the projection distance.
-   let lastHeight=NaN,t;
    for(let x=0;x<rw;x++){
-    const right=(x+.5)*dx-w/2;
-    const sideways=!straight&&abs(right)>rowScale;
-    const major=sideways?right:forward;
-    const scale=max(1e-8,abs(major));
-    const bucket=round((sideways?forward:right)*bins/scale);
-    const key=((sideways?2:0)+(major<0?1:0))*stride+bins+bucket;
-    const ray=viewProfiles[key]??=rayProfile();
-    if(ray.stamp!==stamp){
-     const sign=major<0?-1:1;
-     const u=sideways?bucket/bins:sign,v=sideways?sign:bucket/bins;
-     traceProfile(ray,m,eye,u*cs-v*sn,u*sn+v*cs,cells,activeLevel.highest);
-     ray.stamp=stamp
-    }
-    const at=row+x,elevation=straight?rowSlope:rise/scale;
-    let n=ray.cursor;
-    while(elevation>ray.slope[n])n++;
-    while(n&&elevation<=ray.slope[n-1])n--;
-    ray.cursor=n;
-    const idx=ray.cell[n];
-    if(idx<0){
-     depth[at]=100;
-     buf[at]=background(ray,rise,elevation,across-sn*right,along+cs*right);
-     continue
-    }
-    const cell=cells[idx],face=ray.front[n];
-    if(face){
-     const d=abs(face);
-     if(ray.wall!==n){
-      ray.wall=n;
-      faceLight(ray,face,d,cell)
+    const right=(x+.5)*dx-w/2,v=round(right*bins/f)/bins;
+    const ray=viewProfiles[x]??=rayProfile();
+    traceProfile(ray,m,eye,cs-v*sn,sn+v*cs,cells,activeLevel.highest);
+    const ax=cs*f-sn*right,ay=sn*f+cs*right;
+    let y=rh-1,at=y*rw+x;
+    for(let n=0;y>=0;n++){
+     const edge=ray.slope[n];
+     if(slopes[y]>edge)continue;
+     const idx=ray.cell[n];
+     if(idx<0){
+      for(;y>=0;y--,at-=rw){
+       depth[at]=100;
+       buf[at]=background(ray,rises[y],slopes[y],ax,ay,at)
+      }
+      break
      }
-     buf[at]=wallPixel(ray,cell,elevation,d);
-     depth[at]=d*f/scale;
-     continue
+     const cell=cells[idx],face=ray.front[n];
+     if(face){
+      const d=abs(face);
+      faceLight(ray,face,d,cell);
+      do{
+       depth[at]=d;
+       buf[at]=wallPixel(ray,cell,slopes[y],d);
+       y--;at-=rw
+      }while(y>=0&&slopes[y]<=edge)
+     }else{
+      const height=cell.top-eye;
+      do{
+       const t=height/rises[y];
+       depth[at]=t*f;
+       buf[at]=floorPixel(cell,idx,t,ax,ay);
+       y--;at-=rw
+      }while(y>=0&&slopes[y]<=edge)
+     }
     }
-    const top=cell.top;
-    if(top!==lastHeight){lastHeight=top;t=(top-eye)/rise}
-    depth[at]=t*f;
-    buf[at]=floorPixel(cell,idx,t,across-sn*right,along+cs*right)
+   }
+  }else{
+   // Divide bearings into four 90-degree sectors. Quantize only the
+   // smaller horizontal component, so the poles never stretch a column.
+   // Yaw, walking, recoil-free firing and head bob do not affect the
+   // screen-to-bearing projection. Reuse its indices across those frames.
+   for(let y=rh-1;y>=0;y--){
+    const down=(y+.5)*dy-mid,forward=f*c+down*s,rise=f*s-down*c;
+    const row=y*rw,straight=abs(forward)>=w/2;
+    const rowScale=abs(forward),rowSlope=rise/rowScale;
+    const across=cs*forward,along=sn*forward;
+    // Adjacent floor pixels on one terrace share the projection distance.
+    let lastHeight=NaN,t;
+    for(let x=0;x<rw;x++){
+     const right=(x+.5)*dx-w/2;
+     const sideways=!straight&&abs(right)>rowScale;
+     const scale=max(1e-8,sideways?abs(right):rowScale);
+     const at=row+x;
+     let key=bearingKeys[at];
+     if(!reuse){
+      const sector=(sideways?2:0)+((sideways?right:forward)<0?1:0);
+      key=sector*stride+bins+round((sideways?forward:right)*bins/scale);
+      bearingKeys[at]=key
+     }
+     const ray=viewProfiles[key]??=rayProfile();
+     if(ray.stamp!==stamp){
+      const sector=floor(key/stride),minor=(key-sector*stride-bins)/bins;
+      const sign=sector&1?-1:1;
+      const u=sideways?minor:sign,v=sideways?sign:minor;
+      traceProfile(ray,m,eye,u*cs-v*sn,u*sn+v*cs,cells,activeLevel.highest);
+      ray.stamp=stamp
+     }
+     const elevation=straight?rowSlope:rise/scale;
+     let n=ray.cursor;
+     while(elevation>ray.slope[n])n++;
+     while(n&&elevation<=ray.slope[n-1])n--;
+     ray.cursor=n;
+     const idx=ray.cell[n];
+     if(idx<0){
+      depth[at]=100;
+      buf[at]=background(ray,rise,elevation,across-sn*right,along+cs*right,at);
+      continue
+     }
+     const cell=cells[idx],face=ray.front[n];
+     if(face){
+      const d=abs(face);
+      if(ray.wall!==n){
+       ray.wall=n;
+       faceLight(ray,face,d,cell)
+      }
+      buf[at]=wallPixel(ray,cell,elevation,d);
+      depth[at]=d*f/scale;
+      continue
+     }
+     const top=cell.top;
+     if(top!==lastHeight){lastHeight=top;t=(top-eye)/rise}
+     depth[at]=t*f;
+     buf[at]=floorPixel(cell,idx,t,across-sn*right,along+cs*right)
+    }
    }
   }
+  if(dynamic)backdrop.frame=backdrop.level=null;
+  else Object.assign(backdrop,{frame,level:activeLevel,x:m.x,y:m.y,eye,angle:a,pitch:look,mid});
  }
  if(reduced){
-  reduced.putImageData(frame,0,0);
+  if(!cached)reduced.putImageData(frame,0,0);
   g.drawImage(reduced.canvas,0,0,w,h)
  }else g.putImageData(frame,0,0);
  // Keep the architecture and status overlay, but never draw stale actors,
@@ -3620,7 +3554,7 @@ function world(){
   const shot=corpse||q.immune>0||q.lastGun!=null&&q.burst<=0&&!showingSlash(q)?-1:firingFrame(gun,q.burst);
   const angle=actor.angle-atan2(m.y-actor.y,m.x-actor.x);
   const left=q?.discharge?.left??(q?.mag?.[5]??q?.ammo[5])%2;
-  img=model(suitArt,actor.suit??actor.id,angle,actor.anim??0,actor.air,shot,paint,gun,left?-1:1,actor)
+  img=model(suitArt,visibleSuit(actor),angle,actor.anim??0,actor.air,shot,paint,gun,left?-1:1,actor)
  }
  g.clip();
  if(phantom(q)){
@@ -3645,7 +3579,7 @@ function world(){
  else if(q&&!room&&q.stagger>clock)g.filter='brightness('+ (1.45+.45*sin(clock*24))+') sepia(1) saturate(6)';
  else if(q?.windup>0)g.filter='brightness(180%) saturate(180%)';
  else if(q&&q.hurt>(q.peer?0:.07))g.filter='brightness(180%)';
- if(q&&!q.peer)drawEnemy(g,img,mapId,q,viewTime,X,Y,wide,s,glow);
+ if(q&&!q.peer)drawEnemy(g,img,layout.theme,q,viewTime,X,Y,wide,s,glow);
  else drawSprite(img,X,Y,wide,s);
  if(q&&!room){
   // Damage accumulates on the visible sprite, inside the wall mask.
@@ -3766,7 +3700,7 @@ function world(){
  }else if(!nextIn){
  deathView(m,w,h,fall)
  }
- g.restore();hud(h,pickupAge);return true
+ g.restore();hud(h,pickupAge);return !cached
 }
 function statusPlate(w){
  rect(0,0,w,50,gradient(0,50,'#30252a','#1c161b','#120f13'));
@@ -3789,14 +3723,36 @@ async function playerImage(source){
  return image
 }
 const playerSheet=async(source,height)=>tintedSprites(await playerImage(source),surface,height);
+// Preview pages contain just the idle frame. Only the local HUD ever needs
+// the four expressions. Remote heads are fetched on first visible pose.
+const previewPage=pageCache(8,i=>playerSheet(media('preview-'+i),40));
+const portraitPage=pageCache(2,i=>playerSheet(media('portraits-'+i),40));
+const headPage=pageCache(32,async i=>{
+ const image=await playerImage(media('faces-'+i));
+ return {faces:tintedSprites(image,surface,40,80,0,0,1),turns:tintedSprites(image,surface,40,120,0,80,1)}
+});
+const headRetry=new Map();
+function visibleSuit(actor){
+ const id=actor.suit??actor.id;
+ if(id<4)return id;
+ const page=(id-4)>>3;
+ if(headPage.peek(page))return id;
+ // A slow or missing page must never hide an opponent. Use the compatible
+ // body ID in both the badge and pose cache until its custom head arrives.
+ if(!(headRetry.get(page)>performance.now())){
+  if(headRetry.size>=32)headRetry.delete(headRetry.keys().next().value);
+  headRetry.set(page,Infinity);
+  headPage(page).then(()=>headRetry.delete(page),()=>headRetry.set(page,performance.now()+5000))
+ }
+ return id%4
+}
 function loadPilots(){
- return pilotLoad??=Promise.all([
-  playerSheet(import('./pilots.webp?inline'),40),
-  offline?null:playerSheet(import('../image-assets/avatars/portraits.webp?inline'),40)
- ]).then(([base,extra])=>{
-   pilotRow=(paint,id)=>id<4?base(paint,id):extra(paint,id-4)
-  })
-  .catch(()=>{pilotLoad=null}) // Scores and play can fall back to a skull.
+ return pilotLoad??=playerSheet(import('./pilots.webp?inline'),40).then(base=>{
+  pilotRow=(paint,id,preview=false)=>{
+   const page=id>=4&&(preview?previewPage:portraitPage).peek((id-4)>>3);
+   return page?page(paint,(id-4)%8):base(paint,id%4)
+  }
+ }).catch(()=>{pilotLoad=null})
 }
 const eyeLines=[13,12,16,16],lipLines=[27,25,30,30];
 function portrait(p){
@@ -4010,7 +3966,7 @@ function hud(h,pickupAge){
  const seconds=room?secondsLeft:floor(clock);
  const timer=floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
  const urgent=room&&seconds<=10;
- const accent=urgent?'#ff583e':mapId===1?'#8fe6ff':gold;
+ const accent=urgent?'#ff583e':layouts[mapId].theme===1?'#8fe6ff':gold;
  const order=standings();
  const center=order.length>16?min(W/2,W-295):W/2;
  if(!room||room.ready){
@@ -4176,7 +4132,7 @@ function mapKey(){
 }
 function mapFloor(level){
  const {id:mapId,map,terrain,steps}=level;
- const floors=[['#483239','#956036','#326376'],['#1a3355','#376a92','#7495af'],['#393640','#8c4532','#ac6a21']][mapId];
+ const floors=[['#483239','#956036','#326376'],['#1a3355','#376a92','#7495af'],['#393640','#8c4532','#ac6a21']][layouts[mapId].theme];
  const previous=g;g=surface(mapPixels,mapPixels);
  rect(0,0,mapPixels,mapPixels,'#140f17');
  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
@@ -4186,7 +4142,7 @@ function mapFloor(level){
    continue
   }
   const i=indexAt(x+.5,y+.5);
-  rect(px,py,tilePixels,tilePixels,map[y][x]==='~'?(mapId===1?'#67cfe4':'#d34412'):floors[levelOf(terrain[i])]);
+  rect(px,py,tilePixels,tilePixels,map[y][x]==='~'?(layouts[mapId].theme===1?'#67cfe4':'#d34412'):floors[levelOf(terrain[i])]);
   if(steps[i]===2)rect(px+1,py,1,tilePixels,'#ffcb71');
   if(steps[i]===1)rect(px,py+1,tilePixels,1,'#ffcb71')
  }
@@ -4325,7 +4281,7 @@ function movementSounds(){
     document.hidden||arenaWaiting()||winner){
   spatialAudio.reset();return
  }
- spatialAudio.update(players,me,botRoles,mapId,activeLevel,roundId,clock)
+ spatialAudio.update(players,me,botRoles,layouts[mapId].theme,activeLevel,roundId,clock)
 }
 function loadEffects({bakeSpatialSounds,calls,samples,forgeShot}){
  // Decode once, off the combat path. Visual awards work without audio.
@@ -4334,7 +4290,7 @@ function loadEffects({bakeSpatialSounds,calls,samples,forgeShot}){
   ac.decodeAudioData(bytes.buffer).then(clip=>voices.set(title,clip)).catch(()=>{})
  }
  loadSamples(samples);
- spatialAudio=bakeSpatialSounds(ac,soundBank,layouts.length,sound);
+ spatialAudio=bakeSpatialSounds(ac,soundBank,3,sound);
  soundBank.set('shatter',soundBank.get('blast'));
  for(const name of weaponSounds)soundBank.set(name,forgeShot(ac,name,soundBank.get(name)));
  for(const name of ['fracture','thump']){
@@ -4402,7 +4358,7 @@ function music(){
   if(charge)tone.frequency.setTargetAtTime(115+525*charge,now,.022);
   else{tone.stop(now+.06);chargingTone=null}
  }
- updateScore(ac,ac.destination,active?opts.music:0,mapId)
+ updateScore(ac,ac.destination,active&&activeLevel.cells?opts.music:0,layouts[mapId].track)
 }
 let track=()=>{},completed=false;
 roundEvent=event=>{
@@ -4489,7 +4445,7 @@ function savePlayer(profile){
 function rollPlayer(previous){
  return {
   nickname:rollName(previous.nickname),
-  suit:choice(avatars.map((_,i)=>i).filter(i=>i!==previous.suit)),
+  suit:Number.isInteger(previous.suit)?(previous.suit+1+floor(rand()*(avatars.length-1)))%avatars.length:floor(rand()*avatars.length),
   color:choice(swatches.filter(([i])=>i!==previous.color))[0]
  }
 }
@@ -4501,27 +4457,47 @@ function addChoice(group,name,value,title){
  label.append(radio);joinForm.querySelector(group).append(label);
  return label
 }
-const previews=avatars.map((title,i)=>{
- const label=addChoice('.avatars','suit',i,title),canvas=document.createElement('canvas');
- canvas.width=44;canvas.height=40;canvas.setAttribute('aria-hidden','true');
- label.append(canvas);
- return canvas.getContext('2d')
-});
+const previews=new Map();
+const portraitGrid=joinForm.querySelector('.avatars');
+const visibleTiles=new IntersectionObserver(entries=>{
+ for(const {target,isIntersecting} of entries){
+  const id=Number(target.firstChild.value);
+  if(!isIntersecting||!joinDialog.open){
+   previews.get(id)?.canvas.remove();
+   previews.delete(id);
+   continue
+  }
+  if(previews.has(id))continue;
+  const canvas=document.createElement('canvas');
+  canvas.width=44;canvas.height=40;canvas.setAttribute('aria-hidden','true');
+  target.append(canvas);
+  previews.set(id,canvas.getContext('2d'));
+  drawPreview(id);
+  if(id>=4)previewPage((id-4)>>3).then(()=>drawPreview(id)).catch(()=>{})
+ }
+},{root:portraitGrid});
+function setupChoices(){
+ if(portraitGrid.childElementCount)return;
+ for(const [i,title] of avatars.entries())visibleTiles.observe(addChoice('.avatars','suit',i,title))
+}
 for(const [i,title] of swatches){
  const label=addChoice('.swatches','color',i,title);
  label.style.setProperty('--paint',humanColors[i][0])
 }
-function drawPreviews(){
+function drawPreview(id){
+ const preview=previews.get(id);
+ if(!preview)return;
  const paint=humanColors[joinForm.elements.color.value];
- for(const [i,preview] of previews.entries()){
-  if(pilotRow)preview.drawImage(pilotRow(paint,i),0,0,44,40,0,0,44,40);
-  else{
-   preview.fillStyle='#190c0b';preview.fillRect(0,0,44,40);
-   preview.fillStyle=paint[1];preview.font='bold 16px monospace';preview.fillText(i+1,17,26)
-  }
+ preview.clearRect(0,0,44,40);
+ if(pilotRow&&(id<4||previewPage.peek((id-4)>>3))){
+  preview.drawImage(pilotRow(paint,id,true),0,0,44,40,0,0,44,40)
+ }else{
+  preview.fillStyle=paint[1];preview.font='bold 16px monospace';preview.fillText(id+1,12,26)
  }
 }
-const portraitGrid=joinForm.querySelector('.avatars');
+function drawPreviews(){
+ for(const id of previews.keys())drawPreview(id)
+}
 function revealCharacter(keepVisible=false){
  const id=Number(joinForm.elements.suit.value),tile=portraitGrid.children[id];
  document.getElementById('character-name').textContent=avatars[id]+' '+(id+1)+'/'+avatars.length;
@@ -4576,7 +4552,18 @@ loading.addEventListener('keydown',event=>event.stopPropagation());
 // The live arena can change during preparation. Work only on the requested
 // level, yield between batches and publish cells last as the ready flag.
 const yieldPaint=()=>new Promise(resolve=>setTimeout(resolve,0));
-const loadRoster=rosterLoader(mapSprites,surface);
+const loadRoster=rosterLoader((id,...parts)=>mapSprites(layouts[id].theme,...parts),surface,
+ async id=>({enemies:(await media(layouts[id].sheet+'-art')).default}));
+requestLayout=id=>{
+ const layout=layouts[id];
+ if(layout.loading||layout.retryAt>performance.now())return;
+ // Start both transfers together. Accept only a fresh snapshot once the
+ // small layout page arrives, never replay a stale snapshot after a load.
+ loadRoster(id).catch(()=>{});
+ layout.loading=loadLayout(id).then(data=>{
+  Object.assign(layout,data)
+ }).catch(()=>{layout.retryAt=performance.now()+2000}).finally(()=>{layout.loading=null})
+};
 showRoster=id=>{
  if(layouts[id].sprites)showArt(layouts[id].sprites)
 };
@@ -4593,6 +4580,7 @@ function prepareScene(level){
 async function bakeScene(level){
  const {id}=level,layout=layouts[id];
  const [sprites]=await Promise.all([loadRoster(id),prepareScenery(level)]);
+ if(!residentMaps.has(id))return;
  layout.sprites=sprites;
  if(activeLevel===level)showArt(layout.sprites);
  level.cells=renderCells(level)
@@ -4601,11 +4589,12 @@ async function prepareScenery(level){
  const {id}=level,layout=layouts[id];
  await yieldPaint();
  if(!layout.art){
-  if(id===0)paintCathedral();
-  else layout.art=environment(id===1);
+  if(!residentMaps.has(id))return;
+  if(layout.theme===0)paintCathedral(layout);
+  else layout.art=environment(layout.theme===1);
   await yieldPaint()
  }
- if(id!==1&&!lavaSea){
+ if(layout.theme!==1&&!lavaSea){
   lavaBake??=createLava(yieldPaint);
   lavaSea=await lavaBake;
   await yieldPaint()
@@ -4616,16 +4605,17 @@ async function prepareScenery(level){
 }
 const match=matchLoader(async()=>{
  const view=import('./weapon-view.js');
+ // Warm the address book in parallel with shared art, before matchmaking.
+ const index=offline?null:import('./media.js');
  const audio=window.AudioContext?import('./match-audio.js'):null;
  const art=import('./power-effects.js');
  const loot=playerImage(import('./collectibles.webp?inline'));
  const launch=playerImage(import('./launch.webp?inline'));
  const gates=playerImage(import('./portals.webp?inline')).then(portalPixels);
- const suits=offline?null:playerImage(import('./suits.webp?inline'));
- const heads=offline?null:playerSheet(import('../image-assets/avatars/heads.webp?inline'),40);
- const angles=offline?null:playerSheet(import('../image-assets/avatars/turns.webp?inline'),40);
- const [effects,body,faces,turns,renderer,visuals,sheet,gatePixels,launchSheet]=await Promise.all([
-  audio,suits,heads,angles,view,art,loot,gates,launch,loadPilots()
+ const suits=offline?null:playerImage(import('./suits-play.webp?inline'));
+ const angles=offline?null:playerSheet(import('./avatars/originals.webp?inline'),40);
+ const [effects,body,turns,renderer,visuals,sheet,gatePixels,launchSheet]=await Promise.all([
+  audio,suits,angles,view,art,loot,gates,launch,loadPilots(),loadRoster.arsenal(),index
  ]);
  portals=gatePixels;
  await yieldPaint();
@@ -4634,8 +4624,14 @@ const match=matchLoader(async()=>{
  collectibles=collectibleArt(surface,sheet,ammoColors,powers,supplyColors);
  drawWeapon=renderer.createWeaponView(surface,collectibles);
  firingFrame=renderer.firingFrame;
- if(body)suitArt={body:tintedSprites(body,surface,128,160,40),base:tintedSprites(body,surface,40),faces,turns};
+ if(body)suitArt={body:tintedSprites(body,surface,128,160,40),base:tintedSprites(body,surface,40),
+  faces:(paint,i)=>headPage.peek(i>>3).faces(paint,i%8),
+  turns:(paint,id)=>id<4?turns(paint,id):headPage.peek((id-4)>>3).turns(paint,(id-4)%8)};
  if(offline)await prepareScene(prepareMap(0));
+ if(ac&&effects&&!soundBank.has('begin')){
+  await yieldPaint();
+  loadEffects(effects)
+ }
  return effects
 },loading);
 function startPrepared(play){
@@ -4651,7 +4647,7 @@ function askName(){
   nameInput.removeAttribute('autofocus');
   joinDialog.querySelector('[data-random]').setAttribute('autofocus','')
  }
- joinDialog.showModal();showPlayer(savedPlayer());
+ setupChoices();joinDialog.showModal();showPlayer(savedPlayer());
  loadPilots().then(drawPreviews)
 }
 joinDialog.querySelector('[data-random]').onclick=()=>showPlayer();
@@ -4663,6 +4659,7 @@ joinForm.onsubmit=e=>{
  if(pad.blocked)return;
  if(!updateName()){nameInput.focus();return}
  const profile=playerSelection(),name=profile.nickname,random=name===suggested;
+ if(profile.suit>=4)portraitPage((profile.suit-4)>>3).catch(()=>{});
  joinDialog.close();
  // The device may have rotated again while the nickname form was open.
  pad.inLandscape(()=>{
@@ -4724,7 +4721,7 @@ function row(i,x,y,w,label,size=2){
 function recordPortrait(row,x,y){
  const paint=row&&(humanColors[row.color]??colors[row.suit]);
  bevel(x-23,y-21,46,42,paint?.[1]??'#59372f',ink,paint?.[2]??'#301a19');
- if(paint&&pilotRow)g.drawImage(pilotRow(paint,row.avatar??row.suit),0,0,44,40,x-22,y-20,44,40);
+ if(paint&&pilotRow)g.drawImage(pilotRow(paint,row.avatar??row.suit,true),0,0,44,40,x-22,y-20,44,40);
  else skull(x,y,1.4,paint?.[1]??'#533635')
 }
 function recordsPanel(rows,message,stacked=false){
@@ -4810,7 +4807,10 @@ async function loadRecords(){
  if(!records)showRecords(null,'LOADING SCORES');
  try{
   const rows=await readHighScores();
-  if(rows.length)await loadPilots();
+  if(rows.length){
+   const pages=new Set(rows.filter(p=>p.avatar>=4).map(p=>(p.avatar-4)>>3));
+   await Promise.allSettled([loadPilots(),...Array.from(pages,previewPage)])
+  }
   showRecords(rows);
  }catch{
   showRecords(null,'SCORES OFFLINE');
@@ -5047,7 +5047,8 @@ function loop(time){
  music();
  if((nextIn&&room?.ready)||(offline&&page==='end'&&mode==='menu')){
   const id=nextMap();
-  prepareScene(prepareMap(id,!!layouts[id].pillars&&players.length>=perimeterAt))
+  if(!layouts[id].tiles)requestLayout(id);
+  else prepareScene(prepareMap(id,!!layouts[id].pillars&&players.length>=perimeterAt))
  }
  if(menuCanvas!==(mode==='menu')){
   menuCanvas=mode==='menu';resize();lastMenu=-99

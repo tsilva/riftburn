@@ -92,5 +92,5 @@ export function weaponLights(size){
   count=0;
   return field
  }
- return {add,paint}
+ return {add,paint,get active(){return dirty}}
 }

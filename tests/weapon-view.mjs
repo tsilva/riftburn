@@ -701,8 +701,19 @@ test('lossless pilot, suit and head sheets cover the full roster',()=>{
  const folder='image-assets/avatars/';
  const {characters,rowHeight}=JSON.parse(readFileSync(folder+'roster.json','utf8'));
  const rosterHeight=characters.length*rowHeight;
+ const pages=[['src/avatars/originals.webp',120,160,true]];
+ for(let i=0;i<characters.length;i+=8){
+  const height=Math.min(8,characters.length-i)*rowHeight;
+  for(const [kind,width] of [['preview',44],['portraits',176],['faces',200]]){
+   pages.push(['src/avatars/'+kind+'-'+i/8+'.webp',width,height,kind==='faces'])
+  }
+ }
+ const play=readFileSync('src/suits-play.webp');
+ assert.equal(play.toString('ascii',8,16),'WEBPVP8X');
+ assert.equal(play.readUIntLE(24,3)+1,5*160);
+ assert.equal(play.readUIntLE(27,3)+1,40+16*128);
  for(const [file,width,height,alpha] of [
-  ['src/pilots.webp',176,160,false],['src/suits.webp',5*160,40+16*128,true],
+  ...pages,['src/pilots.webp',176,160,false],['src/suits.webp',5*160,40+16*128,true],
   [folder+'portraits.webp',4*44,rosterHeight,false],[folder+'heads.webp',2*40,rosterHeight,true],
   [folder+'turns.webp',3*40,rosterHeight+4*rowHeight,true]
  ]){

@@ -42,12 +42,24 @@ with full transfer. Never fall back to an older workflow without a purge.
 ## Menu and match assets
 
 The menu preloads one WebP cover. The preload and game use the same
-800 CSS pixel breakpoint. Opening **Join Arena** loads the weapon renderer and prepares the shared
-effects and audio. The first server snapshot selects one map's enemy sheet. The client loads the shared arsenal alongside it and reuses the decoded weapon sprites across maps. It decodes the enemy sheet while preparing
-textures, lighting, the minimap and cells. Geometry variants share one
-set of sprites. During the countdown it prepares the next map without
-switching the active level or equipped artwork. A cold join displays a loading screen until the scene is ready.
-The offline build prepares the opening map before play and embeds all media.
+800 CSS pixel breakpoint. The game starts with the opening layout and a
+small index of the rotation. Opening **Join Arena** prepares the weapon
+renderer, arsenal, suits, effects, audio and media index. Only visible
+character choices need preview canvases. Scores reuse idle previews.
+The local HUD loads the selected portrait strip. Opponents use their
+legacy appearance until their directional heads are ready.
+
+The first snapshot selects an enemy sheet and, when needed, a page of
+eight layouts. Both transfers start together. The client waits for a
+fresh snapshot before applying the new layout. It decodes the enemy
+sheet while preparing textures, lighting, the minimap and cells.
+Geometry variants share sprites. During the countdown it prepares the
+next map without switching the active level or equipped artwork.
+Only two maps retain prepared scenes. The Worker unpacks tiles on demand.
+A cold join displays a loading screen until the scene is ready.
+The offline download embeds the rotation and prepares its opening map
+before play.
+
 The Crucible and Cinder Spire share one lava texture bake. It yields between
 row groups when work exceeds 5 ms. Scenery starts at two-thirds resolution
 and adjusts after 12 rendered gameplay frames. A second fast group can
@@ -56,7 +68,9 @@ Sustained overload at 55% can reduce scenery to 40%. A single fast
 group restores 55%. Later increases require sustained spare frame time.
 With level aim, the renderer draws consecutive pixels of the same surface
 in a single pass down the column. Looking up or down uses the general
-projection for each pixel.
+projection for each pixel. The renderer reuses screen bearings and sky
+rows while pitch and projection stay fixed. Stationary views can reuse
+the scenery and its depth buffer until lighting or visible surfaces change.
 Actors and the HUD always retain their original resolution.
 The renderer checks wall cover before composing multiplayer sprites.
 It tints individual body tiles on demand and caches up to 96 of them,
@@ -71,18 +85,22 @@ Regenerate both menu covers from the original artwork with cwebp. Check
 the landscape and portrait crops after encoding.
 
 ```sh
-cwebp -q 85 -m 6 -sharp_yuv -resize 1280 720 image-assets/sources/cover-source.png -o src/cover.webp
-cwebp -q 85 -m 6 -sharp_yuv -resize 800 450 image-assets/sources/cover-source.png -o src/cover-small.webp
+cwebp -q 79 -m 6 -sharp_yuv -resize 1280 720 image-assets/sources/cover-source.png -o src/cover.webp
+cwebp -q 79 -m 6 -sharp_yuv -resize 800 450 image-assets/sources/cover-source.png -o src/cover-small.webp
 ```
 
 Cloudflare caches the sealed Vite graph and the social card. Standalone
 WebP and compressed JSON paths returned DYNAMIC on the production asset
-host even with immutable browser headers. Keep both covers and all three
+host even with immutable browser headers. Keep both covers and individual
 songs in separate Vite modules. The HTML preloads only the selected
 cover using the same URL and CORS mode as the dynamic import. Each map
-loads its own song on demand. The production build includes each original
+loads its song when the scene is ready and music is enabled.
+The media loader resolves the versioned URL through the import map and
+reads the data URL without executing the response. This lets the browser
+release large strings when art pages leave the cache. The production build includes each original
 MP3's SHA-256 digest. The game stores compressed audio in Cache Storage
-under one key per map and verifies the bytes before reuse across releases.
+under one key per track and verifies the bytes before reuse across releases.
+It keeps up to six recordings after successful storage writes.
 It never executes code from that cache. Changing a song replaces only its
 slot. Missing, damaged or blocked storage falls back to the lazy module.
 The offline download uses its embedded songs. Before moving media to
@@ -92,8 +110,9 @@ HITs on those paths.
 The packaging fixture checks both preload URLs against the import map
 and verifies the embedded WebP and MP3 bytes. Keep prior release URLs
 available for old tabs and rollback. The gzipped entry must stay below 90,000 bytes. Including the
-gzipped CSS and the selected cover, the budget is 190,000 bytes on small
-screens and 300,000 elsewhere. These figures exclude HTML, icons,
+gzipped CSS and the selected cover, the budget is 175,000 bytes on small
+screens and 255,000 elsewhere. Shared match modules have a separate
+1,600,000-byte gzip budget before map and optional character media. These figures exclude HTML, icons,
 third-party scripts and later requests.
 
 ## Search and social previews
@@ -190,7 +209,7 @@ Bastion uses the same airborne representation during powered flight. Above the w
 
 Public clients send `impSeats: true` in the nickname handshake. When every player supports it, the arena adds four Imp-only seats to the eight regular seats for a lone player. Each additional player removes one extra seat until only the eight regular seats remain. For one through eight players, the bot counts are 11, 9, 7, 5, 3, 2, 1 and 0. Larger groups play without bots. The server recalculates the count on joins and departures without moving existing players. Older clients and private rooms keep the eight-seat minimum. Health, Guard and human respawn bonuses count human players only. Bot rows keep an empty nickname and the four legacy skin IDs. The Imp uses skin 0 with tag `-2` so older clients can show the crowned skeleton. Human tags and suits are unchanged.
 
-The suit parameter accepts character IDs 0 through 35. The packed player ID and score field `suit` stay in the legacy range 0 through 3 (character ID modulo four). With expanded characters, `avatars` follows snapshot row order with zero for bots. New high scores for those characters include `avatar`. Clients fall back to the legacy ID when either field is absent. The nickname handshake accepts an optional `color` index from 0 to 31. The arena assigns the nearest unused hue on a conflict. An absent or invalid preference defaults to the seat color if available. The optional snapshot array `colors` follows player row order, including placeholders for bots. Clients fall back to seat colors when it is absent.
+The suit parameter accepts four original characters followed by the IDs in `image-assets/avatars/roster.json`. The packed player ID and score field `suit` stay in the legacy range 0 through 3 (character ID modulo four). With expanded characters, `avatars` follows snapshot row order with zero for bots. New high scores for those characters include `avatar`. Clients fall back to the legacy ID when either field is absent. The nickname handshake accepts an optional `color` index from 0 to 31. The arena assigns the nearest unused hue on a conflict. An absent or invalid preference defaults to the seat color if available. The optional snapshot array `colors` follows player row order, including placeholders for bots. Clients fall back to seat colors when it is absent.
 
 During respawn, an optional ninth field carries the killer's slot if the kill has left the three-entry feed. The browser derives streaks and revenge from these snapshots and plays the bundled announcer clips locally. These features require no additional messages or persistent writes.
 

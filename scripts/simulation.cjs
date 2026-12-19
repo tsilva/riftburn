@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 
 // Share the exact game physics and rules between the browser, tests and Worker.
-module.exports = () => {
+module.exports = (arenas=require('../src/arenas.json'),avatarCount=4+require('../image-assets/avatars/roster.json').characters.length) => {
   const source = fs.readFileSync('src/game.js', 'utf8');
   function block(from, to) {
     const start = source.indexOf(from), end = source.indexOf(to, start);
@@ -13,7 +13,9 @@ module.exports = () => {
   return [
     fs.readFileSync('src/combat-catalog.js', 'utf8').replaceAll('export ', ''),
     block('const TAU', 'function surface'),
-    block('const roundSeconds=', 'const rgb'),
+    block('const roundSeconds=', 'const rgb')
+      .replace('4+roster.characters.length', String(avatarCount))
+      .replace('__ARENAS__', () => require('./arena-layouts.cjs')(arenas)),
     block('let cameraZ=', 'let frame,depth')
   ].join('\n');
 };

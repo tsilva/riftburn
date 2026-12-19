@@ -32,7 +32,11 @@ export async function trackBytes(id,hash,load,storage=()=>globalThis.caches){
   // Never wait on a disk write to start playback.
   try{
    const audio=new Response(bytes,{headers:{'Content-Type':'audio/mpeg'}});
-   cache.put(key,audio).catch(()=>{})
+   cache.put(key,audio).then(async()=>{
+    // Bound disk use as the rotation grows. Only touch this game's cache.
+    const keys=await cache.keys();
+    for(const old of keys.slice(0,-6))await cache.delete(old)
+   }).catch(()=>{})
   }catch{}
  }
  return bytes

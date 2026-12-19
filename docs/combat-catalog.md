@@ -34,10 +34,12 @@ The catalog derives `band` from delivery and maximum range. Melee has its own ba
 
 ## Assigning variants to a map
 
-1. In `rosters`, supply unique keys to `collection` in enemy tier order (1 through 5). The catalog generates uppercase names, turning hyphens into spaces, and inherits the stats of each template. For example, Frost Vault’s fourth enemy is Manta. It unlocks after 40 seconds and has a one-at-a-time limit.
-2. Select the roster on the corresponding layout in [game.js](../src/game.js). The simulation uses the selected keys for special behavior such as Skitter’s approach and Manta’s volley. Keep the tier rules unchanged when adding a variant.
-3. Keep the same map order in [match-art.js](../src/match-art.js), [map-art.js](../src/map-art.js) and [the offline bundler](../scripts/offline.mjs). Follow the sheet layout below.
+1. Append to [arenas.json](../src/arenas.json) to preserve existing map IDs. Use the same square dimensions as the opening layout. Set `theme` to 0 for Crucible, 1 for Frost Vault or 2 for Cinder Spire. This selects the elevation rules, scenery, lighting and sprite alignment.
+2. List five `enemies` keys in tier order. The catalog generates uppercase names, turns hyphens into spaces and inherits the stats of each template. Reuse a key only within its tier. The simulation recognizes specific keys for behavior such as Skitter’s approach and Manta’s volley.
+3. Set `sheet` and `track` to the names used in `src/<sheet>-enemies.webp` and `src/<track>.mp3`. Maps can share either asset. The web and offline builds read the same catalog. Follow the sheet layout below.
 4. Update the roster expectations in `tests/catalog.cjs`. Run `pnpm test`, `pnpm build --mode test` and `pnpm offline`. Check the first-person view, pickups, enemy poses and attacks on each map. Preserving spawn odds does not guarantee identical combat difficulty.
+
+The scale test cycles through 256 synthetic maps with 1,280 variants and 512 character IDs. It checks the packed simulation against the 500,000-byte Worker upload limit. Check actual bundle size and publisher limits as content grows. This test does not increase simultaneous player or enemy counts.
 
 Map and tier together identify an enemy variant for late joiners. Keep client and arena catalog revisions in sync. Supporting multiple variants of one tier at once would require a way to distinguish them in multiplayer snapshots.
 

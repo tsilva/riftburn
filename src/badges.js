@@ -32,8 +32,7 @@ export function badgeBoxes(labels,width,height){
 
 // A back view can hide both the face and the barrel. Use the same tinted
 // head and weapon profiles as the player sprite, even at long range.
-export function badgeLoadout(g,x,y,w,actor,paint,armor,art,tier){
- const avatar=actor.suit??actor.id;
+export function badgeLoadout(g,x,y,w,actor,paint,armor,art,tier,avatar=actor.suit??actor.id){
  const strip=avatar<4?armor.base(paint):armor.faces(paint,avatar-4);
  g.drawImage(strip,avatar<4?avatar*40:0,0,40,40,x+4,y+1,16,16);
  const gun=art.profiles[tier];

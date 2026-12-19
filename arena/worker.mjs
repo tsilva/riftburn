@@ -43,6 +43,7 @@ export function createMatch(now=Date.now,onFinish=()=>{}){
   };
 }
 
+const avatarCount=__AVATAR_COUNT__;
 const capacity=20,privateCapacity=32,arenaCount=10;
 const lobby='matchmaker';
 const names=Array.from({length:arenaCount},(_,i)=>'arena-'+(i+1));
@@ -379,7 +380,7 @@ export class Crucible extends DurableObject {
   play(params,protocol){
     const [client,ws]=Object.values(new WebSocketPair());
     const id=params.get('id'),suit=Number(params.get('suit'));
-    const key=this.attach(id,ws,params.get('join')==='1',Number.isInteger(suit)&&suit>=0&&suit<36?suit:0);
+    const key=this.attach(id,ws,params.get('join')==='1',Number.isInteger(suit)&&suit>=0&&suit<avatarCount?suit:0);
     if(!key)return new Response(null,{status:503});
     ws.accept();
     let last=-Infinity;

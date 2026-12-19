@@ -6,13 +6,13 @@ const cache=new Map();
 
 // Tint just the requested expression strip or body tile, never the full
 // player sheet for every color in a crowded match.
-export function tintedSprites(image,surface,height=image.height,width=image.width,top=0){
+export function tintedSprites(image,surface,height=image.height,width=image.width,top=0,left=0,columns=image.width/width){
  const sheets=new Map();
  return (palette,index=0)=>{
   const key=index+'/'+palette[0];
   if(sheets.has(key))return sheets.get(key);
-  const row=surface(width,height),columns=image.width/width;
-  row.drawImage(image,index%columns*width,top+Math.floor(index/columns)*height,width,height,0,0,width,height);
+  const row=surface(width,height);
+  row.drawImage(image,left+index%columns*width,top+Math.floor(index/columns)*height,width,height,0,0,width,height);
   // The blue enamel is the dye mask. Keep the warm metal trim, skin and
   // reflections, shading the plates from black through paint to the rim.
   const [paint,rim]=palette.map(hex=>parseInt(hex.slice(1),16));
@@ -28,7 +28,7 @@ export function tintedSprites(image,surface,height=image.height,width=image.widt
    }
   }
   row.putImageData(pixels,0,0);
-  if(sheets.size>=96)sheets.delete(sheets.keys().next().value);
+  if(sheets.size>=(height===40?16:96))sheets.delete(sheets.keys().next().value);
   sheets.set(key,row.canvas);
   return row.canvas
  }

@@ -1,0 +1,69 @@
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import arenas from '../src/arenas.json' with {type:'json'};
+import roster from '../image-assets/avatars/roster.json' with {type:'json'};
+
+// The publisher versions every JS chunk through the release import map.
+// Keep large media in individual, addressable modules, with normal source maps.
+export function mediaPacks(){
+ const files=new Map(),hashes={};
+ function add(name,path,type='image/webp'){
+  if(files.has(name))return;
+  const bytes=readFileSync(path);
+  const digest=createHash('sha256').update(bytes).digest('hex');
+  if(type==='audio/mpeg')hashes[name]=digest;
+  files.set(name,{path,file:name+'-'+digest.slice(0,12)+'.js',type})
+ }
+ for(const {sheet,track} of arenas){
+  add(sheet+'-art','src/'+sheet+'-enemies.webp');
+  add(track,'src/'+track+'.mp3','audio/mpeg')
+ }
+ for(let i=0;i<roster.characters.length/8;i++){
+  for(const kind of ['portraits','faces','preview']){
+   const key=kind+'-'+i;
+   add(key,'src/avatars/'+key+'.webp')
+  }
+ }
+ const prefix='virtual:riftburn-media-';
+ function source(name){
+  const {path,type}=files.get(name);
+  return 'export default "data:'+type+';base64,'+readFileSync(path,'base64')+'"'
+ }
+ return {
+  name:'riftburn-media',
+  config(){
+   return {define:{
+    __MEDIA_FILES__:JSON.stringify(Object.fromEntries(Array.from(files,([k,v])=>[k,v.file]))),
+    __MUSIC_HASHES__:JSON.stringify(hashes),
+    __ARENAS__:JSON.stringify(arenas.map((arena,id)=>id?{name:arena.name,sheet:arena.sheet,theme:arena.theme}:arena))
+   }}
+  },
+  configureServer(server){
+   server.middlewares.use('/riftburn-media',(req,res,next)=>{
+    const name=req.url.slice(1).split('?')[0];
+    if(!files.has(name))return next();
+    res.setHeader('Content-Type','text/javascript');
+    res.end(source(name))
+   })
+  },
+  buildStart(){
+   if(this.meta.watchMode)return;
+   for(const [name,{file}] of files)this.emitFile({type:'chunk',preserveSignature:'strict',id:prefix+name,fileName:'assets/'+file})
+  },
+  resolveId(id){
+   if(id.startsWith(prefix)||id.startsWith('virtual:riftburn-'))return id
+  },
+  load(id){
+   if(id.startsWith(prefix))return source(id.slice(prefix.length));
+   if(id==='virtual:riftburn-maps'){
+    const pages=[];
+    for(let i=1;i<arenas.length;i+=8)pages.push("()=>import('virtual:riftburn-layouts-"+i+"')");
+    return 'const pages=['+pages.join(',')+'];export const loadLayout=id=>pages[(id-1)>>3]().then(m=>m.default[(id-1)%8])'
+   }
+   if(id.startsWith('virtual:riftburn-layouts-')){
+    const start=Number(id.split('-').pop());
+    return 'export default '+JSON.stringify(arenas.slice(start,start+8))
+   }
+  }
+ }
+}

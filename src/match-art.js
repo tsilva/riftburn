@@ -1,9 +1,5 @@
-// The server chooses the arena. Load the shared arsenal alongside the selected enemies.
-const artSources=[
- ()=>import('./crucible-art.js'),
- ()=>import('./frost-art.js'),
- ()=>import('./cinder-art.js')
-];
+import {pageCache} from './page-cache.js';
+
 async function decodeSheet(url){
  const image=new Image();
  image.src=url;
@@ -11,15 +7,18 @@ async function decodeSheet(url){
  return image
 }
 
-// Geometry variants share art. Do not bind a speculative load to the live HUD.
+// Only the shared arsenal is predictable before the server chooses a map.
 const loadWeapons=()=>import('./kings-arsenal.webp?inline').then(m=>m.default);
-export function rosterLoader(crop,surface,loaders=artSources,decode=decodeSheet,weapons=loadWeapons){
- const pending=[];
+export function rosterLoader(crop,surface,loaders,decode=decodeSheet,weapons=loadWeapons){
  let gear;
  function arsenal(){
   return gear??=weapons().then(decode).catch(error=>{gear=null;throw error})
  }
- return id=>pending[id]??=Promise.all([loaders[id]().then(m=>decode(m.enemies)),arsenal()])
-  .then(([mobs,guns])=>crop(id,mobs,guns,surface))
-  .catch(error=>{pending[id]=null;throw error})
+ const load=pageCache(2,async id=>{
+  const enemies=typeof loaders==='function'?loaders(id):loaders[id]();
+  const [mobs,guns]=await Promise.all([enemies.then(m=>decode(m.enemies)),arsenal()]);
+  return crop(id,mobs,guns,surface)
+ });
+ load.arsenal=arsenal;
+ return load
 }

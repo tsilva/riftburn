@@ -1,5 +1,4 @@
-import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {mediaPacks} from './scripts/media.mjs';
 import {defineConfig} from 'vite';
 import {endpoint} from './src/room.js';
 
@@ -14,12 +13,8 @@ export default defineConfig(({mode}) => {
   const staged = live || mode === 'fixture';
   return {
     base:'./',
-    define: staged ? {__MUSIC_HASHES__:JSON.stringify(
-      ['black-foundry','whiteout','slagstorm'].map(name=>
-        createHash('sha256').update(readFileSync('src/'+name+'.mp3')).digest('hex'))
-    )} : {},
     build: {sourcemap: staged ? 'hidden' : false},
-    plugins: staged ? [{
+    plugins: [mediaPacks(),staged && {
       name:'riftburn-assets',
       transformIndexHtml(html,{bundle}) {
         // Preload only the selected module. The packager rewrites these paths
@@ -41,6 +36,6 @@ export default defineConfig(({mode}) => {
             preload('cover-small.webp','(max-width: 800px)') +
             preload('cover.webp','not all and (max-width: 800px)'));
       }
-    }] : []
+    }]
   };
 });

@@ -188,3 +188,46 @@ test('spare a missed refresh on fast displays without downscaling idle tabs',asy
  run(12,8,120);
  assert.equal(scale.value,.55)
 });
+
+test('hundreds of avatar pages stay lazy and a stale rejection cannot evict a retry',async()=>{
+ const {pageCache}=await import('../src/page-cache.js');
+ const calls=[];
+ const pages=pageCache(8,key=>{
+  const task=Promise.withResolvers();
+  calls.push({key,...task});
+  return task.promise
+ });
+ const stale=pages(0);
+ assert.equal(pages(0),stale);
+ for(let i=1;i<=128;i++){
+  const pending=pages(i);
+  calls.at(-1).resolve(i);
+  assert.equal(await pending,i)
+ }
+ assert.equal(calls.length,129);
+ for(let i=0;i<=128;i++)assert.equal(pages.peek(i),i<=120?undefined:i);
+ const retry=pages(0);
+ calls[0].reject(Error('stale'));
+ await assert.rejects(stale,/stale/);
+ assert.equal(pages(0),retry);
+ calls.at(-1).resolve('new');
+ assert.equal(await retry,'new')
+});
+
+test('256 map rosters share one weapon decode and retain only two enemy sheets',async()=>{
+ const {rosterLoader}=await import('../src/match-art.js');
+ const transfers=[];
+ const load=rosterLoader((id,enemy)=>enemy,null,async id=>({enemies:id}),
+  async value=>{transfers.push(value);return value},async()=>'gear');
+ assert.deepEqual(transfers,[]);
+ await load.arsenal();
+ assert.deepEqual(transfers,['gear']);
+ for(let id=0;id<256;id++)assert.equal(await load(id),id);
+ assert.equal(transfers.length,257);
+ await load(254);
+ await load(255);
+ assert.equal(transfers.length,257);
+ await load(0);
+ assert.equal(transfers.length,258);
+ assert.equal(transfers.filter(k=>k==='gear').length,1)
+});

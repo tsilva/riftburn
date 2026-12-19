@@ -712,15 +712,15 @@ require('./simulation.cjs')(`
   const localStorage={getItem:()=>stored,setItem:(key,value)=>{assert.equal(key,profileKey);stored=value}};
   const suits=new Set(),paints=new Set();
   let last={};
-  for(let i=0;i<1000;i++){
+  for(let i=0;i<avatarCount*32;i++){
    const next=rollPlayer(last);
    assert(validName(next.nickname));
    for(const key of ['nickname','suit','color'])assert.notEqual(next[key],last[key]);
    suits.add(next.suit);paints.add(next.color);
    savePlayer(next);assert.deepEqual(savedPlayer(),next);last=next
   }
-  assert.equal(suits.size,36);assert.equal(paints.size,8);
-  for(const bad of [{nickname:'BOT'},{suit:'0'},{suit:36},{suit:-1},{color:-1},{color:32},{color:1.2}]){
+  assert.equal(suits.size,avatarCount);assert.equal(paints.size,8);
+  for(const bad of [{nickname:'BOT'},{suit:'0'},{suit:avatarCount},{suit:-1},{color:-1},{color:32},{color:1.2}]){
    stored=JSON.stringify({...last,...bad});assert.equal(savedPlayer(),undefined)
   }
   stored='{';assert.equal(savedPlayer(),undefined);
@@ -746,7 +746,7 @@ require('./simulation.cjs')(`
  assert.equal(palette(other),humanColors[17]);
  leaveRemains(other,1);assert.equal(palette(corpses.at(-1)),humanColors[17]);
  assert.equal(corpses.at(-1).suit,34);
- for(const avatars of [[],null,{},snap.avatars.map(()=>36),snap.avatars.map(()=>-1),snap.avatars.map(()=>1)]){
+ for(const avatars of [[],null,{},snap.avatars.map(()=>avatarCount),snap.avatars.map(()=>-1),snap.avatars.map(()=>1)]){
   assert(!arena.receive('self',{...snap,avatars}))
  }
  assert(arena.receive('self',{...snap,avatars:undefined}));

@@ -81,21 +81,15 @@ export const weapons={
 };
 
 // Weapon slots keep the same identity in every chamber. Only enemies vary.
-function collection(keys){
+export function collection(keys){
  const choices={};
  keys.forEach((key,i)=>{
-  if(Object.hasOwn(enemies,key))throw Error('Duplicate combat key '+key);
-  enemies[key]={tier:i+1,name:key.replaceAll('-',' ').toUpperCase()};
+  if(Object.hasOwn(enemies,key)&&enemies[key].tier!==i+1)throw Error('Conflicting combat key '+key);
+  enemies[key]??={tier:i+1,name:key.replaceAll('-',' ').toUpperCase()};
   choices[i+1]=key
  });
  return {enemies:choices}
 }
-
-export const rosters={
- crucible:collection(['wick','penitent','cantor','thurible','high-judge']),
- frost:collection(['skitter','tusk','mirror','manta','whiteout']),
- cinder:collection(['clamp','piston','welder','bellows','foreman'])
-};
 
 function checkVariant(key,variant,base){
  for(const [field,value] of Object.entries(variant)){

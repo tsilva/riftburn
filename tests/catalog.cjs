@@ -114,3 +114,38 @@ simulate(`
  assert.equal(patterns.size,1);
  console.log('All 15 enemies and seven shared weapons retain inherited stats, base and late spawns, and cache odds')
 `);
+
+{
+ const assert=require('node:assert/strict');
+ const fs=require('node:fs');
+ const templates=require('../src/arenas.json');
+ const maps=Array.from({length:256},(_,i)=>({...templates[i%templates.length],
+  name:'Arena '+i,enemies:Array.from({length:5},(_,t)=>'enemy-'+i+'-'+t)}));
+ const simulation=require('../scripts/simulation.cjs')(maps,512);
+ const worker=fs.readFileSync('arena/worker.mjs','utf8').replace('  // GAME_SIMULATION',()=>simulation);
+ assert(Buffer.byteLength(worker)<500000);
+ new Function('assert','maps','screenEl','sound','document','gold',simulation+`
+  assert.equal(avatarCount,512);
+  assert.equal(Object.keys(enemies).length,10);
+  startMatch();room={};
+  arena.roster('one',[['two',{suit:511,nickname:'PILOT'}]]);
+  for(let id=0;id<maps.length;id++){
+   activateMap(id);
+   assert.deepEqual(map,maps[id].tiles);
+   assert.equal(botRoles[impId].key,'enemy-'+id+'-0');
+   assert.equal(botRoles[skeletonId].key,'enemy-'+id+'-4');
+   const next=prepareMap(nextMap());
+   assert.equal(prepareMap(id),activeLevel);
+   assert.equal(residentMaps.size,2);
+   if(id>0)assert(!layouts[id-1].geometry);
+   assert.equal(next.id,(id+1)%maps.length)
+  }
+  resetArena(255);
+  const state=arena.snapshot();
+  assert(state.avatars.includes(511));
+  assert(arena.receive('two',state));
+  assert.equal(me.suit,511);
+  assert(!arena.receive('two',{...state,avatars:state.avatars.map(()=>512)}))
+ `)(assert,maps,{style:{},setAttribute(){}},()=>{},{},'gold');
+ console.log('256 packed layouts, 1,280 variants, two resident maps and 512 avatar IDs passed')
+}

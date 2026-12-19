@@ -35,7 +35,16 @@ assert.equal(new URL(url).origin,project.publisher);
 return serve(new Request(url,{...opts,headers:{...opts.headers,'Content-Length':String(Buffer.byteLength(opts.body))}}),bucket,async token=>token==='fixture');
 }
 // The social card, CSS, entry, two covers and the lazy modules below.
-const lazy=['pilots','suits','portraits','heads','turns','crucible-art','frost-art','cinder-art','kings-arsenal','collectibles','portals','launch','weapon-view','match-audio','power-effects','black-foundry','whiteout','slagstorm','prod'];
+const arenas=JSON.parse(await readFile('src/arenas.json'));
+const {characters}=JSON.parse(await readFile('image-assets/avatars/roster.json'));
+const players=['originals'];
+for(let i=0;i<characters.length/8;i++)for(const type of ['preview','portraits','faces'])players.push(type+'-'+i);
+const tracks=[...new Set(arenas.map(a=>a.track))];
+const sheets=[...new Set(arenas.map(a=>a.sheet+'-art'))];
+const layouts=[];
+for(let i=1;i<arenas.length;i+=8)layouts.push('virtual_riftburn-layouts-'+i);
+const shared=['pilots','suits-play','kings-arsenal','collectibles','portals','launch'];
+const lazy=['media',...shared,...players,...sheets,...tracks,...layouts,'weapon-view','match-audio','power-effects','prod'];
 const assetCount=5+lazy.length;
 for (const n of [assetCount,0]){
  const receipt=await publishSiteAssets(pub,project,digest,fake,async()=>'fixture',{mode:'storage'});
@@ -49,6 +58,8 @@ const imports=JSON.parse(html.match(/<script type="importmap">(.*?)<\/script>/)[
 const tags=html.match(/<(?:script|link)\b[^>]*>/g);
 const entry=inventory.find(item=>item.key.includes('/assets/index-')&&item.key.endsWith('.js'));
 const code=await readFile(join(pub,entry.key),'utf8');
+const index=inventory.find(item=>item.key.includes('/assets/media-'));
+const addresses=await readFile(join(pub,index.key),'utf8');
 assert(tags.some(tag=>tag.includes('src="'+entry.url+'"')));
 for(const name of lazy){
  const chunks=inventory.filter(item=>item.key.includes('/assets/'+name+'-'));
@@ -57,9 +68,9 @@ for(const name of lazy){
  assert.equal(chunk.contentType,'text/javascript');
  assert.equal(imports[project.cdn+'/'+chunk.key],chunk.url);
  assert(!tags.some(tag=>tag.includes(chunk.url)),name+' must stay lazy');
- assert(code.includes(chunk.key.split('/').pop()));
- if(['pilots','suits','portraits','heads','turns','kings-arsenal','collectibles','portals','launch'].includes(name)){
-  const dir=name==='pilots'||name==='suits'||name==='kings-arsenal'||name==='collectibles'||name==='portals'||name==='launch'?'src/':'image-assets/avatars/';
+ assert((code+addresses).includes(chunk.key.split('/').pop()));
+ if(shared.includes(name)||players.includes(name)){
+  const dir=players.includes(name)?'src/avatars/':'src/';
   const image=await readFile(dir+name+'.webp','base64');
   assert((await readFile(join(pub,chunk.key),'utf8')).includes('data:image/webp;base64,'+image))
  }
@@ -69,14 +80,26 @@ for(const name of lazy){
   assert(sheet.includes(image.toString('base64')));
   assert.equal(sheet.split('data:image/webp;base64,').length,2)
  }
- if(['black-foundry','whiteout','slagstorm'].includes(name)){
+ if(tracks.includes(name)){
   const track=await readFile(join(pub,chunk.key),'utf8');
   const bytes=await readFile('src/'+name+'.mp3');
   assert(track.includes('data:audio/mpeg;base64,'+bytes.toString('base64')));
-  assert(code.includes(sha256Of(bytes)),'Missing stable track digest for '+name);
+  assert(addresses.includes(sha256Of(bytes)),'Missing stable track digest for '+name);
  }
 }
 assert(!code.includes('data:image/webp;base64,'));
+assert(!code.includes(arenas[1].tiles[0]),'Only the bootstrap layout belongs in the shell');
+const bytesFor=async names=>{
+ let size=0;
+ for(const name of names){
+  const item=inventory.find(item=>item.key.includes('/assets/'+name+'-'));
+  size+=gzipSync(await readFile(join(pub,item.key))).length
+ }
+ return size
+};
+const matchBytes=await bytesFor([...shared,'media','originals','match-audio','weapon-view','power-effects']);
+assert(matchBytes<1600000,'Keep shared match transfers below 1.6 MB');
+console.log('Shared match bytes',matchBytes);
 assert(!/user-scalable=no|maximum-scale=1/.test(html));
 assert(html.indexOf('rel="stylesheet"')<html.indexOf('rel="preload"'));
 const asset=file=>inventory.find(item=>item.key==='site-assets/'+item.sha256+'/'+file);
@@ -96,8 +119,8 @@ const entryBytes=gzipSync(code).length;
 const shell=entryBytes+gzipSync(await readFile(join(pub,css.key))).length;
 assert(entryBytes<90000,'Keep gameplay media out of the menu bundle');
 for(const [file,media,budget] of [
- ['cover.webp','not all and (max-width: 800px)',300000],
- ['cover-small.webp','(max-width: 800px)',190000]
+ ['cover.webp','not all and (max-width: 800px)',255000],
+ ['cover-small.webp','(max-width: 800px)',175000]
 ]){
  const name=file.split('.')[0];
  const covers=inventory.filter(x=>x.key.split('/').pop().startsWith(name+'-') &&

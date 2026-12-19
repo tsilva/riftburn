@@ -348,6 +348,8 @@ async function testTrackCache(){
  const entries=new Map();
  const storage=()=>({open:async()=>({
   match:async key=>entries.get(key)?.clone(),
+  keys:async()=>Array.from(entries.keys()),
+  delete:async key=>entries.delete(key),
   put:async(key,value)=>entries.set(key,value)
  })});
  let downloads=0;
@@ -368,6 +370,10 @@ async function testTrackCache(){
  await read(0,b,()=>{throw Error('disabled')});
  await read(0,b,()=>({open:async()=>({match:async()=>null,put:async()=>{throw Error('quota')}})}));
  assert.equal(downloads,6);
+ for(let i=2;i<16;i++)await read(i,a);
+ assert.equal(entries.size,6);
+ assert(!entries.has('/riftburn-music/0.mp3'));
+ assert(entries.has('/riftburn-music/15.mp3'));
  console.log('Audio cache reuses unchanged recordings and handles replacement, corruption and unavailable storage')
 }
 testTrackCache().catch(error=>{console.error(error);process.exitCode=1});

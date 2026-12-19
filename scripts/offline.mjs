@@ -7,24 +7,29 @@ const cover = readFileSync('src/cover.webp').toString('base64');
 const sounds = JSON.parse(read('src/sounds.json'));
 const menuSound = JSON.parse(read('src/menu.json'));
 assert.equal(Object.keys({...menuSound,...sounds}).length, 21);
+const arenas=JSON.parse(read('src/arenas.json'));
+const media={};
+for(const {sheet,track} of arenas){
+  media[sheet+'-art']??='data:image/webp;base64,'+readFileSync('src/'+sheet+'-enemies.webp','base64');
+  media[track]??='data:audio/mpeg;base64,'+readFileSync('src/'+track+'.mp3','base64')
+}
 const art = read('src/match-art.js').replaceAll('export ', '')
+  .replace("import {pageCache} from './page-cache.js';",'')
   .replace("import('./kings-arsenal.webp?inline')", () =>
-    'Promise.resolve({default:"data:image/webp;base64,'+readFileSync('src/kings-arsenal.webp','base64')+'"})')
-  .replace(/import\('\.\/(crucible|frost|cinder)-art\.js'\)/g, (_,map) => {
-    const sheet = group => 'data:image/webp;base64,'+readFileSync('src/'+map+'-'+group+'.webp','base64');
-    return 'Promise.resolve('+JSON.stringify({enemies:sheet('enemies')})+')';
-  });
+    'Promise.resolve({default:"data:image/webp;base64,'+readFileSync('src/kings-arsenal.webp','base64')+'"})');
 const score = read('src/soundtrack.js').replace('export ', '')
-  .replace("import {trackBytes,unpackTrack} from './track-cache.js';", () => read('src/track-cache.js').replaceAll('export ', ''))
-  .replace(/import\('\.\/([\w-]+\.mp3)\?inline'\)/g, (_,file) =>
-    'Promise.resolve({default:"data:audio/mpeg;base64,' + readFileSync('src/'+file).toString('base64') + '"})');
+  .replace("const {trackHashes,media}=await import('./media.js');","const trackHashes={};")
+  .replace("import {trackBytes,unpackTrack} from './track-cache.js';", () => read('src/track-cache.js').replaceAll('export ', ''));
 assert(!score.includes('import('));
 const code = read('src/game.js')
   .replace("import roster from '../image-assets/avatars/roster.json';", 'const roster={characters:[]};')
-  .replace("import('../image-assets/avatars/portraits.webp?inline')", 'null')
-  .replace("import('../image-assets/avatars/heads.webp?inline')", 'null')
-  .replace("import('../image-assets/avatars/turns.webp?inline')", 'null')
-  .replace("import('./suits.webp?inline')", 'null')
+  .replace("const index=offline?null:import('./media.js');","const index=null;")
+  .replace("const media=async name=>(await import('./media.js')).media(name);",()=> 'const embedded='+JSON.stringify(media)+';const media=async name=>({default:embedded[name]});')
+  .replace("import {pageCache} from './page-cache.js';",()=>read('src/page-cache.js').replace('export ',''))
+  .replace("import {loadLayout} from 'virtual:riftburn-maps';",'')
+  .replace('__ARENAS__',()=>JSON.stringify(arenas))
+  .replace("import('./avatars/originals.webp?inline')", 'null')
+  .replace("import('./suits-play.webp?inline')", 'null')
   .replace("import('./launch.webp?inline')", () =>
     'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/launch.webp','base64') + '"})')
   .replace("import('./portals.webp?inline')", () =>
@@ -34,7 +39,7 @@ const code = read('src/game.js')
   .replace("import('./pilots.webp?inline')", () =>
     'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/pilots.webp','base64') + '"})')
   .replace("import {lightScale,bakeLights,weaponLights} from './lighting.js';", () => read('src/lighting.js').replaceAll('export ', ''))
-  .replace("import {enemyTiers,weaponTiers,combatRoster,rosters} from './combat-catalog.js';", () => read('src/combat-catalog.js').replaceAll('export ', ''))
+  .replace("import {enemyTiers,weaponTiers,combatRoster,collection} from './combat-catalog.js';", () => read('src/combat-catalog.js').replaceAll('export ', ''))
   .replace("import {mapSprites} from './map-art.js';", () => read('src/map-art.js').replaceAll('export ', ''))
   .replace("import {launchArt} from './launch-art.js';", () => read('src/launch-art.js').replaceAll('export ', ''))
   .replace("import {createEnemyLighting} from './enemy-light.js';", () => read('src/enemy-light.js').replaceAll('export ', ''))

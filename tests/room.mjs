@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {connectRoom,endpoint,readHighScores} from '../src/room.js';
 import {registerHooks} from 'node:module';
+import roster from '../image-assets/avatars/roster.json' with {type:'json'};
+const avatarCount=4+roster.characters.length;
 
 // Node supplies the base classes only. tests/arena-runtime.mjs exercises
 // the same built module with real control sessions and WebSocket upgrades.
@@ -64,7 +66,7 @@ test('high scores keep the best five distinct names across rooms and restarts',a
   const latest={...row('MOTH',50,3),avatar:35,color:17};
   await lobby.recordScores([latest]);
   assert.deepEqual((await readHighScores(load))[0],latest);
-  for(const avatar of [-1,0,4,34,36,39,'35'])await assert.rejects(
+  for(const avatar of [-1,0,4,34,avatarCount,avatarCount+3,'35'])await assert.rejects(
     readHighScores(async()=>Response.json([{...latest,avatar}])),/Invalid scores/);
   for(const path of ['/recordScores','/scores']){
     assert.equal(worker.fetch(new Request('https://arena.example'+path,{method:'POST'}),{ROOM}).status,404);
@@ -561,7 +563,7 @@ test('the arena keeps chosen suits and resolves color conflicts without moving a
 });
 
 test('all characters survive map changes with four compatible body IDs',()=>{
-  for(let suit=0;suit<36;suit++){
+  for(let suit=0;suit<avatarCount;suit++){
     let now=0;
     const match=createMatch(()=>now);
     match.roster([['one',{suit}]]);
