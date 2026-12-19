@@ -7,7 +7,7 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false){
   const gold='#ffb549',fire='#ff4a21',sound=()=>{};
   // GAME_SIMULATION
   // Use a neutral listener for spatial effects. Every human is remote.
-  me={x:N/2,y:N/2};room={};
+  me={x:N/2,y:N/2};room={privateMatch:!publicArena};
   const openingMap=floor(rand()*layouts.length);
   const visitors=publicArena?pilotVisits():null;
   // Wall time drives the deadline even when physics has to skip a slow frame.

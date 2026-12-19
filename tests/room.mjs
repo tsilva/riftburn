@@ -672,12 +672,13 @@ test('an empty room draws a fresh starting map each time it reopens',t=>{
   }
 });
 
-test('one deadline across late joins, intermission, departures and a full map cycle',()=>{
+test('private arenas keep only connected players across late joins, departures and a full map cycle',()=>{
   let now=1000;
   const match=createMatch(()=>now);
   const a=['a',{suit:2,nickname:'ORBIT'}],b=['b',{suit:3,nickname:'DAWN'}];
   match.roster([a]);
   const first=match.step(.05);
+  assert.deepEqual(first.p.map(p=>p[1]),['a']);
   function checkLoadout(row){
     assert.equal(row[3][6],1);
     assert.equal(row[3][18],2);
@@ -691,6 +692,7 @@ test('one deadline across late joins, intermission, departures and a full map cy
     now=start+87321;
     match.roster([a,b]);
     const joined=match.step(.05);
+    assert.deepEqual(joined.p.map(p=>p[1]),['a','b']);
     checkLoadout(joined.p.find(p=>p[1]==='b'));
     assert.deepEqual([joined.m,joined.r,joined.left],[(first.m+i)%3,i+1,33]);
     now=start+119999;
@@ -704,12 +706,14 @@ test('one deadline across late joins, intermission, departures and a full map cy
     assert.equal(frozen.nextIn,2);
     match.roster([a]);
     now+=1000;
-    assert.equal(match.step(.05).nextIn,1);
+    const alone=match.step(.05);
+    assert.equal(alone.nextIn,1);
+    assert.deepEqual(alone.p.map(p=>p[1]),['a']);
     match.roster([a,b]);
     now++;
     const next=match.step(.05);
     assert.deepEqual([next.r,next.m,next.left,next.nextIn],[i+2,(first.m+i+1)%3,120,0]);
-    assert.deepEqual(next.p.filter(p=>p[1]).map(p=>[p[1],p[2],p[7]]),[['a',2,'ORBIT'],['b',3,'DAWN']]);
+    assert.deepEqual(next.p.map(p=>[p[1],p[2],p[7]]),[['a',2,'ORBIT'],['b',3,'DAWN']]);
     next.p.forEach(checkLoadout);
     assert(next.p.every(p=>p[3][7]===0&&p[3][8]===0));
     assert(!next.o.length&&!next.f.length);
@@ -754,9 +758,9 @@ test('a badge shows the assigned color, avatar and equipped weapon from every an
  }
 });
 
-test('online bots fill eight seats, step aside for humans and return without resetting the match',()=>{
+test('public bots fill eight seats, step aside for humans and return without resetting the match',()=>{
   let now=0;
-  const match=createMatch(()=>now);
+  const match=createMatch(()=>now,undefined,true);
   const people=Array.from({length:32},(_,i)=>['id'+i,{suit:i%4,nickname:'ACE'+i}]);
   const check=peers=>{
     match.roster(peers);
@@ -769,7 +773,8 @@ test('online bots fill eight seats, step aside for humans and return without res
     assert.deepEqual(humans.map(p=>p[1]).sort(),peers.map(([id])=>id).sort());
     return state
   };
-  for(let n=1;n<=9;n++)assert.equal(check(people.slice(0,n)).r,1);
+  // Open with two people so the solo opening doesn't add AI pilots.
+  for(const n of [2,1,2,3,4,5,6,7,8,9])assert.equal(check(people.slice(0,n)).r,1);
   check(people);
   now=42000;
   // A human in a high slot must stay put when lower slots become vacant.
@@ -864,7 +869,7 @@ test('one bot interval classifies the round even after the eighth human joins',t
   for(const size of [7,8]){
     let now=0,kind,scores;
     random.mock.mockImplementationOnce(()=>0); // The Crucible's galleries.
-    const match=createMatch(()=>now,(rows,category)=>{scores=rows;kind=category});
+    const match=createMatch(()=>now,(rows,category)=>{scores=rows;kind=category},true);
     match.roster(peers.slice(0,size));match.step(.05);match.roster(peers);
     // Close the 14 m gap between galleries before firing Pulse.
     for(let i=1;i<=130;i++){
@@ -881,7 +886,7 @@ test('one bot interval classifies the round even after the eighth human joins',t
 });
 
 test('public arenas thin the swarm as players join and restore it as they leave',()=>{
-  const match=createMatch(()=>0);
+  const match=createMatch(()=>0,undefined,true);
   const people=Array.from({length:publicSeats},(_,i)=>['id'+i,{suit:i%4,nickname:'P'+i,impSeats:true}]);
   const check=(peers,expected)=>{
     match.roster(peers);
@@ -895,7 +900,7 @@ test('public arenas thin the swarm as players join and restore it as they leave'
     return p;
   };
   const counts=[11,9,7,5,3,2,1,0];
-  for(const n of [1,2,3,4,5,6,7,8,9,12,20,7,6,5,4,3,2,1]){
+  for(const n of [2,3,4,5,6,7,8,9,12,20,7,6,5,4,3,2,1]){
     const p=check(people.slice(0,n),counts[n-1]??0);
     const first=p.find(row=>row[1]==='id0');
     assert.equal(first[0],0);
@@ -1151,6 +1156,7 @@ test('private opening waits for Play or a second participant, then never pauses 
     room.control(host.id,paused);
     t.mock.timers.tick(5000);
     assert.deepEqual([client.state.left,client.state.t],[120,0]);
+    assert.deepEqual(client.state.p.map(row=>row[1]),[host.id]);
     if(solo)room.control(host.id,'[0,0,0,0,0,1,0,0]');
     else{
       const guest=room.reservePrivate(false,0,'code','join');
@@ -1160,6 +1166,7 @@ test('private opening waits for Play or a second participant, then never pauses 
     room.control(host.id,paused);
     t.mock.timers.tick(2000);
     assert.equal(client.state.left,118);
+    assert.deepEqual(client.state.p.map(row=>row[1]),[host.id]);
     room.remove(host.id)
   }
 });

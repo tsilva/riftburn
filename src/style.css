@@ -2,7 +2,7 @@
 aside{position:fixed;right:12px;bottom:12px;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#180d0aee;border:1px solid #aa5a34;font:14px/1.35 system-ui;color:#ffe8b5;max-width:min(400px,90vw)}
 aside button{background:#46251a;border:1px solid #cb8456;color:inherit;padding:5px 12px;cursor:pointer;font:inherit}
 aside button:hover,aside button:focus{background:#833c1d}
-#join{
+#join,#invite{
   --gutter:clamp(16px,5vw,28px);
   width:min(592px,94vw);max-width:calc(100vw - 52px);max-height:none;overflow:visible;
   padding:0;border:1px solid #b75a30;color:#fff0cd;
@@ -10,29 +10,29 @@ aside button:hover,aside button:focus{background:#833c1d}
   box-shadow:0 0 0 4px #100607,0 22px 80px #000b,inset 0 0 0 3px #371916;
   font:bold 16px monospace;text-transform:uppercase;touch-action:pan-y pinch-zoom;
 }
-#join::backdrop{background:#080307bf;backdrop-filter:blur(4px)}
+#join::backdrop,#invite::backdrop{background:#080307bf;backdrop-filter:blur(4px)}
 #join form{max-height:calc(100dvh - 54px);overflow:auto;padding:0 var(--gutter) var(--gutter)}
-#join header{
+#join header,#invite header{
   position:relative;isolation:isolate;overflow:hidden;
   margin:0 calc(-1 * var(--gutter)) 22px;padding:clamp(14px,50dvh - 337px,31px) var(--gutter);
   background:#240909;border-bottom:2px solid #e86a2f;
 }
-#join header img{position:absolute;width:100%;right:0;top:-16%;z-index:-2}
-#join header:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#130406 0%,#1d0708eb 32%,#27040400 74%),linear-gradient(transparent 62%,#18060680);border-top:2px solid #ffb155}
-#join .arena-label,#join label[for],#join legend{display:flex;align-items:center;font-size:13px;letter-spacing:1.6px;color:#ffb964}
-#join .arena-label:before{content:"";width:7px;height:7px;transform:rotate(45deg);background:#ff762b;box-shadow:0 0 10px #ff5a23;margin:0 10px 0 2px}
+#join header img,#invite header img{position:absolute;width:100%;right:0;top:-16%;z-index:-2}
+#join header:after,#invite header:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#130406 0%,#1d0708eb 32%,#27040400 74%),linear-gradient(transparent 62%,#18060680);border-top:2px solid #ffb155}
+#join .arena-label,#invite .arena-label,#invite label,#join label[for],#join legend{display:flex;align-items:center;font-size:13px;letter-spacing:1.6px;color:#ffb964}
+#join .arena-label:before,#invite .arena-label:before{content:"";width:7px;height:7px;transform:rotate(45deg);background:#ff762b;box-shadow:0 0 10px #ff5a23;margin:0 10px 0 2px}
 #join h1{width:min(235px,58%);margin:11px 0 0}
-#join canvas{height:auto}
+#join canvas,#invite canvas{height:auto}
 #join .name-field,#join .join-buttons{display:flex;gap:10px;margin-top:8px}
 #join .name-field{height:58px}
-#join #nickname,#join button{font:inherit;text-transform:uppercase;color:inherit;border:1px solid #8e5335;padding:0 16px;min-height:50px;background:linear-gradient(#482625,#2c1718)}
+#join #nickname,#join button,#invite button{font:inherit;text-transform:uppercase;color:inherit;border:1px solid #8e5335;padding:0 16px;min-height:50px;background:linear-gradient(#482625,#2c1718)}
 #join #nickname{min-width:0;flex:1;background:#0d070a;box-shadow:inset 0 3px #030203;letter-spacing:3px;font-size:24px;user-select:text;touch-action:auto}
-#join #nickname::selection{background:#88320f;color:white}
-#join button{display:flex;align-items:center;justify-content:center;cursor:pointer;letter-spacing:1px;box-shadow:inset 0 2px #ffffff12,0 3px #0a0507;text-shadow:0 2px #3c1106}
+#join #nickname::selection,#invite textarea::selection{background:#88320f;color:white}
+#join button,#invite button{display:flex;align-items:center;justify-content:center;cursor:pointer;letter-spacing:1px;box-shadow:inset 0 2px #ffffff12,0 3px #0a0507;text-shadow:0 2px #3c1106}
 #join button[data-random]{aspect-ratio:1;padding:0;color:#ffcb78;background:linear-gradient(#643017,#3c1b13);border-color:#b06436}
 #join [data-random] svg{width:20px;transform:rotate(12deg)}
-#join [type=submit]{flex:1;gap:14px;background:linear-gradient(#e54210,#98170c);border-color:#ff883a;box-shadow:inset 0 2px #ffaf54,0 3px #5a1109}
-#join [type=submit] svg{width:18px;color:#ffdd8f}
+#join [type=submit],#invite button:first-child{flex:1;gap:14px;background:linear-gradient(#e54210,#98170c);border-color:#ff883a;box-shadow:inset 0 2px #ffaf54,0 3px #5a1109}
+#join [type=submit] svg,#invite svg{width:18px;color:#ffdd8f}
 #join button[data-cancel]{
   position:absolute;z-index:1;top:-1px;left:-1px;translate:-50% -50%;
   width:44px;height:44px;min-height:0;padding:0;border-radius:50%;
@@ -40,10 +40,10 @@ aside button:hover,aside button:focus{background:#833c1d}
   box-shadow:inset 0 2px #ffffff24,0 0 0 3px #100607,0 4px 8px #0009
 }
 #join [data-cancel] svg{width:18px}
-#join :focus-visible{outline:2px solid #ffbf5d;outline-offset:2px}
+#join :focus-visible,#invite :focus-visible{outline:2px solid #ffbf5d;outline-offset:2px}
 #join .name-field :focus-visible,#join [data-cancel]:focus-visible{outline-offset:-2px}
-#join button:hover{filter:brightness(1.25)}
-#join button:active{transform:translateY(2px);box-shadow:none}
+#join button:hover,#invite button:hover{filter:brightness(1.25)}
+#join button:active,#invite button:active{transform:translateY(2px);box-shadow:none}
 #join #hint{font:14px/1.4 system-ui;text-transform:none;color:#ff9878;margin:0}
 #join #hint:not(:empty){margin-top:10px}
 #join #nickname[aria-invalid]{outline-color:#ff683b}
@@ -159,7 +159,7 @@ aside button:hover,aside button:focus{background:#833c1d}
 html,body{overscroll-behavior:none}
 #stage:has(#pad:not([hidden])){touch-action:none}
 #loading{max-width:min(360px,90vw);text-align:center;background:#240909;color:#ffe8b5;border:1px solid #aa5a34;font:700 16px system-ui}
-#invite::backdrop,#loading::backdrop{background:#080307bf}
+#loading::backdrop{background:#080307bf}
 #loading button{font:inherit;background:#46251a;color:inherit;padding:12px 20px;cursor:pointer;border:1px solid #cb8456}
 #stage{position:fixed;inset:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);-webkit-touch-callout:none;-webkit-user-select:none}
 #mobile-home{
@@ -283,11 +283,36 @@ html,body{overscroll-behavior:none}
 #pad [data-pad=hook]{right:calc(4% + 1.33 * var(--unit))}
 #pad [data-pad=dash]{right:calc(4% + 2.66 * var(--unit))}
 
-#invite{width:min(450px,94vw);padding:20px;background:#1a0c0b;color:#ffe7bc;border:1px solid #bc642d;box-shadow:inset 0 3px #ef5c22;font:14px/1.35 system-ui}
-#invite h2{margin:0 0 14px;font:bold 22px monospace;letter-spacing:2px;text-transform:uppercase}
-#invite input{width:100%;padding:12px 8px;user-select:text;background:#0d070a;color:inherit;border:1px solid #8e5335;font:14px monospace}
-#invite p{margin:10px 0 16px}
-#invite div{display:flex;gap:10px}
-#invite button{flex:1;min-height:44px;background:linear-gradient(#482625,#2c1718);color:inherit;border:1px solid #bc642d;cursor:pointer;font:bold 16px monospace;text-transform:uppercase}
-#invite button:first-child{background:linear-gradient(#e54210,#98170c);border-color:#ff883a}
-#invite :focus-visible{outline:2px solid #ffbf5d;outline-offset:2px}
+#invite{
+  max-width:94vw;max-height:calc(100dvh - 24px);overflow:auto;
+  padding:0 var(--gutter) var(--gutter)
+}
+#invite header{padding-block:26px}
+#invite h2{width:min(300px,65%);margin:10px 0 0}
+#invite textarea{
+  display:block;width:100%;margin-top:8px;padding:13px 12px;resize:none;field-sizing:content;
+  user-select:text;touch-action:auto;overflow-wrap:anywhere;cursor:text;
+  font:16px/1.4 monospace;color:#ffe4ad;background:#0d070a;border:1px solid #8e5335;
+  box-shadow:inset 0 3px #030203
+}
+#invite p{margin:8px 0 22px;font:14px/1.4 system-ui;text-transform:none;color:#dfc4ad}
+#invite .invite-buttons{display:grid;grid-template-columns:3fr 2fr;gap:12px}
+#invite button{gap:10px;padding:0 6px}
+#invite svg{flex:none}
+@media (max-width:480px){
+  #invite button{font-size:14px;letter-spacing:0}
+  #invite button:first-child svg{display:none}
+}
+@media (max-height:400px){
+  #invite{--gutter:16px}
+  #invite header{padding-block:12px;margin-bottom:12px}
+  #invite header img{top:50%;transform:translateY(-30%)}
+  #invite h2{width:min(218px,65%);margin-top:6px}
+  #invite textarea{padding-block:8px}
+  #invite p{margin:6px 0 12px}
+  #invite button{min-height:44px}
+}
+@media (max-height:300px){
+  #invite .arena-label{display:none}
+  #invite h2{margin:0}
+}

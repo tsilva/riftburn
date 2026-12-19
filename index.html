@@ -94,11 +94,22 @@
     <svg viewBox="0 0 32 32"><path d="M4 8l8-4 8 4 8-4v20l-8 4-8-4-8 4zM12 4v20M20 8v20"/></svg>
   </button>
 </div></main>
-<dialog id="invite" aria-labelledby="invite-title">
-  <h2 id="invite-title">Private arena</h2>
-  <input aria-label="Invite link" readonly>
-  <p>Share with friends. The link expires when everyone leaves.</p>
-  <div><button type="button" aria-live="polite">Copy link</button><button type="button">Play</button></div>
+<dialog id="invite" aria-labelledby="invite-title" aria-describedby="invite-expiry">
+  <header>
+    <img alt="">
+    <div class="arena-label">Players only</div>
+    <h2 id="invite-title"><canvas width="245" height="32">Private arena</canvas></h2>
+  </header>
+  <label for="invite-link">Invite friends</label>
+  <textarea id="invite-link" rows="2" readonly spellcheck="false"></textarea>
+  <p id="invite-expiry">The link expires when everyone leaves.</p>
+  <div class="invite-buttons">
+    <button type="button" autofocus>
+      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M0 0H11V3H9V2H2V10H3V12H0ZM5 4H16V16H5ZM7 6V14H14V6Z"/></svg>
+      <span aria-live="polite">Copy link</span>
+    </button>
+    <button type="button">Play <svg viewBox="0 0 18 12" fill="currentColor" aria-hidden="true"><path d="M0 0H4L10 6 4 12H0L6 6ZM8 0H12L18 6 12 12H8L14 6Z"/></svg></button>
+  </div>
 </dialog>
 <dialog id="loading" aria-labelledby="loading-title">
   <p id="loading-title" role="status"></p>

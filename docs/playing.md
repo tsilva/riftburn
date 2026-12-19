@@ -62,7 +62,7 @@ Choose **Start Private Arena**, confirm your character and select **Copy link**.
 
 Open the link, pick a nickname and select **Join private arena** to enter the same match. Anyone playing can press **Esc** or tap pause and choose **Invite Friends** to share the link again. The match continues if its creator leaves. Once everyone leaves, the link expires.
 
-Up to eight private arenas can run at once, each with up to 32 people. Monsters fill empty positions up to eight fighters. Private matches have no AI pilots and never post High Scores. If the arena is full, wait for a spot and choose **Try Again**. If the link has expired, ask for a new one.
+Private arenas are for human players only. No monsters or AI pilots spawn, even if you play alone. Up to eight private arenas can run at once, each with up to 32 people. Private matches never post High Scores. If the arena is full, wait for a spot and choose **Try Again**. If the link has expired, ask for a new one.
 
 ## Enemy tiers
 

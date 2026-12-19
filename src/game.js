@@ -29,7 +29,7 @@ const screenEl=document.getElementById('screen'),ctx=screenEl.getContext('2d',{a
 const cover=document.querySelector('#join img');
 const coverArt=matchMedia('(max-width: 800px)').matches
  ?import('./cover-small.webp?inline'):import('./cover.webp?inline');
-coverArt.then(art=>{cover.src=art.default}).catch(()=>{});
+coverArt.then(art=>{cover.src=document.querySelector('#invite img').src=art.default}).catch(()=>{});
 const TAU=Math.PI*2,{sin,cos,abs,min,max,floor,round,sqrt,hypot,atan2,pow}=Math;
 const clamp=(n,l=0,h=1)=>max(l,min(n,h)),wrap=a=>atan2(sin(a),cos(a)),dist=(a,b)=>hypot(a.x-b.x,a.y-b.y);
 let seed=5583;function rng(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -1092,7 +1092,7 @@ const arena={
   // reject snapshots with bots beyond the eight regular seats.
   const extraSwarm=peers.length&&peers.every(([,data])=>data.impSeats===true);
   const connections=population-peers.filter(([id])=>pilotId(id)).length;
-  const seats=extraSwarm?max(arenaMinimum,impSeats-(connections-1)):arenaMinimum;
+  const seats=room?.privateMatch?0:extraSwarm?max(arenaMinimum,impSeats-(connections-1)):arenaMinimum;
   players=players.filter(p=>p===me||(p.peer?known.has(p.peer):p.slot<seats));
   // Players can keep high slots after others leave. Count the remaining
   // bots so a batch of arrivals never pushes the room over its target.
@@ -4530,8 +4530,8 @@ const nameInput=document.getElementById('nickname');
 const hint=joinDialog.querySelector('#hint');
 
 // Use the same pixel lettering and shaded edges as the menu.
-function joinHeading(title){
- const previous=g,canvas=joinDialog.querySelector('h1 canvas');
+function arenaHeading(dialog,title){
+ const previous=g,canvas=dialog.querySelector('header canvas');
  canvas.width=title.length*19-2;
  canvas.textContent=title;
  g=canvas.getContext('2d');
@@ -4750,22 +4750,23 @@ function startPrepared(play){
  })
 }
 const inviteDialog=document.getElementById('invite');
-const linkField=inviteDialog.querySelector('input');
+const linkField=inviteDialog.querySelector('textarea');
 const [copyLink,enterGame]=inviteDialog.querySelectorAll('button');
+const copyLabel=copyLink.querySelector('span');
 function showInvite(){
+ arenaHeading(inviteDialog,'PRIVATE ARENA');
  linkField.value=location.origin+location.pathname+'#room/'+room.code;
- copyLink.textContent='Copy link';
- inviteDialog.showModal();
- copyLink.focus()
+ copyLabel.textContent='Copy link';
+ inviteDialog.showModal()
 }
 linkField.onclick=()=>linkField.select();
 copyLink.onclick=async()=>{
  try{
   await navigator.clipboard.writeText(linkField.value);
-  copyLink.textContent='Copied!'
+  copyLabel.textContent='Copied!'
  }catch{
   linkField.focus();linkField.select();
-  copyLink.textContent='Copy manually'
+  copyLabel.textContent='Copy manually'
  }
 };
 enterGame.onclick=()=>{inviteDialog.close();play()};
@@ -4773,7 +4774,7 @@ inviteDialog.oncancel=e=>{e.preventDefault();enterGame.click()};
 function askName(target=null){
  invitation=target;
  const create=target==='create';
- joinHeading(create?'START ARENA':'JOIN ARENA');
+ arenaHeading(joinDialog,create?'START ARENA':'JOIN ARENA');
  joinDialog.querySelector('.arena-label').textContent=target?'Private arena':'Public arena';
  joinForm.querySelector('[type=submit] span').textContent=create?'Start private arena':target?'Join private arena':'Enter arena';
  match.warm();
@@ -4974,7 +4975,7 @@ function drawHomePanel(){
    poly('#ffab39',x,91,x+3,94,x,97,x-3,94)
   }
   txt('DEATHMATCH',170,88,2,'#ffb453','center',0,3);
-  names.home.forEach((s,i)=>row(i,offline?42:24,offline?136+i*44:120+i*46,offline?248:274,s));
+  names.home.forEach((s,i)=>row(i,offline?42:24,offline?136+i*44:124+i*40,offline?248:274,s));
   if(offline)txt('FIRST TO TEN FRAGS.',43,294,1,bone,'left',1);
   badge(42,321,15,'<');badge(60,321,15,'>');txt('SELECT',82,325,1,dim,'left',0,1.5);
   badge(140,321,40,'ENTER');txt('CONFIRM',187,325,1,dim,'left',0,1.5);
@@ -5065,7 +5066,7 @@ function point(e){
 }
 function locate(e){
  const [x,y]=point(e);
- const margin=pad.enabled?(page==='home'?6:page==='pause'?3:1.5):0;
+ const margin=pad.enabled?(page==='home'?5:page==='pause'?3:1.5):0;
  return buttons.find(b=>x>=b.x&&x<b.x+b.w&&y>=b.y-margin&&y<b.y+b.h+margin)
 }
 document.addEventListener('keydown',e=>{
