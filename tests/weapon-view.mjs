@@ -228,6 +228,77 @@ test('larger guns stay below the reticle through recoil and reload',()=>{
  }
 });
 
+function movementView(gun){
+ const draw=createWeaponView((width,height)=>({
+  canvas:{width,height},drawImage(){},getImageData(){return {data:[]}},putImageData(){}
+ }));
+ const g=new Proxy({},{get:()=>()=>{}});
+ return (motion,burst=-4,rounds=2,charge=0)=>{
+  const player=Object.freeze({gun,burst,charge,ammo:Object.freeze(Array(6).fill(rounds))});
+  return draw(g,player,suit,158,0,320,313,1,()=>{},gun,motion)
+ }
+}
+function strideAt(now,speed){
+ return {now,speed,walk:now*speed*2.5}
+}
+test('all 21 weapons sway more at a sprint and settle when ground travel stops',()=>{
+ for(const map of [0,1,2]){
+  testMap(map);
+  for(const gun of slots){
+   const render=movementView(gun),idle=render(null);
+   let walkRange=0;
+   for(const speed of [4.65,6.6]){
+    const cycle=[];
+    for(let i=0;i<=120;i++){
+     const tip=render(strideAt(i/60,speed));
+     if(i>=60)cycle.push(tip)
+    }
+    const xs=cycle.map(t=>t.x),ys=cycle.map(t=>t.y);
+    const range=Math.max(...xs)-Math.min(...xs);
+    assert(range>12&&range>walkRange*1.35);
+    assert(Math.max(...ys)-Math.min(...ys)>6);
+    if(gun!==6)assert(Math.min(...ys)>168);
+    walkRange=range;
+    const stop=Object.freeze({...strideAt(2,speed),speed:0});
+    let settled;
+    for(let i=1;i<=60;i++)settled=render({...stop,now:2+i/60});
+    assert(Math.hypot(idle.x-settled.x,idle.y-settled.y)<.01);
+    assert.deepEqual(render(null),idle)
+   }
+  }
+ }
+});
+
+test('stride timing is frame independent and the pistols alternate on each step',()=>{
+ testMap(1);
+ for(const speed of [4.65,6.6]){
+  const sample=(fps,strides)=>{
+   const render=movementView(5);
+   const n=Math.round(fps*strides/(speed===4.65?1:1.5));
+   for(let i=0;i<n;i++)render(strideAt(i/fps,speed));
+   const at=strideAt(n/fps,speed);
+   return [render(at,-4,1),render(at,-4,2)]
+  };
+  const a=sample(30,3),b=sample(120,3),c=sample(60,3.5);
+  assert(a[0].y<a[1].y&&c[0].y>c[1].y);
+  for(const i of [0,1])assert(Math.hypot(a[i].x-b[i].x,a[i].y-b[i].y)<1e-6)
+ }
+});
+
+test('sprint poses give way to centered shots, rail charging and melee strikes',()=>{
+ testMap(2);
+ for(const gun of slots){
+  const run=movementView(gun),still=movementView(gun);
+  for(let i=0;i<60;i++)run(strideAt(i/60,6.6));
+  assert.notDeepEqual(run(strideAt(1,6.6)),still(null));
+  if(gun===3)assert.deepEqual(run(strideAt(1,6.6),-4,2,.4),still(null,-4,2,.4));
+  for(const age of [0,.03,.1,.18]){
+   const burst=(gun===5?.06:.095)-age;
+   assert.deepEqual(run(strideAt(1+age,6.6),burst),still(null,burst))
+  }
+ }
+});
+
 test('both pistols converge on the reticle during bob and recoil',()=>{
  const draw=createWeaponView(()=>({
   canvas:{},drawImage(){},getImageData(){return {data:[]}},putImageData(){}
@@ -239,7 +310,7 @@ test('both pistols converge on the reticle during bob and recoil',()=>{
   for(const scale of [.75,1,2.4])for(const rounds of [1,2]){
    const player={gun:slots[2],ammo:[0,0,0,0,0,rounds],burst:.035};
    rotations.length=0;
-   const tip=draw(g,player,suit,158*scale,0,320,319*scale,scale,()=>{});
+   const tip=draw(g,player,suit,158*scale,0,320,319*scale,scale,()=>{},player.gun,strideAt(.22,6.6));
    const angle=rotations[rounds===1?0:1];
    const projectedX=tip.x+(rounds===1?-1:1)*Math.tan(angle)*(tip.y-158*scale);
    assert(Math.abs(projectedX-320)<1e-8)

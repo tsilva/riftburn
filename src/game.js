@@ -3169,7 +3169,7 @@ function world(){
   g.restore()
  }
  const size=h/310;
- const bottom=h+round(size*(3+abs(cos(walk))*velocity*1.3+swap*260-sin(clock*2)*1.5));
+ const bottom=h+round(size*(3+swap*260-sin(clock*2)*1.5));
  if(m.hook){
   const target=fighters.find(t=>t.q===m.hook);
   if(target){
@@ -3190,7 +3190,8 @@ function world(){
   line(w*.18,h*(.12+progress*.5),w*.82,h*(.46+progress*.5),'#ffecbe',2)
  }
  const slashing=m.lastGun===fang&&m.burst>-.17;
- const muzzle=drawWeapon(g,m,palette(m),h*.51,swap,w/2,bottom+recoil,size,glow,slashing?fang:visibleGun(m));
+ const motion=opts.shake?{walk,speed:velocity,now:tNow}:null;
+ const muzzle=drawWeapon(g,m,palette(m),h*.51,swap,w/2,bottom+recoil,size,glow,slashing?fang:visibleGun(m),motion);
  if(players.some(p=>p.arc))drawLightning(camera,m,cs,sn,eye,w,h,muzzle.x,muzzle.y,size);
  if(discharge)railDischarge(discharge.r,muzzle.x,muzzle.y,discharge.X,discharge.Y,size);
  if(!swap)chargeDisplay(m,muzzle.x,bottom,size,muzzle.y);
