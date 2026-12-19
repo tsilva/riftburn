@@ -12,7 +12,9 @@ Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** 
 
 Human players wear colored armor. The nickname badge above each visible player matches their leaderboard color. Your gloves and forearm plates match your suit. Your hands sway as you walk and swing farther when you sprint. Dual pistols move in alternating steps.
 
-Your hands dip at takeoff, lean against an air dash and rebound when you land. A double jump gives the weapon a second kick. You can fire immediately during any of these movements. Firing steadies the weapon without changing your aim. Turn off **Shake** in **Options** to disable movement sway and airborne effects.
+When you stand still, your hands and weapon rise and fall with a four-second breath. Heavier weapons move less. Your crosshair stays fixed.
+
+Your hands dip at takeoff, lean against an air dash and rebound when you land. A double jump gives the weapon a second kick. You can fire immediately during any of these movements. Firing steadies the weapon without changing your aim. Turn off **Shake** in **Options** to disable breathing, movement sway and airborne effects.
 
 Each weapon has its own firing animation, from the alternating dual pistols to the shotgun’s pump and shell ejection. When you pause between shots, your other hand reloads the weapon. This animation stops immediately when you fire, charge the railgun or switch weapons. It never adds ammo or delays a shot.
 

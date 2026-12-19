@@ -3246,7 +3246,7 @@ function world(){
  if(labels.length)drawBadges(labels,w,h);
  if(!m.dead){
  const size=h/310;
- const bottom=h+round(size*(3-sin(clock*2)*1.5));
+ const bottom=h+round(size*3);
  if(m.hook){
   const target=fighters.find(t=>t.q===m.hook);
   if(target){

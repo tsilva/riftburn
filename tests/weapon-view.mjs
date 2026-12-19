@@ -213,7 +213,7 @@ test('larger guns stay below the reticle through recoil and reload',()=>{
   testMap(map);
   for(const gun of slots.slice(1)){
    const player={gun,ammo:Array(6).fill(2)};
-   // Highest point of idle bob, with camera shake disabled.
+   // Allow two extra pixels above the resting position.
    const aim=310*.51;
    for(let tick=0;tick<=108;tick++){
     player.burst=(gun===5?.06:.095)-tick/60;
@@ -246,6 +246,56 @@ function strideAt(now,speed){
 function flightAt(now,round=1){
  return Object.freeze({now,round,walk:0,speed:0,dashDuration:.16,w:640,h:310})
 }
+test('all 21 idle poses breathe over four seconds and settle more gently with heavy weapons',()=>{
+ for(const map of [0,1,2]){
+  testMap(map);
+  const travel=[];
+  for(const gun of slots){
+   const render=movementView(gun),still=render(null);
+   const start=render(flightAt(0)),ys=[];
+   for(let frame=0;frame<240;frame++){
+    const tip=render(flightAt(frame/60));
+    ys.push(tip.y);
+    if(gun!==6)assert(tip.y>178)
+   }
+   const rise=ys.indexOf(Math.min(...ys))/60;
+   assert(rise>1.5&&rise<1.8);
+   travel[gun]=Math.max(...ys)-Math.min(...ys);
+   assert(travel[gun]>4.8&&travel[gun]<7.5);
+   assert.deepEqual(render(flightAt(4)),start);
+   const paused=render(flightAt(5.5));
+   assert.deepEqual(render(flightAt(5.5)),paused);
+   assert.deepEqual(render(null),still);
+   const burst=gun===5?.06:.095;
+   assert.deepEqual(render(flightAt(5.5),burst),render(null,burst));
+   if(gun===3)assert.deepEqual(render(flightAt(6),-4,2,.1),still)
+  }
+  assert(travel[2]<travel[0]&&travel[0]<travel[1])
+ }
+});
+test('breathing keeps every sight on target and staggers the two wrists',()=>{
+ const draw=createWeaponView(()=>({
+  canvas:{},drawImage(){},getImageData(){return {data:[]}},putImageData(){}
+ }));
+ const angles=[];
+ const g=new Proxy({rotate(angle){angles.push(angle)}},{get:(target,key)=>target[key]??(()=>{})});
+ for(const map of [0,1,2])for(const gun of slots.slice(1)){
+  testMap(map);
+  const player={gun,ammo:Array(6).fill(2),burst:-4};
+  for(const scale of [.75,1,2.4])for(let i=0;i<80;i++){
+   const tips=[];
+   for(const side of gun===5?[-1,1]:[1]){
+    player.ammo[5]=side<0?1:2;
+    angles.length=0;
+    const tip=draw(g,player,suit,158*scale,0,320,313*scale,scale,()=>{},gun,flightAt(i/20));
+    const angle=angles[side<0?0:angles.length-1];
+    assert(Math.abs(tip.x+side*Math.tan(angle)*(tip.y-158*scale)-320)<1e-8);
+    tips.push(tip)
+   }
+   if(gun===5&&i===16)assert(tips[0].y>tips[1].y)
+  }
+ }
+});
 function switchView(){
  const draw=createWeaponView((width,height)=>({
   canvas:{width,height},drawImage(src){this.canvas.src=src},
@@ -266,7 +316,7 @@ test('all 126 switches lower the old sprite, clear the view and settle at the or
   const sprite=k=>k===6?art.cuts[0]:art.hands[slots.indexOf(k)];
   for(const a of slots)for(const b of slots){
    if(a===b)continue;
-   const render=switchView(),rest=render(0,a);
+   const render=switchView(),rest=render(.1,a);
    assert.deepEqual(render(.1,b,{},flightAt(.1),.105),rest);
    const lower=render(.15,b);
    assert(lower.layers.includes(sprite(a))&&!lower.layers.includes(sprite(b)));
@@ -278,7 +328,7 @@ test('all 126 switches lower the old sprite, clear the view and settle at the or
    const glove=art.reload[b===1||b===6?0:5];
    assert.equal(catchGrip.layers.includes(glove),b!==5);
    const settled=render(.5,b);
-   assert.deepEqual(settled,switchView()(0,b));
+   assert.deepEqual(settled,switchView()(.5,b));
    assert(draw.tip.y>settled.tip.y);
    assert(catchGrip.tip.y<settled.tip.y);
    assert.deepEqual(settled.layers,[sprite(b)])
@@ -300,11 +350,12 @@ test('switches yield to attacks and reset across lives, rounds and reduced motio
    [{},flightAt(.15,2)],[{},null]]){
   const render=switchView();
   render(0,1);render(.1,3);
-  assert.deepEqual(render(.15,3,extra,motion),switchView()(0,3,extra))
+  assert.deepEqual(render(.15,3,extra,motion),switchView()(.15,3,extra,motion))
  }
- const slash=switchView(),idle=slash(0,1);
+ const slash=switchView();
+ slash(0,1);
  slash(.02,6,{gun:1,lastGun:6,burst:.095});
- assert.deepEqual(slash(.30,1,{lastGun:6,burst:-.18}),idle)
+ assert.deepEqual(slash(.30,1,{lastGun:6,burst:-.18}),switchView()(.30,1))
 });
 test('scrolling retargets a drop and the two pistols draw in sequence',()=>{
  const art=testMap(2),render=switchView();
@@ -314,7 +365,7 @@ test('scrolling retargets a drop and the two pistols draw in sequence',()=>{
  assert(right.layers.includes(art.hands[2]));
  assert(left.tip.y>right.tip.y+10);
  assert(render(.136,0).tip.y>230);
- assert.deepEqual(render(.6,0),switchView()(0,0))
+ assert.deepEqual(render(.6,0),switchView()(.6,0))
 });
 test('flight survives fresh snapshots, a second jump and a refunded dash without replaying spent impulses',()=>{
  const advance=createAirMotion();
@@ -376,7 +427,7 @@ test('every weapon dips, banks in four directions, lands and settles without mov
    render(1.3,{airJumped:true,vz:-23});
    render(1.35,{air:false});
    assert(render(1.42,{air:false}).y>idle.y+18);
-   assert.deepEqual(render(1.9,{air:false}),idle);
+   assert.deepEqual(render(1.9,{air:false}),movementView(gun)(flightAt(1.9)));
    function dash(x,y){
     render(0,{air:false},null);
     render(.1,{vz:17.2});
@@ -398,7 +449,7 @@ test('every weapon dips, banks in four directions, lands and settles without mov
     assert.equal(layers.length,1)
    }
    assert.deepEqual(moving,render(0,shot,null));
-   assert.deepEqual(render(0,{},null),idle)
+   assert.deepEqual(render(0,{},null),movementView(gun)(null))
   }
  }
 });
@@ -407,7 +458,7 @@ test('all 21 weapons sway more at a sprint and settle when ground travel stops',
  for(const map of [0,1,2]){
   testMap(map);
   for(const gun of slots){
-   const render=movementView(gun),idle=render(null);
+   const render=movementView(gun),still=render(null);
    let walkRange=0;
    for(const speed of [4.65,6.6]){
     const cycle=[];
@@ -424,8 +475,9 @@ test('all 21 weapons sway more at a sprint and settle when ground travel stops',
     const stop=Object.freeze({...strideAt(2,speed),speed:0});
     let settled;
     for(let i=1;i<=60;i++)settled=render({...stop,now:2+i/60});
+    const idle=movementView(gun)(flightAt(3));
     assert(Math.hypot(idle.x-settled.x,idle.y-settled.y)<.01);
-    assert.deepEqual(render(null),idle)
+    assert.deepEqual(render(null),still)
    }
   }
  }

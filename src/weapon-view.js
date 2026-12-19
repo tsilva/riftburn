@@ -31,6 +31,7 @@ export function tintArmor(pixels,palette,width,height){
 // The melee tools retain their off-axis swing pivots.
 const reach=[124,102,127,123,116,102];
 const viewScale=1.32;
+const dualHeight=94,dualSpread=21,muzzleInset=.035;
 // Progress comes from the local walk counter (2.5 units per meter), which
 // pauses in the air. Blend the arm movement separately so it settles on stops.
 function createStride(){
@@ -78,6 +79,34 @@ function motionRise(t,a,b){
 }
 function motionRamp(t,a,b,c,d){
  return motionRise(t,a,b)*(1-motionRise(t,c,d))
+}
+// One four-second breath on the local view clock. The wrists follow the
+// shoulders with a short delay, then settle during the longer exhale.
+function breathLift(time){
+ const t=(time%4+4)%4;
+ return t<1.58?2*motionRise(t,0,1.58)-1:1-2*motionRise(t,1.58,4)
+}
+function applyBreathing(carry,gun,side,now,gain,aim){
+ const heft=weaponWeight[gun],dual=gun===5,blade=gun===6;
+ const t=now-.095*heft-(dual&&side<0?.125:0);
+ const phase=t*Math.PI/2,trail=breathLift(t-.19);
+ const drift=.8*Math.sin(phase-.65)+.2*Math.sin(2*phase-.28);
+ const dy=(-(4.25-1.6*heft)*breathLift(t)-(dual?side*.47*drift:0))*gain/viewScale;
+ const depth=(.0045-.0018*heft)*trail*gain;
+ carry.y+=dy;
+ carry.depth+=depth;
+ if(blade){
+  carry.x+=(1.7*drift-1.05*trail)*gain/viewScale;
+  carry.roll+=(.019*trail-.010*drift)*gain;
+  return
+ }
+ // Keep the elbows tucked as both pistols rise. The renderer mirrors the
+ // left grip, so both hands use a positive distance from the center.
+ if(dual){
+  const length=dualHeight*(1-muzzleInset);
+  const tuck=.68*(dy-depth*length)*dualSpread/(5-length-aim);
+  carry.sight=tuck+(.16*trail+side*.19*drift)*gain/viewScale
+ }else carry.sight=(.50-.24*heft)*drift*gain/viewScale
 }
 function weaponSparks(g,x,y,age,count,speed,color){
  // Fixed trajectories keep rendering independent of the simulation's RNG.
@@ -288,18 +317,18 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry){
  const pump=scatter?pumpTravel(pose)/10:0;
  // Foreshorten long barrels to keep the sight line open. The pistols
  // need room to converge without turning the wrists too far sideways.
- const height=(dual?94:Math.min(reach[gun],106))*carry.depth;
+ const height=(dual?dualHeight:Math.min(reach[gun],106))*carry.depth;
  const width=reach[gun]*hand.width/hand.height*carry.depth;
  const split=dual||gun===1?.47:scatter?.57:gun===3?.46:.49;
  const action=open*(gun===2?19:13)-slide*(gun===4?1:6)-pump*5;
  const collar=height*split,cut=hand.height*split;
- const tip=height*(gun===4&&theme===1?.25:.035);
- const spread=dual?21:0;
+ const tip=height*(gun===4&&theme===1?.25:muzzleInset);
+ const spread=(dual?dualSpread:0)+(carry.sight??0);
  const offset=spread+tilt*[47,47,54,48,39,2][gun];
  const top=5-height+tilt*4+dip*120+close*7+open*8-kick*[11,12,11,11,10,12][gun]+pump*9;
  const y=top+tip-action+carry.y;
- // Rotation around the moving muzzle keeps both pistols on the reticle.
- const angle=(dual?-Math.atan2(spread,y-aim):0)-tilt*[.41,.59,.47,.34,.26,.19][gun]+carry.roll;
+ // Project each moving sight through the fixed reticle.
+ const angle=(spread?-Math.atan2(spread,y-aim):0)-tilt*[.41,.59,.47,.34,.26,.19][gun]+carry.roll;
  const x=offset+Math.sin(angle)*tilt*(height-tip)+carry.x+carry.roll*height*.48;
  const seam=collar-tip+action;
  g.save();g.translate(x,y);g.rotate(angle);
@@ -371,6 +400,11 @@ export function createWeaponView(surface){
   const busy=firing&&!weapon.blade?motionRamp(progress,-.12,0,.94,1):0;
   const support=change?motionRise(change.t,.30,.37):
    swap||gun===0&&firing&&progress<0?0:strength*(1-busy);
+  let idle=motion&&!player.dead&&!player.charge ? .82*(1-motionRise(stride.amp,0,.7)) : 0;
+  if(flight)idle*=flight.landed<0?1-motionRise(flight.elapsed,0,.085):motionRise(flight.landed,.2,.46);
+  if(change)idle*=1-motionRamp(change.t,0,lowerTime,.22,.37);
+  else if(firing)idle*=weapon.blade?motionRise(age,.37,.52):motionRise(progress,.82,1);
+  const aim=(aimY-bottom)/scale;
   let muzzle;
   for(const side of gun===5?[-1,1]:[1]){
    const live=gun!==5||(ammo[gun]%2?-1:1)===side;
@@ -378,9 +412,10 @@ export function createWeaponView(surface){
    g.save();g.translate(x,bottom);g.scale(side*scale,scale);
    if(flight)applyFlight(g,weapon,gun,side,carry,flight,strength,support,paint);
    if(change)applySwitch(g,weapon,gun,side,carry,change,paint);
+   if(idle)applyBreathing(carry,gun,side,motion.now,idle,aim);
    const tip=weapon.blade?drawCut(g,weapon.cuts,frame,paint,weapon.fire,glow,carry):
     drawGun(g,weapon,gun,paint(weapon.hand),live?frame:-1,live&&firing?age*20:Infinity,
-     firing?progress*(gun===5?35:30):-1,side,(aimY-bottom)/scale,paint,glow,carry);
+     firing?progress*(gun===5?35:30):-1,side,aim,paint,glow,carry);
    g.restore();
    if(live)muzzle={x:x+side*scale*tip.x,y:bottom+scale*tip.y}
   }
