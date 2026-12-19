@@ -4621,9 +4621,13 @@ function drawMenu(){
  g.restore();scores(OY+111);g.save();g.translate(OX,OY);
  names.end.forEach((s,i)=>row(i,217,243+i*32,209,s));
  }else if(page==='pause'){
- heavy(room?'ARENA MENU':'PAUSED',320,66,4,bone,'center');txt(room?layouts[mapId].name+' / MATCH CONTINUES':layouts[mapId].name,320,112,1,gold,'center',0,3);
+ if(room)heavy('ARENA MENU',320,85,4,bone,'center');
+ else{
+  heavy('PAUSED',320,66,4,bone,'center');
+  txt(layouts[mapId].name,320,112,1,gold,'center',0,3);
+  mapKey()
+ }
  names.pause.forEach((s,i)=>row(i,210,133+i*32,235,s));
- mapKey()
  }else{
  rect(20,25,310,310,'#0f0609e6');rect(20,25,310,1,'#b74317');rect(20,335,310,1,'#862814');
  heavy(page,40,45,3,bone);

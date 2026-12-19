@@ -102,7 +102,7 @@ Step into a glowing **gravity field** to jump in the direction you're moving. St
 
 The Sky Lift takes you above the walls. Look down to see the arena, aim and shoot as usual. Release movement to coast, steer with the movement keys or left stick, and push back to slow down. Sprint for the longest jumps.
 
-The white arrow on the minimap shows your position and facing. Skulls mark opponents. Look for crosses to heal, shields for armor and colored ammo icons for guns you own that need a refill. Pause to see the icon key. Gunfire gets quieter with distance, and walls muffle shots. Stereo sound helps you tell which side a shot came from.
+The white arrow on the minimap shows your position and facing. Skulls mark opponents. Look for crosses to heal, shields for armor and colored ammo icons for guns you own that need a refill. In offline matches, pause to see the icon key. Gunfire gets quieter with distance, and walls muffle shots. Stereo sound helps you tell which side a shot came from.
 
 - **The Crucible** has a raised altar and twin galleries. Use the pillars for cover. Follow the gold-edged passage north of the southeast portal to a vest and the east gallery. The four central starts each require a short detour for armor.
 - **Frost Vault** has a high western ridge above a frozen channel. Cross the narrow ice bridge or follow the frozen channel through the eastern caves to flank shooters on the ridge.
