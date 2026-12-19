@@ -531,14 +531,6 @@ function mirror(fn){for(let sign of [1,-1]){g.save();g.scale(sign,1);fn(sign);g.
 const black='#0d0911',steel='#817c7a',shine='#d3c4a8',iron='#3c3740';
 const colors=[['#c46e1c','#ffdc78','#782917','#ff3300'],['#e42b1b','#ff9763','#891322','#ffff68'],['#119aab','#6ffdfc','#154169','#48ffee'],['#9742d1','#f491ff','#531c7b','#ffcf22'],['#80be29','#c0ff64','#28723e','#ffff86']];
 let currentArt;
-function botPose(p){
- const age=.095-p.burst;
- const attack=p.immune<=0&&age>=0&&age<.2;
- return attack?2:floor(p.anim)&1
-}
-function botImage(p,fallen=false){
- return currentArt.sprites[fallen?0:botPose(p)][botRoles[p.id].tier-1]
-}
 const items={
  berserk:sprite(64,64,()=>{
   glow(32,32,32,'#ff0022');
@@ -2100,7 +2092,7 @@ function spray(x,y,z,c,n,power){
 }
 function notify(s){notice=s;noteTime=1.5}
 function leaveRemains(p,t){
- corpses.push({x:p.x,y:p.y,z:surfaceZ(p.x,p.y),id:p.id,peer:p.peer,slot:p.slot,gun:p.gun,broken:p.broken,t})
+ corpses.push({x:p.x,y:p.y,z:surfaceZ(p.x,p.y),angle:p.angle,id:p.id,peer:p.peer,slot:p.slot,gun:p.gun,broken:p.broken,t})
 }
 function earnRecovery(p,q,shot,amount){
  // Only credit actual damage from this life. A delayed rocket can outlive
@@ -2751,6 +2743,11 @@ function traceProfile(ray,m,eye,dx,dy,cells,highest){
  }
  slope[n]=Infinity;cell[n]=-1
 }
+function drawSprite(img,X,Y,wide,s){
+ const x=round(X-wide*.5),y=round(Y-s*.5),w=max(1,round(wide)),h=max(1,round(s));
+ if(img.sheet)g.drawImage(img.sheet,img.x,img.y,img.width,img.height,x,y,w,h);
+ else g.drawImage(img,x,y,w,h)
+}
 function world(){
  g=ctx;
  const w=W,h=H-50,m=me;
@@ -2965,7 +2962,8 @@ function world(){
   const tier=q.peer?0:botRoles[q.id].tier;
   const height=[1.1,.78,1.02,1.04,.91,1.1][tier];
   const hover=tier===4?.09+.035*sin(q.anim):0;
-  project(q,q.z+height*.5+hover,height,q.peer?null:botImage(q),{q,aspect:q.peer?modelAspect:undefined,shadow:true,light:empowered(q)?'#ff00196b':null})
+  const sprite=q.peer?null:currentArt.enemy(q,m,tier);
+  project(q,q.z+height*.5+hover,height,sprite,{q,aspect:q.peer?modelAspect:undefined,shadow:true,light:empowered(q)?'#ff00196b':null})
  }
  if(berserk?.x!=null){
   const d=berserk;
@@ -3083,21 +3081,21 @@ function world(){
  if(q?.peer){
   const gun=visibleGun(q),shot=q.immune>0||q.lastGun!=null&&q.burst<=0?-1:firingFrame(gun,q.burst);
   img=model(q.id,q.angle-atan2(m.y-q.y,m.x-q.x),q.anim,q.air,shot,palette(q),gun,q.ammo[5]%2?-1:1)
- }else if(corpse)img=corpse.peer?model(corpse.id,0,0,false,-1,palette(corpse),corpse.gun):botImage(corpse,true);
+ }else if(corpse)img=corpse.peer?model(corpse.id,0,0,false,-1,palette(corpse),corpse.gun):currentArt.enemy(corpse,m,botRoles[corpse.id].tier,true);
  g.clip();
- if(flip){g.translate(2*X,0);g.scale(-1,1)}
+ if(flip||img.flip){g.translate(2*X,0);g.scale(-1,1)}
  if(shadow){g.beginPath();g.ellipse(X,baseY,wide*.45,wide*.1,0,0,TAU);g.fillStyle='#10091496';g.fill()}
  if(q&&q.immune>0)g.globalAlpha=.5+sin(clock*24)*.25;
  if(aura){
   glow(X,Y,s*.76,'#ff0016ed');
   g.shadowColor='#ff001e';g.shadowBlur=aura;
-  g.drawImage(img,round(X-wide*.5),round(Y-s*.5),max(1,round(wide)),max(1,round(s)));
+  drawSprite(img,X,Y,wide,s);
   g.shadowColor='#fff1a1';g.shadowBlur=min(8,max(2,s*.035))
  }
  if(q&&!room&&q.stagger>clock)g.filter='brightness('+ (1.45+.45*sin(clock*24))+') sepia(1) saturate(6)';
  else if(q?.windup>0)g.filter='brightness(180%) saturate(180%)';
  else if(q&&q.hurt>0)g.filter='brightness(210%)';
- g.drawImage(img,round(X-wide*.5),round(Y-s*.5),max(1,round(wide)),max(1,round(s)));
+ drawSprite(img,X,Y,wide,s);
  if(q&&!room){
   // Damage accumulates on the visible sprite, inside the wall mask.
   const wear=q.hp/q.spawnHealth;
@@ -3108,9 +3106,9 @@ function world(){
     line(u,v,u+s*.038,v+s*.048,'#ff401e',max(1,s*.014))
    }
   }
-  if(crowned(q)){
-   // The diamond moves with the illustrated brow, especially when firing.
-   const [u,v]=currentArt.brows[botPose(q)];
+  if(crowned(q)&&img.brow){
+   // The canvas mirror also reflects the illustrated weak point.
+   const [u,v]=img.brow;
    const x=X+wide*(u-.5),y=Y+s*(v-.5),r=max(2,s*.044);
    if(q.broken){
     poly(ink,x-r,y,x,y-r*1.35,x+r,y,x,y+r*1.35);
@@ -3162,7 +3160,6 @@ function world(){
   g.restore()
  }
  const size=h/310;
- const ox=round(w/2+sin(walk)*velocity*1.6*size);
  const bottom=h+round(size*(3+abs(cos(walk))*velocity*1.3+swap*260-sin(clock*2)*1.5));
  if(m.hook){
   const target=fighters.find(t=>t.q===m.hook);
@@ -3172,7 +3169,7 @@ function world(){
    glow(target.X,target.Y,14,'#ffd86daa')
   }
  }
- if(!room&&m.heat>=25&&kick>.16)glow(ox,h*.83,62*size,frenzy()?'#fd3429bc':'#ff922764');
+ if(!room&&m.heat>=25&&kick>.16)glow(w/2,h*.83,62*size,frenzy()?'#fd3429bc':'#ff922764');
  const recoil=round((visibleGun(m)===3?21:10)*size*kick)*(opts.shake?1:0);
  if(!room&&m.hookReady>clock){
   const progress=1-(m.hookReady-clock)/2.5;
@@ -3184,7 +3181,7 @@ function world(){
   line(w*.18,h*(.12+progress*.5),w*.82,h*(.46+progress*.5),'#ffecbe',2)
  }
  const slashing=m.lastGun===fang&&m.burst>-.17;
- const muzzle=drawWeapon(g,slashing?{...m,lastGun:null}:m,palette(m),clock,swap,ox,bottom+recoil,size,glow,slashing?fang:visibleGun(m));
+ const muzzle=drawWeapon(g,m,palette(m),h*.51,swap,w/2,bottom+recoil,size,glow,slashing?fang:visibleGun(m));
  if(players.some(p=>p.arc))drawLightning(camera,m,cs,sn,eye,w,h,muzzle.x,muzzle.y,size);
  if(discharge)railDischarge(discharge.r,muzzle.x,muzzle.y,discharge.X,discharge.Y,size);
  if(!swap)chargeDisplay(m,muzzle.x,bottom,size,muzzle.y);

@@ -1,48 +1,54 @@
-// Source rectangles in pixels, excluding gutters. Enemy rows are idle,
-// stride and attack. Weapon rows are profiles, then first-person views.
-// The last column of rows two and four holds the rocket and the bolt.
+// Side profiles, rocket, first-person views and bolt, in slot order.
 export const regions=[
- // The Crucible
- {mobs:[
-  [[31,68,144,143],[223,16,199,195],[468,26,137,183],[659,21,193,181],[867,6,218,205]],
-  [[35,268,139,155],[234,228,176,194],[463,238,140,184],[655,236,193,176],[869,220,213,202]],
-  [[16,488,169,149],[215,449,206,191],[443,456,185,183],[653,447,202,184],[855,440,241,199]]
- ],guns:[
+ [
   [[34,42,237,170],[319,45,259,139],[607,46,246,132],[905,44,273,127]],
   [[24,242,207,166],[277,251,309,144],[610,242,278,158],[918,272,257,97]],
-  [[35,456,262,202],[355,466,233,192],[656,464,224,194],[928,463,264,195]],
-  [[40,681,257,206],[305,681,283,206],[619,689,285,198],[984,714,133,129]]
- ]},
- // Frost Vault
- {mobs:[
-  [[23,75,171,142],[233,28,186,191],[472,22,134,198],[659,11,199,208],[879,8,205,213]],
-  [[27,310,168,143],[226,263,194,193],[462,257,147,200],[654,252,204,198],[879,248,211,216]],
-  [[19,559,169,139],[218,500,207,192],[452,503,189,195],[680,499,160,198],[865,495,225,207]]
- ],guns:[
+  [[35,456,262,202],[395,452,110,256],[695,452,109,256],[989,452,121,256]],
+  [[86,712,128,256],[305,712,290,256],[680,712,139,256],[984,756,133,129]]
+ ],
+ [
   [[31,27,245,190],[352,51,207,138],[653,43,194,149],[899,54,289,121]],
   [[18,238,231,165],[290,262,302,116],[609,267,288,132],[939,280,218,93]],
-  [[47,455,237,204],[357,470,227,189],[654,470,230,189],[939,470,245,189]],
-  [[33,671,251,217],[305,688,279,200],[621,688,254,200],[939,718,235,130]]
- ]},
- // Cinder Spire
- {mobs:[
-  [[22,101,144,109],[226,19,166,191],[442,46,185,164],[641,52,196,131],[858,11,232,196]],
-  [[23,301,142,117],[228,241,163,180],[444,259,182,160],[641,264,192,127],[858,232,233,189]],
-  [[22,537,145,102],[218,457,178,184],[432,490,201,149],[637,478,187,151],[838,448,253,194]]
- ],guns:[
+  [[47,455,237,204],[365,452,170,256],[665,452,170,256],[965,452,170,256]],
+  [[66,712,167,256],[365,712,170,256],[663,712,174,256],[939,760,235,130]]
+ ],
+ [
   [[22,37,262,155],[342,53,230,136],[648,34,171,166],[888,54,302,130]],
   [[19,262,267,132],[308,265,267,125],[617,254,267,137],[947,277,219,89]],
-  [[58,452,235,208],[364,467,216,192],[661,464,218,193],[935,458,259,202]],
-  [[37,684,256,209],[319,692,268,200],[616,683,275,210],[962,726,164,107]]
- ]}
+  [[58,452,235,208],[387,452,126,256],[689,452,122,256],[988,452,124,256]],
+  [[77,712,145,256],[388,712,123,256],[670,712,160,256],[962,768,164,107]]
+ ]
 ];
 
-// Color by equipment slot, independent of the rarity outline on loot.
+// Each pose has five rows (tiers) and five columns (front through back).
+// Reference the decoded sheet directly instead of copying 75 canvases.
+const cellWidth=192,cellHeight=144;
+// Hunter weak points in tile pixels, per pose. Rear views hide the brow.
 const brows=[
- [[.48,.17],[.53,.17],[.33,.18]],
- [[.52,.23],[.50,.24],[.48,.22]],
- [[.56,.18],[.56,.17],[.55,.18]]
+ [[[99,29],[99,27],[100,28]],[[98,24],[103,25],[109,27]],[[98,28],[99,28],[94,29]]],
+ [[[98,32],[98,34],[111,37]],[[100,32],[101,34],[112,36]],[[100,34],[99,34],[111,36]]],
+ [[[98,30],[101,30]],[[99,30],[104,30]],[[97,30],[100,30]]]
 ];
+function enemyViews(sheet,id){
+ const poses=[0,1,2].map(pose=>[0,1,2,3,4].map(row=>
+  [0,1,2,3,4,3,2,1].map((column,view)=>{
+   const point=row===4&&brows[id][pose][column];
+   return {sheet,x:column*cellWidth,y:(pose*5+row)*cellHeight,width:cellWidth,height:cellHeight,
+    flip:view>4,brow:point&&[point[0]/cellWidth,point[1]/cellHeight]}
+  })
+ ));
+ return (actor,viewer,tier,fallen=false)=>{
+  // Facing is relative to the observer's position, independent of camera yaw.
+  const bearing=Math.atan2(viewer.y-actor.y,viewer.x-actor.x);
+  const view=Math.round((bearing-actor.angle)*4/Math.PI)&7;
+  const age=.095-actor.burst;
+  const firing=actor.immune<=0&&age>=0&&age<.2;
+  const pose=fallen?0:firing?2:Math.floor(actor.anim)&1;
+  return poses[pose][tier-1][view]
+ }
+}
+
+// Color by equipment slot, independent of the rarity outline on loot.
 const flashes=[
  ['#ff4a26','#ff3834','#ff8470','#ff5e29','#ff3529','#ff2038','#ff3c18'],
  ['#55dfff','#6cfaff','#ff579e','#b9efff','#29deff','#c34aff','#3cdcff'],
@@ -50,7 +56,7 @@ const flashes=[
 ];
 
 export function mapSprites(id,monsters,gear,surface){
- const {mobs,guns}=regions[id];
+ const guns=regions[id];
  function cell(source,[x,y,w,h]){
   const art=surface(w,h);
   art.drawImage(source,x,y,w,h,0,0,w,h);
@@ -60,8 +66,7 @@ export function mapSprites(id,monsters,gear,surface){
   art.putImageData(pixels,0,0);
   return art.canvas
  }
- const sprites=mobs.map(row=>row.map(rect=>cell(monsters,rect)));
  const parts=guns.flat().map(rect=>cell(gear,rect));
- return {id,sprites,brows:brows[id],profiles:parts.slice(0,7),hands:parts.slice(8,15),
+ return {id,enemy:enemyViews(monsters,id),profiles:parts.slice(0,7),hands:parts.slice(8,15),
   rocket:parts[7],bolt:parts[15],flashes:flashes[id]}
 }

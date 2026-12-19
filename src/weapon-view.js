@@ -15,24 +15,21 @@ export function firingFrame(gun,burst){
 // metal, glowing cores and the weapon's own material colors.
 export function tintArmor(pixels,palette,width,height){
  const shades=palette.slice(0,3).map(hex=>Number.parseInt(hex.slice(1),16));
- for(let y=Math.floor(height*.63);y<height;y++)for(let x=Math.floor(width*.46);x<width;x++){
+ for(let y=Math.floor(height*.63);y<height;y++)for(let x=0;x<width;x++){
   const i=(y*width+x)*4;
   if(!pixels[i+3])continue;
   const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
   if(Math.max(r,g,b)-Math.min(r,g,b)>36||r<24||r>196)continue;
   const shade=shades[r<56?2:r>120?1:0];
-  for(let j=0;j<3;j++)pixels[i+j]=pixels[i+j]*.44+((shade>>(16-8*j))&255)*.56
+  const mix=.56*Math.min(1,((y+1)/height-.63)/.18);
+  for(let j=0;j<3;j++)pixels[i+j]+=(((shade>>(16-8*j))&255)-pixels[i+j])*mix
  }
 }
 
-// Vertical reach and fractional muzzle coordinates in each HUD sprite.
-// The same point anchors the flash, charge and projected shot.
-const reach=[125,109,127,122,118,107,119];
-const tips=[
- [[.08,.16],[.07,.14],[.05,.17],[.37,.26],[.17,.33],[.07,.14],[.06,.27]],
- [[.06,.2],[.07,.17],[.06,.19],[.07,.17],[.39,.49],[.06,.14],[.21,.06]],
- [[.05,.16],[.06,.13],[.05,.17],[.06,.16],[.08,.26],[.06,.14],[.16,.22]]
-];
+// Gun centerlines run vertically from the wrist to the top of each sprite.
+// The melee tools retain their off-axis swing pivots.
+const reach=[124,102,127,123,116,102,119];
+const bladeTips=[[.06,.27],[.21,.06],[.16,.22]];
 function shotFlash(g,x,y,r,color,glow){
  glow(x,y,r*1.6,color+'ae');
  g.beginPath();
@@ -45,7 +42,7 @@ function shotFlash(g,x,y,r,color,glow){
 }
 // These short-lived streaks are part of the view model. They never roll
 // additional pellets or consume randomness in the gameplay simulation.
-function shotDetails(g,theme,gun,pose,fire,offset){
+function shotDetails(g,theme,gun,pose,fire){
  const t=pose/4;
  g.strokeStyle=fire;g.fillStyle='#fffee4';g.lineWidth=1.5;
  if(gun===1||gun===5){
@@ -55,8 +52,6 @@ function shotDetails(g,theme,gun,pose,fire,offset){
     g.arc(i*9-9,-8-pose*6,3+i+pose*2,0,Math.PI*2);g.stroke()
    }
   }else{
-   // Converge both pistols toward the crosshair.
-   g.rotate(-Math.atan2(offset,58));
    g.fillStyle=fire;g.fillRect(-1,-18-40*t,2,theme===1?22:14);
    g.fillStyle='#fff';g.fillRect(-.5,-18-40*t,1,11)
   }
@@ -79,7 +74,7 @@ function shotDetails(g,theme,gun,pose,fire,offset){
 }
 export function createWeaponView(surface){
  let active,paint,hand,firing=false;
- return function drawWeapon(g,player,palette,time,swap,x,bottom,scale,glow,gun=player.gun){
+ return function drawWeapon(g,player,palette,aimY,swap,x,bottom,scale,glow,gun=player.gun){
   const {burst,ammo}=player,{hand:source,theme,fire,blade}=equipment[gun];
   if(active!==source||paint!==palette[0]){
    const {width,height}=source;
@@ -94,7 +89,8 @@ export function createWeaponView(surface){
   if(swap||player.immune>0||shot<0)firing=false;
   else if(burst>0||blade)firing=true;
   const frame=firing?shot:-1;
-  const [u,v]=tips[theme][gun],height=reach[gun],width=height*hand.width/hand.height;
+  const [u,v]=blade?bladeTips[theme]:[.5,gun===4&&theme===1?.25:.035];
+  const height=reach[gun],width=height*hand.width/hand.height;
   const dual=gun===5;
   let muzzle;
   for(const side of dual?[-1,1]:[1]){
@@ -105,18 +101,20 @@ export function createWeaponView(surface){
    const pump=gun===0?pumpTravel(pose):0;
    const rise=Math.sin(cut*Math.PI);
    const chop=blade&&theme===1;
-   const angle=blade?-.24+(chop?.62:1.12)*cut:recoil*.103-pump*.008;
-   const left=(dual?36:blade?37:0)-width*u+recoil*8+pump*.8-cut*(chop?50:114);
-   const top=5-height+recoil*4+pump*.7-rise*(pose<6?28:-20)+(chop?cut*36:0);
-   g.save();g.translate(x,bottom);g.scale(side*scale,scale);
+   const offset=blade?37+recoil*8-cut*(chop?50:114):dual?28:0;
+   const top=5-height+(blade?recoil*4-rise*(pose<6?28:-20)+(chop?cut*36:0):recoil*7+pump*.7);
    const mx=width*u,my=height*v;
-   g.translate(left+mx,top+my);g.rotate(angle);
-   // Extend the gauntlet under the HUD during a raised swing.
-   if(blade)g.drawImage(hand,0,hand.height-6,hand.width,6,-mx,height-my-1,width,85);
+   const y=bottom+scale*(top+my);
+   // Rotate about the muzzle so both pistols and their tracers share a target.
+   const angle=blade?-.24+(chop?.62:1.12)*cut:dual?-Math.atan2(offset*scale,y-aimY):0;
+   g.save();g.translate(x,bottom);g.scale(side*scale,scale);
+   g.translate(offset,top+my);g.rotate(angle);
+   // Keep the cuff below the HUD even when a wrist is tilted.
+   if(blade||dual)g.drawImage(hand,0,hand.height-6,hand.width,6,-mx,height-my-1,width,85);
    g.drawImage(hand,-mx,-my,width,height);
-   if(live)muzzle={x:x+side*scale*(left+mx),y:bottom+scale*(top+my)};
+   if(live)muzzle={x:x+side*scale*offset,y};
    if(pose>=0&&pose<4){
-    shotDetails(g,theme,gun,pose,fire,left+mx);
+    shotDetails(g,theme,gun,pose,fire);
     if(blade||gun===4){
      const radius=14+pose*8;
      glow(0,0,radius,fire+'9a');
@@ -128,7 +126,7 @@ export function createWeaponView(surface){
     for(let i=0;i<2;i++){
      const t=pose-8-i;
      if(t<0)continue;
-     g.save();g.translate(60+t*13,33-t*(18-i*3)+2*t*t);g.rotate(.8*t+i);
+     g.save();g.translate(width*.4+t*13,44-t*(18-i*3)+2*t*t);g.rotate(.8*t+i);
      g.fillStyle=fire;g.fillRect(-6,-3,13,6);g.fillStyle='#ffdd83';g.fillRect(-6,-3,3,6);g.restore()
     }
    }

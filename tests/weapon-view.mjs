@@ -21,8 +21,15 @@ function testMap(id){
 
 test('each map ships transparent sprites for all poses, gear and projectiles',()=>{
  for(const [id,name] of ['crucible','frost','cinder'].entries()){
-  const {mobs,guns}=regions[id];
-  for(const [group,rects,count] of [['enemies',mobs.flat(),15],['weapons',guns.flat(),16]]){
+  const {enemy}=testMap(id),mobs=[];
+  for(let tier=1;tier<=5;tier++)for(const [anim,burst] of [[0,-1],[1,-1],[0,.095]]){
+   for(let i=0;i<5;i++){
+    const {x,y,width,height}=enemy({x:0,y:0,angle:-i*Math.PI/4,anim,burst,immune:0},{x:1,y:0},tier);
+    mobs.push([x,y,width,height])
+   }
+  }
+  assert.equal(new Set(mobs.map(String)).size,75);
+  for(const [group,rects,count] of [['enemies',mobs,75],['weapons',regions[id].flat(),16]]){
    const data=readFileSync('src/'+name+'-'+group+'.webp');
    assert.equal(data.toString('ascii',8,16),'WEBPVP8X');
    assert(data[20]&16);
@@ -32,6 +39,33 @@ test('each map ships transparent sprites for all poses, gear and projectiles',()
     assert(width>80&&height>80&&x>=0&&y>=0&&x+width<=w&&y+height<=h)
    }
   }
+ }
+});
+
+test('enemy faces the target, shows its back to a pursuer and turns in eight sectors',()=>{
+ for(const id of [0,1,2]){
+  const {enemy}=testMap(id);
+  const actor={x:5,y:2,angle:Math.PI,burst:-1,anim:0,immune:0};
+  for(const [view,column] of [0,1,2,3,4,3,2,1].entries()){
+   for(const offset of [-.39,0,.39]){
+    const a=actor.angle+view*Math.PI/4+offset;
+    const observer={x:5+Math.cos(a),y:2+Math.sin(a),angle:1.6};
+    for(let tier=1;tier<=5;tier++){
+     const pose=enemy(actor,observer,tier);
+     assert.equal(pose.x,column*pose.width);
+     assert.equal(pose.flip,view>4);
+     if(column>=3||tier<5)assert(!pose.brow);
+     const firing=enemy({...actor,burst:.07},observer,tier);
+     assert.equal(firing.x,pose.x);assert.equal(firing.flip,pose.flip);
+     assert.equal(firing.y,pose.y+pose.height*10);
+     assert.equal(enemy({...actor,burst:.07},observer,tier,true),pose)
+    }
+   }
+  }
+  // Looking east, an enemy moving south crosses from left to right.
+  const right=enemy({...actor,angle:Math.PI/2},{x:0,y:2},1);
+  assert.equal(right.flip,false);assert.equal(right.x,2*right.width);
+  assert.equal(enemy({...actor,angle:-Math.PI/2},{x:0,y:2},1).flip,true)
  }
 });
 
@@ -66,6 +100,10 @@ test('first-person weapon poses follow map, suit, hand, shot and recovery',()=>{
    assert.equal(flashes,0);
    const shot=render(gun===5?.06:.095);
    assert.equal(flashes,1);assert.notDeepEqual(shot,rest);
+   if(tier!==0&&tier!==2){
+    assert.equal(rest.x,0);assert.equal(shot.x,0);
+    assert(rest.y>24&&shot.y>rest.y)
+   }
    assert.deepEqual(render(-1),rest);
    assert.equal(reads,before+1);
    if(tier===0)assert(render(-.025).x<rest.x);
@@ -80,6 +118,25 @@ test('first-person weapon poses follow map, suit, hand, shot and recovery',()=>{
   const before=reads;
   render(-1,0,['#e42b1b','#ff9763','#891322']);
   assert.equal(reads,before+1)
+ }
+});
+
+test('both pistols converge on the reticle during bob and recoil',()=>{
+ const draw=createWeaponView(()=>({
+  canvas:{},drawImage(){},getImageData(){return {data:[]}},putImageData(){}
+ }));
+ const rotations=[];
+ const g=new Proxy({rotate(angle){rotations.push(angle)}},{get:(target,key)=>target[key]??(()=>{})});
+ for(let id=0;id<3;id++){
+  testMap(id);
+  for(const scale of [.75,1,2.4])for(const rounds of [1,2]){
+   const player={gun:slots[2],ammo:[0,0,0,0,0,rounds],burst:.035};
+   rotations.length=0;
+   const tip=draw(g,player,suit,158*scale,0,320,319*scale,scale,()=>{});
+   const angle=rotations[rounds===1?0:1];
+   const projectedX=tip.x+(rounds===1?-1:1)*Math.tan(angle)*(tip.y-158*scale);
+   assert(Math.abs(projectedX-320)<1e-8)
+  }
  }
 });
 

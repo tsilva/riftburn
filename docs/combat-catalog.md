@@ -34,7 +34,15 @@ The catalog derives `band` from delivery and maximum range. Melee has its own ba
 
 1. In `rosters`, supply unique keys to `collection` in enemy tier order (1 through 5) and weapon slot order (0 through 6). The catalog generates uppercase names, turning hyphens into spaces, and inherits the stats of each template. For example, Frost Vault’s fourth enemy is Manta. It unlocks after 40 seconds and has a one-at-a-time limit. Hail occupies slot 3 and gets 28% of gun caches.
 2. Select the roster on the corresponding layout in [game.js](../src/game.js). The simulation uses the selected keys for special behavior such as Skitter’s approach, Manta’s volley and Hail’s pellet pattern. Keep the tier rules unchanged when adding a variant.
-3. Keep the same map order in [match-art.js](../src/match-art.js), [map-art.js](../src/map-art.js) and [the offline bundler](../scripts/offline.mjs). Enemy sheets have one column per tier and three poses. Weapon sheets include side profiles, first-person views and projectiles. Check the hunter’s weak point and the muzzle anchors in [weapon-view.js](../src/weapon-view.js) when replacing art.
+3. Keep the same map order in [match-art.js](../src/match-art.js), [map-art.js](../src/map-art.js) and [the offline bundler](../scripts/offline.mjs). Follow the sheet layout below.
 4. Update the roster expectations in `tests/catalog.cjs`. Run `pnpm test`, `pnpm build --mode test` and `pnpm offline`. Check the first-person view, pickups, enemy poses and attacks on each map. Preserving spawn odds does not guarantee identical combat difficulty.
 
 Map and tier together identify a variant for late joiners. Keep client and arena catalog revisions in sync. Supporting multiple variants of one tier at once would require a way to distinguish them in multiplayer snapshots.
+
+## Sprite sheets
+
+Each enemy sheet contains three groups of five rows for idle, stride and attack. Each group lists tiers 1 through 5. The five 192 × 144 cells across each row show front, front right, right, back right and back. Keep the feet on the same baseline. The renderer mirrors the three angled views for the left side. Avoid lettering and other details that must stay on one side. Set the hunter’s visible forehead positions in `brows` in tile pixels.
+
+The renderer picks the nearest 45° view from the enemy’s heading and the direction to the observer. Check a circle around a stationary enemy, then watch a strafing enemy fire. It should face its target even when moving sideways.
+
+Weapon sheets contain seven profiles and a rocket, then seven first-person sprites and a bolt. Update `regions` when changing the crops. Draw ranged weapons from directly behind with the barrel centered over the wrist. [The weapon renderer](../src/weapon-view.js) tilts the two pistols toward the crosshair and keeps the melee swing off center. Check muzzle flashes, the charged bolt and area effects at the new anchors.
