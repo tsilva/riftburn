@@ -1,19 +1,33 @@
 import {equipment,sideWeapon,pumpTravel,swing} from './armory.js';
 // Orthographic sprite rig. Project each joint, then paint from back to front.
 // The same coordinates drive both the forearms and the held equipment.
-const cache=new Map();
+const poseWidth=152,poseHeight=112;
+export const modelAspect=poseWidth/poseHeight;
+const cache=new Map(),wearBySuit=new Map();
+// Each suit has the same wear pattern at every angle and animation step.
+function armorWear(suit){
+ if(wearBySuit.has(suit))return wearBySuit.get(suit);
+ const wear=new Int8Array(poseWidth*poseHeight);
+ let seed=315+suit;
+ for(let i=0;i<wear.length;i++){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  wear[i]=(seed>>>28)-8
+ }
+ wearBySuit.set(suit,wear);
+ return wear
+}
 export function model(suit,theta,step,air,shot,palette,gun=1,hand=1){
  const turn=Math.round(theta*8/Math.PI)&15;
- const phase=air?4:Math.floor(step)&3;
- const key=[suit,palette[0],turn,phase,gun,shot,gun===5&&shot>=0?hand:0].join('/');
+ const stride=air?.86:[0,1,0,-1][Math.floor(step)&3];
+ const key=[suit,palette[0],turn,stride,gun,shot,gun===5&&shot>=0?hand:0].join('/');
  if(cache.has(key))return cache.get(key);
  const c=document.createElement('canvas');
- c.width=152;c.height=112;
- const g=c.getContext('2d'),layers=[];
+ c.width=poseWidth;c.height=poseHeight;
+ const g=c.getContext('2d',{willReadFrequently:true}),layers=[];
  const angle=turn*Math.PI/8,cs=Math.cos(angle),sn=Math.sin(angle);
  const [paint,rim,shade,visor]=palette;
  const ink='#0c0912',rubber='#211e2b',iron='#413948',steel='#867987',silver='#d2c4b8',white='#fff3c9';
- const stride=[0,1,0,-1,.86][phase],bob=air?-3:-Math.abs(stride)*2;
+ const bob=air?-3:-Math.abs(stride)*2;
  const abs=Math.abs,round=Math.round;
  const project=([x,y,z])=>[round(76+x*cs-z*sn),round(y+.105*(x*sn+z*cs)),x*sn+z*cs];
  function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(round(x),round(y),round(w),round(h))}
@@ -288,11 +302,10 @@ export function model(suit,theta,step,air,shot,palette,gun=1,hand=1){
  }
  // One-pixel chips break up large plates without changing the game RNG.
  const pixels=g.getImageData(0,0,c.width,c.height),data=pixels.data;
- let seed=315+suit;
+ const wear=armorWear(suit);
  for(let i=0;i<data.length;i+=4){
-  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
   if(!data[i+3])continue;
-  const noise=(seed>>>28)-8;
+  const noise=wear[i>>2];
   for(let j=0;j<3;j++)data[i+j]+=noise
  }
  g.putImageData(pixels,0,0);

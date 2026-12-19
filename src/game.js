@@ -2,7 +2,7 @@ import {renderScale,depthLookup} from './render-scale.js';
 import {enemyTiers,weaponTiers,combatRoster} from './combat-catalog.js';
 import {touchControls} from './touch.js';
 import {connectRoom,readHighScores} from './room.js';
-import {model} from './models.js';
+import {model,modelAspect} from './models.js';
 import {pickupFrames} from './armory.js';
 import {createWeaponView,firingFrame} from './weapon-view.js';
 import {matchLoader} from './match-loader.js';
@@ -2993,24 +2993,18 @@ function world(){
  if(!point)return;
  const {X,Y,d}=point,s=f*size/d;
  if(X+s<0||X-s>=w||Y+s<0||Y-s>=h)return;
- // Skip building animated player poses outside the field of view.
- if(!img&&extra.q?.peer){
-  const q=extra.q,gun=visibleGun(q),shot=q.immune>0||q.lastGun!=null&&q.burst<=0?-1:firingFrame(gun,q.burst);
-  img=model(q.id,q.angle-atan2(-y,-x),q.anim,q.air,shot,palette(q),gun,q.ammo[5]%2?-1:1)
- }
  const base=extra.shadow&&camera.project(forward,right,surfaceZ(p.x,p.y)-eye);
  list.push({X,Y,s,d,img,baseY:base?base.Y:Y,...extra})
  }
  for(const q of players)if(q!==m&&!q.dead){
-  project(q,q.z+.55,1.1,q.peer?null:botImage(q),{q,shadow:true,light:empowered(q)?'#ff00196b':null})
+  project(q,q.z+.55,1.1,q.peer?null:botImage(q),{q,aspect:q.peer?modelAspect:undefined,shadow:true,light:empowered(q)?'#ff00196b':null})
  }
  if(berserk?.x!=null){
   const d=berserk;
   project(d,ground(d.x,d.y)+.65+.09*sin(clock*3.6),.82+.035*sin(clock*5),items.berserk,{light:'#ff002448',shadow:true})
  }
  for(const p of corpses){
-  const image=p.peer?model(p.id,0,0,false,-1,palette(p),p.gun):botImage(p,true);
-  project(p,p.z+.054,.11,image,{aspect:5.2,shadow:true})
+  project(p,p.z+.054,.11,null,{corpse:p,aspect:5.2,shadow:true})
  }
  for(const group of [drops,enemyDrops])for(const d of group)if(d.k!=='w'&&d.t<=0&&dist(m,d)>.44){
   if(d.until&&d.until-clock<2&&floor(clock*6)%2)continue;
@@ -3080,7 +3074,7 @@ function world(){
  for(let p of particles)project(p,p.z,p.size,null,{color:p.c});
  list.sort((a,b)=>b.d-a.d);
  g.save();g.beginPath();g.rect(0,0,w,h);g.clip();
- for(let {X,Y,s,d,img,q,light,shadow,color,aspect,baseY,rail} of list){
+ for(let {X,Y,s,d,img,q,corpse,light,shadow,color,aspect,baseY,rail} of list){
  if(rail){
   const {x,y,heat}=rail,px=floor((X+x)/2),py=floor((Y+y)/2);
   if(px>=0&&px<w&&py>=0&&py<h&&depthAt(px,py)>=d){
@@ -3115,6 +3109,12 @@ function world(){
   }
  }
  if(!visible){g.restore();continue}
+ // Projection and clipping only need the aspect ratio. Build poses on demand
+ // so players behind cover don't evict visible frames from the sprite cache.
+ if(q?.peer){
+  const gun=visibleGun(q),shot=q.immune>0||q.lastGun!=null&&q.burst<=0?-1:firingFrame(gun,q.burst);
+  img=model(q.id,q.angle-atan2(m.y-q.y,m.x-q.x),q.anim,q.air,shot,palette(q),gun,q.ammo[5]%2?-1:1)
+ }else if(corpse)img=corpse.peer?model(corpse.id,0,0,false,-1,palette(corpse),corpse.gun):botImage(corpse,true);
  g.clip();
  if(shadow){g.beginPath();g.ellipse(X,baseY,wide*.45,wide*.1,0,0,TAU);g.fillStyle='#10091496';g.fill()}
  if(q&&q.immune>0)g.globalAlpha=.5+sin(clock*24)*.25;

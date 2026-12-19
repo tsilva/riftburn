@@ -53,6 +53,9 @@ row groups when work exceeds 5 ms. Scenery starts at two-thirds resolution
 and adjusts after 12 rendered gameplay frames. A second fast group can
 restore full detail. Later increases require sustained spare frame time.
 Actors and the HUD always retain their original resolution.
+The renderer checks wall cover before building multiplayer poses. The
+two identical neutral steps share a cached sprite. Armor wear is computed
+once per suit and reused across poses.
 
 When measuring startup, record the first 30 seconds separately. Compare
 fresh navigations with and without a browser tool actively attached.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createWeaponView,tintArmor,firingFrame} from '../src/weapon-view.js';
 
-import {model} from '../src/models.js';
+import {model,modelAspect} from '../src/models.js';
 import {sideWeapon,pickupFrames,pumpTravel} from '../src/armory.js';
 
 const suit=['#119aab','#6ffdfc','#154169','#48ffee'];
@@ -74,11 +74,20 @@ test('pickups and projected players use the same weapon art and alternate the Re
   const context=new Proxy({
    canvas,translate(x){this.x=x},
    drawImage(image){canvas.layers.push(image);canvas.positions.push(this.x)},
-   getImageData(){return {data:new Uint8ClampedArray(0)}}
+   getImageData(){return {data:new Uint8ClampedArray([10,20,30,255,1,2,3,0,10,20,30,255])}},
+   putImageData({data}){canvas.pixels=[...data]}
   },{get:(target,key)=>target[key]??(()=>{})});
   return context
  }
  globalThis.document={createElement:()=>surface().canvas};
+ const walk=(step,air=false)=>model(2,0,step,air,-1,suit);
+ assert.equal(walk(0).width/walk(0).height,modelAspect);
+ assert.equal(walk(0),walk(2));
+ assert.equal(new Set([walk(0),walk(1),walk(3),walk(0,true)]).size,4);
+ // Transparent pixels still advance the original seeded wear pattern.
+ assert.deepEqual(walk(0).pixels,[7,17,27,255,1,2,3,0,15,25,35,255]);
+ assert.deepEqual(walk(1).pixels,walk(0).pixels);
+ assert.notDeepEqual(model(1,0,0,false,-1,suit).pixels,walk(0).pixels);
  for(const gun of [1,5,0,4,3,2]){
   const pose=frame=>model(2,-Math.PI/2,1,false,frame,suit,gun);
   const idle=sideWeapon(gun);
