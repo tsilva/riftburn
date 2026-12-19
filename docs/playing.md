@@ -66,7 +66,7 @@ Health packs restore up to 40 health, capped at 100. They cannot replenish the e
 
 At 20 seconds into each round, the announcer calls “Drop inbound in three seconds!” When it lands, follow the red diamond and distance on your screen. A side arrow tells you which way to turn, even with the minimap hidden. The distance is a straight line in meters, counting one map tile as one meter. The marker disappears when the orb expires or someone takes it. Run into the floating red orb to claim it. Only human players can collect it. The orb disappears after 20 seconds if nobody takes it. Later warnings come 55 to 80 seconds apart, and each drop lands in a random location.
 
-When you hear “Berserk!”, the player who grabbed the orb glows red. If it’s you, your view turns red, your avatar’s eyes turn white and a timer shows how long you have left. For 10 seconds, you take no damage. Every hit kills, even against a spawn shield or a fully armored hunter. This includes melee strikes, area attacks and rocket splash damage. Rockets and piercing bolts fired during Berserk keep their power until impact.
+When you hear “Berserk!”, the player who grabbed the orb glows red. If it’s you, the edges of your view pulse red like a heartbeat, your avatar’s eyes turn white and a timer shows how long you have left. For 12 seconds, you take no damage. Every hit kills, even against a spawn shield or a fully armored hunter. This includes melee strikes, area attacks and rocket splash damage. Rockets and piercing bolts fired during Berserk keep their power until impact.
 
 ## Streaks and revenge
 

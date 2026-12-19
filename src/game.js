@@ -775,7 +775,7 @@ const enemyDropLife=10,enemyDropLimit=16;
 let enemyDrops=[];
 // One contested drop per arena. The simulation owns the deadline at each
 // stage, so neither a late join nor a slow renderer restarts a countdown.
-const firstDrop=20,dropWarning=3,orbLife=20,berserkLife=10;
+const firstDrop=20,dropWarning=3,orbLife=20,berserkLife=12,legacyBerserkLife=10;
 let nextDrop=firstDrop,berserk=null;
 const empowered=p=>!!p&&berserk?.holder===p&&clock<berserk.until;
 function updateBerserk(){
@@ -792,7 +792,7 @@ function updateBerserk(){
 }
 function claimBerserk(p){
  if(berserk?.x==null||!human(p)||p.dead||!inReach(p,berserk))return;
- berserk={holder:p,until:clock+berserkLife};
+ berserk={holder:p,until:clock+berserkLife,life:berserkLife};
  p.immune=0;
  sound('power',1,p)
 }
@@ -1196,7 +1196,9 @@ const arena={
      .map(p=>[p.slot,p.airFrag.score,p.airFrag.pierced]),
     rushing:players.filter(p=>p.windup>0).map(p=>p.slot),
     split:nextIn?players.filter(human).map(p=>[p.slot,p.humanFrags||0,p.botFrags||0]):undefined,
-    berserk:berserk?{until:quant(berserk.until),x:berserk.x,y:berserk.y,holder:berserk.holder?.slot}:undefined,
+    // Older clients reject the whole frame if a holder has over ten seconds left.
+    berserk:berserk?.holder?{holder:berserk.holder.slot,until:quant(min(berserk.until,clock+legacyBerserkLife)),endsAt:quant(berserk.until)}:
+      berserk?{until:quant(berserk.until),x:berserk.x,y:berserk.y}:undefined,
     w:players.includes(winner)?winner.slot:-1,
     // Older pages require a walkable position below z=5 and read air as a
     // boolean. Send the actual position separately when over a roof or high up.
@@ -1387,13 +1389,14 @@ const arena={
   }
   let event=null;
   if(s.berserk!=null){
-   const {until,x,y,holder}=s.berserk;
+   const {until,x,y,holder,endsAt}=s.berserk;
    const remaining=until-s.t;
    if(!Number.isFinite(until)||remaining<0)return false;
    if(holder!=null){
     const owner=bySlot(holder);
-    if(!owner?.peer||owner.dead||x!=null||y!=null||remaining>berserkLife+.001)return false;
-    event={holder:owner,until}
+    if(!owner?.peer||owner.dead||x!=null||y!=null||remaining>legacyBerserkLife+.001)return false;
+    if(endsAt!=null&&(!Number.isFinite(endsAt)||endsAt<until||endsAt-s.t>berserkLife+.001))return false;
+    event={holder:owner,until:endsAt??until,life:endsAt==null?legacyBerserkLife:berserkLife}
    }else if(x!=null||y!=null){
     if(remaining>orbLife+.001||!level.locations.some(p=>p.x===x&&p.y===y)||
       level.travel[floor(x)+floor(y)*N])return false;
@@ -2814,6 +2817,12 @@ function drawSprite(img,X,Y,wide,s){
  if(img.sheet)g.drawImage(img.sheet,img.x,img.y,img.width,img.height,x,y,w,h);
  else g.drawImage(img,x,y,w,h)
 }
+function berserkPulse(time){
+ // Two soft beats, then a rest. Use the smooth view clock between network frames.
+ const phase=time%.75;
+ const beat=(peak,width)=>.5+.5*cos(Math.PI*min(1,abs(phase-peak)/width));
+ return beat(.09,.09)+.6*beat(.31,.12)
+}
 function world(){
  g=ctx;
  const w=W,h=H-50,m=me;
@@ -3272,7 +3281,9 @@ function world(){
   // Keep the reticle, HUD and white eyes at full contrast above the tint.
   g.save();g.globalCompositeOperation='multiply';rect(0,0,w,h,'#ff6165');
   g.globalCompositeOperation='source-over';
-  const burn=g.createRadialGradient(w/2,h/2,h*.14,w/2,h/2,w*.56);
+  const pulse=berserkPulse(viewTime);
+  g.globalAlpha=.8+.2*pulse;
+  const burn=g.createRadialGradient(w/2,h/2,h*.14,w/2,h/2,w*(.58-.06*pulse));
   burn.addColorStop(0,'#ff00001e');burn.addColorStop(1,'#da0014ad');
   rect(0,0,w,h,burn);g.restore()
  }
@@ -3556,12 +3567,12 @@ function hud(h){
   const label=waiting?'DROP INBOUND IN '+max(1,Math.ceil(remaining-1e-8))+'S':
    mine?'BERSERK  /  '+max(1,Math.ceil(remaining))+'S':
    berserk.holder?berserk.holder.name+' IS BERSERK': 'BERSERK DROP';
-  if(mine||waiting||remaining>(berserk.holder?berserkLife:orbLife)-2){
+  if(mine||waiting||remaining>(berserk.holder?berserk.life:orbLife)-2){
    const y=h-(shielded||guard?56:30)-(room?0:17);
    rect(W/2-103,y,206,24,'#340013ee');
    rect(W/2-103,y,206,1,'#ff4246');
    heavy(label,W/2,y+5,1.5,'#fff4de','center');
-   const duration=mine?berserkLife:waiting?dropWarning:0;
+   const duration=mine?berserk.life:waiting?dropWarning:0;
    if(duration)rect(W/2-80,y+19,round(160*clamp(remaining/duration)),3,'#ff3542')
   }
  }
@@ -3767,7 +3778,7 @@ let speaking,lastDropCall,dropVoice;
 function callAnnouncer(){
  // Compare stages, not object identity. Each network snapshot rebuilds them.
  const call=berserk&&!arenaWaiting()&&berserk.x==null?(berserk.holder?'BERSERK':'DROP INBOUND'):null;
- const fresh=call&&lastDropCall!==call&&berserk.until-clock>(berserk.holder?berserkLife:dropWarning)-.4;
+ const fresh=call&&lastDropCall!==call&&berserk.until-clock>(berserk.holder?berserk.life:dropWarning)-.4;
  lastDropCall=call;
  const award=medal&&!medal.called&&clock-medal.time<=.4;
  if(medal)medal.called=true;

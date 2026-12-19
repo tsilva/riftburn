@@ -21,7 +21,7 @@ simulate(`
   clock=nextDrop;updateBerserk();assert.equal(berserk.until,clock+3);
   clock+=3;updateBerserk();
   Object.assign(me,{x:berserk.x,y:berserk.y,z:ground(berserk.x,berserk.y)});
-  tick(1/90);assert(empowered(me));assert.equal(berserk.until,clock+10);
+  tick(1/90);assert(empowered(me));assert.equal(berserk.until,clock+12);
  }
  startMatch();assert.equal(berserk,null);assert.equal(nextDrop,20);
  clock=23;updateBerserk();
@@ -30,7 +30,8 @@ simulate(`
  Object.assign(me,spot);claimBerserk(me);
  const hp=me.hp,armor=me.armor;
  damage(me,monster,999);damage(me,me,999);assert.equal(me.hp,hp);assert.equal(me.armor,armor);
- clock=33;updateBerserk();assert(!empowered(me));damage(me,monster,40);assert(me.hp<hp);
+ clock=34.99;updateBerserk();assert(empowered(me));damage(me,monster,40);assert.equal(me.hp,hp);
+ clock=35;updateBerserk();assert(!empowered(me));damage(me,monster,40);assert(me.hp<hp);
  console.log('Berserk timing, placement, human pickup, protection and expiry passed')
 `);
 
@@ -60,7 +61,12 @@ simulate(`
  }
  assert(empowered(rival)&&!empowered(me));
  const active=snap();
+ assert.equal(active.berserk.until,active.t+10);
+ assert(arena.receive('self',{...active,berserk:{holder:rival.slot,until:33}}));
+ assert.equal(berserk.until,33);assert.equal(berserk.life,10);
  for(const state of [warning,drop,active,active])assert(arena.receive('self',state));
+ assert.equal(berserk.until,35);assert.equal(berserk.life,12);
+ assert(!arena.receive('self',{...active,berserk:{...active.berserk,endsAt:36}}));
  const owner=players.find(p=>p.peer==='other');
  assert(empowered(owner));
  me.immune=2;me.armor=200;damage(me,owner,1);assert(me.dead);
@@ -81,9 +87,22 @@ simulate(`
  startMatch();clock=20;updateBerserk();callAnnouncer();callAnnouncer();
  medal={title:'REVENGE',time:20};callAnnouncer();
  clock=23;updateBerserk();callAnnouncer();
- berserk={holder:me,until:33};callAnnouncer();callAnnouncer();
+ Object.assign(me,{x:berserk.x,y:berserk.y,z:ground(berserk.x,berserk.y)});
+ claimBerserk(me);callAnnouncer();callAnnouncer();
  assert.deepEqual(played,['DROP INBOUND','BERSERK']);
  opts.voice=0;berserk=null;callAnnouncer();berserk={until:26};callAnnouncer();
  assert.equal(played.length,2);
  console.log('Berserk calls play once, take priority over medals and respect voice settings')
+`);
+
+simulate(`
+ ${source.slice(source.indexOf('function berserkPulse('),source.indexOf('function world('))}
+ const pulse=Array.from({length:90},(_,i)=>berserkPulse(i/120));
+ const peaks=pulse.filter((v,i)=>v>pulse[i-1]&&v>pulse[i+1]);
+ assert.equal(peaks.length,2);
+ assert(peaks[0]>peaks[1]&&peaks[1]>0);
+ assert(pulse.every(v=>v>=0&&v<=1));
+ assert(pulse.slice(60).every(v=>v===0));
+ assert(Math.abs(berserkPulse(.84)-peaks[0])<.01);
+ console.log('Berserk heartbeat has a strong beat, softer beat and rest')
 `);
