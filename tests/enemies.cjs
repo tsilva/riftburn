@@ -709,3 +709,113 @@ require('./simulation.cjs')(`
  assert.deepEqual(reset.sector,home.sector);
  console.log('Pilot reaction, aim, reload decisions, favorite routes and tactical recovery passed')
 `);
+
+require('./simulation.cjs')(`
+ ${require('node:fs').readFileSync('arena/pilots.js','utf8')}
+ startMatch();room={};
+ arena.roster('self',[['pilot:1',{suit:0}],['other',{suit:1}]]);
+ const p=players.find(aiPilot),other=players.find(q=>q.peer==='other');
+ const monster=players.find(q=>!q.peer);
+ const x=10.5+inset,y=15.5+inset;
+ const profile=pilotProfile(pilotStyles[2],pilotSkills[1]);
+ const personality=name=>({...profile,...pilotPersonalities.find(t=>t.persona===name)});
+ const avenger=personality('avenger'),camper=personality('camper');
+ function place(q,dx,dy){
+  spawn(q,{x:x+dx,y:y+dy});
+  q.immune=0;q.angle=-TAU/4
+ }
+ clock=5;secondsLeft=115;players=[p,me];
+ place(p,0,0);place(me,0,3);
+ Math.random=()=>.5;
+ me.burst=.09;
+ pilotInput(p,avenger,.05);
+ const b=p.brain;
+ assert(!b.target&&b.listenAt>clock);
+ assert.equal(p.cmd[6],0);
+ assert(abs(wrap(b.bearing-TAU/4))<.01);
+ const bearing=b.bearing;
+ me.burst=0;me.x++;
+ clock=b.listenAt+.01;
+ pilotInput(p,avenger,.05);
+ assert.equal(b.bearing,bearing); // A footstep cannot update the old shot.
+ assert(!b.target&&p.cmd[6]===0);
+ assert(abs(wrap(p.cmd[3]-bearing))<abs(wrap(p.angle-bearing)));
+ place(me,0,-3);clock+=.3;
+ pilotInput(p,avenger,.05);
+ assert.equal(b.target,me);
+ const seen={...b.lastSeen};
+ place(me,-2,-4);
+ assert(!sight(p,me));
+ clock+=.4;pilotInput(p,avenger,.05);
+ assert(!b.target&&p.cmd[6]===0);
+ assert.deepEqual(b.lastSeen,seen);
+ place(me,3,-1);
+ Math.random=()=>.1;
+ assert(!pilotTarget(p,b)); // Miss a peripheral movement.
+ Math.random=()=>.95;
+ assert.equal(pilotTarget(p,b),me);
+ place(other,0,-2);players.push(other);
+ b.target=other;Math.random=()=>.6;
+ assert.equal(pilotTarget(p,b),other);
+ assert.equal(b.threats,1);
+ b.target=null;pilotTarget(p,b);
+ assert.equal(b.threats,2);
+
+ // The killer moves after the frag. Only the death site survives respawn.
+ place(me,0,-4);p.hp=1;p.armor=0;
+ damage(p,me,100);
+ assert(p.dead&&p.killedBy===me);
+ rememberKiller(p);
+ place(me,-2,-4);place(p,0,0);
+ const rematch=pilotLife(p,avenger);
+ assert.equal(rematch.rival.peer,me.peer);
+ assert.equal(rematch.rival.x,x);assert.equal(rematch.rival.y,y);
+ assert.equal(pilotTarget(p,rematch),other);
+ place(me,0,-4);
+ assert.equal(pilotTarget(p,rematch),me);
+ assert.equal(pilotTarget(p,pilotLife(p,camper)),other);
+ const expired=pilotLife(p,avenger),departed=pilotLife(p,avenger);
+ players=[p,other];pilotTarget(p,departed);assert(!departed.rival);
+ players.push(me);
+ me.dead=1;me.killedBy=p;
+ pilotTarget(p,rematch);assert(!rematch.rival);
+ place(me,0,-4);
+ clock=expired.rival.until;pilotTarget(p,expired);assert(!expired.rival);
+ roundId++;assert(!pilotLife(p,avenger).rival);
+
+ // Late risks follow the scoreboard, including ties and the death tiebreak.
+ players.push(monster);monster.kills=99;
+ p.kills=me.kills=5;p.deaths=1;me.deaths=2;
+ assert.equal(pilotScore(p,b),0);
+ secondsLeft=30;
+ assert.equal(pilotScore(p,pilotLife(p,personality('tryhard'))),-1);
+ assert.equal(pilotScore(p,b),0);
+ secondsLeft=20;assert.equal(pilotScore(p,b),-1);
+ me.deaths=1;assert.equal(pilotScore(p,b),1);
+ me.kills++;assert.equal(pilotScore(p,b),1);
+ p.hp=35;p.armor=0;
+ b.threats=1;b.push=-1;assert(pilotRetreat(p,b));
+ b.push=1;assert(!pilotRetreat(p,b));
+ b.push=0;
+ assert(pilotRetreat(p,pilotLife(p,camper)));
+ assert(!pilotRetreat(p,pilotLife(p,personality('daredevil'))));
+ me.hp=10;
+ players=[p,me,other];
+ assert.equal(pilotTarget(p,pilotLife(p,personality('opportunist'))),me);
+
+ // Escape under fire, then prefer healing over a gun within arm's reach.
+ secondsLeft=60;place(p,0,0);place(me,0,-3);p.hp=65;p.armor=0;
+ pilotInput(p,avenger,.05);
+ const run=p.brain;
+ assert(run.retreat&&run.threats===2&&p.cmd[2]===1);
+ assert(!sight(run.lastSeen,run.path.at(-1)));
+ assert(run.path.every(point=>dist(point,run.lastSeen)>=dist(p,run.lastSeen)-.3));
+ players=[p];clock+=.3;pilotInput(p,avenger,.05);
+ assert(run.retreat);
+ drops=[{x:x+1,y,k:'w',gun:avenger.gun,t:0},{x,y:y-3,k:'h',t:0}];
+ pilotRoute(p,run,avenger);
+ assert.equal(run.path.at(-1).y,y-3);
+ clock+=2;pilotInput(p,avenger,.05);
+ assert(!run.retreat);
+ console.log('Pilot attention, sound bearings, grudges, scoreboard tactics, personalities and escape paths passed')
+`);

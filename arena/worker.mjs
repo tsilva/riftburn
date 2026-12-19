@@ -18,10 +18,10 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false){
     deadline=time+roundSeconds*1000;
   }
   function advance(time,elapsed){
+    secondsLeft=Math.ceil((deadline-time)/1000);
     visitors?.update(time,elapsed);
     // A single bot-active interval makes the entire round mixed.
     if(players.some(p=>!p.peer||aiPilot(p)))mixed=true;
-    secondsLeft=Math.ceil((deadline-time)/1000);
     for(let t=Math.min(.12,elapsed);t>0;t-=1/90)tick(Math.min(t,1/90));
   }
   function open(time,peer){

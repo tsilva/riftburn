@@ -38,7 +38,13 @@ The opening lineup has 12 fighters, including you. Tier 1 enemies fill the remai
 
 Each AI pilot has a skill level from rookie to veteran. Rookies take longer to react and lead moving targets less accurately. They’re more likely to hesitate, overshoot or wait out a reload in the open. Pilots favor particular weapons, routes and fighting distances. After two lives without a frag, they try the other side of the map, keep more distance and retreat sooner. They return to their usual tactics after a life with a frag or when the map changes.
 
-Pilots keep their name, appearance, skill and preferences throughout a 4 to 12 minute visit. Human arrivals shorten the remaining visits. Pilots usually leave after a death, with a short timeout for survivors. They never reserve human seats. When the last person leaves, the arena closes.
+You can flank a pilot who’s busy fighting someone else. Nearby gunfire or a hit can make them turn to investigate. Break their line of sight and they can search the last place they saw you. Wounded or outnumbered pilots may duck behind cover and look for health or armor.
+
+Pilots have six personalities. **Rookies** explore, **campers** hold an angle after losing sight of a target, and **opportunists** favor wounded enemies. **Daredevils** jump into fights and take more risks. **Avengers** may return to where they died and look for the pilot who got them. A grudge ends after revenge, another death, a timeout or a map change.
+
+In the last 25 seconds, pilots who are tied or behind push harder for a frag. Leaders keep more distance and break off fights sooner. **Tryhards** start watching the score with 40 seconds left.
+
+Pilots keep their name, appearance, skill, personality and preferences throughout a 4 to 12 minute visit. Human arrivals shorten the remaining visits. Pilots usually leave after a death, with a short timeout for survivors. They never reserve human seats. When the last person leaves, the arena closes.
 
 Each of the next four human players reduces the total number of fighters by one, down to eight. At eight people the monsters are gone, though AI pilots may still be finishing their visits. Monsters return as people leave. Older clients limit monster slots to the first eight seats.
 
