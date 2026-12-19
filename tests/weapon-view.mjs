@@ -754,6 +754,28 @@ test('only the requested body tile is tinted and cached, skipping the head strip
  assert.notEqual(tile(['#ff8844','#ffeeaa'],0),first)
 });
 
+test('a shared stride is read once and each tint starts from the original pixels',()=>{
+ let reads=0;
+ const source=[24,39,55,225,182,76,15,255,4,14,251,255];
+ const surface=()=>({
+  canvas:{},drawImage(){},
+  getImageData(){reads++;return {data:Uint8ClampedArray.from(source)}},
+  putImageData({data}){this.canvas.pixels=[...data]}
+ });
+ const tile=tintedSprites({width:800},surface,128,160,40);
+ const red=tile(['#ff3311','#ffee99'],2);
+ const blue=tile(['#3366ff','#eeeeff'],2);
+ assert.equal(reads,1);
+ assert.notDeepEqual(red.pixels,blue.pixels);
+ assert.deepEqual(red.pixels.slice(4,8),source.slice(4,8));
+ const fresh=tintedSprites({width:800},surface,40,160);
+ assert.deepEqual(blue.pixels,fresh(['#3366ff','#eeeeff'],2).pixels);
+ for(let i=3;i<20;i++)tile(suit,i);
+ const before=reads;
+ tile(['#99cc00','#eeeeff'],2);
+ assert.equal(reads,before+1)
+});
+
 function playerCanvas(t){
  const old=globalThis.document;
  t.after(()=>{if(old)globalThis.document=old;else delete globalThis.document});

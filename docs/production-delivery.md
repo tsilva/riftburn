@@ -61,11 +61,17 @@ The offline download embeds the rotation and prepares its opening map
 before play.
 
 The Crucible and Cinder Spire share one lava texture bake. It yields between
-row groups when work exceeds 5 ms. Scenery starts at two-thirds resolution
-and adjusts after 12 rendered gameplay frames. A second fast group can
-restore full detail. High-refresh displays use a tighter frame budget.
-Sustained overload at 55% can reduce scenery to 40%. A single fast
-group restores 55%. Later increases require sustained spare frame time.
+row groups when work exceeds 5 ms. Scenery starts at 40% of each
+canvas dimension on coarse pointers and two-thirds elsewhere. On touch
+screens, three costly frames in a group of twelve lower the resolution.
+The 10.5 ms work target leaves room for composition and network events.
+The renderer can step down to 30%, 25% and 20% if the fight stays busy.
+If at least five frames in a twelve-frame window still exceed 12 ms of
+work or miss presentation under load at 20%, it can fall back to 15%.
+Below 40%, it draws fewer weather particles and trail segments and skips
+some cosmetic glow. It keeps projectile positions and collision rules.
+Fast devices can restore detail during startup. After a slowdown, touch
+screens require ten groups of spare frame time to raise detail one step.
 With level aim, the renderer draws consecutive pixels of the same surface
 in a single pass down the column. Looking up or down uses the general
 projection for each pixel. The renderer reuses screen bearings and sky
@@ -73,8 +79,9 @@ rows while pitch and projection stay fixed. Stationary views can reuse
 the scenery and its depth buffer until lighting or visible surfaces change.
 Actors and the HUD always retain their original resolution.
 The renderer checks wall cover before composing multiplayer sprites.
-It tints individual body tiles on demand and caches up to 96 of them,
-along with up to 160 complete poses with character heads and weapons.
+Adjacent columns with identical depth samples share a visibility test.
+The renderer caches one badge per seat, up to 16 source masks, 96 tinted
+body tiles and 160 complete poses with character heads and weapons.
 
 When measuring startup, record the first 30 seconds separately. Compare
 fresh navigations with and without a browser tool actively attached.

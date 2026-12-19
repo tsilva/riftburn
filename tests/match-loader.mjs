@@ -112,10 +112,33 @@ test('scene scale ignores outliers and recovers after sustained headroom',async(
  assert.equal(scale.value,1)
 });
 
+test('touch rendering responds to sustained combat without chasing isolated stalls',async()=>{
+ const {renderScale}=await import('../src/render-scale.js');
+ const scale=renderScale(true);
+ const run=(n,ms,interval=16.67)=>{for(let i=0;i<n;i++)scale.sample(ms,interval)};
+ assert.equal(scale.value,.4);
+ run(2,32,33);run(10,8);
+ run(24,2,50);
+ assert.equal(scale.value,.4);
+ run(3,14);assert.equal(scale.value,.3);
+ run(3,9,33);assert.equal(scale.value,.25);
+ run(3,13);assert.equal(scale.value,.2);
+ run(4,22);run(8,9);assert.equal(scale.value,.2);
+ run(24,22);assert.equal(scale.value,.15);
+ run(108,4);assert.equal(scale.value,.15);
+ run(12,4);assert.equal(scale.value,.2);
+ run(108,4);assert.equal(scale.value,.2);
+ run(12,4);assert.equal(scale.value,.25);
+ run(720,4);assert.equal(scale.value,1);
+ const fast=renderScale(true);
+ for(let i=0;i<48;i++)fast.sample(3,16.67);
+ assert.equal(fast.value,1)
+});
+
 test('depth follows the visible world through odd sizes and partial cover',async()=>{
  const {depthLookup}=await import('../src/render-scale.js');
  const {badgeAnchor}=await import('../src/badges.js');
- for(const [w,h] of [[640,310],[843,311],[550,363]])for(const scale of [1,.8,2/3,.55,.4]){
+ for(const [w,h] of [[640,310],[843,311],[550,363]])for(const scale of [1,.8,2/3,.55,.4,.3,.25,.2,.15]){
   const width=Math.round(w*scale),height=Math.round(h*scale);
   const buffer=Float32Array.from({length:width*height},(_,i)=>i);
   const get=depthLookup(buffer,width,height,w,h);
@@ -124,6 +147,23 @@ test('depth follows the visible world through odd sizes and partial cover',async
    assert.equal(get(x,y),row*width+col)
   }
   assert.equal(get(w-1,h-1),buffer.length-1);
+  // Walk the exact same column groups used by the sprite clipper.
+  for(let x=0;x<w;x=get.ends[x]){
+   const end=get.ends[x];
+   assert(end>x&&end<=w);
+   for(let i=x;i<end;i++)assert.equal(get(i,5),get(x,5));
+   if(end<w)assert.notEqual(get(end,5),get(x,5))
+  }
+  for(let i=0;i<buffer.length;i++)buffer[i]=Math.sin(i)*10+5;
+  for(let x=0;x<w;x+=7)for(const d of [1,5,9]){
+   let top=x%17,bottom=h-x%29;
+   while(top<bottom){
+    const y=(top+bottom)>>1;
+    if(get(x,y)+.002>=d)top=y+1;
+    else bottom=y
+   }
+   assert.equal(get.bottom(x,x%17,h-x%29,d),top)
+  }
   buffer.fill(2);
   assert(!badgeAnchor(320,150,80,5,get,w,h));
   buffer.fill(100,0,Math.round(130*height/h)*width);

@@ -899,18 +899,18 @@ function disconnect(){
  room?.leave();room=null;activity=[];lostLife()
 }
 // Compare accepted snapshots by connection ID. Slots and names can be reused.
-function updateActivity(self,next){
+function updateActivity(self,next,peers){
  if(!me.synced||me.peer!==self){activity=[];return}
  function changes(before,after,action){
   for(const p of before){
-   if(p.peer&&p.peer!==self&&!after.some(q=>q.peer===p.peer)){
+   if(p.peer&&p.peer!==self&&!after.has(p.peer)){
     activity.push({name:p.name,action,t:3});
     if(activity.length>3)activity.shift()
    }
   }
  }
- changes(players,next,'LEFT');
- changes(next,players,'JOINED')
+ changes(players,peers,'LEFT');
+ changes(next,new Set(players.map(p=>p.peer)),'JOINED')
 }
 function online(nickname,random,avatar,color){
  // Only the server knows which map and fighters we are joining.
@@ -1058,7 +1058,11 @@ const packed=['x','y','z','angle','hp','armor','gun','kills','deaths','dead','im
 const quant=v=>round(v*1000)/1000;
 // Ammo uses its internal gun ID. Match the health code in enemyDrops.
 const medkitId=-1,vestId=-2,collectionWindow=.66;
-const finiteList=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(v=>Number.isFinite(v)&&abs(v)<1e6);
+function finiteList(a,n){
+ if(!Array.isArray(a)||a.length!==n)return false;
+ for(let i=0;i<n;i++)if(!Number.isFinite(a[i])||abs(a[i])>=1e6)return false;
+ return true
+}
 // Bit 3 is outside the seven weapon IDs. Use it only with a supporting arena.
 const manualPickupBit=8;
 let dashPressed=false,canKeepGun=false,canAimSteep=false,canSendArcView=false;
@@ -1255,16 +1259,19 @@ const arena={
   if(s.avatars!==undefined&&(!Array.isArray(s.avatars)||s.avatars.length!==s.p.length||
      !s.avatars.every(i=>Number.isInteger(i)&&i>=0&&i<avatarCount)))return false;
   if(s.colors!==undefined&&(!Array.isArray(s.colors)||s.colors.length!==s.p.length||!s.colors.every(validColor)))return false;
-  const next=[],seen=new Set();
+  // Check each identity once. The rest of the snapshot refers to these
+  // same seats, including projectiles, hit markers and movement events.
+  const next=[],seats=new Array(32),names=new Set(),peers=new Set(),tags=new Set();
+  const bySlot=i=>Number.isInteger(i)&&i>=0&&i<32?seats[i]:undefined;
+  let paints=0;
   for(const row of s.p){
    if(!Array.isArray(row))return false;
    const [slot,peer,id,v,ammo,air,tag,nickname=signals[tag],killer]=row;
-   if(!Number.isInteger(slot)||slot<0||slot>=32||seen.has(slot)||typeof peer!=='string'||peer.length>160||
+   if(!Number.isInteger(slot)||slot<0||slot>=32||seats[slot]||typeof peer!=='string'||peer.length>160||
      (killer!==undefined&&(!Number.isInteger(killer)||killer<0||killer>=32))||
-     (!peer&&slot>=arenaMinimum&&(slot>=impSeats||id!==skeletonId||tag!==impTag))||(peer&&(!Number.isInteger(tag)||!signals[tag]||!validName(nickname)||next.some(q=>q.name===nickname||q.peer===peer||q.tag===tag)))||![0,1,2,3].includes(id)||!finiteList(v,packed.length)||!finiteList(ammo,6)||
+     (!peer&&slot>=arenaMinimum&&(slot>=impSeats||id!==skeletonId||tag!==impTag))||(peer&&(!Number.isInteger(tag)||!signals[tag]||!validName(nickname)||names.has(nickname)||peers.has(peer)||tags.has(tag)))||![0,1,2,3].includes(id)||!finiteList(v,packed.length)||!finiteList(ammo,6)||
      v[0]<0||v[0]>=N||v[1]<0||v[1]>=N||!free(v[0],v[1],.2,level.map)||v[2]<0||v[2]>5||
      v[14]<0||!Number.isInteger(v[18])||v[18]<2||v[18]>63||!(v[18]&2)||![0,1,2,3,4,5].includes(v[6]))return false;
-   seen.add(slot);
    const sky=Array.isArray(air);
    if(sky){
     if(!finiteList(air,3)||air[2]<5||air[2]>14||air[0]<1||air[1]<1||air[0]>N-1||air[1]>N-1||
@@ -1276,13 +1283,15 @@ const arena={
     p.suit=s.avatars?.[next.length]??id;
     if(p.suit%4!==id)return false;
     p.color=s.colors?.[next.length]??slot;
-    if(next.some(q=>q.color===p.color))return false
+    if(paints&(1<<p.color))return false;
+    names.add(nickname);peers.add(peer);
+    paints|=1<<p.color;tags.add(tag)
    }
    if(!peer&&id===skeletonId&&tag===impTag)p.id=impId;
-   packed.forEach((k,i)=>p[k]=v[i]);
+   for(let i=0;i<packed.length;i++)p[packed[i]]=v[i];
    p.recovery=s.recovery?.[next.length];
    if(sky)[p.x,p.y,p.z]=air;
-   next.push(p)
+   seats[slot]=p;next.push(p)
   }
   // Keep the walkable fallback above for older clients. Validate the actual
   // roof or jump position against the incoming map before switching levels.
@@ -1291,7 +1300,7 @@ const arena={
   const raised=new Set();
   for(const entry of elevated){
    if(!finiteList(entry,4))return false;
-   const [slot,x,y,z]=entry,p=next.find(q=>q.slot===slot);
+   const [slot,x,y,z]=entry,p=bySlot(slot);
    if(!p||raised.has(slot)||x<.23||y<.23||x>N-.23||y>N-.23||z<0||z>14||
       z+.002<standingZ(x,y,level,.233))return false;
    raised.add(slot);Object.assign(p,{x,y,z})
@@ -1299,7 +1308,7 @@ const arena={
   const blades=s.blades??[];
   if(!Array.isArray(blades)||blades.length>next.length)return false;
   for(const slot of blades){
-   const p=next.find(q=>q.slot===slot);
+   const p=bySlot(slot);
    if(!p?.peer||p.gun!==1)return false;
    p.gun=fang
   }
@@ -1312,7 +1321,7 @@ const arena={
    const seenMagazines=new Set();
    for(const row of s.magazines){
     if(!finiteList(row,2))return false;
-    const [slot,n]=row,p=next.find(q=>q.slot===slot);
+    const [slot,n]=row,p=bySlot(slot);
     if(!p?.mag||seenMagazines.has(slot)||!Number.isInteger(n)||n<0||n>=p.mag[p.gun])return false;
     seenMagazines.add(slot);p.mag[p.gun]=n
    }
@@ -1321,7 +1330,7 @@ const arena={
   if(!Array.isArray(discharges)||discharges.length>next.length)return false;
   for(const row of discharges){
    if(!finiteList(row,4))return false;
-   const [slot,at,gun,left]=row,p=next.find(q=>q.slot===slot);
+   const [slot,at,gun,left]=row,p=bySlot(slot);
    if(!p?.peer||p.discharge||at<0||at>s.t||s.t-at>.241||!slots.includes(gun)||
       !(left===0||left===1&&gun===5))return false;
    p.discharge={at,gun,left}
@@ -1330,14 +1339,14 @@ const arena={
   if(!Array.isArray(airDashes)||airDashes.length>next.length)return false;
   for(const entry of airDashes){
    if(!finiteList(entry,4))return false;
-   const [slot,x,y,t]=entry,p=next.find(q=>q.slot===slot);
+   const [slot,x,y,t]=entry,p=bySlot(slot);
    if(!p?.peer||!p.air||p.dash||abs(hypot(x,y)-1)>.002||t<0||t>dashDuration)return false;
    p.dash={x,y,t}
   }
   for(const [list,field] of [[s.cuts??[],'cutting'],[s.dashRefunds??[],'refunded']]){
    if(!Array.isArray(list)||list.length>next.length)return false;
    for(const slot of list){
-    const p=next.find(q=>q.slot===slot);
+    const p=bySlot(slot);
     if(!p?.peer||p[field])return false;
     p[field]=true
    }
@@ -1346,7 +1355,7 @@ const arena={
   if(!Array.isArray(impacts)||impacts.length>next.length)return false;
   for(const row of impacts){
    if(!finiteList(row,3))return false;
-   const [slot,kind,remaining]=row,p=next.find(q=>q.slot===slot);
+   const [slot,kind,remaining]=row,p=bySlot(slot);
    if(!p?.peer||p.marker||![0,1,2].includes(kind)||remaining<0||remaining>.3)return false;
    p.marker=['#ff4120','#52edff','#ffe660'][kind];p.markerLeft=remaining
   }
@@ -1354,7 +1363,7 @@ const arena={
   if(!Array.isArray(incoming)||incoming.length>next.length)return false;
   for(const row of incoming){
    if(!finiteList(row,4))return false;
-   const [slot,at,yaw,amount]=row,p=next.find(q=>q.slot===slot);
+   const [slot,at,yaw,amount]=row,p=bySlot(slot);
    if(!p?.peer||p.incoming||at<0||at>s.t||s.t-at>.261||abs(yaw)>3.142||
       !Number.isInteger(amount)||amount<=0)return false;
    p.incoming={at,yaw,amount}
@@ -1363,7 +1372,7 @@ const arena={
   if(!Array.isArray(collections)||collections.length>next.length)return false;
   for(const row of collections){
    if(!finiteList(row,3))return false;
-   const [slot,at,item]=row,p=next.find(q=>q.slot===slot);
+   const [slot,at,item]=row,p=bySlot(slot);
    if(!p?.peer||p.dead||p.collection||at<0||at>s.t||s.t-at>collectionWindow+.001||
       !(item===medkitId||item===vestId||ranks.includes(item)))return false;
    p.collection={at,item}
@@ -1371,19 +1380,18 @@ const arena={
   const airJumps=s.airJumps??[];
   if(!Array.isArray(airJumps)||airJumps.length>next.length)return false;
   for(const slot of airJumps){
-   const p=next.find(q=>q.slot===slot);
+   const p=bySlot(slot);
    if(!p?.peer||!p.air||p.airJumped)return false;
    p.airJumped=true
   }
   for(const entry of charging){
    if(!finiteList(entry,2))return false;
-   const [slot,time]=entry,p=next.find(q=>q.slot===slot);
+   const [slot,time]=entry,p=bySlot(slot);
    if(!p?.peer||p.gun!==3||p.charge||time<=0||time>railChargeTime)return false;
    p.charge=time
   }
   const local=next.find(p=>p.peer===self);
   if(!local||next.filter(p=>p.peer===self).length!==1)return false;
-  const bySlot=i=>next.find(p=>p.slot===i);
   const rifts=s.rifts??[];
   if(!Array.isArray(rifts)||rifts.length>impSeats)return false;
   const reserved=new Set();
@@ -1470,7 +1478,7 @@ const arena={
   const first=me.peer!==self||me.slot!==local.slot||roundId!==s.r||activeLevel!==level||!me.synced;
   if(first)lostLife();
   else if(revengeTarget!==null&&!next.some(q=>identity(q)===revengeTarget))revengeTarget=null;
-  updateActivity(self,next);
+  updateActivity(self,next,peers);
   if(activeLevel!==level)activateMap(id,level.crowded);
   const ended=!!nextIn;
   secondsLeft=left;nextIn=wait;champion=s.champion??null;
@@ -1486,8 +1494,10 @@ const arena={
    if(!raised.has(local.slot)&&free(me.x,me.y)&&local.lift!==3&&me.lift!==3&&dist(me,local)<1.1){local.x+=.55*(me.x-local.x);local.y+=.55*(me.y-local.y)}
    if(local.lift&&!me.lift){sound('jump');notify(lifts[local.lift].name)}
   }
+  const previous=new Array(32);
+  for(const q of players)previous[q.slot]=q;
   for(const p of next){
-   const old=players.find(q=>q.slot===p.slot&&q.peer===p.peer);
+   const before=previous[p.slot],old=before?.peer===p.peer?before:undefined;
    // Freeze the impact in suit space. Turning between snapshots must not
    // reverse a flinch, and older arenas only send the hurt countdown.
    if(p.peer&&p!==local){
@@ -2893,7 +2903,7 @@ let frame,depth,pixels,rises,slopes,fw,fh,viewId=0;
 // The per-frame stamp invalidates old bearings even when a scale change
 // assigns a different ray to a slot. Keep the scratch buffers across resizes.
 const viewProfiles=[];
-const resolution=renderScale();
+const resolution=renderScale(typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches);
 let reduced,depthAt,displayWidth,displayHeight;
 let bearingKeys,skyRows,cachedPitch,cachedMid;
 const backdrop={};
@@ -2915,6 +2925,9 @@ const testColor=(r,g,b)=>(255<<24)|(min(255,b|0)<<16)|(min(255,g|0)<<8)|min(255,
 function shade(c,v,light){
  return testColor((c&255)*v*(light&1023)+6,((c>>8)&255)*v*((light>>10)&1023)+4,((c>>16)&255)*v*(light>>20)+9)
 }
+// Only the guard bar and anchor move independently of the badge.
+// Keep one painted badge per network slot, including the resolved avatar.
+const badgePanels=[];
 function drawBadges(labels,width,height){
  const boxes=badgeBoxes(labels,width,height);
  for(const {x,y,w,h,anchor,q} of boxes){
@@ -2923,13 +2936,24 @@ function drawBadges(labels,width,height){
  }
  for(const {x,y,w,h,anchor,q,marked} of boxes){
   const paint=palette(q),rim=marked?'#ff7438':paint[1],tip=clamp(anchor.x,x+5,x+w-5);
-  rect(x-1,y-1,w+2,h+2,'#090710');
-  rect(x,y,w,h,marked?'#611011f5':'#10101bef');
-  rect(x,y,w,1,rim);
-  rect(x,y+1,3,h-1,paint[0]);
-  badgeLoadout(g,x,y,w,q,paint,suitArt,currentArt,rank(heldWeapon(q)),visibleSuit(q));
-  if(marked)skull(x+26,y+10,.48,'#ffe799','#c22910');
-  txt(q.name,x+(marked?33:23),y+6,1,'#fff7e2','left',1);
+  const avatar=visibleSuit(q),tier=rank(heldWeapon(q));
+  let panel=badgePanels[q.slot];
+  if(!panel||panel.name!==q.name||panel.paint!==paint||panel.marked!==marked||
+     panel.tier!==tier||panel.avatar!==avatar||panel.theme!==currentArt.id){
+   const previous=g;
+   g=panel?.image.width===w+2?panel.image.getContext('2d'):surface(w+2,h+2);
+   g.imageSmoothingEnabled=false;
+   rect(0,0,w+2,h+2,'#090710');
+   rect(1,1,w,h,marked?'#611011f5':'#10101bef');
+   rect(1,1,w,1,rim);
+   rect(1,2,3,h-1,paint[0]);
+   badgeLoadout(g,1,1,w,q,paint,suitArt,currentArt,tier,avatar);
+   if(marked)skull(27,11,.48,'#ffe799','#c22910');
+   txt(q.name,marked?34:24,7,1,'#fff7e2','left',1);
+   panel=badgePanels[q.slot]={image:g.canvas,name:q.name,paint,marked,tier,avatar,theme:currentArt.id};
+   g=previous
+  }
+  g.drawImage(panel.image,x-1,y-1);
   const guard=spawnGuard(q);
   if(guard)rect(x,y+h-2,round(w*guard),2,'#58efb9');
   poly('#090710',tip-5,y+h,tip+5,y+h,tip,y+h+5);
@@ -3082,11 +3106,11 @@ function traceProfile(ray,m,eye,dx,dy,cells,highest){
  }
  slope[n]=Infinity;cell[n]=-1
 }
-function projectOrb(o,project,cs,sn){
+function projectOrb(o,project,cs,sn,compact=false){
  if(o.gun===1){
   const {frames,trail,light}=boltsByTheme[layouts[mapId].theme];
   project(o,o.z,.38,frames[floor(viewTime*16)%frames.length],{light});
-  for(let i=1;i<=4;i++){
+  for(let i=1;i<=4;i+=compact?2:1){
    const t=i*.014;
    project({x:o.x-o.vx*t,y:o.y-o.vy*t},o.z-o.vz*t,.34-i*.059,trail)
   }
@@ -3094,7 +3118,7 @@ function projectOrb(o,project,cs,sn){
  }
  const tint=currentArt.flashes[6];
  project(o,o.z,.34,currentArt.rocket,{light:tint+'77',flip:o.vy*cs-o.vx*sn<0});
- for(let i=1;i<=4;i++)project({x:o.x-o.vx*.019*i,y:o.y-o.vy*.019*i},o.z-o.vz*.019*i,.14-i*.022,null,{color:i<3?'#fffbd9':tint})
+ for(let i=1;i<=4;i+=compact?2:1)project({x:o.x-o.vx*.019*i,y:o.y-o.vy*.019*i},o.z-o.vz*.019*i,.14-i*.022,null,{color:i<3?'#fffbd9':tint})
 }
 function drawSprite(img,X,Y,wide,s){
  const x=round(X-wide*.5),y=round(Y-s*.5),w=max(1,round(wide)),h=max(1,round(s));
@@ -3527,7 +3551,7 @@ function world(){
   if(dist(m,field)>.48)project(field,ground(field.x,field.y)+height/2,height,
     fieldArt[tier].frames[launchFrame],{light:lifts[tier].color+'44'})
  }
- for(const o of orbs)projectOrb(o,project,cs,sn);
+ for(const o of orbs)projectOrb(o,project,cs,sn,quality<.4);
  for(const r of rails){
   // Clip the world beam to the same depth buffer as the other sprites.
   const travel=r.age*railSpeed,head=min(travel,r.range),length=railSpeed*railTail;
@@ -3544,8 +3568,10 @@ function world(){
    }
   }
   let prev;
-  const tail=max(0,travel-length);
-  for(let t=head;t>=tail;t=max(tail,t-.07)){
+  // Under sustained load spend fewer strokes on the fading beam. Keep
+  // both endpoints, the projectile itself and the hit test unchanged.
+  const tail=max(0,travel-length),step=quality<.4?.16:.07;
+  for(let t=head;t>=tail;t=max(tail,t-step)){
    const x=r.x+r.dx*t-m.x,y=r.y+r.dy*t-m.y;
    const tip=camera.project(x*cs+y*sn,y*cs-x*sn,height(t)-eye);
    if(!tip){prev=null}
@@ -3553,7 +3579,11 @@ function world(){
     const {X,Y,d}=tip;
     if(prev){
      const heat=1-(travel-t)/length;
-     list.push({X,Y,d,s:f*(.015+.023*heat)*(1+r.charge)/d,rail:{...prev,heat}})
+     const px=floor((X+prev.x)/2),py=floor((Y+prev.y)/2);
+     if(px>=0&&px<w&&py>=0&&py<h&&depthAt(px,py)>=d){
+      prev.heat=heat;
+      list.push({X,Y,d,s:f*(.015+.023*heat)*(1+r.charge)/d,rail:prev})
+     }
     }
     prev={x:X,y:Y}
    }
@@ -3563,7 +3593,7 @@ function world(){
   project({x:r.x+r.dx*head,y:r.y+r.dy*head},height(head),.62*(1+r.charge)*fade,items.rail,{light:currentArt.flashes[5]+'83'})
  }
  if(!ice)for(let p of torches)project(p,ground(p.x,p.y)+.96,.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});
- for(let i=0;i<(ice?470:240);i++){
+ for(let i=0;i<(ice?470:240);i+=quality<.4?3:1){
   const x=1+(i*79.34)%(N-2),y=1+(i*21.127)%(N-2);
   const z=ice?4-(i*.478+clock*.79)%4:(i*.478+clock*.33)%3;
   if(abs(m.x-x)<7&&abs(m.y-y)<7)project({x:x+(ice?.38:.14)*sin(clock+i),y},z,ice?.022:.012,null,{color:ice?'#d7faffdb':i%2?'#ff8b38bc':'#ff421c9f'})
@@ -3573,15 +3603,12 @@ function world(){
  g.save();g.beginPath();g.rect(0,0,w,h);g.clip();
  for(let {X,Y,s,d,img,q,corpse,light,pickup,shadow,color,aspect,baseY,rail,flip,rift} of list){
  if(rail){
-  const {x,y,heat}=rail,px=floor((X+x)/2),py=floor((Y+y)/2);
-  if(px>=0&&px<w&&py>=0&&py<h&&depthAt(px,py)>=d){
-   const size=clamp(s,1,4.5);
-   g.globalAlpha=heat;
-   line(X,Y,x,y,currentArt.flashes[5]+'55',size*5);
-   line(X,Y,x,y,currentArt.flashes[5],size*2.4);
-   line(X,Y,x,y,'#fffaff',size);
-   g.globalAlpha=1
-  }
+  const {x,y,heat}=rail,size=clamp(s,1,4.5);
+  g.globalAlpha=heat;
+  if(quality>=.4)line(X,Y,x,y,currentArt.flashes[5]+'55',size*5);
+  line(X,Y,x,y,currentArt.flashes[5],size*2.4);
+  line(X,Y,x,y,'#fffaff',size);
+  g.globalAlpha=1
   continue
  }
  const aura=pickup?s*.72:holdsPower(q)&&!phantom(q)?min(32,max(4,s*.2)):0;
@@ -3594,18 +3621,27 @@ function world(){
  // Clip each sprite to the nearest visible step, including partial cover.
  let y0=max(0,floor(Y-s*.52-aura)),y2=min(h,Math.ceil(max(Y+s*.52+aura,baseY+wide*.1)));
  if(y0>=y2)continue;
- g.save();g.beginPath();let start=l,last=-1,visible=false;
- for(let i=l;i<=r;i++){
-  let b=y0,t=y2;
-  if(i!==r){
-   while(b<t){let test=(b+t)>>1;if(depthAt(i,test)+.002>=d)b=test+1;else t=test}
-  }
+ // Skip hidden sprites before touching the canvas. Adjacent columns
+ // sharing a depth texel have the same silhouette even at steep pitch.
+ let start=l,last=depthAt.bottom(l,y0,y2,d),visible=false,clip=true;
+ for(let i=depthAt.ends[l];;i=depthAt.ends[i]){
+  const end=i>=r,b=end?y0:depthAt.bottom(i,y0,y2,d);
   if(last!==b){
-   if(last>y0){g.rect(start,y0,i-start,last-y0);visible=true}
+   if(last>y0){
+    if(!visible){
+     g.save();visible=true;
+     // A plain image wholly in view needs no extra clipping path. Keep
+     // masks for effects, shadows and anything crossing a depth boundary.
+     clip=!(end&&start===l&&last===y2&&!aura&&!shadow&&!q&&!rift&&!flip&&!img?.flip);
+     if(clip)g.beginPath()
+    }
+    if(clip)g.rect(start,y0,min(i,r)-start,last-y0)
+   }
    start=i;last=b
   }
+  if(end)break
  }
- if(!visible){g.restore();continue}
+ if(!visible)continue;
  // Projection and clipping only need the aspect ratio. Build poses on demand
  // so players behind cover don't evict visible frames from the sprite cache.
  if(q?.peer||corpse){
@@ -3615,7 +3651,7 @@ function world(){
   const left=q?.discharge?.left??(q?.mag?.[5]??q?.ammo[5])%2;
   img=model(suitArt,visibleSuit(actor),angle,actor.anim??0,actor.air,shot,paint,gun,left?-1:1,actor)
  }
- g.clip();
+ if(clip)g.clip();
  if(phantom(q)){
   powerArt.cloak(g,img,X,Y,wide,s,viewTime);g.restore();continue
  }
@@ -3668,7 +3704,7 @@ function world(){
  let center=depthAt(floor(X),floor(Y));
  if(q)fighters.push({X,Y,s,d,q});
  if(X>=0&&X<w&&Y>=0&&Y<h&&center>=d){
-  if(light)glow(X,Y-s*.1,min(s*1.1,h*.54),light);
+  if(light&&(quality>=.4||q||s>=16))glow(X,Y-s*.1,min(s*1.1,h*.54),light);
   if(q&&!room){
    const label=q.stagger>clock?weaponNames[fang]:q.charging>clock?weaponNames[1]:q.exposed>clock?'EXPOSED':'';
    if(label)heavy(label,X,max(1,Y-s*.6-10),1,gold,'center');
@@ -3689,7 +3725,7 @@ function world(){
  for(let i=0;i<fighters.length;i++){
   const {X,Y,s,d,q}=fighters[i];
   if(!q.peer)continue;
-  const anchor=badgeAnchor(X,Y,s,d,depthAt,w,h,fighters.slice(i+1));
+  const anchor=badgeAnchor(X,Y,s,d,depthAt,w,h,fighters,i+1);
   if(anchor)labels.push({anchor,q,marked:identity(q)===revengeTarget})
  }
  if(labels.length)drawBadges(labels,w,h);

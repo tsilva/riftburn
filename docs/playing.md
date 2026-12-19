@@ -256,7 +256,7 @@ Choose **Options** to change aim sensitivity, sound, music or screen shake.
 
 Walls, rooftops and steps cast pixelated shadows. Torches, ice, furnaces and lift pads tint nearby surfaces. Shots and explosions briefly light the scenery. Up to six nearby weapon lights can appear at once.
 
-Scenery resolution adapts automatically to keep movement smooth. Players, weapon sights, names and the HUD stay at their original resolution. The game restores scenery detail when frame times improve.
+Scenery resolution adapts automatically to keep movement smooth. On slower devices, busy fights can also reduce weather particles, projectile trails and glow. Players, weapon sights, names and the HUD stay at their original resolution. The game restores scenery detail when frame times improve.
 
 ## Development
 
