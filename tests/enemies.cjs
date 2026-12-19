@@ -560,3 +560,61 @@ require('./simulation.cjs')(`
  arena.roster('one',peers);assert.equal(arena.snapshot().rifts.length,0);
  console.log('Portal snapshots, elite reservations, map changes and replacement seats passed')
 `);
+
+require('./simulation.cjs')(`
+ startMatch();
+ const foe=players[1],x=10.5+inset,y=15.5+inset;
+ players=[me,foe];
+ function ready(id,distance){
+  clock=4;foe.id=id;
+  spawn(me,{x,y:y-distance});me.immune=0;
+  spawn(foe,{x,y});assert.equal(foe.threat,0);
+  Object.assign(foe,{think:1,react:0,cool:0,immune:0,target:me});
+  assert(sight(foe,me))
+ }
+ ready(impId,1.7);
+ const hp=me.hp;
+ bot(foe,.01);
+ const approach=foe.threat;
+ assert(approach>0&&approach<.5);
+ bot(foe,.15);assert(foe.threat>approach);assert.equal(me.hp,hp);
+ bot(foe,.12);assert(me.hp<hp);assert.equal(foe.threat,0);
+ bot(foe,.01);assert.equal(foe.threat,0);
+ ready(ravagerId,3);
+ bot(foe,.05);const rush=foe.threat;
+ bot(foe,.18);assert(rush>0&&foe.threat>rush&&foe.windup>0);
+ foe.target=null;bot(foe,.01);assert.equal(foe.threat,0);
+ for(const id of [veilId,bastionId,skeletonId]){
+  ready(id,3);foe.cool=.24;
+  bot(foe,.01);const early=foe.threat;
+  assert(early>0&&early<.3);
+  foe.cool=.04;bot(foe,.01);
+  assert(foe.threat>.8&&foe.burst<0);
+  foe.cool=0;bot(foe,.01);
+  assert(foe.burst>0);assert.equal(foe.threat,0)
+ }
+ ready(veilId,3);foe.fired=true;foe.cool=.05;
+ bot(foe,.01);assert.equal(foe.threat,0);
+ foe.cool=0;bot(foe,.01);assert.equal(foe.threat,0);
+ clock=foe.charging-.08;bot(foe,.01);assert(foe.threat>.7);
+ counterHit(foe,1,me);assert.equal(foe.threat,0);
+ console.log('Enemy lights anticipate bites, rushes, volleys and interruptible shots')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();room={ready:true};arena.roster('self',[]);
+ const enemy=players.find(p=>!p.peer);
+ enemy.threat=.6;
+ const state=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert.deepEqual(state.threats,[[enemy.slot,153]]);
+ const [entry]=state.threats;
+ for(const threats of [[entry,entry],[[me.slot,1]],[[enemy.slot,256]],[[enemy.slot,0]],[[enemy.slot,2.4]],[[32,4]],'x']){
+  assert(!arena.receive('self',{...state,threats}))
+ }
+ assert(arena.receive('self',state));
+ assert.equal(players.find(p=>p.slot===enemy.slot).threat,.6);
+ delete state.threats;
+ assert(arena.receive('self',state));
+ assert(!players.find(p=>p.slot===enemy.slot).threat);
+ console.log('Attack light replication, invalid entries and legacy snapshots passed')
+`);

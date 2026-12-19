@@ -126,6 +126,45 @@ test('wrist tint preserves transparent pixels, bright metal and saturated colors
  assert.deepEqual([...pixels.slice(12)],[80,80,80,0])
 });
 
+test('the free hand takes the suit color on the glove and cuff throughout a reload',()=>{
+ const art=testMap(0),painted=new Map();
+ const steel=[80,70,72,255],red=[118,49,54,255],gold=[220,158,68,255];
+ const samples={glove:[90,80,steel],cuff:[60,172,red],trim:[70,140,gold],
+  shell:[155,55,red],ring:[158,26,steel],fin:[123,136,red]};
+ const draw=createWeaponView((width,height)=>({
+  canvas:{width,height},drawImage(source){this.source=source},
+  getImageData(){
+   const data=new Uint8ClampedArray(width*height*4);
+   if(art.reload.includes(this.source)){
+    const pixels={};
+    for(const [name,[x,y,color]] of Object.entries(samples)){
+     const i=(y*width+x)*4;
+     data.set(color,i);
+     pixels[name]=data.subarray(i,i+4)
+    }
+    painted.set(this.source,pixels)
+   }
+   return {data}
+  },
+  putImageData(){}
+ }),{});
+ const g=new Proxy({},{get:()=>()=>{}});
+ for(const {id:gun,base} of weaponTiers.slice(1)){
+  const player={gun,ammo:Array(6).fill(2),mag:Array(6).fill(0),burst:-1};
+  for(const cool of [.4,.25,.1]){
+   draw(g,{...player,cool},suit,158,0,320,319,1,()=>{},gun,null,weapons[base].reload)
+  }
+ }
+ for(const pose of art.reload){
+  const {glove,cuff,trim,shell}=painted.get(pose);
+  assert(glove[2]>glove[0]&&cuff[2]>cuff[0]);
+  assert.deepEqual([...trim],gold);
+  assert.deepEqual([...shell],red)
+ }
+ assert.deepEqual([...painted.get(art.reload[3]).ring],steel);
+ assert.deepEqual([...painted.get(art.reload[4]).fin],red)
+});
+
 test('first-person weapon poses follow map, suit, hand, shot and recovery',()=>{
  let reads=0,source,flashes;
  const draw=createWeaponView((width,height)=>({

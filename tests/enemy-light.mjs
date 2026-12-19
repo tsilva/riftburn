@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createEnemyLighting} from '../src/enemy-light.js';
+import {mapSprites} from '../src/map-art.js';
+
+function surface(width,height){
+ return {canvas:{width,height},drawImage(){},putImageData(){},
+  getImageData(){return {data:new Uint8ClampedArray(width*height*4)}}}
+}
+
+test('all fifteen enemies brighten their own features before an attack',()=>{
+ const draw=createEnemyLighting(surface);
+ for(const id of [0,1,2]){
+  const art=mapSprites(id,{width:3200},{},surface);
+  for(let tier=1;tier<=5;tier++){
+   function sample(threat,angle=0,pose={}){
+    const actor={slot:1,x:0,y:0,angle,anim:0,burst:-1,immune:0,threat,...pose};
+    const image=art.enemy(actor,{x:1,y:0},tier);
+    const lights=[],context={drawImage(){},save(){},restore(){},fillRect(){}};
+    draw(context,image,id,actor,1,80,64,160,128,(x,y,r,color)=>{
+     assert(x>0&&x<160&&y>0&&y<128&&r>0);
+     assert(context.globalAlpha>0&&context.globalAlpha<=1);
+     lights.push({x,y,r,color})
+    });
+    return lights
+   }
+   for(const angle of [0,Math.PI/4,-Math.PI/4]){
+    const idle=sample(0,angle),warning=sample(.9,angle);
+    assert(idle.length>0&&warning[0].r>idle[0].r);
+    assert.equal(warning[0].x,idle[0].x);
+    assert.equal(warning[0].y,idle[0].y)
+   }
+   assert.deepEqual(sample(1,Math.PI),[]);
+   assert.deepEqual(sample(0,0,{immune:.5}),[]);
+   if(tier===2||tier===3)assert(sample(.9,0,{windup:.1}).length)
+  }
+ }
+});
+
+test('native shading reuses a tile across mirrored views and sizes, never across sheets',()=>{
+ let shaded=0;
+ const draw=createEnemyLighting((w,h)=>{shaded++;return surface(w,h)});
+ const g={drawImage(){},save(){},restore(){},fillRect(){}};
+ for(const id of [0,1]){
+  const art=mapSprites(id,{width:3200},{},surface);
+  for(const angle of [-Math.PI/4,Math.PI/4]){
+   const actor={slot:3,x:0,y:0,angle,anim:1,burst:-1,immune:0};
+   const image=art.enemy(actor,{x:1,y:0},1);
+   for(const scale of [.2,1,2])draw(g,image,id,actor,1,80,64,160*scale,128*scale,()=>{})
+  }
+  assert.equal(shaded,id+1)
+ }
+});

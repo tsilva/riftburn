@@ -38,6 +38,8 @@ If the arena service is unavailable after four connection attempts, choose **Joi
 
 ## Enemy tiers
 
+Watch for glowing eyes and flames in The Crucible, pink crystals in Frost Vault and turquoise sensors in Cinder Spire. These lights brighten as an enemy closes in for a bite, winds up a rush or gets ready to fire. A brighter light can also mean the enemy is attacking another fighter.
+
 Every bot starts the round in the map’s tier 1 swarm. Bots fight only at close range for the first 20 seconds. Up to four extra seats are reserved for swarm enemies in arenas with fewer than five players. The other bot seats use these chances once all tiers unlock.
 
 | Tier | The Crucible | Frost Vault | Cinder Spire | Attack | Eligible after | Base chance | Last 10 seconds |

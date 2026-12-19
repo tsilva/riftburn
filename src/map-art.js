@@ -45,7 +45,8 @@ function enemyViews(sheet,id){
   Array.from({length:15},(_,frame)=>{
    const tile=row*60+(column?15+(column-1)*11+angledFrames[frame]:frame);
    const point=row===4&&frame<10&&brows[id][column];
-   return {sheet,x:tile%20*cellWidth,y:Math.floor(tile/20)*cellHeight,
+   return {sheet,tier:row+1,column,pose:column?angledFrames[frame]:frame,
+    x:tile%20*cellWidth,y:Math.floor(tile/20)*cellHeight,
     width:cellWidth,height:cellHeight,flip:view>4,
     brow:point&&[point[0]/cellWidth,point[1]/cellHeight]}
   })

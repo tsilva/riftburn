@@ -6,6 +6,7 @@ import {connectRoom,readHighScores} from './room.js';
 import {model,modelAspect,tintedSprites} from './models.js';
 import {pickupFrames,equipArt,collectibleArt} from './armory.js';
 import {mapSprites} from './map-art.js';
+import {createEnemyLighting} from './enemy-light.js';
 import {rosterLoader} from './match-art.js';
 import {matchLoader} from './match-loader.js';
 import {badgeAnchor,badgeBoxes,badgeLoadout} from './badges.js';
@@ -1227,6 +1228,8 @@ const arena={
     // The existing death timer drives the reveal, including for late joins.
     rifts:players.filter(p=>p.rift).map(p=>[p.slot,starts.indexOf(p.rift.point),p.rift.id]),
     rushing:players.filter(p=>p.windup>0).map(p=>p.slot),
+    // Keep attack cues out of the fixed-width player rows used by older clients.
+    threats:players.filter(p=>!human(p)&&!p.dead&&p.threat>0).map(p=>[p.slot,Math.ceil(p.threat*255)]),
     split:nextIn?players.filter(human).map(p=>[p.slot,p.humanFrags||0,p.botFrags||0]):undefined,
     // Older clients reject the whole frame if a holder has over ten seconds left.
     berserk:powerDrop?.kind!=='BERSERK'?undefined:powerDrop.holder?
@@ -1488,6 +1491,14 @@ const arena={
    const p=bySlot(slot);
    if(!p||p.peer||p.id!==ravagerId||p.windup)return false;
    p.windup=.3
+  }
+  const threats=s.threats??[];
+  if(!Array.isArray(threats)||threats.length>impSeats)return false;
+  for(const entry of threats){
+   if(!finiteList(entry,2)||!entry.every(Number.isInteger))return false;
+   const [slot,level]=entry,p=bySlot(slot);
+   if(!p||p.peer||p.dead||p.threat||level<1||level>255)return false;
+   p.threat=level/255
   }
   for(const row of split){
    if(!finiteList(row,3)||!row.every(n=>Number.isSafeInteger(n)&&n>=0))return false;
@@ -1891,7 +1902,7 @@ function spawn(p,start,population=populationSize()){
  const immune=player?spawnShield:imp?0:start?.7:1.35;
  Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp,armor,salvo:0,rush:0,dodge:0,vx:0,vy:0,dead:0,angle:spawnAngle(pos),cool:.28,immune,gun:1,owned:1<<1,ammo,pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:-1,lastGun:null,think:0,strafe:1,react:.6});
  if(!player){
-  p.quietSince=clock;p.windup=0;
+  p.quietSince=clock;p.windup=p.threat=0;
   if(investigator===p)investigator=null;
   if(!room&&botRoles[p.id]?.unique&&!introduced.has(p.id)&&!matchPoint)alertFight(combatName(p)+' INBOUND');
   introduced.add(p.id)
@@ -1972,7 +1983,7 @@ function quickStrike(p){
 }
 function counterHit(q,gun,shot){
  if(q.id===veilId&&gun===1&&q.charging>clock){
-  q.charging=0;q.cool=1.3;q.exposed=clock+.8;alertFight('SHOT CANCELLED');sound('pick')
+  q.charging=q.threat=0;q.cool=1.3;q.exposed=clock+.8;alertFight('SHOT CANCELLED');sound('pick')
  }
  if(gun===2||gun===4||gun===fang)return;
  // Resolve a component against the original beam, even after switching.
@@ -1983,7 +1994,7 @@ function counterHit(q,gun,shot){
   alertFight('CROWN SHATTERED');sound('shatter',.46,q);spray(q.x,q.y,q.z+.93,gold,15,3)
  }
  if(q.id===bastionId&&z<-.17&&z>=-.56&&!(q.grounded>clock)){
-  q.grounded=clock+2.4;q.vz=0;q.exposed=q.grounded;
+  q.grounded=clock+2.4;q.vz=q.threat=0;q.exposed=q.grounded;
   alertFight('ENGINES DOWN');sound('explode',.45,q);spray(q.x,q.y,q.z+.2,'#5eefff',15,3)
  }
 }
@@ -2120,10 +2131,16 @@ const challenge=[
  {reaction:.24,spread:.4,pause:.07,damage:.74,cap:72},
  {reaction:.07,spread:.2,pause:.015,damage:.96,cap:98}
 ];
+// The final 300 ms of an attack drive the sprite light. Never delay a hit
+// for the animation. Contact attacks use the remaining approach distance.
+function warnAttack(p,seconds){
+ const reaction=p.id===impId?0:p.react;
+ p.threat=clamp(1-max(seconds,p.cool,reaction,1.3-clock)/.3)
+}
 function swipe(p,t){
  const role=botRoles[p.id];
  if(p.cool>0||clock<=1.3||t.immune>0||dist(p,t)>role.range||abs(t.z-p.z)>=.56||!sight(p,t))return;
- p.cool=role.recovery;p.burst=.095;p.immune=0;
+ p.cool=role.recovery;p.burst=.095;p.immune=p.threat=0;
  shotSound(p,me);damage(t,p,role.damage)
 }
 // Compare distance and tactics among players or among rivals, never across groups.
@@ -2172,10 +2189,11 @@ function impBrain(p,dt){
   p.quietSince=clock;
   const d=dist(p,t);
   p.angle=atan2(t.y-y,t.x-x);
-  const step=min(max(0,d-.61),dt*(3.25+.3*difficulty()));
+  const speed=3.25+.3*difficulty(),step=min(max(0,d-.61),dt*speed);
   // Skitter scuttles across the approach but closes straight for the bite.
   const approach=p.angle+(botRoles[p.id].key==='skitter'&&d>1.2?.38*sin(p.anim*1.6):0);
   move(p,step*cos(approach),step*sin(approach));
+  if(abs(p.z-t.z)<.56)warnAttack(p,(dist(p,t)-botRoles[p.id].range)/speed);
   swipe(p,t)
  }else{
   if(lastShot)investigate(p);
@@ -2225,7 +2243,7 @@ function flyBastion(p,dt){
  const d=dist(p,t),a=atan2(t.y-p.y,t.x-p.x);
  p.angle=a;
  const speed=chilled(p)?frostSpeed:1;
- const stride=dt*(5.8+difficulty()*.65)*speed;
+ const approach=(5.8+difficulty()*.65)*speed,stride=dt*approach;
  // Close even while firing. Don't stop on a ledge above the target.
  // A player can stand on a roof. Descend there once the surface is visible.
  const roof=!free(t.x,t.y)||t.z>=6;
@@ -2260,22 +2278,29 @@ function flyBastion(p,dt){
  if(gap<minRange||p.z-t.z>gap*.32){
   p.react=max(p.react,.35);p.salvo=0;return
  }
- if(gap>range||t.z-p.z>gap*.75||t.immune>0||!sight(p,t))return;
- fireAtTarget(p,t,gap,atan2(t.y-p.y,t.x-p.x))
+ if(gap>range+.3*approach||t.z-p.z>gap*.75||t.immune>0||!sight(p,t))return;
+ fireAtTarget(p,t,gap,atan2(t.y-p.y,t.x-p.x),step>0?approach:0)
 }
 
-function fireAtTarget(p,t,d,a){
+function fireAtTarget(p,t,d,a,approach=0){
  const skill=challenge[difficulty()],role=botRoles[p.id];
+ const needsCharge=!room&&p.id===veilId&&p.fired;
+ const gap=hypot(d,t.z-p.z)-role.range;
+ if(gap>0&&approach>0&&!needsCharge)warnAttack(p,gap/approach);
+ if(role.movement==='flying'&&d>role.range)return;
  const king=p.id===skeletonId&&!p.broken;
  // Keep each attack readable even after a bot passes over player loot.
  const primary=slots[role.loadout[0]],secondary=slots[role.loadout[1]];
  p.gun=king&&p.ammo[secondary]&&d>1.8?secondary:primary;
- if(hypot(d,t.z-p.z)>role.range){p.charging=0;return}
+ if(gap>0){p.charging=0;return}
  if(!p.ammo[primary]&&p.cool<=0)p.ammo[primary]=capacities[primary];
- if(p.cool>0||p.react>0||clock<=1.3)return;
- if(!room&&p.id===veilId&&p.fired){
+ if(p.cool>0||p.react>0||clock<=1.3){
+  if(!needsCharge)warnAttack(p,0);
+  return
+ }
+ if(needsCharge){
   if(!p.charging)p.charging=clock+.7;
-  if(p.charging>clock)return;
+  if(p.charging>clock){warnAttack(p,p.charging-clock);return}
   p.charging=0;p.charged=true
  }
  const spread=human(t)?skill.spread:[.48,.29,.16][difficulty()];
@@ -2305,6 +2330,7 @@ function fireAtTarget(p,t,d,a){
 }
 
 function bot(p,dt){
+ p.threat=0;
  if(cloaked(p.target)){
   p.target=p.rushLine=null;p.path=[];
   p.think=p.charging=p.windup=p.salvo=p.rush=0
@@ -2407,6 +2433,8 @@ function bot(p,dt){
   const recovering=p.cool>.48;
   f=p.windup?0:rushing?1.8:recovering?-.32:clamp((d-.7)*2,-.55,.84);
   u=p.windup?0:p.strafe*(rushing ? .08 : recovering ? .85 : .22)
+  if(p.windup)p.threat=1-p.windup/.3;
+  else if(abs(p.z-t.z)<.56&&t.immune<=0)warnAttack(p,(d-role.range)/max(.01,f*speed))
  }else if(p.id===veilId){
   // Stay just inside instant-shot range and sidestep after firing.
   f=clamp((d-(role.range-.75))*.75,-.96,.88);
@@ -2415,7 +2443,7 @@ function bot(p,dt){
  p.angle=a;dx=f*cos(a)-u*sin(a);dy=f*sin(a)+u*cos(a);
  if(p.id===ravagerId){
   if(p.react<=0){swipe(p,t);if(p.cool>0)p.rushLine=null}
- }else fireAtTarget(p,t,d,a)
+ }else fireAtTarget(p,t,d,a,f*speed)
  }else{
  while(p.path.length&&dist(p,p.path[0])<.17)p.path.shift();
  if(p.path.length){let n=p.path[0];p.angle=atan2(n.y-p.y,n.x-p.x);dx=cos(p.angle);dy=sin(p.angle)}
@@ -2510,7 +2538,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
   p.marker=q.hp<=0?'#ffe660':save?'#52edff':'#ff4120';
   if(save&&!q.armor){spray(q.x,q.y,q.z+.6,'#72deff',18,4);sound('fracture',1,q);sound('shatter',.4,q)}
   if(q.hp>0&&q.hp<=q.spawnHealth*.25&&!q.stagger){
-   q.stagger=clock+1.6;q.windup=q.charging=q.rush=0;alertFight('FINISH WITH '+weaponNames[fang])
+   q.stagger=clock+1.6;q.windup=q.charging=q.rush=q.threat=0;alertFight('FINISH WITH '+weaponNames[fang])
   }
  }
  const count=local?min(16,4+floor(v/10)):5;
@@ -2923,6 +2951,9 @@ const viewProfiles=[];
 const resolution=renderScale();
 let reduced,depthAt,displayWidth,displayHeight;
 // Art follows activation, never speculative preparation of the next map.
+const drawEnemy=createEnemyLighting(surface);
+// Feet stay on the projected floor. Body collision and weapon traces are unchanged.
+const actorHeights=[1.1,.78*1.14,1.02*1.08,1.04*1.1,.91*1.17,1.1*1.08];
 let pickupSprites,plates,fieldArt,portals;
 function showArt(art){
  if(currentArt===art)return;
@@ -3491,7 +3522,7 @@ function world(){
  const base=extra.shadow&&camera.project(forward,right,surfaceZ(p.x,p.y)-eye);
  list.push({X,Y,s,d,img,baseY:base?base.Y:Y,...extra})
  }
- const heights=[1.1,.78,1.02,1.04,.91,1.1];
+ const heights=actorHeights;
  for(const q of players)if(q!==m){
   if(q.rift){
    const {point,id}=q.rift,tier=botRoles[id].tier,height=heights[tier];
@@ -3658,7 +3689,8 @@ function world(){
  else if(q&&!room&&q.stagger>clock)g.filter='brightness('+ (1.45+.45*sin(clock*24))+') sepia(1) saturate(6)';
  else if(q?.windup>0)g.filter='brightness(180%) saturate(180%)';
  else if(q&&q.hurt>(q.peer?0:.07))g.filter='brightness(180%)';
- drawSprite(img,X,Y,wide,s);
+ if(q&&!q.peer)drawEnemy(g,img,mapId,q,viewTime,X,Y,wide,s,glow);
+ else drawSprite(img,X,Y,wide,s);
  if(q&&!room){
   // Damage accumulates on the visible sprite, inside the wall mask.
   const wear=q.hp/q.spawnHealth;

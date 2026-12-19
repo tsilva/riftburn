@@ -14,17 +14,28 @@ export function firingFrame(gun,burst){
  return age>=shotDuration[gun]?-1:Math.floor(16*age/shotDuration[gun])
 }
 
-// Recolor the neutral gauntlet plates at the wrist, preserving the inlaid
-// metal, glowing cores and the weapon's own material colors.
-export function tintArmor(pixels,palette,width,height){
+// The free hand fills its sprite. On held weapons only the wrist is clear
+// of the barrel, so fade the tint in below the grip.
+export function tintArmor(pixels,palette,width,height,reloadPose=-1){
  const shades=palette.slice(0,3).map(hex=>Number.parseInt(hex.slice(1),16));
- for(let y=Math.floor(height*.63);y<height;y++)for(let x=0;x<width;x++){
+ const freeHand=reloadPose>=0;
+ const start=freeHand?0:Math.floor(height*.63);
+ for(let y=start;y<height;y++)for(let x=0;x<width;x++){
   const i=(y*width+x)*4;
   if(!pixels[i+3])continue;
+  // The core's steel ring and the rocket's red fins share glove colors.
+  // Follow their edges in motionRegions pixels, leaving the thumb exposed.
+  if(reloadPose===3&&x>112&&(y<98||x>169||y>131))continue;
+  if(reloadPose===4&&y<166&&x+y*.65>164&&(x+y*.65<222||y>110))continue;
   const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+  // Burgundy leather stays in the lower left, away from red shells and rockets.
+  if(freeHand&&y>height*.6&&x<width*.6&&r>g+18&&r>b+14&&b>=g-14){
+   for(let j=0;j<3;j++)pixels[i+j]=((shades[0]>>(16-8*j))&255)*r/128;
+   continue
+  }
   if(Math.max(r,g,b)-Math.min(r,g,b)>36||r<24||r>196)continue;
   const shade=shades[r<56?2:r>120?1:0];
-  const mix=.56*Math.min(1,((y+1)/height-.63)/.18);
+  const mix=freeHand?.56:.56*Math.min(1,((y+1)/height-.63)/.18);
   for(let j=0;j<3;j++)pixels[i+j]+=(((shade>>(16-8*j))&255)-pixels[i+j])*mix
  }
 }
@@ -580,7 +591,7 @@ export function createWeaponView(surface,collectibles){
    const {width,height}=source,art=surface(width,height);
    art.drawImage(source,0,0);
    const image=art.getImageData(0,0,width,height);
-   tintArmor(image.data,palette,width,height);
+   tintArmor(image.data,palette,width,height,weapon.reload.indexOf(source));
    art.putImageData(image,0,0);
    tinted.set(source,art.canvas);
    return art.canvas
