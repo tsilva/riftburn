@@ -808,3 +808,52 @@ require('./simulation.cjs')(`
  assert(!me.flinch&&ouch>0);
  console.log('Network impacts validate, trigger once, preserve local facing and support older arenas')
 `);
+
+require('./simulation.cjs')(`
+ startMatch();me.immune=0;me.angle=0;me.gun=1;me.lastGun=fang;me.burst=-.1;
+ const delay=playerRespawnDelay();
+ damage(me,me,300,false,{owner:me,gun:2,x:me.x-1,y:me.y});
+ assert.equal(me.dead,delay);assert.equal(me.flinch.gun,fang);
+ assert.equal(me.flinch.angle,Math.PI);assert.equal(me.flinch.power,1.3);
+ for(let i=0;i<14;i++)tick(.05);
+ assert(Math.abs(me.flinch.age-.7)<1e-6);
+ tick(.06);assert(!me.flinch);assert(Math.abs(me.dead-(delay-.76))<1e-6);
+ spawn(me,starts[0]);assert(!me.flinch);
+ console.log('Solo death retains quick melee through a rear blast without extending respawn')
+`);
+
+require('./simulation.cjs')(`
+ const fire='#ff4a21';
+ startMatch();room={ready:true};
+ arena.roster('self',[['other',{suit:1,nickname:'ACE'}]]);
+ const pilot=players.find(p=>p.peer==='other');
+ pilot.immune=0;pilot.angle=-1;
+ const snap=()=>JSON.parse(JSON.stringify(arena.snapshot()));
+ const initial=snap();
+ clock=.1;damage(pilot,me,300,false,{owner:me,gun:1,vx:0,vy:-2});
+ const fatal=snap();
+ clock=.45;const late=snap();assert.equal(late.incoming.length,0);
+ spawn(pilot,starts[1]);const respawn=snap();
+ assert(arena.receive('other',initial));
+ me.angle=.5;me.lastGun=3;me.burst=.06;
+ assert(arena.receive('other',fatal));
+ assert(me.dead);assert.equal(me.flinch.gun,3);
+ assert(Math.abs(me.flinch.angle-1.071)<.001);
+ const fall=me.flinch;
+ for(let i=1;i<=16;i++){
+  predict(.05);assert(arena.receive('other',i<6?fatal:late));
+  if(i<15){
+   assert.equal(me.flinch,fall);
+   assert(Math.abs(me.flinch.age-i*.05)<1e-6)
+  }
+ }
+ assert(!me.flinch);
+ assert(arena.receive('other',respawn));assert(!me.dead&&!me.flinch);
+ assert(arena.receive('other',initial));
+ assert(arena.receive('other',{...fatal,incoming:undefined}));
+ assert(me.dead);assert.equal(me.flinch.power,0);
+ assert(arena.receive('other',respawn));assert(!me.flinch&&!ouch);
+ me.synced=false;
+ assert(arena.receive('other',fatal));assert(!me.flinch);
+ console.log('One fall per death across repeated hits, late frames, legacy rooms and reconnects')
+`);

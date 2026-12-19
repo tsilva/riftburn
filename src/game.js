@@ -675,6 +675,7 @@ const cacheWeight=cacheTiers.reduce((sum,t)=>sum+t.weight,0);
 let showRoster,botRoles,arsenal,weaponNames,weaponSounds,weaponRange,power,cooldown,capacities,packs,refills;
 // Show the outgoing gun's flash even though the next slot is already active.
 const visibleGun=p=>p.burst>0&&p.lastGun!=null?p.lastGun:p.gun;
+const showingSlash=p=>p.lastGun===fang&&p.burst>-.17;
 function shotSound(p,listener){
  const k=visibleGun(p);
  const pitch=[.9,1.18,.8][mapId]*(k===5&&p.ammo?.[5]%2?1.13:1);
@@ -1515,9 +1516,11 @@ const arena={
    }
    if(p===local){
     const struck=p.incoming&&p.incoming.at!==old.incoming?.at;
-    if(!p.dead&&!old.dead&&p.deaths===old.deaths)p.flinch=old.flinch;
-    if(struck||p.hp<old.hp){
-     reactToHit(p,struck?p.incoming:null);sound('hurt')
+    if(p.deaths===old.deaths&&!!p.dead===!!old.dead)p.flinch=old.flinch;
+    if(p.dead)p.angle=old.angle;
+    const newHit=p.dead?!old.dead:struck||p.hp<old.hp;
+    if(newHit){
+     reactToHit(p,struck?p.incoming:null,old);sound('hurt')
     }
     if(p.deaths>old.deaths){
      const killer=p.killer??s.f.find(([,victim])=>victim===p.slot)?.[0];
@@ -1552,7 +1555,7 @@ const arena={
       else if(old.gun!==p.gun&&swap>0&&available(p,old.gun)&&old.owned===p.owned&&
        !(outOfAmmo(old)&&p.ammo.some(n=>n>0)))p.gun=old.gun
     }
-    if(old.dead&&!p.dead){smirk=pain=0;cameraZ=p.z;look=0;sound('respawn')}
+    if(old.dead&&!p.dead){smirk=pain=ouch=0;cameraZ=p.z;look=0;sound('respawn')}
    }else if(p.hp<old.hp){spray(p.x,p.y,p.z+.52,'#e32812',5,1.9)}
   }
   if(first){
@@ -2327,14 +2330,20 @@ function hitBearing(q,p,shot){
  }
  return dist(p,q)?atan2(p.y-q.y,p.x-q.x):wrap(q.angle)
 }
-function reactToHit(p,event){
+function reactToHit(p,event,previous=p){
  pain=.32;ouch=.31;
  yawHit=event?.yaw??p.angle;
  // Resolve once so turning during recovery never reverses the hands.
- p.flinch=event?{angle:wrap(event.yaw-p.angle),age:0,power:clamp(.4+.03*event.amount,.55,1.3)}:null
+ p.flinch=event?{angle:wrap(event.yaw-p.angle),age:0,power:clamp(.4+.03*event.amount,.55,1.3)}:null;
+ if(p.hp<=0){
+  // Keep the last visible weapon even if a quick strike or burst expires.
+  // Without a bearing, let gravity take over without a directional cue.
+  p.flinch??={age:0,angle:0,power:0};
+  p.flinch.gun=showingSlash(previous)?fang:visibleGun(previous)
+ }
 }
 function advanceFlinch(dt){
- if(me?.flinch&&(me.flinch.age+=dt)>=.46)me.flinch=null
+ if(me?.flinch&&(me.flinch.age+=dt)>=(me.dead?.75:.46))me.flinch=null
 }
 function damage(q,p,value,lethal=empowered(p),shot=p){
  if(!hostile(p,q,shot.sourceId))return;
@@ -3057,6 +3066,34 @@ function damageCue(w,h,{age,angle,power}){
  poly('#ffc690',-2,-41,0,-43,2,-41);
  g.restore()
 }
+function deathFade(age,start,end){
+ const t=clamp((age-start)/(end-start));
+ return t*t*(3-2*t)
+}
+function deathView(m,w,h,age){
+ const size=h/310;
+ if(age<.75){
+  drawWeapon(g,m,palette(m),h*.51,0,w/2,h+round(size*3),size,glow,m.flinch.gun,
+   {now:viewTime,round:roundId,w,h});
+  const cross=1-deathFade(age,0,.105);
+  if(cross){
+   g.globalAlpha=cross;
+   reticle(w,h,false)
+  }
+ }
+ if(m.flinch?.power&&m.flinch.age<.31)damageCue(w,h,m.flinch);
+ g.globalAlpha=deathFade(age,.14,.66);
+ rect(0,0,w,h,'#42000a7f');
+ g.globalAlpha=deathFade(age,.485,.675);
+ heavy('FRAGGED BY '+deathBy,w/2,h/2-18,2,bone,'center');
+ txt(m.dead===awaitingResume?'WAITING TO RESPAWN':'RESPAWN IN '+Math.ceil(m.dead),w/2,h/2+10,1,gold,'center',0,2);
+ g.globalAlpha=1
+}
+function reticle(w,h,marked){
+ g.save();g.translate(w/2,h*.51);if(marked)g.rotate(Math.PI/4);
+ for(let i=0;i<4;i++){g.rotate(Math.PI/2);rect(-1,-10,3,7,'#100714cc');rect(0,-9,1,5,marked||'#fff4d8')}
+ rect(0,0,1,1,'#ffefbb');g.restore()
+}
 function world(){
  g=ctx;
  const w=W,h=H-50,m=me;
@@ -3094,8 +3131,10 @@ function world(){
   pixels=new Uint32Array(frame.data.buffer);
   rises=new Float64Array(rh);slopes=new Float64Array(rh)
  }
+ const fall=opts.shake&&m.dead&&m.flinch?m.flinch.age:.75;
  const buf=pixels,a=m.angle,cs=cos(a),sn=sin(a),
- velocity=walkSpeed(m),bob=sin(walk*2)*velocity*.0026,eye=cameraZ+(m.dead?.22:.55)+bob-(opts.shake?land:0);
+ velocity=walkSpeed(m),bob=sin(walk*2)*velocity*.0026,
+ eye=cameraZ+.55-(m.dead?.33*deathFade(fall,.14,.66):0)+bob-(opts.shake?land:0);
  const stamp=++viewId,floorArt=tex.f,grateArt=tex.d;
  function background(ray,rise,elevation,ax,ay){
   if(eye>2&&rise<0){
@@ -3526,7 +3565,7 @@ function world(){
   line(w*.18,h*(.12+progress*.5),w*.82,h*(.46+progress*.5),currentArt.flashes[0]+'99',6);
   line(w*.18,h*(.12+progress*.5),w*.82,h*(.46+progress*.5),'#ffecbe',2)
  }
- const slashing=m.lastGun===fang&&m.burst>-.17;
+ const slashing=showingSlash(m);
  const motion=opts.shake?{walk,speed:velocity,now:viewTime,round:roundId,dashDuration,w,h}:null;
  const muzzle=drawWeapon(g,m,palette(m),h*.51,m.burst>0?0:swap,w/2,bottom+recoil,size,glow,slashing?fang:visibleGun(m),motion);
  if(players.some(p=>p.arc))drawLightning(camera,m,cs,sn,eye,muzzle.x,muzzle.y,size);
@@ -3552,9 +3591,7 @@ function world(){
   burn.addColorStop(0,'#ff00001e');burn.addColorStop(1,'#da0014ad');
   rect(0,0,w,h,burn);g.restore()
  }
- g.save();g.translate(w/2,h*.51);if(hit>0)g.rotate(Math.PI/4);
- for(let i=0;i<4;i++){g.rotate(Math.PI/2);rect(-1,-10,3,7,'#100714cc');rect(0,-9,1,5,hit>0?(m.marker||'#ff3e1b'):'#fff4d8')}
- rect(0,0,1,1,'#ffefbb');g.restore();
+ reticle(w,h,hit>0&&(m.marker||'#ff3e1b'));
  if(m.air&&m.gun===3&&m.charge>.1){
   const count=railLineup(m,look),y=round(h*.51)-23;
   rect(w/2-18,y-6,36,12,'#150825dc');
@@ -3564,7 +3601,7 @@ function world(){
   }
  }
  }else if(!nextIn){
- rect(0,0,w,h,'#42000a7f');heavy('FRAGGED BY '+deathBy,w/2,h/2-18,2,bone,'center');txt(m.dead===awaitingResume?'WAITING TO RESPAWN':'RESPAWN IN '+Math.ceil(m.dead),w/2,h/2+10,1,gold,'center',0,2)
+ deathView(m,w,h,fall)
  }
  g.restore();hud(h);return true
 }

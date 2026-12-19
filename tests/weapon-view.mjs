@@ -337,6 +337,34 @@ test('all 21 weapons brace, rebound and settle for eight directions without dela
   }
  }
 });
+test('all 21 weapons fall in eight directions, release the grip and reset on respawn',()=>{
+ for(const map of [0,1,2]){
+  const art=testMap(map);
+  for(const gun of slots){
+   const render=switchView(),rest=render(1,gun);
+   for(let i=0;i<8;i++){
+    const angle=i*Math.PI/4;
+    const death=(age,power=1,extra={})=>render(1+age,gun,{
+     dead:2-age,deaths:1,flinch:Object.freeze({angle,age,power}),...extra
+    });
+    const first=death(.085);
+    if(i%4)assert((first.tip.x-rest.tip.x)*Math.sign(Math.sin(angle))<-8);
+    if(i===2)assert(death(.085,1.3).tip.x<death(.085,.55).tip.x);
+    if(gun!==5){
+     assert(first.layers.includes(art.reload[gun===1||gun===6?0:5]));
+     assert(death(.32).layers.includes(art.reload[0]))
+    }
+    if(gun===5&&i===2)assert(death(.38).tip.y>death(.38,1,{ammo:[0,0,0,0,0,1]}).tip.y);
+    assert.deepEqual(death(.25,1,{air:true,charge:1,burst:.09}),death(.25));
+    for(const power of [.55,1,1.3]){
+     const {x,y}=death(.74,power).tip;
+     assert(Number.isFinite(x)&&Number.isFinite(y)&&y>310)
+    }
+    assert.deepEqual(render(2,gun,{deaths:1}),switchView()(2,gun,{deaths:1}))
+   }
+  }
+ }
+});
 test('all 126 switches lower the old sprite, clear the view and settle at the original aim',()=>{
  for(const map of [0,1,2]){
   const art=testMap(map);
