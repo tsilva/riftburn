@@ -2,7 +2,7 @@
 
 [Play Riftburn](https://riftburn.tsilva.eu/) with a keyboard and mouse or rotate a touch device to landscape.
 
-Select **Join Arena**. The first time, Riftburn rolls a public nickname, a character and an armor color. Keep the suggestions, change any of them or select the die for a fresh set. Pick one of four portraits and eight colors. Names take one to eight letters or digits. The random deck includes over 5,800 names like **MADTOFU** and **SIRGOOSE**.
+Select **Join Arena**. The first time, Riftburn rolls a public nickname, a character and an armor color. Keep the suggestions, change any of them or select the die for a fresh set. Pick one of 34 characters and eight colors. Scroll the portraits, use the paging buttons or focus a portrait and press the arrow keys. The selected character’s name appears above the grid. Names take one to eight letters or digits. The random deck includes over 5,800 names like **MADTOFU** and **SIRGOOSE**.
 
 Press **Enter** or choose **Enter arena** to play. This browser remembers your choices in local storage for next time. The **X** in the upper left discards your edits. If someone already wears your color, the arena assigns the closest free shade and keeps your original preference for future matches.
 

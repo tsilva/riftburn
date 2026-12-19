@@ -599,12 +599,14 @@ test('pickups and projected players use the same weapon art and alternate the du
  const old=globalThis.document;
  t.after(()=>{if(old)globalThis.document=old;else delete globalThis.document});
  // Record canvas composition without a DOM or a native graphics dependency.
- const armor={},model=(...args)=>playerModel(armor,...args);
+ const armor={},sheets={body:()=>armor,faces:(paint,index)=>({index})};
+ const model=(...args)=>playerModel(sheets,...args);
  function surface(){
   const canvas={layers:[],plates:[],positions:[],getContext:()=>context};
   const context=new Proxy({
    canvas,translate(x){this.x=x},
    drawImage(image,x,y){
+    if(Number.isInteger(image.index))canvas.face=[image.index,x,y];
     if(image===armor){canvas.plates.push(y/40*4+x/40);return}
     canvas.layers.push(image);canvas.positions.push(this.x)
    },
@@ -615,6 +617,14 @@ test('pickups and projected players use the same weapon art and alternate the du
  }
  globalThis.document={createElement:()=>surface().canvas};
  testMap(0);
+ for(let id=4;id<34;id++){
+  for(const angle of [0,Math.PI/2,-Math.PI/2,Math.PI]){
+   const pose=model(id,angle,0,false,-1,suit);
+   if(angle===Math.PI)assert(pose.plates.includes(8));
+   else assert.deepEqual(pose.face,[id-4,angle?40:0,0]);
+   assert(pose.plates.includes(11))
+  }
+ }
  const walk=(step,air=false)=>model(2,0,step,air,-1,suit);
  assert.equal(walk(0).width/walk(0).height,modelAspect);
  assert.equal(walk(0),walk(2));

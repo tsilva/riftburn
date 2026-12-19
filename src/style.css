@@ -51,8 +51,20 @@ aside button:hover,aside button:focus{background:#833c1d}
 #join .join-buttons{margin-top:24px}
 #join fieldset{margin:0;border:0;padding:0;min-width:0}
 #join legend{padding:0;margin-bottom:8px}
-#join .avatars,#join .swatches{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
-#join .swatches{grid-template-columns:repeat(8,minmax(0,1fr));gap:7px}
+#join .appearance legend{width:100%;justify-content:space-between}
+#character-name{color:#ffe7b0;letter-spacing:1px}
+#join .character-picker{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:6px}
+#join button[data-page]{min-height:0;padding:0;color:#ffcb78}
+#join [data-page] svg{width:16px}
+#join .avatars{
+  --row:clamp(44px,13vw,64px);grid-row:span 2;display:grid;gap:6px;
+  grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:var(--row);
+  height:calc(2 * var(--row) + 10px);padding:2px;overflow-y:auto;
+  scrollbar-width:none;scroll-snap-type:y mandatory;scroll-padding:2px
+}
+#join .avatars label{scroll-snap-align:start}
+#join .avatars label:has(:focus-visible){outline-offset:0}
+#join .swatches{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px}
 #join fieldset label{
   position:relative;cursor:pointer;background:#100607;
   border:2px solid #774026;box-shadow:0 2px #0e0505
@@ -60,7 +72,7 @@ aside button:hover,aside button:focus{background:#833c1d}
 #join fieldset input{
   position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer
 }
-#join .avatars canvas{filter:brightness(.77)}
+#join .avatars canvas{height:100%;object-fit:cover;filter:brightness(.82)}
 #join .avatars label:is(:hover,:has(:checked)) canvas{filter:none}
 #join .swatches label{
   height:40px;border-color:#1c0c09;background:var(--paint);
@@ -75,6 +87,10 @@ aside button:hover,aside button:focus{background:#833c1d}
 }
 #join .swatches label:has(:checked):after{inset:0;margin:auto}
 #join fieldset label:has(:focus-visible){outline:2px solid white;outline-offset:3px}
+@media (max-width:420px){
+  #join .avatars{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #character-name{font-size:11px;letter-spacing:0}
+}
 @media (max-width:390px){
   #join .arena-label{font-size:11px;letter-spacing:1px}
   #join button{font-size:14px;padding:0 12px}
@@ -95,22 +111,22 @@ aside button:hover,aside button:focus{background:#833c1d}
 }
 @media (max-height:480px) and (min-width:520px){
   #join{width:min(736px,96vw);--gutter:16px}
-  #join .join-options{grid-template-columns:1fr 1.15fr;gap:20px}
-  #join .identity{align-self:center;min-width:0}
-  #join .appearance{min-width:0}
+  #join .join-options{grid-template-columns:1fr 1.15fr;gap:12px 20px}
+  #join .identity{min-width:0}
+  #join .appearance{display:contents}
+  #join .appearance fieldset:first-child{grid-area:1 / 2 / 3 / 3;align-self:center}
+  #join #character-name{font-size:11px;letter-spacing:0}
   #join #nickname{padding:0 8px;font-size:19px;letter-spacing:1px}
   #join header img{width:66%}
   #join .swatches{gap:5px}
-  #join .avatars{gap:8px}
-  #join .avatars canvas{max-height:68px;object-fit:cover}
+  #join .avatars{--row:clamp(44px,15dvh,65px);grid-template-columns:repeat(4,minmax(0,1fr))}
   #join .join-buttons{margin-top:14px}
 }
 @media (max-height:350px) and (min-width:520px){
   #join header{padding-block:8px;margin-bottom:8px}
   #join h1{width:136px}
   #join .join-buttons{margin-top:10px}
-  #join .appearance{gap:6px}
-  #join .avatars canvas{max-height:56px}
+  #join .swatches label{height:32px}
   #join .join-options{gap:12px}
 }
 @media (max-height:308px) and (min-width:520px){

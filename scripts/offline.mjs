@@ -18,6 +18,9 @@ const score = read('src/soundtrack.js').replace('export ', '')
     'Promise.resolve({default:"data:audio/mpeg;base64,' + readFileSync('src/'+file).toString('base64') + '"})');
 assert(!score.includes('import('));
 const code = read('src/game.js')
+  .replace("import roster from '../image-assets/avatars/roster.json';", 'const roster={characters:[]};')
+  .replace("import('../image-assets/avatars/portraits.webp?inline')", 'null')
+  .replace("import('../image-assets/avatars/heads.webp?inline')", 'null')
   .replace("import('./suits.webp?inline')", 'null')
   .replace("import('./pilots.webp?inline')", () =>
     'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/pilots.webp','base64') + '"})')

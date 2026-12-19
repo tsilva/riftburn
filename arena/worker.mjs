@@ -24,7 +24,7 @@ export function createMatch(now=Date.now,onFinish=()=>{}){
       if(time>=deadline&&!nextIn){
         finishArena();
         const scores=topFive([],players.filter(p=>p.peer&&p.kills>0))
-          .map(({name,kills,id,color})=>({name,kills,suit:id,color}));
+          .map(({name,kills,id,suit,color})=>scoreFields({name,kills,suit:id,color,avatar:suit}));
         if(scores.length)onFinish(scores,mixed?'mixed':'players');
       }
       if(time>=deadline+breakSeconds*1000){
@@ -54,8 +54,11 @@ function topFive(previous,round){
 }
 
 // Older records and in-flight rounds can still include deaths.
-function scoreFields({name,kills,suit,color}){
-  return color===undefined?{name,kills,suit}:{name,kills,suit,color};
+function scoreFields({name,kills,suit,color,avatar}){
+  const row={name,kills,suit};
+  if(color!==undefined)row.color=color;
+  if(avatar>=4)row.avatar=avatar;
+  return row;
 }
 
 async function highScores(url,rooms,ctx){
@@ -375,7 +378,7 @@ export class Crucible extends DurableObject {
   play(params,protocol){
     const [client,ws]=Object.values(new WebSocketPair());
     const id=params.get('id'),suit=Number(params.get('suit'));
-    const key=this.attach(id,ws,params.get('join')==='1',[0,1,2,3].includes(suit)?suit:0);
+    const key=this.attach(id,ws,params.get('join')==='1',Number.isInteger(suit)&&suit>=0&&suit<34?suit:0);
     if(!key)return new Response(null,{status:503});
     ws.accept();
     let last=-Infinity;

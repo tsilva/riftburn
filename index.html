@@ -132,8 +132,16 @@
       </div>
       <div class="appearance">
         <fieldset>
-          <legend>Character</legend>
-          <div class="avatars"></div>
+          <legend>Character <span id="character-name" aria-hidden="true"></span></legend>
+          <div class="character-picker">
+            <div class="avatars"></div>
+            <button type="button" aria-label="Previous characters" data-page="-1">
+              <svg viewBox="0 0 16 10" fill="currentColor" aria-hidden="true"><path d="M0 8L8 0L16 8L14 10L8 4L2 10Z"/></svg>
+            </button>
+            <button type="button" aria-label="Next characters" data-page="1">
+              <svg viewBox="0 0 16 10" fill="currentColor" aria-hidden="true"><path d="M0 2L8 10L16 2L14 0L8 6L2 0Z"/></svg>
+            </button>
+          </div>
         </fieldset>
         <fieldset>
           <legend>Armor color</legend>

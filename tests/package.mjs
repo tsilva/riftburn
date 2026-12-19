@@ -35,7 +35,7 @@ assert.equal(new URL(url).origin,project.publisher);
 return serve(new Request(url,{...opts,headers:{...opts.headers,'Content-Length':String(Buffer.byteLength(opts.body))}}),bucket,async token=>token==='fixture');
 }
 // The social card, CSS, entry, two covers and the lazy modules below.
-const lazy=['pilots','suits','crucible-art','frost-art','cinder-art','match-audio','black-foundry','whiteout','slagstorm','prod'];
+const lazy=['pilots','suits','portraits','heads','crucible-art','frost-art','cinder-art','match-audio','black-foundry','whiteout','slagstorm','prod'];
 const assetCount=5+lazy.length;
 for (const n of [assetCount,0]){
  const receipt=await publishSiteAssets(pub,project,digest,fake,async()=>'fixture',{mode:'storage'});
@@ -58,8 +58,9 @@ for(const name of lazy){
  assert.equal(imports[project.cdn+'/'+chunk.key],chunk.url);
  assert(!tags.some(tag=>tag.includes(chunk.url)),name+' must stay lazy');
  assert(code.includes(chunk.key.split('/').pop()));
- if(name==='pilots'||name==='suits'){
-  const image=await readFile('src/'+name+'.webp','base64');
+ if(['pilots','suits','portraits','heads'].includes(name)){
+  const dir=name==='pilots'||name==='suits'?'src/':'image-assets/avatars/';
+  const image=await readFile(dir+name+'.webp','base64');
   assert((await readFile(join(pub,chunk.key),'utf8')).includes('data:image/webp;base64,'+image))
  }
  if(name.endsWith('-art')){

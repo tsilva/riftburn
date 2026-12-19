@@ -13,6 +13,7 @@ import {badgeAnchor,badgeBoxes} from './badges.js';
 import {createEnvironment,createLava} from './environments.js';
 import {offerMonitoring} from './monitoring.js';
 import menuSound from './menu.json';
+import roster from '../image-assets/avatars/roster.json';
 import {createScore} from './soundtrack.js';
 // FreeDM 0.13.0 audio credits and license are in public/Freedoom.txt.
 
@@ -1008,7 +1009,7 @@ function online(nickname,random,avatar,color){
  pad?.sync()
 }
 function allocate(slot,peer,skin,nickname,random,population){
- const p={slot,peer,id:skin,suit:skin,name:'BOT',kills:0,deaths:0};
+ const p={slot,peer,id:peer?skin%4:skin,suit:skin,name:'BOT',kills:0,deaths:0};
  // A late join gets the same cover and distance check as a respawn.
  spawn(p,peer&&clock>0?undefined:starts[slot%starts.length],population);
  if(peer)giveName(p,nickname,random);
@@ -1149,7 +1150,7 @@ const arena={
   if(!me)return;
   if(self){
    if(!me.peer){giveName(me);notify('YOU ARE '+me.name)}
-   me.peer=self;me.slot??=0;me.id=me.suit=suit
+   me.peer=self;me.slot??=0;me.id=suit%4;me.suit=suit
   }
   const known=new Map(peers);
   // Give simultaneous arrivals the same start regardless of insertion order.
@@ -1219,6 +1220,8 @@ const arena={
   return {r:roundId,t:quant(clock),m:mapId,left:secondsLeft,nextIn,champion,elevated,
     manualPickup:true,steepAim:true,arcView:true,crowded:activeLevel.crowded,
     recovery:secondWindActive()?players.map(p=>p.recovery):undefined,
+    // Keep the four legacy body IDs in the packed rows, including for older clients.
+    avatars:players.some(p=>p.peer&&p.suit>=4)?players.map(p=>p.peer?p.suit:0):undefined,
     colors:players.some(p=>p.peer&&p.color!=null&&p.color!==p.slot)
      ?players.map(p=>p.color??p.slot):undefined,
     // Preserve the launch state even if the feed overflows or the shooter lands.
@@ -1309,6 +1312,8 @@ const arena={
     !Array.isArray(s.f)||s.f.length>3||!s.o.every(o=>finiteList(o,8))||!s.f.every(f=>finiteList(f,3)))return false;
   if(s.recovery!==undefined&&(!finiteList(s.recovery,s.p.length)||
      !s.recovery.every(n=>Number.isInteger(n)&&n>=0&&n<=recoveryTarget)))return false;
+  if(s.avatars!==undefined&&(!Array.isArray(s.avatars)||s.avatars.length!==s.p.length||
+     !s.avatars.every(i=>Number.isInteger(i)&&i>=0&&i<34)))return false;
   if(s.colors!==undefined&&(!Array.isArray(s.colors)||s.colors.length!==s.p.length||!s.colors.every(validColor)))return false;
   const next=[],seen=new Set();
   for(const row of s.p){
@@ -1328,6 +1333,8 @@ const arena={
    const lift=sky?3:air>=3?air-2:0;
    const p={slot,peer,id,tag,killer,charge:0,name:peer?nickname:'BOT',ammo:ammo.slice(),air:!!air,boost:air===2,lift,path:[],roam:0,think:0,react:.3,strafe:1};
    if(peer){
+    p.suit=s.avatars?.[next.length]??id;
+    if(p.suit%4!==id)return false;
     p.color=s.colors?.[next.length]??slot;
     if(next.some(q=>q.color===p.color))return false
    }
@@ -1783,7 +1790,7 @@ function preparePlayer(id,avatar){
  activateMap(id);enemyDrops=[];nextIn=0;champion=null;secondsLeft=roundSeconds;
  suit=avatar??floor(rand()*4);
  clock=0;feed=[];orbs=[];rails=[];particles=[];corpses=[];winner=null;
- me={name:'YOU',id:suit,slot:0,kills:0,deaths:0};
+ me={name:'YOU',id:suit%4,suit,slot:0,kills:0,deaths:0};
  players=[me];spawn(me,starts[0])
 }
 // Local combat has no input or score path to the multiplayer arena.
@@ -2300,7 +2307,7 @@ function spray(x,y,z,c,n,power){
 }
 function notify(s){notice=s;noteTime=1.5}
 function leaveRemains(p,t){
- corpses.push({x:p.x,y:p.y,z:surfaceZ(p.x,p.y),startZ:p.z,lifetime:t,angle:p.angle,id:p.id,peer:p.peer,slot:p.slot,color:p.color,gun:p.gun,broken:p.broken,t})
+ corpses.push({x:p.x,y:p.y,z:surfaceZ(p.x,p.y),startZ:p.z,lifetime:t,angle:p.angle,id:p.id,suit:p.suit,peer:p.peer,slot:p.slot,color:p.color,gun:p.gun,broken:p.broken,t})
 }
 function earnRecovery(p,q,shot,amount){
  // Only credit actual damage from this life. A delayed rocket can outlive
@@ -3427,8 +3434,8 @@ function world(){
  // so players behind cover don't evict visible frames from the sprite cache.
  if(q?.peer){
   const gun=visibleGun(q),shot=q.immune>0||q.lastGun!=null&&q.burst<=0?-1:firingFrame(gun,q.burst);
-  img=model(suitArt(palette(q)),q.id,q.angle-atan2(m.y-q.y,m.x-q.x),q.anim,q.air,shot,palette(q),gun,q.ammo[5]%2?-1:1)
- }else if(corpse)img=model(suitArt(palette(corpse)),corpse.id,0,0,false,-1,palette(corpse),corpse.gun);
+  img=model(suitArt,q.suit??q.id,q.angle-atan2(m.y-q.y,m.x-q.x),q.anim,q.air,shot,palette(q),gun,q.ammo[5]%2?-1:1)
+ }else if(corpse)img=model(suitArt,corpse.suit??corpse.id,0,0,false,-1,palette(corpse),corpse.gun);
  g.clip();
  if(flip||img.flip){g.translate(2*X,0);g.scale(-1,1)}
  if(rift!=null){drawRift(img,X,Y,s,baseY,rift);g.restore();continue}
@@ -3577,8 +3584,12 @@ async function playerSheet(source,height){
  return tintedSprites(image,surface,height)
 }
 function loadPilots(){
- return pilotLoad??=playerSheet(import('./pilots.webp?inline'),40)
-  .then(rows=>{pilotRow=rows})
+ return pilotLoad??=Promise.all([
+  playerSheet(import('./pilots.webp?inline'),40),
+  offline?null:playerSheet(import('../image-assets/avatars/portraits.webp?inline'),40)
+ ]).then(([base,extra])=>{
+   pilotRow=(paint,id)=>id<4?base(paint,id):extra(paint,id-4)
+  })
   .catch(()=>{pilotLoad=null}) // Scores and play can fall back to a skull.
 }
 const eyeLines=[13,12,16,16],lipLines=[27,25,30,30];
@@ -3590,18 +3601,19 @@ function portrait(p){
  if(!pilotRow){
   rect(0,0,44,40,palette(p)[2]);skull(22,20,1.4,palette(p)[1]);g.restore();return
  }
- const strip=pilotRow(palette(p),p.id);
+ const avatar=p.suit??p.id,strip=pilotRow(palette(p),avatar);
  if(hurt){
   rect(0,0,44,40,'#b52110');
   g.translate(2*side,1)
  }
  g.drawImage(strip,44*frame,0,44,40,0,0,44,40);
  if(!p.dead){
-  const y=eyeLines[p.id],gaze=round(sin(clock*2.35)*.72);
+  // The new sheets include nonhuman faces. Preserve their painted eyes and mouths.
+  const y=eyeLines[avatar]??16,gaze=round(sin(clock*2.35)*.72);
   for(const x of [14,29]){
    if(empowered(p)){
     glow(x,y,8,'#ff1500');rect(x-3,y,7,2,'#ff501d');rect(x-2,y,5,1,'#fffada')
-   }else if(!hurt&&!(p.id===2&&x===14)){
+   }else if(avatar<4&&!hurt&&!(avatar===2&&x===14)){
     if(clock%3.2<.11||p.hp<25&&x===29){
      rect(x-3,y-1,7,3,'#451811');rect(x-3,y,7,1,'#170909')
     }else{
@@ -3610,9 +3622,9 @@ function portrait(p){
     }
    }
   }
-  if(!hurt&&!grin&&(p.burst>0||p.hp<28)){
+  if(avatar<4&&!hurt&&!grin&&(p.burst>0||p.hp<28)){
    // Show clenched teeth without changing the open eyes or the jawline.
-   const lip=lipLines[p.id];
+   const lip=lipLines[avatar];
    rect(17,lip,10,2,'#390b09');rect(18,lip,8,1,'#f1bc8c')
   }
  }
@@ -4223,7 +4235,7 @@ const hint=joinDialog.querySelector('#hint');
  g=previous
 }
 const profileKey='riftburn.player.v1';
-const avatars=['Gold stripe','Riveted helm','Silver lens','Winged helm'];
+const avatars=['Gold stripe','Riveted helm','Silver lens','Winged helm',...roster.characters];
 const swatches=[[17,'Red'],[12,'Orange'],[7,'Yellow'],[2,'Lime'],[0,'Teal'],[16,'Blue'],[6,'Violet'],[1,'Pink']];
 function savedPlayer(){
  try{
@@ -4269,6 +4281,23 @@ function drawPreviews(){
   }
  }
 }
+const portraitGrid=joinForm.querySelector('.avatars');
+function revealCharacter(){
+ const id=Number(joinForm.elements.suit.value),tile=portraitGrid.children[id];
+ document.getElementById('character-name').textContent=avatars[id]+' '+(id+1)+'/'+avatars.length;
+ const dy=tile.getBoundingClientRect().top-portraitGrid.getBoundingClientRect().top;
+ if(dy<0||dy+tile.offsetHeight>portraitGrid.clientHeight)portraitGrid.scrollTop+=dy-2
+}
+portraitGrid.onchange=revealCharacter;
+new ResizeObserver(()=>{if(joinDialog.open)revealCharacter()}).observe(portraitGrid);
+for(const button of joinForm.querySelectorAll('[data-page]')){
+ button.onclick=()=>{
+  const delta=Number(button.dataset.page),grid=portraitGrid,end=grid.scrollHeight-grid.clientHeight;
+  if(delta<0&&grid.scrollTop<=1)grid.scrollTop=end;
+  else if(delta>0&&grid.scrollTop>=end-1)grid.scrollTop=0;
+  else grid.scrollTop+=delta*grid.clientHeight
+ }
+}
 joinForm.querySelector('.swatches').onchange=drawPreviews;
 let suggested;
 function updateName(){
@@ -4293,6 +4322,7 @@ function showPlayer(saved){
  joinForm.elements.suit.value=String(profile.suit);
  joinForm.elements.color.value=String(profile.color);
  drawPreviews();
+ revealCharacter();
  updateName();
  if(!pad.enabled){nameInput.focus();nameInput.select()}
 }
@@ -4350,8 +4380,9 @@ const match=matchLoader(async()=>{
   }
  }
  const suits=offline?null:playerSheet(import('./suits.webp?inline'));
- const [effects,armor]=await Promise.all([audio,suits,paint(),loadPilots()]);
- suitArt=armor;
+ const heads=offline?null:playerSheet(import('../image-assets/avatars/heads.webp?inline'),40);
+ const [effects,body,faces]=await Promise.all([audio,suits,heads,paint(),loadPilots()]);
+ suitArt={body,faces};
  if(offline)await prepareScene(prepareMap(0));
  return effects
 },loading);
@@ -4441,7 +4472,7 @@ function row(i,x,y,w,label,size=2){
 function recordPortrait(row,x,y){
  const paint=row&&(humanColors[row.color]??colors[row.suit]);
  bevel(x-23,y-21,46,42,paint?.[1]??'#59372f',ink,paint?.[2]??'#301a19');
- if(paint&&pilotRow)g.drawImage(pilotRow(paint,row.suit),0,0,44,40,x-22,y-20,44,40);
+ if(paint&&pilotRow)g.drawImage(pilotRow(paint,row.avatar??row.suit),0,0,44,40,x-22,y-20,44,40);
  else skull(x,y,1.4,paint?.[1]??'#533635')
 }
 function recordsPanel(rows,message,stacked=false){

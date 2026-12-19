@@ -48,6 +48,7 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1){
  const stride=air?.86:[0,1,0,-1][Math.floor(step)&3];
  const key=[equipment[gun].theme,suit,palette[0],turn,stride,gun,shot,gun===5&&shot>=0?hand:0].join('/');
  if(cache.has(key))return cache.get(key);
+ const plates=armor.body(palette);
  const c=document.createElement('canvas');
  c.width=poseWidth;c.height=poseHeight;
  const g=c.getContext('2d',{willReadFrequently:true}),layers=[];
@@ -83,9 +84,9 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1){
  }
  // Front and side heads occupy the first two rows. Mirror profiles and
  // limbs in local space so the hand and muzzle anchors stay in world space.
- function tile(index,x,y,w,h,flip=false){
+ function tile(index,x,y,w,h,flip=false,sheet=plates){
   if(flip){g.save();g.scale(-1,1)}
-  g.drawImage(armor,index%4*40,Math.floor(index/4)*40,40,40,x,y,w,h);
+  g.drawImage(sheet,index%4*40,Math.floor(index/4)*40,40,40,x,y,w,h);
   if(flip)g.restore()
  }
  // Center each plate on its projected limb, including foreshortened poses.
@@ -110,15 +111,21 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1){
   tile(cs<0?10:9,-round(width/2),-21,width,44,sn<0)
  });
  for(const s of [-1,1]){
-  const width=[27,32,25,24][suit];
+  const width=[27,32,25,24][suit%4];
   part([s*22,35+bob,0],()=>tile(11,-round(width/2),-14,width,26,s<0),7);
   if(suit===2)part([s*15,29+bob,-12],()=>{
    rect(-4,-10,8,28,ink);rect(-2,-8,4,23,paint);rect(-2,-8,2,19,rim)
   })
  }
  part([0,19+bob,1],()=>{
-  const head=cs<-.5?8:cs>.7?suit:suit+4;
-  tile(head,-14-round(2*sn),-15,29,31,sn<0&&head>=4)
+  const x=-14-round(2*sn);
+  if(suit>=4&&cs>=-.5){
+   // Share the articulated body. The second tile is the mirrored profile.
+   tile(cs>.7?0:1,x,-15,29,31,cs<=.7&&sn<0,armor.faces(palette,suit-4))
+  }else{
+   const head=cs<-.5?8:cs>.7?suit:suit+4;
+   tile(head,x,-15,29,31,sn<0&&head>=4)
+  }
  },3);
  // A single profile drives the side silhouette and the hand placement.
  // Project its grip and bore independently, then cap the exposed barrel.

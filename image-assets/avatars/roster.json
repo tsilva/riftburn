@@ -1,0 +1,53 @@
+{
+  "rowHeight": 40,
+  "portraits": {
+    "file": "portraits.webp",
+    "frameWidth": 44,
+    "columns": [
+      "idle",
+      "frag",
+      "hurt",
+      "dead"
+    ]
+  },
+  "heads": {
+    "file": "heads.webp",
+    "frameWidth": 40,
+    "columns": [
+      "front",
+      "left"
+    ]
+  },
+  "characters": [
+    "Redwake",
+    "Moth",
+    "Knuckle",
+    "Switch",
+    "Sundial",
+    "Graves",
+    "Vesper",
+    "Brimstone",
+    "Hex",
+    "Cinder",
+    "Prowl",
+    "Rook",
+    "Snapjaw",
+    "Snowblind",
+    "Tusk",
+    "Fuse",
+    "Jury",
+    "Arc",
+    "Boiler",
+    "Relay",
+    "Koi",
+    "Tempest",
+    "Thorn",
+    "Lionheart",
+    "Rime",
+    "Mirage",
+    "Spore",
+    "Gambit",
+    "Scarab",
+    "Nail"
+  ]
+}
