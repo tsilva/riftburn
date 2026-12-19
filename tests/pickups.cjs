@@ -271,3 +271,59 @@ require('./simulation.cjs')(`
  dropFromEnemy(me,b);resetArena();assert(!enemyDrops.length);
  console.log('Shared enemy loot, human kill rules, snapshot validation and old frames passed')
 `);
+
+require('./simulation.cjs')(`
+ startMatch();
+ me.hp=100;me.armor=armorCap;me.ammo=capacities.slice();
+ for(const d of [{k:'h'},{k:'a'},{k:'i',gun:1}])assert(!takeSupply(me,d));
+ assert(!me.supplyPickup);
+ me.ammo[1]=1;replenish(me,1);assert(!me.supplyPickup);
+ takeSupply(me,{k:'w',gun:3});assert(!me.supplyPickup);
+ me.hp=40;me.armor=0;
+ for(const [k,item,kind] of [['h',-1,'health'],['a',-2,'armor']]){
+  assert(takeSupply(me,{k,until:k==='h'?10:undefined}));
+  assert.deepEqual(me.supplyPickup,{kind,item,gun:me.gun,elapsed:0})
+ }
+ me.owned=63;me.gun=1;me.ammo.fill(2);
+ for(const gun of ranks){
+  const before=me.mag[1];
+  assert(takeSupply(me,{k:'i',gun,until:10}));
+  assert.deepEqual(me.supplyPickup,{kind:'ammo',item:gun,gun:1,elapsed:0});
+  assert.equal(me.mag[1],before)
+ }
+ spawn(me);assert(!me.supplyPickup&&!me.collection);
+ console.log('Only successful pack and vest pickups cue the local hand, including enemy drops')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();room={ready:true};arena.roster('self',[['other',{suit:1,nickname:'RUBY'}]]);
+ const snap=()=>JSON.parse(JSON.stringify(arena.snapshot()));
+ const other=players.find(p=>p.peer==='other');
+ clock=2;other.hp=40;other.armor=0;other.ammo[1]=1;
+ const before=snap();
+ assert(takeSupply(other,{k:'h',until:10}));const kit=snap();
+ clock=2.2;assert(takeSupply(other,{k:'a'}));const armor=snap();
+ clock=2.6;assert(takeSupply(other,{k:'i',gun:1}));const ammo=snap();
+ assert.deepEqual(kit.collections,[[other.slot,2,-1]]);
+ assert.deepEqual(armor.collections,[[other.slot,2.2,-2]]);
+ assert.deepEqual(ammo.collections,[[other.slot,2.6,1]]);
+ clock=3.3;assert.equal(snap().collections.length,0);
+ assert(arena.receive('self',before));assert(arena.receive('self',kit));assert(!me.supplyPickup);
+ assert(arena.receive('other',kit));assert(!me.supplyPickup);
+ assert(arena.receive('other',kit));assert(!me.supplyPickup);
+ assert(arena.receive('other',before));
+ for(const [state,kind] of [[kit,'health'],[armor,'armor'],[ammo,'ammo']]){
+  assert(arena.receive('other',{...state,t:state.t+.1}));
+  const cue=me.supplyPickup;
+  assert.equal(cue.kind,kind);assert(abs(cue.elapsed-.1)<1e-6);
+  assert(arena.receive('other',{...state,t:state.t+.15}));assert.equal(me.supplyPickup,cue)
+ }
+ const row=ammo.collections[0],prior=me;
+ for(const collections of [1,[row,row],[[31,2.6,1]],[[other.slot,2.7,1]],[[other.slot,1,1]],
+  [[other.slot,2.6,-3]],[[other.slot,2.6,fang]],[[other.slot,2.6,.5]],[[other.slot,2.6]]]){
+  assert(!arena.receive('other',{...ammo,collections}));assert.equal(me,prior)
+ }
+ assert(arena.receive('other',{...ammo,collections:undefined}));assert(!me.supplyPickup);
+ assert(arena.receive('other',{...ammo,r:ammo.r+1}));assert(!me.supplyPickup);
+ console.log('Network collections play once for the collector, skip joins and validate before replacing the world')
+`);

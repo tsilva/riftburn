@@ -1,6 +1,7 @@
 import {equipment,pumpTravel} from './armory.js';
 import {createAirMotion,airPose,airEffects} from './air-motion.js';
 import {motionRise,motionRamp,createPowerMotion} from './power-motion.js';
+import {ammoHands,createSupplyMotion} from './supply-motion.js';
 const shotDuration=[.5,.32,.74,.66,.5,.32,.46];
 
 // The arena supplies the same countdown as solo physics. Negative values
@@ -399,7 +400,7 @@ function breech(g,gun,width,gap,fire,inserted,glow){
 function loadHand(g,weapon,gun,t,cx,cy,paint,glow){
  const {reload,fire}=weapon;
  const lift=motionRamp(t,5,12,21,28),push=motionRamp(t,12,17,22,27);
- const item=[2,1,4,7,3,6][gun];
+ const item=ammoHands[gun];
  const hand=paint(reload[t<18?item:t<22?5:0]);
  const w=(gun===2?120:gun===5?94:gun===0?111:105)*(1-.11*push);
  const x=cx-23-55*(1-lift)-44*(1-push);
@@ -563,6 +564,7 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
 export function createWeaponView(surface){
  let active,color,tinted,firing=false;
  const advanceArrival=createArrivalMotion(),advancePickup=createPowerMotion(surface);
+ const advanceSupply=createSupplyMotion(surface);
  const advance=createStride(),advanceFlight=createAirMotion(),advanceSwitch=createSwitchMotion();
  return function drawWeapon(g,player,palette,aimY,swap,x,bottom,scale,glow,gun=player.gun,motion,reloadTime,pickup){
   scale*=viewScale;
@@ -614,10 +616,12 @@ export function createWeaponView(surface){
   else if(firing)idle*=weapon.blade?motionRise(age,.37,.52):motionRise(progress,.82,1);
   const aim=(aimY-bottom)/scale;
   const blocked=arrival||change||swap||loading||player.dead||player.flinch||player.charge||
-   player.air||player.burst>0||frame>=0||gun!==player.gun;
-  const gesture=advancePickup(pickup,motion,blocked,gun);
-  if(gesture){
-   return gesture(g,x,bottom,scale/viewScale,weaponWeight[gun],(layer,side,pose,trail)=>{
+   player.burst>0||frame>=0||gun!==player.gun;
+  const power=advancePickup(pickup,motion,blocked||player.air,gun);
+  // Armor can be collected in midair. Give dashes and power-ups priority.
+  const supply=advanceSupply(player.supplyPickup,motion,blocked||power||player.dash?.t>0,gun);
+  if(power||supply){
+   const draw=(layer,side,pose,weaponOnly)=>{
     const carry=carryPose(gun,side,stride,strength);
     applyBreathing(carry,gun,side,motion.now,idle,aim);
     carry.pickup={depth:pose.depth,y:pose.y/viewScale};
@@ -625,10 +629,10 @@ export function createWeaponView(surface){
     carry.roll+=side*pose.roll;carry.depth*=pose.depth;
     layer.save();layer.translate(0,3);layer.scale(side*viewScale,viewScale);
     const grip=()=>{
-     if(!trail&&pose.hand)impactGrip(layer,paint(weapon.reload[pose.fist>=.55?5:0]),
+     if(!weaponOnly&&pose.hand)impactGrip(layer,paint(weapon.reload[pose.fist>=.55?5:0]),
       pose.gx/viewScale,(pose.gy-3)/viewScale,110*pose.size/viewScale,pose.tilt)
     };
-    const behind=weapon.blade||pickup.kind==='PHANTOM';
+    const behind=weapon.blade||power&&pickup.kind==='PHANTOM';
     if(behind)grip();
     const tip=weapon.blade?drawCut(layer,weapon.cuts,-1,paint,weapon.fire,glow,carry):
      drawGun(layer,weapon,gun,paint(side<0?weapon.leftHand:weapon.hand),-1,Infinity,
@@ -637,7 +641,10 @@ export function createWeaponView(surface){
     layer.restore();
     const live=gun!==5||((player.mag?.[gun]??ammo[gun])%2?-1:1)===side;
     return {side,live,x:side*viewScale*tip.x,y:3+viewScale*tip.y}
-   })
+   };
+   if(power)return power(g,x,bottom,scale/viewScale,weaponWeight[gun],draw);
+   return supply(g,x,bottom,scale/viewScale,weaponWeight[gun],draw,paint,weapon.reload,
+    equipment[player.supplyPickup.item]?.fire)
   }
   let muzzle;
   const sides=gun!==5?[1]:fatal&&Math.sin(fatal.angle)>0?[1,-1]:[-1,1];

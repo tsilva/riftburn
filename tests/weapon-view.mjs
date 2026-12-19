@@ -878,7 +878,8 @@ function powerView(gun,kind){
  function context(width,height){
   const ctx=new Proxy({canvas:{width,height},
    drawImage(src){if(src.src)layers.add(src.src);else this.canvas.src=src},
-   getImageData(){return {data:[]}},createRadialGradient(){return {addColorStop(){}}},
+   getImageData(){return {data:[]}},createLinearGradient(){return {addColorStop(){}}},
+   createRadialGradient(){return {addColorStop(){}}},
    save(){balance.set(ctx,(balance.get(ctx)||0)+1)},
    restore(){assert(balance.get(ctx)>0);balance.set(ctx,balance.get(ctx)-1)}
   },{get:(target,key)=>target[key]??(()=>{})});
@@ -943,4 +944,40 @@ test('a late pickup starts partway through and cannot replay after Shake is re-e
  assert.deepEqual(at(10,next,null),idle(10,{},null));
  assert.deepEqual(at(10.1,next),idle(10.1));
  assert.equal(at(11,{...next}).tip.pickupAge,0)
+});
+
+test('supply gestures show the collected item across every map and loadout, then settle',()=>{
+ for(const map of [0,1,2]){
+  const art=testMap(map);
+  for(const gun of slots){
+   const signatures=new Set();
+   for(const [item,hand] of [[-1,0],[-2,5],[0,2],[1,1],[2,4],[3,7],[4,3],[5,6]]){
+    const kind=item===-1?'health':item===-2?'armor':'ammo';
+    const extra={supplyPickup:{gun,kind,item,elapsed:0}};
+    const render=powerView(gun),idle=powerView(gun);
+    render(0,extra);idle(0);
+    const pose=render(.14+(gun===5?.081:0),extra);
+    assert(pose.layers.includes(art.reload[hand]));
+    signatures.add(JSON.stringify(pose.tip));
+    if(gun!==6)assert(pose.tip.y>158);
+    assert.deepEqual(render(.61,extra),idle(.61))
+   }
+   assert.equal(signatures.size,3)
+  }
+ }
+});
+test('supply motions yield immediately and stay cancelled until a fresh pickup',()=>{
+ testMap(0);
+ for(const action of ['fire','charge','reload','dash','switch','flinch','dead','disabled']){
+  const gun=action==='charge'?3:1;
+  const render=powerView(gun),idle=powerView(gun);
+  const supplyPickup={gun,item:-2,kind:'armor',elapsed:0};
+  const extra={fire:{burst:.08},charge:{charge:.3},reload:{mag:Array(6).fill(0),cool:.67},
+   dash:{dash:{t:.12,x:1,y:0}},switch:{gun:2},flinch:{flinch:{age:.08,power:1,angle:1}},dead:{dead:1},disabled:{}}[action];
+  const motion=action==='disabled'?null:flightAt(.15);
+  render(0,{supplyPickup});idle(0);
+  assert.deepEqual(render(.15,{...extra,supplyPickup},motion),idle(.15,extra,motion));
+  assert.deepEqual(render(.25,{supplyPickup}),idle(.25));
+  assert.notDeepEqual(render(1,{supplyPickup:{...supplyPickup,elapsed:.14}}),idle(1))
+ }
 });

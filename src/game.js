@@ -1186,6 +1186,8 @@ function remote(p,dt){
 }
 const packed=['x','y','z','angle','hp','armor','gun','kills','deaths','dead','immune','cool','hurt','burst','anim','vx','vy','vz','owned'];
 const quant=v=>round(v*1000)/1000;
+// Ammo uses its internal gun ID. Match the health code in enemyDrops.
+const medkitId=-1,vestId=-2,collectionWindow=.66;
 const finiteList=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(v=>Number.isFinite(v)&&abs(v)<1e6);
 // Bit 3 is outside the seven weapon IDs. Use it only with a supporting arena.
 const manualPickupBit=8;
@@ -1337,6 +1339,8 @@ const arena={
     // Repeat the latest hit across snapshots so a dropped update can't hide it.
     incoming:players.filter(p=>p.peer&&p.incoming&&clock-p.incoming.at<.26)
      .map(({slot,incoming:h})=>[slot,h.at,quant(h.yaw),h.amount]),
+    collections:players.filter(p=>p.peer&&!p.dead&&p.collection&&clock-p.collection.at<collectionWindow)
+     .map(({slot,collection:c})=>[slot,c.at,c.item]),
     blades:players.filter(p=>p.gun===fang).map(p=>p.slot),
     airDashes:players.filter(p=>p.dash).map(({slot,dash})=>[slot,quant(dash.x),quant(dash.y),quant(dash.t)]),
     airJumps:players.filter(p=>p.airJumped).map(p=>p.slot),
@@ -1480,6 +1484,15 @@ const arena={
    if(!p?.peer||p.incoming||at<0||at>s.t||s.t-at>.261||abs(yaw)>3.142||
       !Number.isInteger(amount)||amount<=0)return false;
    p.incoming={at,yaw,amount}
+  }
+  const collections=s.collections??[];
+  if(!Array.isArray(collections)||collections.length>next.length)return false;
+  for(const row of collections){
+   if(!finiteList(row,3))return false;
+   const [slot,at,item]=row,p=next.find(q=>q.slot===slot);
+   if(!p?.peer||p.dead||p.collection||at<0||at>s.t||s.t-at>collectionWindow+.001||
+      !(item===medkitId||item===vestId||ranks.includes(item)))return false;
+   p.collection={at,item}
   }
   const airJumps=s.airJumps??[];
   if(!Array.isArray(airJumps)||airJumps.length>next.length)return false;
@@ -1704,6 +1717,13 @@ const arena={
   if(!wait&&!local.dead){
    local.arrival=first||me.dead||me.deaths<local.deaths?
     {respawn:!first,gun:local.gun}:me.arrival
+   // Only the collector sees the gesture. A repeated row, including a
+   // pickup already present on join, never starts a second animation.
+   if(local.collection&&!first&&!me.dead&&me.deaths===local.deaths){
+    const {at,item}=local.collection;
+    local.supplyPickup=me.collection?.at===at?me.supplyPickup:
+     supplyCue(item,local.gun,s.t-at)
+   }
   }
   // A pickup belongs to the local view. Preserve its identity through
   // snapshot replacements and skip powers already active when joining.
@@ -1913,6 +1933,7 @@ function spawn(p,start,population=populationSize()){
  }
  resetTrigger(p);
  p.incoming=p.flinch=null;
+ p.collection=p.supplyPickup=null;
  p.dash=p.dashRequest=null;p.refunded=p.quick=false;p.markerUntil=0;
  if(human(p)){p.ready=Array(7).fill(0);p.mag=[];p.mag[1]=arsenal[1].magazine}
  p.airJumped=p.boost=false;p.lift=0;p.killedBy=null;
@@ -2834,6 +2855,9 @@ function botSupply(p,d){
  const loadout=botRoles[p.id].loadout;
  return loadout.some((tier,i)=>slots[tier]===d.gun&&(!i||!p.broken))
 }
+function supplyCue(item,gun,elapsed){
+ return {kind:item===medkitId?'health':item===vestId?'armor':'ammo',item,gun,elapsed}
+}
 function takeSupply(p,d){
  if(!human(p)&&!botSupply(p,d))return;
  let msg;
@@ -2847,6 +2871,11 @@ function takeSupply(p,d){
  }
  if(d.k==='i')msg=replenish(p,d.gun,d.until?Math.ceil(refills[d.gun]/2):refills[d.gun]);
  if(d.k==='w')msg=takeWeapon(p,d.gun);
+ if(msg&&human(p)&&d.k!=='w'){
+  const item=d.k==='h'?medkitId:d.k==='a'?vestId:d.gun;
+  if(p.peer)p.collection={at:quant(clock),item};
+  if(p===me&&!room)p.supplyPickup=supplyCue(item,p.gun,0)
+ }
  if(msg&&p===me){flash=.16;notify(msg);sound(d.k==='w'?'power':d.k==='i'?'ammo':'pick')}
  return msg
 }

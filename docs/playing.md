@@ -80,6 +80,8 @@ Second Wind restores up to 75 health in a full arena. It cannot exceed your star
 
 Health packs restore up to 40 health, capped at 100. They cannot replenish the extra spawn health. Packs return faster as the round progresses, from eight seconds down to five. Blue vests add 50 armor, up to 200, and return after 11 seconds at the start and nine near the end. You can run or jump over a vest to collect it. At full armor the vest stays available for others.
 
+In solo and multiplayer, your free hand pulls in a medkit, locks an armor plate onto your wrist or stows ammo for the gun shown on the pack. With dual pistols, you lower the left pistol to free that hand. Firing interrupts the motion immediately. Turn off **Shake** to skip these gestures.
+
 ## Power drops
 
 The first warning comes 15 to 25 seconds into each round. The announcer calls “Drop inbound in three seconds!” When it lands, follow the colored diamond and distance on your screen. A side arrow tells you which way to turn, even with the minimap hidden. The distance is a straight line in meters, counting one map tile as one meter. The marker disappears when the orb expires or someone takes it. Run into the floating orb to claim it. Only human players can collect it. The orb disappears after 20 seconds if nobody takes it. Later warnings come 55 to 80 seconds apart, and each drop lands in a random location.
