@@ -410,9 +410,10 @@ function lighting(level){
 
 const combatLights=weaponLights(lightSize);
 const violet=[.79,.28,1],amber=[1,.52,.16],cyan=[.17,.82,1],ember=[1,.29,.06],emerald=[.14,1,.36];
+const boltLights=[amber,violet,cyan];
 let previousOrbs=[],blastLights=[],lastScene,lastRound,lastClock;
 function lightCombat(m,heights){
- const blast=ember;
+ const blast=ember,boltLight=boltLights[layouts[mapId].theme];
  const add=(p,color,power,z=p.z)=>combatLights.add(p.x,p.y,z,color,power,dist(m,p));
  if(arenaWaiting()||lastScene!==activeLevel||lastRound!==roundId||clock<lastClock){
   previousOrbs=[];blastLights=[]
@@ -438,10 +439,11 @@ function lightCombat(m,heights){
   if(!(p.burst>0)||p.dead||melee(p))continue;
   const gun=visibleGun(p);
   if(gun===fang)continue;
-  const color=gun===3?violet:gun===4?emerald:gun===2?blast:gun===1?cyan:amber;
+  const bolt=gun===1&&!human(p)&&botRoles[p.id].delivery==='projectile';
+  const color=bolt?boltLight:gun===3?violet:gun===4?emerald:gun===2?blast:gun===1?cyan:amber;
   add(p,color,130*min(1,p.burst/(gun===5?.06:.095)),p.z+.54)
  }
- for(const o of orbs)add(o,o.gun===1?amber:blast,o.gun===1?86:165);
+ for(const o of orbs)add(o,o.gun===1?boltLight:blast,o.gun===1?86:165);
  for(const r of rails){
   const head=min(r.age*railSpeed,r.range),fade=1-(r.age-head/railSpeed)/railTail;
   if(fade<=0)continue;
@@ -465,8 +467,31 @@ const items={
   circ(32,32,10,'#da9bff');circ(32,32,7,'#ffffff');
   poly('#fff8ff',4,32,30,30,32,15,34,30,60,32,34,34,32,49,30,34)
  }),
- orb:sprite(48,48,()=>{glow(24,24,24,'#ff5000');glow(24,24,16,'#ff9105');circ(24,24,7,'#ffff94');circ(24,24,4,'#fff')}),
 };
+function boltArt(halo,rim,edge,body,core,center){
+ const frames=Array.from({length:6},(_,i)=>sprite(32,32,()=>{
+  const phase=i*TAU/6;
+  glow(16,16,16,halo);
+  circ(16,16,11,rim);
+  // Flicker at the rim while keeping the bright center on the shot path.
+  for(let j=0;j<7;j++){
+   const a=j*TAU/7+.14*sin(phase),r=8+sin(phase+j*4);
+   circ(16+r*cos(a),16+r*sin(a),4,edge)
+  }
+  circ(16,16,9,body);circ(16,16,7,core);
+  circ(16,16,5+sin(phase)*.6,center)
+ }));
+ const trail=sprite(16,16,()=>{
+  glow(8,8,8,halo);circ(8,8,5,edge+'99');circ(8,8,3,body+'bb')
+ });
+ return {frames,trail,light:edge+'55'}
+}
+// Gunships and hunters share each chamber's bolt, including in arena snapshots.
+const boltsByTheme=[
+ boltArt('#ff3800','#bd1c06','#ff4908','#ff9412','#ffe43b','#fffde1'),
+ boltArt('#9d18ff','#480697','#ab2cff','#f475ff','#ffc6ff','#ffffff'),
+ boltArt('#00d9bb','#006683','#00cbbd','#39fff2','#acfff7','#ffffff')
+];
 // Fixed silhouettes stay legible on the floor and beside the ammo counter.
 const ammoColors=['#ff5044','#39edff','#ff8628','#d586ff','#40ff9b','#ffc544'];
 const supplyColors={h:'#ff3542',a:'#39edff'};
@@ -3033,6 +3058,20 @@ function traceProfile(ray,m,eye,dx,dy,cells,highest){
  }
  slope[n]=Infinity;cell[n]=-1
 }
+function projectOrb(o,project,cs,sn){
+ if(o.gun===1){
+  const {frames,trail,light}=boltsByTheme[layouts[mapId].theme];
+  project(o,o.z,.38,frames[floor(viewTime*16)%frames.length],{light});
+  for(let i=1;i<=4;i++){
+   const t=i*.014;
+   project({x:o.x-o.vx*t,y:o.y-o.vy*t},o.z-o.vz*t,.34-i*.059,trail)
+  }
+  return
+ }
+ const tint=currentArt.flashes[6];
+ project(o,o.z,.34,currentArt.rocket,{light:tint+'77',flip:o.vy*cs-o.vx*sn<0});
+ for(let i=1;i<=4;i++)project({x:o.x-o.vx*.019*i,y:o.y-o.vy*.019*i},o.z-o.vz*.019*i,.14-i*.022,null,{color:i<3?'#fffbd9':tint})
+}
 function drawSprite(img,X,Y,wide,s){
  const x=round(X-wide*.5),y=round(Y-s*.5),w=max(1,round(wide)),h=max(1,round(s));
  if(img.sheet)g.drawImage(img.sheet,img.x,img.y,img.width,img.height,x,y,w,h);
@@ -3464,11 +3503,7 @@ function world(){
   if(dist(m,field)>.48)project(field,ground(field.x,field.y)+height/2,height,
     fieldArt[tier].frames[launchFrame],{light:lifts[tier].color+'44'})
  }
- for(let o of orbs){
-  const bolt=o.gun===1,tint=currentArt.flashes[bolt?1:6];
-  project(o,o.z,bolt?.28:.34,bolt?currentArt.bolt:currentArt.rocket,{light:tint+'77',flip:o.vy*cs-o.vx*sn<0});
-  for(let i=1;i<=4;i++)project({x:o.x-o.vx*.019*i,y:o.y-o.vy*.019*i},o.z-o.vz*.019*i,.14-i*.022,null,{color:i<3?'#fffbd9':tint})
- }
+ for(const o of orbs)projectOrb(o,project,cs,sn);
  for(const r of rails){
   // Clip the world beam to the same depth buffer as the other sprites.
   const travel=r.age*railSpeed,head=min(travel,r.range),length=railSpeed*railTail;

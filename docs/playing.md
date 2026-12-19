@@ -67,8 +67,8 @@ In solo and online play, enemies go after a visible player whose spawn shield is
 - **Swarm (1)** attacks up close. Skitter moves sideways on approach. One starter pistol hit drops any swarm enemy.
 - **Charger (2)** charges, slashes at arm’s length and circles while it recovers. When it flashes and **Rush** appears, you have about 0.3 seconds to sidestep. Both melee enemies leave guns and ammo alone.
 - **Skirmisher (3)** closes to within four meters, fires an instant shot and sidesteps. Back away or break its line of sight before it fires.
-- **Gunship (4)** locks onto a player and flies over walls to follow them. It backs off if you move underneath it. It cannot shoot within 2.4 tiles or from more than about 18 degrees above you. Thurible aims directly, Manta alternates sides before firing down the middle and Bellows sweeps from left to right. Each flies straight at seven meters per second and stops on impact without exploding.
-- **Hunter (5)** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Sidestep its four-shot bursts. The bolts fly at nine meters per second. It can also pick up rockets and aim ahead of you, so change direction when it fires one.
+- **Gunship (4)** locks onto a player and flies over walls to follow them. It backs off if you move underneath it. It cannot shoot within 2.4 tiles or from more than about 18 degrees above you. Thurible fires three orange fireballs straight at you. Manta fires violet orbs from alternating wings, then down the middle. Bellows sweeps turquoise plasma from left to right. All three volleys travel at seven meters per second and stop on impact without exploding.
+- **Hunter (5)** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Sidestep its four-shot bursts. Its bolts match the gunship’s color and fly at nine meters per second. It can also pick up rockets and aim ahead of you, so change direction when it fires one.
 
 Your spawn shield lasts 2.5 seconds or until you fire or swing your melee weapon. Bots give you time to react, and a single bot hit cannot defeat you at full health.
 

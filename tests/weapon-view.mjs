@@ -20,7 +20,7 @@ function testMap(id){
  return art
 }
 
-test('all chambers reuse the same hands, profiles, reloads and projectiles',()=>{
+test('all chambers reuse the same hands, profiles, reloads and rocket',()=>{
  const gear={},surface=(width,height)=>({
   canvas:{width,height},drawImage(){},getImageData(){return {data:[]}},putImageData(){}
  });
@@ -30,7 +30,7 @@ test('all chambers reuse the same hands, profiles, reloads and projectiles',()=>
  for(const id of [1,2]){
   const art=mapSprites(id,{},gear,surface);
   assert.notEqual(first.enemy,art.enemy);
-  for(const key of ['hands','profiles','spite','spiteHand','reload','cuts','bolt','rocket','flashes']){
+  for(const key of ['hands','profiles','spite','spiteHand','reload','cuts','rocket','flashes']){
    assert.equal(first[key],art[key])
   }
  }
@@ -55,7 +55,7 @@ test('each map ships transparent sprites for all poses, gear and projectiles',()
    for(const tile of tiles)mobs.push(tile.split(',').map(Number))
   }
   assert.equal(new Set(mobs.map(String)).size,295);
-  for(const [group,rects,count] of [['enemies',mobs,295],['weapons',regions.flat(),18],['weapons',motionRegions,12]]){
+  for(const [group,rects,count] of [['enemies',mobs,295],['weapons',regions.flat(),17],['weapons',motionRegions,12]]){
    const data=readFileSync(group==='weapons'?'src/kings-arsenal.webp':'src/'+name+'-enemies.webp');
    assert.equal(data.toString('ascii',8,16),'WEBPVP8X');
    assert(data[20]&16);

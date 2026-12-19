@@ -4,7 +4,7 @@ export const regions=[
   [363,197,354,151],[731,185,337,176],[3,367,354,175],[384,367,311,176]],
  [[40,549,189,264],[350,549,109,264],[614,549,121,264],[884,549,121,264],
   [67,819,136,264],[322,819,165,264],[617,819,116,264],[875,819,140,264]],
- [[723,380,354,150],[469,560,138,76]]
+ [[723,380,354,150]]
 ];
 export const motionRegions=[
  [21,1089,227,212],[299,1089,211,212],[569,1089,211,212],[823,1089,243,212],
@@ -76,10 +76,10 @@ function sharedGear(gear,surface){
   art.putImageData(pixels,0,0);
   return art.canvas
  }
- const [profiles,hands,[rocket,bolt]]=regions.map(row=>row.map(cell));
+ const [profiles,hands,[rocket]]=regions.map(row=>row.map(cell));
  const [spite]=profiles.splice(2,1),[spiteHand]=hands.splice(2,1);
  const [open,cellPack,shells,drum,core,crystal,warhead,fist,...swing]=motionRegions.map(cell);
- const art={profiles,hands,spite,spiteHand,rocket,bolt,cuts:[hands[0],...swing],
+ const art={profiles,hands,spite,spiteHand,rocket,cuts:[hands[0],...swing],
   reload:[open,cellPack,shells,core,warhead,fist,drum,crystal],
   flashes:['#ffda91','#37ecff','#ffbf32','#ff5331','#36ff72','#c34aff','#ff7219']};
  sheets.set(gear,art);

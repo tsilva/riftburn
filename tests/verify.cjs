@@ -155,6 +155,34 @@ require('./simulation.cjs')(`
  console.log('Fixed focal length, steep projection, terrain profiles and drop navigation passed')
 `);
 
+require('./simulation.cjs')(`
+ ${source.slice(source.indexOf('function projectOrb('),source.indexOf('function drawSprite('))}
+ ${source.slice(source.indexOf('function boltArt('),source.indexOf('// Fixed silhouettes'))}
+ function sprite(w,h,draw){draw();return {w,h}}
+ function glow(){}
+ function circ(){}
+ const currentArt={rocket:'rocket',flashes:[]};
+ let viewTime=0;
+ function images(gun){
+  const shots=[];
+  projectOrb({gun,x:1,y:2,z:3,vx:7,vy:0,vz:0},(p,z,size,img)=>shots.push(img),1,0);
+  return shots
+ }
+ for(const map of [0,1,2,0]){
+  startMatch(map);
+  const {frames,trail}=boltsByTheme[map];
+  viewTime=0;
+  assert.equal(images(1)[0],frames[0]);
+  viewTime=.08;
+  const shots=images(1);
+  assert.equal(shots[0],frames[1]);
+  assert.equal(shots.length,5);
+  assert(shots.slice(1).every(img=>img===trail));
+  assert.equal(images(2)[0],'rocket')
+ }
+ console.log('Animated enemy bolts and trails follow the chamber across rotations')
+`);
+
 const lightingSource=require('node:fs').readFileSync('src/lighting.js','utf8').replaceAll('export ','')+
  source.slice(source.indexOf('const lightSize='),source.indexOf('function sprite('));
 require('./simulation.cjs')(`
