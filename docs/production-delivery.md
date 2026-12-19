@@ -43,15 +43,21 @@ with full transfer. Never fall back to an older workflow without a purge.
 
 The menu preloads one WebP cover. The preload and game use the same
 800 CSS pixel breakpoint. Opening **Join Arena** prepares the shared
-sprites and audio. The first server snapshot identifies the actual map.
-The client prepares its textures, lighting, minimap and cells before drawing
-it. During the countdown it prepares the next map without switching the
-active level. A cold join displays a loading screen until the scene is ready.
+effects and audio. The first server snapshot selects one map's enemy
+and weapon sheets. The client decodes those sheets while preparing
+textures, lighting, the minimap and cells. Geometry variants share one
+set of sprites. During the countdown it prepares the next map without
+switching the active level or equipped artwork. A cold join displays a loading screen until the scene is ready.
 The offline build prepares the opening map before play and embeds all media.
 The Crucible and Cinder Spire share one lava texture bake. It yields between
 row groups when work exceeds 5 ms. Scenery starts at two-thirds resolution
 and adjusts after 12 rendered gameplay frames. A second fast group can
-restore full detail. Later increases require sustained spare frame time.
+restore full detail. High-refresh displays use a tighter frame budget.
+Sustained overload at 55% can reduce scenery to 40%. A single fast
+group restores 55%. Later increases require sustained spare frame time.
+With level aim, the renderer draws consecutive pixels of the same surface
+in a single pass down the column. Looking up or down uses the general
+projection for each pixel.
 Actors and the HUD always retain their original resolution.
 The renderer checks wall cover before building multiplayer poses. The
 two identical neutral steps share a cached sprite. Armor wear is computed

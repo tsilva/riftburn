@@ -230,3 +230,37 @@ require('./simulation.cjs')(`
  depthAt=()=>Infinity;tick(.2);draw();assert.equal(paths.length,3);
  console.log('Lightning paths leave the orb, strike each projected target, respect depth and fade')
 `);
+
+// An infinitesimal tilt selects the general projection without moving a
+// sampled texel. Compare both color and occlusion across camera changes.
+require('./simulation.cjs')(`
+ const W=550,H=360,ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})};
+ let g;
+ const tile=Uint32Array.from({length:8192},(_,i)=>0xff103000+i);
+ const plates=Array(4).fill(tile),fieldArt=plates.map(pixels=>({pixels}));
+ const tex=new Proxy({}, {get:()=>tile});
+ const horizon=Uint32Array.from({length:1536*256},(_,i)=>0xff000000+i);
+ for(const layout of layouts)layout.art={tex,horizon};
+ const surface=()=>({}),renderScale=()=>({value:.4}),depthLookup=()=>null;
+ ${source.slice(source.indexOf('const lightSize='),source.indexOf('function sprite('))}
+ ${source.slice(source.indexOf('let frame,depth'),source.indexOf('// Art follows activation'))}
+ ${source.slice(source.indexOf('const testColor='),source.indexOf('function drawBadges'))}
+ ${source.slice(source.indexOf('let lavaSea,'),source.indexOf(' if(reduced){'))}
+ }
+ lavaSea=()=>0xff553311;
+ for(let id=0;id<layouts.length;id++){
+  startMatch(id);
+  activeLevel.lighting=lighting(activeLevel);
+  activeLevel.cells=renderCells(activeLevel);
+  for(const height of [0,4]){
+   cameraZ=height;
+   me.angle+=.93;
+   look=0;world();
+   const colors=pixels.slice(),distances=depth.slice();
+   look=1e-30;world();
+   assert.deepEqual(pixels,colors);
+   assert.deepEqual(depth,distances)
+  }
+ }
+ console.log('Level and tilted views agree on colors and depth')
+`);

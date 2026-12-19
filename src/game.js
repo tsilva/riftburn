@@ -5,6 +5,7 @@ import {connectRoom,readHighScores} from './room.js';
 import {model,modelAspect} from './models.js';
 import {pickupFrames,equipArt} from './armory.js';
 import {mapSprites} from './map-art.js';
+import {rosterLoader} from './match-art.js';
 import {createWeaponView,firingFrame} from './weapon-view.js';
 import {matchLoader} from './match-loader.js';
 import {badgeAnchor,badgeBoxes} from './badges.js';
@@ -2490,7 +2491,7 @@ function tick(dt){
  particles=particles.filter(h=>h.t>0&&h.z>ground(h.x,h.y));corpses=corpses.filter(h=>(h.t-=dt)>0);feed=feed.filter(h=>(h.t-=dt)>0);
 }
 
-let frame,depth,pixels,columnRays,fw,fh,viewId=0;
+let frame,depth,pixels,rises,slopes,fw,fh,viewId=0;
 // The per-frame stamp invalidates old bearings even when a scale change
 // assigns a different ray to a slot. Keep the scratch buffers across resizes.
 const viewProfiles=[];
@@ -2779,116 +2780,167 @@ function world(){
   frame=g.createImageData(rw,rh);depth=new Float32Array(rw*rh);
   depthAt=depthLookup(depth,rw,rh,w,h);
   pixels=new Uint32Array(frame.data.buffer);
-  columnRays=new Array(rw)
+  rises=new Float64Array(rh);slopes=new Float64Array(rh)
  }
  const buf=pixels,a=m.angle,cs=cos(a),sn=sin(a),
  velocity=walkSpeed(m),bob=sin(walk*2)*velocity*.0026,eye=cameraZ+(m.dead?.22:.55)+bob-(opts.shake?land:0);
  const stamp=++viewId,burst=max(0,m.burst),floorArt=tex.f,grateArt=tex.d;
- // Divide bearings into four 90-degree sectors. Quantize only the
- // smaller horizontal component, so the poles never stretch a column.
- for(let y=rh-1;y>=0;y--){
-  const down=(y+.5)*dy-mid,forward=f*c+down*s,rise=f*s-down*c;
-  const row=y*rw,straight=abs(forward)>=w/2;
-  const rowScale=abs(forward),rowSlope=rise/rowScale;
-  const across=cs*forward,along=sn*forward;
-  // Adjacent floor pixels on one terrace share the projection distance.
-  let lastHeight=NaN,t;
+ function background(ray,rise,elevation,ax,ay){
+  if(eye>2&&rise<0){
+   const t=-(eye+3)/rise,u=m.x+t*ax,v=m.y+t*ay;
+   if(ice){
+    const color=pool[((floor(v*9)&63)<<6)+(floor(u*9)&63)];
+    return shade(color,.65/(1+t*f*.055),0)
+   }else return lavaSea(u,v,t*f,clock)
+  }else{
+   const row=clamp(floor(216-138*Math.atan(elevation*ray.scale)),0,255);
+   return horizon[row*1536+ray.sky]
+  }
+ }
+ function faceLight(ray,face,d,kind){
+  const side=face<0,ax=m.x+d*ray.dx,ay=m.y+d*ray.dy;
+  const u=floor((side?ax:ay)*64)&63;
+  ray.u=(side?ray.dy>0:ray.dx<0)?63-u:u;
+  const light=lm[clamp(floor(ax*16),0,lightSize-1)+clamp(floor(ay*16),0,lightSize-1)*lightSize]||0;
+  ray.lt=light;
+  ray.v=(side?1.14:.86)/(1+d*.083)*(1+light*.58+burst*5/(1+d));
+  ray.col=tex[kind]
+ }
+ function wallPixel(ray,{kind,solid,base,top},elevation,d){
+  const {u,lt,v,col}=ray;
+  let z=eye+elevation*d,c;
+  if(solid&&z>=base){
+   c=col[(clamp(floor((top-z)*128/(top-base)),0,127)<<6)+u];
+   const lit=ice?(kind==='T'||kind==='B')&&((c>>8)&255)>210:
+     (kind==='T'||kind==='W')&&(c&255)>178&&((c>>16)&255)<94;
+   if(!lit)c=shade(c,v,lt)
+  }else{
+   let lip=solid?base:top,drop=lip-z,j=clamp(floor(drop*66),0,127);
+   const trim=ice?0x00fdef95:mill?0x001d9df0:lip>1.08?0x00ffd351:0x002f9bff;
+   c=shade(tex['#'][(j<<6)+u],v*.76,lt);
+   if(j===0||j===1)c=shade(0x00c5d0e0,v,lt);
+   if(j===2||j===3)c=shade(trim,1.08,0);
+   if(j===4||j===5)c=0xff151015;
+   if(!ice&&j>6&&j%16<2)c=shade(0x00292b34,v,lt);
+   if(!ice&&j>7&&(u<4||u>=60))c=shade(tex.P[(j<<6)+u],v,lt)
+  }
+  return c
+ }
+ function floorPixel(cell,idx,t,ax,ay){
+  const {kind,top,plateArt}=cell;
+  const u=floor((m.x+t*ax)*64),r=floor((m.y+t*ay)*64);
+  const j=(u&63)+((r&63)<<6);
+  if(plateArt)return plateArt[j];
+  if(kind==='~')return pool[(j+flow)&4095];
+  const l=lm[(u>>2)+(r>>2)*lightSize]||0;
+  const v=1.15/(1+t*f*.113)*(.82+l*.62+burst*4);
+  let c=(cell.grate?grateArt:floorArt)[j];
+  if(cell.tread){
+   const {bx,by}=cell;
+   const horizontal=steps[idx]===2,along=horizontal?u:r;
+   const reverse=ice?horizontal||by>=centerTile:mill?!horizontal||bx<inset+8:by>=centerTile;
+   const edge=reverse?31-(along&31):along&31;
+   if(edge<3)c=ice?0x00ffffce:mill?0x0021a2ed:0x007eaddc;else if(edge<5)c=0x0015151d;
+   if(((horizontal?r:u)&63)<3)c=0x002b2630
+  }else if(kind==='='&&((u&63)<4||(r&63)<4))c=0x001eabff;
+  else if(!mapId&&top>1.08)c=(c&0xfefefe)+0x00180c00;
+  return shade(c,v,l)
+ }
+ // With a level camera the bearing is constant down each column.
+ // Walk the profile once and shade a whole visible span at a time.
+ if(!s){
+  for(let y=0;y<rh;y++){
+   rises[y]=-((y+.5)*dy-mid);
+   slopes[y]=rises[y]/f
+  }
   for(let x=0;x<rw;x++){
-   const right=(x+.5)*dx-w/2;
-   // At zero pitch forward is f, which is wider than half the viewport.
-   // Each column keeps the first row's bearing and scale for its full height.
-   let ray=columnRays[x],scale=rowScale;
-   if(s||y===rh-1){
+   const right=(x+.5)*dx-w/2,v=round(right*bins/f)/bins;
+   const ray=viewProfiles[x]??=rayProfile();
+   traceProfile(ray,m,eye,cs-v*sn,sn+v*cs,cells,activeLevel.highest);
+   const ax=cs*f-sn*right,ay=sn*f+cs*right;
+   let y=rh-1,at=y*rw+x;
+   for(let n=0;y>=0;n++){
+    const edge=ray.slope[n];
+    if(slopes[y]>edge)continue;
+    const idx=ray.cell[n];
+    if(idx<0){
+     for(;y>=0;y--,at-=rw){
+      depth[at]=100;
+      buf[at]=background(ray,rises[y],slopes[y],ax,ay)
+     }
+     break
+    }
+    const cell=cells[idx],face=ray.front[n];
+    if(face){
+     const d=abs(face);
+     faceLight(ray,face,d,cell.kind);
+     do{
+      depth[at]=d;
+      buf[at]=wallPixel(ray,cell,slopes[y],d);
+      y--;at-=rw
+     }while(y>=0&&slopes[y]<=edge)
+    }else{
+     const height=cell.top-eye;
+     do{
+      const t=height/rises[y];
+      depth[at]=t*f;
+      buf[at]=floorPixel(cell,idx,t,ax,ay);
+      y--;at-=rw
+     }while(y>=0&&slopes[y]<=edge)
+    }
+   }
+  }
+ }else{
+  // Divide bearings into four 90-degree sectors. Quantize only the
+  // smaller horizontal component, so the poles never stretch a column.
+  for(let y=rh-1;y>=0;y--){
+   const down=(y+.5)*dy-mid,forward=f*c+down*s,rise=f*s-down*c;
+   const row=y*rw,straight=abs(forward)>=w/2;
+   const rowScale=abs(forward),rowSlope=rise/rowScale;
+   const across=cs*forward,along=sn*forward;
+   // Adjacent floor pixels on one terrace share the projection distance.
+   let lastHeight=NaN,t;
+   for(let x=0;x<rw;x++){
+    const right=(x+.5)*dx-w/2;
     const sideways=!straight&&abs(right)>rowScale;
     const major=sideways?right:forward;
-    scale=max(1e-8,abs(major));
+    const scale=max(1e-8,abs(major));
     const bucket=round((sideways?forward:right)*bins/scale);
     const key=((sideways?2:0)+(major<0?1:0))*stride+bins+bucket;
-    ray=viewProfiles[key]??=rayProfile();
+    const ray=viewProfiles[key]??=rayProfile();
     if(ray.stamp!==stamp){
      const sign=major<0?-1:1;
      const u=sideways?bucket/bins:sign,v=sideways?sign:bucket/bins;
      traceProfile(ray,m,eye,u*cs-v*sn,u*sn+v*cs,cells,activeLevel.highest);
      ray.stamp=stamp
     }
-    if(!s)columnRays[x]=ray
-   }
-   const at=row+x,elevation=straight?rowSlope:rise/scale;
-   let n=ray.cursor;
-   while(elevation>ray.slope[n])n++;
-   while(n&&elevation<=ray.slope[n-1])n--;
-   ray.cursor=n;
-   const idx=ray.cell[n];
-   if(idx<0){
-    depth[at]=100;
-    if(eye>2&&rise<0){
-     const t=-(eye+3)/rise,u=m.x+t*(across-sn*right),v=m.y+t*(along+cs*right);
-     if(ice){
-      const color=pool[((floor(v*9)&63)<<6)+(floor(u*9)&63)];
-      buf[at]=shade(color,.65/(1+t*f*.055),0)
-     }else buf[at]=lavaSea(u,v,t*f,clock)
-    }else{
-     const row=clamp(floor(216-138*Math.atan(elevation*ray.scale)),0,255);
-     buf[at]=horizon[row*1536+ray.sky]
+    const at=row+x,elevation=straight?rowSlope:rise/scale;
+    let n=ray.cursor;
+    while(elevation>ray.slope[n])n++;
+    while(n&&elevation<=ray.slope[n-1])n--;
+    ray.cursor=n;
+    const idx=ray.cell[n];
+    if(idx<0){
+     depth[at]=100;
+     buf[at]=background(ray,rise,elevation,across-sn*right,along+cs*right);
+     continue
     }
-    continue
-   }
-   const cell=cells[idx],face=ray.front[n];
-   if(face){
-    const {kind,solid,base,top}=cell;
-    // A wall intersection repeats down a bearing. Only its sampled
-    // height changes until the ray reaches another surface.
-    const d=abs(face);
-    if(ray.wall!==n){
-     ray.wall=n;
-     const side=face<0,ax=m.x+d*ray.dx,ay=m.y+d*ray.dy;
-     const u=floor((side?ax:ay)*64)&63;
-     ray.u=(side?ray.dy>0:ray.dx<0)?63-u:u;
-     const light=lm[clamp(floor(ax*16),0,lightSize-1)+clamp(floor(ay*16),0,lightSize-1)*lightSize]||0;
-     ray.lt=light;
-     ray.v=(side?1.14:.86)/(1+d*.083)*(1+light*.58+burst*5/(1+d));
-     ray.col=tex[kind]
+    const cell=cells[idx],face=ray.front[n];
+    if(face){
+     const d=abs(face);
+     if(ray.wall!==n){
+      ray.wall=n;
+      faceLight(ray,face,d,cell.kind)
+     }
+     buf[at]=wallPixel(ray,cell,elevation,d);
+     depth[at]=d*f/scale;
+     continue
     }
-    const {u,lt,v,col}=ray;
-    let z=eye+elevation*d,c;
-    if(solid&&z>=base){
-     c=col[(clamp(floor((top-z)*128/(top-base)),0,127)<<6)+u];
-     const lit=ice?(kind==='T'||kind==='B')&&((c>>8)&255)>210:
-       (kind==='T'||kind==='W')&&(c&255)>178&&((c>>16)&255)<94;
-     if(!lit)c=shade(c,v,lt)
-    }else{
-     let lip=solid?base:top,drop=lip-z,j=clamp(floor(drop*66),0,127);
-     const trim=ice?0x00fdef95:mill?0x001d9df0:lip>1.08?0x00ffd351:0x002f9bff;
-     c=shade(tex['#'][(j<<6)+u],v*.76,lt);
-     if(j===0||j===1)c=shade(0x00c5d0e0,v,lt);
-     if(j===2||j===3)c=shade(trim,1.08,0);
-     if(j===4||j===5)c=0xff151015;
-     if(!ice&&j>6&&j%16<2)c=shade(0x00292b34,v,lt);
-     if(!ice&&j>7&&(u<4||u>=60))c=shade(tex.P[(j<<6)+u],v,lt)
-    }
-    buf[at]=c;depth[at]=d*f/scale;
-    continue
+    const top=cell.top;
+    if(top!==lastHeight){lastHeight=top;t=(top-eye)/rise}
+    depth[at]=t*f;
+    buf[at]=floorPixel(cell,idx,t,across-sn*right,along+cs*right)
    }
-   const {top,kind,plateArt}=cell;
-   if(top!==lastHeight){lastHeight=top;t=(top-eye)/rise}
-   const u=floor((m.x+t*(across-sn*right))*64),r=floor((m.y+t*(along+cs*right))*64);
-   const j=(u&63)+((r&63)<<6);
-   depth[at]=t*f;
-   if(plateArt){buf[at]=plateArt[j];continue}
-   if(kind==='~'){buf[at]=pool[(j+flow)&4095];continue}
-   const l=lm[(u>>2)+(r>>2)*lightSize]||0;
-   const v=1.15/(1+t*f*.113)*(.82+l*.62+burst*4);
-   let c=(cell.grate?grateArt:floorArt)[j];
-   if(cell.tread){
-    const {bx,by}=cell;
-    const horizontal=steps[idx]===2,along=horizontal?u:r;
-    const reverse=ice?horizontal||by>=centerTile:mill?!horizontal||bx<inset+8:by>=centerTile;
-    const edge=reverse?31-(along&31):along&31;
-    if(edge<3)c=ice?0x00ffffce:mill?0x0021a2ed:0x007eaddc;else if(edge<5)c=0x0015151d;
-    if(((horizontal?r:u)&63)<3)c=0x002b2630
-   }else if(kind==='='&&((u&63)<4||(r&63)<4))c=0x001eabff;
-   else if(!mapId&&top>1.08)c=(c&0xfefefe)+0x00180c00;
-   buf[at]=shade(c,v,l);
   }
  }
  if(reduced){
@@ -3899,11 +3951,28 @@ loading.addEventListener('keydown',event=>event.stopPropagation());
 // The live arena can change during preparation. Work only on the requested
 // level, yield between batches and publish cells last as the ready flag.
 const yieldPaint=()=>new Promise(resolve=>setTimeout(resolve,0));
+const loadRoster=rosterLoader(mapSprites,surface);
+showRoster=id=>{
+ if(layouts[id].sprites)showArt(layouts[id].sprites)
+};
 function prepareScene(level){
  if(level.cells)return;
- return level.preparing??=bakeScene(level).finally(()=>{level.preparing=null})
+ if(level.retryAt>performance.now())return;
+ return level.preparing??=bakeScene(level).catch(error=>{
+  if(offline)throw error;
+  // A missed countdown preload must not disconnect the current match.
+  if(activeLevel===level&&room){disconnect();menu('unavailable')}
+  else level.retryAt=performance.now()+2000
+ }).finally(()=>{level.preparing=null})
 }
 async function bakeScene(level){
+ const {id}=level,layout=layouts[id];
+ const [sprites]=await Promise.all([loadRoster(id),prepareScenery(level)]);
+ layout.sprites=sprites;
+ if(activeLevel===level)showArt(layout.sprites);
+ level.cells=renderCells(level)
+}
+async function prepareScenery(level){
  const {id}=level,layout=layouts[id];
  await yieldPaint();
  if(!layout.art){
@@ -3919,23 +3988,9 @@ async function bakeScene(level){
  level.lighting=lighting(level);
  level.mini=mapFloor(level);
  await yieldPaint();
- level.cells=renderCells(level)
 }
 const match=matchLoader(async()=>{
- const art=import('./match-art.js').then(async({sheets})=>{
-  const maps=[];
-  // Decode one pair at a time. Only the trimmed sprite cells survive loading.
-  for(const [id,pair] of sheets.entries()){
-   const [enemies,weapons]=await Promise.all(pair.map(async url=>{
-    const image=new Image();image.src=url;await image.decode();return image
-   }));
-   maps.push(mapSprites(id,enemies,weapons,surface));
-   await yieldPaint()
-  }
-  showRoster=id=>showArt(maps[id]);
-  showRoster(mapId);
-  drawWeapon=createWeaponView(surface)
- });
+ drawWeapon=createWeaponView(surface);
  const audio=window.AudioContext?import('./match-audio.js'):null;
  // Yield between batches to keep input responsive on slower devices.
  async function paint(){
@@ -3944,7 +3999,7 @@ const match=matchLoader(async()=>{
    batch()
   }
  }
- const [,effects]=await Promise.all([art,audio,paint()]);
+ const [effects]=await Promise.all([audio,paint()]);
  if(offline)await prepareScene(prepareMap(0));
  return effects
 },loading);

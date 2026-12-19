@@ -7,8 +7,11 @@ const cover = readFileSync('src/cover.webp').toString('base64');
 const sounds = JSON.parse(read('src/sounds.json'));
 const menuSound = JSON.parse(read('src/menu.json'));
 assert.equal(Object.keys({...menuSound,...sounds}).length, 21);
-const art = {sheets:['crucible','frost','cinder'].map(map=>['enemies','weapons'].map(group=>
-  'data:image/webp;base64,'+readFileSync('src/'+map+'-'+group+'.webp','base64')))};
+const art = read('src/match-art.js').replaceAll('export ', '')
+  .replace(/import\('\.\/(crucible|frost|cinder)-art\.js'\)/g, (_,map) => {
+    const sheet = group => 'data:image/webp;base64,'+readFileSync('src/'+map+'-'+group+'.webp','base64');
+    return 'Promise.resolve('+JSON.stringify({enemies:sheet('enemies'),weapons:sheet('weapons')})+')';
+  });
 const score = read('src/soundtrack.js').replace('export ', '')
   .replace("import {trackBytes,unpackTrack} from './track-cache.js';", () => read('src/track-cache.js').replaceAll('export ', ''))
   .replace(/import\('\.\/([\w-]+\.mp3)\?inline'\)/g, (_,file) =>
@@ -24,7 +27,7 @@ const code = read('src/game.js')
   .replace("import {pickupFrames,equipArt} from './armory.js';", () => read('src/armory.js').replaceAll('export ', ''))
   .replace("import {createWeaponView,firingFrame} from './weapon-view.js';", () => read('src/weapon-view.js').replace("import {equipment,swing,pumpTravel} from './armory.js';", '').replaceAll('export ', ''))
   .replace("import {matchLoader} from './match-loader.js';", () => read('src/match-loader.js').replace('export ', ''))
-  .replace("import('./match-art.js')", () => 'Promise.resolve('+JSON.stringify(art)+')')
+  .replace("import {rosterLoader} from './match-art.js';", () => art)
   .replace("import('./match-audio.js')", () => 'Promise.resolve({calls:'+read('src/announcer.json')+',samples:'+JSON.stringify(sounds)+'})')
   .replace("import {model,modelAspect} from './models.js';", () => read('src/models.js').replace("import {equipment,sideWeapon,pumpTravel,swing} from './armory.js';", '').replaceAll('export ', ''))
   .replace("import {createEnvironment,createLava} from './environments.js';", () => read('src/environments.js').replaceAll('export ', ''))

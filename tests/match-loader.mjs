@@ -115,7 +115,7 @@ test('scene scale ignores outliers and recovers after sustained headroom',async(
 test('depth follows the visible world through odd sizes and partial cover',async()=>{
  const {depthLookup}=await import('../src/render-scale.js');
  const {badgeAnchor}=await import('../src/badges.js');
- for(const [w,h] of [[640,310],[843,311],[550,363]])for(const scale of [1,.8,2/3,.55]){
+ for(const [w,h] of [[640,310],[843,311],[550,363]])for(const scale of [1,.8,2/3,.55,.4]){
   const width=Math.round(w*scale),height=Math.round(h*scale);
   const buffer=Float32Array.from({length:width*height},(_,i)=>i);
   const get=depthLookup(buffer,width,height,w,h);
@@ -130,4 +130,46 @@ test('depth follows the visible world through odd sizes and partial cover',async
   assert(badgeAnchor(320,150,80,5,get,w,h));
   assert.equal(get(320,150),2)
  }
+});
+
+test('match art loads only the requested roster and retries failed transfers',async()=>{
+ const {rosterLoader}=await import('../src/match-art.js');
+ const calls=[],images=[];
+ const loads=[0,1,2].map(id=>async()=>{
+  calls.push(id);
+  if(id===1&&calls.filter(x=>x===1).length===1)throw Error('offline');
+  return {enemies:'enemy'+id,weapons:'gun'+id}
+ });
+ const load=rosterLoader((id,...parts)=>[id,...parts],null,loads,async name=>{
+  images.push(name);return name
+ });
+ const first=load(2);
+ assert.equal(first,load(2));
+ assert.deepEqual(await first,[2,'enemy2','gun2',null]);
+ assert.deepEqual(calls,[2]);
+ await assert.rejects(load(1),/offline/);
+ assert.equal(await load(2),await first);
+ assert.deepEqual(await load(1),[1,'enemy1','gun1',null]);
+ assert.deepEqual(calls,[2,1,1]);
+ assert.deepEqual(images,['enemy2','gun2','enemy1','gun1'])
+});
+
+test('spare a missed refresh on fast displays without downscaling idle tabs',async()=>{
+ const {renderScale}=await import('../src/render-scale.js');
+ const scale=renderScale();
+ const run=(n,ms,hz)=>{for(let i=0;i<n;i++)scale.sample(ms,1000/hz)};
+ run(12,6.8,120);
+ assert.equal(scale.value,2/3);
+ run(120,4,120);
+ assert.equal(scale.value,.8);
+ run(12,9.5,120);
+ assert.equal(scale.value,2/3);
+ run(12,4,20);
+ assert.equal(scale.value,2/3);
+ run(12,24,30);
+ assert.equal(scale.value,.55);
+ run(12,22,25);
+ assert.equal(scale.value,.4);
+ run(12,8,120);
+ assert.equal(scale.value,.55)
 });

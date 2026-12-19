@@ -34,12 +34,12 @@ async function fake(url,opts){
 assert.equal(new URL(url).origin,project.publisher);
 return serve(new Request(url,{...opts,headers:{...opts.headers,'Content-Length':String(Buffer.byteLength(opts.body))}}),bucket,async token=>token==='fixture');
 }
-// Covers, CSS, entry, match art and audio, three soundtracks and diagnostics.
-for (const n of [11,0]){
+// Covers, CSS, entry, three arena art bundles and audio, three soundtracks and diagnostics.
+for (const n of [13,0]){
  const receipt=await publishSiteAssets(pub,project,digest,fake,async()=>'fixture',{mode:'storage'});
  console.log(receipt.uploaded,receipt.reused,receipt.uploadedBytes);assert.equal(receipt.uploaded,n);
 }
-assert.equal(objects.size,12);
+assert.equal(objects.size,14);
 const html=await readFile(root+'/index.html','utf8');
 assert(html.includes(digest));
 const inventory=JSON.parse(publication).objects;
@@ -48,7 +48,7 @@ const tags=html.match(/<(?:script|link)\b[^>]*>/g);
 const entry=inventory.find(item=>item.key.includes('/assets/index-')&&item.key.endsWith('.js'));
 const code=await readFile(join(pub,entry.key),'utf8');
 assert(tags.some(tag=>tag.includes('src="'+entry.url+'"')));
-for(const name of ['match-art','match-audio','black-foundry','whiteout','slagstorm','prod']){
+for(const name of ['crucible-art','frost-art','cinder-art','match-audio','black-foundry','whiteout','slagstorm','prod']){
  const chunks=inventory.filter(item=>item.key.includes('/assets/'+name+'-'));
  assert.equal(chunks.length,1);
  const [chunk]=chunks;
@@ -56,6 +56,14 @@ for(const name of ['match-art','match-audio','black-foundry','whiteout','slagsto
  assert.equal(imports[project.cdn+'/'+chunk.key],chunk.url);
  assert(!tags.some(tag=>tag.includes(chunk.url)),name+' must stay lazy');
  assert(code.includes(chunk.key.split('/').pop()));
+ if(name.endsWith('-art')){
+  const sheet=await readFile(join(pub,chunk.key),'utf8');
+  for(const kind of ['enemies','weapons']){
+   const image=await readFile('src/'+name.slice(0,-4)+'-'+kind+'.webp');
+   assert(sheet.includes(image.toString('base64')));
+  }
+  assert.equal(sheet.split('data:image/webp;base64,').length,3)
+ }
  if(['black-foundry','whiteout','slagstorm'].includes(name)){
   const track=await readFile(join(pub,chunk.key),'utf8');
   const bytes=await readFile('src/'+name+'.mp3');
