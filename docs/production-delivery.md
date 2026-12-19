@@ -42,7 +42,7 @@ with full transfer. Never fall back to an older workflow without a purge.
 ## Menu and match assets
 
 The menu preloads one WebP cover. The preload and game use the same
-800 CSS pixel breakpoint. Opening **Join Arena** prepares the shared
+800 CSS pixel breakpoint. Opening **Join Arena** loads the weapon renderer and prepares the shared
 effects and audio. The first server snapshot selects one map's enemy
 and weapon sheets. The client decodes those sheets while preparing
 textures, lighting, the minimap and cells. Geometry variants share one

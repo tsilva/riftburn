@@ -311,7 +311,8 @@ function switchView(){
   getImageData(){return {data:[]}},putImageData(){}
  }));
  const layers=[];
- const g=new Proxy({drawImage(image){layers.push(image.src)}},{get:(target,key)=>target[key]??(()=>{})});
+ const g=new Proxy({drawImage(image){layers.push(image.src)},createLinearGradient(){return {addColorStop(){}}}},
+  {get:(target,key)=>target[key]??(()=>{})});
  return (now,gun,extra={},motion=flightAt(now),swap=0)=>{
   layers.length=0;
   const player=Object.freeze({gun,burst:-1,deaths:0,ammo:Object.freeze(Array(6).fill(2)),...extra});
@@ -319,6 +320,42 @@ function switchView(){
   return {tip,layers:[...new Set(layers)]}
  }
 }
+test('opening draws and quicker respawns settle into the existing pose for every weapon',()=>{
+ for(const map of [0,1,2]){
+  const art=testMap(map);
+  for(const gun of slots){
+   const peaks=[];
+   for(const respawn of [false,true]){
+    const render=switchView(),arrival=Object.freeze({gun,respawn});
+    const at=(age,extra={})=>render(10+age,gun,{arrival,immune:2.5-age,...extra});
+    assert(at(0).tip.y>310);
+    peaks.push(at(.12).tip.y);
+    const hands=at(.155).layers;
+    assert.equal(hands.includes(art.reload[0])||hands.includes(art.reload[5]),gun!==5);
+    if(gun===1)assert(Math.abs(at(.28).tip.x-320)<.3);
+    assert.deepEqual(at(.51),switchView()(10.51,gun,{immune:1.99}));
+    assert.deepEqual(at(.8),switchView()(10.8,gun,{immune:1.7}));
+    const next={arrival:{gun,respawn:true},immune:2.5,deaths:1};
+    assert(render(12,gun,next).tip.y>310)
+   }
+   assert(peaks[1]<peaks[0])
+  }
+ }
+});
+test('a shot, switch, jump, charge, hit or reduced motion cancels the draw for this life',()=>{
+ testMap(0);
+ for(const gun of slots)for(const action of ['fire','switch','jump','charge','hurt','disabled']){
+  const render=switchView(),arrival={gun,respawn:true};
+  const extra={fire:{burst:.06},switch:{},jump:{air:true,vz:6},charge:{charge:.3},
+   hurt:{flinch:{age:.08,power:1,angle:1}},disabled:{}}[action];
+  const active=action==='switch'?(gun+1)%7:gun,motion=action==='disabled'?null:flightAt(.1);
+  render(0,gun,{arrival,immune:2.5});
+  const result=render(.1,active,{arrival,...extra},motion);
+  const baseline=switchView();
+  assert.deepEqual(result,baseline(.1,active,extra,motion));
+  assert.deepEqual(render(.16,active,{arrival}),baseline(.16,active))
+ }
+});
 test('all 21 weapons brace, rebound and settle for eight directions without delaying a shot',()=>{
  for(const map of [0,1,2]){
   const art=testMap(map);

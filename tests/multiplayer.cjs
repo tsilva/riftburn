@@ -857,3 +857,34 @@ require('./simulation.cjs')(`
  assert(arena.receive('other',fatal));assert(!me.flinch);
  console.log('One fall per death across repeated hits, late frames, legacy rooms and reconnects')
 `);
+
+require('./simulation.cjs')(`
+ const fire='#ff4a21';
+ startMatch();
+ const opening=me.arrival;
+ assert.deepEqual(opening,{respawn:false,gun:1});
+ assert.equal(me.cool,.28);assert.equal(me.immune,spawnShield);
+ assert(players.every(q=>q===me||!q.arrival));
+ spawn(me);
+ assert.notEqual(me.arrival,opening);assert.deepEqual(me.arrival,{respawn:true,gun:1});
+ assert.equal(me.cool,.28);assert.equal(me.immune,spawnShield);
+ room={ready:true};arena.roster('self',[['other',{suit:1,nickname:'ACE'}]]);
+ const pilot=players.find(p=>p.peer==='other');
+ const snap=()=>JSON.parse(JSON.stringify(arena.snapshot()));
+ const join=snap();
+ assert(!JSON.stringify(join).includes('arrival'));
+ pilot.immune=0;damage(pilot,me,300);const dead=snap();
+ spawn(pilot);const alive=snap();
+ assert(arena.receive('other',join));const first=me.arrival;
+ assert.deepEqual(first,{respawn:false,gun:1});
+ assert(arena.receive('other',join));assert.equal(me.arrival,first);
+ assert(arena.receive('other',dead));assert(!me.arrival);
+ assert(arena.receive('other',alive));const again=me.arrival;
+ assert.deepEqual(again,{respawn:true,gun:1});
+ assert(arena.receive('other',alive));assert.equal(me.arrival,again);
+ assert(arena.receive('other',{...alive,left:0,nextIn:3}));assert(!me.arrival);
+ assert(arena.receive('other',{...join,r:join.r+1}));
+ assert.deepEqual(me.arrival,{respawn:false,gun:1});
+ assert(arena.receive('other',{...alive,r:join.r+1}));assert(me.arrival.respawn);
+ console.log('Solo and network arrivals follow each life exactly once, including missed death frames')
+`);

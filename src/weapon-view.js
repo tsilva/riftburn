@@ -80,6 +80,64 @@ function motionRise(t,a,b){
 function motionRamp(t,a,b,c,d){
  return motionRise(t,a,b)*(1-motionRise(t,c,d))
 }
+// Start on the first rendered frame, after map loading. Once interrupted,
+// never resume this draw on a later snapshot or when Shake is re-enabled.
+function createArrivalMotion(){
+ let seen,start;
+ return (player,gun,motion,swap)=>{
+  const event=player.arrival;
+  if(event!==seen){seen=event;start=motion?.now}
+  if(!event||start==null)return null;
+  if(!motion||motion.now-start>=.5||player.dead||player.air||player.flinch||
+     player.burst>0||player.charge>0||player.mag?.[gun]===0||swap||gun!==event.gun){
+   start=null;return null
+  }
+  return {age:motion.now-start,respawn:event.respawn}
+ }
+}
+function arrivalPose(gun,side,{age,respawn}){
+ const blade=gun===6,dual=gun===5,pistol=gun===1,heavy=weaponWeight[gun];
+ const t=age-(dual&&side<0?(respawn?.029:.046):0);
+ const up=(respawn?.119:.183)+heavy*(respawn?.048:.065);
+ const ready=up+(respawn?.091:.109),finish=ready+(respawn?.10:.135);
+ const low=1-motionRise(t,0,up),align=1-motionRise(t,up*.46,ready);
+ const lift=motionRamp(t,.42*up,up,up,ready),rock=motionRamp(t,up,ready,ready,finish);
+ const y=(blade?219:dual?146:163)*low-((respawn?10:6)+2*heavy)*lift+3.4*rock;
+ const twist=respawn?-1:1;
+ // Center the starting pistol before its 280 ms cooldown expires.
+ const seat=pistol?1-motionRise(t,.18,.276):1;
+ const x=dual?side*((respawn?48:83)*align-4*rock):
+  blade?(respawn?67:89)*align-13*lift+3*rock:
+  ((respawn?-42:pistol?84:60)*align-4*twist*rock)*seat;
+ const roll=dual?side*((respawn?-.46:.36)*align+(respawn?.16:-.12)*lift-.05*rock):
+  blade?twist*(-.91*align+.22*lift-.052*rock):
+  twist*((pistol?-.61:-.43)*align+.126*lift-.036*rock)*seat;
+ return {x:x/viewScale,y:y/viewScale,roll,depth:1-(respawn?.27:.16)*low+.046*lift-.016*rock,
+  hand:motionRamp(age,-.006,respawn?.094:.133,up+.006,up+(respawn?.12:.164)),
+  lock:motionRamp(age,.05,.05+.69*up,up+.005,up+.105),idle:motionRise(t,ready,finish)}
+}
+function arrivalEffects(g,{age,respawn},{w,h},front){
+ const scale=h/310,ink=respawn?'#5de9ff':'#ff9f31';
+ g.save();g.globalCompositeOperation='lighter';
+ const flash=1-motionRise(age,0,respawn?.26:.2);
+ if(!front&&flash){
+  const glow=g.createLinearGradient(0,0,0,h),color=respawn?'#38b3ff':'#f59d33';
+  glow.addColorStop(0,color+'0f');glow.addColorStop(.55,color+'1e');glow.addColorStop(1,color+'66');
+  g.globalAlpha=flash;g.fillStyle=glow;g.fillRect(0,0,w,h)
+ }
+ // Deterministic sparks on both sides of the gauntlet, independent of combat RNG.
+ for(let i=front?1:0;i<(respawn?36:20);i+=2){
+  const t=(age-i*17%19*.006)/(.22+.15*(i*113%29)/29);
+  if(t<=0||t>=1)continue;
+  const side=i%4<2?-1:1;
+  const x=w/2+scale*side*(34+i*47%229+(respawn?-30:18)*t);
+  const y=h-scale*((respawn?92:54)*(1+.63*Math.sin(i*8))*t+22*t*(1-t)+i*53%27);
+  const a=Math.sin(Math.PI*t)*.95,len=scale*(2+Math.floor(5*(1-t)));
+  g.globalAlpha=a*.5;g.fillStyle=ink;g.fillRect(x-scale,y,scale*3,len);
+  g.globalAlpha=a;g.fillStyle='#fffcdb';g.fillRect(x,y,scale,len*.6)
+ }
+ g.restore()
+}
 // One four-second breath on the local view clock. The wrists follow the
 // shoulders with a short delay, then settle during the longer exhale.
 function breathLift(time){
@@ -228,7 +286,7 @@ function drawCut(g,cuts,frame,paint,fire,glow,carry){
  const x=[66,103+4*frame,6-18*(frame-4),-30+3*(frame-6),49][pose]+carry.x+Math.sin(angle)*h*.45;
  const y=7+carry.y-h/2;
  const edge=7/viewScale-Math.cos(angle)*h*.5-Math.min(0,Math.sin(angle)*w*.49);
- g.save();g.translate(x,carry.shock?Math.max(y,edge):y);g.rotate(angle);
+ g.save();g.translate(x,carry.shock||carry.arrival?Math.max(y,edge):y);g.rotate(angle);
  g.drawImage(hand,-w/2,-h/2,w,h);g.restore();
  if(frame>=3&&frame<10){
   glow(12-(frame-3)*5,-116,50,fire+'9a');
@@ -375,12 +433,12 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry){
  const top=5-height+tilt*4+dip*120+close*7+open*8-kick*[11,12,11,11,10,12][gun]+pump*9;
  let y=top+tip-action+carry.y;
  // Project each moving sight through the fixed reticle.
- const shock=carry.shock;
- const sight=y-aim+(shock?(height-tip)*(shock.depth-1)/shock.depth-shock.y:0);
+ const {shock,arrival}=carry,pivot=arrival??shock;
+ const sight=y-aim+(pivot?(height-tip)*(pivot.depth-1)/pivot.depth-pivot.y:0);
  const angle=(spread?-Math.atan2(spread,sight):0)-tilt*[.41,.59,.47,.34,.26,.19][gun]+carry.roll;
  let x=offset+Math.sin(angle)*tilt*(height-tip)+carry.x;
- if(shock?.turn!=null){
-  const arm=height*(.48+.24*shock.turn),rest=angle-carry.roll;
+ if(arrival||shock?.turn!=null){
+  const arm=height*(arrival?.65:.48+.24*shock.turn),rest=angle-carry.roll;
   x+=arm*(Math.sin(angle)-Math.sin(rest));
   y+=arm*(Math.cos(rest)-Math.cos(angle))
  }else x+=carry.roll*height*.48;
@@ -397,7 +455,13 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry){
  if(age<9)fireEffect(g,gun,age,fire,Math.hypot(x,y-aim),glow);
  g.restore();
  if(scatter||gun===1||dual)eject(g,gun,theme,age);
- if(shock?.brace&&gun!==1){
+ if(arrival?.hand&&!dual&&gun!==1){
+  const {hand:reach,lock}=arrival,loc=height*.68-tip;
+  const gx=(1-lock)*(-163+48*reach)/viewScale+lock*(x-Math.sin(angle)*loc-40/viewScale);
+  const gy=(1-lock)*(69-122*reach)/viewScale+lock*(y+Math.cos(angle)*loc+11/viewScale);
+  const tilt=(.12+angle*.66)*lock+(-.57+reach*.53)*(1-lock);
+  impactGrip(g,paint(weapon.reload[lock>.53?5:0]),gx,gy,(111-12*lock)*carry.depth/viewScale,tilt)
+ }else if(shock?.brace&&gun!==1){
   const {brace,front,hit}=shock,loc=height*.68-tip;
   const gx=x-Math.sin(angle)*loc-(41+60*(1-brace))/viewScale;
   const gy=62/viewScale+(y+Math.cos(angle)*loc-(53+18*Math.max(0,front)*hit)/viewScale)*brace;
@@ -424,10 +488,12 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry){
 }
 export function createWeaponView(surface){
  let active,color,tinted,firing=false;
+ const advanceArrival=createArrivalMotion();
  const advance=createStride(),advanceFlight=createAirMotion(),advanceSwitch=createSwitchMotion();
  return function drawWeapon(g,player,palette,aimY,swap,x,bottom,scale,glow,gun=player.gun,motion,reloadTime){
   scale*=viewScale;
-  const change=advanceSwitch(player,gun,motion);
+  const arrival=advanceArrival(player,gun,motion,swap);
+  const change=advanceSwitch(player,gun,arrival?null:motion);
   if(change)gun=change.gun;
   const weapon=equipment[gun],{burst,ammo}=player;
   if(color!==palette[0]){
@@ -455,7 +521,8 @@ export function createWeaponView(surface){
   const frame=firing?firingFrame(gun,burst):-1;
   const fatal=motion&&player.dead&&player.flinch;
   const stride=advance(fatal?null:motion);
-  const flight=advanceFlight(player,motion);
+  const flight=advanceFlight(player,arrival?null:motion);
+  if(arrival)arrivalEffects(g,arrival,motion,false);
   if(flight)airEffects(g,flight,motion.w,motion.h,weapon.theme);
   // Keep the stride running under the shot, then ease back into it.
   // Tracers, charge effects and the blade strike keep their original aim.
@@ -483,7 +550,19 @@ export function createWeaponView(surface){
    const shock=fatal?impactPose(gun,side,fatal,1,1,true):
     motion&&player.flinch&&strength&&!player.dead&&!change&&!swap&&!player.charge
      ?impactPose(gun,side,player.flinch,strength,flight?0:support,false):null;
-   if(fatal)applyBreathing(carry,gun,side,motion.now,.82*(1-motionRise(fatal.age,0,.09)),aim);
+   if(arrival){
+    const pose=arrivalPose(gun,side,arrival),{hand,lock}=pose;
+    applyBreathing(carry,gun,side,motion.now,idle*pose.idle,aim);
+    carry.arrival=pose;
+    carry.x+=side*pose.x;carry.y+=pose.y;carry.roll+=side*pose.roll;carry.depth*=pose.depth;
+    if(hand&&(weapon.blade||gun===1)){
+     const {respawn}=arrival,cross=gun===1?hand*(respawn?43:53)+14*lock:0;
+     const width=equipment[5].leftHand?107:117;
+     impactGrip(g,paint(weapon.reload[0]),(-164+54*hand+cross+(respawn?10:0))/viewScale,
+      (69-(respawn?118:133)*hand)/viewScale,width*(.94+.06*hand)/viewScale,
+      -.58+hand*(respawn?.48:.76)-.2*lock)
+    }
+   }else if(fatal)applyBreathing(carry,gun,side,motion.now,.82*(1-motionRise(fatal.age,0,.09)),aim);
    else if(idle)applyBreathing(carry,gun,side,motion.now,idle*(1-Math.min(1,Math.abs(shock?.hit??0))),aim);
    if(shock){
     const {hit,right,front,brace}=shock;
@@ -504,6 +583,7 @@ export function createWeaponView(surface){
    g.restore();
    if(live)muzzle={x:x+side*scale*tip.x,y:bottom+scale*tip.y}
   }
+  if(arrival)arrivalEffects(g,arrival,motion,true);
   return muzzle
  }
 }

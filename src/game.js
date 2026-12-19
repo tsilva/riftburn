@@ -7,7 +7,6 @@ import {model,modelAspect,tintedSprites} from './models.js';
 import {pickupFrames,equipArt} from './armory.js';
 import {mapSprites} from './map-art.js';
 import {rosterLoader} from './match-art.js';
-import {createWeaponView,firingFrame} from './weapon-view.js';
 import {matchLoader} from './match-loader.js';
 import {badgeAnchor,badgeBoxes} from './badges.js';
 import {createEnvironment,createLava} from './environments.js';
@@ -660,7 +659,7 @@ const flames=Array.from({length:6},()=>sprite(32,56,()=>{
  for(let i=0;i<10;i++){let x=rng()*12+10;poly(i<5?'#ff3a07':'#ffb316',x-4,31,x+5,31,x+rng()*12-6,3+rng()*23)}
  poly('#fff998',12,31,16,15,20,31);poly(black,6,30,26,30,20,39,12,39);rect(8,31,16,2,'#b36a32')
 }));
-let drawWeapon,powerArt;
+let drawWeapon,firingFrame,powerArt;
 
 let cameraZ=0,land=0,look=0,showMap=true,mode='menu',page='home',sel=0,keys={},mouse=false,held=false,players=[],me,clock=0,feed=[],particles=[],orbs=[],rails=[],corpses=[],flash=0,ouch=0,hit=0,kick=0,swap=0,notice='',noteTime=0,walk=0,winner=null,deathBy='',yawHit=0;
 const opts={skill:1,sens:3,sound:4,music:2,shake:1,voice:1,autoEquip:1},limit=10;
@@ -1658,6 +1657,12 @@ const arena={
   canKeepGun=s.manualPickup===true;
   canAimSteep=s.steepAim===true;canSlash=Array.isArray(s.cuts);
   canSendArcView=s.arcView===true;
+  // Keep the same draw across snapshots. A late join or map change starts
+  // with the opening draw, even when the previous round ended in death.
+  if(!wait&&!local.dead){
+   local.arrival=first||me.dead||me.deaths<local.deaths?
+    {respawn:!first,gun:local.gun}:me.arrival
+  }
   local.synced=true;me=local;players=next;roundId=s.r;clock=s.t;powerDrop=event;
   enemyDrops=rewards.map(([x,y,gun,t])=>({x,y,k:gun===-1?'h':'i',gun,t:0,until:clock+t}));
   s.d.forEach((t,i)=>drops[i].t=t);
@@ -1878,7 +1883,11 @@ function spawn(p,start,population=populationSize()){
   if(!room&&botRoles[p.id]?.unique&&!introduced.has(p.id)&&!matchPoint)alertFight(combatName(p)+' INBOUND');
   introduced.add(p.id)
  }
- if(p===me){smirk=pain=0;cameraZ=p.z;look=land=0;ouch=kick=hit=walk=swap=noteTime=0;flash=.2;if(!start)sound('respawn')}
+ if(p===me){
+  p.arrival={respawn:!start,gun:p.gun};
+  smirk=pain=0;cameraZ=p.z;look=land=0;ouch=kick=hit=walk=swap=noteTime=flash=0;
+  if(!start)sound('respawn')
+ }
 }
 function preparePlayer(id,avatar){
  lostLife();powerDrop=null;
@@ -4573,7 +4582,7 @@ async function prepareScenery(level){
  await yieldPaint();
 }
 const match=matchLoader(async()=>{
- drawWeapon=createWeaponView(surface);
+ const view=import('./weapon-view.js');
  const audio=window.AudioContext?import('./match-audio.js'):null;
  const art=import('./power-effects.js');
  // Yield between batches to keep input responsive on slower devices.
@@ -4585,8 +4594,10 @@ const match=matchLoader(async()=>{
  }
  const suits=offline?null:playerSheet(import('./suits.webp?inline'));
  const heads=offline?null:playerSheet(import('../image-assets/avatars/heads.webp?inline'),40);
- const [effects,body,faces,visuals]=await Promise.all([audio,suits,heads,art,paint(),loadPilots()]);
+ const [effects,body,faces,renderer,visuals]=await Promise.all([audio,suits,heads,view,art,paint(),loadPilots()]);
  powerArt=visuals.createPowerEffects(surface,powers);
+ drawWeapon=renderer.createWeaponView(surface);
+ firingFrame=renderer.firingFrame;
  suitArt={body,faces};
  if(offline)await prepareScene(prepareMap(0));
  return effects

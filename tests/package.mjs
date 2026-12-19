@@ -35,7 +35,7 @@ assert.equal(new URL(url).origin,project.publisher);
 return serve(new Request(url,{...opts,headers:{...opts.headers,'Content-Length':String(Buffer.byteLength(opts.body))}}),bucket,async token=>token==='fixture');
 }
 // The social card, CSS, entry, two covers and the lazy modules below.
-const lazy=['pilots','suits','portraits','heads','crucible-art','frost-art','cinder-art','match-audio','power-effects','black-foundry','whiteout','slagstorm','prod'];
+const lazy=['pilots','suits','portraits','heads','crucible-art','frost-art','cinder-art','weapon-view','match-audio','power-effects','black-foundry','whiteout','slagstorm','prod'];
 const assetCount=5+lazy.length;
 for (const n of [assetCount,0]){
  const receipt=await publishSiteAssets(pub,project,digest,fake,async()=>'fixture',{mode:'storage'});
