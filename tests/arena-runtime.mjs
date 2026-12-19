@@ -78,8 +78,7 @@ try{
     return ws;
   }
   function friend(code,watch=false){
-    // The public client only joins public rooms. Exercise the retained
-    // private protocol directly, including its read-only spectator path.
+    // Exercise older private clients and their read-only spectator path.
     const player={},ws=new LocalSocket(endpoint.replace('/ws','/friends')+'?watch='+Number(watch),'riftburn-'+code);
     let input;
     ws.onmessage=({data})=>{
@@ -124,10 +123,10 @@ try{
   await until(()=>legacy.code,'Invalid input left socket open');
   assert.equal(legacy.code,4002);
 
-  function player(){
+  function player(invite){
     const ws={frames:0,sockets:[],turn:0};
     class TrackedSocket extends LocalSocket {
-      constructor(address){super(address);ws.sockets.push(this)}
+      constructor(address,protocol){super(address,protocol);ws.sockets.push(this)}
     }
     ws.link=connectRoom({
       suit:()=>35,hidden:()=>false,controls:()=>[1,0,0,ws.turn,0,1,+(samples%8<3),0],
@@ -136,11 +135,28 @@ try{
         ws.id=id;ws.frames++;ws.state=state;
         return true;
       }
-    },{Socket:TrackedSocket,nickname:'SIRGOOSE',random:true,color:17});
+    },{Socket:TrackedSocket,invite,onCreated:code=>ws.created=code,onUnavailable:reason=>ws.error=reason,nickname:'SIRGOOSE',random:true,color:17});
     links.push(ws.link);
     return ws;
   }
   let samples=0;
+  const host=player('create');
+  await until(()=>host.created,'No private invitation');
+  const guest=player(host.created);
+  await until(()=>humans(host).includes(guest.id),'Guest missing');
+  assert.equal(guest.link.code,host.created);
+  host.link.leave();
+  await until(()=>humans(guest).length===1,'Host did not leave');
+  const third=player(guest.link.code);
+  await until(()=>humans(guest).includes(third.id)&&humans(third).includes(guest.id),'Forwarded invitation failed');
+  assert.equal(guest.state.m,third.state.m);
+  guest.link.leave();third.link.leave();
+  await delay(250);
+  const expired=player(host.created);
+  await until(()=>expired.error,'Empty room accepted an old invite');
+  assert.equal(expired.error,'INVITE EXPIRED');
+  assert.deepEqual(await scores(),[]);
+  console.log('Private links, host departure, forwarding and expiration passed');
   const first=[player()];
   await until(()=>first[0].state?.p.length===12,'Extra Imp seats missing');
   const opening=first[0].state.p;
@@ -150,8 +166,9 @@ try{
   assert.equal(first[0].state.colors[opening.findIndex(p=>p[1]===first[0].id)],17);
   const visitors=opening.filter(isPilot);
   assert(visitors.length>=1&&visitors.length<=3);
-  assert(visitors.every(row=>[1,2,3].includes(row[3][7])));
-  assert.equal(opening.filter(p=>!p[1]&&p[6]===-2).length,11-visitors.length);
+  assert(first[0].state.t>=4&&first[0].state.left<=116);
+  assert(opening.reduce((sum,row)=>sum+row[3][7]-row[3][8],0)<=0);
+  assert.equal(opening.filter(p=>!p[1]).length,11-visitors.length);
   assert.equal(opening.find(p=>p[1]===first[0].id)[3][7],0);
   assert.deepEqual(opening.find(p=>p[1]===first[0].id)[4],[0,48,0,0,0,0]);
   first.push(...Array.from({length:capacity-1},player));
@@ -208,8 +225,10 @@ try{
   }
   console.log(capacity,'sessions received at least',Math.min(...first.map(ws=>ws.frames)),'frames over',duration/1000,'seconds');
 
+  const publicClients=first.slice(1);
   for(let i=1;i<arenas;i++){
     const group=Array.from({length:capacity},()=>open());
+    publicClients.push(...group);
     try{
       await until(()=>group.every(ws=>ws.id),'Reserved room did not admit its players');
     }catch(error){
@@ -228,6 +247,27 @@ try{
   assert(replacement.state.p.some(row=>row[1]===first[1].id));
   assert(!replacement.state.p.some(row=>row[1]===first[0].id));
   console.log(capacity*arenas,'seats, overflow, disposal and vacancy routing passed');
+  if(process.argv.includes('--capacity')){
+    publicClients.push(replacement);
+    const parties=[];
+    for(let i=0;i<8;i++){
+      const owner=player('create');
+      await until(()=>owner.created,'Cannot open private room '+i);
+      const party=[owner,...Array.from({length:31},()=>player(owner.created))];
+      await until(()=>party.every(p=>humans(p).length===32),'Private seats missing');
+      const members=new Set(party.map(p=>p.id));
+      for(const p of party)assert.deepEqual(new Set(humans(p)),members);
+      parties.push(...party)
+    }
+    const extra=player('create'),full=player(parties[0].created);
+    await until(()=>extra.error&&full.error,'Missing private overflow response');
+    assert.equal(extra.error,'ROOMS BUSY');
+    assert.equal(full.error,'ROOM FULL');
+    const all=[...publicClients,...parties],previous=all.map(p=>p.frames);
+    assert.equal(new Set(all.map(p=>p.id)).size,456);
+    await until(()=>all.every((p,i)=>p.frames>previous[i]),'Missing concurrent snapshots');
+    console.log('200 public and 256 private players received concurrent frames, both private limits enforced')
+  }
 }finally{
   for(const link of links)link.leave();
   for(const socket of sockets)socket.close();

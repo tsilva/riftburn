@@ -2,7 +2,7 @@
 
 [Play Riftburn](https://riftburn.tsilva.eu/) with a keyboard and mouse or rotate a touch device to landscape.
 
-Select **Join Arena**. The first time, Riftburn rolls a public nickname, a character and an armor color. Keep the suggestions, change any of them or select the die for a fresh set. Pick one of 36 characters and eight colors. Scroll the portraits, use the paging buttons or focus a portrait and press the arrow keys. The selected character’s name appears above the grid. Names take one to eight letters or digits. The random deck includes over 5,800 names like **MADTOFU** and **SIRGOOSE**.
+Select **Join Public Arena**. The first time, Riftburn rolls a public nickname, a character and an armor color. Keep the suggestions, change any of them or select the die for a fresh set. Pick one of 36 characters and eight colors. Scroll the portraits, use the paging buttons or focus a portrait and press the arrow keys. The selected character’s name appears above the grid. Names take one to eight letters (A to Z) or digits. If the nickname filter rejects a name, choose another or use the die. The random deck includes over 5,800 names like **MADTOFU** and **SIRGOOSE**.
 
 Press **Enter** or choose **Enter arena** to play. This browser remembers your choices in local storage for next time. The **X** in the upper left discards your edits. If someone already wears your color, the arena assigns the closest free shade and keeps your original preference for future matches.
 
@@ -12,11 +12,11 @@ Enemies appear only when the live arena is ready. During connection retries and 
 
 An empty arena picks a starting map at random when the first player joins. Each map has an equal chance. Two-minute rounds then cycle through **The Crucible**, **Frost Vault** and **Cinder Spire** in that order, wrapping back to **The Crucible**. If you join mid-round, you play on the current map for the time remaining.
 
-You keep your avatar and assigned color across respawns and maps. The leaderboard in the upper right ranks pilots by frags and highlights your nickname. Hold Tab to see deaths as well. Both tables include human and AI pilots. Monsters can win a round but stay off the tables. The kill feed shows eliminations involving a pilot. Frag messages identify monsters by type and pilots by nickname.
+You keep your avatar and assigned color across respawns and maps. The leaderboard in the upper right ranks pilots by frags and highlights your nickname. Hold Tab to see deaths as well. Both tables include human and AI pilots. Only the pilots on the scoreboard can win an online round. Eliminating a monster still earns a frag. The kill feed shows eliminations involving a pilot. Frag messages identify monsters by type and pilots by nickname.
 
 In quiet public arenas, AI pilots compete with the same weapons, movement and pickups as you. They wear player armor and use nicknames. Add `?showPilots=1` to the game URL to prefix names on both scoreboards with **H** for human or **AI** for computer-controlled. This affects only your view. Anyone can use the flag.
 
-**High Scores** on the title screen shows the five best rounds across all online arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. Only frags count. On a tie, the existing record keeps its place. Players who tie in the same round appear in roster order. Only human players can post High Scores. Nicknames are shared, so anyone using the same name can improve its record.
+**High Scores** on the title screen shows the five best rounds across all public arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. Only frags count. On a tie, the existing record keeps its place. Players who tie in the same round appear in roster order. Only human players can post High Scores. Nicknames are shared, so anyone using the same name can improve its record.
 
 Pilots wear colored armor. The badge above each visible player shows their avatar, nickname and current weapon, even when they face away. The stripe matches their leaderboard color. Your gloves and forearm plates match your suit. Your hands sway as you walk and swing farther when you sprint. Dual pistols move in alternating steps.
 
@@ -32,17 +32,27 @@ Your hands dip at takeoff, lean against an air dash and rebound when you land. A
 
 Listen for Chainbreaker’s rattling links, the alternating pitches of Spite & Malice and the bell that rings when Gravebell fires. When your magazine runs dry, your other hand reloads the weapon automatically.
 
-When you open an empty public arena, one to three AI pilots are already playing. Each starts with a different score between one and three frags. You start at zero with the full two minutes to play. These starting frags count toward the round result. AI pilots never enter High Scores, and everyone starts at zero on the next map.
+When you open an empty public arena, one to three AI pilots are already playing. The server plays out the first four to seven seconds before you spawn. You enter with 1:53 to 1:56 left, a full spawn shield and zero frags or deaths. The pilots earn their frags in that opening fight, so ties and zero scores are possible. AI pilots never enter High Scores. The next map starts at 2:00 with everyone at zero.
 
 The opening lineup has 12 fighters, including you. Tier 1 enemies fill the remaining spots. Further AI pilots arrive 30 seconds to 3 minutes apart while the arena is quiet. Each starts at zero and takes a monster slot. The arena stops adding AI pilots when five pilots are playing, including you.
 
-Each AI pilot gets a play style and a 4 to 12 minute visit. They keep their name, appearance and habits across deaths and maps. Human arrivals shorten the remaining visits. Pilots usually leave after a death, with a short timeout for survivors. They never reserve human seats. When the last person leaves, the arena closes.
+Each AI pilot has a skill level from rookie to veteran. Rookies take longer to react and lead moving targets less accurately. They’re more likely to hesitate, overshoot or wait out a reload in the open. Pilots favor particular weapons, routes and fighting distances. After two lives without a frag, they try the other side of the map, keep more distance and retreat sooner. They return to their usual tactics after a life with a frag or when the map changes.
+
+Pilots keep their name, appearance, skill and preferences throughout a 4 to 12 minute visit. Human arrivals shorten the remaining visits. Pilots usually leave after a death, with a short timeout for survivors. They never reserve human seats. When the last person leaves, the arena closes.
 
 Each of the next four human players reduces the total number of fighters by one, down to eight. At eight people the monsters are gone, though AI pilots may still be finishing their visits. Monsters return as people leave. Older clients limit monster slots to the first eight seats.
 
 When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
 
-If the arena service is unavailable after four connection attempts, choose **Join Arena** to retry or **Main Menu** to go back.
+If the arena service is unavailable after four connection attempts, choose **Try Again** to retry or **Main Menu** to go back.
+
+## Play with friends
+
+Choose **Start Private Arena**, confirm your character and select **Copy link**. If your browser blocks copying, select the link and copy it manually. The first round waits until you choose **Play** or a friend joins.
+
+Open the link, pick a nickname and select **Join private arena** to enter the same match. Anyone playing can press **Esc** or tap pause and choose **Invite Friends** to share the link again. The match continues if its creator leaves. Once everyone leaves, the link expires.
+
+Up to eight private arenas can run at once, each with up to 32 people. Monsters fill empty positions up to eight fighters. Private matches have no AI pilots and never post High Scores. If the arena is full, wait for a spot and choose **Try Again**. If the link has expired, ask for a new one.
 
 ## Enemy tiers
 
@@ -268,10 +278,10 @@ Run `pnpm install --frozen-lockfile --ignore-scripts` with pnpm 10.33.0. Use `pn
 
 Run `node tests/balance.cjs` for focused checks of sightlines, shortcuts, enemy progression, pickups and scoring. Keep the arena and game on matching map revisions.
 
-Run `npm run dev -- --port auto` to try the game locally. Open the printed address to check the **Join Arena** nickname prompt. Run `node tests/combat.cjs` to check combat rewards and multiplayer compatibility. For a live multiplayer check, join from the public site on two devices. If both players land in the same arena, their scoreboards should show the same names in matching colors.
+Run `npm run dev -- --port auto` to try the game locally. Open the printed address to check the **Join Public Arena** nickname prompt. Run `node tests/combat.cjs` to check combat rewards and multiplayer compatibility. For a live multiplayer check, join from the public site on two devices. If both players land in the same arena, their scoreboards should show the same names in matching colors.
 
 ## Online privacy
 
-**Join Arena** connects you over a secure WebSocket. Other players in your arena see your nickname above your character, on the leaderboard, in the kill feed and in brief **JOINED** and **LEFT** messages. Names are uppercase. Names are unique within each arena. The server rerolls colliding suggestions and avoids the last 128 names in the active arena. For a duplicate name you typed, it adds a number. BOT and YOU are reserved. It assigns unique colors and keeps the round going when the first player leaves. If the connection drops, the game retries matchmaking. You may reconnect to a different arena and start with a fresh score.
+Online arenas connect you over a secure WebSocket. Other players in your arena see your nickname above your character, on the leaderboard, in the kill feed and in brief **JOINED** and **LEFT** messages. Names are uppercase. Names are unique within each arena. The server rerolls colliding suggestions and avoids the last 128 names in the active arena. For a duplicate name you typed, it adds a number. BOT and YOU are reserved. It assigns unique colors and keeps the round going when the first player leaves. On disconnect, public matchmaking may place you in a different arena with a fresh score. Private matches retry only the same link.
 
 On the hosted game, visit measurement and error reporting are optional. **Allow** turns on Google Analytics and Sentry for the current page. Analytics counts game opens, starts, completions and replays. With consent, a local UTC day marker measures next-day play on the same browser. Gameplay events omit nicknames and individual scores. Choose **No thanks** or start playing to leave both off. The offline game contains neither service.

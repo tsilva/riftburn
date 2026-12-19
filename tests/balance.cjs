@@ -98,7 +98,7 @@ simulate(`
  assert(!arena.receive('peer',{...snap,split:[[remotePlayer.slot,-1,0]]}));
  assert(!arena.receive('peer',{...snap,rushing:[remotePlayer.slot]}));
  assert(arena.receive('peer',snap));
- assert.equal(seatName(winner),'BOT 3');assert.deepEqual(standings().map(p=>p.peer),['peer','self']);
+ assert.equal(seatName(winner),'RED');assert.deepEqual(standings().map(p=>p.peer),['peer','self']);
  assert.equal(me.humanFrags,1);assert.equal(me.botFrags,1);
  assert.equal(arena.controls()[5],1+manualPickupBit);
  resetArena();assert.equal(me.humanFrags+me.botFrags,0);
@@ -296,4 +296,18 @@ simulate(`
   assert.equal(activeLevel,original)
  }
  console.log('Crowded cover, navigation, spawn spacing and late join snapshots passed')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();room={};
+ arena.roster('self',[['pilot:1',{suit:1,nickname:'RUBY'}]]);
+ const rival=players.find(aiPilot),monster=players.find(p=>!human(p));
+ monster.kills=20;
+ me.kills=rival.kills=4;
+ finishArena();assert.equal(winner,null);assert.equal(champion,null);
+ me.deaths=1;
+ finishArena();assert.equal(winner,rival);assert.equal(champion,'RUBY');
+ me.kills=5;
+ finishArena();assert.equal(winner,me);
+ console.log('Online winners and ties use only the displayed pilots')
 `);

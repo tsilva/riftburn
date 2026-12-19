@@ -649,3 +649,63 @@ require('./simulation.cjs')(`
  assert(!players.find(p=>p.slot===enemy.slot).threat);
  console.log('Attack light replication, invalid entries and legacy snapshots passed')
 `);
+
+require('./simulation.cjs')(`
+ ${require('node:fs').readFileSync('arena/pilots.js','utf8')}
+ startMatch();room={};
+ arena.roster('self',[['pilot:1',{suit:0}]]);
+ const p=players.find(aiPilot);
+ players=[me,p];clock=4;
+ const x=10.5+inset,y=15.5+inset;
+ spawn(me,{x,y:y-3});me.immune=0;
+ const [rookie,regular,veteran]=pilotSkills.map(skill=>pilotProfile(pilotStyles[2],skill));
+ function engage(profile){
+  spawn(p,{x,y});p.angle=-TAU/4;
+  Math.random=()=>.2;
+  pilotInput(p,profile,.05);
+  assert.equal(p.brain.target,me);
+  assert.equal(p.cmd[6],0);
+  return p.brain
+ }
+ const slow=engage(rookie),mid=engage(regular),fast=engage(veteran);
+ assert(slow.ready-clock>rookie.reaction); // Hesitation on the first aim.
+ assert(slow.ready>mid.ready&&mid.ready>fast.ready);
+ assert(abs(slow.error)>abs(mid.error)&&abs(mid.error)>abs(fast.error));
+ assert(abs(slow.overshoot)>abs(fast.overshoot));
+ p.gun=5;p.owned|=1<<5;p.ammo[5]=12;p.mag[5]=0;p.ready[5]=clock+1;
+ assert.equal(pilotGun(p,slow,4),5);
+ assert.equal(pilotGun(p,fast,4),1);
+ Math.random=()=>.99;
+ assert.equal(pilotGun(p,slow,4),5);
+ p.ready[5]+=2;
+ assert.equal(pilotGun(p,slow,4),1);
+
+ // Equidistant supplies, with the favorite weapon available on both sides.
+ const profile={...regular,sector:0};
+ const home=engage(profile);
+ p.x=p.y=N/2;
+ drops=[-3,3].map(offset=>({x:p.x+offset,y:p.y,t:0,k:'w',gun:profile.gun}));
+ home.seenUntil=0;pilotRoute(p,home,profile);
+ assert.equal(home.path.at(-1).x,p.x+3);
+ p.deaths++;
+ const once=engage(profile);
+ assert.deepEqual(once.sector,home.sector);
+ p.deaths++;
+ const adapted=engage(profile);
+ assert.equal(adapted.style.side,-profile.side);
+ assert(adapted.style.retreat>profile.retreat);
+ assert(adapted.style.range>profile.range);
+ assert.equal(adapted.style.gun,profile.gun);
+ p.x=p.y=N/2;
+ adapted.seenUntil=0;pilotRoute(p,adapted,adapted.style);
+ assert.equal(adapted.path.at(-1).x,p.x-3);
+ p.kills++;p.deaths++;
+ assert.equal(engage(profile).style,profile);
+ p.deaths++;engage(profile);p.deaths++;
+ assert.equal(engage(profile).losses,2);
+ roundId++;p.deaths=p.kills=0;
+ const reset=engage(profile);
+ assert.equal(reset.style,profile);
+ assert.deepEqual(reset.sector,home.sector);
+ console.log('Pilot reaction, aim, reload decisions, favorite routes and tactical recovery passed')
+`);

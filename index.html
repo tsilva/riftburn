@@ -49,7 +49,7 @@
   <p>Enable JavaScript and reload to play. Rotate your phone to landscape or play with a keyboard and mouse.</p>
 </noscript>
 <canvas id="screen" tabindex="0" aria-label="Riftburn deathmatch. Enter to play. Arrow keys select, Enter confirms.">
-  Riftburn is a free browser FPS. Choose Join Arena to compete on The Crucible, Frost Vault and Cinder Spire.
+  Riftburn is a free browser FPS. Choose Join Public Arena to compete on The Crucible, Frost Vault and Cinder Spire.
   Use a browser with canvas support to play.
 </canvas>
 <section id="mobile-home" hidden aria-label="Riftburn main menu">
@@ -94,6 +94,12 @@
     <svg viewBox="0 0 32 32"><path d="M4 8l8-4 8 4 8-4v20l-8 4-8-4-8 4zM12 4v20M20 8v20"/></svg>
   </button>
 </div></main>
+<dialog id="invite" aria-labelledby="invite-title">
+  <h2 id="invite-title">Private arena</h2>
+  <input aria-label="Invite link" readonly>
+  <p>Share with friends. The link expires when everyone leaves.</p>
+  <div><button type="button" aria-live="polite">Copy link</button><button type="button">Play</button></div>
+</dialog>
 <dialog id="loading" aria-labelledby="loading-title">
   <p id="loading-title" role="status"></p>
   <button type="button">Back to menu</button>
@@ -150,7 +156,7 @@
       </div>
     </div>
     <div class="join-buttons">
-      <button type="submit">Enter arena <svg viewBox="0 0 18 12" fill="currentColor" aria-hidden="true"><path d="M0 0H4L10 6 4 12H0L6 6ZM8 0H12L18 6 12 12H8L14 6Z"/></svg></button>
+      <button type="submit"><span>Enter arena</span> <svg viewBox="0 0 18 12" fill="currentColor" aria-hidden="true"><path d="M0 0H4L10 6 4 12H0L6 6ZM8 0H12L18 6 12 12H8L14 6Z"/></svg></button>
     </div>
   </form>
 </dialog>

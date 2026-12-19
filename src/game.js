@@ -1,10 +1,11 @@
+import {validName,allowedName} from './nicknames.js';
 import {loadLayout} from 'virtual:riftburn-maps';
 import {pageCache} from './page-cache.js';
 import {lightScale,bakeLights,weaponLights} from './lighting.js';
 import {renderScale,depthLookup} from './render-scale.js';
 import {enemyTiers,weaponTiers,combatRoster,collection} from './combat-catalog.js';
 import {touchControls} from './touch.js';
-import {connectRoom,readHighScores} from './room.js';
+import {connectRoom,readHighScores,inviteCode} from './room.js';
 import {model,modelAspect,tintedSprites} from './models.js';
 import {pickupFrames,equipArt,collectibleArt} from './armory.js';
 import {mapSprites} from './map-art.js';
@@ -67,7 +68,7 @@ function txt(str,x,y,size=1,color=bone,align='left',thick=0,space=1,sy=size){
  x=round(x-(align=='center'?w/2:align=='right'?w:0));y=round(y);g.fillStyle=color;
  for(let l of str){let a=letters[l];if(a)for(let j=0;j<7;j++)for(let i=0;i<5;i++)if(a[j]&(16>>i))g.fillRect(round(x+i*size),round(y+j*sy),round(x+(i+1)*size)-round(x+i*size)+thick,round((j+1)*sy)-round(j*sy));x+=adv}
 }
-function heavy(str,x,y,s,c,align='left'){txt(str,x+1,y+2,s,'#090507',align,1,1.5);txt(str,x,y,s,c,align,1,1.5)}
+function heavy(str,x,y,s,c,align='left',space=1.5){txt(str,x+1,y+2,s,'#090507',align,1,space);txt(str,x,y,s,c,align,1,space)}
 // Draw split, chiseled letterforms for the title.
 const logo=surface(330,102);
 function forge(){
@@ -774,6 +775,7 @@ function takeWeapon(p,k){
 }
 let smirk=0,pain=0;
 
+let invitation=null,unavailableReason='ARENA UNAVAILABLE';
 let room=null,suit=0,jumpSeq=0,roundId=0,secondsLeft=roundSeconds,nextIn=0,champion=null;
 let activity=[];
 const signals='ASH ONYX ION ECHO LYNX BOLT NEON DUSK RUNE WOLF MOTH FLUX KITE APEX VEX ROOK ZINC FANG DASH EMBER TIDE DART JET JOLT MOSS JINX HALO GLINT FINCH HAZE VIPER SPARK TALON LUNA FUSE GHOST BLAZE AXIS DRIFT TUSK SLATE VALE OXIDE CIRCA VOLT ORBIT SPIRE FROST'.split(' ');
@@ -801,13 +803,10 @@ function availableColor(preferred){
  }
  return best
 }
-function validName(name){
- return typeof name==='string'&&/^[A-Z0-9]{1,8}$/.test(name)&&name!=='BOT'&&name!=='YOU'
-}
 // Keep the small legacy tag table stable. Display names have their own deck.
 const prefixes='SIR DR MR MS CAP BIG LIL TINY MINI MEGA BUFF BOLD MAD GRIM EVIL DOOM BOOM RAGE ZAP FIRE ICE YETI WILD FAST SLOW LAZY SHY LOUD RUDE WISE CLUMSY DAFT GOOFY ODD EPIC PRO NOOB AFK LAG BUG NERD GLUM SALTY SLY SOUR SPICY FUZZY BALD RICH DIZZY LOST LAST FAKE REAL ROBO DISCO NAP CRYO EMO SAD RAD ZEN BOSS OOF YEET BONK SUS BRUH'.split(' ');
 const mascots='HAM JAM PIE PEA EGG YAM FIG NUT BUN TEA DIP SUB FRY COD EEL COW CAT DOG PUG BAT FOX ANT BEE RAT OWL RAM YAK EMU BUG GUM MOP DAD MOM BRO PAL GUY LAD WIZ ORC ELF IMP NPC AFK AXE AIM LAG BONK BEAN TOFU TACO SOUP CORN CAKE KIWI SPUD MILK MAYO MISO PEAR BEEF RICE DUCK GOAT FROG MOTH CRAB SEAL WORM BIRD FISH BOAR SLUG TOAD GNAT BEAR YETI DODO OTTER GOOSE SQUID MOOSE SNAIL TROUT PIZZA BAGEL DONUT SOCK CLOG FORK SPOON WIG HAT SHOE BLOB BARD TANK BOSS NINJA'.split(' ');
-const nicknames=[...new Set(prefixes.flatMap(a=>mascots.filter(b=>a!==b&&a.length+b.length<=8).map(b=>a+b)))];
+const nicknames=[...new Set(prefixes.flatMap(a=>mascots.filter(b=>a!==b&&a.length+b.length<=8).map(b=>a+b)))].filter(allowedName);
 const recentNames=new Set();
 let deck=[];
 function rollName(skip){
@@ -826,11 +825,12 @@ function giveName(p,requested,random=false){
  const fallback=choice(free);
  p.tag=signals.indexOf(fallback);
  const reroll=random&&(recentNames.has(requested)||others.some(q=>q.name===requested));
- const base=validName(requested)&&!reroll?requested:rollName();
+ const base=allowedName(requested)&&!reroll?requested:rollName();
  p.name=base;
  for(let i=2;others.some(q=>q.name===p.name);i++){
   const suffix=String(i);
-  p.name=base.slice(0,8-suffix.length)+suffix
+  p.name=base.slice(0,8-suffix.length)+suffix;
+  if(!allowedName(p.name))p.name=rollName()
  }
  recentNames.delete(p.name);recentNames.add(p.name);
  if(recentNames.size>128)recentNames.delete(recentNames.values().next().value)
@@ -859,7 +859,7 @@ const feuds=[[impId,ravagerId],[veilId,bastionId],[ravagerId,skeletonId]];
 function hostile(p,q,sourceId=p.id){
  return human(p)||human(q)||feuds.some(([a,b])=>sourceId===a&&q.id===b||sourceId===b&&q.id===a)
 }
-// Monsters can win the round but don't appear on the pilot scoreboard.
+// Only pilots shown in the online standings can win the round.
 const playerScores=()=>rankedPlayers().filter(human);
 const seatName=p=>human(p)?p.name:'BOT '+(p.slot+(room?1:0));
 const standings=()=>room?playerScores():rankedPlayers();
@@ -896,6 +896,7 @@ function earnedFrag(victim,time,aerial=false,pierced=0){
  }
 }
 function disconnect(){
+ if(room?.code)inviteDialog.close();
  room?.leave();room=null;activity=[];lostLife()
 }
 // Compare accepted snapshots by connection ID. Slots and names can be reused.
@@ -915,7 +916,13 @@ function updateActivity(self,next,peers){
 function online(nickname,random,avatar,color){
  // Only the server knows which map and fighters we are joining.
  disconnect();preparePlayer(0,avatar);play();
- room=connectRoom(arena,{nickname,random,color,onUnavailable(){
+ unavailableReason='ARENA UNAVAILABLE';
+ room=connectRoom(arena,{nickname,random,color,invite:invitation,onCreated(code){
+  invitation=code;
+  if(mode==='play')pause();
+  showInvite()
+ },onUnavailable(reason){
+  unavailableReason=reason||'ARENA UNAVAILABLE';
   disconnect();menu('unavailable')
  }});
  pad?.sync()
@@ -952,9 +959,9 @@ function resetArena(openingMap=0){
  resetLoot()
 }
 function finishArena(){
- const [first,second]=rankedPlayers();
+ const [first,second]=playerScores();
  const tied=second&&first.kills===second.kills&&first.deaths===second.deaths;
- winner=tied?null:first;
+ winner=tied?null:first??null;
  champion=winner?.name??null;
  secondsLeft=0;nextIn=breakSeconds
 }
@@ -2014,7 +2021,7 @@ function capture(){if(pad?.enabled)return;try{screenEl.requestPointerLock()?.cat
 function play(){release();mode='play';pad?.sync();screenEl.style.cursor='none';capture();screenEl.setAttribute('aria-label',pad?.enabled?'In match. Drag to aim. Tap pause for the menu.':'In match. Escape pauses. Hold Tab for scores.')}
 function menu(p='home'){
  mode='menu';page=p;sel=0;release();pad?.sync();screenEl.style.cursor='default';if(document.pointerLockElement)document.exitPointerLock();
- screenEl.setAttribute('aria-label','Riftburn '+p+(pad?.enabled?'. Tap to select.':'. Arrow keys select. Enter confirms.'))
+ screenEl.setAttribute('aria-label','Riftburn '+(p==='unavailable'?unavailableReason:p)+(pad?.enabled?'. Tap to select.':'. Arrow keys select. Enter confirms.'))
 }
 function pause(){if(mode==='play')menu('pause')}
 // Use the rendered wall tops for shots across the arena during a high jump.
@@ -4479,9 +4486,9 @@ const settings=[
  ['shake','SHAKE',2],['voice','ANNOUNCER',2],['autoEquip','AUTO EQUIP',2]
 ];
 const names={
- home:[offline?'PLAY':'JOIN ARENA','CONTROLS','OPTIONS'],
- pause:['RESUME','CONTROLS','OPTIONS','END MATCH'],
- unavailable:['JOIN ARENA','MAIN MENU'],
+ home:offline?['PLAY','CONTROLS','OPTIONS']:['JOIN PUBLIC ARENA','START PRIVATE ARENA','CONTROLS','OPTIONS'],
+ get pause(){return ['RESUME',...(room?.code?['INVITE FRIENDS']:[]),'CONTROLS','OPTIONS','END MATCH']},
+ get unavailable(){return unavailableReason==='INVITE EXPIRED'?['MAIN MENU']:['TRY AGAIN','MAIN MENU']},
  end:offline?['NEXT MAP','MAIN MENU']:[],
  options:[...settings.map(([,label])=>label),'BACK'],
  controls:['BACK']
@@ -4495,7 +4502,7 @@ mobileHome.querySelector('header').prepend(logo.canvas);
 names.home.forEach((label,i)=>{
  const button=document.createElement('button');
  button.textContent=label;
- if(label==='JOIN ARENA'){
+ if(label==='JOIN PUBLIC ARENA'){
   const detail=document.createElement('small');
   detail.textContent='Auto match · '+layouts.length+' maps · 2 min each';
   button.append(detail)
@@ -4523,11 +4530,13 @@ const nameInput=document.getElementById('nickname');
 const hint=joinDialog.querySelector('#hint');
 
 // Use the same pixel lettering and shaded edges as the menu.
-{
- const previous=g;
- g=joinDialog.querySelector('h1 canvas').getContext('2d');
- txt('JOIN ARENA',0,4,3,'#681805','left',1,1,4);
- txt('JOIN ARENA',0,0,3,gradient(0,28,'#fffbe6','#ffe5ac','#ff9038'),'left',1,1,4);
+function joinHeading(title){
+ const previous=g,canvas=joinDialog.querySelector('h1 canvas');
+ canvas.width=title.length*19-2;
+ canvas.textContent=title;
+ g=canvas.getContext('2d');
+ txt(title,0,4,3,'#681805','left',1,1,4);
+ txt(title,0,0,3,gradient(0,28,'#fffbe6','#ffe5ac','#ff9038'),'left',1,1,4);
  g=previous
 }
 const profileKey='riftburn.player.v1';
@@ -4536,7 +4545,7 @@ const swatches=[[17,'Red'],[12,'Orange'],[7,'Yellow'],[2,'Lime'],[0,'Teal'],[16,
 function savedPlayer(){
  try{
   const p=JSON.parse(localStorage.getItem(profileKey));
-  if(validName(p?.nickname)&&Number.isInteger(p.suit)&&avatars[p.suit]&&swatches.some(([i])=>i===p.color))return p
+  if(allowedName(p?.nickname)&&Number.isInteger(p.suit)&&avatars[p.suit]&&swatches.some(([i])=>i===p.color))return p
  }catch{} // Storage can be unavailable in private browsing.
 }
 function savePlayer(profile){
@@ -4626,7 +4635,7 @@ function updateName(){
  const error=!raw?'Enter a nickname.':
   raw.length>8?'Use up to 8 characters.':
   !/^[a-zA-Z0-9]+$/.test(raw)?'Use only letters (A–Z) or digits (0–9).':
-  !validName(name)?name+' is reserved. Try another name.':'';
+  !allowedName(name)?'Please choose another nickname.':'';
  if(error)nameInput.setAttribute('aria-invalid','true');
  else nameInput.removeAttribute('aria-invalid');
  if(hint.textContent!==error)hint.textContent=error;
@@ -4740,7 +4749,33 @@ function startPrepared(play){
   play()
  })
 }
-function askName(){
+const inviteDialog=document.getElementById('invite');
+const linkField=inviteDialog.querySelector('input');
+const [copyLink,enterGame]=inviteDialog.querySelectorAll('button');
+function showInvite(){
+ linkField.value=location.origin+location.pathname+'#room/'+room.code;
+ copyLink.textContent='Copy link';
+ inviteDialog.showModal();
+ copyLink.focus()
+}
+linkField.onclick=()=>linkField.select();
+copyLink.onclick=async()=>{
+ try{
+  await navigator.clipboard.writeText(linkField.value);
+  copyLink.textContent='Copied!'
+ }catch{
+  linkField.focus();linkField.select();
+  copyLink.textContent='Copy manually'
+ }
+};
+enterGame.onclick=()=>{inviteDialog.close();play()};
+inviteDialog.oncancel=e=>{e.preventDefault();enterGame.click()};
+function askName(target=null){
+ invitation=target;
+ const create=target==='create';
+ joinHeading(create?'START ARENA':'JOIN ARENA');
+ joinDialog.querySelector('.arena-label').textContent=target?'Private arena':'Public arena';
+ joinForm.querySelector('[type=submit] span').textContent=create?'Start private arena':target?'Join private arena':'Enter arena';
  match.warm();
  release();
  if(pad.enabled){
@@ -4758,6 +4793,7 @@ joinForm.onsubmit=e=>{
  e.preventDefault();
  if(pad.blocked)return;
  if(!updateName()){nameInput.focus();return}
+ audioInit();
  const profile=playerSelection(),name=profile.nickname,random=name===suggested;
  if(profile.suit>=4)portraitPage((profile.suit-4)>>3).catch(()=>{});
  joinDialog.close();
@@ -4775,7 +4811,10 @@ function action(){
  audioInit();const s=names[page][sel];
  if(s!=='PLAY'&&s!=='NEXT MAP'&&page!=='options')sound('menu');
  if(s==='RESUME')play();
- else if(s==='JOIN ARENA')pad.inLandscape(askName);
+ else if(s==='JOIN PUBLIC ARENA')pad.inLandscape(()=>askName());
+ else if(s==='START PRIVATE ARENA')pad.inLandscape(()=>askName('create'));
+ else if(s==='INVITE FRIENDS')showInvite();
+ else if(s==='TRY AGAIN')pad.inLandscape(()=>askName(invitation));
  else if(offline&&(s==='PLAY'||s==='NEXT MAP')){
   pad.inLandscape(()=>{
    if(pad.enabled&&s==='PLAY')pad.fullscreen(true);
@@ -4815,7 +4854,7 @@ function row(i,x,y,w,label,size=2){
  for(let i=0;i<w;i+=3){g.globalAlpha=(1-i/w)*.87;rect(x+i,y,3,1,'#ff6921');rect(x+i,y+27,3,1,'#ff310b')}
  g.globalAlpha=1;skull(x+20,y+15,1.04,'#fff0c1','#76170d')
  }
- heavy(label,x+39,y+round((28-size*7)/2),size,selct?'#fff5d5':'#d7c2a8');
+ heavy(label,x+39,y+round((28-size*7)/2),size,selct?'#fff5d5':'#d7c2a8','left',label.length>15?1:1.5);
 }
 // Both layouts use the full HUD sprite without resampling the face.
 function recordPortrait(row,x,y){
@@ -4935,7 +4974,7 @@ function drawHomePanel(){
    poly('#ffab39',x,91,x+3,94,x,97,x-3,94)
   }
   txt('DEATHMATCH',170,88,2,'#ffb453','center',0,3);
-  names.home.forEach((s,i)=>row(i,42,offline?136+i*44:145+i*51,248,s));
+  names.home.forEach((s,i)=>row(i,offline?42:24,offline?136+i*44:120+i*46,offline?248:274,s));
   if(offline)txt('FIRST TO TEN FRAGS.',43,294,1,bone,'left',1);
   badge(42,321,15,'<');badge(60,321,15,'>');txt('SELECT',82,325,1,dim,'left',0,1.5);
   badge(140,321,40,'ENTER');txt('CONFIRM',187,325,1,dim,'left',0,1.5);
@@ -4963,8 +5002,8 @@ function drawMenu(){
  if(records)g.drawImage(records,620-records.width,188);
  }else if(page==='unavailable'){
  rect(116,51,408,253,'#10090def');rect(116,51,408,2,fire);
- heavy('ARENA UNAVAILABLE',320,79,3,gold,'center');
- txt('TRY AGAIN OR RETURN TO MENU',320,125,1,bone,'center',1,2);
+ heavy(unavailableReason,320,79,3,gold,'center');
+ txt(unavailableReason==='INVITE EXPIRED'?'ASK FOR A NEW LINK':'TRY AGAIN OR RETURN TO MENU',320,125,1,bone,'center',1,2);
  names.unavailable.forEach((s,i)=>row(i,214,172+i*43,212,s))
  }else if(page==='end'){
  if(medal?.aerial&&clock-medal.time<3.2)drawMedal(320,2,.5);
@@ -4973,7 +5012,8 @@ function drawMenu(){
  g.restore();scores(OY+111);g.save();g.translate(OX,OY);
  names.end.forEach((s,i)=>row(i,217,243+i*32,209,s));
  }else if(page==='pause'){
- if(room)heavy('ARENA MENU',320,85,4,bone,'center');
+ if(inviteDialog.open){g.restore();return}
+ if(room)heavy(room.code?'PRIVATE ARENA':'ARENA MENU',320,85,4,bone,'center');
  else{
   heavy('PAUSED',320,66,4,bone,'center');
   txt(layouts[mapId].name,320,112,1,gold,'center',0,3);
@@ -5026,7 +5066,7 @@ function locate(e){
  return buttons.find(b=>x>=b.x&&x<b.x+b.w&&y>=b.y-margin&&y<b.y+b.h+margin)
 }
 document.addEventListener('keydown',e=>{
- if(pad.blocked||loading.open||joinDialog.open||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(pad.blocked||loading.open||inviteDialog.open||joinDialog.open||e.ctrlKey||e.altKey||e.metaKey)return;
  let k=e.code;
  if(!mobileHome.hidden&&(k==='Tab'||(homeButtons.contains(e.target)&&['Enter','Space'].includes(k))))return;
  if(['Space','Tab','ArrowLeft','ArrowUp','ArrowDown','ArrowRight','Enter'].includes(k))e.preventDefault();
@@ -5054,7 +5094,7 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyR')hook(false)});
 document.addEventListener('mousemove',e=>{
- if(pad.blocked||loading.open||joinDialog.open)return;
+ if(pad.blocked||loading.open||inviteDialog.open||joinDialog.open)return;
  if(mode==='menu'){
   const r=locate(e);
   screenEl.style.cursor=r?'pointer':'default';
@@ -5121,6 +5161,18 @@ pad=touchControls(document.getElementById('stage'),{
  toggleMap(){return showMap=!showMap}
 });
 if(pad.enabled)menu();
+function openInvitation(){
+ if(!location.hash.startsWith('#room/'))return;
+ const code=inviteCode(location.hash);
+ history.replaceState(null,'',location.pathname+location.search);
+ if(room||page!=='home'||joinDialog.open||loading.open)return;
+ if(code)pad.inLandscape(()=>askName(code));
+ else{unavailableReason='INVITE EXPIRED';menu('unavailable')}
+}
+if(!offline){
+ openInvitation();
+ addEventListener('hashchange',openInvitation)
+}
 let last=0,lastMenu=-99,viewTime=0;
 function loop(time){
  const began=performance.now(),interval=time-last;

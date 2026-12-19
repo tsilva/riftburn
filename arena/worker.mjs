@@ -1,5 +1,7 @@
 import {DurableObject,RpcTarget} from 'cloudflare:workers';
 
+// NICKNAME_POLICY
+
 // The build inlines the same rules as Solo Match without the rendering loop.
 export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false){
   const gold='#ffb549',fire='#ff4a21',sound=()=>{};
@@ -15,18 +17,41 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false){
     mixed=false;
     deadline=time+roundSeconds*1000;
   }
+  function advance(time,elapsed){
+    visitors?.update(time,elapsed);
+    // A single bot-active interval makes the entire round mixed.
+    if(players.some(p=>!p.peer||aiPilot(p)))mixed=true;
+    secondsLeft=Math.ceil((deadline-time)/1000);
+    for(let t=Math.min(.12,elapsed);t>0;t-=1/90)tick(Math.min(t,1/90));
+  }
+  function open(time,peer){
+    // Reserve the player's seat, but keep them out of combat and loot
+    // collection until the same 20 Hz simulation reaches the join time.
+    const index=players.findIndex(p=>p.peer===peer);
+    const [entrant]=players.splice(index,1);
+    const duration=(4+floor(rand()*4))*1000;
+    begin(time-duration);
+    for(let t=50;t<=duration;t+=50)advance(time-duration+t,.05);
+    players.splice(index,0,entrant);
+    spawn(entrant)
+  }
   return {
     roster(peers){
-      if(visitors)visitors.roster(peers,now());
+      const time=now();
+      if(visitors)visitors.roster(peers,time);
       else arena.roster(null,peers);
       if(!roundId&&peers.length){
-        begin(now());
-        visitors?.seedScores()
+        if(visitors&&peers.length===1)open(time,peers[0][0]);
+        else begin(time)
       }
     },
     input:arena.input,
-    step(elapsed){
+    step(elapsed,waiting=false){
       const time=now();
+      if(waiting){
+        deadline=time+roundSeconds*1000;
+        return arena.snapshot()
+      }
       if(time>=deadline&&!nextIn){
         finishArena();
         const scores=topFive([],players.filter(p=>p.peer&&!aiPilot(p)&&p.kills>0))
@@ -37,13 +62,7 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false){
         begin(time);
       }else if(time>=deadline){
         nextIn=Math.ceil((deadline+breakSeconds*1000-time)/1000);
-      }else{
-        // A single bot-active interval makes the entire round mixed.
-        visitors?.update(time,elapsed);
-        if(players.some(p=>!p.peer||aiPilot(p)))mixed=true;
-        secondsLeft=Math.ceil((deadline-time)/1000);
-        for(let t=Math.min(.12,elapsed);t>0;t-=1/90)tick(Math.min(t,1/90));
-      }
+      }else advance(time,elapsed);
       return arena.snapshot();
     }
   };
@@ -187,12 +206,15 @@ function privateRoom(rooms,index){
 async function friends(request,rooms,url){
   // Carry the invitation in the upgrade headers, outside URLs and snapshots.
   const protocol=request.headers.get('Sec-WebSocket-Protocol');
-  if(!/^riftburn-[A-HJ-NP-Z2-9]{8}$/.test(protocol))return new Response(null,{status:400});
+  const action=url.searchParams.get('action')||'legacy';
+  const valid=action==='legacy'?/^riftburn-[A-HJ-NP-Z2-9]{8}$/:
+    /^(create|join)$/.test(action)?/^riftburn-[A-HJ-NP-Z2-9]{16}$/:null;
+  if(!valid?.test(protocol))return new Response(null,{status:400});
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(protocol));
   const code=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
   const watch=url.searchParams.get('watch')==='1';
   const directory=rooms.get(rooms.idFromName('friends-directory'));
-  const seat=await directory.findSeat(code,watch);
+  const seat=await directory.findSeat(code,watch,action);
   if(seat.reason)return full(seat.reason,protocol);
   const query=new URLSearchParams({id:seat.id,join:'1',suit:url.searchParams.get('suit')||'0'});
   return privateRoom(rooms,seat.index).fetch('https://arena.internal/play?'+query,
@@ -268,40 +290,56 @@ export default {
 
 export class Crucible extends DurableObject {
   clients=new Map();
-  findSeat(code,watch){
-    // Serialize discovery and reservation so simultaneous first arrivals agree.
-    const result=(this.queue??Promise.resolve()).then(()=>this.assignSeat(code,watch));
+  // Serialize releases with reservations, including across asynchronous RPCs.
+  inDirectory(operation){
+    const result=(this.queue??Promise.resolve()).then(operation);
     this.queue=result.catch(()=>{});
     return result;
   }
-  async assignSeat(code,watch){
-    const slots=await this.ctx.storage.get('friends')??[];
-    let index=slots.indexOf(code);
-    if(index<0){
-      if(watch)return {reason:'NO PLAYERS'};
-      if(slots.length<privateSlots)index=slots.length;
-      else{
-        const busy=await Promise.all(slots.map((_,i)=>privateRoom(this.env.ROOM,i).occupied()));
-        index=busy.indexOf(false);
-        if(index<0)return {reason:'ROOMS BUSY'};
-      }
-      slots[index]=code;
+  releaseRoom(index,code){
+    return this.inDirectory(async()=>{
+      const slots=await this.ctx.storage.get('friends');
+      if(slots?.[index]!==code||await privateRoom(this.env.ROOM,index).occupied())return;
+      slots[index]=null;
       await this.ctx.storage.put('friends',slots);
-    }
-    const seat=await privateRoom(this.env.ROOM,index).reservePrivate(watch,index);
-    return {index,...seat};
+    });
+  }
+  findSeat(code,watch,action='legacy'){
+    return this.inDirectory(async()=>{
+      const slots=await this.ctx.storage.get('friends')??[];
+      let index=slots.indexOf(code);
+      if(index<0){
+        if(watch||action==='join')return {reason:'NO PLAYERS'};
+        index=slots.indexOf(null);
+        if(index<0&&slots.length<privateSlots)index=slots.length;
+        if(index<0){
+          // Recover slots after a lost release notification or object restart.
+          const busy=await Promise.all(slots.map((_,i)=>privateRoom(this.env.ROOM,i).occupied()));
+          index=busy.indexOf(false);
+          if(index<0)return {reason:'ROOMS BUSY'};
+        }
+        slots[index]=code;
+        await this.ctx.storage.put('friends',slots);
+      }else if(action==='create')return {reason:'ROOMS BUSY'};
+      const seat=await privateRoom(this.env.ROOM,index).reservePrivate(watch,index,code,action);
+      return {index,...seat};
+    });
   }
   occupied(){return !!this.clients.size}
-  reservePrivate(watch,index=0){
-    if(watch&&![...this.clients.values()].some(p=>!p.pending&&!p.watch))return {reason:'NO PLAYERS'};
+  reservePrivate(watch,index=0,code,action='legacy'){
+    if((watch||action==='join')&&![...this.clients.values()].some(p=>!p.pending&&!p.watch))
+      return {reason:'NO PLAYERS'};
     const spectators=[...this.clients.values()].filter(p=>p.watch).length;
     if(watch?spectators>=8:this.clients.size-spectators>=privateCapacity)return {reason:'ROOM FULL'};
+    // Hold only the opening round while the creator is copying the link.
+    if(action==='create')this.waiting=true;
+    this.directoryEntry={index,code};
     return this.reserve(privateKeys[index],watch,true);
   }
   async readScores(category){
     if(category!==undefined&&!['mixed','players'].includes(category))throw Error('Unknown score category');
     const rows=await this.ctx.storage.get(category?'highScores/'+category:'highScores')??[];
-    return rows.map(scoreFields);
+    return rows.filter(row=>allowedName(row.name)).map(scoreFields);
   }
   async recordScores(round,category){
     // Only arena objects call this RPC. No public submission endpoint.
@@ -310,8 +348,9 @@ export class Crucible extends DurableObject {
       if(category==='mixed'||category==='players')keys.push('highScores/'+category);
       for(const key of keys){
         const previous=await tx.get(key)??[];
-        const scores=topFive(previous,round);
-        if(scores.some((row,i)=>row!==previous[i]))await tx.put(key,scores.map(scoreFields));
+        const clean=row=>allowedName(row.name);
+        const scores=topFive(previous.filter(clean),round.filter(clean));
+        if(scores.length!==previous.length||scores.some((row,i)=>row!==previous[i]))await tx.put(key,scores.map(scoreFields));
       }
     });
   }
@@ -322,14 +361,15 @@ export class Crucible extends DurableObject {
   }
   sync(){
     const participants=[...this.clients.values()].filter(p=>!p.watch);
-    if(!participants.length){
+    const active=participants.filter(p=>!p.pending);
+    // A spectator or incomplete join cannot keep a vacated match alive.
+    if(!participants.length||(!active.length&&this.match&&this.directoryEntry)){
       for(const [id,p] of this.clients){
         this.clients.delete(id);
         try{p.ws?.close(1000)}catch{}
       }
     }
     if(this.clients.size){
-      const active=participants.filter(p=>!p.pending);
       const {privateMatch}=participants[0];
       // A pending handshake reserves a seat but doesn't keep an empty
       // public match alive or start its clock before the first player.
@@ -341,10 +381,18 @@ export class Crucible extends DurableObject {
         this.match=createMatch(Date.now,privateMatch?undefined:(scores,category)=>this.publishScores(scores,category),!privateMatch);
         this.last=Date.now();
       }
+      if(active.length>1)this.waiting=false;
       this.match.roster(active.map(p=>[p.id,{suit:p.suit,color:p.color,nickname:p.nickname,random:p.random,impSeats:p.impSeats}]));
     }else{
       clearInterval(this.timer);
       this.match=null;
+      const entry=this.directoryEntry;
+      this.directoryEntry=null;this.waiting=false;
+      if(entry?.code&&this.ctx.waitUntil){
+        const rooms=this.env.ROOM;
+        this.ctx.waitUntil(rooms.get(rooms.idFromName('friends-directory'))
+          .releaseRoom(entry.index,entry.code).catch(()=>console.warn('Room release delayed')));
+      }
     }
   }
   remove(id,code=1000){
@@ -366,7 +414,7 @@ export class Crucible extends DurableObject {
     for(const [id,c] of this.clients)if(now-c.last>(c.pending?5000:22000))this.remove(id,4000);
     if(!this.clients.size)return;
     if(![...this.clients.values()].some(p=>!p.pending&&!p.watch))return;
-    const snapshot=this.match.step((now-this.last)/1000);
+    const snapshot=this.match.step((now-this.last)/1000,this.waiting);
     this.last=now;
     // Acknowledge the most recent control on the already scheduled frame.
     // The client can detect a silent input failure even while frames flow.
@@ -441,6 +489,7 @@ export class Crucible extends DurableObject {
       c.sequence=sequence;
     }else if(secondary||c.sequence)return false;
     c.last=Date.now();
+    if(Array.isArray(command)&&command[2]!==4)this.waiting=false;
     this.match.input(id,command);
     return true;
   }

@@ -1,3 +1,4 @@
+import {allowedName} from './nicknames.js';
 import roster from '../image-assets/avatars/roster.json' with {type:'json'};
 const avatarCount=4+roster.characters.length;
 // The server assigns public seats. No device discovery or client-hosted matches.
@@ -15,7 +16,7 @@ export async function readHighScores(request=fetch,category=''){
     [0,1,2,3].includes(p.suit)&&
     (p.avatar===undefined||Number.isInteger(p.avatar)&&p.avatar>=4&&p.avatar<avatarCount&&p.avatar%4===p.suit)&&
     (p.color===undefined||Number.isInteger(p.color)&&p.color>=0&&p.color<32)))throw Error('Invalid scores');
-  return rows;
+  return rows.filter(row=>allowedName(row.name));
 }
 
 // Preserve the full input sample on every action edge and while tracking a
@@ -97,7 +98,13 @@ function inputChannel(primary,key,Socket){
   };
 }
 
-export function connectRoom(api,{Socket=WebSocket,nickname,random,color,onUnavailable,jitter=Math.random}={}){
+const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export function inviteCode(hash){
+  return /^#room\/[A-HJ-NP-Z2-9]{16}$/.test(hash)?hash.slice(6):null;
+}
+export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,onCreated,onUnavailable,jitter=Math.random}={}){
+  let creating=invite==='create';
+  const code=creating?Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>alphabet[b%32]).join(''):invite;
   let channel;
   let socket,closed=false,ready=false,label='CONNECTING',failures=0,fullAttempts=0,timer;
   let previous,last=0,sent=0,suspended=false;
@@ -107,7 +114,9 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,onUnavai
     socket=null;ready=false;label=reason;
     clearTimeout(timer);
     try{ws?.close()}catch{}
-    if(reason==='ALL ARENAS FULL'){
+    if(code&&reason!=='RECONNECTING'){
+      closed=true;onUnavailable?.(reason);
+    }else if(reason==='ALL ARENAS FULL'){
       failures=0;
       // Spread returning clients over time instead of synchronizing a rush.
       timer=setTimeout(open,10000*2**Math.min(fullAttempts++,2)+5000*jitter());
@@ -121,7 +130,8 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,onUnavai
     let ws;
     try{
       const query='?suit='+api.suit()+(nickname?'&join=1':'');
-      ws=socket=new Socket(endpoint+query)
+      ws=socket=code?new Socket(endpoint.replace('/ws','/friends')+query+
+        '&action='+(creating?'create':'join'),'riftburn-'+code):new Socket(endpoint+query)
     }
     catch{return retry(socket,'RECONNECTING')}
     let self,key;
@@ -133,7 +143,10 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,onUnavai
       if(closed||ws!==socket)return;
       let state;
       try{state=JSON.parse(data)}catch{return timeout()}
-      if(state?.full)return retry(ws,'ALL ARENAS FULL');
+      if(state?.full){
+        const reason=state.reason==='NO PLAYERS'?'INVITE EXPIRED':state.reason==='ROOM FULL'?'ROOM FULL':'ROOMS BUSY';
+        return retry(ws,code?reason:'ALL ARENAS FULL')
+      }
       if(!self){
         if(typeof state?.id!=='string'||!state.id)return timeout();
         self=state.id;
@@ -149,11 +162,13 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,onUnavai
       if(channel)channel.confirm(state.ack?.[state.p.findIndex(row=>row[1]===self)]);
       ready=true;failures=fullAttempts=0;
       label='';
+      if(creating){creating=false;onCreated?.(code)}
       clearTimeout(timer);timer=setTimeout(timeout,5000);
     };
   }
   open();
   return {
+    code,
     get ready(){return ready},
     get status(){return label},
     update(time){

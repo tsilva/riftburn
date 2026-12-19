@@ -159,7 +159,7 @@ aside button:hover,aside button:focus{background:#833c1d}
 html,body{overscroll-behavior:none}
 #stage:has(#pad:not([hidden])){touch-action:none}
 #loading{max-width:min(360px,90vw);text-align:center;background:#240909;color:#ffe8b5;border:1px solid #aa5a34;font:700 16px system-ui}
-#loading::backdrop{background:#080307bf}
+#invite::backdrop,#loading::backdrop{background:#080307bf}
 #loading button{font:inherit;background:#46251a;color:inherit;padding:12px 20px;cursor:pointer;border:1px solid #cb8456}
 #stage{position:fixed;inset:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);-webkit-touch-callout:none;-webkit-user-select:none}
 #mobile-home{
@@ -282,3 +282,12 @@ html,body{overscroll-behavior:none}
 #pad [data-pad=fang]{right:4%}
 #pad [data-pad=hook]{right:calc(4% + 1.33 * var(--unit))}
 #pad [data-pad=dash]{right:calc(4% + 2.66 * var(--unit))}
+
+#invite{width:min(450px,94vw);padding:20px;background:#1a0c0b;color:#ffe7bc;border:1px solid #bc642d;box-shadow:inset 0 3px #ef5c22;font:14px/1.35 system-ui}
+#invite h2{margin:0 0 14px;font:bold 22px monospace;letter-spacing:2px;text-transform:uppercase}
+#invite input{width:100%;padding:12px 8px;user-select:text;background:#0d070a;color:inherit;border:1px solid #8e5335;font:14px monospace}
+#invite p{margin:10px 0 16px}
+#invite div{display:flex;gap:10px}
+#invite button{flex:1;min-height:44px;background:linear-gradient(#482625,#2c1718);color:inherit;border:1px solid #bc642d;cursor:pointer;font:bold 16px monospace;text-transform:uppercase}
+#invite button:first-child{background:linear-gradient(#e54210,#98170c);border-color:#ff883a}
+#invite :focus-visible{outline:2px solid #ffbf5d;outline-offset:2px}

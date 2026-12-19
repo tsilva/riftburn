@@ -73,21 +73,22 @@ require('./simulation.cjs')(`
  const offline=false;
  let from='home',asked=0;
  function audioInit(){}
- function askName(){asked++}
+ function askName(value){invitation=value;asked++}
  pad={inLandscape:fn=>fn(),reset(){},sync(){}};
  ${menus}
  ${settings}
  ${actions}
- assert.deepEqual(names.home,['JOIN ARENA','CONTROLS','OPTIONS']);
+ assert.deepEqual(names.home,['JOIN PUBLIC ARENA','START PRIVATE ARENA','CONTROLS','OPTIONS']);
  assert.deepEqual(names.pause,['RESUME','CONTROLS','OPTIONS','END MATCH']);
- assert.deepEqual(names.unavailable,['JOIN ARENA','MAIN MENU']);
+ assert.deepEqual(names.unavailable,['TRY AGAIN','MAIN MENU']);
  action();assert.equal(asked,1);
- sel=1;action();assert.equal(page,'controls');back();sel=2;action();assert.equal(page,'options');
+ sel=1;action();assert.equal(invitation,'create');
+ sel=2;action();assert.equal(page,'controls');back();sel=3;action();assert.equal(page,'options');
  assert.equal(names.options[0],'MOUSE SPEED');
  const before=opts.sens;
  action();assert.equal(opts.sens,before+1);assert.equal(opts.skill,1);
  back();assert.equal(page,'home');
- menu('unavailable');action();assert.equal(asked,2);
+ menu('unavailable');action();assert.equal(asked,3);assert.equal(invitation,'create');
  sel=1;action();assert.equal(page,'home');
  console.log('Public menu, options and connection retry passed')
 `);

@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {connectRoom,endpoint,readHighScores} from '../src/room.js';
+import {allowedName} from '../src/nicknames.js';
+import {connectRoom,endpoint,readHighScores,inviteCode} from '../src/room.js';
 import {registerHooks} from 'node:module';
+import simulate from './simulation.cjs';
 import roster from '../image-assets/avatars/roster.json' with {type:'json'};
 const avatarCount=4+roster.characters.length;
 
@@ -657,7 +659,8 @@ test('an empty room draws a fresh starting map each time it reopens',t=>{
     const client=receiver();
     room.attach(id,client,false,0);
     room.frame();
-    assert.deepEqual([client.state.m,client.state.r,client.state.left],[map,1,120]);
+    assert.deepEqual([client.state.m,client.state.r],[map,1]);
+    assert.equal(client.state.left,120-client.state.t);
     room.remove(id);
     assert.equal(room.match,null);
   }
@@ -900,26 +903,39 @@ test('public arenas thin the swarm as players join and restore it as they leave'
   check([people[0]],11);
 });
 
-test('empty public arenas start with scored pilots exactly once, even across repeated joins',t=>{
-  const random=t.mock.method(Math,'random');
+test('empty public arenas simulate combat before the first spawn exactly once, even across repeated joins',t=>{
+  let seed=100;
+  const random=t.mock.method(Math,'random',()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296));
   const people=[['one',{suit:0,impSeats:true}],['two',{suit:1,impSeats:true}]];
   for(const [roll,count] of [[0,1],[.5,2],[.999,3]]){
     const match=createMatch(()=>0,undefined,true);
+    if(count===3)match.roster([]); // Existing swarm seats precede the entrant.
     random.mock.mockImplementationOnce(()=>roll);
     match.roster(people.slice(0,1));
-    const first=match.step(.05);
+    const first=match.step(0);
     const scores=s=>s.p.filter(row=>row[1].startsWith('pilot:')).map(row=>[row[1],row[3][7]]);
     const opening=scores(first);
     assert.equal(opening.length,count);
-    assert.equal(new Set(opening.map(([,kills])=>kills)).size,count);
-    assert(opening.every(([,kills])=>[1,2,3].includes(kills)));
-    assert.equal(first.p.filter(row=>!row[1]&&row[6]===-2).length,11-count);
-    assert(first.p.every(row=>row[3][8]===0));
-    assert.equal(first.left,120);
-    assert.deepEqual(first.f,[]);
+    assert(first.t>=4&&first.t<=7);
+    assert.equal(first.left,120-first.t);
+    assert.equal(first.p.filter(row=>!row[1]).length,11-count);
+    const total=index=>first.p.reduce((sum,row)=>sum+row[3][index],0);
+    assert(total(8)>0);
+    assert.equal(total(7),total(8));
+    const entrant=first.p.find(row=>row[1]==='one');
+    assert.deepEqual(entrant[3].slice(4,11),[100,25,1,0,0,0,2.5]);
+    assert.deepEqual(entrant[4],[0,48,0,0,0,0]);
+    assert(first.f.every(([killer,victim])=>killer!==entrant[0]&&victim!==entrant[0]));
+    simulate(`
+      startMatch();room={};
+      assert(arena.receive('one',${JSON.stringify(first)}));
+      assert.equal(me.kills,0);assert.equal(me.deaths,0);
+      assert.equal(clock,${first.t});
+    `);
     for(const roster of [people.slice(0,1),people,people.slice(1)]){
       match.roster(roster);
-      const state=match.step(.05);
+      const state=match.step(0);
+      assert.equal(state.t,first.t);
       assert.deepEqual(scores(state),opening);
       for(const [id] of roster)assert.equal(state.p.find(row=>row[1]===id)[3][7],0)
     }
@@ -938,7 +954,8 @@ test('a pending seat does not keep an empty public match alive',t=>{
   room.control(b.id,'{"nickname":"ACE","impSeats":true}');
   t.mock.timers.tick(50);
   assert.notEqual(room.match,previous);
-  assert(client.state.p.some(row=>row[1].startsWith('pilot:')&&row[3][7]>0));
+  assert(client.state.p.some(row=>row[1].startsWith('pilot:')));
+  assert(client.state.left<120);
   room.remove(b.id)
 });
 
@@ -953,8 +970,11 @@ test('public pilots stagger visits, keep their identity across maps and yield to
   const start=at(0),opening=pilots(start).map(row=>identity(start,row));
   assert.equal(start.p.length,12);
   assert.equal(pilots(at(29999)).length,opening.length);
-  assert.equal(at(120000).nextIn,5);
-  const reset=at(125000);
+  const deadline=start.left*1000;
+  assert.equal(at(deadline).nextIn,5);
+  const reset=at(deadline+5000);
+  assert.equal(reset.left,120);
+  assert.equal(reset.t,0);
   assert.equal(reset.r,2);
   assert.deepEqual(pilots(reset).map(row=>identity(reset,row)),opening);
   assert(reset.p.every(row=>row[3][7]===0));
@@ -1005,7 +1025,8 @@ test('public pilots compete with player gear without taking a connection or a hi
     match.roster([['one',{suit:0,nickname:'ACE',impSeats:true}]]);
     const openingScores=new Map();
     let shots=false,looted=false,jumped=false;
-    for(;now<120000;now+=50){
+    const deadline=match.step(0).left*1000;
+    for(;now<deadline;now+=50){
       match.input('one',[1,0,0,Math.sin(now/3000)*3,0,1,1,0]);
       const state=match.step(.05);
       for(const row of state.p)if(row[1].startsWith('pilot:')){
@@ -1021,4 +1042,101 @@ test('public pilots compete with player gear without taking a connection or a hi
     assert.deepEqual(end.split.map(row=>row[0]),[0]);
     assert.deepEqual(published.map(r=>[r.category,r.scores.map(s=>s.name)]),[['mixed',['ACE']]])
   }finally{Math.random=original}
+});
+
+test('moderation applies to assigned names, legacy scores and new records',async()=>{
+  const rejected=['<b>','A\nB','NΑME','SH1T','FUCK','NAZ1','HITLER','BOT','YOU','LENGTH123',null];
+  assert(rejected.every(n=>!allowedName(n)));
+  const match=createMatch();
+  match.roster(rejected.map((nickname,i)=>['user'+i,{nickname,suit:0}]));
+  assert(match.step(.05).p.every(p=>allowedName(p[7])));
+  const clean={name:'CLASSIC',kills:4,suit:1},blocked={...clean,name:'SH1T',kills:99};
+  const data=new Map([['highScores',[blocked,clean]]]);
+  const storage={get:k=>data.get(k),put:(k,v)=>data.set(k,v),transaction:fn=>fn(storage)};
+  const lobby=new Crucible({storage});
+  assert.deepEqual(await lobby.readScores(),[clean]);
+  await lobby.recordScores([blocked,clean],'mixed');
+  assert.deepEqual(data.get('highScores'),[clean]);
+  assert.deepEqual(data.get('highScores/mixed'),[clean]);
+  assert.deepEqual(await readHighScores(async()=>Response.json([blocked,clean])),[clean])
+});
+
+test('one private link survives reconnects and never enters a public URL',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  let ws,shown=0,error;
+  class Socket{
+    constructor(url,protocol){ws=this;this.url=url;this.protocol=protocol}
+    send(){}
+    close(){}
+  }
+  const link=connectRoom({suit:()=>1,receive:()=>true},{Socket,invite:'create',nickname:'ACE',
+    onCreated:code=>{assert.equal(code,link.code);shown++},onUnavailable:r=>error=r});
+  assert.equal(inviteCode('#room/'+link.code),link.code);
+  for(const hash of ['#room/',' #room/'+link.code,'#room/'+link.code+'!','#room/<script>'])assert.equal(inviteCode(hash),null);
+  for(const action of ['create','join']){
+    assert.equal(ws.protocol,'riftburn-'+link.code);
+    assert.equal(ws.url,endpoint.replace('/ws','/friends')+'?suit=1&join=1&action='+action);
+    ws.onmessage({data:'{"id":"a"}'});ws.onmessage({data:'{}'});
+    assert.equal(shown,1);
+    ws.onclose();t.mock.timers.tick(1000)
+  }
+  ws.onmessage({data:'{"full":true,"reason":"NO PLAYERS"}'});
+  assert.equal(error,'INVITE EXPIRED');
+  link.leave()
+});
+
+test('private directory evicts the last player, stale callbacks and pending handshakes safely',async t=>{
+  t.mock.timers.enable({apis:['setInterval','Date'],now:100});
+  const data=new Map(),pool=new Map(),jobs=[];
+  const storage={get:k=>structuredClone(data.get(k)),put:(k,v)=>data.set(k,structuredClone(v))};
+  const ROOM={idFromName:name=>name,get(name){
+    if(!pool.has(name))pool.set(name,new Crucible({storage,waitUntil:p=>jobs.push(p)},{ROOM}));
+    return pool.get(name)
+  }};
+  const directory=ROOM.get('friends-directory');
+  const seat=(code,action='join')=>directory.findSeat(code,false,action);
+  assert.equal((await seat('old')).reason,'NO PLAYERS');
+  const host=await seat('old','create'),room=ROOM.get('friends-0');
+  assert(room.attach(host.id,receiver(),false,0));
+  const guest=await seat('old');
+  assert(room.attach(guest.id,receiver(),false,0));
+  room.remove(host.id);
+  const pending=await seat('old');
+  assert(pending.id);
+  room.remove(guest.id);
+  await Promise.all(jobs);
+  assert.equal(room.match,null);
+  assert.equal(room.clients.size,0);
+  assert.deepEqual(data.get('friends'),[null]);
+  assert.equal((await seat('old')).reason,'NO PLAYERS');
+  const other=await seat('new','create');
+  assert.equal(other.index,0);
+  await directory.releaseRoom(0,'old');
+  assert.deepEqual(data.get('friends'),['new']);
+  t.mock.timers.tick(5100);
+  await Promise.all(jobs);
+  assert.deepEqual(data.get('friends'),[null]);
+});
+
+test('private opening waits for Play or a second participant, then never pauses again',t=>{
+  t.mock.timers.enable({apis:['setInterval','Date'],now:100});
+  for(const solo of [true,false]){
+    const room=new Crucible({});
+    const host=room.reservePrivate(false,0,'code','create'),client=receiver();
+    room.attach(host.id,client,false,0);
+    const paused='[0,0,4,0,0,1,0,0]';
+    room.control(host.id,paused);
+    t.mock.timers.tick(5000);
+    assert.deepEqual([client.state.left,client.state.t],[120,0]);
+    if(solo)room.control(host.id,'[0,0,0,0,0,1,0,0]');
+    else{
+      const guest=room.reservePrivate(false,0,'code','join');
+      room.attach(guest.id,receiver(),false,0);
+      room.remove(guest.id)
+    }
+    room.control(host.id,paused);
+    t.mock.timers.tick(2000);
+    assert.equal(client.state.left,118);
+    room.remove(host.id)
+  }
 });
