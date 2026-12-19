@@ -32,7 +32,9 @@ Your hands dip at takeoff, lean against an air dash and rebound when you land. A
 
 Listen for Chainbreaker’s rattling links, the alternating pitches of Spite & Malice and the bell that rings when Gravebell fires. When your magazine runs dry, your other hand reloads the weapon automatically.
 
-A fresh public arena starts with you and 11 tier 1 enemies. The first AI pilot joins after 2 to 7 seconds if the arena is still quiet. Further arrivals are spaced 30 seconds to 3 minutes apart. Each takes a monster slot. The arena stops adding AI pilots when five pilots are playing, including you.
+When you open an empty public arena, one to three AI pilots are already playing. Each starts with a different score between one and three frags. You start at zero with the full two minutes to play. These starting frags count toward the round result. AI pilots never enter High Scores, and everyone starts at zero on the next map.
+
+The opening lineup has 12 fighters, including you. Tier 1 enemies fill the remaining spots. Further AI pilots arrive 30 seconds to 3 minutes apart while the arena is quiet. Each starts at zero and takes a monster slot. The arena stops adding AI pilots when five pilots are playing, including you.
 
 Each AI pilot gets a play style and a 4 to 12 minute visit. They keep their name, appearance and habits across deaths and maps. Human arrivals shorten the remaining visits. Pilots usually leave after a death, with a short timeout for survivors. They never reserve human seats. When the last person leaves, the arena closes.
 

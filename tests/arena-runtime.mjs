@@ -108,6 +108,7 @@ try{
   await until(()=>humans(spectator).includes(b.id)&&empty.error==='NO PLAYERS','Spectating');
   assert.deepEqual(humans(a),humans(spectator));
   assert.equal(humans(a).length,2);
+  assert(!a.state.p.some(isPilot)&&!c.state.p.some(isPilot));
   assert(!humans(c).includes(b.id));
   await until(()=>[a,b,c].every(p=>p.ready),'Private input sockets');
   for(const p of [a,b,c,spectator])p.link.update(performance.now());
@@ -147,11 +148,12 @@ try{
   assert([0,1,2].includes(openingMap));
   assert.equal(first[0].state.avatars[opening.findIndex(p=>p[1]===first[0].id)],35);
   assert.equal(first[0].state.colors[opening.findIndex(p=>p[1]===first[0].id)],17);
-  assert.equal(opening.filter(p=>!p[1]&&p[6]===-2).length,11);
+  const visitors=opening.filter(isPilot);
+  assert(visitors.length>=1&&visitors.length<=3);
+  assert(visitors.every(row=>[1,2,3].includes(row[3][7])));
+  assert.equal(opening.filter(p=>!p[1]&&p[6]===-2).length,11-visitors.length);
+  assert.equal(opening.find(p=>p[1]===first[0].id)[3][7],0);
   assert.deepEqual(opening.find(p=>p[1]===first[0].id)[4],[0,48,0,0,0,0]);
-  await until(()=>first[0].state.p.some(isPilot),'No pilot joined the quiet arena',9000);
-  const visitor=first[0].state.p.find(isPilot)[1];
-  assert.equal(first[0].state.p.length,12);
   first.push(...Array.from({length:capacity-1},player));
   await until(()=>first.every(ws=>humans(ws).length===capacity),'First room did not fill');
   const ids=new Set(first.map(ws=>ws.id));
@@ -159,10 +161,10 @@ try{
   for(const ws of first){
     assert.equal(ws.state.m,openingMap);
     assert.deepEqual(new Set(humans(ws)),ids);
-    assert.equal(ws.state.p.find(isPilot)?.[1],visitor);
-    assert.equal(new Set(ws.state.colors).size,capacity+1);
+    assert.deepEqual(ws.state.p.filter(isPilot).map(row=>row[1]),visitors.map(row=>row[1]));
+    assert.equal(new Set(ws.state.colors).size,capacity+visitors.length);
     assert.deepEqual(ws.state.colors,first[0].state.colors);
-    assert.equal(new Set(ws.state.p.map(row=>row[7])).size,capacity+1);
+    assert.equal(new Set(ws.state.p.map(row=>row[7])).size,capacity+visitors.length);
   }
   await until(()=>first.every(ws=>ws.sockets[1]?.readyState===WebSocket.OPEN),'No input channel');
   const start=Date.now();

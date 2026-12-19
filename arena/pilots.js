@@ -43,8 +43,20 @@ function pilotVisits(){
         if(!target())shorter=min(shorter,between(15000,75000));
         v.until=time+min(remaining,max(between(12000,27000),shorter))
       }
+      if(!roundId&&people.length===1){
+        const count=1+floor(rand()*3);
+        for(let i=0;i<count;i++)arrive(time)
+      }
       if(!Number.isFinite(next)||visits.size>=target())schedule(time);
       sync()
+    },
+    seedScores(){
+      // Only the opening scoreboard gets a head start. No synthetic kills,
+      // deaths, streaks or feed entries are generated.
+      const scores=[1,2,3];
+      for(const p of players)if(aiPilot(p)){
+        p.kills=scores.splice(floor(rand()*scores.length),1)[0]
+      }
     },
     update(time,elapsed){
       // Prefer leaving during respawn. Bound the wait for surviving pilots

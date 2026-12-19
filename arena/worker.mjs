@@ -19,7 +19,10 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false){
     roster(peers){
       if(visitors)visitors.roster(peers,now());
       else arena.roster(null,peers);
-      if(!roundId)begin(now());
+      if(!roundId&&peers.length){
+        begin(now());
+        visitors?.seedScores()
+      }
     },
     input:arena.input,
     step(elapsed){
@@ -318,15 +321,27 @@ export class Crucible extends DurableObject {
     this.ctx.waitUntil(lobbyStub.recordScores(scores,category).catch(()=>console.warn('High scores unavailable')));
   }
   sync(){
-    if(![...this.clients.values()].some(p=>!p.watch)){
+    const participants=[...this.clients.values()].filter(p=>!p.watch);
+    if(!participants.length){
       for(const [id,p] of this.clients){
         this.clients.delete(id);
         try{p.ws?.close(1000)}catch{}
       }
     }
     if(this.clients.size){
-      const active=[...this.clients.values()].filter(p=>!p.pending&&!p.watch);
-      if(active.length)this.match.roster(active.map(p=>[p.id,{suit:p.suit,color:p.color,nickname:p.nickname,random:p.random,impSeats:p.impSeats}]));
+      const active=participants.filter(p=>!p.pending);
+      const {privateMatch}=participants[0];
+      // A pending handshake reserves a seat but doesn't keep an empty
+      // public match alive or start its clock before the first player.
+      if(!active.length){
+        if(!privateMatch)this.match=null;
+        return;
+      }
+      if(!this.match){
+        this.match=createMatch(Date.now,privateMatch?undefined:(scores,category)=>this.publishScores(scores,category),!privateMatch);
+        this.last=Date.now();
+      }
+      this.match.roster(active.map(p=>[p.id,{suit:p.suit,color:p.color,nickname:p.nickname,random:p.random,impSeats:p.impSeats}]));
     }else{
       clearInterval(this.timer);
       this.match=null;
@@ -449,11 +464,7 @@ export class Crucible extends DurableObject {
   reserve(room,watch,privateMatch=false){
     const id=crypto.randomUUID();
     this.clients.set(id,{id,room,watch,privateMatch,pending:true,last:Date.now()});
-    if(!this.match){
-      this.match=createMatch(Date.now,privateMatch?undefined:(scores,category)=>this.publishScores(scores,category),!privateMatch);
-      this.last=Date.now();
-      this.timer=setInterval(()=>this.frame(),50);
-    }
+    if(this.clients.size===1)this.timer=setInterval(()=>this.frame(),50);
     return {room,id};
   }
 }

@@ -308,7 +308,7 @@ test('only the private input key controls the seat and only the primary socket o
   assert.equal(a.code,1000);
   room.last-=50;room.frame();
   assert.equal(player(b.state)[6],start[6]);
-  assert.equal(b.state.p.filter(p=>p[1]).length,1);
+  assert.deepEqual(b.state.p.filter(p=>p[1]&&!p[1].startsWith('pilot:')).map(p=>p[1]),[second.id]);
   assert(b.state.t>prev.t);
   room.remove(second.id);assert.equal(room.match,null);assert.equal(b.code,1000);
   assert.equal(room.attachInput(keyB),null);
@@ -544,10 +544,11 @@ test('names are sent once per connection, never in the address',t=>{
 
 test('the arena keeps chosen suits and resolves color conflicts without moving anyone',async t=>{
   t.mock.timers.enable({apis:['setInterval']});
-  const room=new Crucible({id:'arena-1'});
+  // Use the private pool so the three requested colors have no other claimants.
+  const room=new Crucible({id:'private'});
   const a=receiver(),b=receiver(),c=receiver();
   for(const [client,suit,color] of [[a,3,17],[b,2,17],[c,0,'17']]){
-    const {id}=await reserve(room);
+    const {id}=room.reservePrivate(false);
     room.attach(id,client,true,suit);
     room.control(id,JSON.stringify({nickname:'TEST'+suit,color}))
   }
@@ -899,6 +900,48 @@ test('public arenas thin the swarm as players join and restore it as they leave'
   check([people[0]],11);
 });
 
+test('empty public arenas start with scored pilots exactly once, even across repeated joins',t=>{
+  const random=t.mock.method(Math,'random');
+  const people=[['one',{suit:0,impSeats:true}],['two',{suit:1,impSeats:true}]];
+  for(const [roll,count] of [[0,1],[.5,2],[.999,3]]){
+    const match=createMatch(()=>0,undefined,true);
+    random.mock.mockImplementationOnce(()=>roll);
+    match.roster(people.slice(0,1));
+    const first=match.step(.05);
+    const scores=s=>s.p.filter(row=>row[1].startsWith('pilot:')).map(row=>[row[1],row[3][7]]);
+    const opening=scores(first);
+    assert.equal(opening.length,count);
+    assert.equal(new Set(opening.map(([,kills])=>kills)).size,count);
+    assert(opening.every(([,kills])=>[1,2,3].includes(kills)));
+    assert.equal(first.p.filter(row=>!row[1]&&row[6]===-2).length,11-count);
+    assert(first.p.every(row=>row[3][8]===0));
+    assert.equal(first.left,120);
+    assert.deepEqual(first.f,[]);
+    for(const roster of [people.slice(0,1),people,people.slice(1)]){
+      match.roster(roster);
+      const state=match.step(.05);
+      assert.deepEqual(scores(state),opening);
+      for(const [id] of roster)assert.equal(state.p.find(row=>row[1]===id)[3][7],0)
+    }
+  }
+});
+
+test('a pending seat does not keep an empty public match alive',t=>{
+  t.mock.timers.enable({apis:['setInterval','Date'],now:100});
+  const room=new Crucible({id:'arena-1'});
+  const a=room.reserve(0),b=room.reserve(0),client=receiver();
+  room.attach(a.id,receiver(),false,0);
+  room.attach(b.id,client,true,0);
+  const previous=room.match;
+  room.remove(a.id);
+  assert.equal(room.match,null);
+  room.control(b.id,'{"nickname":"ACE","impSeats":true}');
+  t.mock.timers.tick(50);
+  assert.notEqual(room.match,previous);
+  assert(client.state.p.some(row=>row[1].startsWith('pilot:')&&row[3][7]>0));
+  room.remove(b.id)
+});
+
 test('public pilots stagger visits, keep their identity across maps and yield to people gradually',()=>{
   let now=0;
   const match=createMatch(()=>now,undefined,true);
@@ -907,25 +950,26 @@ test('public pilots stagger visits, keep their identity across maps and yield to
   const pilots=s=>s.p.filter(row=>row[1].startsWith('pilot:'));
   const identity=(s,row)=>[row[1],row[7],row[6],s.avatars?.[s.p.indexOf(row)]??row[2],s.colors?.[s.p.indexOf(row)]??row[0]];
   match.roster(people.slice(0,1));
-  assert.equal(pilots(at(1900)).length,0);
-  const start=at(7100),first=identity(start,pilots(start)[0]);
+  const start=at(0),opening=pilots(start).map(row=>identity(start,row));
   assert.equal(start.p.length,12);
-  assert.equal(pilots(at(36000)).length,1);
+  assert.equal(pilots(at(29999)).length,opening.length);
   assert.equal(at(120000).nextIn,5);
   const reset=at(125000);
   assert.equal(reset.r,2);
-  assert.deepEqual(identity(reset,pilots(reset)[0]),first);
-  const pair=at(188000);
-  assert.equal(pilots(pair).length,2);
-  assert.equal(pair.p.length,12);
-  const ids=pilots(pair).map(row=>row[1]);
+  assert.deepEqual(pilots(reset).map(row=>identity(reset,row)),opening);
+  assert(reset.p.every(row=>row[3][7]===0));
+  const later=at(188000);
+  assert.equal(pilots(later).length,opening.length+1);
+  assert.equal(pilots(later).at(-1)[3][7],0);
+  assert.equal(later.p.length,12);
+  const ids=pilots(later).map(row=>row[1]);
   match.roster(people);
   const full=at(188050);
   assert.deepEqual(pilots(full).map(row=>row[1]),ids);
-  assert.equal(full.p.length,22);
+  assert.equal(full.p.length,people.length+ids.length);
   assert(people.every(([id])=>full.p.some(row=>row[1]===id)));
-  assert.equal(pilots(at(198000)).length,2);
-  let count=2;
+  assert.equal(pilots(at(198000)).length,ids.length);
+  let count=ids.length;
   for(let t=199000;t<=298000;t+=1000){
     const current=pilots(at(t)).length;
     assert(count-current===0||count-current===1);
@@ -944,7 +988,7 @@ test('public pilots compete with player gear without taking a connection or a hi
   const client=receiver(),{id}=room.reserve(0);
   room.attach(id,client,true,0);
   room.control(id,'{"nickname":"ACE","impSeats":true}');
-  t.mock.timers.tick(7100);
+  t.mock.timers.tick(50);
   assert.equal(room.clients.size,1);
   const pilot=client.state.p.find(row=>row[1].startsWith('pilot:'));
   assert(pilot);
@@ -959,11 +1003,13 @@ test('public pilots compete with player gear without taking a connection or a hi
     const published=[];
     const match=createMatch(()=>now,(scores,category)=>published.push({scores,category}),true);
     match.roster([['one',{suit:0,nickname:'ACE',impSeats:true}]]);
+    const openingScores=new Map();
     let shots=false,looted=false,jumped=false;
     for(;now<120000;now+=50){
       match.input('one',[1,0,0,Math.sin(now/3000)*3,0,1,1,0]);
       const state=match.step(.05);
       for(const row of state.p)if(row[1].startsWith('pilot:')){
+        if(!now)openingScores.set(row[1],row[3][7]);
         shots||=state.discharges.some(([slot])=>slot===row[0]);
         looted||=row[3][18]>2;
         jumped||=row[3][17]>11
@@ -971,7 +1017,7 @@ test('public pilots compete with player gear without taking a connection or a hi
     }
     const end=match.step(.05);
     assert(shots&&looted&&jumped);
-    assert(end.p.some(row=>row[1].startsWith('pilot:')&&row[3][7]>0));
+    assert(end.p.some(row=>row[1].startsWith('pilot:')&&row[3][7]>(openingScores.get(row[1])??0)));
     assert.deepEqual(end.split.map(row=>row[0]),[0]);
     assert.deepEqual(published.map(r=>[r.category,r.scores.map(s=>s.name)]),[['mixed',['ACE']]])
   }finally{Math.random=original}
