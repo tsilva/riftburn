@@ -61,10 +61,10 @@ test('high scores keep the best five distinct names across rooms and restarts',a
     return worker.fetch(new Request(url),{ROOM});
   };
   assert.deepEqual(await readHighScores(load),expected);
-  const latest={...row('MOTH',50,1),avatar:33,color:17};
+  const latest={...row('MOTH',50,3),avatar:35,color:17};
   await lobby.recordScores([latest]);
   assert.deepEqual((await readHighScores(load))[0],latest);
-  for(const avatar of [-1,0,4,34,35,'33'])await assert.rejects(
+  for(const avatar of [-1,0,4,34,36,39,'35'])await assert.rejects(
     readHighScores(async()=>Response.json([{...latest,avatar}])),/Invalid scores/);
   for(const path of ['/recordScores','/scores']){
     assert.equal(worker.fetch(new Request('https://arena.example'+path,{method:'POST'}),{ROOM}).status,404);
@@ -561,7 +561,7 @@ test('the arena keeps chosen suits and resolves color conflicts without moving a
 });
 
 test('all characters survive map changes with four compatible body IDs',()=>{
-  for(let suit=0;suit<34;suit++){
+  for(let suit=0;suit<36;suit++){
     let now=0;
     const match=createMatch(()=>now);
     match.roster([['one',{suit}]]);

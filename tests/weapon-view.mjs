@@ -605,13 +605,19 @@ test('shot timing follows the arena countdown through the pump stroke',()=>{
  assert.equal(pumpTravel(-1),0)
 });
 
-test('pilot expressions and armor each occupy a four-by-four lossless WebP grid',()=>{
- for(const [name,width,alpha] of [['pilots',44,false],['suits',40,true]]){
-  const data=readFileSync('src/'+name+'.webp');
+test('lossless pilot, suit and head sheets cover the full roster',()=>{
+ const folder='image-assets/avatars/';
+ const {characters,rowHeight}=JSON.parse(readFileSync(folder+'roster.json','utf8'));
+ const rosterHeight=characters.length*rowHeight;
+ for(const [file,width,height,alpha] of [
+  ['src/pilots.webp',176,160,false],['src/suits.webp',160,160,true],
+  [folder+'portraits.webp',4*44,rosterHeight,false],[folder+'heads.webp',2*40,rosterHeight,true]
+ ]){
+  const data=readFileSync(file);
   assert.equal(data.toString('ascii',8,16),'WEBPVP8L');
   const header=data.readUInt32LE(21);
-  assert.equal((header&0x3fff)+1,4*width);
-  assert.equal(((header>>14)&0x3fff)+1,4*40);
+  assert.equal((header&0x3fff)+1,width);
+  assert.equal(((header>>14)&0x3fff)+1,height);
   assert.equal(!!(header&0x10000000),alpha)
  }
 });

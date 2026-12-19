@@ -709,8 +709,8 @@ require('./simulation.cjs')(`
    suits.add(next.suit);paints.add(next.color);
    savePlayer(next);assert.deepEqual(savedPlayer(),next);last=next
   }
-  assert.equal(suits.size,34);assert.equal(paints.size,8);
-  for(const bad of [{nickname:'BOT'},{suit:'0'},{suit:34},{suit:-1},{color:-1},{color:32},{color:1.2}]){
+  assert.equal(suits.size,36);assert.equal(paints.size,8);
+  for(const bad of [{nickname:'BOT'},{suit:'0'},{suit:36},{suit:-1},{color:-1},{color:32},{color:1.2}]){
    stored=JSON.stringify({...last,...bad});assert.equal(savedPlayer(),undefined)
   }
   stored='{';assert.equal(savedPlayer(),undefined);
@@ -722,21 +722,21 @@ require('./simulation.cjs')(`
 
 require('./simulation.cjs')(`
  function connectRoom(api,opts){
-  assert.equal(api.suit(),33);assert.equal(opts.color,0);
+  assert.equal(api.suit(),35);assert.equal(opts.color,0);
   return {ready:true,leave(){}}
  }
- online('PILOT',false,33,0);
- assert.equal(me.id,1);assert.equal(me.suit,33);
- arena.roster('self',[['other',{suit:4,color:17}]]);
+ online('PILOT',false,35,0);
+ assert.equal(me.id,3);assert.equal(me.suit,35);
+ arena.roster('self',[['other',{suit:34,color:17}]]);
  resetArena();
  const snap=arena.snapshot();
  assert(arena.receive('self',snap));
- assert.equal(me.color,0);assert.equal(me.id,1);assert.equal(me.suit,33);
+ assert.equal(me.color,0);assert.equal(me.id,3);assert.equal(me.suit,35);
  const other=players.find(p=>p.peer==='other');
  assert.equal(palette(other),humanColors[17]);
  leaveRemains(other,1);assert.equal(palette(corpses.at(-1)),humanColors[17]);
- assert.equal(corpses.at(-1).suit,4);
- for(const avatars of [[],null,{},snap.avatars.map(()=>34),snap.avatars.map(()=>-1),snap.avatars.map(()=>1)]){
+ assert.equal(corpses.at(-1).suit,34);
+ for(const avatars of [[],null,{},snap.avatars.map(()=>36),snap.avatars.map(()=>-1),snap.avatars.map(()=>1)]){
   assert(!arena.receive('self',{...snap,avatars}))
  }
  assert(arena.receive('self',{...snap,avatars:undefined}));

@@ -128,7 +128,7 @@ try{
       constructor(address){super(address);ws.sockets.push(this)}
     }
     ws.link=connectRoom({
-      suit:()=>33,hidden:()=>false,controls:()=>[1,0,0,ws.turn,0,1,+(samples%8<3),0],
+      suit:()=>35,hidden:()=>false,controls:()=>[1,0,0,ws.turn,0,1,+(samples%8<3),0],
       receive(id,state){
         if(ws.id)assert.equal(id,ws.id);
         ws.id=id;ws.frames++;ws.state=state;
@@ -142,7 +142,7 @@ try{
   const first=[player()];
   await until(()=>first[0].state?.p.length===12,'Extra Imp seats missing');
   const opening=first[0].state.p;
-  assert.equal(first[0].state.avatars[opening.findIndex(p=>p[1]===first[0].id)],33);
+  assert.equal(first[0].state.avatars[opening.findIndex(p=>p[1]===first[0].id)],35);
   assert.equal(first[0].state.colors[opening.findIndex(p=>p[1]===first[0].id)],17);
   assert.equal(opening.filter(p=>!p[1]&&p[6]===-2).length,11);
   assert.deepEqual(opening.find(p=>p[1]===first[0].id)[4],[0,48,0,0,0,0]);
@@ -165,7 +165,7 @@ try{
       const {p:rows,colors}=first[0].state;
       finalScores=rows.filter(p=>p[1]&&p[3][7]>0)
         .sort((a,b)=>b[3][7]-a[3][7]).slice(0,5)
-        .map(p=>({name:p[7],kills:p[3][7],suit:p[2],avatar:33,color:colors?.[rows.indexOf(p)]??p[0]}));
+        .map(p=>({name:p[7],kills:p[3][7],suit:p[2],avatar:35,color:colors?.[rows.indexOf(p)]??p[0]}));
     }
     for(const ws of first){
       assert(ws.link.ready);

@@ -1369,7 +1369,7 @@ const arena={
   if(s.recovery!==undefined&&(!finiteList(s.recovery,s.p.length)||
      !s.recovery.every(n=>Number.isInteger(n)&&n>=0&&n<=recoveryTarget)))return false;
   if(s.avatars!==undefined&&(!Array.isArray(s.avatars)||s.avatars.length!==s.p.length||
-     !s.avatars.every(i=>Number.isInteger(i)&&i>=0&&i<34)))return false;
+     !s.avatars.every(i=>Number.isInteger(i)&&i>=0&&i<36)))return false;
   if(s.colors!==undefined&&(!Array.isArray(s.colors)||s.colors.length!==s.p.length||!s.colors.every(validColor)))return false;
   const next=[],seen=new Set();
   for(const row of s.p){
@@ -4480,13 +4480,18 @@ function drawPreviews(){
  }
 }
 const portraitGrid=joinForm.querySelector('.avatars');
-function revealCharacter(){
+function revealCharacter(keepVisible=false){
  const id=Number(joinForm.elements.suit.value),tile=portraitGrid.children[id];
  document.getElementById('character-name').textContent=avatars[id]+' '+(id+1)+'/'+avatars.length;
- const dy=tile.getBoundingClientRect().top-portraitGrid.getBoundingClientRect().top;
- if(dy<0||dy+tile.offsetHeight>portraitGrid.clientHeight)portraitGrid.scrollTop+=dy-2
+ const grid=portraitGrid.getBoundingClientRect(),bounds=tile.getBoundingClientRect();
+ if(keepVisible&&bounds.top>=grid.top&&bounds.bottom<=grid.bottom)return;
+ // Start on a full page even when the saved or rolled character is midway through it.
+ const style=getComputedStyle(portraitGrid);
+ const pageSize=style.getPropertyValue('--columns')*style.getPropertyValue('--rows');
+ const first=portraitGrid.children[id-id%pageSize];
+ portraitGrid.scrollTop+=first.getBoundingClientRect().top-grid.top-parseFloat(style.paddingTop)
 }
-portraitGrid.onchange=revealCharacter;
+portraitGrid.onchange=()=>revealCharacter(true);
 new ResizeObserver(()=>{if(joinDialog.open)revealCharacter()}).observe(portraitGrid);
 for(const button of joinForm.querySelectorAll('[data-page]')){
  button.onclick=()=>{

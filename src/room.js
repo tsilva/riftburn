@@ -11,7 +11,7 @@ export async function readHighScores(request=fetch,category=''){
     typeof p?.name==='string'&&/^[A-Z0-9]{1,8}$/.test(p.name)&&
     Number.isInteger(p.kills)&&p.kills>0&&p.kills<1000&&
     [0,1,2,3].includes(p.suit)&&
-    (p.avatar===undefined||Number.isInteger(p.avatar)&&p.avatar>=4&&p.avatar<34&&p.avatar%4===p.suit)&&
+    (p.avatar===undefined||Number.isInteger(p.avatar)&&p.avatar>=4&&p.avatar<36&&p.avatar%4===p.suit)&&
     (p.color===undefined||Number.isInteger(p.color)&&p.color>=0&&p.color<32)))throw Error('Invalid scores');
   return rows;
 }
