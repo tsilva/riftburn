@@ -23,8 +23,8 @@ export function createMatch(now=Date.now,onFinish=()=>{}){
       const time=now();
       if(time>=deadline&&!nextIn){
         finishArena();
-        const scores=rankedPlayers().filter(p=>p.peer&&p.kills>0)
-          .slice(0,5).map(({name,kills,deaths,id,color})=>({name,kills,deaths,suit:id,color}));
+        const scores=topFive([],players.filter(p=>p.peer&&p.kills>0))
+          .map(({name,kills,id,color})=>({name,kills,suit:id,color}));
         if(scores.length)onFinish(scores,mixed?'mixed':'players');
       }
       if(time>=deadline+breakSeconds*1000){
@@ -46,11 +46,16 @@ const capacity=20,privateCapacity=32,arenaCount=10;
 const lobby='matchmaker';
 const names=Array.from({length:arenaCount},(_,i)=>'arena-'+(i+1));
 
-// Keep one best completed round per nickname. A stable sort preserves
-// the incumbent when two rounds have identical frags and deaths.
+// Tied frags preserve existing records, then roster order within a round.
+// Live match standings have a separate tie-break.
 function topFive(previous,round){
-  const sorted=previous.concat(round).sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths);
+  const sorted=previous.concat(round).sort((a,b)=>b.kills-a.kills);
   return sorted.filter((row,i)=>sorted.findIndex(r=>r.name===row.name)===i).slice(0,5);
+}
+
+// Older records and in-flight rounds can still include deaths.
+function scoreFields({name,kills,suit,color}){
+  return color===undefined?{name,kills,suit}:{name,kills,suit,color};
 }
 
 async function highScores(url,rooms,ctx){
@@ -284,7 +289,8 @@ export class Crucible extends DurableObject {
   }
   async readScores(category){
     if(category!==undefined&&!['mixed','players'].includes(category))throw Error('Unknown score category');
-    return await this.ctx.storage.get(category?'highScores/'+category:'highScores')??[];
+    const rows=await this.ctx.storage.get(category?'highScores/'+category:'highScores')??[];
+    return rows.map(scoreFields);
   }
   async recordScores(round,category){
     // Only arena objects call this RPC. No public submission endpoint.
@@ -294,7 +300,7 @@ export class Crucible extends DurableObject {
       for(const key of keys){
         const previous=await tx.get(key)??[];
         const scores=topFive(previous,round);
-        if(scores.some((row,i)=>row!==previous[i]))await tx.put(key,scores);
+        if(scores.some((row,i)=>row!==previous[i]))await tx.put(key,scores.map(scoreFields));
       }
     });
   }

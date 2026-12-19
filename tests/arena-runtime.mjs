@@ -163,8 +163,8 @@ try{
     if(first[0].state.nextIn&&!finalScores){
       const {p:rows,colors}=first[0].state;
       finalScores=rows.filter(p=>p[1]&&p[3][7]>0)
-        .sort((a,b)=>b[3][7]-a[3][7]||a[3][8]-b[3][8]||a[0]-b[0]).slice(0,5)
-        .map(p=>({name:p[7],kills:p[3][7],deaths:p[3][8],suit:p[2],color:colors?.[rows.indexOf(p)]??p[0]}));
+        .sort((a,b)=>b[3][7]-a[3][7]).slice(0,5)
+        .map(p=>({name:p[7],kills:p[3][7],suit:p[2],color:colors?.[rows.indexOf(p)]??p[0]}));
     }
     for(const ws of first){
       assert(ws.link.ready);
@@ -193,7 +193,7 @@ try{
     assert(first.every(ws=>ws.state.r===2&&ws.state.m===1));
     assert(finalScores?.length>0);
     assert.deepEqual(await scores(),finalScores);
-    console.log('Stored high scores match the final standings of round one');
+    console.log('Stored high scores match the frag totals of round one');
   }
   console.log(capacity,'sessions received at least',Math.min(...first.map(ws=>ws.frames)),'frames over',duration/1000,'seconds');
 

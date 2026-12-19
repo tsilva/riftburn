@@ -45,12 +45,12 @@ test('high scores keep the best five distinct names across rooms and restarts',a
     put(key,value){writes++;data.set(key,structuredClone(value))}
   };
   const lobby=new Crucible({storage});
-  const row=(name,kills,deaths=3,suit=0)=>({name,kills,deaths,suit});
+  const row=(name,kills,suit=0)=>({name,kills,suit});
   assert.deepEqual(await lobby.readScores(),[]);
   await lobby.recordScores([row('GOOSE',12),row('RAT',5),row('OWL',7),row('BEAN',9),row('FROG',4)]);
-  await lobby.recordScores([row('RAT',12,2,1),row('PIE',7),row('OWL',7,4),row('DOG',1)]);
-  const expected=[row('RAT',12,2,1),row('GOOSE',12),row('BEAN',9),row('OWL',7),row('PIE',7)];
-  await lobby.recordScores([row('RAT',12,2,3),row('GOOSE',8),row('ELF',7)]);
+  await lobby.recordScores([row('RAT',12,1),row('PIE',7),row('OWL',7,3),row('DOG',1)]);
+  const expected=[row('GOOSE',12),row('RAT',12,1),row('BEAN',9),row('OWL',7),row('PIE',7)];
+  await lobby.recordScores([row('RAT',12,3),row('GOOSE',8),row('ELF',7)]);
   assert.equal(writes,2);
   const restored=new Crucible({storage});
   assert.deepEqual(await restored.readScores(),expected);
@@ -64,7 +64,7 @@ test('high scores keep the best five distinct names across rooms and restarts',a
   for(const path of ['/recordScores','/scores']){
     assert.equal(worker.fetch(new Request('https://arena.example'+path,{method:'POST'}),{ROOM}).status,404);
   }
-  for(const invalid of [null,[row('X',0)],[row('<script>',20)],[row('OWL',1,0,9)],Array(6).fill(row('F',7))])
+  for(const invalid of [null,[row('X',0)],[row('<script>',20)],[row('OWL',1,9)],Array(6).fill(row('F',7))])
     await assert.rejects(readHighScores(async()=>Response.json(invalid)),/Invalid scores/);
   await assert.rejects(readHighScores(async()=>new Response(null,{status:503})),/unavailable/);
 });
@@ -763,13 +763,16 @@ test('mixed and human-only boards stay separate while legacy records survive',as
   const data=new Map();
   const storage={get:key=>data.get(key),put:(key,v)=>data.set(key,v),transaction:fn=>fn(storage)};
   const lobby=new Crucible({storage});
-  const row=(name,kills)=>({name,kills,deaths:0,suit:1});
-  await lobby.recordScores([row('OLD',40)]);
+  const row=(name,kills)=>({name,kills,suit:1});
+  data.set('highScores',[{...row('OLD',40),deaths:9}]);
+  assert.deepEqual(await lobby.readScores(),[row('OLD',40)]);
+  await lobby.recordScores([{...row('TIED',40),deaths:0},{...row('OLD',40),suit:2,deaths:0}]);
+  assert.deepEqual(data.get('highScores'),[row('OLD',40),row('TIED',40)]);
   await lobby.recordScores([row('ONE',30)],'mixed');
   await lobby.recordScores([row('ONE',11),row('TWO',15)],'players');
   const rooms={idFromName:s=>s,get:()=>lobby};
   const get=url=>worker.fetch(new Request(url+'?ignored=1'),{ROOM:rooms});
-  assert.deepEqual(await readHighScores(get),[row('OLD',40),row('ONE',30),row('TWO',15)]);
+  assert.deepEqual(await readHighScores(get),[row('OLD',40),row('TIED',40),row('ONE',30),row('TWO',15)]);
   assert.deepEqual(await readHighScores(get,'mixed'),[row('ONE',30)]);
   assert.deepEqual(await readHighScores(get,'players'),[row('TWO',15),row('ONE',11)]);
   await assert.rejects(readHighScores(get,'other'));
@@ -780,8 +783,8 @@ test('mixed and human-only boards stay separate while legacy records survive',as
 test('one bot interval classifies the round even after the eighth human joins',()=>{
   const peers=Array.from({length:8},(_,i)=>['id'+i,{suit:i%4,nickname:'P'+i}]);
   for(const size of [7,8]){
-    let now=0,kind;
-    const match=createMatch(()=>now,(_,category)=>kind=category);
+    let now=0,kind,scores;
+    const match=createMatch(()=>now,(rows,category)=>{scores=rows;kind=category});
     match.roster(peers.slice(0,size));match.step(.05);match.roster(peers);
     // Close the 14 m gap between galleries before firing Pulse.
     for(let i=1;i<=130;i++){
@@ -791,6 +794,8 @@ test('one bot interval classifies the round even after the eighth human joins',(
     }
     now=120000;const end=match.step(.05);
     assert.equal(kind,size===7?'mixed':'players');
+    assert(scores.length>0);
+    for(const score of scores)assert.deepEqual(Object.keys(score).sort(),['color','kills','name','suit']);
     assert(end.split.some(([slot,h])=>slot===2&&h>0));
   }
 });

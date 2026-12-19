@@ -4203,9 +4203,15 @@ function row(i,x,y,w,label,size=2){
  }
  heavy(label,x+39,y+round((28-size*7)/2),size,selct?'#fff5d5':'#d7c2a8');
 }
-// Paint the table once per response. Even the portraits are static here.
-function recordsPanel(rows,message){
- const previous=g,w=232,h=rows?.length?134:150;
+// Both layouts use the full HUD sprite without resampling the face.
+function recordPortrait(row,x,y){
+ const paint=row&&(humanColors[row.color]??colors[row.suit]);
+ bevel(x-23,y-21,46,42,paint?.[1]??'#59372f',ink,paint?.[2]??'#301a19');
+ if(paint&&pilotRow)g.drawImage(pilotRow(paint,row.suit),0,0,44,40,x-22,y-20,44,40);
+ else skull(x,y,1.4,paint?.[1]??'#533635')
+}
+function recordsPanel(rows,message,stacked=false){
+ const previous=g,w=stacked?264:306,h=stacked?258:150;
  g=surface(w,h);
  rect(0,0,w,h,'#090407d9');
  bevel(2,2,w-4,h-4,'#e28a40','#281419','#6e2819');
@@ -4214,12 +4220,12 @@ function recordsPanel(rows,message){
  rect(7,6,w-14,21,gradient(6,21,'#572219','#2c1010','#1b0c0d'));
  for(const side of [1,-1]){
   g.save();g.translate(w/2,0);g.scale(side,1);
-  rect(101,16,5,1,'#d56426');
+  rect(101,16,w/2-115,1,'#d56426');
   poly(gold,99,13,102,16,99,19,96,16);
   g.restore()
  }
  // A little two-handled gold cup.
- g.save();g.translate(33,6);
+ g.save();g.translate(w/2-83,6);
  for(const side of [1,-1]){
   g.save();g.scale(side,1);
   rect(4,3,6,2,gold);rect(8,5,2,3,'#ea8629');rect(5,8,4,2,'#be591b');
@@ -4229,24 +4235,37 @@ function recordsPanel(rows,message){
  rect(-6,2,12,7,'#ffb733');rect(-4,9,8,2,'#ea7b17');rect(-2,11,4,1,'#b6511a');
  rect(-7,1,14,2,'#fff2a1');rect(-4,3,2,5,'#ffeb85');rect(4,3,2,5,'#dd6815');
  g.restore();
- heavy('HIGH SCORES',127,9,2,gradient(9,14,'#fff9d8','#ffdd8a','#ff8629'),'center');
+ heavy('HIGH SCORES',w/2+11,9,2,gradient(9,14,'#fff9d8','#ffdd8a','#ff8629'),'center');
  rect(7,27,w-14,1,'#995129');
  if(rows?.length){
-  for(const [label,x,align] of [['RANK',22,'center'],['PLAYER',57,'left'],['FRAGS',176,'right'],['DEATHS',220,'right']])
-   txt(label,x,31,1,'#e49c61',align);
   for(let i=0;i<5;i++){
-   const y=41+i*17,row=rows[i],color=i?bone:'#ffe486';
-   rect(8,y,w-16,16,i?(i%2?'#25171b':'#1b1115'):gradient(y,16,'#7e390b','#48200b'));
-   if(!i){rect(8,y,2,16,gold);rect(w-10,y,2,16,gold)}
-   txt('0'+(i+1),22,y+5,1,row?[gold,'#dce4ee','#ed975b',dim,dim][i]:'#79564b','center',1,2);
-   if(!row){txt('OPEN',57,y+5,1,'#a5816f','left',0,2);continue}
-   const paint=humanColors[row.color]??colors[row.suit];
-   bevel(34,y,18,16,paint[1],ink,paint[2]);
-   if(pilotRow)g.drawImage(pilotRow(paint,row.suit),0,0,44,40,35,y+1,16,14);
-   else skull(43,y+8,.6,paint[1]);
-   txt(row.name,57,y+3,1.5,color,'left',0,1);
-   txt(row.kills,176,y+1,row.kills>=100?1.5:2,i?'#ffb057':'#fff39b','right',1,1,2);
-   txt(row.deaths,220,y+1,2,'#ceb7aa','right');
+   const row=rows[i],x=37+i*58,first=i===0;
+   const metal=row?[gold,'#dce4ee','#ed975b',dim,dim][i]:'#79564b';
+   const nameColor=first?'#fff5b0':bone,scoreColor=first?'#fff39b':'#ffb057';
+   const unit=row?.kills===1?'FRAG':'FRAGS';
+   if(stacked){
+    const y=51+i*44;
+    rect(8,y-21,w-16,42,first?gradient(y-21,42,'#71330c','#371809'):'#211418');
+    txt(i+1,23,y-7,2,metal,'center',1);
+    recordPortrait(row,60,y);
+    if(!row){txt('OPEN',94,y-4,1,'#a5816f','left',0,2);continue}
+    txt(row.name,94,y-7,2,nameColor);
+    heavy(row.kills,228,y-13,2,scoreColor,'center');
+    txt(unit,228,y+6,1,metal,'center',0,2);
+    continue
+   }
+   rect(x-28,30,56,112,first?gradient(30,112,'#71330c','#371809','#5d2808'):'#211418');
+   if(first){rect(x-28,30,56,1,gold);rect(x-28,141,56,1,gold)}
+   for(const side of [-1,1]){
+    rect(x+side*16-6,38,12,1,metal);
+    rect(x+side*14-4,40,8,1,metal)
+   }
+   txt(i+1,x,35,1,metal,'center',1);
+   recordPortrait(row,x,69);
+   if(!row){txt('OPEN',x,97,1,'#a5816f','center',0,2);continue}
+   txt(row.name,x,95,1,nameColor,'center',0,1,1.3);
+   heavy(row.kills,x,110,2,scoreColor,'center');
+   txt(unit,x,130,1,first?'#ffcd76':'#ca9673','center',0,2);
   }
  }else{
   skull(w/2,65,2.1,gold,'#70200c');
@@ -4257,22 +4276,27 @@ function recordsPanel(rows,message){
  }
  const panel=g.canvas;g=previous;
  panel.setAttribute('aria-label',message||'High scores');
- mobileHome.querySelector('.home-scores').replaceChildren(panel);
  return panel;
 }
 let records;
+function showRecords(rows,message){
+ records=recordsPanel(rows,message);
+ // Keep phone names readable even when the gallery would be under 300px wide.
+ const mobile=rows?.length?recordsPanel(rows,message,true):records;
+ mobileHome.querySelector('.home-scores').replaceChildren(mobile);
+ const description=message||'All-time online high scores. '+rows.map((p,i)=>
+  (i+1)+'. '+p.name+', '+p.kills+(p.kills===1?' frag.':' frags.')).join(' ');
+ screenEl.setAttribute('aria-description',description);
+ mobile.setAttribute('aria-description',description);
+}
 async function loadRecords(){
- records??=recordsPanel(null,'LOADING SCORES');
+ if(!records)showRecords(null,'LOADING SCORES');
  try{
   const rows=await readHighScores();
   if(rows.length)await loadPilots();
-  records=recordsPanel(rows);
-  const description='All-time online high scores. '+rows.map((p,i)=>
-   (i+1)+'. '+p.name+', '+p.kills+' frags, '+p.deaths+' deaths.').join(' ');
-  screenEl.setAttribute('aria-description',description);
-  records.setAttribute('aria-description',description);
+  showRecords(rows);
  }catch{
-  records=recordsPanel(null,'SCORES OFFLINE');
+  showRecords(null,'SCORES OFFLINE');
  }
 }
 if(connectRoom)loadRecords();
@@ -4319,7 +4343,7 @@ function drawMenu(){
  if(page==='home'){
  let shade=g.createLinearGradient(0,0,355,0);shade.addColorStop(0,'#13020744');shade.addColorStop(.68,'#1302076b');shade.addColorStop(1,'#13020700');rect(-OX,-OY,370+OX,360+2*OY,shade);
  drawHomePanel();
- if(records)g.drawImage(records,604-records.width,194);
+ if(records)g.drawImage(records,620-records.width,188);
  }else if(page==='unavailable'){
  rect(116,51,408,253,'#10090def');rect(116,51,408,2,fire);
  heavy('ARENA UNAVAILABLE',320,79,3,gold,'center');

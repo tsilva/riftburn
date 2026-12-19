@@ -167,14 +167,21 @@ html,body{overscroll-behavior:none}
   display:block;margin-bottom:5px;font:bold 14px monospace;
   text-transform:uppercase;letter-spacing:1.6px;color:#ffb453
 }
-.home-scores{width:min(100%,max(232px,37vh))}
+.home-scores{width:min(100%,max(264px,40vh))}
 .home-scores:empty{display:none}
 .home-scores canvas{height:auto}
+@media (orientation:portrait) and (max-height:680px){
+  .home-layout{gap:10px;padding-block:8px}
+  .home-actions header{margin-bottom:10px}
+  .home-info p{padding:6px;font-size:13px}
+  .home-info strong{display:none}
+}
 @media (orientation:landscape) and (min-width:520px){
   .home-layout{grid-template-columns:repeat(2,minmax(0,360px));gap:6vw;align-items:center;padding:10px 4%}
   .home-actions header{margin-bottom:4vh}
   .home-actions canvas{width:min(100%,78vh);margin:auto}
-  .home-scores{width:min(100%,max(232px,48vh))}
+  .home-info:has(.home-scores canvas) p{display:none}
+  .home-scores{width:min(100%,100vh - 24px)}
 }
 @media (max-height:380px){
   .home-actions header{margin-bottom:10px;font-size:12px}

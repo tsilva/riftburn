@@ -12,7 +12,7 @@ Enemies appear only when the live arena is ready. During connection retries and 
 
 Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** in two-minute rounds. You keep your avatar and assigned color across respawns and maps. The leaderboard in the upper right ranks human players by frags and highlights your nickname. Hold Tab to see deaths as well. Both tables show only human players. Bots can still win the round. The kill feed shows an elimination only when a human player is involved. Frag messages identify enemies by type and players by nickname.
 
-**High Scores** on the title screen shows the five best rounds across all online arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. More frags win, then fewer deaths, then the earlier entry. Bots cannot take a spot. Nicknames are shared, so anyone using the same name can improve its record.
+**High Scores** on the title screen shows the five best rounds across all online arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. Only frags count. On a tie, the existing record keeps its place. Players who tie in the same round appear in roster order. Bots cannot take a spot. Nicknames are shared, so anyone using the same name can improve its record.
 
 Human players wear colored armor. The nickname badge above each visible player matches their leaderboard color. Your gloves and forearm plates match your suit. Your hands sway as you walk and swing farther when you sprint. Dual pistols move in alternating steps.
 
