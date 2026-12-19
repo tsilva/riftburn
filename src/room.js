@@ -41,7 +41,7 @@ function needsUpdate(input,previous,elapsed){
 // The primary socket owns the seat and works on its own. Use a separate
 // input session for frequent changes, bounded by work rather than elapsed
 // time. An idle client doesn't need to renew its input connection.
-function inputChannel(primary,key,Socket,deferred){
+function inputChannel(primary,key,Socket,deferred,hidden){
   let link,active=false,closed=false,retry,handshake,watchdog;
   let count=0,sequence=0,ack=0,latest,failed=0,renewAt=0;
   function reset(){
@@ -62,6 +62,7 @@ function inputChannel(primary,key,Socket,deferred){
   function open(){
     retry=null;
     if(closed)return;
+    if(hidden?.()){deferred=true;return}
     let ws;
     try{ws=link=new Socket(endpoint.replace(/\/ws$/,'/input'))}
     catch{return fallback()}
@@ -110,7 +111,7 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,o
   const code=creating?Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>alphabet[b%32]).join(''):invite;
   let channel;
   let socket,closed=false,ready=false,label='CONNECTING',failures=0,fullAttempts=0,timer;
-  let previous,last=0,sent=0,suspended=false;
+  let previous,last=0,sent=0,suspended=false,retryOnReturn=false;
   function retry(ws,reason){
     if(closed||ws!==socket)return;
     channel?.close();channel=null;
@@ -130,6 +131,9 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,o
   }
   function open(){
     if(closed)return;
+    // A background tab can lose its seat when animation frames stop.
+    // Don't keep reserving seats or waking empty hosts while it's hidden.
+    if((failures||fullAttempts)&&api.hidden?.()){retryOnReturn=true;return}
     let ws;
     try{
       const query='?suit='+api.suit()+(nickname?'&join=1':'');
@@ -160,7 +164,7 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,o
       if(!api.receive(self,state))return;
       if(!ready){
         previous=null;last=sent=-Infinity;suspended=false;
-        if(typeof key==='string')channel=inputChannel(ws,key,Socket,creating);
+        if(typeof key==='string')channel=inputChannel(ws,key,Socket,creating,api.hidden);
       }
       if(channel)channel.confirm(state.ack?.[state.p.findIndex(row=>row[1]===self)]);
       ready=true;failures=fullAttempts=0;
@@ -175,6 +179,9 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,o
     get ready(){return ready},
     get status(){return label},
     update(time){
+      if(retryOnReturn&&!closed&&!api.hidden()){
+        retryOnReturn=false;open();return;
+      }
       if(!ready||socket.readyState!==1||socket.bufferedAmount>4096)return;
       // The tab may stop getting animation frames as soon as it hides.
       if(time-last<50&&!api.hidden())return;

@@ -72,12 +72,16 @@ for(const name of lazy){
  if(shared.includes(name)||players.includes(name)){
   const dir=players.includes(name)?'src/avatars/':'src/';
   const image=await readFile(dir+name+'.webp','base64');
-  assert((await readFile(join(pub,chunk.key),'utf8')).includes('data:image/webp;base64,'+image))
+  const data='data:image/webp;base64,'+image;
+  assert((await readFile(join(pub,chunk.key),'utf8')).includes(data));
+  if(players.includes(name)&&name!=='originals')assert(addresses.includes(sha256Of(data)),'Missing avatar digest for '+name);
  }
  if(name.endsWith('-art')){
   const sheet=await readFile(join(pub,chunk.key),'utf8');
   const image=await readFile('src/'+name.slice(0,-4)+'-enemies.webp');
-  assert(sheet.includes(image.toString('base64')));
+  const data='data:image/webp;base64,'+image.toString('base64');
+  assert(sheet.includes(data));
+  assert(addresses.includes(sha256Of(data)),'Missing enemy digest for '+name);
   assert.equal(sheet.split('data:image/webp;base64,').length,2)
  }
  if(tracks.includes(name)){

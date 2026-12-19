@@ -1304,3 +1304,56 @@ test('a creator waiting on the invite dialog needs only one socket',t=>{
   assert.equal(JSON.parse(primary.sent[2])[8],3);
   link.leave();
 });
+
+test('hidden tabs defer matchmaking and reconnects until visible, and leaving cancels retries',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  let hidden=false;
+  const sockets=[];
+  class Socket{
+    constructor(){sockets.push(this)}
+    close(){this.onclose?.()}
+    message(state){this.onmessage({data:JSON.stringify(state)})}
+  }
+  const link=connectRoom({suit:()=>0,hidden:()=>hidden,receive:()=>true},{Socket,jitter:()=>0});
+  sockets[0].message({full:true});
+  hidden=true;
+  t.mock.timers.tick(60000);
+  link.update(60000);
+  assert.equal(sockets.length,1);
+  hidden=false;link.update(60100);link.update(60200);
+  assert.equal(sockets.length,2);
+  sockets[1].message({id:'player'});sockets[1].message({p:[]});
+  hidden=true;sockets[1].close();
+  t.mock.timers.tick(60000);
+  assert.equal(sockets.length,2);
+  hidden=false;link.update(120200);
+  assert.equal(sockets.length,3);
+  hidden=true;sockets[2].close();t.mock.timers.tick(5000);
+  link.leave();hidden=false;link.update(125500);
+  assert.equal(sockets.length,3);
+});
+
+test('a hidden input channel waits for gameplay before reconnecting',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  let hidden=false;
+  const sockets=[];
+  class Socket{
+    constructor(){sockets.push(this)}
+    readyState=1;bufferedAmount=0;sent=[];
+    send(data){this.sent.push(data)}
+    close(){this.readyState=3;this.onclose?.()}
+    message(state){this.onmessage({data:JSON.stringify(state)})}
+  }
+  const link=connectRoom({suit:()=>0,hidden:()=>hidden,paused:()=>hidden,receive:()=>true,
+    controls:()=>[1,0,0,0,0,1,0,0]},{Socket});
+  sockets[0].message({id:'player',input:'key'});
+  sockets[0].message({p:[[0,'player']],ack:[0]});
+  hidden=true;sockets[1].close();
+  t.mock.timers.tick(2000);link.update(2000);
+  assert.equal(sockets.length,2);
+  assert.equal(JSON.parse(sockets[0].sent[0])[2],4);
+  hidden=false;link.update(2100);
+  assert.equal(sockets.length,3);
+  assert.equal(JSON.parse(sockets[0].sent[1])[0],1);
+  link.leave()
+});

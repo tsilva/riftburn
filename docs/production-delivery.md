@@ -7,6 +7,14 @@ The pinned broker reads `VERCEL_TOKEN` through GitHub OIDC from the isolated
 only public settings after synchronization. Staging and promotion each verify
 the registered function inventory, manifest and exact release revision.
 
+Before dispatching a website build, compare the last verified website promotion
+with the intended commit using `git diff --name-only --no-renames <live-sha> <target-sha>`.
+For changes confined to `arena/` or `scripts/build-arena.mjs`, release only the
+arena. Documentation and tests alone need no runtime release. Keep CI on each
+change. Include the website when shared game code changes or the comparison
+is incomplete. Batch compatible website edits into one promotion when possible.
+A new Vite graph versions every chunk, including unchanged media.
+
 Run **Production delivery** on main as the owner after the exact push passes CI.
 The separate arena workflow is unnecessary for website-only releases. Select
 `full_handoff` for a cold transfer or recovery. A routine dispatch can use a
@@ -108,6 +116,10 @@ release large strings when art pages leave the cache. The production build inclu
 MP3's SHA-256 digest. The game stores compressed audio in Cache Storage
 under one key per track and verifies the bytes before reuse across releases.
 It keeps up to six recordings after successful storage writes.
+A separate cache holds up to 16 WebP data URLs for avatar pages and enemy
+sheets. The media index includes the SHA-256 of each original data URL.
+Check the digest before reuse, even across releases. This saves repeat
+downloads and potential R2 reads. It does not reduce uploaded graph size.
 It never executes code from that cache. Changing a song replaces only its
 slot. Missing, damaged or blocked storage falls back to the lazy module.
 The offline download uses its embedded songs. Before moving media to
@@ -131,7 +143,9 @@ Open Graph, X and structured data all use this social cover URL.
 The page embeds the small favicon and the web manifest embeds its install
 icons. Keep the conventional `/favicon.ico` and `/apple-touch-icon.png` paths
 on the proxied site for direct requests. The Apple touch icon link gives
-crawlers a stable, fetchable URL. These unversioned paths revalidate.
+crawlers a stable, fetchable URL. Browsers can reuse both icons and
+`/site.webmanifest` for one day before revalidation. Allow this much time
+for icon updates. The homepage still revalidates on every browser visit.
 
 CI checks the packaged references in `tests/package.mjs`. After promotion,
 fetch the canonical homepage as Twitterbot and check that `twitter:image`
@@ -184,7 +198,7 @@ The primary handshake includes a private input key. After receiving a valid snap
 
 Input sessions renew after 1,000 commands, bounding the work per invocation. Controls travel immediately over the primary socket during setup and renewal. If the input session fails or acknowledgments stop advancing for 750 ms, the client resends the latest unconfirmed command directly and reconnects only the input channel with backoff. The simulation, player ID and score stay with the primary connection.
 
-The lobby remembers full rooms in memory for up to five seconds. The first departure from a full room clears the hint through an internal request. Expiry covers lost notices. Partial rooms are always ranked by live counts. If all reachable rooms are full and another room is unreachable, the client treats the failure as an outage. Confirmed capacity limits trigger automatic retries after 10, 20 and then 40 seconds, each with up to five seconds of random delay. Four consecutive connection failures stop automatic attempts and offer a retry or a return to the menu.
+The lobby remembers full rooms in memory for up to five seconds. The first departure from a full room clears the hint through an internal request. Expiry covers lost notices. Partial rooms are always ranked by live counts. If all reachable rooms are full and another room is unreachable, the client treats the failure as an outage. Confirmed capacity limits trigger automatic retries after 10, 20 and then 40 seconds, each with up to five seconds of random delay. If a retry comes due in a hidden tab, the browser waits until the game is visible again. An input-only reconnect waits for gameplay to resume. Four consecutive connection failures stop automatic attempts and offer a retry or a return to the menu.
 
 Clients sample controls every 50 ms. Movement changes, jumping, weapon selection and firing send the current aim on that sample. Held fire preserves every aim change. Between shots, small camera changes can wait up to 150 ms while moving or 250 ms while stationary. Unchanged active controls refresh after 500 ms, before the simulation's 850 ms timeout. Idle clients send a heartbeat every ten seconds. The server continues sending snapshots every 50 ms.
 
@@ -245,6 +259,8 @@ The [Durable Objects Free allowance](https://developers.cloudflare.com/durable-o
 | 200 | 0 | 5 | 5 h 38 min |
 | 0 | 256 | 6 | 4 h 42 min |
 | 200 | 256 | 7 | 4 h 02 min |
+
+For 20 continuous public players packed onto one host, budget 11,059.2 GB-s per UTC day. That leaves 1,940.8 GB-s, about 4 h 13 min for other hosts, the lobby, the directory and other projects. The first private party can share this host. A second host running all day would exceed the Free duration limit. At six ten-minute public visits per seat per hour with four input sessions and two score requests per visit, budget 20,160 Worker requests daily. Check actual daily totals separately for Workers and Durable Objects.
 
 At full occupancy this uses 3,225.6 GB-s per hour, down from 8,294.4 with one object per arena. The [Workers Free allowance](https://developers.cloudflare.com/workers/platform/pricing/) and Durable Objects each have a separate 100,000-request daily limit. Ten-minute visits at 6.5 inputs per second require four input sessions per player. With a primary upgrade and two score requests per public visit or one per private visit, 2,736 visits per hour cost about 17,616 Worker requests. A private guest who never visits the title screen saves another request.
 
