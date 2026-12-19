@@ -23,7 +23,7 @@ const mixer=`
  const bus={},muffled={},events=[];
  const soundBank=new Map([...weaponSounds,'begin','thump'].map(key=>[key,{level:1,tail:1,buffer:{duration:1}}]));
  ${fs.readFileSync('src/spatial-audio.js','utf8').replace('export ','')}
- ${source.slice(source.indexOf('const movementProfiles='),begin)}
+ ${source.slice(source.indexOf('let spatialAudio;'),begin)}
  function loadSamples(){}
  const ac={
   currentTime:1,state:'running',
@@ -185,19 +185,19 @@ simulate(mixer+`
   return events.at(-1).peak
  }
  const gun=playAt('pulse',.36,left);
- const step=playAt('boots',movementProfiles[0].volume,left);
+ const step=playAt('boots',.57,left);
  assert(step>0&&step<gun*.55);
  let total=step;
- for(let i=0;i<19;i++)total+=playAt('move0-2',movementProfiles[2].volume,left);
+ for(let i=0;i<19;i++)total+=playAt('move0-2',.57,left);
  assert(total<gun&&total>step);
- assert.equal(playAt('boots',movementProfiles[0].volume,right),step);
+ assert.equal(playAt('boots',.57,right),step);
  const portal=playAt('rift',.9,left);
  assert(portal>step&&portal<opts.sound*.23*.51);
  assert(playAt('rift',.9,left)<portal*.5);
  assert.equal(playAt('rift',.9,right),portal);
  assert.equal(playAt('pulse',.36,left),gun);
  ac.currentTime+=.5;
- assert(playAt('boots',movementProfiles[0].volume,left)>step*.99);
+ assert(playAt('boots',.57,left)>step*.99);
  assert(playAt('rift',.9,left)>portal*.9);
  console.log('Crowd mix limits overlapping cues independently per side and leaves gunfire unchanged')
 `);

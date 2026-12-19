@@ -1,6 +1,6 @@
 // Synthesized once alongside the other match effects, after the menu.
-export function bakeSpatialSounds(ac,soundBank,movementProfiles,mapCount){
- const {round,floor,sin,min}=Math,TAU=Math.PI*2;
+export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
+ const {round,floor,sin,min,max,hypot}=Math,TAU=Math.PI*2;
  // Rising transporter hum with short, overlapping chimes. Repeat the
  // opening pulse from behind so the warning also works in mono.
  function makeRiftSound(context,rear){
@@ -71,10 +71,76 @@ export function bakeSpatialSounds(ac,soundBank,movementProfiles,mapCount){
   }
   return {buffer,level:1,tail:buffer.duration,last:-1}
  }
+ // Player boots first, then enemy tiers in combat catalog order.
+ const movementProfiles=[
+  {duration:.17,stride:1.36,volume:.57},
+  {duration:.13,stride:.71,volume:.44},
+  {duration:.24,stride:1.32,volume:.57},
+  {duration:.20,stride:1.04,volume:.34},
+  {duration:.34,stride:1.75,volume:.48},
+  {duration:.23,stride:1.57,volume:.57}
+ ];
+ const strides=[];
+ let strideTime=-1,strideRound,strideMap;
+ function reset(){strides.length=0;strideTime=-1}
+ function update(players,me,botRoles,mapId,activeLevel,roundId,clock){
+  // Only sample new simulation positions. Online snapshots rebuild each
+  // player, and several render frames can share a single snapshot.
+  const dt=clock-strideTime;
+  if(strideRound!==roundId||strideMap!==activeLevel||dt<0||dt>.25)strides.length=0;
+  else if(dt===0)return;
+  strideRound=roundId;strideMap=activeLevel;
+  for(const p of players){
+   const tier=p===me||p.peer?0:botRoles[p.id].tier;
+   if(p===me||p.dead||p.air&&tier!==4||hypot(p.x-me.x,p.y-me.y)>11){
+    strides[p.slot]=null;continue
+   }
+   const s=strides[p.slot];
+   if(!s||s.time!==strideTime||s.peer!==p.peer||s.tier!==tier||s.deaths!==p.deaths){
+    strides[p.slot]={x:p.x,y:p.y,z:p.z,time:clock,peer:p.peer,tier,deaths:p.deaths,
+     left:.18+.07*(p.slot%5),last:-1,alternate:false};
+    continue
+   }
+   const moved=hypot(p.x-s.x,p.y-s.y,tier===4?p.z-s.z:0);
+   s.x=p.x;s.y=p.y;s.z=p.z;s.time=clock;
+   // Ignore idle sway, small corrections and discontinuous portal travel.
+   if(moved>dt*14+.06){strides[p.slot]=null;continue}
+   if(moved<dt*(tier===4?.5:.2))continue;
+   s.left-=moved;
+   if(s.left>0||clock-s.last<(tier===4?.27:.14))continue;
+   const {stride,volume}=movementProfiles[tier];
+   s.last=clock;s.left=max(stride*.5,s.left+stride);
+   s.alternate=!s.alternate;
+   const pitch=(tier?[1,1.12,.87][mapId]:1)*(s.alternate?1:.94);
+   sound(tier?'move'+mapId+'-'+tier:'boots',volume,p,me,pitch)
+  }
+  strideTime=clock
+ }
+
+ // Soften overlapping cues on the same side without turning down the other
+ // flank, weapon sounds, or the portal warning under a crowd of footsteps.
+ const movementMix={gain:.32,limit:.22,release:.105,sides:[{},{}]};
+ const portalMix={gain:.55,limit:.72,release:.18,sides:[{},{}]};
+ function mixCue(mix,volume,pan,time){
+  const side=mix.sides[pan<0?0:1];
+  const recent=side.time==null?0:side.level*Math.exp((side.time-time)/mix.release);
+  const level=volume*mix.gain*max(0,1-recent/mix.limit);
+  side.time=time;side.level=recent+level;
+  return level
+ }
+ function mix(name,volume,pan,time){
+  if(name==='rift'||name==='riftRear')return mixCue(portalMix,volume,pan,time);
+  if(name==='boots'||name==='jump'||name==='land'||name.startsWith('move')){
+   return mixCue(movementMix,volume,pan,time)
+  }
+  return volume
+ }
+
  soundBank.set('rift',makeRiftSound(ac,false));
  soundBank.set('riftRear',makeRiftSound(ac,true));
  soundBank.set('boots',makeMovementSound(ac,0));
  for(let id=0;id<mapCount;id++)for(let tier=1;tier<movementProfiles.length;tier++){
   soundBank.set('move'+id+'-'+tier,makeMovementSound(ac,tier,id))
  }
+ return {update,reset,mix}
 }
