@@ -279,17 +279,69 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
- startMatch();
- const [pilot,imp,rival]=players;
- players=[pilot,imp,rival];
+ const x=18.5,y=26.5;
+ for(let map=0;map<layouts.length;map++){
+  startMatch(map);
+  const [pilot,a,b]=players;
+  players=[a,b,pilot];
+  for(const first of byDifficulty)for(const second of byDifficulty){
+   a.id=first;b.id=second;
+   spawn(a,{x,y});spawn(b,{x:x-1,y});spawn(pilot,{x:x+4,y});
+   pilot.dead=1;a.immune=b.immune=0;b.hp=1;b.armor=0;
+   const pair=[botRoles[first].tier,botRoles[second].tier].sort().join('');
+   const enemies=['12','25','34'].includes(pair);
+   bot(a,.01);
+   assert.equal(a.target??null,enemies?b:null,pair);
+   pilot.dead=pilot.immune=0;
+   if(!enemies)a.think=0;
+   bot(a,.01);
+   assert.equal(a.target,pilot,pair);
+   damage(b,a,300);
+   assert.equal(b.hp,enemies?0:1,pair)
+  }
+ }
+ console.log('Every species pairing respects mutual feuds and switches to visible players on all maps')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();room={};arena.roster('host',[['peer',{suit:1}]]);
+ const peer=players.find(q=>q.peer==='peer'),[imp,rival]=players.filter(q=>!human(q));
+ players=[me,imp,rival,peer];
  const x=3.5,y=1.5;
- spawn(imp,{x,y});spawn(pilot,{x:x+.7,y});spawn(rival,{x:x-1.6,y});
+ rival.id=ravagerId;
+ spawn(imp,{x,y});spawn(rival,{x:x-1,y});rival.immune=0;
+ spawn(me,starts[0]);me.immune=0;assert(!sight(imp,me));
+ spawn(peer,{x:x+3,y});
  bot(imp,.01);assert.equal(imp.target,rival);
- pilot.immune=0;imp.think=0;bot(imp,.01);assert.equal(imp.target,pilot);
- spawn(pilot,{x:x+2,y});pilot.immune=0;
- imp.think=0;bot(imp,.01);assert.equal(imp.target,rival);
- clock=8;imp.think=0;bot(imp,.01);assert.equal(imp.target,pilot);
- console.log('Opening Imps ignore shields and choose nearby fighters before prioritizing players')
+ peer.immune=0;bot(imp,.01);assert.equal(imp.target,peer);
+ spawn(peer,starts[0]);imp.think=0;bot(imp,.01);assert.equal(imp.target,rival);
+ console.log('Opening swarm respects cover and spawn shields and prioritizes a visible remote player')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();clock=4;
+ const [pilot,shooter,ally,neutral,rival]=players;
+ players=[pilot,shooter,ally,neutral,rival];
+ const line=x=>({x,y:1.5});
+ for(const id of [veilId,bastionId,skeletonId]){
+  shooter.id=ally.id=id;neutral.id=id===skeletonId?bastionId:impId;rival.id=ravagerId;
+  spawn(shooter,line(2));spawn(ally,line(3));spawn(neutral,line(4));
+  spawn(pilot,line(5));spawn(rival,line(6));
+  for(const p of players){p.immune=0;p.stagger=clock+1}
+  const armor=ally.armor,health=neutral.hp+neutral.armor;
+  shooter.cool=0;shooter.target=pilot;
+  if(id===skeletonId){shooter.gun=2;shooter.ammo[2]=1}
+  shoot(shooter,0);
+  if(id===skeletonId){
+   // The old rocket must still hurt chargers and spare gunships.
+   shooter.deaths++;shooter.id=veilId;spawn(shooter,line(2));shooter.stagger=clock+1
+  }
+  for(let i=0;i<60&&orbs.length;i++)tick(.01);
+  assert(pilot.hp<100);assert.equal(ally.hp,100);assert.equal(ally.armor,armor);
+  assert.equal(neutral.hp+neutral.armor,health);
+  assert.equal(rival.hp<100,id===skeletonId)
+ }
+ console.log('Allies and neutrals are safe from instant shots, bolts and delayed rocket splash')
 `);
 
 require('./simulation.cjs')(`

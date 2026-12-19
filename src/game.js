@@ -926,6 +926,11 @@ function fragEvent(p,q,t,previous){
  return {p,q,t,killer:previous?.killer??combatName(p),victim:previous?.victim??combatName(q)}
 }
 const human=p=>p===me||!!p.peer;
+// Each map has one species per tier. A player's suit can share a bot ID.
+const feuds=[[impId,ravagerId],[veilId,bastionId],[ravagerId,skeletonId]];
+function hostile(p,q,sourceId=p.id){
+ return human(p)||human(q)||feuds.some(([a,b])=>sourceId===a&&q.id===b||sourceId===b&&q.id===a)
+}
 // Keep bot scores for round outcomes, separate from the human scoreboard.
 const playerScores=()=>rankedPlayers().filter(human);
 const seatName=p=>human(p)?p.name:'BOT '+(p.slot+(room?1:0));
@@ -1850,6 +1855,20 @@ function swipe(p,t){
  p.cool=role.recovery;p.burst=.095;p.immune=0;
  shotSound(p,me);damage(t,p,role.damage)
 }
+// Compare distance and tactics among players or among rivals, never across groups.
+function chooseTarget(p,priority,visible){
+ let best,cost=Infinity,foundPlayer=false;
+ for(const q of players){
+  if(q===p||q.dead||!hostile(p,q)||visible&&q.immune>0)continue;
+  const player=human(q);
+  if(foundPlayer&&!player)continue;
+  const score=priority(q);
+  if(foundPlayer===player&&score>=cost)continue;
+  if(visible&&!sight(p,q))continue;
+  best=q;cost=score;foundPlayer=player
+ }
+ return best
+}
 // One idle Imp can investigate a recent shot. Bound path searches across
 // the whole match and never update the destination from a hidden player.
 function investigate(p){
@@ -1874,14 +1893,7 @@ function impBrain(p,dt){
  if(p.target&&(p.target.dead||p.target.immune>0||!sight(p,p.target))){p.target=null;p.roam=0}
  if(p.think<=0){
   p.think=.14;
-  // Fight the nearest visible rival before the first Ravagers unlock.
-  const opening=roundElapsed()<botRoles[ravagerId].unlock;
-  let best=Infinity;
-  for(const q of players){
-   if(q===p||q.dead||q.immune>0)continue;
-   const cost=dist(p,q)+(opening||human(q)?0:2*N);
-   if(cost<best&&sight(p,q)){p.target=q;best=cost}
-  }
+  p.target=chooseTarget(p,q=>dist(p,q),true)
  }
  const t=p.target,x=p.x,y=p.y;
  if(t){
@@ -1922,12 +1934,16 @@ function clearApproach(p,t,d){
 }
 function flyBastion(p,dt){
  const {minRange,range}=botRoles[p.id];
- // Keep the same human through cover and portal trips. Only hunt a bot
- // while there are no living players. Disconnected targets clear in roster().
- if(!p.target||p.target.dead||(!human(p.target)&&p.think<=0)){
+ // Follow a player over cover unless another player comes into view.
+ if(p.target?.dead||p.think<=0){
   p.think=.2;
-  const cost=q=>dist(p,q)+(human(q)?0:2*N);
-  const target=players.filter(q=>q!==p&&!q.dead).sort((a,b)=>cost(a)-cost(b))[0];
+  const cost=q=>dist(p,q);
+  const locked=p.target&&!p.target.dead&&human(p.target)?p.target:null;
+  let target=locked;
+  if(!locked||locked.immune>0||!sight(p,locked)){
+   const seen=chooseTarget(p,cost,true);
+   target=seen&&human(seen)?seen:locked||chooseTarget(p,cost,false)
+  }
   if(p.target!==target){
    p.target=target;p.salvo=0;p.react=.18+challenge[difficulty()].reaction
   }
@@ -2036,17 +2052,19 @@ function bot(p,dt){
  const skill=challenge[difficulty()],role=botRoles[p.id];
  p.rush=max(0,p.rush-dt);
  p.think-=dt;p.roam-=dt;p.react-=dt;
+ // Interrupt a duel before the next swing if a player steps into view.
+ if(p.think>0&&p.target&&!human(p.target)&&players.some(q=>human(q)&&!q.dead&&q.immune<=0&&sight(p,q)))p.think=0;
  if(p.id===impId)return impBrain(p,dt);
  if(role.movement==='flying')return flyBastion(p,dt);
  if(p.think<=0){
  p.think=p.id===skeletonId ? .09 : .12+rand()*.1;
- // The Skeleton singles out wounded fighters and favors humans. Other bots spread out.
+ // The Skeleton singles out wounded fighters. Other bots spread out.
  const priority=t=>p.id===skeletonId
-  ? dist(p,t)+(t.hp+t.armor*.4)*.045-(human(t)?5:0)-(p.target===t?1:0)
+  ? dist(p,t)+(t.hp+t.armor*.4)*.045-(p.target===t?1:0)
   : dist(p,t)+(human(t)&&players.some(q=>q!==p&&!q.dead&&q.target===t)?2.5:0);
- const targets=players.filter(t=>t!==p&&!t.dead&&t.immune<.35&&sight(p,t)).sort((a,b)=>priority(a)-priority(b));
- if(p.target!==targets[0]){
- p.windup=p.charging=0;p.target=targets[0];p.react=.14+rand()*.3+.16*(2-difficulty());p.roam=0;
+ const target=chooseTarget(p,priority,true);
+ if(p.target!==target){
+ p.windup=p.charging=0;p.target=target;p.react=.14+rand()*.3+.16*(2-difficulty());p.roam=0;
  if(p.target&&human(p.target))p.react+=skill.reaction;
  if(p.id===veilId)p.react+=.18;
  if(p.id===skeletonId)p.react*=.55;
@@ -2068,8 +2086,7 @@ function bot(p,dt){
   if(path.length){p.path=path;break}
  }
  if(!p.path.length){
-  const rivals=players.filter(t=>t!==p&&!t.dead).sort((a,b)=>priority(a)-priority(b));
-  const goal=rivals[0]||choice(starts);
+  const goal=chooseTarget(p,priority,false)||choice(starts);
   p.path=route(p,landingPoint(goal))
  }
  // Recenter inside the cell before turning through a narrow doorway.
@@ -2149,6 +2166,7 @@ function earnRecovery(p,q,shot,amount){
  if(p.recovery===recoveryTarget)p.hp=min(p.spawnHealth,p.hp+round(150*crowdPressure(32)))
 }
 function damage(q,p,value,lethal=empowered(p),shot=p){
+ if(!hostile(p,q,shot.sourceId))return;
  if(winner||q.dead||empowered(q)||solo(q)&&q.safeUntil>clock||(q.immune>0&&!lethal))return;
  const local=solo(p)&&p!==q&&!p.dead&&(!shot.owner||shot.life===p.deaths);
  const gun=shot.gun??p.gun,execution=local&&gun===fang&&!shot.pulse&&executable(q);
@@ -2269,7 +2287,7 @@ function railRange(p,dx,dy,slope){
 }
 function launchRail(p,a,slope,charge){
  const dx=cos(a),dy=sin(a),z=p.z+.54,range=railRange(p,dx,dy,slope);
- rails.push({owner:p,gun:3,life:p.deaths,air:p.air,frags:0,lethal:empowered(p),x:p.x,y:p.y,z,dx,dy,slope,range,age:0,charge,hits:new Set()})
+ rails.push({owner:p,sourceId:p.id,gun:3,life:p.deaths,air:p.air,frags:0,lethal:empowered(p),x:p.x,y:p.y,z,dx,dy,slope,range,age:0,charge,hits:new Set()})
 }
 // Use the same corridor for aiming and for the swept projectile.
 function railDistance(origin,dx,dy,slope,q){
@@ -2353,7 +2371,7 @@ function shoot(p,a,charge=0){
 function launchOrb(p,gun,a,slope,speed,range){
  const horizontal=speed/hypot(1,slope);
  orbs.push({gun,x:p.x,y:p.y,z:p.z+.54,vx:cos(a)*horizontal,vy:sin(a)*horizontal,vz:horizontal*slope,
-  owner:p,life:p.deaths,air:p.air,lethal:empowered(p),t:range/speed})
+  owner:p,sourceId:p.id,life:p.deaths,air:p.air,lethal:empowered(p),t:range/speed})
 }
 // Ten pellets, one damage budget. Project the pattern onto the horizontal
 // aim plane used by the raycaster. Keep a single random sample per pellet.
@@ -2374,7 +2392,7 @@ function fireGun(p,a,k,charge){
  // a closer fighter on a different floor pull the shot off the crosshair.
  const steep=k!==4&&human(p)&&abs(pitch)>=.38;
  const targets=players.filter(q=>{
-  if(q===p||q.dead||q.immune>0&&!empowered(p))return false;
+  if(q===p||q.dead||!hostile(p,q)||q.immune>0&&!empowered(p))return false;
   const d=dist(p,q);
   if(hypot(d,q.z-p.z)>range)return false;
   if(steep){
@@ -2495,7 +2513,7 @@ function tick(dt){
  const step=min(dt,o.t);
  o.x+=step*o.vx;o.y+=step*o.vy;o.z+=step*o.vz;o.t-=step;
  const blocked=blocksShot(o.x,o.y,o.z);
- const target=!blocked&&players.find(q=>!q.dead&&q!==o.owner&&dist(o,q)<.42&&abs(o.z-q.z-.54)<.58);
+ const target=!blocked&&players.find(q=>!q.dead&&q!==o.owner&&dist(o,q)<.42&&abs(o.z-q.z-.54)<.58&&hostile(o.owner,q,o.sourceId));
  if(blocked||target||o.t<=0){
  if(blocked){o.x-=step*o.vx;o.y-=step*o.vy;o.z-=step*o.vz}
  if(o.gun===1){

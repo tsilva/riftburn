@@ -40,7 +40,9 @@ The game picks from eligible types when a bot joins or respawns. A living bot ke
 
 The timer resets on every new map. If you join an online round in progress, the arena keeps its current tier and looks for a spawn point away from opponents and their lines of sight.
 
-- **Swarm (1)** attacks up close. Skitter moves sideways on approach. One starter pistol hit drops any swarm enemy. During the first eight seconds, it rushes the nearest visible unshielded fighter. After that it favors players.
+In solo and online play, enemies go after a visible player whose spawn shield is down before fighting another enemy. Break line of sight and you may see a feud play out. Chargers fight swarms and hunters. Skirmishers fight gunships. These rivalries go both ways on every map. All other pairs leave each other alone, and enemies can never hurt their own species, even with rocket splash.
+
+- **Swarm (1)** attacks up close. Skitter moves sideways on approach. One starter pistol hit drops any swarm enemy.
 - **Charger (2)** charges, slashes at arm’s length and circles while it recovers. When it flashes and **Rush** appears, you have about 0.3 seconds to sidestep. Both melee enemies leave guns and ammo alone.
 - **Skirmisher (3)** closes to within four meters, fires an instant shot and sidesteps. Back away or break its line of sight before it fires.
 - **Gunship (4)** locks onto a player and flies over walls to follow them. It backs off if you move underneath it. It cannot shoot within 2.4 tiles or from more than about 18 degrees above you. Thurible aims directly, Manta alternates sides before firing down the middle and Bellows sweeps from left to right. Each flies straight at seven meters per second and stops on impact without exploding.

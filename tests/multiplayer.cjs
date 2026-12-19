@@ -379,6 +379,7 @@ require('./simulation.cjs')(`
  startMatch();
  const [pilot,a,b]=players;
  assert.deepEqual(playerScores(),[pilot]);
+ a.id=ravagerId;spawn(a,starts[1]);
  a.immune=b.immune=0;damage(b,a,300);
  assert.equal(feed.length,0);assert.equal(a.kills,1);
  assert.equal(rankedPlayers()[0],a);
@@ -386,10 +387,12 @@ require('./simulation.cjs')(`
  damage(a,pilot,300);assert.equal(feed.length,1);
  startMatch();room={};arena.roster('self',[['other',{suit:1,nickname:'RUBY'}]]);
  const bots=players.filter(p=>!human(p)),peer=players.find(p=>p.peer==='other');
+ bots[0].id=ravagerId;spawn(bots[0],starts[bots[0].slot]);
  peer.kills=3;bots[0].kills=8;
  assert.deepEqual(playerScores(),[peer,me]);
  me.hp=1;me.immune=0;damage(me,bots[0],300);
  for(const q of bots.slice(1,5)){q.immune=0;damage(q,bots[0],300)}
+ assert.equal(bots[0].kills,13);
  const snap=JSON.parse(JSON.stringify(arena.snapshot()));
  assert.equal(snap.f.length,1);
  snap.f.unshift([bots[0].slot,bots[1].slot,3.1]);

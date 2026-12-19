@@ -7,6 +7,7 @@ require('./simulation.cjs')(`
  for(let scorer of [0,2]){
  startMatch();
  const killer=players[scorer],target=players[1];
+ if(scorer){killer.id=ravagerId;spawn(killer,starts[scorer])}
  for(let i=0;i<10;i++){
  target.immune=0;damage(target,killer,300);assert.equal(killer.kills,i+1);
  if(i<9){assert(!winner);spawn(target)}
