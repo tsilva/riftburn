@@ -264,3 +264,41 @@ simulate(`
  }
  console.log('New powers, reveal and slow timers survive snapshot round trips and reject malformed frames')
 `);
+
+simulate(`
+ startMatch();
+ for(const kind of powerKinds){
+  powerDrop={kind,x:me.x,y:me.y};
+  claimPower(me);
+  assert.deepEqual(powerDrop.pickup,{kind,gun:me.gun,color:powers[kind].color,elapsed:0});
+  assert(!JSON.stringify(arena.snapshot()).includes('pickup'));
+ }
+ powerDrop=null;
+ room={ready:true};arena.roster('self',[['other',{suit:1,nickname:'RUBY'}]]);
+ const state=JSON.parse(JSON.stringify(arena.snapshot()));
+ const other=players.find(p=>p.peer==='other');
+ for(const kind of powerKinds){
+  const effect={holder:me.slot,until:state.t+powers[kind].life};
+  const frame=kind==='BERSERK'?{...state,berserk:{...effect,endsAt:effect.until,until:state.t+10}}:
+   {...state,power:{...effect,kind}};
+  me.synced=false;
+  assert(arena.receive('self',frame));assert(!powerDrop.pickup);
+  assert(arena.receive('self',frame));assert(!powerDrop.pickup);
+  assert(arena.receive('self',state));
+  const delayed={...frame,t:state.t+.125};
+  assert(arena.receive('self',delayed));const cue=powerDrop.pickup;
+  assert.deepEqual(cue,{kind,gun:me.gun,color:powers[kind].color,elapsed:.125});
+  for(let i=1;i<=12;i++){
+   assert(arena.receive('self',{...frame,t:state.t+.125+i*.05}));
+   assert.equal(powerDrop.pickup,cue)
+  }
+  assert(arena.receive('self',state));assert(!powerDrop);
+  assert(arena.receive('self',{...frame,t:state.t+1}));assert(!powerDrop.pickup);
+  assert(arena.receive('self',state));
+  assert(arena.receive('self',frame));assert(powerDrop.pickup&&powerDrop.pickup!==cue);
+  const field=kind==='BERSERK'?'berserk':'power';
+  assert(arena.receive('self',{...frame,[field]:{...frame[field],holder:other.slot}}));
+  assert(!powerDrop.pickup)
+ }
+ console.log('Six local pickups survive repeated snapshots, skip reconnects and exclude rival claims')
+`);

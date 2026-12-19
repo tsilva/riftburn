@@ -871,3 +871,76 @@ test('drop overlays animate distinct shapes, balance canvas state and mask the a
  assert.equal(images.at(-2),suit);
  assert.notEqual(images.at(-1),suit);assert.equal(depth,0)
 });
+
+const powers=['BERSERK','OVERDRIVE','VAMPIRE','PHANTOM','HASTE','FROSTBITE'];
+function powerView(gun,kind){
+ const layers=new Set(),balance=new Map();
+ function context(width,height){
+  const ctx=new Proxy({canvas:{width,height},
+   drawImage(src){if(src.src)layers.add(src.src);else this.canvas.src=src},
+   getImageData(){return {data:[]}},createRadialGradient(){return {addColorStop(){}}},
+   save(){balance.set(ctx,(balance.get(ctx)||0)+1)},
+   restore(){assert(balance.get(ctx)>0);balance.set(ctx,balance.get(ctx)-1)}
+  },{get:(target,key)=>target[key]??(()=>{})});
+  return ctx
+ }
+ const draw=createWeaponView(context),g=context(640,310);
+ const cue=kind?Object.freeze({kind,gun,color:'#55caff',elapsed:0}):null;
+ return (t,extra={},motion=flightAt(t),event=cue)=>{
+  layers.clear();
+  const p={gun,deaths:0,burst:-1,ammo:Array(6).fill(2),mag:Array(6).fill(2),...extra};
+  const tip=draw(g,p,suit,158,0,320,313,1,()=>{},p.gun,motion,1,event);
+  for(const depth of balance.values())assert.equal(depth,0);
+  assert(Number.isFinite(tip.x)&&Number.isFinite(tip.y));
+  return {tip,layers:[...layers]}
+ }
+}
+test('six distinct pickup gestures settle on every weapon and map without an extra dual hand',()=>{
+ for(const map of [0,1,2]){
+  const art=testMap(map);
+  for(const gun of slots){
+   const signatures=new Set();
+   for(const kind of powers){
+    const render=powerView(gun,kind),idle=powerView(gun);
+    render(0);
+    const pose=render(.163);
+    signatures.add(JSON.stringify(pose.tip));
+    assert.equal(pose.layers.includes(art.reload[0])||pose.layers.includes(art.reload[5]),gun!==5);
+    for(let i=11;i<48;i++){
+     const {tip}=render(i/60);
+     if(gun!==6)assert(tip.y>158+12)
+    }
+    assert.deepEqual(render(.82),idle(.82));
+    assert.deepEqual(render(1),idle(1))
+   }
+   assert.equal(signatures.size,powers.length)
+  }
+ }
+});
+test('a pickup yields to combat, jumps, switches and Shake settings without resuming',()=>{
+ testMap(0);
+ for(const kind of powers)for(const action of ['fire','charge','reload','air','switch','flinch','dead','disabled']){
+  const gun=action==='charge'?3:1;
+  const render=powerView(gun,kind),idle=powerView(gun);
+  const extra={fire:{burst:.08},charge:{charge:.3},reload:{mag:Array(6).fill(0),cool:.67},
+   air:{air:true,vz:6},switch:{gun:2},flinch:{flinch:{age:.08,power:1,angle:1}},dead:{dead:1},disabled:{}}[action];
+  const motion=action==='disabled'?null:flightAt(.15);
+  render(0);idle(0);
+  assert.deepEqual(render(.15,extra,motion),idle(.15,extra,motion));
+  assert.deepEqual(render(.25),idle(.25));
+ }
+});
+test('a late pickup starts partway through and cannot replay after Shake is re-enabled',()=>{
+ testMap(0);
+ const cue={gun:1,kind:'VAMPIRE',color:'#c153ff',elapsed:.25};
+ const render=powerView(1),idle=powerView(1);
+ const at=(t,event=cue,motion=flightAt(t))=>render(t,{},motion,event);
+ assert.equal(at(8).tip.pickupAge,.25);
+ assert.equal(at(8.25).tip.pickupAge,.5);
+ assert.deepEqual(at(8.6),idle(8.6));
+ assert.deepEqual(at(9),idle(9));
+ const next={...cue,elapsed:0};
+ assert.deepEqual(at(10,next,null),idle(10,{},null));
+ assert.deepEqual(at(10.1,next),idle(10.1));
+ assert.equal(at(11,{...next}).tip.pickupAge,0)
+});

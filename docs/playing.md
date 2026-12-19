@@ -84,6 +84,8 @@ Health packs restore up to 40 health, capped at 100. They cannot replenish the e
 
 The first warning comes 15 to 25 seconds into each round. The announcer calls “Drop inbound in three seconds!” When it lands, follow the colored diamond and distance on your screen. A side arrow tells you which way to turn, even with the minimap hidden. The distance is a straight line in meters, counting one map tile as one meter. The marker disappears when the orb expires or someone takes it. Run into the floating orb to claim it. Only human players can collect it. The orb disappears after 20 seconds if nobody takes it. Later warnings come 55 to 80 seconds apart, and each drop lands in a random location.
 
+In solo and multiplayer, your hands react once when you collect a power. Berserk crushes the orb, Overdrive taps the weapon twice, and Vampire draws energy into your palm. Phantom makes your hands fade and return, Haste leaves gold trails, and Frostbite coats the weapon in ice before it shatters. With dual pistols, both weapons move together or in sequence. Firing interrupts the gesture immediately. Turn off **Shake** to skip these gestures.
+
 All six powers have an equal chance on every drop. The same power can appear twice in a row. Your timer shows how long your power lasts. You lose it on death.
 
 | Power | Duration | Screen effect | What it does |

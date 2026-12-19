@@ -1,5 +1,6 @@
 import {equipment,pumpTravel} from './armory.js';
 import {createAirMotion,airPose,airEffects} from './air-motion.js';
+import {motionRise,motionRamp,createPowerMotion} from './power-motion.js';
 const shotDuration=[.5,.32,.74,.66,.5,.32,.46];
 
 // The arena supplies the same countdown as solo physics. Negative values
@@ -73,13 +74,6 @@ function carryPose(gun,side,{phase,amp,run},strength){
 }
 // Leave space for recoil before the loading hand enters the frame.
 const reloadStart=[.58,.36,.91,.72,.56,.34];
-function motionRise(t,a,b){
- const v=(t-a)/(b-a);
- return v<0?0:v>1?1:v*v*(3-2*v)
-}
-function motionRamp(t,a,b,c,d){
- return motionRise(t,a,b)*(1-motionRise(t,c,d))
-}
 // Start on the first rendered frame, after map loading. Once interrupted,
 // never resume this draw on a later snapshot or when Shake is re-enabled.
 function createArrivalMotion(){
@@ -493,15 +487,21 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
  const top=5-height+tilt*4+dip*120+close*7+open*8-kick*[11,12,11,11,10,12][gun]+pump*9;
  let y=top+tip-action+carry.y;
  // Project each moving sight through the fixed reticle.
- const {shock,arrival}=carry,pivot=arrival??shock;
+ const {shock,arrival,pickup}=carry,pivot=pickup??arrival??shock;
  const sight=y-aim+(pivot?(height-tip)*(pivot.depth-1)/pivot.depth-pivot.y:0);
  const angle=(spread?-Math.atan2(spread,sight):0)-tilt*[.41,.59,.47,.34,.26,.19][gun]+carry.roll;
  let x=offset+Math.sin(angle)*tilt*(height-tip)+carry.x;
- if(arrival||shock?.turn!=null){
-  const arm=height*(arrival?.65:.48+.24*shock.turn),rest=angle-carry.roll;
+ if(pickup||arrival||shock?.turn!=null){
+  const arm=height*((pickup||arrival) ? .65 : .48+.24*shock.turn),rest=angle-carry.roll;
   x+=arm*(Math.sin(angle)-Math.sin(rest));
   y+=arm*(Math.cos(rest)-Math.cos(angle))
  }else x+=carry.roll*height*.48;
+ if(pickup){
+  // Clear the reticle even when the broad end of a tilted barrel rises.
+  const extent=Math.min(width*.5*Math.abs(Math.sin(angle)),
+   Math.max(0,x*Math.tan(angle)+12/viewScale*Math.abs(Math.tan(angle))));
+  y=Math.max(y,aim+13/viewScale+tip/Math.max(.5,Math.cos(angle))+extent)
+ }
  const seam=collar-tip+action;
  g.save();g.translate(x,y);g.rotate(angle);
  // Extend the cuff below the HUD while the gun rises or tilts.
@@ -562,9 +562,9 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
 }
 export function createWeaponView(surface){
  let active,color,tinted,firing=false;
- const advanceArrival=createArrivalMotion();
+ const advanceArrival=createArrivalMotion(),advancePickup=createPowerMotion(surface);
  const advance=createStride(),advanceFlight=createAirMotion(),advanceSwitch=createSwitchMotion();
- return function drawWeapon(g,player,palette,aimY,swap,x,bottom,scale,glow,gun=player.gun,motion,reloadTime){
+ return function drawWeapon(g,player,palette,aimY,swap,x,bottom,scale,glow,gun=player.gun,motion,reloadTime,pickup){
   scale*=viewScale;
   const arrival=advanceArrival(player,gun,motion,swap);
   const change=advanceSwitch(player,gun,arrival?null:motion);
@@ -613,6 +613,32 @@ export function createWeaponView(surface){
   if(change)idle*=1-motionRamp(change.t,0,lowerTime,.22,.37);
   else if(firing)idle*=weapon.blade?motionRise(age,.37,.52):motionRise(progress,.82,1);
   const aim=(aimY-bottom)/scale;
+  const blocked=arrival||change||swap||loading||player.dead||player.flinch||player.charge||
+   player.air||player.burst>0||frame>=0||gun!==player.gun;
+  const gesture=advancePickup(pickup,motion,blocked,gun);
+  if(gesture){
+   return gesture(g,x,bottom,scale/viewScale,weaponWeight[gun],(layer,side,pose,trail)=>{
+    const carry=carryPose(gun,side,stride,strength);
+    applyBreathing(carry,gun,side,motion.now,idle,aim);
+    carry.pickup={depth:pose.depth,y:pose.y/viewScale};
+    carry.x+=side*pose.x/viewScale;carry.y+=pose.y/viewScale;
+    carry.roll+=side*pose.roll;carry.depth*=pose.depth;
+    layer.save();layer.translate(0,3);layer.scale(side*viewScale,viewScale);
+    const grip=()=>{
+     if(!trail&&pose.hand)impactGrip(layer,paint(weapon.reload[pose.fist>=.55?5:0]),
+      pose.gx/viewScale,(pose.gy-3)/viewScale,110*pose.size/viewScale,pose.tilt)
+    };
+    const behind=weapon.blade||pickup.kind==='PHANTOM';
+    if(behind)grip();
+    const tip=weapon.blade?drawCut(layer,weapon.cuts,-1,paint,weapon.fire,glow,carry):
+     drawGun(layer,weapon,gun,paint(side<0?weapon.leftHand:weapon.hand),-1,Infinity,
+      -1,side,aim,paint,glow,carry,0,motion.now);
+    if(!behind)grip();
+    layer.restore();
+    const live=gun!==5||((player.mag?.[gun]??ammo[gun])%2?-1:1)===side;
+    return {side,live,x:side*viewScale*tip.x,y:3+viewScale*tip.y}
+   })
+  }
   let muzzle;
   const sides=gun!==5?[1]:fatal&&Math.sin(fatal.angle)>0?[1,-1]:[-1,1];
   for(const side of sides){

@@ -817,6 +817,9 @@ function updatePowerDrop(){
  const open=floorSpots.filter(d=>players.every(p=>p.dead||dist(d,p)>2));
  powerDrop={kind,...choice(open.length?open:floorSpots),until:powerDrop.until+orbLife}
 }
+function pickupCue(kind,gun,elapsed=0){
+ return {kind,gun,elapsed,color:powers[kind].color}
+}
 function claimPower(p){
  if(powerDrop?.x==null||!human(p)||p.dead||!inReach(p,powerDrop))return;
  const {kind}=powerDrop,{life}=powers[kind];
@@ -830,6 +833,7 @@ function claimPower(p){
   }
   if(p.gun===fang&&!p.ammo.some(Boolean))equip(p,nextWeapon(p))
  }
+ if(p===me&&!room)powerDrop.pickup=pickupCue(kind,p.gun);
  p.immune=0;
  sound('power',1,p)
 }
@@ -1700,6 +1704,13 @@ const arena={
   if(!wait&&!local.dead){
    local.arrival=first||me.dead||me.deaths<local.deaths?
     {respawn:!first,gun:local.gun}:me.arrival
+  }
+  // A pickup belongs to the local view. Preserve its identity through
+  // snapshot replacements and skip powers already active when joining.
+  if(!first&&!wait&&event?.holder===local){
+   const elapsed=Math.max(0,event.life+s.t-event.until);
+   if(powerDrop?.holder===me&&powerDrop.kind===event.kind)event.pickup=powerDrop.pickup;
+   else if(elapsed<.8)event.pickup=pickupCue(event.kind,local.gun,elapsed)
   }
   local.synced=true;me=local;players=next;roundId=s.r;clock=s.t;powerDrop=event;
   enemyDrops=rewards.map(([x,y,gun,t])=>({x,y,k:gun===-1?'h':'i',gun,t:0,until:clock+t}));
@@ -3720,6 +3731,7 @@ function world(){
   if(anchor)labels.push({anchor,q,marked:identity(q)===revengeTarget})
  }
  if(labels.length)drawBadges(labels,w,h);
+ let pickupAge;
  if(!m.dead){
  const size=h/310;
  const bottom=h+round(size*3);
@@ -3744,7 +3756,9 @@ function world(){
  }
  const slashing=showingSlash(m);
  const motion=opts.shake?{walk,speed:velocity,now:viewTime,round:roundId,dashDuration,w,h}:null;
- const muzzle=drawWeapon(g,m,palette(m),h*.51,m.burst>0?0:swap,w/2,bottom+recoil,size,glow,slashing?fang:visibleGun(m),motion,reloadTime(m));
+ const muzzle=drawWeapon(g,m,palette(m),h*.51,m.burst>0?0:swap,w/2,bottom+recoil,size,glow,slashing?fang:visibleGun(m),motion,reloadTime(m),
+  holdsPower(m)?powerDrop.pickup:null);
+ pickupAge=muzzle.pickupAge;
  if(players.some(p=>p.arc))drawLightning(camera,m,cs,sn,eye,muzzle.x,muzzle.y,size);
  if(discharge)railDischarge(discharge.r,muzzle.x,muzzle.y,discharge.X,discharge.Y,size);
  if(!swap)chargeDisplay(m,muzzle.x,bottom,size,muzzle.y);
@@ -3783,7 +3797,7 @@ function world(){
  }else if(!nextIn){
  deathView(m,w,h,fall)
  }
- g.restore();hud(h);return true
+ g.restore();hud(h,pickupAge);return true
 }
 const bar=sprite(640,50,()=>{
  rect(0,0,640,50,'#110e11');
@@ -3989,7 +4003,7 @@ function paintStatus(p){
  txt(room?'MAP':'LIMIT',380,12,1,dim,'center',0,2);
  txt(room?mapId+1:limit,380,24,2,gold,'center',1);g.restore();
 }
-function hud(h){
+function hud(h,pickupAge){
  const p=me;
  const key=[W,mapId,p.gun,p.ammo,p.mag?.[p.gun],boosted(p),p.owned,p.hp,p.armor,p.kills,streak,room?'map'+mapId:'limit'+limit].join('|');
  if(key!==statusKey){
@@ -4065,11 +4079,15 @@ function hud(h){
    powerDrop.holder?powerDrop.holder.name+' / '+kind:kind+' DROP';
   if(mine||waiting||remaining>(powerDrop.holder?powerDrop.life:orbLife)-2){
    const y=h-(shielded||guard?56:30)-(room?0:17);
+   // Leave the hands visible through the catch, then fade in the timer.
+   g.save();
+   if(mine&&pickupAge!=null)g.globalAlpha=clamp((pickupAge-.45)*4);
    rect(W/2-111,y,222,24,'#120b16ee');
    rect(W/2-111,y,222,1,color);
    heavy(label,W/2,y+5,1.5,'#fff4de','center');
    const duration=mine?powerDrop.life:waiting?dropWarning:0;
-   if(duration)rect(W/2-80,y+19,round(160*clamp(remaining/duration)),3,color)
+   if(duration)rect(W/2-80,y+19,round(160*clamp(remaining/duration)),3,color);
+   g.restore()
   }
  }
  if(chilled(p)&&!p.dead)txt('SLOWED',W/2,h*.51+22,1.5,'#89eaff','center',1);
