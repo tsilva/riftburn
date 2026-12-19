@@ -3768,13 +3768,18 @@ function world(){
  }
  g.restore();hud(h,pickupAge);return true
 }
+function statusPlate(w){
+ rect(0,0,w,50,gradient(0,50,'#30252a','#1c161b','#120f13'));
+ rect(0,0,w,1,'#966f50');rect(0,1,w,1,'#513830');
+ rect(0,48,w,1,'#49342d');rect(0,49,w,1,'#09070a')
+}
 const bar=sprite(640,50,()=>{
- rect(0,0,640,50,'#110e11');
- for(let [x,w] of [[0,126],[126,102],[228,64],[292,56],[348,64],[412,102],[514,126]]){
- bevel(x,0,w,50,'#75655b',gradient(1,48,'#493e3a','#272327','#161416'),'#08070a');bevel(x+5,5,w-10,40,'#08060b','#19161a','#665c52');
- for(let i of [x+3,x+w-5])for(let j of [3,46])stud(i,j)
+ statusPlate(640);
+ for(const x of [126,228,412,514]){
+  rect(x-1,9,1,32,'#100c10');rect(x,9,1,32,'#49373a')
  }
-},17);
+ bevel(296,3,48,44,'#c68b50','#341e18','#724127')
+},7);
 // Scores need only the faces. Load the directional suits on match entry.
 let pilotRow,pilotLoad,suitArt;
 async function playerImage(source){
@@ -3947,35 +3952,36 @@ function drawDrop(p,h){
 // Health, ammunition and score typically persist for many frames. Draw
 // the moving portrait and recovery indicator over this strip each frame.
 let statusStrip,statusKey;
+function statusCounter(x,n,label,color,caption='#d4c3ae'){
+ txt(n,x+1,11,3,black,'center',1);
+ txt(n,x,9,3,gradient(9,21,'#fff7da',color,color),'center',1);
+ txt(label,x,35,1,caption,'center',0,label.length>14?1:2)
+}
 function paintStatus(p){
- rect(0,0,W,50,gradient(0,50,'#4e4340','#282428','#181419'));
- for(let x=8;x<W;x+=19){
-  rect(x,6,10,38,'#0e0b0e');rect(x+3,12,4,26,'#7f210e');rect(x+4,14,2,22,'#bb4713')
- }
+ if(W>640)statusPlate(W);
  g.save();g.translate(W/2,0);g.scale(min(1,W/640),1);g.translate(-320,0);
  g.drawImage(bar,0,0);
- if(p.gun!==fang){
-  const icon=collectibles.ammo[p.gun],scale=min(27/icon.width,24/icon.height);
+ if(p.gun===fang)statusCounter(63,'MELEE',weaponNames[fang],gold);
+ else{
+  const magazine=p.mag?.[p.gun],busy=reloading(p);
+  // Keep the ammo icon in the counter row, clear of the weapon name.
+  const icon=collectibles.ammo[p.gun],scale=min(21/icon.width,18/icon.height);
   const w=round(icon.width*scale),h=round(icon.height*scale);
-  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='medium';
-  g.drawImage(icon,round(23-w/2),round(25-h/2),w,h);
-  g.imageSmoothingEnabled=false
+  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  g.drawImage(icon,round(26-w/2),round(19-h/2),w,h);
+  g.imageSmoothingEnabled=false;
+  if(magazine!=null)txt(boosted(p)?'INF':'/'+(p.ammo[p.gun]-magazine),101,14,1.5,'#e5cbaa','center',1);
+  statusCounter(63,magazine??p.ammo[p.gun],busy?'RELOAD':weaponNames[p.gun],busy?'#ff633b':gold)
  }
- const magazine=p.mag?.[p.gun],busy=reloading(p);
- const counter=p.gun===fang?[63,'MELEE',weaponNames[p.gun],gold]:
-  [63,magazine??p.ammo[p.gun],busy?'RELOAD':weaponNames[p.gun],busy?'#ff633b':gold];
- if(magazine!=null)txt(boosted(p)?'INF':'/'+(p.ammo[p.gun]-magazine),102,16,1.5,bone,'center',1);
- for(let [x,n,label,c] of [counter,[177,p.hp,'HEALTH','#ff522f'],[463,p.armor,'ARMOR','#55dfed'],[577,p.kills,'FRAGS',bone]]){
- txt(n,x+1,12,3,black,'center',2,1,3);txt(n,x,10,3,gradient(10,21,'#fff5ce',c,c),'center',2,1,3);
- if(label==='FRAGS'&&streak>=2)txt('FRAGS / '+streak+' STREAK',x,35,1,gold,'center');
- else txt(label,x,35,1,'#d4c3a9','center',0,2)
- }
+ statusCounter(177,p.hp,'HEALTH','#ff5438');
+ statusCounter(463,p.armor,'ARMOR','#51e4fc');
+ statusCounter(577,p.kills,streak>=2?'FRAGS / '+streak+' STREAK':'FRAGS',bone,streak>=2?gold:undefined);
  for(let j=0;j<slots.length;j++){
-  const x=j?254+((j-1)%3)*12:242,y=j===0?19:j<=3?10:27;
-  const k=slots[j];if(k===p.gun)bevel(x-6,y-2,12,15,'#b57836','#682719','#321614');
-  txt(j,x,y,1.5,k===p.gun?gold:k===fang?bone:supply(p,k)?tierColors[j-1]:p.owned&(1<<k)?dim:'#44393d','center',1)
+  const x=j?258+((j-1)%3)*13:241,y=j===0?19:j<=3?10:27;
+  const k=slots[j];if(k===p.gun)bevel(x-6,y-2,12,15,'#ffc462','#862f14','#40130d');
+  txt(j,x,y,1.5,k===p.gun?'#fff5b8':k===fang?bone:supply(p,k)?tierColors[j-1]:p.owned&(1<<k)?dim:'#645459','center',1)
  }
- txt(room?'MAP':'LIMIT',380,12,1,dim,'center',0,2);
+ txt(room?'MAP':'LIMIT',380,12,1,'#d4c3ae','center',0,2);
  txt(room?mapId+1:limit,380,24,2,gold,'center',1);g.restore();
 }
 function hud(h,pickupAge){
@@ -4829,8 +4835,8 @@ function drawHomePanel(){
    poly('#ffab39',x,91,x+3,94,x,97,x-3,94)
   }
   txt('DEATHMATCH',170,88,2,'#ffb453','center',0,3);
-  names.home.forEach((s,i)=>row(i,42,136+i*44,248,s));
-  txt(offline?'FIRST TO TEN FRAGS.':'TWO MINUTES. ONE ARENA. NO DOWNLOADS.',43,294,1,bone,'left',1);
+  names.home.forEach((s,i)=>row(i,42,offline?136+i*44:145+i*51,248,s));
+  if(offline)txt('FIRST TO TEN FRAGS.',43,294,1,bone,'left',1);
   badge(42,321,15,'<');badge(60,321,15,'>');txt('SELECT',82,325,1,dim,'left',0,1.5);
   badge(140,321,40,'ENTER');txt('CONFIRM',187,325,1,dim,'left',0,1.5);
   homePanel={layer:g,selection:sel,buttons};
