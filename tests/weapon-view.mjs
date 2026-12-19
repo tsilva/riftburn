@@ -246,6 +246,76 @@ function strideAt(now,speed){
 function flightAt(now,round=1){
  return Object.freeze({now,round,walk:0,speed:0,dashDuration:.16,w:640,h:310})
 }
+function switchView(){
+ const draw=createWeaponView((width,height)=>({
+  canvas:{width,height},drawImage(src){this.canvas.src=src},
+  getImageData(){return {data:[]}},putImageData(){}
+ }));
+ const layers=[];
+ const g=new Proxy({drawImage(image){layers.push(image.src)}},{get:(target,key)=>target[key]??(()=>{})});
+ return (now,gun,extra={},motion=flightAt(now),swap=0)=>{
+  layers.length=0;
+  const player=Object.freeze({gun,burst:-1,deaths:0,ammo:Object.freeze(Array(6).fill(2)),...extra});
+  const tip=draw(g,player,suit,158,swap,320,313,1,()=>{},gun,motion);
+  return {tip,layers:[...new Set(layers)]}
+ }
+}
+test('all 126 switches lower the old sprite, clear the view and settle at the original aim',()=>{
+ for(const map of [0,1,2]){
+  const art=testMap(map);
+  const sprite=k=>k===6?art.cuts[0]:art.hands[slots.indexOf(k)];
+  for(const a of slots)for(const b of slots){
+   if(a===b)continue;
+   const render=switchView(),rest=render(0,a);
+   assert.deepEqual(render(.1,b,{},flightAt(.1),.105),rest);
+   const lower=render(.15,b);
+   assert(lower.layers.includes(sprite(a))&&!lower.layers.includes(sprite(b)));
+   assert(lower.tip.y>rest.tip.y+35);
+   assert(render(.1799,b).tip.y>310);
+   assert(render(.1801,b).tip.y>310);
+   const draw=render(.245,b),catchGrip=render(.305,b);
+   assert(draw.layers.includes(sprite(b))&&!draw.layers.includes(sprite(a)));
+   const glove=art.reload[b===1||b===6?0:5];
+   assert.equal(catchGrip.layers.includes(glove),b!==5);
+   const settled=render(.5,b);
+   assert.deepEqual(settled,switchView()(0,b));
+   assert(draw.tip.y>settled.tip.y);
+   assert(catchGrip.tip.y<settled.tip.y);
+   assert.deepEqual(settled.layers,[sprite(b)])
+  }
+ }
+});
+test('switches yield to attacks and reset across lives, rounds and reduced motion',()=>{
+ testMap(0);
+ for(const b of slots){
+  const a=b===1?2:1;
+  for(const delay of [.055,.105,.23]){
+   const render=switchView();
+   render(0,a);render(.01,b);
+   const shot={burst:b===5?.06:.095};
+   assert.deepEqual(render(.01+delay,b,shot),switchView()(0,b,shot))
+  }
+ }
+ for(const [extra,motion] of [[{charge:.3},flightAt(.15)],[{deaths:1},flightAt(.15)],
+   [{},flightAt(.15,2)],[{},null]]){
+  const render=switchView();
+  render(0,1);render(.1,3);
+  assert.deepEqual(render(.15,3,extra,motion),switchView()(0,3,extra))
+ }
+ const slash=switchView(),idle=slash(0,1);
+ slash(.02,6,{gun:1,lastGun:6,burst:.095});
+ assert.deepEqual(slash(.30,1,{lastGun:6,burst:-.18}),idle)
+});
+test('scrolling retargets a drop and the two pistols draw in sequence',()=>{
+ const art=testMap(2),render=switchView();
+ render(0,1);render(.01,2);render(.04,4);
+ assert(render(.07,5).layers.includes(art.hands[1]));
+ const right=render(.135,5),left=render(.135,5,{ammo:[0,0,0,0,0,1]});
+ assert(right.layers.includes(art.hands[2]));
+ assert(left.tip.y>right.tip.y+10);
+ assert(render(.136,0).tip.y>230);
+ assert.deepEqual(render(.6,0),switchView()(0,0))
+});
 test('flight survives fresh snapshots, a second jump and a refunded dash without replaying spent impulses',()=>{
  const advance=createAirMotion();
  const snapshot=(now,dash,extra={})=>advance(Object.freeze({

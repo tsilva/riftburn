@@ -165,7 +165,7 @@ function grip(g,image,x,y,w){
  g.drawImage(image,x-w/2,y-h/2,w,h)
 }
 // The free hand balances a pistol or blade. Long guns brace at the fore-end.
-function airGrip(g,image,x,y,w,angle){
+function angledGrip(g,image,x,y,w,angle){
  g.save();g.translate(x,y);g.rotate(angle);grip(g,image,0,0,w);g.restore()
 }
 const gloveScale=310/248/viewScale;
@@ -180,12 +180,75 @@ function applyFlight(g,weapon,gun,side,carry,flight,strength,support,paint){
  if(weapon.blade||gun===1){
   const x=-143+55*reach-34*air.sideways;
   const y=74-104*reach+air.kick*12+air.hit*22+12*air.sweep;
-  airGrip(g,paint(weapon.reload[0]),x*gloveScale,y*gloveScale,109*gloveScale,
+  angledGrip(g,paint(weapon.reload[0]),x*gloveScale,y*gloveScale,109*gloveScale,
    -.29+.24*reach-.38*air.sideways)
  }else{
   carry.brace=motionRise(reach,0,1);
   carry.kick=air.kick
  }
+}
+// The held sprite changes below the HUD. Equip, ammo and cooldowns stay on
+// the simulation clock, even when a shot cuts the draw short.
+const lowerTime=.08,drawWeight=[.73,.06,1,.69,.51,.22,.48];
+const drawTime=gun=>.092+.048*drawWeight[gun];
+function createSwitchMotion(){
+ let selected,round,deaths,art,change;
+ return (player,gun,motion)=>{
+  const {now,round:id}=motion??{};
+  const quickCut=gun===6&&player.gun!==gun;
+  const next=quickCut?player.gun:gun;
+  const sheet=equipment[next].reload;
+  if(!motion||player.dead||round!==id||deaths!==player.deaths||art!==sheet||
+     player.burst>0||player.charge>0||quickCut||change&&now<change.start){
+   change=null
+  }else if(selected!=null&&next!==selected){
+   const age=change?now-change.start:Infinity;
+   // Rapid wheel input can change the destination while the first gun
+   // is still dropping. Reverse a partial draw from its current height.
+   if(age<lowerTime)change.to=next;
+   else{
+    const remaining=Math.max(0,1-(age-lowerTime)/drawTime(selected));
+    change={from:selected,to:next,start:now-lowerTime*remaining}
+   }
+  }
+  selected=motion&&!player.dead?next:null;
+  round=id;deaths=player.deaths;art=sheet;
+  if(!change)return null;
+  const t=now-change.start;
+  if(t>=.37){change=null;return null}
+  return {...change,t,gun:t<lowerTime?change.from:next}
+ }
+}
+function applySwitch(g,weapon,gun,side,carry,{from,to,t},paint){
+ const dual=gun===5,blade=gun===6,heavy=drawWeight[gun];
+ const out=t<lowerTime,lag=dual&&side<0?.024:0;
+ const clamp=v=>Math.min(1,Math.max(0,v));
+ const age=t-lowerTime-lag;
+ const u=clamp(out?t/(lowerTime-lag*.88):age/drawTime(gun));
+ const v=clamp((age-drawTime(gun))/(.088+.041*heavy));
+ const travel=out?u*u*(1.68-.68*u):(1-u)**1.65;
+ const twist=out?motionRise(u,0,1/1.12):1-motionRise(u,0,1);
+ const crest=out?0:motionRise(u,.52,1)*(1-motionRise(v,0,1/1.39));
+ const snap=crest-.23*Math.sin(Math.PI*clamp((v-.45)/.55))**2;
+ // Dual pistols already use mirrored hand coordinates.
+ carry.x+=((blade?56:dual?35:25+10*heavy)*twist-3*snap)/viewScale;
+ carry.y+=((blade?156:dual?109:123)*travel-(6+6.6*heavy)*snap)/viewScale;
+ carry.roll+=(out?1:-1)*twist*(blade?.48:dual?.33:.21+.11*heavy)+(blade?.071:.038)*snap;
+ carry.depth*=1-(out?.12:.16)*travel+.036*snap;
+ if(dual||to===5)return;
+ const draw=drawTime(to),long=to!==1&&to!==6;
+ if(long&&(from===5||age>=draw*.36)){
+  carry.release=motionRise(age-draw-.014,0,.096+.032*heavy);
+  return
+ }
+ const lead=from===5?lowerTime:-.004;
+ const reach=motionRise(t-lead,0,.095)*(1-motionRise(age-draw*.74,0,.125));
+ if(reach<.05)return;
+ const pull=motionRise(age,0,draw),close=motionRise(age,-.028,draw*.36);
+ const x=-132+reach*(44+(long?48:0)*close);
+ const y=62-reach*(long?65:85)-pull*reach*15+(long?19*close:0);
+ angledGrip(g,paint(weapon.reload[0]),x*gloveScale,y*gloveScale,(102-9*close)*gloveScale,
+  -.45+.53*reach+.15*pull)
 }
 function breech(g,gun,theme,width,gap,fire,inserted,glow){
  const r=Math.min(28,width*.29);
@@ -251,11 +314,16 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry){
  if(age<9)fireEffect(g,gun,age,fire,Math.hypot(x,y-aim),glow);
  g.restore();
  if(scatter||gun===1||dual)eject(g,gun,theme,age);
- if(carry.brace){
+ if(carry.release!=null&&carry.release<1){
+  const loc=height*.68-tip,leave=carry.release;
+  const gx=x-Math.sin(angle)*loc-(34+37*leave)*gloveScale;
+  const gy=y+Math.cos(angle)*loc+(18+73*leave)*gloveScale;
+  angledGrip(g,paint(weapon.reload[5]),gx,gy,82*gloveScale*carry.depth,.1+angle*.65-.23*leave)
+ }else if(carry.brace){
   const loc=height*.68-tip;
   const gx=x-Math.sin(angle)*loc-(34+42*(1-carry.brace)+carry.kick*4)*gloveScale;
   const gy=47*gloveScale+(y+Math.cos(angle)*loc-29*gloveScale)*carry.brace;
-  airGrip(g,paint(weapon.reload[5]),gx,gy,82*gloveScale*carry.depth,.1+angle*.65)
+  angledGrip(g,paint(weapon.reload[5]),gx,gy,82*gloveScale*carry.depth,.1+angle*.65)
  }
  if(pump>0)grip(g,paint(weapon.reload[5]),-46,32-pump*48,92);
  if(t>=5&&t<=28)loadHand(g,weapon,gun,t,x-Math.sin(angle)*seam,y+Math.cos(angle)*seam,paint,glow);
@@ -263,9 +331,11 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry){
 }
 export function createWeaponView(surface){
  let active,color,tinted,firing=false;
- const advance=createStride(),advanceFlight=createAirMotion();
+ const advance=createStride(),advanceFlight=createAirMotion(),advanceSwitch=createSwitchMotion();
  return function drawWeapon(g,player,palette,aimY,swap,x,bottom,scale,glow,gun=player.gun,motion){
   scale*=viewScale;
+  const change=advanceSwitch(player,gun,motion);
+  if(change)gun=change.gun;
   const weapon=equipment[gun],{burst,ammo}=player;
   if(color!==palette[0]){
    color=palette[0];tinted=new WeakMap()
@@ -285,7 +355,7 @@ export function createWeaponView(surface){
   const progress=weapon.blade?0:(age-reloadStart[gun])/(gun===5?.96:.78);
   // Only a witnessed shot can start a reload. Spawn and equip also use
   // negative burst values and must never manufacture a reload on their own.
-  if(swap||player.immune>0||player.dead||player.charge>0||progress>=1)firing=false;
+  if(change||swap||player.immune>0||player.dead||player.charge>0||progress>=1)firing=false;
   else if(burst>0||weapon.blade)firing=true;
   const frame=firing?firingFrame(gun,burst):-1;
   const stride=advance(motion);
@@ -294,17 +364,20 @@ export function createWeaponView(surface){
   // Keep the stride running under the shot, then ease back into it.
   // Tracers, charge effects and the blade strike keep their original aim.
   const recovery=weapon.blade?.37:.2;
-  const strength=player.charge>0?Math.max(0,1-player.charge*10):
+  const strength=change?1-motionRamp(change.t,0,lowerTime,.18,.37):
+   player.charge>0?Math.max(0,1-player.charge*10):
    firing?motionRise(age,recovery,recovery+.15)*(1-.7*motionRamp(progress,0,.24,.77,1)):1;
   // The same glove pumps the shotgun and inserts ammunition.
   const busy=firing&&!weapon.blade?motionRamp(progress,-.12,0,.94,1):0;
-  const support=swap||gun===0&&firing&&progress<0?0:strength*(1-busy);
+  const support=change?motionRise(change.t,.30,.37):
+   swap||gun===0&&firing&&progress<0?0:strength*(1-busy);
   let muzzle;
   for(const side of gun===5?[-1,1]:[1]){
    const live=gun!==5||(ammo[gun]%2?-1:1)===side;
    const carry=carryPose(gun,side,stride,strength);
    g.save();g.translate(x,bottom);g.scale(side*scale,scale);
    if(flight)applyFlight(g,weapon,gun,side,carry,flight,strength,support,paint);
+   if(change)applySwitch(g,weapon,gun,side,carry,change,paint);
    const tip=weapon.blade?drawCut(g,weapon.cuts,frame,paint,weapon.fire,glow,carry):
     drawGun(g,weapon,gun,paint(weapon.hand),live?frame:-1,live&&firing?age*20:Infinity,
      firing?progress*(gun===5?35:30):-1,side,(aimY-bottom)/scale,paint,glow,carry);

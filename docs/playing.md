@@ -100,7 +100,9 @@ You start each life with the map’s **starter pistol** in slot 1 and 48 rounds.
 
 The last shot switches you to the next loaded gun in slot order, wrapping from 6 to 1. Empty and unowned guns are skipped. When all guns are empty, you draw your melee weapon. Collect ammo to switch back to a loaded gun.
 
-Each weapon recovers independently. Switch to a ready weapon for a faster follow-up shot. The crosshair flashes blue on armor hits, red on flesh and gold on kills.
+Each weapon recovers independently. Switch to a ready weapon for a faster follow-up shot. The old weapon drops out of view, then the new one rises into place. You can fire as soon as the weapon is ready, even while your hands are still moving. Turn off **Shake** in **Options** to skip this animation.
+
+The crosshair flashes blue on armor hits, red on flesh and gold on kills.
 
 Press **E** or tap **Melee** for a quick slash in any mode. Press **0** to draw your melee weapon at any time. Face an opponent at arm’s length and press fire to slash. Each swing deals 45 damage before armor to the nearest opponent in front of you. Hold fire to keep swinging. Melee attacks never need ammo.
 

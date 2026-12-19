@@ -3232,7 +3232,7 @@ function world(){
  if(labels.length)drawBadges(labels,w,h);
  if(!m.dead){
  const size=h/310;
- const bottom=h+round(size*(3+swap*260-sin(clock*2)*1.5));
+ const bottom=h+round(size*(3-sin(clock*2)*1.5));
  if(m.hook){
   const target=fighters.find(t=>t.q===m.hook);
   if(target){
@@ -3254,7 +3254,7 @@ function world(){
  }
  const slashing=m.lastGun===fang&&m.burst>-.17;
  const motion=opts.shake?{walk,speed:velocity,now:viewTime,round:roundId,dashDuration,w,h}:null;
- const muzzle=drawWeapon(g,m,palette(m),h*.51,swap,w/2,bottom+recoil,size,glow,slashing?fang:visibleGun(m),motion);
+ const muzzle=drawWeapon(g,m,palette(m),h*.51,m.burst>0?0:swap,w/2,bottom+recoil,size,glow,slashing?fang:visibleGun(m),motion);
  if(players.some(p=>p.arc))drawLightning(camera,m,cs,sn,eye,w,h,muzzle.x,muzzle.y,size);
  if(discharge)railDischarge(discharge.r,muzzle.x,muzzle.y,discharge.X,discharge.Y,size);
  if(!swap)chargeDisplay(m,muzzle.x,bottom,size,muzzle.y);
