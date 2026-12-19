@@ -271,3 +271,44 @@ test('256 map rosters share one weapon decode and retain only two enemy sheets',
  assert.equal(transfers.length,258);
  assert.equal(transfers.filter(k=>k==='gear').length,1)
 });
+
+test('unchanged WebP pages survive release changes without fetching or trusting code',async()=>{
+ const {cachedArt}=await import('../src/art-cache.js');
+ const {mediaPacks}=await import('../scripts/media.mjs');
+ const {readFile}=await import('node:fs/promises');
+ const hashes=JSON.parse(mediaPacks().config().define.__ART_HASHES__);
+ const entries=new Map();
+ const storage=()=>({open:async name=>{
+  assert.equal(name,'riftburn-art-v1');
+  return {
+   match:async key=>entries.get(key)?.clone(),
+   put:async(key,value)=>entries.set(key,value),
+   keys:async()=>Array.from(entries.keys()),
+   delete:async key=>entries.delete(key)
+  }
+ }});
+ let requests=0;
+ const read=async (name,version,store=storage)=>{
+  const data='data:image/webp;base64,'+await readFile('src/avatars/'+version+'.webp','base64');
+  const result=await cachedArt(name,hashes[version],async()=>{
+   requests++;
+   return {default:data}
+  },store);
+  assert.equal(result.default,data)
+ };
+ await read('preview-0','preview-0');
+ await read('preview-0','preview-0');
+ assert.equal(requests,1);
+ await read('preview-0','preview-1');
+ await read('preview-0','preview-1');
+ assert.equal(requests,2);
+ assert.equal(entries.size,1);
+ entries.set('/riftburn-art/preview-0',new Response('data:image/webp;base64,AAAA'));
+ await read('preview-0','preview-1');
+ await read('preview-0','preview-1',()=>{throw Error('disabled')});
+ assert.equal(requests,4);
+ for(let i=1;i<=16;i++)await read('preview-'+i,'preview-0');
+ assert.equal(entries.size,16);
+ assert(!entries.has('/riftburn-art/preview-0'));
+ assert(!Object.keys(hashes).some(key=>key.endsWith('.mp3')))
+});

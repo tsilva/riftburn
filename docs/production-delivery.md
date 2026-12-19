@@ -252,7 +252,11 @@ For the same hour, three admission requests and four input sessions per visit us
 
 ### Round timing and delivery
 
-When a single player opens an empty public arena, the Worker reserves their seat and simulates four to seven seconds of the first round with one to three AI pilots and the swarm. It runs the normal controls and physics at 50 ms frame intervals without sending snapshots. The player then spawns with full protection. The opening consumes the same amount of round time and preserves combat state, pickups, deaths, frags and the kill feed. Private rooms and subsequent maps start at the full two minutes.
+The Worker derives each public arena’s map, two-minute round and five-second intermission from its room index and the server clock. It schedules one AI visit per three-minute window, with up to 50 seconds of variation in arrival time. Each visit ends before the fourth following arrival. Reopening a room requires checking at most four visits, regardless of how long it was empty. The room index and visit number determine the pilot’s identity, preferred color, appearance and play style. Normal nickname and color conflict rules still apply.
+
+The first player reserves a seat while the Worker estimates earlier frags and deaths against the swarm and simulates up to five seconds of combat in 50 ms steps. The player spawns with full protection after that simulation. All connected players share one live simulation until the last player leaves. The schedule needs no stored snapshots, idle simulation, alarms or client state. Private rooms keep their own opening map and timer.
+
+The matchmaker reads the lowest displayed overall score once on a cold start and refreshes it after score transactions. Public rooms receive that number with seat reservations and score submission results. Pilots use it to adjust their error rates without polling the leaderboard. An empty or unavailable board defaults to normal behavior.
 
 Each snapshot carries the map index, round number, remaining seconds and intermission countdown. The Worker sets one wall-clock deadline, independent of the physics tick rate. Late arrivals take the current state without restarting the clock. Deployments can disconnect players and reset the match.
 

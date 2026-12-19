@@ -23,74 +23,123 @@ const pilotPersonalities=[
   {persona:'opportunist', caution:  8,rivalry: 1},
   {persona:'daredevil',   caution:-13,rivalry: 2}
 ];
-function pilotProfile(style,skill,active=[]){
-  const options=pilotPersonalities.filter(t=>t.persona!=='rookie'&&!active.some(p=>p.persona===t.persona));
-  const personality=skill.level==='rookie'?pilotPersonalities[0]:choice(options);
-  return {...style,...skill,...personality,sector:rand()*TAU,side:choice([-1,1]),
-    sprint:between(.4,.96),charge:between(.28,1.2),
-    burst:between(.45,1.6),pause:between(.08,.38)}
+function pilotProfile(style,skill,random=rand,persona=1+floor(random()*(pilotPersonalities.length-1))){
+  const personality=pilotPersonalities[skill.level==='rookie'?0:persona];
+  return {...style,...skill,...personality,sector:random()*TAU,side:random()<.5?-1:1,
+    sprint:.4+random()*.56,charge:.28+random()*.92,
+    burst:.45+random()*1.15,pause:.08+random()*.3}
 }
-function pilotVisits(){
+
+// Keep the schedule independent of combat randomness, including on cold starts.
+function visitRandom(roomIndex,index){
+  let state=Math.imul(roomIndex+1,0x9e3779b1)^index;
+  return ()=>{
+    state=(state+0x6d2b79f5)|0;
+    let n=Math.imul(state^(state>>>15),1|state);
+    n^=n+Math.imul(n^(n>>>7),61|n);
+    return ((n^(n>>>14))>>>0)/4294967296
+  }
+}
+function pilotVisits(roomIndex=0){
   const visits=new Map();
-  let people=[],serial=0,next=Infinity,exitAfter=0,lastStyle;
+  let people=[],next=Infinity,exitAfter=0;
   const target=()=>people.length?max(0,5-people.length):0;
   function sync(){
     const roster=people.slice();
     for(const [id,v] of visits)roster.push([id,v.appearance]);
     arena.roster(null,roster)
   }
-  function schedule(time){
-    next=visits.size>=target()?Infinity:time+(visits.size?between(30000,180000):between(2000,7000))
-  }
-  function arrive(time){
-    const active=[...visits.values()].map(v=>v.profile);
-    const style=choice(pilotStyles.filter(s=>s.style!==lastStyle&&!active.some(p=>p.style===s.style)));
-    lastStyle=style.style;
-    const fresh=pilotSkills.filter(s=>!active.some(p=>p.level===s.level));
-    const profile=pilotProfile(style,choice(fresh.length?fresh:pilotSkills),active);
-    const appearance={suit:floor(rand()*avatarCount),color:floor(rand()*8),impSeats:true};
-    visits.set('pilot:'+(++serial),{appearance,profile,until:time+between(4,12)*60000})
+  // One arrival per three-minute window, jittered by up to 50 seconds.
+  // Visits last at least four minutes, and end before the fourth successor.
+  // This guarantees coverage and bounds lookup even after months of inactivity.
+  const interval=180000;
+  const arrival=(i,random=visitRandom(roomIndex,i))=>i*interval+floor(random()*50000);
+  const cycle=(i,n)=>((i%n)+n)%n;
+  function scheduled(time){
+    let last=floor(time/interval);
+    if(arrival(last)>time)last--;
+    next=arrival(last+1);
+    const active=[];
+    for(let i=last-3;i<=last;i++){
+      const random=visitRandom(roomIndex,i);
+      const start=arrival(i,random);
+      const until=min(start+240000+floor(random()*480000),arrival(i+4)-15000);
+      if(until<=time)continue;
+      const id='pilot:'+roomIndex+':'+i;
+      const style=pilotStyles[cycle(i+roomIndex,pilotStyles.length)];
+      const skill=pilotSkills[cycle(i+floor(i/pilotStyles.length)+roomIndex,pilotSkills.length)];
+      const profile=pilotProfile(style,skill,random,1+cycle(i+roomIndex,pilotPersonalities.length-1));
+      // Use disjoint slices of the name deck for adjacent visits, so a
+      // previous pilot leaving cannot change another pilot's nickname.
+      const nameIndex=cycle(i,129)+129*floor(random()*floor(nicknames.length/129));
+      const appearance={nickname:nicknames[nameIndex],
+        suit:floor(random()*avatarCount),color:cycle(i,4)+4*floor(random()*2),impSeats:true};
+      active.push({id,start,until,profile,appearance})
+    }
+    return active
   }
   return {
     roster(peers,time){
-      const joins=peers.filter(([id])=>!people.some(([old])=>old===id)).length;
+      const previous=people.length;
       people=peers;
-      if(joins)for(const v of visits.values()){
-        // Shorten remaining time independently. Re-syncs and departures
-        // never move the deadline. Keep a grace period even during a burst.
-        const remaining=v.until-time;
-        let shorter=remaining*between(.56,.82)**joins;
-        if(!target())shorter=min(shorter,between(15000,75000));
-        v.until=time+min(remaining,max(between(12000,27000),shorter))
+      if(!roundId&&people.length===1&&!visits.size){
+        for(const v of scheduled(time))visits.set(v.id,v)
+      }else if(visits.size>=target()){
+        next=Infinity
+      }else if(people.length!==previous){
+        next=min(next,time+between(2000,7000))
       }
-      if(!roundId&&people.length===1){
-        const count=1+floor(rand()*3);
-        for(let i=0;i<count;i++)arrive(time)
-      }
-      if(!Number.isFinite(next)||visits.size>=target())schedule(time);
-      sync()
-    },
-    update(time,elapsed){
-      // Prefer leaving during respawn. Bound the wait for surviving pilots
-      // and stagger exits even if many sessions were shortened together.
-      let departing;
-      if(time>=exitAfter)for(const [id,v] of visits){
-        if(time>=v.until&&(time>=v.until+12000||players.some(p=>p.peer===id&&p.dead))){
-          departing=id;break
+      // Only excess pilots yield. Cancel an early exit if the crowd thins
+      // before they leave, without ever extending the scheduled visit.
+      if(people.length!==previous){
+        const byEnd=[...visits.values()].sort((a,b)=>a.until-b.until);
+        for(const [i,v] of byEnd.entries()){
+          if(i<visits.size-target())v.yieldAt??=time+between(15000,75000);
+          else v.yieldAt=undefined
         }
       }
-      if(departing){
-        visits.delete(departing);exitAfter=time+between(4500,14000);
-        sync();schedule(time)
-      }else if(time>=next&&visits.size<target()){
-        arrive(time);sync();schedule(time)
+      sync()
+    },
+    seedScores(start,time){
+      // Approximate earlier fights against the swarm. Only the final few
+      // seconds need physics, and no absent human earns a frag.
+      const swarm=players.filter(p=>!p.peer);
+      let victim=0;
+      for(const p of players){
+        const v=visits.get(p.peer);
+        if(!v||!swarm.length)continue;
+        const seconds=max(0,time-max(start,v.start))/1000;
+        const pace={rookie:12,regular:9,veteran:7}[v.profile.level];
+        p.kills=floor(seconds/pace);
+        p.deaths=floor(seconds/(24-pace));
+        for(let i=0;i<p.kills;i++)swarm[victim++%swarm.length].deaths++;
+        for(let i=0;i<p.deaths;i++)swarm[victim++%swarm.length].kills++
+      }
+    },
+    update(time,elapsed,cutoff){
+      // Prefer leaving during respawn, with a bounded wait for survivors.
+      if(time>=exitAfter)for(const [id,v] of visits){
+        const until=min(v.until,v.yieldAt??Infinity);
+        if(time>=until&&(time>=until+12000||players.some(p=>p.peer===id&&p.dead))){
+          visits.delete(id);exitAfter=time+between(4500,14000);
+          if(visits.size<target()&&!Number.isFinite(next))next=time+between(2000,7000);
+          sync();break
+        }
+      }
+      if(time>=next&&visits.size<target()){
+        const missing=scheduled(time).filter(v=>!visits.has(v.id));
+        if(missing.length){
+          const v=missing.at(-1);
+          visits.set(v.id,v);sync();
+          if(missing.length>1)next=min(next,time+between(4500,14000))
+        }
       }
       if(!visits.size)return;
       for(const p of players){
         const visit=visits.get(p.peer);
         if(!visit)continue;
         if(p.dead)rememberKiller(p);
-        else pilotInput(p,visit.profile,clamp(elapsed,0,.12))
+        else pilotInput(p,visit.profile,clamp(elapsed,0,.12),cutoff)
       }
     }
   }
@@ -217,6 +266,7 @@ function pilotLife(p,profile){
   const rival=sameRound?last.remembered:null;
   const memory=sameRound?last.memory:{supplies:new Map()};
   return {style,sector,rival,memory,round:roundId,deaths:p.deaths,kills:p.kills,losses,
+    nerves:sameRound?last.nerves:0,
     push:0,threats:0,retreat:false,holdUntil:0,escapeUntil:0,
     lastKills:p.kills,confidence:0,coolOff:0,boldness:0,frustratedUntil:losses>=2&&style.caution<=6?clock+5:0,
     watchAgain:0,watchEnd:0,waitUntil:0,commitUntil:0,
@@ -224,6 +274,14 @@ function pilotLife(p,profile){
     glanceAt:clock+between(4,9),glanceUntil:0,coastUntil:0,unstickUntil:0,
     think:0,planAt:0,change:0,path:[],jumps:0,side:style.side,forward:0,
     x:p.x,y:p.y,check:clock+.7,jumpAt:clock+1,gun:p.gun}
+}
+
+// Ease in across the entire climb and flatten out at the last posted score.
+// Smooth multi-kills and board changes over time, including across respawns.
+function pilotNerves(b,kills,cutoff,dt){
+  const progress=cutoff>0?clamp(kills/cutoff):0;
+  const goal=progress*progress*(3-2*progress);
+  b.nerves+=(goal-b.nerves)*(1-Math.exp(-dt*.75))
 }
 
 function pilotMood(p,b){
@@ -268,6 +326,7 @@ function pilotTravel(p,b,point){
 
 function pilotRetreat(p,b){
   if(empowered(p))return false;
+  if(clock<b.backOffUntil&&b.target&&dist(p,b.target)<5)b.escapeUntil=clock+1.6;
   const {retreat,caution,rivalry}=b.style;
   const outnumbered=b.threats>=2;
   const wary=rivalry<0&&b.rival&&b.target?.peer===b.rival.peer;
@@ -416,9 +475,10 @@ function pilotGun(p,b,d){
 
 // Generate ordinary controls at snapshot cadence, leaving physics, pickups,
 // fire rates, charge times and damage to the same input path as a client.
-function pilotInput(p,profile,dt){
+function pilotInput(p,profile,dt,cutoff=0){
   if(!p.cmd)p.brain=pilotLife(p,profile);
   const b=p.brain,style=b.style;
+  pilotNerves(b,p.kills,cutoff,dt);
   const trial=b.trial;
   if(trial){
     if(p.discharge?.gun===trial.gun&&trial.previous!==p.discharge){
@@ -435,16 +495,22 @@ function pilotInput(p,profile,dt){
     const target=pilotTarget(p,b);
     if(b.target!==target){
       b.holdUntil=!target&&style.persona==='camper'?clock+between(1.4,3):0;
-      b.target=target;b.ready=clock+style.reaction*between(.75,1.4);
-      if(target&&!b.reckless&&rand()<style.hesitate)b.ready+=between(.18,.48);
-      b.overshoot=between(-2,2)*style.error;b.settleAt=b.ready+.32;
+      b.target=target;
+      const delay=target?.peer ? .18 : .45;
+      b.ready=clock+(style.reaction+delay*b.nerves)*between(.75,1.4);
+      // Sometimes give up a close monster kill to get clear. Decide once
+      // on acquisition so successive bursts cannot keep restarting a retreat.
+      b.rushed=target&&!target.peer&&b.nerves>0&&rand()<.78*b.nerves;
+      if(target&&!b.reckless&&rand()<style.hesitate+.24*b.nerves)b.ready+=between(.18,.48);
+      b.backOffUntil=b.rushed?b.ready+.95*b.nerves:0;
+      b.overshoot=between(-2,2)*(style.error+.09*b.nerves);b.settleAt=b.ready+.32;
       b.planAt=0;b.forward=0;b.burstEnd=b.ready+style.burst
     }
     if(target){
       if(clock>=b.observeAt)pilotSupplies(p,b);
       b.lastSeen={x:target.x,y:target.y,z:target.z};b.seenUntil=clock+2+b.push;
       if(b.rival&&target.peer===b.rival.peer)b.rival.searched=true;
-      b.error=between(-1,1)*style.error*(b.reckless?1.45:1);
+      b.error=between(-1,1)*(style.error+.18*b.nerves)*(b.reckless?1.45:1);
       const d=dist(p,target);
       b.gun=pilotGun(p,b,d);
       // Stop inside the preferred range instead of tapping forwards and
@@ -453,7 +519,7 @@ function pilotInput(p,profile,dt){
       const gap=d-min(range,weaponRange[b.gun]*.8);
       b.forward=b.gun===fang?1:abs(gap)<.45?0:abs(gap)>.95?Math.sign(gap):b.forward;
       if(clock>b.burstEnd&&b.gun!==3){
-        b.ready=clock+style.pause*between(.6,1.45);
+        b.ready=clock+(style.pause+.16*b.nerves)*between(.6,1.45);
         b.burstEnd=b.ready+style.burst*between(.65,1.4)
       }
     }else b.gun=p.gun;
@@ -488,19 +554,22 @@ function pilotInput(p,profile,dt){
   if(visible){
     b.glanceUntil=b.coastUntil=b.unstickUntil=0;
     // Lead rockets only partway, since a long flight invites a dodge.
-    const d=dist(p,t),lead=style.lead*(b.gun===3?d/railSpeed:b.gun===2?min(.48,d/14):0);
+    const d=dist(p,t),lead=style.lead*(1-.28*b.nerves)*(b.gun===3?d/railSpeed:b.gun===2?min(.48,d/14):0);
     const correction=b.overshoot*clamp((b.settleAt-clock)/.32);
     aim=atan2(t.y-p.y+t.vy*lead,t.x-p.x+t.vx*lead)+b.error+correction;
     pitch=clamp((t.z-p.z)/max(.4,d),-maxSlope,maxSlope);
     forward=b.forward;
     right=d>1.5&&clock<b.change-.8*(1-style.strafe)?b.side:0;
     sprint=forward>0&&d>6&&b.sprint;
-    if(clock<b.waitUntil&&!b.retreat&&p.hurt<=0&&t.hp>=45&&d>=3){
+    if(b.retreat&&clock<b.backOffUntil){
+      forward=-1;
+      if(p.charge)fire=-1
+    }else if(clock<b.waitUntil&&!b.retreat&&p.hurt<=0&&t.hp>=45&&d>=3){
       forward=right=0;sprint=false;
       if(p.charge)fire=-1
     }else if(clock>=b.ready&&t.immune<=0){
       const aligned=abs(wrap(aim-p.angle))<.11;
-      quick=d<1.23&&aligned&&abs(t.z-p.z)<.6&&p.ready[fang]<=clock;
+      quick=!b.rushed&&d<1.23&&aligned&&abs(t.z-p.z)<.6&&p.ready[fang]<=clock;
       if(b.gun===3)fire=+(p.charge<style.charge||!aligned);
       else fire=+(aligned&&d<weaponRange[b.gun]+.25)
     }

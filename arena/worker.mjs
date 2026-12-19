@@ -3,35 +3,56 @@ import {DurableObject,RpcTarget} from 'cloudflare:workers';
 // NICKNAME_POLICY
 
 // The build inlines the same rules as Solo Match without the rendering loop.
-export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false){
+export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,scoreFloor=()=>0,roomIndex=0){
   const gold='#ffb549',fire='#ff4a21',sound=()=>{};
   // GAME_SIMULATION
   // Use a neutral listener for spatial effects. Every human is remote.
   me={x:N/2,y:N/2};room={privateMatch:!publicArena};
-  const openingMap=floor(rand()*layouts.length);
-  const visitors=publicArena?pilotVisits():null;
+  const openingMap=publicArena?undefined:floor(rand()*layouts.length);
+  const visitors=publicArena?pilotVisits(roomIndex):null;
+  const period=(roundSeconds+breakSeconds)*1000;
   // Wall time drives the deadline even when physics has to skip a slow frame.
   let deadline,mixed=false;
-  function begin(time){
-    resetArena(openingMap);
+  function begin(time,map,elapsed=0){
+    resetArena(map,elapsed);
     mixed=false;
     deadline=time+roundSeconds*1000;
   }
   function advance(time,elapsed){
     secondsLeft=Math.ceil((deadline-time)/1000);
-    visitors?.update(time,elapsed);
+    visitors?.update(time,elapsed,scoreFloor());
     // A single bot-active interval makes the entire round mixed.
     if(players.some(p=>!p.peer||aiPilot(p)))mixed=true;
     for(let t=Math.min(.12,elapsed);t>0;t-=1/90)tick(Math.min(t,1/90));
   }
-  function open(time,peer){
+  function publicRound(time){
+    // Stagger rooms and keep the rotation anchored to wall time across
+    // disposals, including joins during the five-second results screen.
+    const offset=floor(roomIndex*period/arenaCount);
+    const round=floor((time+offset)/period);
+    const start=round*period-offset;
+    const map=(round+roomIndex)%layouts.length;
+    return {start,map}
+  }
+  function open(time,peers){
+    const {start,map}=publicRound(time);
+    const end=min(time,start+roundSeconds*1000);
+    const duration=min(5000,end-start);
+    if(peers.length>1||!duration){
+      begin(start,map,(end-start)/1000);
+      return
+    }
     // Reserve the player's seat, but keep them out of combat and loot
     // collection until the same 20 Hz simulation reaches the join time.
-    const index=players.findIndex(p=>p.peer===peer);
+    const index=players.findIndex(p=>p.peer===peers[0][0]);
     const [entrant]=players.splice(index,1);
-    const duration=(4+floor(rand()*4))*1000;
-    begin(time-duration);
-    for(let t=50;t<=duration;t+=50)advance(time-duration+t,.05);
+    begin(start,map,(end-duration-start)/1000);
+    visitors.seedScores(start,end-duration);
+    for(let t=0;t<duration;){
+      const step=min(50,duration-t);
+      t+=step;
+      advance(end-duration+t,step/1000)
+    }
     players.splice(index,0,entrant);
     spawn(entrant)
   }
@@ -41,8 +62,8 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false){
       if(visitors)visitors.roster(peers,time);
       else arena.roster(null,peers);
       if(!roundId&&peers.length){
-        if(visitors&&peers.length===1)open(time,peers[0][0]);
-        else begin(time)
+        if(visitors)open(time,peers);
+        else begin(time,openingMap)
       }
     },
     input:arena.input,
@@ -59,10 +80,15 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false){
         if(scores.length)onFinish(scores,mixed?'mixed':'players');
       }
       if(time>=deadline+breakSeconds*1000){
-        begin(time);
-      }else if(time>=deadline){
+        if(visitors){
+          const {start,map}=publicRound(time);
+          begin(start,map,min(roundSeconds,(time-start)/1000));
+          if(time>=deadline)finishArena()
+        }else begin(time);
+      }else if(time<deadline)advance(time,elapsed);
+      if(time>=deadline){
         nextIn=Math.ceil((deadline+breakSeconds*1000-time)/1000);
-      }else advance(time,elapsed);
+      }
       return arena.snapshot();
     }
   };
@@ -88,6 +114,12 @@ function privateRoom(rooms,index){
 function topFive(previous,round){
   const sorted=previous.concat(round).sort((a,b)=>b.kills-a.kills);
   return sorted.filter((row,i)=>sorted.findIndex(r=>r.name===row.name)===i).slice(0,5);
+}
+
+// Use the last occupied place on the title screen, including a partial board.
+function lowestScore(rows){
+  const scores=rows.filter(row=>allowedName(row.name)&&Number.isInteger(row.kills)&&row.kills>0);
+  return scores.length?Math.min(...scores.map(row=>row.kills)):0
 }
 
 // Older records and in-flight rounds can still include deaths.
@@ -138,6 +170,13 @@ class Matchmaker {
     // Simultaneous joins share this read and reserve seats synchronously below.
     await Promise.allSettled([...this.admissions]);
     const active=this.active??=await this.storage.get('active')??[];
+    // Load once per cold lobby. A missing score read must not block a join.
+    if(this.floor==null){
+      try{
+        const rows=await this.storage.get('highScores');
+        this.floor??=lowestScore(rows??[])
+      }catch{console.warn('High scores unavailable')}
+    }
     const counts=Array(arenaCount).fill(0);
     const now=Date.now(),revision=this.revision;
     // One probe per host, even if both rooms need a live count.
@@ -198,7 +237,9 @@ class Matchmaker {
   }
   async reserve(i,saved){
     await saved;
-    return host(this.namespace,publicHost(i)).fetch('https://arena.internal/reserve',{headers:{'X-Room':String(i)}});
+    return host(this.namespace,publicHost(i)).fetch('https://arena.internal/reserve',{
+      headers:{'X-Room':String(i),'X-Score-Floor':String(this.floor??0)}
+    });
   }
 }
 
@@ -373,16 +414,21 @@ export class Crucible extends DurableObject {
   }
   async recordScores(round,category){
     // Only arena objects call this RPC. No public submission endpoint.
-    return this.ctx.storage.transaction(async tx=>{
+    const floor=await this.ctx.storage.transaction(async tx=>{
+      let overall;
       const keys=['highScores'];
       if(category==='mixed'||category==='players')keys.push('highScores/'+category);
       for(const key of keys){
         const previous=await tx.get(key)??[];
         const clean=row=>allowedName(row.name);
         const scores=topFive(previous.filter(clean),round.filter(clean));
+        if(key==='highScores')overall=lowestScore(scores);
         if(scores.length!==previous.length||scores.some((row,i)=>row!==previous[i]))await tx.put(key,scores.map(scoreFields));
       }
+      return overall;
     });
+    if(this.lobby)this.lobby.floor=floor;
+    return floor;
   }
   fetch(request){
     const url=new URL(request.url),path=url.pathname;
@@ -405,7 +451,7 @@ export class Crucible extends DurableObject {
     }
     if(path!=='/reserve')return new Response(null,{status:404});
     const index=Number(request.headers.get('X-Room'));
-    return this.room(String(index)).reservePublic(index);
+    return this.room(String(index)).reservePublic(index,Number(request.headers.get('X-Score-Floor')));
   }
 }
 
@@ -415,8 +461,9 @@ class Arena {
   constructor(ctx,env,dispose){
     this.ctx=ctx;this.env=env;this.dispose=dispose;
   }
-  reservePublic(index){
+  reservePublic(index,floor=0){
     if(this.clients.size>=capacity)return new Response(null,{status:409});
+    this.scoreFloor=floor;
     return Response.json(this.reserve(index,false));
   }
   reservePrivate(watch,index=0,code,action='legacy'){
@@ -432,7 +479,9 @@ class Arena {
   publishScores(scores,category){
     const rooms=this.env.ROOM;
     const lobbyStub=rooms.get(rooms.idFromName(lobby));
-    this.ctx.waitUntil(lobbyStub.recordScores(scores,category).catch(()=>console.warn('High scores unavailable')));
+    this.ctx.waitUntil(lobbyStub.recordScores(scores,category)
+      .then(floor=>{this.scoreFloor=floor})
+      .catch(()=>console.warn('High scores unavailable')));
   }
   sync(){
     const participants=[...this.clients.values()].filter(p=>!p.watch);
@@ -453,7 +502,8 @@ class Arena {
         return;
       }
       if(!this.match){
-        this.match=createMatch(Date.now,privateMatch?undefined:(scores,category)=>this.publishScores(scores,category),!privateMatch);
+        this.match=createMatch(Date.now,privateMatch?undefined:(scores,category)=>this.publishScores(scores,category),
+          !privateMatch,()=>this.scoreFloor,active[0].room);
         this.last=Date.now();
       }
       if(active.length>1)this.waiting=false;

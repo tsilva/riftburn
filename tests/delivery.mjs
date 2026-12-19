@@ -54,6 +54,10 @@ test('only the homepage has a day at the edge and browsers must revalidate',()=>
   assert.equal(values('/')[edge],'public, max-age='+r2.cachedRoutes['/']);
   assert.equal(values('/')['Cache-Control'],'public, max-age=0, must-revalidate');
   assert.equal(values('/index.html')['Cache-Control'],'no-store');
+  for(const path of ['/site.webmanifest','/apple-touch-icon.png','/favicon.ico']){
+    assert.equal(values(path)['Cache-Control'],'public, max-age=86400, must-revalidate');
+    assert(read('public'+path).length>0);
+  }
 });
 
 test('read-only audits cannot start sync or publication and live verification requires a successful purge',()=>{

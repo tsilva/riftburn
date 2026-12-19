@@ -954,3 +954,54 @@ require('./simulation.cjs')(`
  assert.equal(pilotGun(p,hitTrial,2),1);
  console.log('Pilot movement, confidence, third-party fights, map memory and weapon experiments passed')
 `);
+
+require('./simulation.cjs')(`
+ ${require('node:fs').readFileSync('arena/pilots.js','utf8')}
+ startMatch();room={};
+ arena.roster('self',[['pilot:1',{suit:0}]]);
+ const p=players.find(aiPilot),profile=pilotProfile(pilotStyles[2],pilotSkills[2]);
+ players=[p,me];clock=10;
+ const x=10.5+inset,y=15.5+inset;
+ spawn(me,{x,y:y-3});me.immune=0;
+ function settled(kills,cutoff){
+  const b={nerves:0};
+  for(let i=0;i<500;i++)pilotNerves(b,kills,cutoff,.05);
+  return b.nerves
+ }
+ assert.equal(settled(80,0),0);
+ assert.equal(settled(-1,23),0);
+ const curve=Array.from({length:26},(_,i)=>settled(i,23));
+ assert.equal(curve[0],0);
+ for(let i=1;i<=23;i++){
+  assert(curve[i]>curve[i-1]);
+  assert(curve[i]-curve[i-1]<.066)
+ }
+ assert(curve[23]-curve[22]<.006);
+ assert.equal(curve[23],curve[25]);
+ assert(abs(settled(12,24)-.5)<.001);
+ const b={nerves:0};
+ pilotNerves(b,10,1,.05);assert(b.nerves>0&&b.nerves<.04);
+ const previous=b.nerves;
+ pilotNerves(b,10,0,.05);assert(b.nerves>0&&b.nerves<previous);
+
+ // The same reaction and aim rolls produce progressively larger mistakes.
+ function encounter(kills){
+  spawn(p,{x,y});p.angle=-TAU/4;p.kills=kills;
+  p.brain=null;
+  Math.random=()=>.75;
+  const brain=p.brain=pilotLife(p,profile);
+  p.cmd=[];brain.nerves=settled(kills,24);
+  pilotInput(p,profile,.05,24);
+  assert.equal(brain.target,me);assert.equal(p.kills,kills);
+  return brain
+ }
+ const early=encounter(0),halfway=encounter(12),late=encounter(24);
+ assert(early.ready<halfway.ready&&halfway.ready<late.ready);
+ assert(early.error<halfway.error&&halfway.error<late.error);
+ assert.equal(early.style.turn,late.style.turn);
+ p.deaths++;
+ assert.equal(pilotLife(p,profile).nerves,late.nerves);
+ roundId++;
+ assert.equal(pilotLife(p,profile).nerves,0);
+ console.log('Progressive pilot errors, smooth score changes, respawns and new rounds passed')
+`);

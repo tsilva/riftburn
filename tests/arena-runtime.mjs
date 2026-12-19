@@ -116,6 +116,9 @@ try{
   console.log('Private rooms, code isolation and read-only spectators passed');
   const legacy=open('');
   await until(()=>legacy.frames,'Legacy player never received a snapshot');
+  // A public opening can land on the results screen or the last few
+  // seconds. Leave time for the legacy shot and a scored first round.
+  await until(()=>legacy.state.left>=16,'Public clock failed to rotate',22000);
   legacy.send('[1,0,0,0.789,0,1,1,0]');
   await until(()=>legacy.state.p.some(p=>p[1]===legacy.id&&p[3][3]===.789&&p[4][1]<48),
     'Server never applied the supplied angle and fire command');
@@ -165,8 +168,8 @@ try{
   assert.equal(first[0].state.avatars[opening.findIndex(p=>p[1]===first[0].id)],35);
   assert.equal(first[0].state.colors[opening.findIndex(p=>p[1]===first[0].id)],17);
   const visitors=opening.filter(isPilot);
-  assert(visitors.length>=1&&visitors.length<=3);
-  assert(first[0].state.t>=4&&first[0].state.left<=116);
+  assert(visitors.length>=1&&visitors.length<=4);
+  assert(Math.abs(first[0].state.t+first[0].state.left-120)<1.1);
   assert(opening.reduce((sum,row)=>sum+row[3][7]-row[3][8],0)<=0);
   assert.equal(opening.filter(p=>!p[1]).length,11-visitors.length);
   assert.equal(opening.find(p=>p[1]===first[0].id)[3][7],0);
@@ -178,10 +181,11 @@ try{
   for(const ws of first){
     assert.equal(ws.state.m,openingMap);
     assert.deepEqual(new Set(humans(ws)),ids);
-    assert.deepEqual(ws.state.p.filter(isPilot).map(row=>row[1]),visitors.map(row=>row[1]));
-    assert.equal(new Set(ws.state.colors).size,capacity+visitors.length);
+    const roster=state=>state.p.filter(isPilot).map(row=>[row[1],row[7]]);
+    assert.deepEqual(roster(ws.state),roster(first[0].state));
+    assert.equal(new Set(ws.state.colors).size,ws.state.p.length);
     assert.deepEqual(ws.state.colors,first[0].state.colors);
-    assert.equal(new Set(ws.state.p.map(row=>row[7])).size,capacity+visitors.length);
+    assert.equal(new Set(ws.state.p.map(row=>row[7])).size,ws.state.p.length);
   }
   await until(()=>first.every(ws=>ws.sockets[1]?.readyState===WebSocket.OPEN),'No input channel');
   const start=Date.now();

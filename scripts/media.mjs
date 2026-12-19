@@ -6,12 +6,13 @@ import roster from '../image-assets/avatars/roster.json' with {type:'json'};
 // The publisher versions every JS chunk through the release import map.
 // Keep large media in individual, addressable modules, with normal source maps.
 export function mediaPacks(){
- const files=new Map(),hashes={};
+ const files=new Map(),hashes={},artHashes={};
  function add(name,path,type='image/webp'){
   if(files.has(name))return;
   const bytes=readFileSync(path);
   const digest=createHash('sha256').update(bytes).digest('hex');
   if(type==='audio/mpeg')hashes[name]=digest;
+  else artHashes[name]=createHash('sha256').update('data:image/webp;base64,'+bytes.toString('base64')).digest('hex');
   files.set(name,{path,file:name+'-'+digest.slice(0,12)+'.js',type})
  }
  for(const {sheet,track} of arenas){
@@ -35,6 +36,7 @@ export function mediaPacks(){
    return {define:{
     __MEDIA_FILES__:JSON.stringify(Object.fromEntries(Array.from(files,([k,v])=>[k,v.file]))),
     __MUSIC_HASHES__:JSON.stringify(hashes),
+    __ART_HASHES__:JSON.stringify(artHashes),
     __ARENAS__:JSON.stringify(arenas.map((arena,id)=>id?{name:arena.name,sheet:arena.sheet,theme:arena.theme}:arena))
    }}
   },

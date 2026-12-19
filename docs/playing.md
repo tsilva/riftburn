@@ -10,7 +10,7 @@ Matchmaking puts you in the fullest arena with a free spot. Each of the ten publ
 
 Enemies appear only when the live arena is ready. During connection retries and the five-second map countdown, the arena shows the scenery without fighters or minimap markers.
 
-An empty arena picks a starting map at random when the first player joins. Each map has an equal chance. Two-minute rounds then cycle through **The Crucible**, **Frost Vault** and **Cinder Spire** in that order, wrapping back to **The Crucible**. If you join mid-round, you play on the current map for the time remaining.
+Each public arena follows its own clock. Two-minute rounds cycle through **The Crucible**, **Frost Vault** and **Cinder Spire**, with five seconds between maps. You can join partway through a round or during the countdown, even if you are the first person back.
 
 You keep your avatar and assigned color across respawns and maps. The leaderboard in the upper right ranks pilots by frags and highlights your nickname. Hold Tab to see deaths as well. Both tables include human and AI pilots. Only the pilots on the scoreboard can win an online round. Eliminating a monster still earns a frag. The kill feed shows eliminations involving a pilot. Frag messages identify monsters by type and pilots by nickname.
 
@@ -32,9 +32,9 @@ Your hands dip at takeoff, lean against an air dash and rebound when you land. A
 
 Listen for Chainbreaker’s rattling links, the alternating pitches of Spite & Malice and the bell that rings when Gravebell fires. When your magazine runs dry, your other hand reloads the weapon automatically.
 
-When you open an empty public arena, one to three AI pilots are already playing. The server plays out the first four to seven seconds before you spawn. You enter with 1:53 to 1:56 left, a full spawn shield and zero frags or deaths. The pilots earn their frags in that opening fight, so ties and zero scores are possible. AI pilots never enter High Scores. The next map starts at 2:00 with everyone at zero.
+If you leave and return to the same public arena, you may recognize the pilots from your last visit. While anyone is playing, the server runs one shared fight. When everyone leaves, combat stops. The next person back sees the pilots scheduled for that time. The server estimates their scores and plays out up to five seconds of combat before you spawn. Positions and scores can differ from what you last saw.
 
-The opening lineup has 12 fighters, including you. Tier 1 enemies fill the remaining spots. Further AI pilots arrive 30 seconds to 3 minutes apart while the arena is quiet. Each starts at zero and takes a monster slot. The arena stops adding AI pilots when five pilots are playing, including you.
+You enter with a full spawn shield and zero frags or deaths. The opening lineup has 12 fighters, including you, one to four AI pilots and the remaining monsters. New AI pilots take a monster slot and start at zero. The arena stops adding AI pilots when five pilots are playing, including you. Each new map starts with everyone at zero.
 
 Each AI pilot has a skill level from rookie to veteran. Rookies take longer to react and lead moving targets less accurately. They’re more likely to hesitate, overshoot or wait out a reload in the open. Watch for pilots glancing over a shoulder, pausing to scan a corridor or running a step past a turn. A pilot caught against a wall can back up and try another approach.
 
@@ -48,7 +48,9 @@ Pilots have six personalities. **Rookies** explore, **campers** hold an angle af
 
 In the last 25 seconds, pilots who are tied or behind push harder for a frag. Leaders keep more distance and break off fights sooner. **Tryhards** start watching the score with 40 seconds left.
 
-Pilots keep their name, appearance, skill, personality and preferences throughout a 4 to 12 minute visit. Human arrivals shorten the remaining visits. Pilots usually leave after a death, with a short timeout for survivors. They never reserve human seats. When the last person leaves, the arena closes.
+As AI pilots approach the lowest score shown on the main High Scores board, they gradually hesitate more, miss shots and pass up some easy monster kills. The effect levels off at that score. Pilots can still beat it during a round, but only human players can enter High Scores. An empty board has no effect.
+
+Pilots keep their name, appearance, skill, personality and preferences throughout a 4 to 12 minute visit. When more people join, excess pilots cut their visits short. Pilots usually leave after a death, with a short timeout for survivors. They never reserve human seats. When the last person leaves, the arena closes.
 
 Each of the next four human players reduces the total number of fighters by one, down to eight. At eight people the monsters are gone, though AI pilots may still be finishing their visits. Monsters return as people leave. Older clients limit monster slots to the first eight seats.
 

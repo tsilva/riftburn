@@ -941,11 +941,10 @@ function allocate(slot,peer,skin,nickname,random,population){
 }
 // Zero means alive. A negative timer keeps a finished countdown dead on the wire.
 const awaitingResume=-1;
-function resetArena(openingMap=0){
+function resetArena(id=roundId?nextMap():0,elapsed=0){
  // Lock cover for the round. Roster changes must never move a wall under a player.
- const id=roundId?nextMap():openingMap;
  activateMap(id,!!layouts[id].pillars&&players.length>=perimeterAt);
- roundId++;clock=0;winner=null;champion=null;secondsLeft=roundSeconds;nextIn=0;
+ roundId++;clock=elapsed;winner=null;champion=null;secondsLeft=roundSeconds-floor(elapsed);nextIn=0;
  feed=[];orbs=[];rails=[];corpses=[];particles=[];
  rollRoster();
  for(const p of players){
@@ -1760,7 +1759,7 @@ function rollRoster(){
  const bots=players.filter(p=>!human(p));
  // A new round starts with no elite slots reserved by the old lineup.
  for(const p of bots){p.id=null;p.dead=0;p.rift=null}
- for(const p of bots)p.id=rollBot()
+ for(const p of bots)p.id=room&&p.slot>=arenaMinimum?impId:rollBot()
 }
 const melee=p=>!human(p)&&botRoles[p.id]?.delivery==='melee';
 const crowned=p=>!human(p)&&p.id===skeletonId;
