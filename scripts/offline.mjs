@@ -18,6 +18,9 @@ const score = read('src/soundtrack.js').replace('export ', '')
     'Promise.resolve({default:"data:audio/mpeg;base64,' + readFileSync('src/'+file).toString('base64') + '"})');
 assert(!score.includes('import('));
 const code = read('src/game.js')
+  .replace("import('./suits.webp?inline')", 'null')
+  .replace("import('./pilots.webp?inline')", () =>
+    'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/pilots.webp','base64') + '"})')
   .replace("import {lightScale,bakeLights,weaponLights} from './lighting.js';", () => read('src/lighting.js').replaceAll('export ', ''))
   .replace("import {enemyTiers,weaponTiers,combatRoster,rosters} from './combat-catalog.js';", () => read('src/combat-catalog.js').replaceAll('export ', ''))
   .replace("import {mapSprites} from './map-art.js';", () => read('src/map-art.js').replaceAll('export ', ''))
@@ -33,7 +36,7 @@ const code = read('src/game.js')
   .replace("import {matchLoader} from './match-loader.js';", () => read('src/match-loader.js').replace('export ', ''))
   .replace("import {rosterLoader} from './match-art.js';", () => art)
   .replace("import('./match-audio.js')", () => 'Promise.resolve({calls:'+read('src/announcer.json')+',samples:'+JSON.stringify(sounds)+'})')
-  .replace("import {model,modelAspect} from './models.js';", () => read('src/models.js').replace("import {equipment,sideWeapon,pumpTravel,swing} from './armory.js';", '').replaceAll('export ', ''))
+  .replace("import {model,modelAspect,tintedSprites} from './models.js';", () => read('src/models.js').replace("import {equipment,sideWeapon,pumpTravel,swing} from './armory.js';", '').replaceAll('export ', ''))
   .replace("import {createEnvironment,createLava} from './environments.js';", () => read('src/environments.js').replaceAll('export ', ''))
   .replace("import {renderScale,depthLookup} from './render-scale.js';", () => read('src/render-scale.js').replaceAll('export ', ''))
   .replace("import {badgeAnchor,badgeBoxes} from './badges.js';", () => read('src/badges.js').replaceAll('export ', ''))

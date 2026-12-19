@@ -136,7 +136,9 @@ The **slot 5 rifle** fires on release. Tap the mouse button, **J** or the touch 
 
 **Rocket jump** with the slot 6 launcher by looking sharply down and firing at the floor just in front of you. The blast launches you up and away from the impact. It costs ammo and deals splash damage, so check your health first.
 
-Higher slots hit harder. Each of the four suits has a matching portrait in your armor color. Your pilot grins after a frag and shows more wounds as health falls. Health packs heal the portrait too.
+Higher slots hit harder.
+
+The pilot in the center of your HUD wears your helmet and armor color. Look for the same face on High Scores. Your pilot grins after a frag, flinches when hit and shows more wounds as health falls. Health packs heal the portrait too.
 
 ## Play offline
 

@@ -34,12 +34,14 @@ async function fake(url,opts){
 assert.equal(new URL(url).origin,project.publisher);
 return serve(new Request(url,{...opts,headers:{...opts.headers,'Content-Length':String(Buffer.byteLength(opts.body))}}),bucket,async token=>token==='fixture');
 }
-// Covers, CSS, entry, three arena art bundles and audio, three soundtracks and diagnostics.
-for (const n of [13,0]){
+// The social card, CSS, entry, two covers and the lazy modules below.
+const lazy=['pilots','suits','crucible-art','frost-art','cinder-art','match-audio','black-foundry','whiteout','slagstorm','prod'];
+const assetCount=5+lazy.length;
+for (const n of [assetCount,0]){
  const receipt=await publishSiteAssets(pub,project,digest,fake,async()=>'fixture',{mode:'storage'});
  console.log(receipt.uploaded,receipt.reused,receipt.uploadedBytes);assert.equal(receipt.uploaded,n);
 }
-assert.equal(objects.size,14);
+assert.equal(objects.size,assetCount+1); // Includes the publication manifest.
 const html=await readFile(root+'/index.html','utf8');
 assert(html.includes(digest));
 const inventory=JSON.parse(publication).objects;
@@ -48,7 +50,7 @@ const tags=html.match(/<(?:script|link)\b[^>]*>/g);
 const entry=inventory.find(item=>item.key.includes('/assets/index-')&&item.key.endsWith('.js'));
 const code=await readFile(join(pub,entry.key),'utf8');
 assert(tags.some(tag=>tag.includes('src="'+entry.url+'"')));
-for(const name of ['crucible-art','frost-art','cinder-art','match-audio','black-foundry','whiteout','slagstorm','prod']){
+for(const name of lazy){
  const chunks=inventory.filter(item=>item.key.includes('/assets/'+name+'-'));
  assert.equal(chunks.length,1);
  const [chunk]=chunks;
@@ -56,6 +58,10 @@ for(const name of ['crucible-art','frost-art','cinder-art','match-audio','black-
  assert.equal(imports[project.cdn+'/'+chunk.key],chunk.url);
  assert(!tags.some(tag=>tag.includes(chunk.url)),name+' must stay lazy');
  assert(code.includes(chunk.key.split('/').pop()));
+ if(name==='pilots'||name==='suits'){
+  const image=await readFile('src/'+name+'.webp','base64');
+  assert((await readFile(join(pub,chunk.key),'utf8')).includes('data:image/webp;base64,'+image))
+ }
  if(name.endsWith('-art')){
   const sheet=await readFile(join(pub,chunk.key),'utf8');
   for(const kind of ['enemies','weapons']){

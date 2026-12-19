@@ -3,7 +3,7 @@ import {renderScale,depthLookup} from './render-scale.js';
 import {enemyTiers,weaponTiers,combatRoster,rosters} from './combat-catalog.js';
 import {touchControls} from './touch.js';
 import {connectRoom,readHighScores} from './room.js';
-import {model,modelAspect} from './models.js';
+import {model,modelAspect,tintedSprites} from './models.js';
 import {pickupFrames,equipArt} from './armory.js';
 import {mapSprites} from './map-art.js';
 import {rosterLoader} from './match-art.js';
@@ -3161,8 +3161,8 @@ function world(){
  // so players behind cover don't evict visible frames from the sprite cache.
  if(q?.peer){
   const gun=visibleGun(q),shot=q.immune>0||q.lastGun!=null&&q.burst<=0?-1:firingFrame(gun,q.burst);
-  img=model(q.id,q.angle-atan2(m.y-q.y,m.x-q.x),q.anim,q.air,shot,palette(q),gun,q.ammo[5]%2?-1:1)
- }else if(corpse)img=model(corpse.id,0,0,false,-1,palette(corpse),corpse.gun);
+  img=model(suitArt(palette(q)),q.id,q.angle-atan2(m.y-q.y,m.x-q.x),q.anim,q.air,shot,palette(q),gun,q.ammo[5]%2?-1:1)
+ }else if(corpse)img=model(suitArt(palette(corpse)),corpse.id,0,0,false,-1,palette(corpse),corpse.gun);
  g.clip();
  if(flip||img.flip){g.translate(2*X,0);g.scale(-1,1)}
  if(shadow){g.beginPath();g.ellipse(X,baseY,wide*.45,wide*.1,0,0,TAU);g.fillStyle='#10091496';g.fill()}
@@ -3294,127 +3294,71 @@ const bar=sprite(640,50,()=>{
  for(let i of [x+3,x+w-5])for(let j of [3,46])stud(i,j)
  }
 },17);
-// Keep suit geometry separate from the player's unique multiplayer color.
-const complexion=[
- ['#31151c','#763734','#bd6745','#e6995c','#ffcb85'],
- ['#240f19','#51232b','#894231','#bb6945','#f59e63'],
- ['#351a2c','#834047','#bd6b60','#e7a285','#ffdbb0'],
- ['#251530','#67304b','#a35359','#d27f61','#ffbf80']
-];
-function portrait(p,still=false){
- const [trim,bright,shade,visor]=palette(p);
- const [cut,low,mid,skin,hi]=complexion[p.id];
- const bleed='#8a081a',red='#f1271a',dark='#100c19';
- const painFace=!still&&(pain>0||p.dead),grin=!still&&!painFace&&smirk>0,tense=p.burst>0||p.hp<28;
- const gaze=still?0:painFace?Math.sign(sin(yawHit-p.angle))*2:sin(clock*2.35)>.69?1:sin(clock*2.35)<-.69?-1:0;
- const blink=still||clock%3.2>.11&&!p.dead?0:1;
+// Scores need only the faces. Load the articulated suits on match entry.
+let pilotRow,pilotLoad,suitArt;
+async function playerSheet(source,height){
+ const image=new Image();
+ image.src=(await source).default;
+ await image.decode();
+ return tintedSprites(image,surface,height)
+}
+function loadPilots(){
+ return pilotLoad??=playerSheet(import('./pilots.webp?inline'),40)
+  .then(rows=>{pilotRow=rows})
+  .catch(()=>{pilotLoad=null}) // Scores and play can fall back to a skull.
+}
+const eyeLines=[13,12,16,16],lipLines=[27,25,30,30];
+function portrait(p){
+ const hurt=pain>0&&!p.dead,grin=!hurt&&smirk>0;
+ const frame=p.dead?3:hurt?2:grin?1:0;
+ const side=hurt?Math.sign(sin(yawHit-p.angle)):0;
  g.save();g.translate(298,5);g.beginPath();g.rect(0,0,44,40);g.clip();
- rect(0,0,44,40,gradient(0,40,painFace?'#9a1209':shade,dark));
- g.translate(22+(painFace?gaze:0),p.dead?5:painFace?1:0);
- mirror(()=>{
-  poly(shade,0,36,12,30,18,31,23,37,23,41,0,41);
-  poly(trim,10,35,16,31,22,35,15,34,11,38);
-  rect(15,14,5,13,dark);rect(16,16,3,8,trim);rect(17,17,1,5,bright);
-  poly(dark,-1,3,10,3,16,10,15,27,12,34,6,40,-1,40);
-  poly(low,-1,5,10,6,14,12,13,27,10,33,5,38,-1,38);
-  poly(mid,-1,7,9,7,12,13,11,25,8,32,5,35,-1,36);
-  poly(skin,-1,9,9,10,10,17,6,20,10,22,8,28,4,29,-1,26);
-  poly(hi,6,21,11,20,9,23,5,24);
-  poly(cut,9,25,13,21,11,27,7,32);
-  poly(cut,1,17,12,14,11,20,6,22,2,20);
-  poly(dark,0,4,11,4,16,10,14,18,11,14,9,10,0,11);
- });
- // Open faceplates leave the eyes and mouth free to animate.
- mirror(()=>{
-  poly(dark,-1,0,10,0,17,6,18,16,13,22,12,14,9,11,-1,13);
-  poly(shade,-1,1,10,1,16,7,16,15,13,18,11,11,-1,11);
-  poly(trim,-1,1,9,1,14,6,12,8,1,9,-1,8);
-  line(2,2,9,2,bright);
-  if(p.id===0){
-   // Center stripe, swept brow and plated ear guards.
-   poly(bright,0,0,3,0,3,7,0,11,-1,10);
-   rect(0,1,1,7,bone);
-   line(3,10,13,8,visor);
-   bevel(14,13,6,14,bright,shade,dark);rect(15,15,3,7,trim);
-   poly(dark,12,21,18,24,17,29,8,36,9,31);
-   poly(trim,14,24,16,26,10,32);
-   line(12,21,9,26,'#52242d',1)
-  }else if(p.id===1){
-   // Heavy riveted brow, broad jaw and a cropped beard.
-   bevel(12,7,9,19,steel,dark,black);bevel(13,10,7,13,bright,shade,black);
-   for(let y=13;y<22;y+=3)rect(14,y,4,1,trim);
-   poly(dark,-1,2,12,2,17,6,15,12,-1,12);
-   bevel(0,4,15,7,bright,trim,shade);
-   rect(0,9,14,1,visor);stud(11,7);
-   poly('#341c24',0,35,6,33,12,24,13,27,11,35,6,40,-1,40);
-   poly('#75403b',7,34,11,30,9,35,4,39);
-   rect(4,36,1,2,steel);rect(9,31,1,2,steel);
-   poly(dark,0,14,10,11,13,14,3,17)
-  }else if(p.id===2){
-   // Tall coolant fins and a swept silver fringe.
-   bevel(15,4,6,22,bright,shade,black);
-   rect(16,6,2,15,visor);rect(18,9,2,11,trim);
-   poly(dark,1,6,14,4,15,14,11,19,12,10,5,14);
-   poly('#e7d8ce',1,5,13,4,14,11,10,8,3,14,6,9,0,10);
-   poly('#887785',2,5,12,4,4,8,-1,10);
-   poly(shade,11,21,17,17,17,28,8,35);
-   poly(trim,12,23,16,21,15,27,10,31);
-   line(11,29,14,25,bright)
-  }else{
-   // Split antennae, pointed brow and dark cheek markings.
-   poly(dark,8,9,16,-2,19,-2,18,12,14,19);
-   poly(trim,11,8,17,0,16,11,14,15);
-   line(13,7,16,2,bright,2);
-   poly(shade,-1,3,9,2,11,9,0,16);
-   poly(trim,-1,4,10,4,0,13);
-   poly(dark,4,21,12,18,10,24,7,27,8,23);
-   poly(dark,12,22,19,18,16,32,8,38);
-   poly(trim,14,24,17,21,15,31,10,35);
-   rect(0,7,2,3,visor)
-  }
- });
- for(const side of [-1,1]){
-  const angry=painFace?2:grin?-1:1;
-  g.save();g.scale(side,1);
-  poly(cut,1,15+angry,10,13,12,15,3,18+angry,1,18);
-  if(p.dead){line(3,17,9,20,dark,2);line(9,17,3,20,dark,2)}
-  else if(empowered(p)){
-   glow(6,18,8,'#ff1000');poly('#fff',1,17,11,15,10,20,4,21)
-  }
-  else if(blink||(painFace&&side===-1)||p.hp<25&&side===1){
-   line(3,19,10,17,dark,2);line(4,21,9,20,low)
-  }else{
-   poly('#fff5cc',2,18,10,16,9,19,4,20);
-   rect(5+gaze*side,17,3,3,'#20121c');rect(5+gaze*side,18,1,1,bright);
-   rect(3,20,4,1,low)
-  }
-  g.restore()
+ if(!pilotRow){
+  rect(0,0,44,40,palette(p)[2]);skull(22,20,1.4,palette(p)[1]);g.restore();return
  }
- if(p.id===2&&!p.dead&&!empowered(p)){
-  // The lens follows the eye, including its blink.
-  rect(2,15,11,1,bright);rect(2,16,1,5,trim);rect(12,16,2,5,trim);
-  rect(3,21,9,1,shade);rect(3,16,9,5,trim+'55');rect(4,16,4,1,bone)
+ const strip=pilotRow(palette(p),p.id);
+ if(hurt){
+  rect(0,0,44,40,'#b52110');
+  g.translate(2*side,1)
  }
- poly(low,-1,17,-4,25,0,27,4,25,2,21,0,17);
- poly(hi,-1,19,-2,24,1,24,0,19);rect(-3,25,2,1,cut);rect(1,25,2,1,cut);
- poly(low,-10,28,-6,26,0,28,7,26,10,29,6,35,1,37,-6,35);
- if(p.id===1)poly('#3c1b20',-10,30,-6,26,0,27,6,26,10,30,5,29,-5,29);
- if(grin){
-  poly(dark,-10,26,-4,29,5,29,10,26,6,33,1,35,-6,33);
-  poly('#fff4ca',-8,28,-4,30,4,30,8,28,5,32,-5,32);
-  rect(0,30,1,2,'#9b6849');rect(-3,33,6,1,'#da5951')
- }else if(painFace||tense){
-  poly(dark,-8,32,-6,28,5,28,8,32,4,35,-5,35);
-  rect(-5,29,10,2,bone);rect(-4,33,8,1,painFace?'#ec4f41':bone)
- }else{
-  poly(cut,-8,32,-4,29,6,29,8,32,4,31,-4,31);rect(-4,32,7,1,skin)
+ g.drawImage(strip,44*frame,0,44,40,0,0,44,40);
+ if(!p.dead){
+  const y=eyeLines[p.id],gaze=round(sin(clock*2.35)*.72);
+  for(const x of [14,29]){
+   if(empowered(p)){
+    glow(x,y,8,'#ff1500');rect(x-3,y,7,2,'#ff501d');rect(x-2,y,5,1,'#fffada')
+   }else if(!hurt&&!(p.id===2&&x===14)){
+    if(clock%3.2<.11||p.hp<25&&x===29){
+     rect(x-3,y-1,7,3,'#451811');rect(x-3,y,7,1,'#170909')
+    }else{
+     rect(x-2,y,5,1,'#ffdea6');
+     rect(x-1+gaze,y-1,3,3,'#1d0d0a');rect(x+gaze,y-1,1,1,'#b77948')
+    }
+   }
+  }
+  if(!hurt&&!grin&&(p.burst>0||p.hp<28)){
+   // Show clenched teeth without changing the open eyes or the jawline.
+   const lip=lipLines[p.id];
+   rect(17,lip,10,2,'#390b09');rect(18,lip,8,1,'#f1bc8c')
+  }
  }
- rect(-3,36,6,1,p.id===1?low:skin);rect(-10,22,1,5,low);
- // The damage layers clear as soon as the corresponding health returns.
- if(p.hp<85){line(-12,21,-6,25,bleed,2);rect(-10,24,2,3,bleed);rect(-10,23,2,1,red)}
- if(p.hp<65){poly(bleed,3,10,9,10,8,13,6,15,6,21,4,18,4,13);rect(5,12,1,5,red);rect(7,22,2,5,bleed)}
- if(p.hp<45){rect(-2,25,2,5,bleed);rect(-2,27,1,2,red);poly(bleed,-8,30,-4,31,-4,38,-6,37,-6,34,-8,33);rect(-7,32,2,2,red)}
- if(p.hp<25){poly(bleed,4,16,11,14,12,20,9,24,9,31,7,27,6,21);rect(7,18,4,1,cut);rect(9,21,1,6,red);rect(3,33,2,6,bleed);rect(-12,13,2,7,red)}
+ // Rebuild wounds from health so healing never leaves marks in the cache.
+ const blood='#760611',red='#dc2115';
+ if(p.hp<85){
+  poly(blood,8,17,16,22,12,21,11,25,10,20);rect(10,19,3,1,red)
+ }
+ if(p.hp<65){
+  poly(blood,25,8,32,7,30,10,32,15,29,18,29,11);rect(29,9,1,5,red);
+  rect(30,18,2,5,blood);rect(31,21,1,4,red)
+ }
+ if(p.hp<45){
+  rect(20,22,2,6,blood);rect(20,23,1,3,red);
+  poly(blood,16,30,23,31,20,33,19,39,17,36);rect(18,32,1,4,red)
+ }
+ if(p.hp<25){
+  poly(blood,28,17,35,14,34,22,31,30,30,23,26,20);
+  rect(32,18,1,7,red);rect(10,12,1,6,red);rect(26,32,2,6,blood)
+ }
  g.restore()
 }
 // Keep only the current panel. Online snapshots replace player objects
@@ -4069,7 +4013,9 @@ const match=matchLoader(async()=>{
    batch()
   }
  }
- const [effects]=await Promise.all([audio,paint()]);
+ const suits=offline?null:playerSheet(import('./suits.webp?inline'));
+ const [effects,armor]=await Promise.all([audio,suits,paint(),loadPilots()]);
+ suitArt=armor;
  if(offline)await prepareScene(prepareMap(0));
  return effects
 },loading);
@@ -4194,11 +4140,9 @@ function recordsPanel(rows,message){
    if(!i){rect(8,y,2,16,gold);rect(w-10,y,2,16,gold)}
    txt('0'+(i+1),22,y+5,1,row?[gold,'#dce4ee','#ed975b',dim,dim][i]:'#79564b','center',1,2);
    if(!row){txt('OPEN',57,y+5,1,'#a5816f','left',0,2);continue}
-   const table=g;
-   g=surface(44,40);g.translate(-298,-5);portrait({id:row.suit,hp:100},true);
-   const face=g.canvas;g=table;
    bevel(34,y,18,16,colors[row.suit][1],ink,colors[row.suit][2]);
-   g.drawImage(face,35,y+1,16,14);
+   if(pilotRow)g.drawImage(pilotRow(colors[row.suit],row.suit),0,0,44,40,35,y+1,16,14);
+   else skull(43,y+8,.6,colors[row.suit][1]);
    txt(row.name,57,y+3,1.5,color,'left',0,1);
    txt(row.kills,176,y+1,row.kills>=100?1.5:2,i?'#ffb057':'#fff39b','right',1,1,2);
    txt(row.deaths,220,y+1,2,'#ceb7aa','right');
@@ -4220,6 +4164,7 @@ async function loadRecords(){
  records??=recordsPanel(null,'LOADING SCORES');
  try{
   const rows=await readHighScores();
+  if(rows.length)await loadPilots();
   records=recordsPanel(rows);
   const description='All-time online high scores. '+rows.map((p,i)=>
    (i+1)+'. '+p.name+', '+p.kills+' frags, '+p.deaths+' deaths.').join(' ');

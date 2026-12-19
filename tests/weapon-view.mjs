@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createWeaponView,tintArmor,firingFrame} from '../src/weapon-view.js';
 import {createAirMotion} from '../src/air-motion.js';
 
-import {model,modelAspect} from '../src/models.js';
+import {model as playerModel,modelAspect,tintedSprites} from '../src/models.js';
 import {equipArt,sideWeapon,pickupFrames,pumpTravel} from '../src/armory.js';
 
 import {mapSprites,regions,motionRegions} from '../src/map-art.js';
@@ -489,15 +489,46 @@ test('shot timing follows the arena countdown through the pump stroke',()=>{
  assert.equal(pumpTravel(-1),0)
 });
 
+test('pilot expressions and armor each occupy a four-by-four lossless WebP grid',()=>{
+ for(const [name,width,alpha] of [['pilots',44,false],['suits',40,true]]){
+  const data=readFileSync('src/'+name+'.webp');
+  assert.equal(data.toString('ascii',8,16),'WEBPVP8L');
+  const header=data.readUInt32LE(21);
+  assert.equal((header&0x3fff)+1,4*width);
+  assert.equal(((header>>14)&0x3fff)+1,4*40);
+  assert.equal(!!(header&0x10000000),alpha)
+ }
+});
+
+test('pilot sheets tint enamel only and cache by suit row and player color',()=>{
+ const image={width:176,height:160};
+ const row=tintedSprites(image,()=>({
+  canvas:{},
+  drawImage(source,x,y,w,h){assert.equal(source,image);this.canvas.crop=[x,y,w,h]},
+  getImageData(){return {data:new Uint8ClampedArray([10,30,145,255,90,60,35,255,10,30,255,120])}},
+  putImageData({data}){this.canvas.pixels=[...data]}
+ }),40);
+ const face=row(suit,2);
+ assert.deepEqual(face.crop,[0,80,176,40]);
+ assert.deepEqual(face.pixels,[17,154,171,255,90,60,35,255,111,253,252,120]);
+ assert.equal(row(suit,2),face);
+ assert.notEqual(row(suit,3),face);
+ assert.notEqual(row(['#ed5555','#fffaaa'],2),face)
+});
+
 test('pickups and projected players use the same weapon art and alternate the dual pistols',t=>{
  const old=globalThis.document;
  t.after(()=>{if(old)globalThis.document=old;else delete globalThis.document});
  // Record canvas composition without a DOM or a native graphics dependency.
+ const armor={},model=(...args)=>playerModel(armor,...args);
  function surface(){
-  const canvas={layers:[],positions:[],getContext:()=>context};
+  const canvas={layers:[],plates:[],positions:[],getContext:()=>context};
   const context=new Proxy({
    canvas,translate(x){this.x=x},
-   drawImage(image){canvas.layers.push(image);canvas.positions.push(this.x)},
+   drawImage(image,x,y){
+    if(image===armor){canvas.plates.push(y/40*4+x/40);return}
+    canvas.layers.push(image);canvas.positions.push(this.x)
+   },
    getImageData(){return {data:new Uint8ClampedArray([10,20,30,255,1,2,3,0,10,20,30,255])}},
    putImageData({data}){canvas.pixels=[...data]}
   },{get:(target,key)=>target[key]??(()=>{})});
@@ -508,6 +539,10 @@ test('pickups and projected players use the same weapon art and alternate the du
  const walk=(step,air=false)=>model(2,0,step,air,-1,suit);
  assert.equal(walk(0).width/walk(0).height,modelAspect);
  assert.equal(walk(0),walk(2));
+ for(const [angle,head,body] of [[0,2,9],[Math.PI/2,6,9],[Math.PI,8,10]]){
+  const {plates}=model(2,angle,0,false,-1,suit);
+  for(const tile of [head,body,11,12,13,14,15])assert.ok(plates.includes(tile))
+ }
  assert.equal(new Set([walk(0),walk(1),walk(3),walk(0,true)]).size,4);
  // Transparent pixels still advance the original seeded wear pattern.
  assert.deepEqual(walk(0).pixels,[7,17,27,255,1,2,3,0,15,25,35,255]);
