@@ -1,4 +1,5 @@
 import {equipment,pumpTravel} from './armory.js';
+import {createAirMotion,airPose,airEffects} from './air-motion.js';
 const shotDuration=[.5,.32,.74,.66,.5,.32,.46];
 
 // The arena supplies the same countdown as solo physics. Negative values
@@ -163,6 +164,29 @@ function grip(g,image,x,y,w){
  const h=w*image.height/image.width;
  g.drawImage(image,x-w/2,y-h/2,w,h)
 }
+// The free hand balances a pistol or blade. Long guns brace at the fore-end.
+function airGrip(g,image,x,y,w,angle){
+ g.save();g.translate(x,y);g.rotate(angle);grip(g,image,0,0,w);g.restore()
+}
+const gloveScale=310/248/viewScale;
+function applyFlight(g,weapon,gun,side,carry,flight,strength,support,paint){
+ const air=airPose(flight,weaponWeight[gun],gun===5,weapon.blade,side);
+ carry.x+=side*strength*air.dx/viewScale;
+ carry.y+=strength*air.dy/viewScale;
+ carry.roll+=side*strength*air.roll;
+ carry.depth+=strength*air.depth;
+ const reach=air.reach*support;
+ if(!reach||gun===5)return;
+ if(weapon.blade||gun===1){
+  const x=-143+55*reach-34*air.sideways;
+  const y=74-104*reach+air.kick*12+air.hit*22+12*air.sweep;
+  airGrip(g,paint(weapon.reload[0]),x*gloveScale,y*gloveScale,109*gloveScale,
+   -.29+.24*reach-.38*air.sideways)
+ }else{
+  carry.brace=motionRise(reach,0,1);
+  carry.kick=air.kick
+ }
+}
 function breech(g,gun,theme,width,gap,fire,inserted,glow){
  const r=Math.min(28,width*.29);
  g.fillStyle='#241e28';g.fillRect(-r,-gap,2*r,gap+1);
@@ -227,13 +251,19 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry){
  if(age<9)fireEffect(g,gun,age,fire,Math.hypot(x,y-aim),glow);
  g.restore();
  if(scatter||gun===1||dual)eject(g,gun,theme,age);
+ if(carry.brace){
+  const loc=height*.68-tip;
+  const gx=x-Math.sin(angle)*loc-(34+42*(1-carry.brace)+carry.kick*4)*gloveScale;
+  const gy=47*gloveScale+(y+Math.cos(angle)*loc-29*gloveScale)*carry.brace;
+  airGrip(g,paint(weapon.reload[5]),gx,gy,82*gloveScale*carry.depth,.1+angle*.65)
+ }
  if(pump>0)grip(g,paint(weapon.reload[5]),-46,32-pump*48,92);
  if(t>=5&&t<=28)loadHand(g,weapon,gun,t,x-Math.sin(angle)*seam,y+Math.cos(angle)*seam,paint,glow);
  return {x,y}
 }
 export function createWeaponView(surface){
  let active,color,tinted,firing=false;
- const advance=createStride();
+ const advance=createStride(),advanceFlight=createAirMotion();
  return function drawWeapon(g,player,palette,aimY,swap,x,bottom,scale,glow,gun=player.gun,motion){
   scale*=viewScale;
   const weapon=equipment[gun],{burst,ammo}=player;
@@ -259,16 +289,22 @@ export function createWeaponView(surface){
   else if(burst>0||weapon.blade)firing=true;
   const frame=firing?firingFrame(gun,burst):-1;
   const stride=advance(motion);
+  const flight=advanceFlight(player,motion);
+  if(flight)airEffects(g,flight,motion.w,motion.h,weapon.theme);
   // Keep the stride running under the shot, then ease back into it.
   // Tracers, charge effects and the blade strike keep their original aim.
   const recovery=weapon.blade?.37:.2;
   const strength=player.charge>0?Math.max(0,1-player.charge*10):
    firing?motionRise(age,recovery,recovery+.15)*(1-.7*motionRamp(progress,0,.24,.77,1)):1;
+  // The same glove pumps the shotgun and inserts ammunition.
+  const busy=firing&&!weapon.blade?motionRamp(progress,-.12,0,.94,1):0;
+  const support=swap||gun===0&&firing&&progress<0?0:strength*(1-busy);
   let muzzle;
   for(const side of gun===5?[-1,1]:[1]){
    const live=gun!==5||(ammo[gun]%2?-1:1)===side;
    const carry=carryPose(gun,side,stride,strength);
    g.save();g.translate(x,bottom);g.scale(side*scale,scale);
+   if(flight)applyFlight(g,weapon,gun,side,carry,flight,strength,support,paint);
    const tip=weapon.blade?drawCut(g,weapon.cuts,frame,paint,weapon.fire,glow,carry):
     drawGun(g,weapon,gun,paint(weapon.hand),live?frame:-1,live&&firing?age*20:Infinity,
      firing?progress*(gun===5?35:30):-1,side,(aimY-bottom)/scale,paint,glow,carry);

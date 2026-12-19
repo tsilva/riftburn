@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createWeaponView,tintArmor,firingFrame} from '../src/weapon-view.js';
+import {createAirMotion} from '../src/air-motion.js';
 
 import {model,modelAspect} from '../src/models.js';
 import {equipArt,sideWeapon,pickupFrames,pumpTravel} from '../src/armory.js';
@@ -241,6 +242,97 @@ function movementView(gun){
 function strideAt(now,speed){
  return {now,speed,walk:now*speed*2.5}
 }
+
+function flightAt(now,round=1){
+ return Object.freeze({now,round,walk:0,speed:0,dashDuration:.16,w:640,h:310})
+}
+test('flight survives fresh snapshots, a second jump and a refunded dash without replaying spent impulses',()=>{
+ const advance=createAirMotion();
+ const snapshot=(now,dash,extra={})=>advance(Object.freeze({
+  deaths:0,angle:Math.PI/2,air:true,vz:17.2,dash,...extra
+ }),flightAt(now));
+ const right=Object.freeze({x:-1,y:0,t:.16});
+ const first=snapshot(1,right);
+ assert.equal(first.lateral,1);
+ assert.equal(first.dash,0);
+ const repeated=snapshot(1.25,{...right,t:0},{angle:0,airJumped:true});
+ assert.equal(repeated.dash,.25);
+ assert.equal(repeated.lateral,1);
+ assert.equal(repeated.second,0);
+ const hold=snapshot(1.5,null,{airJumped:true});
+ assert.equal(hold.second,.25);
+ const restored=snapshot(1.75,{x:0,y:1,t:.16},{airJumped:true,vz:-18});
+ assert.equal(restored.forward,1);
+ assert.equal(restored.dash,0);
+ assert.equal(restored.second,.5);
+ const landing=snapshot(2,null,{air:false,vz:0});
+ assert.equal(landing.landed,0);
+ assert(landing.impact>1);
+ assert.equal(snapshot(2.5,null,{air:false,vz:0}),null);
+ snapshot(3,right);
+ assert.equal(snapshot(3.1,null,{air:false,deaths:1}),null);
+ snapshot(4,right);
+ assert.equal(advance({air:false,deaths:0},flightAt(4.1,2)),null);
+ snapshot(5,right);
+ assert.equal(advance({air:true},null),null)
+});
+
+test('every weapon dips, banks in four directions, lands and settles without moving a shot',()=>{
+ for(const map of [0,1,2]){
+  const art=testMap(map);
+  for(const gun of slots){
+   const layers=[];
+   const draw=createWeaponView((width,height)=>({
+    canvas:{width,height},drawImage(src){this.canvas.src=src},
+    getImageData(){return {data:[]}},putImageData(){}
+   }));
+   const g=new Proxy({
+    drawImage(image){if(art.reload.includes(image.src))layers.push(image.src)}
+   },{get:(target,key)=>target[key]??(()=>{})});
+   const render=(now,extra={},motion=flightAt(now))=>{
+    layers.length=0;
+    const player=Object.freeze({gun,burst:-4,ammo:Object.freeze(Array(6).fill(2)),
+     angle:0,vz:0,air:true,...extra});
+    return draw(g,player,suit,158,0,320,313,1,()=>{},gun,motion)
+   };
+   const idle=render(0,{air:false});
+   render(.1,{vz:17.2});
+   assert(render(.17,{vz:14}).y>idle.y+10);
+   const apex=render(.46);
+   assert.notDeepEqual(apex,idle);
+   assert.deepEqual(layers,gun===5?[]:[art.reload[gun===1||gun===6?0:5]]);
+   render(.47,{airJumped:true,vz:17.2});
+   assert(render(.54,{airJumped:true,vz:14}).y>apex.y+10);
+   render(1.3,{airJumped:true,vz:-23});
+   render(1.35,{air:false});
+   assert(render(1.42,{air:false}).y>idle.y+18);
+   assert.deepEqual(render(1.9,{air:false}),idle);
+   function dash(x,y){
+    render(0,{air:false},null);
+    render(.1,{vz:17.2});
+    return render(.46,{dash:Object.freeze({x,y,t:.06})})
+   }
+   assert(dash(0,1).x<apex.x-10);
+   assert(dash(0,-1).x>apex.x+10);
+   assert.notDeepEqual(dash(1,0),dash(-1,0));
+   const shot={burst:gun===5?.06:.095};
+   const moving=render(.47,shot);
+   assert.deepEqual(layers,[]);
+   if(gun===0){
+    render(.77,{burst:.095-.3});
+    assert.deepEqual(layers,[art.reload[5]])
+   }
+   if(gun!==6){
+    const age=[.91,.69,1.24,1.05,.89,.54][gun];
+    render(.47+age,{burst:shot.burst-age});
+    assert.equal(layers.length,1)
+   }
+   assert.deepEqual(moving,render(0,shot,null));
+   assert.deepEqual(render(0,{},null),idle)
+  }
+ }
+});
+
 test('all 21 weapons sway more at a sprint and settle when ground travel stops',()=>{
  for(const map of [0,1,2]){
   testMap(map);

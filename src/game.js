@@ -3213,15 +3213,6 @@ function world(){
  }
  if(labels.length)drawBadges(labels,w,h);
  if(!m.dead){
- if(m.dash?.t>0&&opts.shake){
-  // Keep the crosshair clear while the burst is active.
-  g.save();g.globalAlpha=.72*min(1,m.dash.t*24);
-  for(let i=0;i<22;i++){
-   const x=i%2?w:0,y=(i*67)%h,reach=.04+.14*((i*.37+m.dash.t*5)%1);
-   line(x,y,x+(w/2-x)*reach,y+(h/2-y)*reach,i%3?'#81dfff':'#fff',1+i%2)
-  }
-  g.restore()
- }
  const size=h/310;
  const bottom=h+round(size*(3+swap*260-sin(clock*2)*1.5));
  if(m.hook){
@@ -3244,7 +3235,7 @@ function world(){
   line(w*.18,h*(.12+progress*.5),w*.82,h*(.46+progress*.5),'#ffecbe',2)
  }
  const slashing=m.lastGun===fang&&m.burst>-.17;
- const motion=opts.shake?{walk,speed:velocity,now:tNow}:null;
+ const motion=opts.shake?{walk,speed:velocity,now:viewTime,round:roundId,dashDuration,w,h}:null;
  const muzzle=drawWeapon(g,m,palette(m),h*.51,swap,w/2,bottom+recoil,size,glow,slashing?fang:visibleGun(m),motion);
  if(players.some(p=>p.arc))drawLightning(camera,m,cs,sn,eye,w,h,muzzle.x,muzzle.y,size);
  if(discharge)railDischarge(discharge.r,muzzle.x,muzzle.y,discharge.X,discharge.Y,size);
@@ -4421,7 +4412,7 @@ pad=touchControls(document.getElementById('stage'),{
  toggleMap(){return showMap=!showMap}
 });
 if(pad.enabled)menu();
-let last=0,lastMenu=-99;
+let last=0,lastMenu=-99,viewTime=0;
 function loop(time){
  const began=performance.now(),interval=time-last;
  let delta=min(.09,interval/1000);last=time;tNow=time/1000;
@@ -4433,9 +4424,9 @@ function loop(time){
  if(mode==='play'||room){
   while(delta>0&&(mode==='play'||room)){
    let dt=min(1/90,delta);
-   if(room){if(room.ready)predict(dt)}
+   if(room){if(room.ready){predict(dt);viewTime+=dt}}
    else if(offline&&!winner&&activeLevel.cells){
-    if(me.freeze>0)me.freeze-=dt;else tick(dt)
+    if(me.freeze>0)me.freeze-=dt;else{tick(dt);viewTime+=dt}
    }
    delta-=dt
   }
