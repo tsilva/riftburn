@@ -203,6 +203,31 @@ test('all map weapons animate at the original cadence and reloads can always be 
  }
 });
 
+test('larger guns stay below the reticle through recoil and reload',()=>{
+ const draw=createWeaponView(()=>({
+  canvas:{},drawImage(){},getImageData(){return {data:[]}},putImageData(){}
+ }));
+ const g=new Proxy({},{get:()=>()=>{}});
+ for(const map of [0,1,2]){
+  testMap(map);
+  for(const gun of slots.slice(1)){
+   const player={gun,ammo:Array(6).fill(2)};
+   // Highest point of idle bob, with camera shake disabled.
+   const aim=310*.51;
+   for(let tick=0;tick<=108;tick++){
+    player.burst=(gun===5?.06:.095)-tick/60;
+    const tip=draw(g,player,suit,aim,0,320,311,1,()=>{});
+    assert(tip.y>=aim+12,`map ${map}, gun ${gun}, tick ${tick}`);
+    if(tick===108){
+     // Halo fires from the center of its ring, below the top of the sprite.
+     assert(tip.y<aim+(map===1&&gun===4?56:42));
+     if(gun!==5)assert.equal(tip.x,320)
+    }
+   }
+  }
+ }
+});
+
 test('both pistols converge on the reticle during bob and recoil',()=>{
  const draw=createWeaponView(()=>({
   canvas:{},drawImage(){},getImageData(){return {data:[]}},putImageData(){}

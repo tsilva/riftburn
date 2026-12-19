@@ -28,7 +28,8 @@ export function tintArmor(pixels,palette,width,height){
 
 // Gun centerlines run vertically from the wrist to the top of each sprite.
 // The melee tools retain their off-axis swing pivots.
-const reach=[124,102,127,123,116,102,119];
+const reach=[124,102,127,123,116,102];
+const viewScale=1.32;
 // These times only stage the view model. The next shot always takes priority.
 const reloadStart=[.58,.36,.91,.72,.56,.34];
 function motionRamp(t,a,b,c,d){
@@ -154,16 +155,19 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow){
  const kick=[0,.78,1,.75,.44,.17,0,-.08,-.06][pose]??0;
  const slide=[.5,1,1,.8,.54,.28,.1][pose]??0;
  const pump=scatter?pumpTravel(pose)/10:0;
- const height=reach[gun],width=height*hand.width/hand.height;
+ // Foreshorten long barrels to keep the sight line open. The pistols
+ // need room to converge without turning the wrists too far sideways.
+ const height=dual?94:Math.min(reach[gun],106),width=reach[gun]*hand.width/hand.height;
  const split=dual||gun===1?.47:scatter?.57:gun===3?.46:.49;
  const action=open*(gun===2?19:13)-slide*(gun===4?1:6)-pump*5;
  const collar=height*split,cut=hand.height*split;
  const tip=height*(gun===4&&theme===1?.25:.035);
- const offset=(dual?28:0)+tilt*[47,47,54,48,39,2][gun];
- const top=5-height+tilt*4+dip*120+close*7-kick*[24,12,25,19,11,13][gun]+pump*9;
+ const spread=dual?21:0;
+ const offset=spread+tilt*[47,47,54,48,39,2][gun];
+ const top=5-height+tilt*4+dip*120+close*7+open*8-kick*[11,12,11,11,10,12][gun]+pump*9;
  const y=top+tip-action;
  // Rotation around the moving muzzle keeps both pistols on the reticle.
- const angle=(dual?-Math.atan2(28,top+tip-action-aim):0)-tilt*[.41,.59,.47,.34,.26,.19][gun];
+ const angle=(dual?-Math.atan2(spread,y-aim):0)-tilt*[.41,.59,.47,.34,.26,.19][gun];
  const x=offset+Math.sin(angle)*tilt*(height-tip);
  const seam=collar-tip+action;
  g.save();g.translate(x,y);g.rotate(angle);
@@ -185,6 +189,7 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow){
 export function createWeaponView(surface){
  let active,color,tinted,firing=false;
  return function drawWeapon(g,player,palette,aimY,swap,x,bottom,scale,glow,gun=player.gun){
+  scale*=viewScale;
   const weapon=equipment[gun],{burst,ammo}=player;
   if(color!==palette[0]){
    color=palette[0];tinted=new WeakMap()
