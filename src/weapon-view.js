@@ -1,8 +1,8 @@
-import {equipment,swing,pumpTravel} from './armory.js';
+import {equipment,pumpTravel} from './armory.js';
 const shotDuration=[.5,.32,.74,.66,.5,.32,.46];
 
 // The arena supplies the same countdown as solo physics. Negative values
-// carry recovery motion after the flash has ended. -1 is the idle pose.
+// carry recovery motion after the flash has ended.
 function shotAge(gun,burst){
  return Math.max(0,(gun===5 ? .06 : .095)-burst)
 }
@@ -29,108 +29,193 @@ export function tintArmor(pixels,palette,width,height){
 // Gun centerlines run vertically from the wrist to the top of each sprite.
 // The melee tools retain their off-axis swing pivots.
 const reach=[124,102,127,123,116,102,119];
-const bladeTips=[[.06,.27],[.21,.06],[.16,.22]];
-function shotFlash(g,x,y,r,color,glow){
- glow(x,y,r*1.6,color+'ae');
- g.beginPath();
- for(let i=0;i<16;i++){
-  const a=i*Math.PI/8,d=r*(i%2?.24:i%4?.64:1);
-  g.lineTo(x+d*Math.cos(a),y+d*Math.sin(a))
- }
- g.fillStyle=color;g.fill();
- g.fillStyle='#fffee4';g.beginPath();g.arc(x,y,r*.25,0,Math.PI*2);g.fill()
+// These times only stage the view model. The next shot always takes priority.
+const reloadStart=[.58,.36,.91,.72,.56,.34];
+function motionRamp(t,a,b,c,d){
+ const ease=v=>v<0?0:v>1?1:v*v*(3-2*v);
+ return ease((t-a)/(b-a))*(1-ease((t-c)/(d-c)))
 }
-// These short-lived streaks are part of the view model. They never roll
-// additional pellets or consume randomness in the gameplay simulation.
-function shotDetails(g,theme,gun,pose,fire){
- const t=pose/4;
- g.strokeStyle=fire;g.fillStyle='#fffee4';g.lineWidth=1.5;
- if(gun===1||gun===5){
-  if(theme===2){
-   for(let i=0;i<3;i++){
-    g.beginPath();g.strokeStyle='#ffedcd88';
-    g.arc(i*9-9,-8-pose*6,3+i+pose*2,0,Math.PI*2);g.stroke()
+function weaponSparks(g,x,y,age,count,speed,color){
+ // Fixed trajectories keep rendering independent of the simulation's RNG.
+ g.save();g.globalAlpha=Math.max(0,Math.min(1,1.5-age*.17));
+ for(let i=0;i<count;i++){
+  const a=i*2.399+.35,t=age+.44;
+  const dx=Math.cos(a)*speed*(.64+.32*Math.sin(11*i));
+  const dy=(Math.sin(a)-.36)*speed*(.58+.33*Math.cos(7*i));
+  const px=x+t*dx,py=y+t*dy+.54*t*t;
+  g.strokeStyle=i%4?color:'#fff4bc';g.lineWidth=1.3;
+  g.beginPath();g.moveTo(px,py);g.lineTo(px-.56*dx,py-.56*(dy+1.08*t));g.stroke()
+ }
+ g.restore()
+}
+function fireEffect(g,gun,age,color,distance,glow){
+ const scatter=gun===0;
+ // Only hitscan weapons need a drawn trail. Rockets and rail bolts
+ // already travel from this muzzle in the world renderer.
+ if(age<4&&(scatter||gun===1||gun===5)){
+  g.save();g.globalAlpha=1-age*.25;
+  const travel=distance*Math.min(1,(age+1)*(scatter?.33:.58));
+  if(scatter){
+   for(let i=0;i<10;i++){
+    const a=2.399*i,r=6+i*1.65;
+    g.fillStyle=i%2?color:'#fffbe9';
+    g.fillRect(Math.cos(a)*r,Math.sin(a)*r-travel,2,7)
    }
   }else{
-   g.fillStyle=fire;g.fillRect(-1,-18-40*t,2,theme===1?22:14);
-   g.fillStyle='#fff';g.fillRect(-.5,-18-40*t,1,11)
+   g.fillStyle=color;g.fillRect(-1.5,-travel,3,travel);
+   g.fillStyle='#fffbe9';g.fillRect(-.5,-travel,1,travel)
   }
- }else if(gun===0){
-  for(let i=0;i<10;i++){
-   const x=theme===0?(i%5-2)*5+(i<5?-6:6):theme===1?(i<4?i-1.5:15*Math.cos(i*Math.PI/3)):(i-4.5)*6;
-   const y=theme===1&&i>=4?12*Math.sin(i*Math.PI/3):i%3*3;
-   g.fillRect(x*(.5+t),y-13-40*t,2,theme===2?3:6)
+  g.restore()
+ }
+ if(gun===4){
+  for(let i=0;i<3;i++){
+   const t=age-i*1.4;
+   if(t<0)break;
+   const r=8+16*t;
+   g.strokeStyle=color;g.lineWidth=2;g.globalAlpha=1-t*.1;
+   g.beginPath();g.ellipse(0,0,r,r*.85,0,0,Math.PI*2);g.stroke()
   }
- }else if(gun===4&&theme===0){
-  g.beginPath();g.arc(0,0,23+55*t,0,Math.PI*2);g.stroke()
- }else if(gun===4&&theme===1||gun===6&&theme!==0){
-  const ice=theme===1;
-  for(let i=0;i<6;i++){
-   const a=ice?i*Math.PI/3:Math.PI*(.17+i*.13),x=Math.cos(a),y=Math.sin(a);
-   const d=10+30*t;
-   g.beginPath();g.moveTo(x*d,-y*d);g.lineTo(x*(d+10),-y*(d+10));g.stroke()
+  g.globalAlpha=1
+ }
+ if(age<3){
+  const r=[51,32,48,34,31,28][gun]*[1,.82,.39][Math.floor(age)];
+  glow(0,0,r*2,color+'b0');
+  g.beginPath();
+  for(let i=0;i<24;i++){
+   const a=i*Math.PI/12+age*.3,d=r*(i%2?.19:.74+.26*Math.cos(i*7.9+gun));
+   g.lineTo(d*Math.cos(a),d*Math.sin(a))
   }
+  g.fillStyle=color;g.fill();
+  g.fillStyle='#fffee4';g.beginPath();g.arc(0,0,r*.26,0,Math.PI*2);g.fill()
+ }
+ weaponSparks(g,0,0,age,scatter?22:11,scatter?13:8,color)
+}
+function eject(g,gun,theme,age){
+ const shell=gun===0;
+ for(let j=0;j<(shell?2:1);j++){
+  const t=age-(shell?5:1)-j*.6;
+  if(t<0||t>12)continue;
+  g.save();g.translate((gun===5?64:16)+t*(10+j*3),-68-t*(15-j*3)+1.62*t*t);
+  g.rotate(.77*t);
+  if(!shell)g.scale(.67,.67);
+  g.fillStyle='#1b1017';g.fillRect(-1,-4,16,8);
+  g.fillStyle=theme===1?'#53bdf9':shell?'#bb301b':'#cb7d28';g.fillRect(0,-3,13,6);
+  g.fillStyle='#ffdc92';g.fillRect(0,-2,13,1);g.fillRect(0,-3,3,6);g.restore()
  }
 }
+function drawCut(g,cuts,frame,paint,fire,glow){
+ const pose=[1,1,1,2,2,2,3,3,3,3,4,4,4,4,0,0][frame]??0;
+ const hand=paint(cuts[pose]),w=[151,128,212,214,119][pose],h=w*hand.height/hand.width;
+ const x=[66,103+4*frame,6-18*(frame-4),-30+3*(frame-6),49][pose];
+ g.drawImage(hand,x-w/2,7-h,w,h);
+ if(frame>=3&&frame<10){
+  glow(12-(frame-3)*5,-116,50,fire+'9a');
+  weaponSparks(g,0,-116,frame-3,21,12,fire)
+ }
+ return {x,y:7-h*.7}
+}
+function grip(g,image,x,y,w){
+ const h=w*image.height/image.width;
+ g.drawImage(image,x-w/2,y-h/2,w,h)
+}
+function breech(g,gun,theme,width,gap,fire,inserted,glow){
+ const r=Math.min(28,width*.29);
+ g.fillStyle='#241e28';g.fillRect(-r,-gap,2*r,gap+1);
+ g.fillStyle=theme===1?'#88afdf':'#ab8063';
+ for(const side of [-1,1])g.fillRect(side*r*.84-2,-gap,4,gap+1);
+ const twin=gun===0&&theme===0;
+ for(const x of twin?[-8,8]:[0]){
+  const radius=twin?7:10;
+  g.fillStyle=inserted?fire:'#190e21';g.strokeStyle='#ffdfac';g.lineWidth=2;
+  g.beginPath();g.ellipse(x,-gap*.55,radius,radius*.72,0,0,Math.PI*2);g.fill();g.stroke()
+ }
+ glow(0,-gap*.55,18,fire+'8a')
+}
+function loadHand(g,weapon,gun,t,cx,cy,paint,glow){
+ const {reload,theme,fire}=weapon;
+ const lift=motionRamp(t,5,12,21,28),push=motionRamp(t,12,17,22,27);
+ const item=[2,1,4,1,3,theme===0?1:2][gun];
+ const hand=paint(reload[t<18?item:t<22?5:0]);
+ const w=(gun===2?120:gun===5?94:gun===0?111:105)*(1-.11*push);
+ const x=cx-23-55*(1-lift)-44*(1-push);
+ const y=69-lift*(46-cy)-8*Math.sin(lift*Math.PI)+push*2-8*Math.sin(push*Math.PI);
+ grip(g,hand,x,y,w);
+ if(push>.5&&t<23){
+  glow(cx,cy-7,35,fire+'ca');glow(cx,cy-7,13,'#fff6d599');
+  if(t>17)weaponSparks(g,cx,cy-6,t-17,7,6,fire)
+ }
+}
+function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow){
+ const {theme,fire}=weapon,dual=gun===5,scatter=gun===0;
+ const t=dual?(reload-(side===1?0:16))*1.65:reload;
+ const tilt=motionRamp(t,0,7,23,30),open=motionRamp(t,4,10,19,23);
+ const close=motionRamp(t,17,20,20,23);
+ const dip=dual?(side===1?motionRamp(reload,15,19,30,35):motionRamp(reload,0,3,14,18)):0;
+ const kick=[0,.78,1,.75,.44,.17,0,-.08,-.06][pose]??0;
+ const slide=[.5,1,1,.8,.54,.28,.1][pose]??0;
+ const pump=scatter?pumpTravel(pose)/10:0;
+ const height=reach[gun],width=height*hand.width/hand.height;
+ const split=dual||gun===1?.47:scatter?.57:gun===3?.46:.49;
+ const action=open*(gun===2?19:13)-slide*(gun===4?1:6)-pump*5;
+ const collar=height*split,cut=hand.height*split;
+ const tip=height*(gun===4&&theme===1?.25:.035);
+ const offset=(dual?28:0)+tilt*[47,47,54,48,39,2][gun];
+ const top=5-height+tilt*4+dip*120+close*7-kick*[24,12,25,19,11,13][gun]+pump*9;
+ const y=top+tip-action;
+ // Rotation around the moving muzzle keeps both pistols on the reticle.
+ const angle=(dual?-Math.atan2(28,top+tip-action-aim):0)-tilt*[.41,.59,.47,.34,.26,.19][gun];
+ const x=offset+Math.sin(angle)*tilt*(height-tip);
+ const seam=collar-tip+action;
+ g.save();g.translate(x,y);g.rotate(angle);
+ // Extend the cuff below the HUD while the gun rises or tilts.
+ g.drawImage(hand,0,hand.height-6,hand.width,6,-width/2,height-tip+action-1,width,85);
+ g.drawImage(hand,0,cut,hand.width,hand.height-cut,-width/2,seam,width,height-collar);
+ const barrel=width*(1+slide*.055);
+ g.drawImage(hand,0,0,hand.width,cut,-barrel/2,-tip,barrel,collar+.5);
+ if(open>.12){
+  g.save();g.translate(0,seam);breech(g,gun,theme,width,action,fire,t>=18,glow);g.restore()
+ }
+ if(age<9)fireEffect(g,gun,age,fire,Math.hypot(x,y-aim),glow);
+ g.restore();
+ if(scatter||gun===1||dual)eject(g,gun,theme,age);
+ if(pump>0)grip(g,paint(weapon.reload[5]),-46,32-pump*48,92);
+ if(t>=5&&t<=28)loadHand(g,weapon,gun,t,x-Math.sin(angle)*seam,y+Math.cos(angle)*seam,paint,glow);
+ return {x,y}
+}
 export function createWeaponView(surface){
- let active,paint,hand,firing=false;
+ let active,color,tinted,firing=false;
  return function drawWeapon(g,player,palette,aimY,swap,x,bottom,scale,glow,gun=player.gun){
-  const {burst,ammo}=player,{hand:source,theme,fire,blade}=equipment[gun];
-  if(active!==source||paint!==palette[0]){
-   const {width,height}=source;
-   const art=surface(width,height);
+  const weapon=equipment[gun],{burst,ammo}=player;
+  if(color!==palette[0]){
+   color=palette[0];tinted=new WeakMap()
+  }
+  function paint(source){
+   if(tinted.has(source))return tinted.get(source);
+   const {width,height}=source,art=surface(width,height);
    art.drawImage(source,0,0);
    const image=art.getImageData(0,0,width,height);
    tintArmor(image.data,palette,width,height);
    art.putImageData(image,0,0);
-   active=source;paint=palette[0];hand=art.canvas;firing=false
+   tinted.set(source,art.canvas);
+   return art.canvas
   }
-  const shot=firingFrame(gun,burst);
-  if(swap||player.immune>0||shot<0)firing=false;
-  else if(burst>0||blade)firing=true;
-  const frame=firing?shot:-1;
-  const [u,v]=blade?bladeTips[theme]:[.5,gun===4&&theme===1?.25:.035];
-  const height=reach[gun],width=height*hand.width/hand.height;
-  const dual=gun===5;
+  if(active!==weapon.hand){active=weapon.hand;firing=false}
+  const age=shotAge(gun,burst);
+  const progress=weapon.blade?0:(age-reloadStart[gun])/(gun===5?.96:.78);
+  // Only a witnessed shot can start a reload. Spawn and equip also use
+  // negative burst values and must never manufacture a reload on their own.
+  if(swap||player.immune>0||player.dead||player.charge>0||progress>=1)firing=false;
+  else if(burst>0||weapon.blade)firing=true;
+  const frame=firing?firingFrame(gun,burst):-1;
   let muzzle;
-  for(const side of dual?[-1,1]:[1]){
-   const live=!dual||(ammo[gun]%2?-1:1)===side;
-   const pose=live?frame:-1;
-   const recoil=[.45,1,.85,.58,.35,.15][pose]??0;
-   const cut=blade?swing(pose):0;
-   const pump=gun===0?pumpTravel(pose):0;
-   const rise=Math.sin(cut*Math.PI);
-   const chop=blade&&theme===1;
-   const offset=blade?37+recoil*8-cut*(chop?50:114):dual?28:0;
-   const top=5-height+(blade?recoil*4-rise*(pose<6?28:-20)+(chop?cut*36:0):recoil*7+pump*.7);
-   const mx=width*u,my=height*v;
-   const y=bottom+scale*(top+my);
-   // Rotate about the muzzle so both pistols and their tracers share a target.
-   const angle=blade?-.24+(chop?.62:1.12)*cut:dual?-Math.atan2(offset*scale,y-aimY):0;
+  for(const side of gun===5?[-1,1]:[1]){
+   const live=gun!==5||(ammo[gun]%2?-1:1)===side;
    g.save();g.translate(x,bottom);g.scale(side*scale,scale);
-   g.translate(offset,top+my);g.rotate(angle);
-   // Keep the cuff below the HUD even when a wrist is tilted.
-   if(blade||dual)g.drawImage(hand,0,hand.height-6,hand.width,6,-mx,height-my-1,width,85);
-   g.drawImage(hand,-mx,-my,width,height);
-   if(live)muzzle={x:x+side*scale*offset,y};
-   if(pose>=0&&pose<4){
-    shotDetails(g,theme,gun,pose,fire);
-    if(blade||gun===4){
-     const radius=14+pose*8;
-     glow(0,0,radius,fire+'9a');
-     g.strokeStyle=fire;g.lineWidth=2;g.beginPath();
-     g.arc(0,0,radius,blade?2.6:0,blade?4.7:Math.PI*2);g.stroke()
-    }else shotFlash(g,0,0,[20,31,20,10][pose]*(dual?.74:1),fire,glow)
-   }
-   if(gun===0&&pose>=8){
-    for(let i=0;i<2;i++){
-     const t=pose-8-i;
-     if(t<0)continue;
-     g.save();g.translate(width*.4+t*13,44-t*(18-i*3)+2*t*t);g.rotate(.8*t+i);
-     g.fillStyle=fire;g.fillRect(-6,-3,13,6);g.fillStyle='#ffdd83';g.fillRect(-6,-3,3,6);g.restore()
-    }
-   }
-   g.restore()
+   const tip=weapon.blade?drawCut(g,weapon.cuts,frame,paint,weapon.fire,glow):
+    drawGun(g,weapon,gun,paint(weapon.hand),live?frame:-1,live&&firing?age*20:Infinity,
+     firing?progress*(gun===5?35:30):-1,side,(aimY-bottom)/scale,paint,glow);
+   g.restore();
+   if(live)muzzle={x:x+side*scale*tip.x,y:bottom+scale*tip.y}
   }
   return muzzle
  }

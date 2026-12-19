@@ -71,6 +71,13 @@ function enemyViews(sheet,id){
  }
 }
 
+// Open glove, small charge, pair, orb, warhead, fist, then five melee poses.
+export const motionRegions=[
+ [[2,996,196,176],[202,981,196,191],[409,976,182,196],[602,986,196,186],[804,976,192,196],[1002,1023,196,149],[2,1228,196,144],[226,1176,149,196],[402,1197,196,175],[602,1297,196,75],[832,1176,137,196]],
+ [[2,995,196,177],[202,985,196,187],[413,976,175,196],[602,991,196,181],[816,976,168,196],[1002,1020,196,152],[2,1241,196,131],[211,1176,179,196],[402,1190,196,182],[602,1289,196,83],[816,1176,169,196]],
+ [[2,992,196,180],[202,977,196,195],[408,976,185,196],[602,978,196,194],[812,976,177,196],[1002,1014,196,158],[2,1242,196,130],[210,1176,180,196],[402,1204,196,168],[602,1306,196,66],[818,1176,165,196]]
+];
+
 // Color by equipment slot, independent of the rarity outline on loot.
 const flashes=[
  ['#ff4a26','#ff3834','#ff8470','#ff5e29','#ff3529','#ff2038','#ff3c18'],
@@ -90,6 +97,7 @@ export function mapSprites(id,monsters,gear,surface){
   return art.canvas
  }
  const parts=guns.flat().map(rect=>cell(gear,rect));
- return {id,enemy:enemyViews(monsters,id),profiles:parts.slice(0,7),hands:parts.slice(8,15),
+ const motion=motionRegions[id].map(rect=>cell(gear,rect));
+ return {id,reload:motion.slice(0,6),cuts:motion.slice(6),enemy:enemyViews(monsters,id),profiles:parts.slice(0,7),hands:parts.slice(8,15),
   rocket:parts[7],bolt:parts[15],flashes:flashes[id]}
 }

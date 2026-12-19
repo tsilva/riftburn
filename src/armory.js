@@ -21,7 +21,8 @@ export function pumpTravel(frame){
 export function equipArt(art,slots){
  profiles.clear();
  for(const [tier,gun] of slots.entries()){
-  Object.assign(equipment[gun],{theme:art.id,fire:art.flashes[tier],profile:art.profiles[tier],hand:art.hands[tier]})
+  Object.assign(equipment[gun],{theme:art.id,fire:art.flashes[tier],profile:art.profiles[tier],hand:art.hands[tier],
+   reload:art.reload,cuts:art.cuts})
  }
 }
 

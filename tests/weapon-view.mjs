@@ -5,8 +5,8 @@ import {createWeaponView,tintArmor,firingFrame} from '../src/weapon-view.js';
 import {model,modelAspect} from '../src/models.js';
 import {equipArt,sideWeapon,pickupFrames,pumpTravel} from '../src/armory.js';
 
-import {mapSprites,regions} from '../src/map-art.js';
-import {weaponTiers} from '../src/combat-catalog.js';
+import {mapSprites,regions,motionRegions} from '../src/map-art.js';
+import {weaponTiers,weapons} from '../src/combat-catalog.js';
 import {readFileSync} from 'node:fs';
 
 const slots=weaponTiers.map(t=>t.id);
@@ -38,14 +38,14 @@ test('each map ships transparent sprites for all poses, gear and projectiles',()
    for(const tile of tiles)mobs.push(tile.split(',').map(Number))
   }
   assert.equal(new Set(mobs.map(String)).size,295);
-  for(const [group,rects,count] of [['enemies',mobs,295],['weapons',regions[id].flat(),16]]){
+  for(const [group,rects,count] of [['enemies',mobs,295],['weapons',regions[id].flat(),16],['weapons',motionRegions[id],11]]){
    const data=readFileSync('src/'+name+'-'+group+'.webp');
    assert.equal(data.toString('ascii',8,16),'WEBPVP8X');
    assert(data[20]&16);
    const w=1+data.readUIntLE(24,3),h=1+data.readUIntLE(27,3);
    assert.equal(rects.length,count);
    for(const [x,y,width,height] of rects){
-    assert(width>80&&height>80&&x>=0&&y>=0&&x+width<=w&&y+height<=h)
+    assert(width>80&&height>(rects===motionRegions[id]?64:80)&&x>=0&&y>=0&&x+width<=w&&y+height<=h)
    }
   }
  }
@@ -127,17 +127,20 @@ test('first-person weapon poses follow map, suit, hand, shot and recovery',()=>{
    const before=reads;
    player.gun=gun;
    const rest=render(-1);
-   assert.equal(source,art.hands[tier]);
+   assert.equal(source,tier===0?art.cuts[0]:art.hands[tier]);
    assert.equal(flashes,0);
    const shot=render(gun===5?.06:.095);
-   assert.equal(flashes,1);assert.notDeepEqual(shot,rest);
+   assert.equal(flashes,tier===0?0:1);assert.notDeepEqual(shot,rest);
    if(tier!==0&&tier!==2){
     assert.equal(rest.x,0);assert.equal(shot.x,0);
     assert(rest.y>24&&shot.y>rest.y)
    }
-   assert.deepEqual(render(-1),rest);
-   assert.equal(reads,before+1);
-   if(tier===0)assert(render(-.025).x<rest.x);
+   assert.deepEqual(render(-2),rest);
+   assert.equal(reads,before+(tier===0?2:1));
+   if(tier===0){
+    assert(render(-.025).x<rest.x);
+    assert.equal(flashes,1)
+   }
    if(tier===2){
     assert(shot.x>0);player.ammo[gun]=1;
     assert(render(.06).x<0);player.ammo[gun]=2
@@ -149,6 +152,54 @@ test('first-person weapon poses follow map, suit, hand, shot and recovery',()=>{
   const before=reads;
   render(-1,0,['#e42b1b','#ff9763','#891322']);
   assert.equal(reads,before+1)
+ }
+});
+
+test('all map weapons animate at the original cadence and reloads can always be interrupted',()=>{
+ for(const map of [0,1,2]){
+  const art=testMap(map),layers=[];
+  const draw=createWeaponView(()=>({
+   canvas:{},drawImage(image){this.canvas.source=image},
+   getImageData(){return {data:[]}},putImageData(){}
+  }));
+  const g=new Proxy({drawImage(image){layers.push(image.source)}},{get:(target,key)=>target[key]??(()=>{})});
+  for(const {id:gun,base} of weaponTiers){
+   const ammo=Object.freeze(Array(6).fill(2));
+   const render=(age,extra={},swap=0)=>{
+    layers.length=0;
+    const player=Object.freeze({gun,ammo,burst:(gun===5?.06:.095)-age,...extra});
+    draw(g,player,suit,158,swap,320,319,1,()=>{});
+    return layers.filter(image=>art.reload.includes(image))
+   };
+   if(gun===6){
+    for(const [i,t] of [2,0,.12,.19,.32].entries()){
+     render(t);assert.deepEqual(layers,[art.cuts[i]])
+    }
+    continue
+   }
+   const delay=weapons[base].cooldown;
+   const insert=[.91,.69,1.24,1.05,.89,.54][gun];
+   const item=[2,1,4,1,3,map===0?1:2][gun];
+   assert.deepEqual(render(insert),[]);
+   for(let i=0;i<3;i++){
+    assert.deepEqual(render(0),[]);
+    assert.deepEqual(render(delay-.001),[])
+   }
+   assert.deepEqual(render(insert),[art.reload[item]]);
+   if(gun===5)assert.deepEqual(render(insert+.44),[art.reload[item]]);
+   assert.deepEqual(render(0),[]);
+   assert.deepEqual(render(insert),[art.reload[item]]);
+   assert.deepEqual(render(insert+.01,{},.2),[]);
+   assert.deepEqual(render(insert+.02),[]);
+   if(gun===3){
+    render(0);assert.deepEqual(render(insert,{charge:.2}),[]);
+    assert.deepEqual(render(insert+.03),[])
+   }
+   render(0);
+   if(gun===0)assert.deepEqual(render(.3),[art.reload[5]]);
+   assert.deepEqual(render(insert+(gun===5?.1:.18)),[art.reload[5]]);
+   assert.deepEqual(render(2),[])
+  }
  }
 });
 
