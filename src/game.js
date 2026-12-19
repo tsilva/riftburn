@@ -868,15 +868,30 @@ let smirk=0,pain=0;
 let room=null,suit=0,jumpSeq=0,roundId=0,secondsLeft=roundSeconds,nextIn=0,champion=null;
 let activity=[];
 const signals='ASH ONYX ION ECHO LYNX BOLT NEON DUSK RUNE WOLF MOTH FLUX KITE APEX VEX ROOK ZINC FANG DASH EMBER TIDE DART JET JOLT MOSS JINX HALO GLINT FINCH HAZE VIPER SPARK TALON LUNA FUSE GHOST BLAZE AXIS DRIFT TUSK SLATE VALE OXIDE CIRCA VOLT ORBIT SPIRE FROST'.split(' ');
+const hue=i=>(i*137.508+178)%360;
 const humanColors=Array.from({length:32},(_,i)=>{
- const h=(i*137.508+178)%360;
+ const h=hue(i);
  function tone(v,s=.82){
   const rgb=[5,3,1].map(n=>{const k=(n+h/60)%6;return round(255*(v-v*s*max(0,min(k,4-k,1))))});
   return '#'+rgb.map(c=>c.toString(16).padStart(2,'0')).join('')
  }
  return [tone(.94),tone(1,.54),tone(.43),tone(1,.25)]
 });
-const palette=p=>p.peer?humanColors[p.slot]:colors[p.id];
+const palette=p=>p.peer?humanColors[p.color??p.slot]:colors[p.id];
+const validColor=i=>Number.isInteger(i)&&i>=0&&i<humanColors.length;
+// Keep seat allocation independent of cosmetics. Only new arrivals move
+// to a nearby hue when another player is already wearing their choice.
+function availableColor(preferred){
+ const taken=new Set(players.filter(p=>p.peer).map(p=>p.color??p.slot));
+ if(!taken.has(preferred))return preferred;
+ let best,distance=Infinity;
+ for(let i=0;i<humanColors.length;i++){
+  if(taken.has(i))continue;
+  const delta=abs(hue(i)-hue(preferred)),gap=min(delta,360-delta);
+  if(gap<distance){best=i;distance=gap}
+ }
+ return best
+}
 function validName(name){
  return typeof name==='string'&&/^[A-Z0-9]{1,8}$/.test(name)&&name!=='BOT'&&name!=='YOU'
 }
@@ -984,10 +999,10 @@ function updateActivity(self,next){
  changes(players,next,'LEFT');
  changes(next,players,'JOINED')
 }
-function online(nickname,random){
+function online(nickname,random,avatar,color){
  // Only the server knows which map and fighters we are joining.
- disconnect();preparePlayer(0);play();
- room=connectRoom(arena,{nickname,random,onUnavailable(){
+ disconnect();preparePlayer(0,avatar);play();
+ room=connectRoom(arena,{nickname,random,color,onUnavailable(){
   disconnect();menu('unavailable')
  }});
  pad?.sync()
@@ -1148,7 +1163,9 @@ const arena={
    if(players.some(p=>p.peer===id))continue;
    let i=0;while(players.some(p=>p.slot===i))i++;
    if(i>=32)break;
-   players.push(allocate(i,id,data.suit,data.nickname,data.random,population))
+   const player=allocate(i,id,data.suit,data.nickname,data.random,population);
+   player.color=availableColor(validColor(data.color)?data.color:i);
+   players.push(player)
   }
   for(let i=0;players.length<seats&&i<seats;i++){
    if(!players.some(p=>p.slot===i))players.push(allocate(i,null,i>=arenaMinimum?impId:rollBot()))
@@ -1191,6 +1208,8 @@ const arena={
   return {r:roundId,t:quant(clock),m:mapId,left:secondsLeft,nextIn,champion,elevated,
     manualPickup:true,steepAim:true,crowded:activeLevel.crowded,
     recovery:secondWindActive()?players.map(p=>p.recovery):undefined,
+    colors:players.some(p=>p.peer&&p.color!=null&&p.color!==p.slot)
+     ?players.map(p=>p.color??p.slot):undefined,
     // Preserve the launch state even if the feed overflows or the shooter lands.
     airFrags:players.filter(p=>p.airFrag&&clock-p.airFrag.time<3)
      .map(p=>[p.slot,p.airFrag.score,p.airFrag.pierced]),
@@ -1274,6 +1293,7 @@ const arena={
     !Array.isArray(s.f)||s.f.length>3||!s.o.every(o=>finiteList(o,8))||!s.f.every(f=>finiteList(f,3)))return false;
   if(s.recovery!==undefined&&(!finiteList(s.recovery,s.p.length)||
      !s.recovery.every(n=>Number.isInteger(n)&&n>=0&&n<=recoveryTarget)))return false;
+  if(s.colors!==undefined&&(!Array.isArray(s.colors)||s.colors.length!==s.p.length||!s.colors.every(validColor)))return false;
   const next=[],seen=new Set();
   for(const row of s.p){
    if(!Array.isArray(row))return false;
@@ -1291,6 +1311,10 @@ const arena={
    }else if(!Number.isInteger(air)||air<0||air>5)return false;
    const lift=sky?3:air>=3?air-2:0;
    const p={slot,peer,id,tag,killer,charge:0,name:peer?nickname:'BOT',ammo:ammo.slice(),air:!!air,boost:air===2,lift,path:[],roam:0,think:0,react:.3,strafe:1};
+   if(peer){
+    p.color=s.colors?.[next.length]??slot;
+    if(next.some(q=>q.color===p.color))return false
+   }
    if(!peer&&id===skeletonId&&tag===impTag)p.id=impId;
    packed.forEach((k,i)=>p[k]=v[i]);
    p.recovery=s.recovery?.[next.length];
@@ -1660,10 +1684,10 @@ function spawn(p,start,population=populationSize()){
  }
  if(p===me){smirk=pain=0;cameraZ=p.z;look=land=0;ouch=kick=hit=walk=swap=noteTime=0;flash=.2;if(!start)sound('respawn')}
 }
-function preparePlayer(id){
+function preparePlayer(id,avatar){
  lostLife();berserk=null;
  activateMap(id);enemyDrops=[];nextIn=0;champion=null;secondsLeft=roundSeconds;
- suit=floor(rand()*4);
+ suit=avatar??floor(rand()*4);
  clock=0;feed=[];orbs=[];rails=[];particles=[];corpses=[];winner=null;
  me={name:'YOU',id:suit,slot:0,kills:0,deaths:0};
  players=[me];spawn(me,starts[0])
@@ -2162,7 +2186,7 @@ function spray(x,y,z,c,n,power){
 }
 function notify(s){notice=s;noteTime=1.5}
 function leaveRemains(p,t){
- corpses.push({x:p.x,y:p.y,z:surfaceZ(p.x,p.y),startZ:p.z,lifetime:t,angle:p.angle,id:p.id,peer:p.peer,slot:p.slot,gun:p.gun,broken:p.broken,t})
+ corpses.push({x:p.x,y:p.y,z:surfaceZ(p.x,p.y),startZ:p.z,lifetime:t,angle:p.angle,id:p.id,peer:p.peer,slot:p.slot,color:p.color,gun:p.gun,broken:p.broken,t})
 }
 function earnRecovery(p,q,shot,amount){
  // Only credit actual damage from this life. A delayed rocket can outlive
@@ -3717,7 +3741,7 @@ function automap(){
  }
  for(const q of players)if(q!==me&&!q.dead){
   const x=floor(q.x*scale),y=floor(q.y*scale);
-  stamp(q.peer?mapHumans[q.slot]:mapBots[q.id],x,y);
+  stamp(q.peer?mapHumans[q.color??q.slot]:mapBots[q.id],x,y);
   if(abs(q.z-me.z)>.48)rect(x-1,y+(q.z>me.z?-4:4),3,1,bone)
  }
  if(berserk?.x!=null){
@@ -3954,25 +3978,87 @@ function change(delta){
 }
 const joinDialog=document.getElementById('join');
 const nameInput=document.getElementById('nickname');
-const hint=joinDialog.querySelector('#hint'),nameHelp=hint.textContent;
+const hint=joinDialog.querySelector('#hint');
 
 // Use the same pixel lettering and shaded edges as the menu.
 {
  const previous=g;
- g=joinDialog.querySelector('canvas').getContext('2d');
+ g=joinDialog.querySelector('h1 canvas').getContext('2d');
  txt('JOIN ARENA',0,4,3,'#681805','left',1,1,4);
  txt('JOIN ARENA',0,0,3,gradient(0,28,'#fffbe6','#ffe5ac','#ff9038'),'left',1,1,4);
  g=previous
 }
+const profileKey='riftburn.player.v1';
+const avatars=['Gold stripe','Riveted helm','Silver lens','Winged helm'];
+const swatches=[[17,'Red'],[12,'Orange'],[7,'Yellow'],[2,'Lime'],[0,'Teal'],[16,'Blue'],[6,'Violet'],[1,'Pink']];
+function savedPlayer(){
+ try{
+  const p=JSON.parse(localStorage.getItem(profileKey));
+  if(validName(p?.nickname)&&Number.isInteger(p.suit)&&avatars[p.suit]&&swatches.some(([i])=>i===p.color))return p
+ }catch{} // Storage can be unavailable in private browsing.
+}
+function savePlayer(profile){
+ try{localStorage.setItem(profileKey,JSON.stringify(profile))}catch{}
+}
+function rollPlayer(previous){
+ return {
+  nickname:rollName(previous.nickname),
+  suit:choice(avatars.map((_,i)=>i).filter(i=>i!==previous.suit)),
+  color:choice(swatches.filter(([i])=>i!==previous.color))[0]
+ }
+}
+const joinForm=joinDialog.querySelector('form');
+function addChoice(group,name,value,title){
+ const label=document.createElement('label'),radio=document.createElement('input');
+ radio.type='radio';radio.name=name;radio.value=value;
+ radio.setAttribute('aria-label',title);label.title=title;
+ label.append(radio);joinForm.querySelector(group).append(label);
+ return label
+}
+const previews=avatars.map((title,i)=>{
+ const label=addChoice('.avatars','suit',i,title),canvas=document.createElement('canvas');
+ canvas.width=44;canvas.height=40;canvas.setAttribute('aria-hidden','true');
+ label.append(canvas);
+ return canvas.getContext('2d')
+});
+for(const [i,title] of swatches){
+ const label=addChoice('.swatches','color',i,title);
+ label.style.setProperty('--paint',humanColors[i][0])
+}
+function drawPreviews(){
+ const paint=humanColors[joinForm.elements.color.value];
+ for(const [i,preview] of previews.entries()){
+  if(pilotRow)preview.drawImage(pilotRow(paint,i),0,0,44,40,0,0,44,40);
+  else{
+   preview.fillStyle='#190c0b';preview.fillRect(0,0,44,40);
+   preview.fillStyle=paint[1];preview.font='bold 16px monospace';preview.fillText(i+1,17,26)
+  }
+ }
+}
+joinForm.querySelector('.swatches').onchange=drawPreviews;
 let suggested;
 function updateName(){
- nameInput.removeAttribute('aria-invalid');
- hint.textContent=nameHelp;
- document.getElementById('name-length').textContent=nameInput.value.length+' / 8'
+ const raw=nameInput.value.trim(),name=raw.toUpperCase();
+ const error=!raw?'Enter a nickname.':
+  raw.length>8?'Use up to 8 characters.':
+  !/^[a-zA-Z0-9]+$/.test(raw)?'Use only letters (A–Z) or digits (0–9).':
+  !validName(name)?name+' is reserved. Try another name.':'';
+ if(error)nameInput.setAttribute('aria-invalid','true');
+ else nameInput.removeAttribute('aria-invalid');
+ if(hint.textContent!==error)hint.textContent=error;
+ return !error
 }
-function suggestName(){
- suggested=rollName(nameInput.value.toUpperCase());
- nameInput.value=suggested;
+function playerSelection(){
+ return {nickname:nameInput.value.trim().toUpperCase(),suit:parseInt(joinForm.elements.suit.value,10),color:parseInt(joinForm.elements.color.value,10)}
+}
+function showPlayer(saved){
+ const profile=saved??rollPlayer(playerSelection());
+ // Restored names are deliberate choices, even if originally rolled.
+ suggested=saved?null:profile.nickname;
+ nameInput.value=profile.nickname;
+ joinForm.elements.suit.value=String(profile.suit);
+ joinForm.elements.color.value=String(profile.color);
+ drawPreviews();
  updateName();
  if(!pad.enabled){nameInput.focus();nameInput.select()}
 }
@@ -4048,27 +4134,25 @@ function askName(){
   nameInput.removeAttribute('autofocus');
   joinDialog.querySelector('[data-random]').setAttribute('autofocus','')
  }
- joinDialog.showModal();suggestName()
+ joinDialog.showModal();showPlayer(savedPlayer());
+ loadPilots().then(drawPreviews)
 }
-joinDialog.querySelector('[data-random]').onclick=suggestName;
+joinDialog.querySelector('[data-random]').onclick=()=>showPlayer();
 joinDialog.querySelector('[data-cancel]').onclick=()=>joinDialog.close();
 nameInput.onfocus=()=>nameInput.select();
 nameInput.oninput=updateName;
-joinDialog.querySelector('form').onsubmit=e=>{
+joinForm.onsubmit=e=>{
  e.preventDefault();
  if(pad.blocked)return;
- const raw=nameInput.value.trim(),name=raw.toUpperCase();
- if(!/^[a-zA-Z0-9]+$/.test(raw)||!validName(name)){
-  nameInput.setAttribute('aria-invalid','true');
-  hint.textContent=name==='BOT'||name==='YOU'?name+' is reserved. Try another name.':'Use 1 to 8 letters (A–Z) or digits (0–9).';
-  nameInput.focus();return
- }
+ if(!updateName()){nameInput.focus();return}
+ const profile=playerSelection(),name=profile.nickname,random=name===suggested;
  joinDialog.close();
  // The device may have rotated again while the nickname form was open.
  pad.inLandscape(()=>{
   if(pad.enabled)pad.fullscreen(true);
   startPrepared(()=>{
-   online(name,name===suggested);
+   savePlayer(profile);
+   online(name,random,profile.suit,profile.color);
    screenEl.focus()
   })
  })
@@ -4156,9 +4240,10 @@ function recordsPanel(rows,message){
    if(!i){rect(8,y,2,16,gold);rect(w-10,y,2,16,gold)}
    txt('0'+(i+1),22,y+5,1,row?[gold,'#dce4ee','#ed975b',dim,dim][i]:'#79564b','center',1,2);
    if(!row){txt('OPEN',57,y+5,1,'#a5816f','left',0,2);continue}
-   bevel(34,y,18,16,colors[row.suit][1],ink,colors[row.suit][2]);
-   if(pilotRow)g.drawImage(pilotRow(colors[row.suit],row.suit),0,0,44,40,35,y+1,16,14);
-   else skull(43,y+8,.6,colors[row.suit][1]);
+   const paint=humanColors[row.color]??colors[row.suit];
+   bevel(34,y,18,16,paint[1],ink,paint[2]);
+   if(pilotRow)g.drawImage(pilotRow(paint,row.suit),0,0,44,40,35,y+1,16,14);
+   else skull(43,y+8,.6,paint[1]);
    txt(row.name,57,y+3,1.5,color,'left',0,1);
    txt(row.kills,176,y+1,row.kills>=100?1.5:2,i?'#ffb057':'#fff39b','right',1,1,2);
    txt(row.deaths,220,y+1,2,'#ceb7aa','right');

@@ -134,7 +134,7 @@ try{
         ws.id=id;ws.frames++;ws.state=state;
         return true;
       }
-    },{Socket:TrackedSocket,nickname:'SIRGOOSE',random:true});
+    },{Socket:TrackedSocket,nickname:'SIRGOOSE',random:true,color:17});
     links.push(ws.link);
     return ws;
   }
@@ -142,6 +142,7 @@ try{
   const first=[player()];
   await until(()=>first[0].state?.p.length===12,'Extra Imp seats missing');
   const opening=first[0].state.p;
+  assert.equal(first[0].state.colors[opening.findIndex(p=>p[1]===first[0].id)],17);
   assert.equal(opening.filter(p=>!p[1]&&p[6]===-2).length,11);
   assert.deepEqual(opening.find(p=>p[1]===first[0].id)[4],[0,48,0,0,0,0]);
   first.push(...Array.from({length:capacity-1},player));
@@ -150,6 +151,8 @@ try{
   assert.equal(ids.size,capacity);
   for(const ws of first){
     assert.deepEqual(new Set(ws.state.p.map(row=>row[1])),ids);
+    assert.equal(new Set(ws.state.colors).size,capacity);
+    assert.deepEqual(ws.state.colors,first[0].state.colors);
     assert.equal(new Set(ws.state.p.map(row=>row[7])).size,capacity);
   }
   await until(()=>first.every(ws=>ws.sockets[1]?.readyState===WebSocket.OPEN),'No input channel');
@@ -158,9 +161,10 @@ try{
   let finalScores;
   while(Date.now()-start<duration){
     if(first[0].state.nextIn&&!finalScores){
-      finalScores=first[0].state.p.filter(p=>p[1]&&p[3][7]>0)
+      const {p:rows,colors}=first[0].state;
+      finalScores=rows.filter(p=>p[1]&&p[3][7]>0)
         .sort((a,b)=>b[3][7]-a[3][7]||a[3][8]-b[3][8]||a[0]-b[0]).slice(0,5)
-        .map(p=>({name:p[7],kills:p[3][7],deaths:p[3][8],suit:p[2]}));
+        .map(p=>({name:p[7],kills:p[3][7],deaths:p[3][8],suit:p[2],color:colors?.[rows.indexOf(p)]??p[0]}));
     }
     for(const ws of first){
       assert(ws.link.ready);

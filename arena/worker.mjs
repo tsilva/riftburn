@@ -24,7 +24,7 @@ export function createMatch(now=Date.now,onFinish=()=>{}){
       if(time>=deadline&&!nextIn){
         finishArena();
         const scores=rankedPlayers().filter(p=>p.peer&&p.kills>0)
-          .slice(0,5).map(({name,kills,deaths,id})=>({name,kills,deaths,suit:id}));
+          .slice(0,5).map(({name,kills,deaths,id,color})=>({name,kills,deaths,suit:id,color}));
         if(scores.length)onFinish(scores,mixed?'mixed':'players');
       }
       if(time>=deadline+breakSeconds*1000){
@@ -312,7 +312,7 @@ export class Crucible extends DurableObject {
     }
     if(this.clients.size){
       const active=[...this.clients.values()].filter(p=>!p.pending&&!p.watch);
-      if(active.length)this.match.roster(active.map(p=>[p.id,{suit:p.suit,nickname:p.nickname,random:p.random,impSeats:p.impSeats}]));
+      if(active.length)this.match.roster(active.map(p=>[p.id,{suit:p.suit,color:p.color,nickname:p.nickname,random:p.random,impSeats:p.impSeats}]));
     }else{
       clearInterval(this.timer);
       this.match=null;
@@ -399,6 +399,7 @@ export class Crucible extends DurableObject {
     }
     if(c.pending){
       c.nickname=command?.nickname;
+      if(Number.isInteger(command?.color)&&command.color>=0&&command.color<32)c.color=command.color;
       c.random=command?.random===true;
       c.impSeats=!c.privateMatch&&command?.impSeats===true;
       c.pending=false;c.delivered=c.last=Date.now();this.sync();return true;

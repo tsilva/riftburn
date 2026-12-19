@@ -2,11 +2,15 @@
 
 [Play Riftburn](https://riftburn.tsilva.eu/) with a keyboard and mouse or rotate a touch device to landscape.
 
-Select **Join Arena** and type a public nickname of up to eight letters or digits. Press **Enter** to accept the suggested name or roll the die for another. You can try over 5,800 names like **MADTOFU** and **SIRGOOSE** before the deck repeats. Matchmaking puts you in the fullest arena with a free spot. Each of the ten public arenas holds up to 20 people. A new one opens only when the others are full. If all 200 spots are taken, **ALL ARENAS FULL** appears and the game retries automatically.
+Select **Join Arena**. The first time, Riftburn rolls a public nickname, a character and an armor color. Keep the suggestions, change any of them or select the die for a fresh set. Pick one of four portraits and eight colors. Names take one to eight letters or digits. The random deck includes over 5,800 names like **MADTOFU** and **SIRGOOSE**.
+
+Press **Enter** or choose **Enter arena** to play. This browser remembers your choices in local storage for next time. The **X** in the upper left discards your edits. If someone already wears your color, the arena assigns the closest free shade and keeps your original preference for future matches.
+
+Matchmaking puts you in the fullest arena with a free spot. Each of the ten public arenas holds up to 20 people. A new one opens only when the others are full. If all 200 spots are taken, **ALL ARENAS FULL** appears and the game retries automatically.
 
 Enemies appear only when the live arena is ready. During connection retries and the five-second map countdown, the arena shows the scenery without fighters or minimap markers.
 
-Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** in two-minute rounds. You get a random suit when you join and keep it across respawns and maps. The leaderboard in the upper right ranks human players by frags and highlights your nickname. Hold Tab to see deaths as well. Both tables show only human players. Bots can still win the round. The kill feed shows an elimination only when a human player is involved. Frag messages identify enemies by type and players by nickname.
+Each arena rotates from **The Crucible** to **Frost Vault** to **Cinder Spire** in two-minute rounds. You keep your avatar and assigned color across respawns and maps. The leaderboard in the upper right ranks human players by frags and highlights your nickname. Hold Tab to see deaths as well. Both tables show only human players. Bots can still win the round. The kill feed shows an elimination only when a human player is involved. Frag messages identify enemies by type and players by nickname.
 
 **High Scores** on the title screen shows the five best rounds across all online arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. More frags win, then fewer deaths, then the earlier entry. Bots cannot take a spot. Nicknames are shared, so anyone using the same name can improve its record.
 

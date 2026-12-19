@@ -11,7 +11,8 @@ export async function readHighScores(request=fetch,category=''){
     typeof p?.name==='string'&&/^[A-Z0-9]{1,8}$/.test(p.name)&&
     Number.isInteger(p.kills)&&p.kills>0&&p.kills<1000&&
     Number.isInteger(p.deaths)&&p.deaths>=0&&p.deaths<1000&&
-    [0,1,2,3].includes(p.suit)))throw Error('Invalid scores');
+    [0,1,2,3].includes(p.suit)&&
+    (p.color===undefined||Number.isInteger(p.color)&&p.color>=0&&p.color<32)))throw Error('Invalid scores');
   return rows;
 }
 
@@ -93,7 +94,7 @@ function inputChannel(primary,key,Socket){
   };
 }
 
-export function connectRoom(api,{Socket=WebSocket,nickname,random,onUnavailable,jitter=Math.random}={}){
+export function connectRoom(api,{Socket=WebSocket,nickname,random,color,onUnavailable,jitter=Math.random}={}){
   let channel;
   let socket,closed=false,ready=false,label='CONNECTING',failures=0,fullAttempts=0,timer;
   let previous,last=0,sent=0,suspended=false;
@@ -134,7 +135,7 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,onUnavailable,
         if(typeof state?.id!=='string'||!state.id)return timeout();
         self=state.id;
         key=state.input;
-        if(nickname)ws.send(JSON.stringify({nickname,random,impSeats:true}));
+        if(nickname)ws.send(JSON.stringify({nickname,random,color,impSeats:true}));
         return;
       }
       if(!api.receive(self,state))return;

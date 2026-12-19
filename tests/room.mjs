@@ -520,14 +520,45 @@ test('names are sent once per connection, never in the address',t=>{
     send(data){this.sent.push(JSON.parse(data))}
     close(){}
   }
-  const link=connectRoom({suit:()=>0},{Socket,nickname:'FROST9'});
+  const link=connectRoom({suit:()=>0},{Socket,nickname:'FROST9',color:0});
   for(let i=0;i<2;i++){
     assert.deepEqual(ws.sent,[]);
     ws.onmessage({data:JSON.stringify({id:'player'+i})});
-    assert.deepEqual(ws.sent,[{nickname:'FROST9',impSeats:true}]);
+    assert.deepEqual(ws.sent,[{nickname:'FROST9',color:0,impSeats:true}]);
     ws.onclose();t.mock.timers.tick(2000)
   }
   link.leave()
+});
+
+test('the arena keeps chosen suits and resolves color conflicts without moving anyone',async t=>{
+  t.mock.timers.enable({apis:['setInterval']});
+  const room=new Crucible({id:'arena-1'});
+  const a=receiver(),b=receiver(),c=receiver();
+  for(const [client,suit,color] of [[a,3,17],[b,2,17],[c,0,'17']]){
+    const {id}=await reserve(room);
+    room.attach(id,client,true,suit);
+    room.control(id,JSON.stringify({nickname:'TEST'+suit,color}))
+  }
+  room.frame();
+  const {p,colors}=a.state;
+  assert.deepEqual(b.state.colors,colors);
+  const second=colors[p.findIndex(row=>row[0]===1)];
+  assert([4,30].includes(second)); // The two closest reds straddle the hue boundary.
+  assert.deepEqual(p.flatMap((row,i)=>row[1]?[[row[0],row[2],colors[i]]]:[]),[[0,3,17],[1,2,second],[2,0,2]]);
+  room.remove(p[0][1]);
+  room.frame();
+  assert.equal(b.state.colors[b.state.p.findIndex(row=>row[0]===1)],second);
+});
+
+test('a full room asking for one color gets distinct shades across map changes',()=>{
+  let now=0;
+  const match=createMatch(()=>now);
+  match.roster(Array.from({length:32},(_,i)=>['id'+i,{suit:i%4,color:0}]));
+  const {colors}=match.step(.01);
+  assert.equal(new Set(colors).size,32);
+  assert.equal(colors[0],0);
+  now=125000;
+  assert.deepEqual(match.step(.01).colors,colors)
 });
 
 test('duplicate rolls get fresh names, including after a player leaves',()=>{

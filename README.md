@@ -10,7 +10,7 @@
 
 ## Play
 
-Choose **Join Arena** and pick a public nickname. Each elimination earns a frag. Watch the leaderboard in the upper right to see who leads. The most frags wins, with fewer deaths breaking a tie.
+Choose **Join Arena** and pick a public nickname, character and armor color, or select the die to reroll all three. Press **Enter** to play. Your browser remembers your picks. Each elimination earns a frag. Watch the leaderboard in the upper right to see who leads. The most frags wins, with fewer deaths breaking a tie.
 
 - **Desktop** Move with WASD, aim with the mouse and left-click to fire. Press Space to jump and again in midair to reach rooftops. Hold Shift to sprint and scroll to switch weapons.
 - **Touch** Move with the left stick. Drag the target button to aim. Tap the up arrow to jump, then tap again in midair for extra height. Use the paired arrows to switch weapons.
