@@ -1007,12 +1007,12 @@ require('./simulation.cjs')(`
   if(ms%30000===0)visits.roster(peers,ms);
   visits.update(ms,.05);tick(.01);
   const visitors=players.filter(aiPilot);
-  assert(visitors.length<=4);
+  assert(visitors.length>=1&&visitors.length<=3);
   assert.equal(new Set(visitors.map(p=>profiles.get(p.peer).style)).size,visitors.length);
   peak=max(peak,visitors.length);
   if(ms%20000===0)for(const p of visitors)spawn(p)
  }
- assert.equal(peak,4);
+ assert.equal(peak,3);
  assert(profiles.size>4);
  const pilot=players.find(aiPilot),ace=players.find(p=>p.peer==='real');
  pilot.immune=0;damage(pilot,ace,300);
@@ -1022,4 +1022,37 @@ require('./simulation.cjs')(`
  assert(arena.receive('real',state));
  assert(standings().some(p=>aiPilot(p)&&p.name===pilot.name));
  console.log('AI profiles stay distinct across visits and persist through deaths and map rotation')
+`);
+
+require('./simulation.cjs')(`
+ ${require('node:fs').readFileSync('arena/pilots.js','utf8')}
+ me={x:N/2,y:N/2};room={};
+ // Exercise the real visit scheduler without simulating hours of combat.
+ pilotInput=()=>{};
+ let total=0,arrivals=0,departures=0;
+ const duration=3600;
+ for(let index=0;index<10;index++){
+  players=[];roundId=0;
+  const visits=pilotVisits(index);
+  visits.roster([['real',{suit:0,nickname:'ACE',impSeats:true}]],0);
+  resetArena();
+  const ids=()=>players.filter(aiPilot).map(p=>p.peer);
+  let previous=ids(),sum=0,joined=0,left=0;
+  for(let second=1;second<=duration;second++){
+   const phase=(second+index*12.5)%125;
+   if(phase<1)resetArena();
+   if(phase<120)visits.update(second*1000,.05);
+   const current=ids();
+   assert(current.length>=1&&current.length<=3);
+   const added=current.filter(id=>!previous.includes(id)).length;
+   const gone=previous.filter(id=>!current.includes(id)).length;
+   assert(added+gone<=1);
+   joined+=added;left+=gone;sum+=current.length;
+   previous=current
+  }
+  assert(joined>=59&&left>=58);
+  assert(Math.abs(sum/duration-2)<.15);
+  total+=sum;arrivals+=joined;departures+=left
+ }
+ console.log('Public AI over ten room-hours:',total/(10*duration),'average,',arrivals,'joined,',departures,'left')
 `);

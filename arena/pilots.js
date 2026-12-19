@@ -43,27 +43,28 @@ function visitRandom(roomIndex,index){
 function pilotVisits(roomIndex=0){
   const visits=new Map();
   let people=[],next=Infinity,exitAfter=0;
-  const target=()=>people.length?max(0,5-people.length):0;
+  const target=()=>people.length?min(3,max(0,5-people.length)):0;
   function sync(){
     const roster=people.slice();
     for(const [id,v] of visits)roster.push([id,v.appearance]);
     arena.roster(null,roster)
   }
-  // One arrival per three-minute window, jittered by up to 50 seconds.
-  // Visits last at least four minutes, and end before the fourth successor.
-  // This guarantees coverage and bounds lookup even after months of inactivity.
-  const interval=180000;
-  const arrival=(i,random=visitRandom(roomIndex,i))=>i*interval+floor(random()*50000);
+  // One arrival per minute. Leave 9–18 seconds either side of the second
+  // following arrival so the roster fluctuates around two, never swapping
+  // two names at once. Arrivals are always at least 40 seconds apart.
+  const interval=60000;
+  const arrival=(i,random=visitRandom(roomIndex,i))=>i*interval+floor(random()*20000);
   const cycle=(i,n)=>((i%n)+n)%n;
   function scheduled(time){
     let last=floor(time/interval);
     if(arrival(last)>time)last--;
     next=arrival(last+1);
     const active=[];
-    for(let i=last-3;i<=last;i++){
+    for(let i=last-2;i<=last;i++){
       const random=visitRandom(roomIndex,i);
       const start=arrival(i,random);
-      const until=min(start+240000+floor(random()*480000),arrival(i+4)-15000);
+      const gap=random()-.5;
+      const until=arrival(i+2)+(gap<0?-1:1)*(9000+floor(abs(gap)*18000));
       if(until<=time)continue;
       const id='pilot:'+roomIndex+':'+i;
       const style=pilotStyles[cycle(i+roomIndex,pilotStyles.length)];
@@ -100,27 +101,33 @@ function pilotVisits(roomIndex=0){
       }
       sync()
     },
-    seedScores(start,time){
-      // Approximate earlier fights against the swarm. Only the final few
-      // seconds need physics, and no absent human earns a frag.
+    seedScores(start,time,saved){
+      // Only estimate earlier fights for visits without a live score.
       const swarm=players.filter(p=>!p.peer);
       let victim=0;
       for(const p of players){
         const v=visits.get(p.peer);
-        if(!v||!swarm.length)continue;
-        const seconds=max(0,time-max(start,v.start))/1000;
-        const pace={rookie:12,regular:9,veteran:7}[v.profile.level];
-        p.kills=floor(seconds/pace);
-        p.deaths=floor(seconds/(24-pace));
+        if(!v)continue;
+        const score=saved?.get(p.peer);
+        if(score){
+          [p.kills,p.deaths]=score
+        }else{
+          const seconds=max(0,time-max(start,v.start))/1000;
+          const pace={rookie:12,regular:9,veteran:7}[v.profile.level];
+          p.kills=floor(seconds/pace);
+          p.deaths=floor(seconds/(24-pace))
+        }
+        if(!swarm.length)continue;
         for(let i=0;i<p.kills;i++)swarm[victim++%swarm.length].deaths++;
         for(let i=0;i<p.deaths;i++)swarm[victim++%swarm.length].kills++
       }
     },
     update(time,elapsed,cutoff){
-      // Prefer leaving during respawn, with a bounded wait for survivors.
-      if(time>=exitAfter)for(const [id,v] of visits){
-        const until=min(v.until,v.yieldAt??Infinity);
-        if(time>=until&&(time>=until+12000||players.some(p=>p.peer===id&&p.dead))){
+      // Scheduled exits follow the same clock even on a cold start.
+      // Pilots yielding to people prefer to leave during respawn.
+      for(const [id,v] of visits){
+        const yielding=time>=exitAfter&&time>=v.yieldAt;
+        if(time>=v.until||yielding&&(time>=v.yieldAt+12000||players.some(p=>p.peer===id&&p.dead))){
           visits.delete(id);exitAfter=time+between(4500,14000);
           if(visits.size<target()&&!Number.isFinite(next))next=time+between(2000,7000);
           sync();break

@@ -34,12 +34,13 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,score
     const map=(round+roomIndex)%layouts.length;
     return {start,map}
   }
-  function open(time,peers){
-    const {start,map}=publicRound(time);
-    const end=min(time,start+roundSeconds*1000);
-    const duration=min(5000,end-start);
+  function open({start,map},end,peers,saved){
+    // Never replay combat already counted on the last live scoreboard.
+    const resume=saved?.start===start;
+    const duration=resume?0:min(5000,end-start);
     if(peers.length>1||!duration){
       begin(start,map,(end-start)/1000);
+      if(resume)visitors.seedScores(start,end,new Map(saved.scores));
       return
     }
     // Reserve the player's seat, but keep them out of combat and loot
@@ -57,13 +58,20 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,score
     spawn(entrant)
   }
   return {
-    roster(peers){
+    pilotScores(){
+      return {start:deadline-roundSeconds*1000,scores:players.filter(aiPilot).map(p=>[p.peer,[p.kills,p.deaths]])}
+    },
+    roster(peers,saved){
       const time=now();
-      if(visitors)visitors.roster(peers,time);
-      else arena.roster(null,peers);
-      if(!roundId&&peers.length){
-        if(visitors)open(time,peers);
-        else begin(time,openingMap)
+      if(visitors){
+        const round=publicRound(time);
+        // Freeze the roster alongside the scores during intermission.
+        const end=min(time,round.start+roundSeconds*1000);
+        visitors.roster(peers,end);
+        if(!roundId&&peers.length)open(round,end,peers,saved)
+      }else{
+        arena.roster(null,peers);
+        if(!roundId&&peers.length)begin(time,openingMap)
       }
     },
     input:arena.input,
@@ -486,6 +494,12 @@ class Arena {
   sync(){
     const participants=[...this.clients.values()].filter(p=>!p.watch);
     const active=participants.filter(p=>!p.pending);
+    // Pending reservations don't keep combat alive. Store only public AI
+    // standings, overwriting one key per room on the last active departure.
+    if(!active.length&&this.match&&this.scoreKey){
+      this.ctx.storage.kv.put(this.scoreKey,this.match.pilotScores());
+      this.match=null
+    }
     // A spectator or incomplete join cannot keep a vacated match alive.
     if(!participants.length||(!active.length&&this.match&&this.directoryEntry)){
       for(const [id,p] of this.clients){
@@ -497,17 +511,19 @@ class Arena {
       const {privateMatch}=participants[0];
       // A pending handshake reserves a seat but doesn't keep an empty
       // public match alive or start its clock before the first player.
-      if(!active.length){
-        if(!privateMatch)this.match=null;
-        return;
-      }
+      if(!active.length)return;
+      let saved;
       if(!this.match){
+        if(!privateMatch){
+          this.scoreKey='pilots/'+active[0].room;
+          saved=this.ctx.storage.kv.get(this.scoreKey)
+        }
         this.match=createMatch(Date.now,privateMatch?undefined:(scores,category)=>this.publishScores(scores,category),
           !privateMatch,()=>this.scoreFloor,active[0].room);
         this.last=Date.now();
       }
       if(active.length>1)this.waiting=false;
-      this.match.roster(active.map(p=>[p.id,{suit:p.suit,color:p.color,nickname:p.nickname,random:p.random,impSeats:p.impSeats}]));
+      this.match.roster(active.map(p=>[p.id,{suit:p.suit,color:p.color,nickname:p.nickname,random:p.random,impSeats:p.impSeats}]),saved);
     }else{
       clearInterval(this.timer);
       this.dispose();
