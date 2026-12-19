@@ -776,14 +776,14 @@ const enemyDropLife=10,enemyDropLimit=16;
 let enemyDrops=[];
 // One contested drop per arena. The simulation owns the deadline at each
 // stage, so neither a late join nor a slow renderer restarts a countdown.
-const firstDrop=20,dropWarning=3,orbLife=20,legacyBerserkLife=10;
+const dropWarning=3,orbLife=20,legacyBerserkLife=10;
 const powers={
  BERSERK:{life:12,color:'#ff3542'},OVERDRIVE:{life:12,color:'#ff8a19'},
  VAMPIRE:{life:12,color:'#c153ff'},PHANTOM:{life:10,color:'#35f4bc'},
  HASTE:{life:10,color:'#ffe341'},FROSTBITE:{life:12,color:'#55caff'}
 };
-const powerBag=[];
-let nextDrop=firstDrop,powerDrop=null;
+const powerKinds=Object.keys(powers);
+let nextDrop,powerDrop=null;
 const holdsPower=p=>!!p&&powerDrop?.holder===p&&clock<powerDrop.until;
 const hasPower=(p,kind)=>holdsPower(p)&&powerDrop.kind===kind;
 const empowered=p=>hasPower(p,'BERSERK');
@@ -791,13 +791,11 @@ const boosted=p=>hasPower(p,'OVERDRIVE');
 const phantom=p=>hasPower(p,'PHANTOM');
 const cloaked=p=>phantom(p)&&!(powerDrop.reveal>clock);
 const chilled=p=>p?.frostUntil>clock;
+const frostSpeed=.2;
 const reloadTime=p=>arsenal[p.gun].reload/(boosted(p)?4:1);
 function updatePowerDrop(){
  if(!powerDrop&&clock+1e-8>=nextDrop){
-  // Keep the bag across map changes. A round normally has only two drops.
-  if(!powerBag.length)powerBag.push(...Object.keys(powers));
-  const [kind]=powerBag.splice(floor(rand()*powerBag.length),1);
-  powerDrop={kind,until:nextDrop+dropWarning};
+  powerDrop={kind:choice(powerKinds),until:nextDrop+dropWarning};
   nextDrop+=55+floor(rand()*26)
  }
  if(!powerDrop||clock+1e-8<powerDrop.until)return;
@@ -835,7 +833,7 @@ function claimPower(p){
  sound('power',1,p)
 }
 function resetLoot(){
- powerDrop=null;nextDrop=firstDrop;
+ powerDrop=null;nextDrop=15+floor(rand()*11);
  enemyDrops=[];
  for(const d of drops)d.t=0;
  for(const d of caches){d.x=0;d.y=0}
@@ -2069,7 +2067,7 @@ function sight(a,b){
 }
 function free(x,y,r=.235,tiles=map){return !(wall(x-r,y-r,tiles)||wall(x+r,y-r,tiles)||wall(x-r,y+r,tiles)||wall(x+r,y+r,tiles))}
 function move(p,dx,dy){
- if(chilled(p)){dx*=.5;dy*=.5}
+ if(chilled(p)){dx*=frostSpeed;dy*=frostSpeed}
  for(let q of players)if(p!==q&&!q.dead&&abs(p.z-q.z)<.87){
  let d=dist(q,p);if(d>0&&d<.62){let f=(.62-d)*.13/d;dx+=(p.x-q.x)*f;dy+=(p.y-q.y)*f}
  }
@@ -2211,7 +2209,8 @@ function flyBastion(p,dt){
  if(!t)return;
  const d=dist(p,t),a=atan2(t.y-p.y,t.x-p.x);
  p.angle=a;
- const stride=dt*(5.8+difficulty()*.65)*(chilled(p)?.5:1);
+ const speed=chilled(p)?frostSpeed:1;
+ const stride=dt*(5.8+difficulty()*.65)*speed;
  // Close even while firing. Don't stop on a ledge above the target.
  // A player can stand on a roof. Descend there once the surface is visible.
  const roof=!free(t.x,t.y)||t.z>=6;
@@ -2238,7 +2237,8 @@ function flyBastion(p,dt){
  const allowed=!retreat||open&&floorZ<=t.z+.7&&sight({x,y,z:p.z,lift:3},t);
  const hover=(allowed?floorZ:standingZ(p.x,p.y))+.38+.06*sin(p.anim*.6);
  const goal=clear&&(open||!allowed)?max(hover,t.z+.28):max(6.6,t.z);
- const z=clamp(p.z+clamp(goal-p.z,-7*dt,7*dt),0,13.8);
+ const climb=7*dt*speed;
+ const z=clamp(p.z+clamp(goal-p.z,-climb,climb),0,13.8);
  if(allowed&&(z>=6||open&&floorZ<=z)){p.x=x;p.y=y}
  p.z=max(z,standingZ(p.x,p.y));
  const gap=dist(p,t);

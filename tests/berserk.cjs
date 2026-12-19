@@ -1,30 +1,41 @@
 const simulate=require('./simulation.cjs');
 const source=require('node:fs').readFileSync('src/game.js','utf8');
 
+// Pin just the next roll so placement and subsequent timers still use the simulation RNG.
+const rollNext=`
+ function rollNext(value){
+  const random=Math.random;
+  Math.random=()=>{Math.random=random;return value}
+ }
+`;
+
 simulate(`
+ ${rollNext}
  for(let map=0;map<layouts.length;map++){
   startMatch(map);
-  powerBag.splice(0,powerBag.length,'BERSERK');players=[me];
-  for(let i=0;i<1799;i++)tick(1/90);
+  players=[me];
+  const first=nextDrop;
+  assert(first>=15&&first<=25);
+  for(let i=0;i<first*90-1;i++)tick(1/90);
   assert.equal(powerDrop,null);
-  tick(1/90);assert.equal(powerDrop.until,23);assert.equal(powerDrop.x,undefined);
-  assert(nextDrop>=75&&nextDrop<=100);
+  tick(1/90);assert.equal(powerDrop.until,first+3);assert.equal(powerDrop.x,undefined);
+  assert(nextDrop>=first+55&&nextDrop<=first+80);
   for(let i=0;i<269;i++)tick(1/90);
   assert.equal(powerDrop.x,undefined);
   tick(1/90);
   const {x,y,until}=powerDrop;
-  assert.equal(until,43);
+  assert.equal(until,first+23);
   assert(free(x,y)&&!travel[floor(x)+floor(y)*N]);
   assert(drops.every(d=>dist(d,powerDrop)>1));
   assert(dist(me,powerDrop)>2);
-  clock=43;updatePowerDrop();assert.equal(powerDrop,null);
-  powerBag.splice(0,powerBag.length,'BERSERK');clock=nextDrop;updatePowerDrop();assert.equal(powerDrop.until,clock+3);
+  clock=until;updatePowerDrop();assert.equal(powerDrop,null);
+  rollNext(0);clock=nextDrop;updatePowerDrop();assert.equal(powerDrop.until,clock+3);
   clock+=3;updatePowerDrop();
   Object.assign(me,{x:powerDrop.x,y:powerDrop.y,z:ground(powerDrop.x,powerDrop.y)});
   tick(1/90);assert(empowered(me));assert.equal(powerDrop.until,clock+12);
  }
- startMatch();assert.equal(powerDrop,null);assert.equal(nextDrop,20);
- powerBag.splice(0,powerBag.length,'BERSERK');clock=23;updatePowerDrop();
+ startMatch();assert.equal(powerDrop,null);assert(nextDrop>=15&&nextDrop<=25);
+ nextDrop=20;rollNext(0);clock=23;updatePowerDrop();
  const monster=players[1],spot={x:powerDrop.x,y:powerDrop.y,z:ground(powerDrop.x,powerDrop.y)};
  Object.assign(monster,spot);claimPower(monster);assert(!empowered(monster));
  Object.assign(me,spot);claimPower(me);
@@ -36,6 +47,7 @@ simulate(`
 `);
 
 simulate(`
+ ${rollNext}
  for(const gun of slots){
   startMatch();
   const enemy=players[1];players=[me,enemy];
@@ -50,7 +62,7 @@ simulate(`
  }
  startMatch();room={ready:true};arena.roster('self',[['other',{suit:1,nickname:'RUBY'}]]);
  const rival=players.find(p=>p.peer==='other');
- powerBag.splice(0,powerBag.length,'BERSERK');clock=20;updatePowerDrop();
+ nextDrop=20;rollNext(0);clock=20;updatePowerDrop();
  const snap=()=>JSON.parse(JSON.stringify(arena.snapshot()));
  const warning=snap();
  clock=23;updatePowerDrop();
@@ -74,17 +86,18 @@ simulate(`
   assert(!arena.receive('self',{...active,berserk:bad}));
  assert(arena.receive('self',{...active,berserk:undefined}));assert.equal(powerDrop,null);
  assert(arena.receive('self',active));arena.roster('self',[]);assert.equal(powerDrop,null);
- resetArena();assert.equal(nextDrop,20);assert.equal(powerDrop,null);
+ resetArena();assert(nextDrop>=15&&nextDrop<=25);assert.equal(powerDrop,null);
  console.log('Berserk all weapons, shields, rival ownership, legacy snapshots and disconnect passed')
 `);
 
 simulate(`
+ ${rollNext}
  const calls=${JSON.stringify(Object.keys(require('../src/announcer.json')))};
  const played=[],bus={},ac={state:'running',createGain:()=>({gain:{},connect(){}}),
   createBufferSource:()=>({connect(){},start(){played.push(this.buffer)},stop(){}})};
  ${source.slice(source.indexOf('const voices=new Map()'),source.indexOf('function loadSamples('))}
  for(const key of calls)voices.set(key,key);
- startMatch();powerBag.splice(0,powerBag.length,'BERSERK');clock=20;updatePowerDrop();callAnnouncer();callAnnouncer();
+ startMatch();nextDrop=20;rollNext(0);clock=20;updatePowerDrop();callAnnouncer();callAnnouncer();
  medal={title:'REVENGE',time:20};callAnnouncer();
  clock=23;updatePowerDrop();callAnnouncer();
  Object.assign(me,{x:powerDrop.x,y:powerDrop.y,z:ground(powerDrop.x,powerDrop.y)});
@@ -108,19 +121,23 @@ simulate(`
 `);
 
 simulate(`
- const seen=new Set();
- for(let i=0;i<6;i++){
-  startMatch(i%layouts.length);clock=20;updatePowerDrop();
-  const {kind}=powerDrop;
-  assert(!seen.has(kind));seen.add(kind);
-  clock=23;updatePowerDrop();
+ ${rollNext}
+ startMatch();
+ for(const [roll,time] of [[0,15],[.5,20],[.999,25]]){
+  rollNext(roll);resetLoot();assert.equal(nextDrop,time)
+ }
+ const kinds=Object.keys(powers);assert.equal(kinds.length,6);
+ for(const i of [5,5,0,1,2,3,4]){
+  clock=nextDrop;rollNext((i+.5)/6);updatePowerDrop();
+  const kind=kinds[i];assert.equal(powerDrop.kind,kind);
+  clock+=3;updatePowerDrop();assert.equal(powerDrop.kind,kind);
   Object.assign(me,{x:powerDrop.x,y:powerDrop.y,z:ground(powerDrop.x,powerDrop.y)});
   claimPower(me);assert(hasPower(me,kind));
-  assert.equal(powerDrop.until,23+(['PHANTOM','HASTE'].includes(kind)?10:12));
+  assert.equal(powerDrop.until,clock+(['PHANTOM','HASTE'].includes(kind)?10:12));
   clock=powerDrop.until;updatePowerDrop();assert.equal(powerDrop,null)
  }
  assert.equal(new Set(Object.values(powers).map(p=>p.color)).size,6);
- console.log('Six distinct colors, pickup durations and rotation across rounds passed')
+ console.log('Random first warning, independent rolls, repeat drops and six distinct powers passed')
 `);
 
 simulate(`
@@ -199,10 +216,34 @@ simulate(`
  me.dash=null;me.air=false;me.immune=0;
  const shooter={...me,peer:'other'};
  powerDrop={kind:'FROSTBITE',holder:shooter,until:12};
- damage(me,shooter,5);assert(abs(distance()-.5*normal)<1e-8);
- clock=11;damage(me,shooter,5);clock=12;updatePowerDrop();
+ damage(me,shooter,5);assert(abs(distance()-.2*normal)<1e-8);
+ clock=11;damage(me,shooter,5);assert(abs(distance()-.2*normal)<1e-8);clock=12;updatePowerDrop();
  assert(chilled(me));clock=13;assert(!chilled(me));assert.equal(distance(),normal);
  console.log('Haste doubles speed and chains air dashes. Frostbite refreshes without stacking')
+`);
+
+simulate(`
+ startMatch();
+ const enemy=players[1],x=10.5+inset,y=15.5+inset;
+ players=[me,enemy];spawn(me,{x,y:y-5});
+ powerDrop={kind:'FROSTBITE',holder:me,until:12};
+ for(const id of [ravagerId,bastionId]){
+  enemy.id=id;spawn(enemy,{x,y});enemy.immune=0;
+  const z=enemy.z;
+  function travelStep(){
+   Object.assign(enemy,{x,y,z,think:1,target:me,react:1});
+   if(id===bastionId)flyBastion(enemy,.01);
+   else move(enemy,.06,-.08);
+   return [hypot(enemy.x-x,enemy.y-y),enemy.z-z]
+  }
+  const normal=travelStep();assert(normal[0]>0);
+  if(id===bastionId)assert(normal[1]>0);
+  damage(enemy,me,5);assert(chilled(enemy));
+  const slow=travelStep();
+  for(let i=0;i<2;i++)assert(abs(slow[i]-.2*normal[i])<1e-8);
+  clock+=2;assert.deepEqual(travelStep(),normal)
+ }
+ console.log('Frostbite reduces ground movement, flight and climb speed by 80%')
 `);
 
 simulate(`

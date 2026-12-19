@@ -80,9 +80,9 @@ Health packs restore up to 40 health, capped at 100. They cannot replenish the e
 
 ## Power drops
 
-At 20 seconds into each round, the announcer calls “Drop inbound in three seconds!” When it lands, follow the colored diamond and distance on your screen. A side arrow tells you which way to turn, even with the minimap hidden. The distance is a straight line in meters, counting one map tile as one meter. The marker disappears when the orb expires or someone takes it. Run into the floating orb to claim it. Only human players can collect it. The orb disappears after 20 seconds if nobody takes it. Later warnings come 55 to 80 seconds apart, and each drop lands in a random location.
+The first warning comes 15 to 25 seconds into each round. The announcer calls “Drop inbound in three seconds!” When it lands, follow the colored diamond and distance on your screen. A side arrow tells you which way to turn, even with the minimap hidden. The distance is a straight line in meters, counting one map tile as one meter. The marker disappears when the orb expires or someone takes it. Run into the floating orb to claim it. Only human players can collect it. The orb disappears after 20 seconds if nobody takes it. Later warnings come 55 to 80 seconds apart, and each drop lands in a random location.
 
-The game shuffles all six powers and deals each one once before reshuffling, even across map changes. Your timer shows how long your power lasts. You lose it on death.
+All six powers have an equal chance on every drop. The same power can appear twice in a row. Your timer shows how long your power lasts. You lose it on death.
 
 | Power | Duration | Screen effect | What it does |
 | --- | ---: | --- | --- |
@@ -91,7 +91,7 @@ The game shuffles all six powers and deals each one once before reshuffling, eve
 | Vampire | 12 s | Purple trails flowing inward | Heals you for 40% of damage dealt to others, including armor damage, up to your starting health. Excess damage beyond a kill does not count. |
 | Phantom | 10 s | Teal ripples | Bots lose your trail. Firing reveals you to bots for 0.8 seconds. Melee stays silent. Other players see a moving blur with no name or map marker. They can still hit you. |
 | Haste | 10 s | Gold speed lines | Doubles movement speed and allows another air dash as soon as the previous dash ends. |
-| Frostbite | 12 s | Ice-blue crystals | Each hit halves the target’s movement speed for two seconds. Further hits restart the timer. |
+| Frostbite | 12 s | Ice-blue crystals | Hits slow bots and other players by 80% for two seconds. Further hits restart the timer. |
 
 During Overdrive the ammo counter shows **INF** next to your magazine. Even empty guns work again. Your saved ammo and any pickups remain when the effect ends.
 

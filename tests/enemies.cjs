@@ -401,13 +401,14 @@ require('./simulation.cjs')(`
    spawn(enemy,{x:20.5,y:2.5});spawn(me,{x:25.5,y:2.5});
    Object.assign(enemy,{react:0,cool:0,target:me});me.immune=0;
    assert(!takeSupply(enemy,{k:'w',gun:3}));
+   // Test range and dodging without random aim error from earlier loot rolls.
+   const random=Math.random;Math.random=()=>.5;
    if(id===veilId){
     fireAtTarget(enemy,me,5,0);
     assert.equal(enemy.ammo[1],48);assert.equal(me.hp,100);
-    me.x-=2;fireAtTarget(enemy,me,3,0);
+    me.x-=2;fireAtTarget(enemy,me,3,0);Math.random=random;
     assert(me.hp<100&&!orbs.length);continue
    }
-   const random=Math.random;Math.random=()=>.5;
    fireAtTarget(enemy,me,5,0);Math.random=random;
    assert.equal(me.hp,100);assert.equal(orbs.length,1);
    const packet=JSON.parse(JSON.stringify(arena.snapshot()));

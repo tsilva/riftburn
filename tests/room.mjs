@@ -626,16 +626,20 @@ test('one power drop countdown and landing spot for the whole arena, including l
     return state
   }
   const dropOf=s=>s.power??s.berserk;
-  assert.equal(dropOf(until(19950)),undefined);
-  const warning=dropOf(until(20000));
-  assert.equal(warning.until,23);
+  assert.equal(dropOf(until(14950)),undefined);
+  let warning;
+  while(!warning&&now<25000)warning=dropOf(until(now+50));
+  assert(warning);
+  assert.equal(warning.until,now/1000+3);
   assert.equal(warning.x,undefined);
-  assert.equal(dropOf(until(22950)).x,undefined);
-  const orb=dropOf(until(23000));
+  const landing=warning.until*1000;
+  assert.deepEqual(dropOf(until(landing-50)),warning);
+  const orb=dropOf(until(landing));
+  assert.equal(orb.kind,warning.kind);
   assert(Number.isFinite(orb.x)&&Number.isFinite(orb.y));
-  assert.equal(orb.until,43);
+  assert.equal(orb.until,warning.until+20);
   match.roster([alice,bob]);
-  assert.deepEqual(dropOf(until(23050)),orb);
+  assert.deepEqual(dropOf(until(landing+50)),orb);
   now=125000;
   assert.equal(dropOf(match.step(.05)),undefined)
 });
