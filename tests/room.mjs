@@ -750,7 +750,9 @@ test('public rooms reconstruct visits and rotation without retaining a match or 
   t.mock.timers.tick(54000);
   const results=join(0,'ACE');
   assert.deepEqual([results.client.state.left,results.client.state.nextIn],[0,3]);
-  assert.deepEqual(pilotScores(results.client.state).slice(0,lineup.length),pilotScores(state));
+  const [id,kills,deaths]=pilotScores(state)[0];
+  // The room was empty for 5 + 52 seconds. Intermission adds no combat.
+  assert.deepEqual(pilotScores(results.client.state)[0],[id,kills+4,deaths+4]);
   assert(identities(results.client.state).length>lineup.length);
   results.room.remove(results.id);
   t.mock.timers.tick(3000);
@@ -788,7 +790,10 @@ test('public pilot frags and deaths survive room switches, host eviction and rep
   for(const time of [108000,111000,120000,124999]){
     t.mock.timers.tick(time-Date.now());
     const back=join(0);
-    assert.deepEqual(pilotScores(back.client.state),scores);
+    // Both pilots earn a frag in 12 seconds. Only the rookie dies that often.
+    const expected=time<120000?scores:scores.map(([id,kills,deaths])=>
+      [id,kills+1,deaths+Number(id==='pilot:0:0')]);
+    assert.deepEqual(pilotScores(back.client.state),expected);
     back.room.remove(back.id)
   }
   assert.equal(data.size,2);
@@ -796,6 +801,31 @@ test('public pilot frags and deaths survive room switches, host eviction and rep
   const next=join(0);
   assert(pilotScores(next.client.state).every(([,kills,deaths])=>!kills&&!deaths));
   next.room.remove(next.id)
+});
+
+test('a minute away advances only returning pilots by their idle time, even across short visits',()=>{
+  let now=20000;
+  const enter=saved=>{
+    const match=createMatch(()=>now,undefined,true);
+    match.roster([['human',{suit:0,nickname:'ACE',impSeats:true}]],saved);
+    const state=match.step(0);
+    assert.deepEqual(state.p.find(row=>row[1]==='human')[3].slice(7,9),[0,0]);
+    assert.equal(state.p.reduce((sum,row)=>sum+row[3][7]-row[3][8],0),0);
+    return {scores:pilotScores(state),saved:match.pilotScores()}
+  };
+  const first=enter();
+  const [id,kills,deaths]=first.scores.at(-1);
+  now+=60000;
+  const minute=enter(first.saved);
+  assert.deepEqual(minute.scores,[[id,kills+5,deaths+5],['pilot:0:1',1,0]]);
+  assert.deepEqual(enter(minute.saved).scores,minute.scores);
+  let split=first;
+  for(now=25000;now<=80000;now+=5000)split=enter(split.saved);
+  assert.deepEqual(split.scores,minute.scores);
+  // Old checkpoints did not record when the room emptied.
+  now=21000;
+  const legacy={start:first.saved.start,scores:first.saved.scores.map(([key,row])=>[key,row.slice(0,2)])};
+  assert.deepEqual(enter(legacy).scores,first.scores)
 });
 
 test('private arenas keep only connected players across late joins, departures and a full map cycle',()=>{

@@ -15,6 +15,7 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,score
   let deadline,mixed=false;
   function begin(time,map,elapsed=0){
     resetArena(map,elapsed);
+    for(const p of players)if(aiPilot(p))p.idleMs=0;
     mixed=false;
     deadline=time+roundSeconds*1000;
   }
@@ -40,7 +41,7 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,score
     const duration=resume?0:min(5000,end-start);
     if(peers.length>1||!duration){
       begin(start,map,(end-start)/1000);
-      if(resume)visitors.seedScores(start,end,new Map(saved.scores));
+      if(resume)visitors.seedScores(start,end,saved);
       return
     }
     // Reserve the player's seat, but keep them out of combat and loot
@@ -59,7 +60,8 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,score
   }
   return {
     pilotScores(){
-      return {start:deadline-roundSeconds*1000,scores:players.filter(aiPilot).map(p=>[p.peer,[p.kills,p.deaths]])}
+      return {start:deadline-roundSeconds*1000,closedAt:min(now(),deadline),
+        scores:players.filter(aiPilot).map(p=>[p.peer,[p.kills,p.deaths,p.idleMs??0]])}
     },
     roster(peers,saved){
       const time=now();

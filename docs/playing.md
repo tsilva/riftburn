@@ -32,7 +32,7 @@ Your hands dip at takeoff, lean against an air dash and rebound when you land. A
 
 Listen for Chainbreaker’s rattling links, the alternating pitches of Spite & Malice and the bell that rings when Gravebell fires. When your magazine runs dry, your other hand reloads the weapon automatically.
 
-If you leave a public arena, the fight continues while anyone is playing. When the last person leaves, combat stops but the round clock and pilot visits continue. Return to the same arena in the same round and any AI pilots still visiting keep their frags and deaths from the last live fight. Positions can change.
+If you leave a public arena, the fight continues while anyone is playing. When the last person leaves, the round clock and pilot visits continue. On your return, the server adds estimated frags and deaths to each returning AI pilot’s last score based on their skill and how long the arena was empty. Scores freeze during the countdown and reset on the next map.
 
 You enter with a full spawn shield and zero frags or deaths. If you're the only person in the arena, the opening lineup has 12 fighters, including you, one to three AI pilots and the remaining monsters. New AI pilots joining a live fight take a monster slot and start at zero. The arena stops adding AI pilots when five pilots are playing, including you. Each new map starts with everyone at zero.
 

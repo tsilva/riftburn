@@ -102,21 +102,25 @@ function pilotVisits(roomIndex=0){
       sync()
     },
     seedScores(start,time,saved){
-      // Only estimate earlier fights for visits without a live score.
+      // Older records lack a closing time. Keep their live totals intact.
+      const scores=new Map(saved?.scores);
+      const gap=max(0,time-(saved?.closedAt??time));
       const swarm=players.filter(p=>!p.peer);
       let victim=0;
       for(const p of players){
         const v=visits.get(p.peer);
         if(!v)continue;
-        const score=saved?.get(p.peer);
-        if(score){
-          [p.kills,p.deaths]=score
-        }else{
-          const seconds=max(0,time-max(start,v.start))/1000;
-          const pace={rookie:12,regular:9,veteran:7}[v.profile.level];
-          p.kills=floor(seconds/pace);
-          p.deaths=floor(seconds/(24-pace))
-        }
+        const score=scores.get(p.peer);
+        const [kills,deaths,previous=0]=score??[0,0];
+        const elapsed=score?gap:max(0,time-max(start,v.start));
+        // Carry partial intervals across visits. Only credit newly completed
+        // intervals, so reopening a room cannot reroll or replay a frag.
+        const total=previous+elapsed;
+        const gained=ms=>floor(total/ms)-floor(previous/ms);
+        const pace={rookie:12000,regular:9000,veteran:7000}[v.profile.level];
+        p.kills=kills+gained(pace);
+        p.deaths=deaths+gained(24000-pace);
+        if(saved)p.idleMs=total;
         if(!swarm.length)continue;
         for(let i=0;i<p.kills;i++)swarm[victim++%swarm.length].deaths++;
         for(let i=0;i<p.deaths;i++)swarm[victim++%swarm.length].kills++
