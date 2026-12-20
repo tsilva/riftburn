@@ -8,7 +8,7 @@ export function combatHints(){
   if(p.airJumped)learned.add('jump');
   if(p.dash)learned.add('dash');
   if(p.wallUsed)learned.add('wall');
-  if(p.hook)learned.add(p.hook.fixed?'ledge':'enemy');
+  if(p.hook)learned.add(p.hook.tow?'pull':p.hook.fixed?'ledge':'enemy');
   if(p.blast&&blastSeconds>0)return [melee,'CHAINBREAKER BLAST',Math.ceil(blastSeconds)+'S'];
   if(finish)return [melee,'EXECUTE +HP'];
   if(p.hook)return;
@@ -20,7 +20,7 @@ export function combatHints(){
   else if(p.air&&!p.airJumped&&teach('jump'))type='jump';
   else if(p.airJumped&&!learned.has('wall')&&teach('approach'))type='approach';
   else if(p.air&&!p.dash&&teach('dash'))type='dash';
-  else if(ready)type=ready.fixed?'ledge':'enemy';
+  else if(ready)type=ready.launch?'boost':ready.tow?'pull':ready.fixed?'ledge':'enemy';
   if(!type||!teach(type))return;
   if(current!==type||now>=until){
    if(type!=='wall'&&now<next)return;
@@ -31,7 +31,8 @@ export function combatHints(){
   if(type==='approach')return [jump,'KICK OFF A WALL'];
   if(type==='jump')return [jump,'DOUBLE JUMP'];
   if(type==='dash')return [touch?'TAP DASH':'SHIFT','AIR DASH'];
-  return [touch?'HOLD HOOK':'MIDDLE CLICK',type==='ledge'?'GRAPPLE TO SURFACE':'GRAPPLE TO ENEMY']
+  return [touch?'HOLD HOOK':'MIDDLE CLICK',
+   type==='boost'?'BOOST FORWARD':type==='pull'?'PULL TO SURFACE':type==='ledge'?'GRAPPLE TO SURFACE':'GRAPPLE TO ENEMY']
  }
 }
 
@@ -52,17 +53,17 @@ export function drawCombatHud({rect,txt},p,w,h,clock,delay,danger,ready,hint,hel
  const remaining=p.hookReady-clock,cy=Math.round(h*.51);
  const cyan='#7efaff',dark='#0b1017';
  const status=remaining>0?'HOOK '+(Math.ceil(remaining*10)/10).toFixed(1)+'S':
-  p.hook?'HOOKED':held?'RELEASE':ready?'HOOK READY':'NO TARGET';
- const locked=status==='HOOK READY';
- const tint=remaining>0?'#ffc365':locked?cyan:'#c9c4bd';
- rect(x-39,cy+17,78,14,locked?cyan:'#10050ce0');
+  p.hook?'HOOKED':held?'RELEASE':ready?.launch?'HOOK BOOST':ready?.tow?'PULL ONLY':ready?'HOOK READY':'NO TARGET';
+ const locked=ready&&!held&&!p.hook&&!(remaining>0);
+ const tint=remaining>0?'#ffc365':locked?(ready.launch?'#c2baff':ready.tow?'#ffe89a':cyan):'#c9c4bd';
+ rect(x-39,cy+17,78,14,locked?tint:'#10050ce0');
  txt(status,x,cy+20,1,locked?dark:tint,'center',locked?1:0);
  if(remaining>0)rect(x-38,cy+29,76*Math.max(0,1-remaining/delay),2,tint);
- if(locked){
+ if(locked&&!ready.launch){
   for(const a of [-1,1])for(const b of [-1,1]){
    const u=x+a*14,v=cy+b*14;
    rect(u-(a>0?6:1),v-1,8,4,dark);rect(u-1,v-(b>0?6:1),4,8,dark);
-   rect(u-(a>0?5:0),v,7,2,cyan);rect(u,v-(b>0?5:0),2,7,cyan)
+   rect(u-(a>0?5:0),v,7,2,tint);rect(u,v-(b>0?5:0),2,7,tint)
   }
  }
  if(!hint)return;

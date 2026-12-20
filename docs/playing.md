@@ -273,14 +273,15 @@ In offline play, interrupt a **skirmisher** with your starter pistol when its ch
 
 ### Grappling
 
-Aim at the exposed edge of a platform within 14 meters. When **HOOK READY** appears in cyan and brackets light up around the crosshair, **middle-click once**. The cable extends, pulls you over the rim and lands you on top automatically. You can aim slightly above the lip. You cannot hook through the underside of a bridge.
+**Middle-click once** to move in the direction you’re aiming. Check the label under the crosshair before you fire.
 
-You can also hook walls, rooftops, floors and enemies. Enemies take priority. A cyan arrow marks the target when there’s room to show it clear of the crosshair. The status under the crosshair stays visible after the first control hints disappear.
+- **HOOK READY** in cyan means the cable can pull you onto a surface within 20 meters or toward an enemy within 14 meters. Enemies take priority. Aim at or just above a platform edge to land on top automatically. A cyan arrow marks the destination when there’s space near the crosshair.
+- **PULL ONLY** in gold means you can hit the surface but the climb is blocked. The hook still pulls you toward the hit point. You can use this to travel under bridges.
+- **HOOK BOOST** in purple gives you a forward burst when you aim into open space, beyond reach or directly at your feet. Look up for extra height.
 
-- **NO TARGET** means the hook is charged but your aim has no reachable target. Move closer or try a clearer angle. A miss costs no charge.
-- The **amber countdown** shows the 2.5-second recharge. **HOOK REFILLED** means a kill restored your charge. Look for **HOOK READY** before firing again.
+The cable stays attached where it hits while you move. Middle-click again to release early and coast. You can also hold **R** or the touch **Hook** button through the pull. If you see **RELEASE**, let go before starting another grapple.
 
-Middle-click again to release early and coast. You can also hold **R** or the touch **Hook** button through the pull. If you see **RELEASE**, let go before starting another grapple.
+All three moves use the same **2.5-second recharge**. The amber countdown shows how long remains. **HOOK REFILLED** means a kill restored your charge.
 
 ### Heat
 

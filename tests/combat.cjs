@@ -341,6 +341,7 @@ simulate(`
  // A single middle press extends, reels in, and lands on the platform without another input.
  for(const [id,x,y,angle,pitch,top] of [
   [0,3.5,2.5,0,0,1.55],
+  [0,18.5,2.5,0,0,2.58], // A distant wall, beyond the original 14 m limit.
   [0,19.5,12.5,-Math.PI/2,.32,1.44],
   [0,19.5,12.5,-Math.PI/2,.37,1.44], // Just above the choir crossing.
   [1,30.5,17.5,-Math.PI/2,.35,3.24],
@@ -366,11 +367,18 @@ simulate(`
  }
  startMatch();players=[me];
  spawn(me,{x:19.5,y:9.5});me.angle=0;look=1;hook(true);
- assert(!me.hook&&!me.hookReady,'Bridge underside must block the hook');
- spawn(me,{x:18.5,y:2.5});me.angle=0;
- for(const pitch of [0,5]){
-  look=pitch;hook(true);assert(!me.hook&&!me.hookReady,'No charge for distant walls or sky')
+ assert(me.hook.tow&&me.hook.z===1.18);
+ for(let i=0;i<100;i++){
+  clock+=.01;drive(me,.01,0,0,false);gravity(me,.01);
+  assert(me.z<=headroom(me.x,me.y,me.z)+.001)
  }
+ assert(me.x>20&&!me.hook&&me.z===0,'Pull along the tunnel without crossing the ceiling');
+ spawn(me,{x:18.5,y:2.5});me.angle=0;
+ look=5;assert(hookTarget(me,look).launch);clickHook();
+ assert(!me.hook&&me.air&&me.vx>10&&me.vz>6);
+ const due=me.hookReady;assert.equal(due,clock+2.5);
+ for(let n=0;n<50;n++){clock+=.01;drive(me,.01,0,0,false);gravity(me,.01)}
+ clickHook();assert(me.x>23&&me.hookReady===due&&!me.hook);
  spawn(me,{x:3.5,y:2.5});me.angle=look=0;clock=5;
  clickHook();for(let n=0;n<40;n++)drive(me,.01,0,0,false);
  clickHook();assert(me.vx>5&&!me.hook&&!hookHeld);
@@ -379,8 +387,10 @@ simulate(`
  hook(true);assert(!me.hook);hook(false);
  clock=7.5;hook(true);assert(me.hook?.fixed);
  startMatch(2);players=[me];spawn(me,{x:5.5,y:33.5});me.angle=-1.62;look=.17;
- assert(!hookTarget(me,look),'Do not offer a pull blocked by taller cover');
- console.log('Grapple lock, cast, automatic platform landing, cover and recharge passed on all maps')
+ clickHook();assert(me.hook.tow);
+ for(let n=0;n<120;n++){clock+=.01;drive(me,.01,0,0,false);gravity(me,.01)}
+ assert(!me.hook&&me.y<27&&me.y>25,'Pull up to the obstruction without tunneling');
+ console.log('Grapple lock, landing, partial travel, launch and recharge passed on all maps')
 `);
 
 simulate(`
@@ -394,6 +404,7 @@ simulate(`
   input(hookBit);tick(.01);assert(p.hook?.fixed);
   const state=JSON.parse(JSON.stringify(arena.snapshot()));
   const [anchor]=state.anchors;assert.deepEqual(anchor,[p.slot,24.25,19.75,5.76]);
+  assert.deepEqual(state.lines,[[p.slot,24,19.5,2.75]],'The hook stays on the visible face');
   const due=p.hookReady;
   input(0);tick(.01);input(hookBit);tick(.01);
   assert(!p.hook&&p.hookReady===due);
@@ -403,7 +414,7 @@ simulate(`
    assert(!arena.receive('one',{...state,anchors:invalid}))
   }
   hook(false);assert(!me.hook);
-  assert(arena.receive('one',{...state,anchors:undefined,cables:undefined}));assert(!canAnchor&&!me.hook)
+  assert(arena.receive('one',{...state,lines:undefined,anchors:undefined,cables:undefined}));assert(!canAnchor&&!me.hook)
  }
  console.log('Public and private arena hooks validate fixed anchors and accept older snapshots')
 `);
@@ -436,6 +447,54 @@ simulate(`
  }
  console.log('Context prompts prioritize timed attacks, follow input type and retire learned moves')
 }
+
+simulate(`
+ // Reaching an overhang or a portal during the throw used to strand
+ // sprinting players below the marked top or send them across the map.
+ for(const [id,x,y,angle,pitch] of [[0,20.5,11.5,-1.42,.14],[1,11.5,5.5,1.96,-.16],
+   [2,16.5,13.5,-1.87,.24],[2,6.5,4.5,-2.44,.2]]){
+  startMatch(id);players=[me];spawn(me,{x,y});look=pitch;
+  Object.assign(me,{angle,vx:cos(angle)*6.6,vy:sin(angle)*6.6});
+  clickHook();const roof=me.hook;
+  assert(roof.fixed&&!roof.tow);
+  for(let n=0;n<150;n++){
+   clock+=1/90;drive(me,1/90,n<25?1:0,0,true);gravity(me,1/90);
+   assert(me.z<=headroom(me.x,me.y,me.z)+.001)
+  }
+  assert(!me.air&&!me.hook&&dist(me,roof)<.1&&me.z===roof.z)
+ }
+ console.log('Sprinting under a grapple target preserves the landing on all three maps')
+`);
+
+simulate(`
+ room={privateMatch:true,ready:true};me={x:N/2,y:N/2};players=[];
+ arena.roster(null,[['one',{suit:0}],['two',{suit:1}]]);
+ resetArena(2);clock=5;
+ const [p,q]=players;players=[p,q];
+ spawn(p,{x:5.5,y:33.5});spawn(q,{x:18.5,y:21.5});
+ const before=JSON.parse(JSON.stringify(arena.snapshot()));
+ const sample=[0,0,0,-1.62,.17,1|hookBit,0,0];
+ arena.input('one',sample);
+ arena.input('one',[0,0,0,1,1,1|hookBit,0,0]);tick(.01);
+ assert(p.hook.tow&&p.angle===1,'Select the target from the press, then allow free look');
+ const pulling=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert.equal(pulling.lines[0].length,8);
+ assert(!pulling.cables.length&&!pulling.anchors.length);
+ assert(arena.receive('one',before));me.angle=-1.62;look=.17;
+ clickHook();assert(me.hook.tow);
+ me.angle=1;look=1;
+ assert(arena.receive('one',before));
+ assert(me.hook?.tow&&hookHeld,'A delayed pre-click frame must not disarm the grapple');
+ assert.deepEqual(arena.controls().slice(3,6),sample.slice(3,6));
+ assert.deepEqual(arena.controls().slice(3,5),[1,1]);
+ assert(arena.receive('one',pulling));assert(me.hook.tow);
+ const row=pulling.lines[0];
+ for(const lines of [[row,row],[[p.slot,-2,...row.slice(2)]],[row.slice(0,5)],[[...row.slice(0,7),8]]]){
+  assert(!arena.receive('one',{...pulling,lines}))
+ }
+ hook(false);assert(arena.receive('one',{...pulling,lines:undefined}));
+ console.log('Partial pulls preserve click-time aim, delayed input and legacy snapshots')
+`);
 
 simulate(`
  // Moving toward a ledge during a normal fall must not interrupt gravity.
@@ -488,6 +547,8 @@ simulate(`
  };
  assert(labels({fixed:true}).includes('HOOK READY'));
  assert(labels({peer:'rival'}).includes('HOOK READY'));
+ assert(labels({fixed:true,tow:true}).includes('PULL ONLY'));
+ assert(labels({fixed:true,launch:true}).includes('HOOK BOOST'));
  assert(labels(null).includes('NO TARGET'));
  assert(labels(null,0,true).includes('RELEASE'));
  assert(labels(null,1.22).includes('HOOK 1.3S'));
@@ -495,13 +556,24 @@ simulate(`
  const tips=[],poses=[],palette=['#467af1','#aceaff'];
  let saves=0;
  const noop=()=>{};
+ let angle;
  const g={save(){saves++},restore(){saves--},translate(...args){poses.push(args)},
-  rotate:noop,scale:noop,fillRect:noop,setLineDash:noop,stroke:noop,
-  beginPath:noop,moveTo:noop,quadraticCurveTo(a,b,x,y){tips.push([x,y])}};
- for(const age of [.05,.14,.25,.6])drawCable(g,640,310,{X:320,Y:120},{age,cast:.25},noop,palette);
+  rotate(a){angle=a},scale:noop,fillRect:noop,stroke:noop,closePath:noop,fill:noop,
+  beginPath:noop,moveTo:noop,lineTo:noop,bezierCurveTo(a,b,c,d,length){
+   if(tips.length===frame){
+    const [x,y]=poses[0];
+    tips.push([Math.round(x+length*Math.cos(angle)),Math.round(y+length*Math.sin(angle))])
+   }
+  }};
+ let frame=0;
+ for(const age of [.05,.14,.25,.6,.81]){
+  poses.length=0;
+  drawCable(g,640,310,{X:320,Y:120},{age,cast:.25,reel:.6},noop,palette);
+  frame++
+ }
  assert(tips[0][1]>tips[1][1]&&tips[1][1]>tips[2][1]);
- assert.deepEqual(tips[2],[320,120]);assert.deepEqual(tips[2],tips[3]);
- poses.length=0;g.lineTo=noop;
+ assert.deepEqual(tips.slice(2),[[320,120],[320,120],[320,120]]);
+ poses.length=0;
  drawHookMarker(g,640,310,{X:320,Y:80},true);
  assert.deepEqual(poses,[[320,77]]);
  drawHookMarker(g,640,310,{X:320,Y:158},true);

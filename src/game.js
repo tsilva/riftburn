@@ -403,7 +403,6 @@ function gravity(p,dt){
    p.refunded=false;
    if(human(p)){
     p.wallUsed=false;p.carryUntil=hypot(p.vx,p.vy)>6?clock+.14:0;
-    if(!p.cable||p.cable.age>=p.cable.cast)p.hook=null
    }
    p.z=z;p.dash=p.landing=null;p.air=p.airJumped=false;p.boost=false;p.lift=0;p.vz=0
   }
@@ -1278,7 +1277,7 @@ function drive(p,dt,f,l,sprint){
  if(hypot(dx,dy)>3*dt&&hypot(p.x-x,p.y-y)>3*dt)p.movingUntil=clock+.18;
  if(!p.anchor||dist(p,p.anchor)>1)p.anchor={x:p.x,y:p.y,time:clock};
  const after=floor(p.x)+floor(p.y)*N,tile=travel[after];
- if(!p.air&&tile&&abs(p.z-ground(p.x,p.y))<=.19&&
+ if(!p.air&&!p.hook&&tile&&abs(p.z-ground(p.x,p.y))<=.19&&
     (tile.exit?entersPortal(p,tile,x,y,dx,dy):before!==after))traverse(p,tile,p.x-x,p.y-y);
  const v=walkSpeed(p);
  p.anim+=v*dt*2;
@@ -1317,7 +1316,10 @@ function remote(p,dt){
  if(!b||Date.now()-p.at>850){p.hook=p.dashRequest=null;p.hookRequest=p.hookDown=p.quick=false;resetTrigger(p);drive(p,dt,0,0,false);return}
  const [f,l,sprint,angle,pitch,gun,fire,jumps]=b;
  p.angle=angle;p.pitch=pitch;
- if(p.hookRequest){p.hookRequest=false;grapple(p,pitch)}
+ if(p.hookRequest){
+  const shot=p.hookRequest;p.hookRequest=false;
+  p.angle=shot[3];grapple(p,shot[4]);p.angle=angle
+ }
  if(p.lastJump!==jumps){if(p.lastJump!==undefined)jump(p);p.lastJump=jumps}
  if(gun!==p.gun&&available(p,gun)&&p.previousRequest!==gun)equip(p,gun);
  if(p.dashRequest){
@@ -1346,7 +1348,7 @@ const manualPickupBit=8;
 let dashPressed=false,canKeepGun=false,canAimSteep=false,canSendArcView=false;
 let fangPressed=false,canSlash=false;
 const quickBit=16,hookBit=32;
-let canGrapple=false,canAnchor=false,hookHeld=false,clickUntil=0;
+let canGrapple=false,canAnchor=false,canTow=false,hookHeld=false,clickUntil=0,hookAim;
 const arena={
  paused:()=>mode==='menu',
  suspended:()=>!!(me.dead||nextIn),
@@ -1402,7 +1404,10 @@ const arena={
   const data=[+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown),+!!keys.KeyD-!!keys.KeyA,
     +!!(keys.ShiftLeft||keys.ShiftRight)+(dashPressed?2:0),me.angle,pitch,me.gun|(fangPressed&&canSlash?quickBit:0)|(!opts.autoEquip&&canKeepGun?manualPickupBit:0),mouse||held||keys.KeyJ?1:cancelFire?-1:0,jumpSeq];
   if(clickUntil&&clock>=clickUntil)hook(false);
-  if(canGrapple&&hookHeld&&!me.dead&&!nextIn&&!document.hidden)data[5]|=hookBit;
+  if(canGrapple&&hookHeld&&!me.dead&&!nextIn&&!document.hidden){
+   data[5]|=hookBit;
+   if(hookAim){[data[3],data[4]]=hookAim;hookAim=null}
+  }
   // Only the coil needs the shooter's viewport. Older arenas require eight fields.
   if(canSendArcView&&me.gun===4)data.push(screenEl.width,screenEl.height-50);
   held=cancelFire=dashPressed=fangPressed=false;return data
@@ -1419,7 +1424,7 @@ const arena={
    // from this aim sample and enforces the cooldown on each new press.
    const down=!!(data[5]&hookBit)&&data[2]!==4&&!p.dead&&!nextIn;
    if(!down){p.hook=null;p.hookRequest=false}
-   else if(!p.hookDown)p.hookRequest=true;
+   else if(!p.hookDown)p.hookRequest=data;
    p.hookDown=down;
    if(data[5]&quickBit&&!p.dead&&!nextIn)p.quick=true;
    if(data[5]>=manualPickupBit){data=data.slice();data[5]&=7}
@@ -1437,10 +1442,16 @@ const arena={
     magazines,
     // Keep these optional so an older browser can keep playing mid-round.
     // Reserve the two former ledge offsets for older clients.
-    cables:players.filter(p=>p.peer&&!p.dead&&p.hook&&!p.hook.dead&&p.cable)
+    cables:players.filter(p=>p.peer&&!p.dead&&p.hook&&!p.hook.dead&&!p.hook.tow&&p.cable)
      .map(({slot,cable:c,air})=>[slot,quant(c.age),quant(c.cast),quant(c.reel),0,0,+air]),
-    anchors:players.filter(p=>p.peer&&!p.dead&&p.hook?.fixed)
+    anchors:players.filter(p=>p.peer&&!p.dead&&p.hook?.fixed&&!p.hook.tow)
      .map(({slot,hook:q})=>[slot,q.x,q.y,quant(q.z)]),
+    // Keep face-only pulls out of legacy arrays that require a walkable top.
+    lines:players.filter(p=>p.peer&&!p.dead&&p.hook?.fixed).map(({slot,hook:q,cable:c,air})=>{
+     const a=q.pin||q,row=[slot,quant(a.x),quant(a.y),quant(a.z)];
+     if(q.tow)row.push(quant(c.age),quant(c.cast),quant(c.reel),+air);
+     return row
+    }),
     combat:players.flatMap(p=>{
      if(!p.peer||p.dead)return [];
      const flags=+p.wallUsed+2*p.blast+4*Number(underPressure(p));
@@ -1663,9 +1674,24 @@ const arena={
   }
   // Legacy peers see a short airborne hook. New peers restore the actual
   // cast and pull times, including grounded movement while the cable flies.
-  const cables=s.cables??[];
+  const cables=s.cables??[],lines=s.lines??[];
   if(!Array.isArray(cables)||cables.length>combat.length)return false;
-  for(const row of cables){
+  if(!Array.isArray(lines)||lines.length>combat.length)return false;
+  const pulls=[];
+  for(const row of lines){
+   if(!finiteList(row,4)&&!finiteList(row,8))return false;
+   const [slot,x,y,z,age,cast,reel,air]=row,p=bySlot(slot);
+   if(!p?.peer||p.dead||x<0||y<0||x>N||y>N||z< -1.45||z>14)return false;
+   if(row.length===4){
+    if(!p.hook?.fixed||p.hook.pin||p.hook.tow)return false;
+    p.hook.pin={x,y,z}
+   }else{
+    if(p.hook||!p.air||!(p.hookEnd>=s.t&&p.hookReady>s.t))return false;
+    p.hook={fixed:true,tow:true,x,y,z};
+    pulls.push([slot,age,cast,reel,0,0,air])
+   }
+  }
+  for(const row of cables.concat(pulls)){
    if(!finiteList(row,7))return false;
    const [slot,age,cast,reel,dx,dy,air]=row,p=bySlot(slot);
    if(!p?.hook||p.cable||age<0||cast<.22||cast>.35||reel<.43||reel>.91||
@@ -1840,7 +1866,12 @@ const arena={
   if(!first&&!local.dead&&!me.dead){
    local.angle=me.angle;
    if(local.frenzyUntil>s.t&&local.frenzyUntil!==me.frenzyUntil)sound('power');
-   if(!local.hookReady&&me.hookReady>s.t){
+   // A pre-click frame is not an airborne kill refund. Keep sending the
+   // button until the arena has seen this cast, even on a slow connection.
+   if(local.hookReady<=s.t&&me.hookReady>s.t&&me.pendingHook>s.t){
+    local.pendingHook=me.pendingHook;local.hookReady=me.hookReady;
+    local.hook=me.hook;local.cable=me.cable
+   }else if(!local.hookReady&&me.hookReady>s.t){
     if(clickUntil)hook(false);
     notify('HOOK REFILLED')
    }
@@ -1970,7 +2001,8 @@ const arena={
   canKeepGun=s.manualPickup===true;
   canGrapple=Array.isArray(s.combat);
   canAnchor=Array.isArray(s.anchors);
-  if(first||local.dead||wait){hookHeld=false;clickUntil=0}
+  canTow=Array.isArray(s.lines);
+  if(first||local.dead||wait){hookHeld=false;clickUntil=0;hookAim=null}
   canAimSteep=s.steepAim===true;canSlash=Array.isArray(s.cuts);
   canSendArcView=s.arcView===true;
   // Keep the same draw across snapshots. A late join or map change starts
@@ -2221,7 +2253,7 @@ function spawnAngle(pos){
 }
 function resetCombat(p){
  Object.assign(p,{heat:0,lastHeat:0,lastKill:-Infinity,frenzyUntil:0,blast:false,
-   hookDown:false,hookRequest:false,hookEnd:0,
+   hookDown:false,hookRequest:false,hookEnd:0,pendingHook:0,
    cable:null,hook:null,hookReady:0,fixedHook:false,wallUsed:false,glide:0,carryUntil:0,speedUntil:0,safeUntil:0,cut:0,freeze:0})
 }
 function spawn(p,start,population=populationSize()){
@@ -2283,14 +2315,20 @@ function clickHook(){
  if(clickUntil>clock&&me.hook){hook(false);return}
  if(me.hookReady>clock)return;
  hook(true);
- if(me.hook)clickUntil=clock+1.6;
+ if(me.hook||me.hookReady>clock)clickUntil=clock+1.6;
  else hook(false)
 }
 function hook(down){
- clickUntil=0;
+ clickUntil=0;hookAim=null;
  hookHeld=down&&!!me&&!me.dead&&!arenaWaiting();
  if(!hookHeld){if(me)me.hook=null;return}
- if(!room||canGrapple)grapple(me,look)
+ if(!room||canGrapple){
+  if(room&&me.hookReady<=clock&&!me.hook){
+   hookAim=[me.angle,canAimSteep?look:clamp(look,-.52,.4)];
+   me.pendingHook=clock+.55
+  }
+  grapple(me,look)
+ }
 }
 // Check body clearance along the pull as well as sight to the aim point.
 // In particular, a visible edge beyond a low ceiling may be unreachable.
@@ -2303,10 +2341,11 @@ function clearPull(p,x,y,top){
  }
  return true
 }
-// Trace the crosshair through half-tile treads. Stop at the first face,
-// including the underside of a bridge. Only exposed tops can be climbed.
+// The cable hits the first visible face. The landing point, if there is
+// one, is a separate position just inside the rim.
 function hookSurface(p,pitch){
- const dx=cos(p.angle),dy=sin(p.angle),eye=p.z+.55,limit=14/hypot(1,pitch);
+ const tow=!room||p!==me||canTow,range=tow?20:14;
+ const dx=cos(p.angle),dy=sin(p.angle),eye=p.z+.55,limit=range/hypot(1,pitch);
  let i=floor(p.x*2),j=floor(p.y*2),d=0;
  const sx=dx<0?-1:1,sy=dy<0?-1:1;
  const tx=.5/abs(dx),ty=.5/abs(dy);
@@ -2318,17 +2357,28 @@ function hookSurface(p,pitch){
   if(hit||pitch>0&&end>d){
    const x=(i+.5)/2,y=(j+.5)/2,top=surfaceZ(x,y);
    const span=activeLevel.spans[k];
-   if(hit&&span&&z<span.bottom)return;
-   // Allow a slight overshoot above a narrow rim. Never lock through it.
-   const rim=z>top&&top>eye&&z-top<=min(.18,d*.025);
-   if((hit||rim)&&hypot(x-p.x,y-p.y)>=.45&&hypot(x-p.x,y-p.y,top-eye)<=14&&
-      top<=headroom(p.x,p.y,p.z)&&clearPull(p,x,y,top))return {fixed:true,x,y,z:top};
-   if(hit)return
+   const below=span&&z<span.bottom;
+   const rim=z>top&&top>eye&&z-top<=min(.4,d*.055);
+   if(hit||rim){
+    const height=below?(pitch>0?span.bottom:span.low):top;
+    const at=rim||!pitch||(!below&&z<=top)?d:clamp((height-eye)/pitch,d,end);
+    const pin={x:p.x+dx*at,y:p.y+dy*at,z:rim?top:eye+at*pitch};
+    if(!below&&(top>eye||hypot(x-p.x,y-p.y)>=.45)&&hypot(x-p.x,y-p.y,top-eye)<=range&&
+       top<=headroom(p.x,p.y,p.z)&&clearPull(p,x,y,top))return {fixed:true,x,y,z:top,pin};
+    if(hit){
+     if(!tow)return;
+     if(at<.35&&pitch<0&&height<=p.z+.01)return {fixed:true,launch:true};
+     return {fixed:true,tow:true,...pin}
+    }
+   }
   }
   d=end;
   if(rx<=end){i+=sx;rx+=tx}
   if(ry<=end){j+=sy;ry+=ty}
  }
+ // Beyond reach, give the player a short directional launch. Never
+ // invent an anchor in empty space or move through intervening geometry.
+ if(tow)return {fixed:true,launch:true}
 }
 function hookTarget(p,pitch){
  if(p.dead||p.hook||p.hookReady>clock)return;
@@ -2343,41 +2393,58 @@ function hookTarget(p,pitch){
  return best||((!room||p!==me||canAnchor)&&hookSurface(p,pitch))
 }
 const hookDelay=2.5;
+function hookBoost(p,angle,pitch){
+ p.air=p.boost=true;p.lift=0;p.cable=p.hook=null;
+ p.vx=cos(angle)*13;p.vy=sin(angle)*13;
+ p.vz=4+5*clamp(pitch);
+ if(p===me)sound('jump',.8)
+}
 function grapple(p,pitch){
  const q=hookTarget(p,pitch);
  if(!q){if(p===me&&!p.hook&&p.hookReady<=clock)notify('AIM AT ENEMY OR LEDGE');return}
  p.fixedHook=!!q.fixed;
+ p.hookReady=clock+hookDelay;
+ if(q.launch)return hookBoost(p,p.angle,pitch);
  const range=hypot(dist(p,q),q.z-p.z);
- const cast=.22+min(1,range/14)*.13,reel=.43+min(1,range/14)*.48;
+ const cast=.22+min(1,range/20)*.08,reel=.43+min(1,range/20)*.48;
  p.cable={age:0,cast,reel};
- p.hook=q;p.hookReady=clock+hookDelay;p.hookEnd=clock+cast+reel+.18;
+ p.hook=q;p.hookEnd=clock+cast+reel+.18;
  if(p===me)sound('jump',.65)
 }
 function pull(p,dt){
  const q=p.hook,c=p.cable;
- if(!c||q.dead||(!q.fixed&&(cloaked(q)||!sight(p,q)))){p.hook=null;return}
+ if(!c){p.hook=null;return}
+ if(!q.fixed&&(q.dead||cloaked(q)||!sight(p,q))){
+  // A target can die during the throw. Keep any momentum already earned.
+  if(c.age<c.cast)hookBoost(p,atan2(q.y-p.y,q.x-p.x),0);
+  else p.hook=null;
+  return
+ }
  c.age+=dt;
  if(c.age<c.cast)return;
  if(c.age>c.cast+c.reel+.18){p.hook=null;return}
  if(c.age-dt<c.cast&&p===me)sound('pick',.3);
  p.air=p.boost=true;p.lift=0;
- const d=dist(q,p),rise=q.z-p.z;
+ const d=dist(q,p),rise=q.z-p.z-(q.tow ? .42 : 0);
  if(!q.fixed&&d<1.1){p.hook=null;return}
+ if(q.tow&&(d<.32&&abs(rise)<.45||c.age>c.cast+c.reel)){
+  p.hook=null;return
+ }
  // Finish inside the target cell. Normal collision and gravity handle
  // the approach, including solid walls and the underside of bridges.
- if(q.fixed&&d<.1&&rise<=.001&&rise>-.2){
+ if(q.fixed&&!q.tow&&d<.1&&rise<=.001&&rise>-.2){
   p.x=q.x;p.y=q.y;p.z=q.z;
   p.vx=p.vy=p.vz=0;p.hook=null;
   return
  }
  const left=max(.055,c.cast+c.reel-c.age);
  // Clear the rim with both feet before moving across the final half tile.
- const climb=q.fixed&&rise>-.04;
- let speed=min(21,d/left,climb?16*max(0,d-.72)/(rise+.12):Infinity);
+ const climb=q.fixed&&!q.tow&&rise>-.04;
+ let speed=min(27,d/left,climb?16*max(0,d-.72)/(rise+.12):Infinity);
  // Rise outside overhangs instead of sliding under a suspended floor.
  if(climb&&speed&&headroom(p.x+(q.x-p.x)*speed*dt/d,p.y+(q.y-p.y)*speed*dt/d,p.z)<q.z)speed=0;
  p.vx=(q.x-p.x)*speed/max(.001,d);p.vy=(q.y-p.y)*speed/max(.001,d);
- const lift=q.fixed ? .14 : .35;
+ const lift=q.tow?0:q.fixed ? .14 : .35;
  const ascent=rise>0?max(.055,left*(q.fixed ? .48 : .72)):left;
  p.vz=clamp((rise+lift)/ascent,-15,16)+15*dt
 }
@@ -2568,7 +2635,10 @@ function move(p,dx,dy){
  const ceiling=p.z+(p.air?.001:.181);
  function fits(x,y){
   const floorZ=standingZ(x,y,activeLevel,playerRadius,ceiling);
-  return floorZ<=ceiling&&max(p.z,floorZ)<=headroom(x,y,ceiling)+.0001
+  const roof=headroom(x,y,ceiling);
+  // During the throw, don't sprint underneath the bridge we need to clear.
+  if(p.hook?.fixed&&!p.hook.tow&&roof<p.hook.z&&headroom(p.x,p.y,p.z)>=p.hook.z)return false;
+  return floorZ<=ceiling&&max(p.z,floorZ)<=roof+.0001
  }
  if(human(p)){
   const x=clamp(p.x+dx,.24,N-.24),y=clamp(p.y+dy,.24,N-.24);
@@ -4477,8 +4547,8 @@ function world(){
  if(discharge)railDischarge(discharge.r,muzzle.x,muzzle.y,discharge.X,discharge.Y,size);
  if(!swap)chargeDisplay(m,muzzle.x,bottom,size,muzzle.y);
  if(m.hook&&m.cable){
-  const {x,y,z,fixed}=m.hook,dx=x-m.x,dy=y-m.y;
-  const target=fixed?camera.project(dx*cs+dy*sn,dy*cs-dx*sn,z-eye):fighters.find(t=>t.q===m.hook);
+  const {x,y,z}=m.hook.pin||m.hook,dx=x-m.x,dy=y-m.y;
+  const target=camera.project(dx*cs+dy*sn,dy*cs-dx*sn,z+(m.hook.fixed?0:.54)-eye);
   scenery.drawCable(g,w,h,target,m.cable,glow,palette(m))
  }
  if(flash>0){g.globalAlpha=flash;rect(0,0,w,h,'#ffcf50');g.globalAlpha=1}
@@ -4505,7 +4575,7 @@ function world(){
   rect(0,0,w,h,burn);g.restore()
  }
  if((!room||canGrapple)&&(!hookHeld||clickUntil))ready=hookTarget(m,look);
- if(ready){
+ if(ready&&!ready.launch){
   const dx=ready.x-m.x,dy=ready.y-m.y;
   const point=camera.project(dx*cs+dy*sn,dy*cs-dx*sn,ready.z+(ready.fixed?0:.54)-eye);
   scenery.drawHookMarker(g,w,h,point,ready.fixed)
@@ -5860,7 +5930,7 @@ function drawMenu(){
  rows.splice(4,0,['SLOT 5','HOLD TO CHARGE']);
  rows.forEach(([a,b],i)=>{txt(a,40,78+i*12,1,dim,'left',1,2);txt(b,308,78+i*12,1,bone,'right',1,2)});
  txt('WALL KICK / DOUBLE JUMP THEN JUMP BY A WALL',40,259,1,gold);
- txt('AIM AT AN EDGE OR ENEMY UNTIL HOOK READY',40,270,1,'#7efaff');
+ txt('HOOK AN EDGE OR ENEMY / OPEN AIR GIVES A BOOST',40,270,1,'#7efaff');
  txt('GOLD RAMP  /  CYAN PORTAL  /  SLOT 6 DOWN TO JUMP',40,280,1,bone);
  row(0,34,292,200,'BACK')
  }else{

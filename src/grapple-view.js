@@ -12,45 +12,81 @@ export function drawHookMarker(g,w,h,point,fixed){
  g.restore()
 }
 
-// Project the grapple against the same lens as the map. The two cable passes
-// share a path, so the moving specular bands stay on the cable under pitch.
+// The fist throws forward, then braces under tension. Only the hand moves
+// during the pull. The other end stays on the projected world contact.
 export function drawCable(g,w,h,point,c,glow,palette){
- if(!point||!c)return;
- const s=h/310,travel=Math.min(1,c.age/c.cast),taut=Math.min(1,Math.max(0,c.age-c.cast)*9);
- const x=w*.29,y=h*.88+Math.sin(travel*Math.PI)*6*s;
- const dx=point.X-x,dy=point.Y-y;
- // A tall wall can put the rim well above the view. Spend the whole
- // launch on the visible part and let the tip disappear past the edge.
- const fraction=Math.min(1,dx?((dx<0?-14:w+14)-x)/dx:1,dy?((dy<0?-14:h+14)-y)/dy:1);
- const sag=(14+18*(1-travel))*(1-taut)*s;
- const u=x+dx*travel*fraction,v=y+dy*travel*fraction;
+ if(!c)return;
+ const s=h/310,age=c.age,cast=Math.min(1,age/c.cast),pull=Math.max(0,age-c.cast);
+ const ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)};
+ const wind=ease(age/.105),brace=ease(pull/.145),drop=ease((pull/c.reel-.76)/.28);
+ const x=w*.29+s*(-39+63*wind-34*brace-13*drop);
+ const y=h+s*(15-104*wind+29*brace+116*drop);
+ const ink='#120f19',metal='#b9c9d0',hot='#ffc464';
  g.save();
- g.lineCap='round';
- g.beginPath();g.moveTo(x,y);g.quadraticCurveTo((x+u)/2,(y+v)/2+sag,u,v);
- for(const [color,width] of [['#130e14',6],['#a7522a',4],['#ffb84c',2]]){
-  g.strokeStyle=color;g.lineWidth=width*s;g.stroke()
+ if(point){
+  const dx=point.X-x,dy=point.Y-y;
+  // Fast cast, then a short travelling bend as the slack snaps out.
+  // Never run the tip backwards on this path, even as the arm lowers.
+  const t=Math.max(0,(cast-.13)/.87),fly=t*(1.72-.72*t);
+  const u=x+dx*fly,v=y+dy*fly;
+  const length=Math.hypot(u-x,v-y),angle=Math.atan2(v-y,u-x);
+  const bend=s*Math.min(1,length/(110*s))*(1-ease(pull/.07));
+  g.save();g.translate(x,y);g.rotate(angle);
+  const end=Math.min(length,Math.hypot(w,h)*1.5);
+  const path=(color,width,offset)=>{
+   g.beginPath();g.moveTo(0,offset);
+   g.bezierCurveTo(end*.3,offset+bend*(26-12*fly),end*.68,offset-12*bend,end,offset);
+   g.lineWidth=width*s;g.strokeStyle=color;g.stroke()
+  };
+  g.lineCap='round';
+  path(ink,4.2,0);path('#91603b',2.45,0);path('#ffdc94',.95,-.66*s);
+  if(length===end){
+   g.translate(end,0);
+   const size=s*(1-.55*fly+.38*ease(pull/c.reel));
+   g.scale(size,size);
+   // A narrow harpoon with swept barbs and a bright collar.
+   g.beginPath();g.moveTo(2,0);g.lineTo(-8,-6);g.lineTo(-6,-2);
+   g.lineTo(-14,-2);g.lineTo(-14,2);g.lineTo(-6,2);g.lineTo(-8,6);g.closePath();
+   g.strokeStyle=ink;g.lineWidth=3;g.stroke();g.fillStyle=metal;g.fill();
+   g.fillStyle=hot;g.fillRect(-13,-3,4,6)
+  }
+  g.restore();
+  if(pull>0&&pull<.12&&u>=0&&v>=0&&u<=w&&v<=h){
+   const f=pull/.12;
+   glow(u,v,s*(1-f)*23,'#ffb539b0');
+   g.save();g.translate(u,v);g.scale(s,s);g.fillStyle='#ffedaf';
+   for(let i=0;i<7;i++){
+    g.rotate(2.69);g.fillRect(3+(11+i)*f,-1,7*(1-f),1.5)
+   }
+   g.restore()
+  }
  }
- g.setLineDash([2*s,9*s]);g.lineDashOffset=(c.age-c.cast)*125*s;
- g.strokeStyle='#fff9ce';g.stroke();g.setLineDash([]);
- glow(u,v,s*(10+14*(1-taut)),'#ffb534af');
- g.save();g.translate(u,v);g.rotate(Math.atan2(dy,dx));g.scale(s,s);
- g.fillStyle='#160f17';g.fillRect(-9,-4,12,8);
- g.fillStyle='#eb722a';g.fillRect(-8,-3,10,6);
- g.fillStyle='#fff5ab';g.fillRect(-6,-2,10,2);
- for(const side of [-1,1]){
-  g.fillStyle='#1c1020';g.fillRect(-5,side*5-2,9,4);
-  g.fillStyle='#a4f6ff';g.fillRect(-5,side*5-1,8,2)
+ // The wrist stays below the fist even when the camera turns past the hook.
+ g.translate(x,y);g.scale(s,s);g.rotate(.66-.18*brace);
+ const shape=(color,...coords)=>{
+  g.fillStyle=color;g.beginPath();g.moveTo(coords[0],coords[1]);
+  for(let i=2;i<coords.length;i+=2)g.lineTo(coords[i],coords[i+1]);
+  g.closePath();g.fill()
+ };
+ shape(ink,-20,22,15,20,37,190,-51,190);
+ shape(palette[0],-17,30,11,30,24,190,-44,190);
+ shape('#28303e',-4,38,12,35,32,190,-5,190);
+ shape(palette[1],-17,39,-10,39,-16,93,-27,107);
+ shape(ink,-21,18,17,18,20,37,7,44,-22,38);
+ shape('#525968',-19,22,13,22,17,34,6,40,-20,35);
+ shape('#1c1c26',-11,23,11,23,13,32,5,37,-12,34);
+ g.fillStyle=hot;g.fillRect(-9,27,17,3);
+ shape(ink,-21,1,-10,-9,4,-10,12,-4,19,7,14,23,3,28,-16,23,-22,15);
+ shape('#413944',-19,4,-10,-6,9,-2,14,12,8,21,-4,24,-16,20);
+ for(let i=0;i<4;i++){
+  const a=-18+i*7,b=-6+Math.abs(i-1.6)*2;
+  g.fillStyle=ink;g.fillRect(a-1,b-2,9,15);
+  g.fillStyle='#65555a';g.fillRect(a,b,6,10);
+  g.fillStyle=metal;g.fillRect(a,b,5,2);
+  g.fillStyle='#342937';g.fillRect(a,b+6,6,3)
  }
- g.restore();
- // Wrist-mounted spool on the left. The unoccupied right hand can fire.
- g.translate(x,y);g.rotate(Math.atan2(dy,dx)+Math.PI/2);g.scale(s,s);
- for(const [left,top,width,height,color] of [
-  [-17,3,34,170,'#140f19'],[-14,6,28,165,palette[0]],[-10,9,19,154,'#302838'],
-  [-14,1,28,32,'#100d17'],[-11,3,22,25,'#635461'],[-9,7,18,16,'#211926'],
-  [-8,-3,16,8,'#211926'],[-6,-2,12,3,'#ffcf68'],[-8,25,16,2,palette[1]]
- ]){g.fillStyle=color;g.fillRect(left,top,width,height)}
- for(let i=0;i<3;i++){
-  g.fillStyle=i/3<travel?'#ffb438':'#684836';g.fillRect(-7,9+i*5,14,3)
- }
+ shape(ink,17,4,11,-4,3,-2,-7,11,0,17,14,13);
+ shape('#82695a',16,5,10,-1,4,1,-3,10,1,14,13,10);
+ shape('#c9a67d',11,0,4,1,-3,10,5,6);
  g.restore()
 }
