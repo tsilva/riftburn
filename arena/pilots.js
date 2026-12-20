@@ -113,13 +113,19 @@ function pilotVisits(roomIndex=0){
         const score=scores.get(p.peer);
         const [kills,deaths,previous=0]=score??[0,0];
         const elapsed=score?gap:max(0,time-max(start,v.start));
-        // Carry partial intervals across visits. Only credit newly completed
-        // intervals, so reopening a room cannot reroll or replay a frag.
         const total=previous+elapsed;
-        const gained=ms=>floor(total/ms)-floor(previous/ms);
         const pace={rookie:12000,regular:9000,veteran:7000}[v.profile.level];
-        p.kills=kills+gained(pace);
-        p.deaths=deaths+gained(24000-pace);
+        // Rebuild this visit's frag times for the round, counting only the
+        // new part of the gap. The first five cumulative idle seconds are quiet.
+        const random=visitRandom(roomIndex,v.start^start);
+        let nextFrag=5001+floor(random()*(pace-5000));
+        p.kills=kills;
+        while(nextFrag<=total){
+          if(nextFrag>previous)p.kills++;
+          nextFrag+=pace*(.4+random()*1.2)
+        }
+        const deathPace=24000-pace;
+        p.deaths=deaths+floor(total/deathPace)-floor(previous/deathPace);
         if(saved)p.idleMs=total;
         if(!swarm.length)continue;
         for(let i=0;i<p.kills;i++)swarm[victim++%swarm.length].deaths++;

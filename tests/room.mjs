@@ -676,7 +676,10 @@ test('public rooms reconstruct visits and rotation without retaining a match or 
   assert.deepEqual([results.client.state.left,results.client.state.nextIn],[0,3]);
   const [id,kills,deaths]=pilotScores(state)[0];
   // The room was empty for 5 + 52 seconds. Intermission adds no combat.
-  assert.deepEqual(pilotScores(results.client.state)[0],[id,kills+4,deaths+4]);
+  const [returning,finalKills,finalDeaths]=pilotScores(results.client.state)[0];
+  assert.equal(returning,id);
+  assert(finalKills>kills);
+  assert.equal(finalDeaths,deaths+4);
   assert(identities(results.client.state).length>lineup.length);
   results.room.remove(results.id);
   t.mock.timers.tick(3000);
@@ -711,13 +714,20 @@ test('public pilot frags and deaths survive room switches, host eviction and rep
   first.room.remove(first.id);
   const other=join(1);
   other.room.remove(other.id);
+  let finalScores;
   for(const time of [108000,111000,120000,124999]){
     t.mock.timers.tick(time-Date.now());
     const back=join(0);
-    // Both pilots earn a frag in 12 seconds. Only the rookie dies that often.
-    const expected=time<120000?scores:scores.map(([id,kills,deaths])=>
-      [id,kills+1,deaths+Number(id==='pilot:0:0')]);
-    assert.deepEqual(pilotScores(back.client.state),expected);
+    const current=pilotScores(back.client.state);
+    if(time<120000)assert.deepEqual(current,scores);
+    else if(time===120000){
+      finalScores=current;
+      for(const [i,[id,kills,deaths]] of current.entries()){
+        assert.equal(id,scores[i][0]);
+        assert(kills>scores[i][1]);
+        assert.equal(deaths,scores[i][2]+Number(id==='pilot:0:0'))
+      }
+    }else assert.deepEqual(current,finalScores);
     back.room.remove(back.id)
   }
   assert.equal(data.size,2);
@@ -741,7 +751,14 @@ test('a minute away advances only returning pilots by their idle time, even acro
   const [id,kills,deaths]=first.scores.at(-1);
   now+=60000;
   const minute=enter(first.saved);
-  assert.deepEqual(minute.scores,[[id,kills+5,deaths+5],['pilot:0:1',1,0]]);
+  const [[returning,frags,losses],[arrival,newFrags,newDeaths]]=minute.scores;
+  assert.equal(returning,id);
+  assert(frags>kills);
+  assert.equal(losses,deaths+5);
+  assert.equal(arrival,'pilot:0:1');
+  assert(newFrags>=1&&newFrags<=2);
+  assert.equal(newDeaths,0);
+  assert.deepEqual(enter(first.saved).scores,minute.scores);
   assert.deepEqual(enter(minute.saved).scores,minute.scores);
   let split=first;
   for(now=25000;now<=80000;now+=5000)split=enter(split.saved);
@@ -750,6 +767,25 @@ test('a minute away advances only returning pilots by their idle time, even acro
   now=21000;
   const legacy={start:first.saved.start,scores:first.saved.scores.map(([key,row])=>[key,row.slice(0,2)])};
   assert.deepEqual(enter(legacy).scores,first.scores)
+});
+
+test('equal absences vary across pilots of the same skill without changing their average pace',()=>{
+  const gains=[[],[],[]];
+  for(let round=0;round<60;round++){
+    const start=round*125000;
+    const match=createMatch(()=>start+80000,undefined,true);
+    // At 20 seconds into the round this visit has already started. Skip
+    // expired visits, just as the live roster does when a room reopens.
+    const index=Math.floor(start/60000),id='pilot:0:'+index;
+    match.roster([['human',{suit:0,impSeats:true}]],{start,closedAt:start+20000,scores:[[id,[10,0,0]]]});
+    const pilot=pilotScores(match.step(0)).find(row=>row[0]===id);
+    if(pilot)gains[(index+Math.floor(index/6))%3].push(pilot[1]-10)
+  }
+  for(const [level,values] of gains.entries()){
+    assert(new Set(values).size>=3);
+    const average=values.reduce((sum,n)=>sum+n,0)/values.length;
+    assert(Math.abs(average-60/[12,9,7][level])<1)
+  }
 });
 
 test('private arenas keep only connected players across late joins, departures and a full map cycle',()=>{
