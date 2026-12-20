@@ -78,31 +78,51 @@ jobs:
                   raise ValueError()
               vault = "https://app.infisical.com"
               url += ("&" if parsed.query else "?") + urllib.parse.urlencode({"audience": vault})
-              jwt = call(url, os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"])["value"]
-              phase = "Infisical OIDC"
               reader = os.environ["READER"]
-              if not re.fullmatch("[0-9a-f-]{36}", reader):
+              if reader != "ae099f78-8703-4bc8-aaea-37de38fa8287":
                   raise ValueError()
-              login = json.dumps({"identityId": reader, "jwt": jwt}).encode()
-              access = call(vault + "/api/v1/auth/oidc-auth/login", data=login)["accessToken"]
-              phase = "Riftburn production credential"
               project = "b5012b75-518f-48a1-a517-c71d2f005294"
-              key = "RIFTBURN_WORKER_TOKEN"
               query = urllib.parse.urlencode(dict(projectId=project, environment="prod", secretPath="/",
                   type="shared", viewSecretValue="true", expandSecretReferences="false", includeImports="false"))
-              secret = call(vault + "/api/v4/secrets/" + key + "?" + query, access)["secret"]
-              if (secret["secretKey"], secret["workspace"], secret["environment"], secret["type"]) != (key, project, "prod", "shared"):
-                  raise ValueError()
-              token = secret["secretValue"]
+              pin_key = "RIFTBURN_STATS_PIN"
+
+              def read_secret(key):
+                  global phase
+                  if key not in ("RIFTBURN_WORKER_TOKEN", pin_key):
+                      raise ValueError()
+                  # Each access token has a one-request limit.
+                  phase = "GitHub OIDC for " + key
+                  jwt = call(url, os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"])["value"]
+                  phase = "Infisical OIDC for " + key
+                  login = json.dumps({"identityId": reader, "jwt": jwt}).encode()
+                  access = call(vault + "/api/v1/auth/oidc-auth/login", data=login)["accessToken"]
+                  phase = "Read " + key
+                  secret = call(vault + "/api/v4/secrets/" + key + "?" + query, access)["secret"]
+                  if (secret["secretKey"], secret["workspace"], secret["environment"], secret["type"]) != (key, project, "prod", "shared"):
+                      raise ValueError()
+                  return secret["secretValue"]
+
+              token = read_secret("RIFTBURN_WORKER_TOKEN")
               if not token or any(c.isspace() for c in token):
+                  raise ValueError()
+              pin = read_secret(pin_key)
+              if not re.fullmatch(r"[0-9]{12,32}", pin):
                   raise ValueError()
               worker = "https://api.cloudflare.com/client/v4/accounts/83e1ce4a70ea388693e8525a772ccefa/workers/scripts/riftburn-arena"
               phase = "Cloudflare binding check"
               current = call(worker + "/settings", token)["result"]["bindings"]
               binding = dict(name="ROOM", type="durable_object_namespace", class_name="Crucible")
-              if current and (len(current) != 1 or any(current[0].get(k) != v for k,v in binding.items())):
+              existing = {item["name"]: item for item in current}
+              if len(current) != len(existing) or set(existing) - {"ROOM", pin_key}:
                   raise ValueError()
-              metadata = dict(main_module="arena.mjs", bindings=[binding], compatibility_date="2026-10-01")
+              if current and any(existing.get("ROOM", {}).get(k) != v for k,v in binding.items()):
+                  raise ValueError()
+              if pin_key in existing and existing[pin_key].get("type") != "secret_text":
+                  raise ValueError()
+              if pin.encode() in module or token.encode() in module:
+                  raise ValueError()
+              protected = dict(name=pin_key, type="secret_text", text=pin)
+              metadata = dict(main_module="arena.mjs", bindings=[binding, protected], compatibility_date="2026-10-01")
               if not current:
                   metadata["migrations"] = dict(new_tag="v1", new_sqlite_classes=["Crucible"])
               phase = "Cloudflare arena upload"
