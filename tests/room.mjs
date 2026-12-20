@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {allowedName} from '../src/nicknames.js';
-import {readStats} from '../src/stats-data.js';
+import {timingSafeEqual,randomInt} from 'node:crypto';
+import {readStats,readHistory,openSession} from '../src/stats-data.js';
 import {connectRoom,endpoint,readHighScores,inviteCode} from '../src/room.js';
 import {registerHooks} from 'node:module';
 import {readFileSync} from 'node:fs';
@@ -29,6 +30,14 @@ const hooks=registerHooks({resolve(specifier,context,next){
 const {default:worker,createMatch,Crucible}=await import('../arena-build/arena.mjs');
 hooks.deregister();
 const publicSeats=20;
+// Workers' timingSafeEqual is exposed under subtle. Use Node's equivalent.
+if(!crypto.subtle.timingSafeEqual)crypto.subtle.timingSafeEqual=timingSafeEqual;
+const fakePin=()=>Array.from({length:16},()=>randomInt(10)).join('');
+function statsHeaders(lobby){
+  const pin=fakePin();
+  lobby.env={RIFTBURN_STATS_PIN:pin};
+  return {Authorization:'Bearer '+lobby.openStats(pin).token}
+}
 
 test('only the matchmaker can select an arena',async()=>{
   const seen=[];
@@ -51,14 +60,15 @@ test('only the matchmaker can select an arena',async()=>{
     {arenas:10,capacity:publicSeats,protocol:1,transport:'split'});
 });
 
-test('stats observe confirmed public seats without exposing keys, private rooms or AI',async t=>{
+test('authorized stats separate private matches and keep AI and spectators out of counts',async t=>{
   t.mock.timers.enable({apis:['setInterval','Date'],now:100});
   const lobby=new Crucible({});
   const ROOM={idFromName:name=>name,get:key=>{assert.equal(key,'matchmaker');return lobby}};
+  const headers=statsHeaders(lobby);
   const request=async()=>{
-    const res=await worker.fetch(new Request('https://arena.example/stats?room=A'),{ROOM});
+    const res=await worker.fetch(new Request('https://arena.example/stats?room=A',{headers}),{ROOM});
     assert.equal(res.headers.get('cache-control'),'no-store');
-    assert.equal(res.headers.get('access-control-allow-origin'),'*');
+    assert.equal(res.headers.get('access-control-allow-origin'),'https://riftburn.tsilva.eu');
     return readStats(3,(url,options)=>{
       assert.equal(url.href,endpoint.replace('wss:','https:').replace('/ws','/stats'));
       assert.equal(options.credentials,'omit');
@@ -71,16 +81,18 @@ test('stats observe confirmed public seats without exposing keys, private rooms 
     const events=[{name:'ACE',type:'join',at:100,arena:0,map:0,avatar:1,...entry}];
     await assert.rejects(readStats(3,()=>Response.json({...blank,events})),/Invalid stats/);
   }
-  assert.deepEqual(blank,{now:100,arenas:Array(10).fill({humans:0}),capacity:20,events:[],frags:0});
-  const guest=lobby.findSeat('secret',false);
+  assert.deepEqual(blank,{now:100,arenas:Array(10).fill({humans:0}),capacity:20,events:[],frags:0,privateArenas:[]});
+  const invite='riftburn-ABCDEFGHJKLMNPQR';
+  const guest=lobby.findSeat(invite,false);
   const friends=lobby.rooms.get('A');
   friends.attach(guest.id,receiver(),true,1);
   friends.control(guest.id,'{"nickname":"PRIVATE"}');
-  const viewer=lobby.findSeat('secret',true);
+  const viewer=lobby.findSeat(invite,true);
   friends.attach(viewer.id,receiver(),false,0);
   const seat=lobby.publicSeat(),room=lobby.rooms.get('0'),client=receiver();
   room.attach(seat.id,client,true,5);
-  assert.deepEqual(await request(),blank);
+  const privateArenas=[{arena:'A',map:friends.match.status().map,humans:1,code:invite.slice(9)}];
+  assert.deepEqual(await request(),{...blank,privateArenas});
   room.control(seat.id,'{"nickname":"ACE","impSeats":true}');
   t.mock.timers.tick(50);
   assert(client.state.p.some(p=>p[1].startsWith('pilot:')));
@@ -98,9 +110,10 @@ test('stats observe confirmed public seats without exposing keys, private rooms 
   friends.remove(guest.id);
   const final=await request();
   assert.deepEqual(final.arenas,blank.arenas);
+  assert.deepEqual(final.privateArenas,[]);
   assert.deepEqual(final.events.map(e=>e.type),['leave','leave','join','join']);
   assert.deepEqual(final.events[0],{...join,type:'leave',at:150});
-  assert.equal(worker.fetch(new Request('https://arena.example/stats',{method:'POST'}),{ROOM}).status,404)
+  assert.equal((await worker.fetch(new Request('https://arena.example/stats',{method:'POST'}),{ROOM})).status,405)
 });
 
 test('feed and rolling human frag counts expire independently without persistent writes',async t=>{
@@ -784,7 +797,7 @@ test('public pilot frags and deaths survive room switches, host eviction and rep
   t.mock.timers.tick(10000);
   const scores=pilotScores(first.client.state);
   assert(scores.some(([,kills,deaths])=>kills>0&&deaths>0));
-  assert.equal(data.size,0);
+  assert.equal([...data.keys()].filter(k=>k.startsWith('pilots/')).length,0);
   first.room.remove(first.id);
   const other=join(1);
   other.room.remove(other.id);
@@ -806,7 +819,7 @@ test('public pilot frags and deaths survive room switches, host eviction and rep
     }else assert.deepEqual(current,finalScores);
     back.room.remove(back.id)
   }
-  assert.equal(data.size,2);
+  assert.equal([...data.keys()].filter(k=>k.startsWith('pilots/')).length,2);
   t.mock.timers.tick(1);
   const next=join(0);
   assert(pilotScores(next.client.state).every(([,kills,deaths])=>!kills&&!deaths));
@@ -1584,4 +1597,161 @@ test('a hidden input channel waits for gameplay before reconnecting',t=>{
   assert.equal(sockets.length,3);
   assert.equal(JSON.parse(sockets[0].sent[1])[0],1);
   link.leave()
+});
+
+test('history captures brief simultaneous public seats and ignores pending, private, AI and spectators',async t=>{
+  const minute=60000;
+  t.mock.timers.enable({apis:['Date','setInterval'],now:minute-100});
+  const data=new Map();
+  const storage={kv:{get:k=>structuredClone(data.get(k)),put:(k,v)=>data.set(k,structuredClone(v))}};
+  const lobby=new Crucible({storage});
+  const ROOM={idFromName:name=>name,get:()=>lobby};
+  const headers=statsHeaders(lobby);
+  const get=()=>readHistory(async(url,options)=>{
+    assert.equal(url.pathname,'/stats/history');
+    assert.equal(options.credentials,'omit');
+    const res=await worker.fetch(new Request(url,{headers}),{ROOM});
+    assert.equal(res.headers.get('cache-control'),'no-store');
+    return res
+  });
+  const guest=lobby.findSeat('secret',false);
+  const friends=lobby.rooms.get('A');
+  friends.attach(guest.id,receiver(),false,0);
+  friends.attach(lobby.findSeat('secret',true).id,receiver(),false,0);
+  const pending=lobby.publicSeat();
+  const a=lobby.rooms.get('0'),b=lobby.room('1');
+  const key=a.attach(pending.id,receiver(),true,1);
+  const empty=await get();
+  assert.equal(empty.day.length,24);
+  assert.equal(empty.week.length,28);
+  assert.deepEqual(empty.day.at(-1),[0,0]);
+  assert.equal(lobby.rooms.size,3);
+  a.control(pending.id,'{"nickname":"PILOT","impSeats":true}');
+  const next=b.reservePublic(1);
+  b.attach(next.id,receiver(),false,1);
+  b.remove(next.id);
+  b.remove(next.id);
+  const replacement=b.reservePublic(1);
+  b.attach(replacement.id,receiver(),false,2);
+  b.remove(replacement.id);
+  t.mock.timers.tick(150);
+  a.remove(pending.id);
+  friends.remove(guest.id);
+  assert.equal(lobby.online,0);
+  const result=await get();
+  assert.deepEqual(result.day.at(-1),[2,3]);
+  assert.deepEqual(result.week.at(-1),[2,3]);
+  assert(!JSON.stringify(result).includes(key));
+  assert.deepEqual([...data.get('activity/0').values.slice(0,4)],[2,3,1,0]);
+  const restored=new Crucible({storage});
+  assert.deepEqual(await restored.readHistory(),result);
+  assert.equal(restored.online,0);
+  t.mock.timers.tick(1439*minute);
+  const shifted=await restored.readHistory();
+  assert.deepEqual(shifted.day[0],[1,0]);
+  assert.deepEqual(shifted.week.at(-5),[2,3]);
+  t.mock.timers.tick(6*24*60*minute);
+  assert.deepEqual((await restored.readHistory()).week[0],[1,0]);
+  t.mock.timers.tick(minute);
+  assert((await restored.readHistory()).week.every(([peak,sessions])=>!peak&&!sessions));
+  assert.equal((await worker.fetch(new Request('https://arena.example/stats/history',{method:'POST'}),{ROOM})).status,405);
+  await assert.rejects(readHistory(()=>Response.json({...result,week:[[0,-1]]})),/Invalid history/)
+});
+
+test('minute pages wrap without reusing stale totals or writing every frame',async t=>{
+  const hour=3600000;
+  t.mock.timers.enable({apis:['Date'],now:0});
+  const data=new Map();
+  let writes=0;
+  const storage={kv:{get:k=>structuredClone(data.get(k)),put:(k,v)=>{writes++;data.set(k,structuredClone(v))}}};
+  const lobby=new Crucible({storage});
+  lobby.online=3;
+  lobby.sample(0,true);
+  for(let i=1;i<1000;i++)lobby.sample(i);
+  assert.equal(writes,2);
+  for(let i=1;i<=169;i++){
+    t.mock.timers.tick(hour);
+    lobby.online=1;
+    lobby.sample(Date.now())
+  }
+  assert.equal(data.size,170);
+  const result=await new Crucible({storage}).readHistory();
+  assert(result.week.every(([peak,sessions])=>peak===1&&sessions===0));
+  const failed=new Crucible({storage:{kv:{get(){throw Error('offline')}}}});
+  failed.sample(Date.now(),true);
+  await assert.rejects(failed.readHistory(),/unavailable/)
+});
+
+test('stats require a server PIN and a live session on every data route',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1000});
+  const pin=fakePin(),lobby=new Crucible({});
+  const ROOM={idFromName:name=>name,get:()=>lobby};
+  const fetchWorker=(path,init)=>worker.fetch(new Request('https://arena.example'+path,init),{ROOM});
+  const login=body=>fetchWorker('/stats/session',{method:'POST',body,headers:{'Content-Length':String(body.length)}});
+  for(const path of ['/stats','/stats/history']){
+    assert.equal((await fetchWorker(path)).status,401);
+    assert.equal((await fetchWorker(path+'?pin='+pin)).status,401);
+    assert.equal((await fetchWorker(path,{headers:{Authorization:'Bearer '+crypto.randomUUID()}})).status,401);
+    assert.equal((await fetchWorker(path,{headers:{Origin:'https://other.example'}})).status,403);
+    const preflight=await fetchWorker(path,{method:'OPTIONS',headers:{Origin:'https://riftburn.tsilva.eu'}});
+    assert.equal(preflight.status,204);
+    assert.equal(preflight.headers.get('access-control-allow-headers'),'Authorization')
+  }
+  assert.equal((await login(pin)).status,503);
+  lobby.env={RIFTBURN_STATS_PIN:pin};
+  assert.equal((await login('123')).status,400);
+  const wrong=(pin[0]==='1'?'2':'1')+pin.slice(1);
+  for(let n=0;n<8;n++)assert.equal((await login(wrong)).status,401);
+  assert.equal((await login(pin)).status,429);
+  t.mock.timers.tick(60001);
+  const response=await login(pin);
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  const {token,ttl}=await response.json();
+  const headers={Authorization:'Bearer '+token};
+  for(const path of ['/stats','/stats/history'])assert.equal((await fetchWorker(path,{headers})).status,200);
+  t.mock.timers.tick(ttl);
+  assert.equal((await fetchWorker('/stats',{headers})).status,401);
+  const second=await (await login(pin)).json();
+  headers.Authorization='Bearer '+second.token;
+  assert.equal((await fetchWorker('/stats/session',{method:'DELETE',headers})).status,204);
+  assert.equal((await fetchWorker('/stats/history',{headers})).status,401);
+  const failed=await openSession(wrong,(url,options)=>{
+    assert.equal(url.search,'');
+    assert.equal(options.method,'POST');
+    assert.equal(options.redirect,'error');
+    assert.equal(options.referrerPolicy,'no-referrer');
+    return login(options.body)
+  });
+  assert.match(failed.error,/Incorrect/)
+});
+
+test('a fragment PIN is exchanged once and only the session authorizes subsequent reads',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1000});
+  const pin=fakePin(),lobby=new Crucible({},{RIFTBURN_STATS_PIN:pin});
+  const ROOM={idFromName:name=>name,get:()=>lobby};
+  const calls=[];
+  const request=(target,options)=>{
+    const headers=new Headers(options.headers);
+    headers.set('Origin','https://riftburn.tsilva.eu');
+    assert.equal(target.search+target.hash,'');
+    assert.equal(options.cache,'no-store');
+    if(options.method==='POST'){
+      assert.equal(headers.has('Authorization'),false);
+      headers.set('Content-Length',String(options.body.length))
+    }else{
+      assert.equal(options.body,undefined);
+      assert.ok(headers.has('Authorization'))
+    }
+    calls.push(target.pathname);
+    return worker.fetch(new Request(target,{...options,headers}),{ROOM})
+  };
+  const previous=globalThis.addEventListener;
+  globalThis.addEventListener=()=>{};
+  t.after(()=>{if(previous)globalThis.addEventListener=previous;else delete globalThis.addEventListener});
+  const session=await openSession(pin,request);
+  assert.equal((await readStats(3,session.request)).arenas.length,10);
+  assert.equal((await readHistory(session.request)).day.length,24);
+  await assert.rejects(session.request(new URL('https://other.example/stats')),/Invalid session/);
+  assert.deepEqual(calls,['/stats/session','/stats','/stats/history'])
 });

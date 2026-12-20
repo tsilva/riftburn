@@ -8,9 +8,11 @@ Press **Enter** or choose **Enter arena** to play. This browser remembers your c
 
 Matchmaking puts you in the fullest arena with a free spot. Each of the ten public arenas holds up to 20 people. A new one opens only when the others are full. If all 200 spots are taken, **ALL ARENAS FULL** appears and the game retries automatically.
 
-Open [Arena stats](https://riftburn.tsilva.eu/stats) to see human occupancy, the current map and time remaining in each active public arena. Select an arena to filter **Player activity** to that room. You can also filter by event type or pause the feed while the counts keep updating. On smaller screens the list starts with active arenas. Choose **All** to see empty rooms.
+The operator can unlock [Arena stats](https://riftburn.tsilva.eu/stats) with the dashboard PIN to see human occupancy, the current map and time remaining in each active public arena. Select an arena to filter **Player activity** to that room. You can also filter by event type or pause the feed while the counts keep updating. On smaller screens the list starts with active arenas. Choose **All** to see empty rooms.
 
-The dashboard checks for updates every five seconds while visible. **Humans online** counts connected players, including players who have paused. **Frags / min** counts frags earned by humans in the last minute, including kills against AI opponents. AI pilots, monsters, pending connections and private matches never count as human players.
+The dashboard checks for updates every five seconds while visible. **Public players** counts connected human players in public matches, including players who have paused. **Frags / min** counts frags earned by humans in the last minute, including kills against AI opponents. These totals exclude AI pilots, monsters, spectators, pending connections and private matches.
+
+**Human activity** shows the last **24 hours** in hourly intervals or **7 days** in six-hour intervals. Hover, touch or use the arrow keys to inspect an interval in local time. The line shows the highest simultaneous public player count and the bars count new sessions. Rejoining starts another session. History updates once a minute. Shaded gaps mark time before recording began.
 
 Enemies appear only when the live arena is ready. During connection retries and the five-second map countdown, the arena shows the scenery without fighters or minimap markers.
 
@@ -70,7 +72,7 @@ Choose **Start Private Arena** and confirm your character. Press **C** or select
 
 After you copy, the game checks that the clipboard contains the full arena link. The browser may ask for clipboard access. The banner disappears when the game confirms the link. If the check fails, you can retry or share the full address from your browser, including the part beginning with `#room/`.
 
-Open the link, pick a nickname and select **Join private arena** to enter the same match. Anyone in the arena can press **Esc** or tap pause and choose **Invite Friends** to copy the link again. The match continues if its creator leaves. Once everyone leaves, the link expires.
+Open the link, pick a nickname and select **Join private arena** to enter the same match. Anyone in the arena can press **Esc** or tap pause and choose **Invite Friends** to copy the link again. The match continues if its creator leaves. Once everyone leaves, the link expires. Anyone with the dashboard PIN can see the map, player count and invite code for each active private arena and can use the code to join.
 
 Private arenas are for human players only. With two or three players, respawns favor cover six to eleven meters from the nearest opponent so you can get back into the fight quickly. No monsters or AI pilots spawn, even if you play alone. Up to 20 private arenas can run at once, with up to 32 people per arena and 256 private players in total. Private matches never post High Scores. If the arena is full, wait for a spot and choose **Try Again**. If the link has expired, ask for a new one.
 
@@ -310,7 +312,7 @@ Run `pnpm install --frozen-lockfile --ignore-scripts` with pnpm 10.33.0. Use `pn
 
 Run `node tests/balance.cjs` for focused checks of sightlines, shortcuts, enemy progression, pickups and scoring. Keep the arena and game on matching map revisions.
 
-Run `npm run dev -- --port auto` to try the game locally. The `/stats` page reads the arena Worker's public `GET /stats` endpoint. For local design checks, use `/stats?preview=full`, `/stats?preview=empty` or `/stats?preview=error`. These fixtures are excluded from release builds.
+Run `npm run dev -- --port auto` to try the game locally. Use a synthetic preview for local design checks. Open `/stats` for the lock screen or try `/stats?preview=partial`, `/stats?preview=full`, `/stats?preview=empty` or `/stats?preview=error`. These fixtures are excluded from release builds.
 
 Open the printed address to check the **Join Public Arena** nickname prompt. Run `node tests/combat.cjs` to check combat rewards and multiplayer compatibility. For a live multiplayer check, join from the public site on two devices. If both players land in the same arena, their scoreboards should show the same names in matching colors.
 
@@ -318,6 +320,6 @@ Open the printed address to check the **Join Public Arena** nickname prompt. Run
 
 Online arenas connect you over a secure WebSocket. Other players in your arena see your nickname above your character, on the leaderboard, in the kill feed and in brief **JOINED** and **LEFT** messages. Names are uppercase. Names are unique within each arena. The server rerolls colliding suggestions and avoids the last 128 names in the active arena. For a duplicate name you typed, it adds a number. BOT and YOU are reserved. It assigns unique colors and keeps the round going when the first player leaves. On disconnect, public matchmaking may place you in a different arena with a fresh score. Private matches retry only the same link.
 
-Anyone can see public players’ nicknames, character portraits, joins, departures, frags and round wins on `/stats`. The match host serves up to 100 recent events from the past five minutes in memory. Restarting the host clears the feed. A paused viewer can keep a snapshot on screen. Private arena activity, invite codes, connection IDs and controls stay out of this feed.
+Dashboard PIN holders can see public players’ nicknames, character portraits, joins, departures, frags and round wins on `/stats`. The match host serves up to 100 recent events from the past five minutes in memory. Restarting the host clears the feed. A paused viewer can keep a snapshot on screen. Private arena activity, invite codes, connection IDs and controls stay out of this feed. The separate **Private arenas** list shows live codes. Use the lock button to end the dashboard session.
 
 On the hosted game, visit measurement and error reporting are optional. **Allow** turns on Google Analytics and Sentry for the current page. Analytics counts game opens, starts, completions and replays. With consent, a local UTC day marker measures next-day play on the same browser. Gameplay events omit nicknames and individual scores. Choose **No thanks** or start playing to leave both off. The offline game contains neither service.

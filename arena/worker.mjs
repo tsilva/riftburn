@@ -2,6 +2,8 @@ import {DurableObject,RpcTarget} from 'cloudflare:workers';
 
 // NICKNAME_POLICY
 
+// ACTIVITY_HISTORY
+
 // The build inlines the same rules as Solo Match without the rendering loop.
 export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,scoreFloor=()=>0,roomIndex=0,report=()=>{}){
   const gold='#ffb549',fire='#ff4a21',sound=()=>{};
@@ -243,16 +245,44 @@ function inputs(rooms){
   return new Response(null,{status:101,webSocket:client});
 }
 
+// The static site can serve the lock screen to anyone. Only the match
+// host can issue a session or authorize a read, including on workers.dev.
+async function statsRequest(request,url,rooms){
+  const origin='https://riftburn.tsilva.eu';
+  const headers={'Cache-Control':'no-store','Access-Control-Allow-Origin':origin,
+    'Access-Control-Allow-Methods':'GET, POST, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers':'Authorization','Access-Control-Max-Age':'600'};
+  const reject=status=>new Response(null,{status,headers});
+  if(request.headers.has('Origin')&&request.headers.get('Origin')!==origin)return reject(403);
+  if(request.method==='OPTIONS')return reject(204);
+  const session=url.pathname==='/stats/session';
+  try{
+    if(session&&request.method==='POST'){
+      const length=Number(request.headers.get('Content-Length'));
+      if(!/^text\/plain(?:;|$)/i.test(request.headers.get('Content-Type')??'')||
+         !Number.isInteger(length)||length<12||length>32)return reject(400);
+      const pin=await request.text();
+      if(!/^[0-9]{12,32}$/.test(pin))return reject(400);
+      const result=await host(rooms).openStats(pin);
+      return result.status?reject(result.status):Response.json(result,{headers});
+    }
+    if(request.method!==(session?'DELETE':'GET'))return reject(405);
+    const auth=request.headers.get('Authorization')?.match(/^Bearer ([0-9a-f-]{36})$/);
+    if(!auth)return reject(401);
+    const data=await host(rooms).authorizedStats(auth[1],url.pathname);
+    if(data===null)return reject(401);
+    return session?reject(204):Response.json(data,{headers});
+  }catch{return reject(503)}
+}
+
 export default {
   fetch(request,env,ctx){
     const url=new URL(request.url);
     if(['/scores','/scores/mixed','/scores/players'].includes(url.pathname)&&request.method==='GET'){
       return highScores(url,env.ROOM,ctx).catch(()=>new Response(null,{status:503,headers:{'Cache-Control':'no-store'}}));
     }
-    if(url.pathname==='/stats'&&request.method==='GET'){
-      const headers={'Cache-Control':'no-store','Access-Control-Allow-Origin':'*'};
-      return host(env.ROOM).readStats().then(data=>Response.json(data,{headers}))
-        .catch(()=>new Response(null,{status:503,headers}));
+    if(['/stats','/stats/history','/stats/session'].includes(url.pathname)){
+      return statsRequest(request,url,env.ROOM)
     }
     if(url.pathname==='/health')return Response.json({arenas:arenaCount,capacity,protocol:1,transport:'split'},{headers:{'Cache-Control':'no-store'}});
     if(!['/ws','/input','/friends'].includes(url.pathname))return new Response(null,{status:404});
@@ -267,6 +297,54 @@ export default {
 
 export class Crucible extends DurableObject {
   rooms=new Map();
+  sessions=new Map();
+  failures=[];
+  openStats(pin){
+    const secret=this.env?.RIFTBURN_STATS_PIN;
+    if(typeof secret!=='string'||!/^[0-9]{12,32}$/.test(secret))return {status:503};
+    const now=Date.now();
+    // Bound guesses across the entire account, independent of source IP.
+    this.failures=this.failures.filter(at=>now-at<60000);
+    if(this.failures.length>=8)return {status:429};
+    const bytes=new TextEncoder();
+    if(!crypto.subtle.timingSafeEqual(bytes.encode(pin.padEnd(32)),bytes.encode(secret.padEnd(32)))){
+      this.failures.push(now);
+      return {status:401}
+    }
+    for(const [key,until] of this.sessions)if(until<=now)this.sessions.delete(key);
+    if(this.sessions.size>=16)this.sessions.delete(this.sessions.keys().next().value);
+    const token=crypto.randomUUID(),ttl=30*60000;
+    this.sessions.set(token,now+ttl);
+    return {token,ttl}
+  }
+  async authorizedStats(token,path){
+    if(!(this.sessions.get(token)>Date.now()))return null;
+    if(path==='/stats/session')return this.sessions.delete(token);
+    if(path==='/stats/history')return this.readHistory();
+    if(path!=='/stats')return null;
+    const privateArenas=[];
+    for(const arena of privateKeys){
+      const room=this.rooms.get(arena);
+      if(!room?.match||!room.invite)continue;
+      const {map,humans}=room.match.status();
+      if(humans)privateArenas.push({arena,map,humans,code:room.invite.slice('riftburn-'.length)});
+    }
+    return {...await this.readStats(),privateArenas}
+  }
+  history=new ActivityHistory(this.ctx.storage.kv);
+  online=0;
+  sample(now,joined=false){
+    try{
+      this.history.sample(now,this.online,joined);
+    }catch{
+      // Do not block gameplay or present incomplete history as zero.
+      this.historyFailed=true;
+    }
+  }
+  async readHistory(){
+    if(this.historyFailed)throw Error('History unavailable');
+    return this.history.read(Date.now())
+  }
   // Keep only recent public events in memory. A busy room can fill the feed
   // in under a minute, so count frags independently in one-second buckets.
   events=[];
@@ -447,7 +525,11 @@ class Arena {
   remove(id,code=1000){
     const c=this.clients.get(id);
     if(!c)return;
-    if(!c.pending&&!c.privateMatch)this.match?.presence('leave',id);
+    if(!c.pending&&!c.privateMatch){
+      this.host.sample(Date.now());
+      this.host.online--;
+      this.match?.presence('leave',id);
+    }
     this.clients.delete(id);
     try{c.ws?.close(code)}catch{}
     this.sync();
@@ -457,6 +539,7 @@ class Arena {
     for(const [id,c] of this.clients)if(now-c.last>(c.pending?5000:22000))this.remove(id,4000);
     if(!this.clients.size)return;
     if(![...this.clients.values()].some(p=>!p.pending&&!p.watch))return;
+    if(this.scoreKey)this.host.sample(now);
     const snapshot=this.match.step((now-this.last)/1000,this.waiting);
     this.last=now;
     // Acknowledge the most recent control on the already scheduled frame.
@@ -482,7 +565,11 @@ class Arena {
   }
   admit(c){
     this.sync();
-    if(!c.privateMatch)this.match.presence('join',c.id);
+    if(!c.privateMatch){
+      this.host.online++;
+      this.host.sample(Date.now(),true);
+      this.match.presence('join',c.id);
+    }
   }
   attachInput(key){
     for(const c of this.clients.values()){

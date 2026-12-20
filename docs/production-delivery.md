@@ -21,7 +21,7 @@ previous promoted index, but still verifies every public object. Both paths
 match early artifact IDs, transfer mode and manifest to the completed stage
 before promotion. Failed staging may leave unused immutable assets or maps.
 
-The website rewrites `/stats` to the same entry page with a no-store response. The entry loads the dashboard module on that path and starts the game elsewhere. The dashboard reads uncached snapshots from the arena Worker. When introducing this route, release the Worker before the website. Verify the Worker returns ten public arenas and check the dashboard's Live indicator. A failed request must show a reconnecting state.
+The website rewrites `/stats` to the same entry page with a no-store response. The entry loads the dashboard module on that path and starts the game elsewhere. The lock screen is public. The arena Worker enforces dashboard access on every read, including direct requests to its own hostname. See [Dashboard access](#dashboard-access) before releasing either component.
 
 Only the canonical homepage has a one-day Cloudflare lifetime.
 Browsers revalidate it. After promotion or rollback, the isolated purge
@@ -199,6 +199,20 @@ The `r2` section in `.github/scripts/production-delivery.json` selects this prof
 
 The [Production Delivery skill](https://github.com/tsilva/private-skills/tree/main/skills/private-skills_production-delivery) maintains this scaffold.
 
+## Dashboard access
+
+Store a random 16-digit `RIFTBURN_STATS_PIN` in the approved Infisical Production project. Keep its value out of Git, build inputs, logs and browser bundles. The Worker accepts 12 to 32 digits and denies login if the secret is missing or malformed. The game remains public.
+
+The arena uploader reads only `RIFTBURN_WORKER_TOKEN` and `RIFTBURN_STATS_PIN` from the root of Riftburn’s `prod` environment. Each read uses its own single-use OIDC login. Only the PIN becomes a `secret_text` binding on `riftburn-arena`. The Worker and its bindings are uploaded together. Unexpected bindings, invalid credentials and missing secrets stop publication.
+
+When updating the uploader, commit its reviewed source first. Pin `arena-delivery.yml` to that full commit and match the Infisical identity’s `job_workflow_ref` to the same revision. Keep all other trust conditions in place. Verify both pins and the key allowlist before provisioning. Rotate the PIN in Infisical, then dispatch Arena delivery to activate the change. Preserve authorization on rollback.
+
+Enter the PIN on `/stats` or use `/stats#pin=<digits>`. Treat the full link as a password. Anyone who obtains it can read and use private invite codes. Avoid query parameters, shared bookmarks and screenshots containing the link. The page clears the fragment before posting the PIN in the HTTPS body to `/stats/session`. Eight failed attempts in one minute temporarily block further attempts across the match host. The server and page keep sessions in memory for up to 30 minutes. Locking sends a DELETE request. Reloading the page, restarting the host or exceeding 16 sessions can require another login.
+
+Release the Worker first. Verify unauthenticated GET requests to `/stats` and `/stats/history` return 401 and the public game still works. Then release the website. Check the lock screen, sign in without logging credentials, verify **Live**, ten public arenas, the private list and both chart ranges, then lock and verify access is revoked. All dashboard responses bypass shared caches.
+
+The matchmaker records public admissions and per-minute peak occupancy in 169 rotating hourly slots in SQLite-backed Durable Object storage. It writes on admission and once per active minute, with no background polling of empty rooms. History contains only aggregate counts. No earlier traffic is backfilled. The chart marks incomplete coverage until a full window is available.
+
 ## Multiplayer arenas
 
 CI builds and tests the standalone arena module from the browser game rules. Run `pnpm arena` locally to inspect the module. All rooms, matchmaking, invitations, input sessions and scores use one SQLite Durable Object named `matchmaker`. Reusing that name preserves the existing leaderboard. The Worker validates upgrades and forwards each primary socket to this object once. The public `/health` endpoint reports the public arena count, per-room seat limit, browser protocol version and input transport.
@@ -291,7 +305,7 @@ The matchmaker reads the lowest displayed overall score once on a cold start and
 
 Each snapshot carries the map index, round number, remaining seconds and intermission countdown. The Worker sets one wall-clock deadline, independent of the physics tick rate. Late arrivals take the current state without restarting the clock. Deployments can disconnect players and reset the match.
 
-For a compatible server update, dispatch **Arena delivery** on main after the exact commit passes CI, then verify the WebSocket before dispatching **Production delivery**. The pinned reusable uploader retrieves only the CI artifact and the Worker-specific deployment credential via GitHub OIDC. Keep the workflow pin and the Infisical identity's bound claims in sync. Rotate the scoped credential in Infisical before expiry. The server requires no runtime secrets. Roll back by restoring the known-good game and Worker sources, passing CI and repeating delivery.
+For a compatible server update, dispatch **Arena delivery** on main after the exact commit passes CI, then verify the WebSocket before dispatching **Production delivery**. Follow the [dashboard secret delivery requirements](#dashboard-access) along with the Worker-specific deployment credential and CI artifact checks. Keep the workflow pin and the Infisical identity's bound claims in sync. Rotate the scoped credential in Infisical before expiry. Roll back by restoring the known-good game and Worker sources, passing CI and repeating delivery.
 
 For an authorized production check, run `node tests/shared-host.mjs --live` with Node 24.2 or newer. It briefly connects two players to a public room and two pairs to separate private rooms. The opt-in `probe=host` handshake returns a random marker generated once per active Durable Object instance. The check compares all six markers during overlapping play, checks roster isolation, matches frames within each pair and verifies input acknowledgements. Normal connections omit the marker. It changes on object restart and carries no credentials or durable ID.
 

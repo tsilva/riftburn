@@ -163,3 +163,111 @@ body.stats{
  .stats h2{font-size:15px}
  .stats .back{font-size:10px}
 }
+
+#history{margin-top:20px;--violet:#b3a3ff}
+#history .toolbar{height:60px}
+#history .toggle button[aria-pressed=true]{background:#48291e;color:#ffa16c}
+.summary,.summary div{display:flex;align-items:center}
+.summary{gap:26px;margin:0 22px 23px;color:#cecad4;font-size:13px;font-weight:550}
+.summary div{gap:9px}
+.summary b{color:#fff7eb;font:normal 30px/1 Impact,Haettenschweiler,"Arial Narrow",sans-serif}
+.summary div:before{content:'';display:block;width:11px;height:11px;border-radius:2px;background:var(--violet)}
+.summary .peak:before{background:var(--orange);height:4px;width:16px}
+.summary .interval{margin-left:auto;color:var(--muted);font-size:12px;font-weight:400}
+.chart{margin:0 62px 42px 54px;height:155px;position:relative}
+.graph,.chart input,.graph svg{height:100%;width:100%;position:absolute;inset:0}
+.graph svg{stroke:none;overflow:visible}
+.chart input{appearance:none;opacity:0;margin:0;cursor:crosshair;touch-action:pan-y}
+.chart:has(input:focus-visible){outline:1px solid var(--orange);outline-offset:5px}
+.chart :is(.tick,.axis){position:absolute;font:11px/1.2 ui-monospace,Menlo,monospace;white-space:nowrap;color:var(--muted)}
+.chart .tick{top:calc(100% + 13px);transform:translateX(-50%)}
+.chart .axis{transform:translateY(-50%)}
+.chart .left{right:calc(100% + 12px);color:#ffac7e}
+.chart .right{left:calc(100% + 12px);color:var(--violet)}
+.graph i,.chart output,.chart .cursor{position:absolute;pointer-events:none}
+.graph i{border-radius:100%;width:6px;height:6px;background:#ff985b;transform:translate(-50%,-50%)}
+.graph i.high{background:#ffdf92;box-shadow:0 0 0 3px #f86c24,0 0 12px #fa7b39;width:7px;height:7px}
+.chart .cursor{height:100%;width:1px;background:#ffdeaa99}
+.chart output{top:4px;transform:translateX(-50%);white-space:pre;text-align:center;padding:8px 11px;background:#111116f7;border:1px solid #62565a;box-shadow:0 4px 12px #0005;border-radius:6px;color:#ffddbe;font:600 12px/1.6 system-ui}
+.history-note:not(:empty){border-top:1px solid var(--line);padding:10px 21px;color:#c5bdce;font-size:13px}
+@media(max-width:900px){
+ .summary{flex-wrap:wrap;gap:12px 24px;margin-inline:14px}
+ .summary .interval{margin:0}
+}
+@media(max-width:650px){
+ #history{margin-top:12px}
+ #history .toolbar{height:54px}
+ #history .toggle button{font-size:12px;padding:5px 9px}
+ .summary{font-size:12px;gap:9px 18px;margin:0 12px 22px}
+ .summary .interval{width:100%;font-size:11px}
+ .summary div{display:grid;grid-template-columns:12px auto;gap:4px 6px}
+ .summary .peak:before{width:12px}
+ .summary b{grid-column:1/3;grid-row:1;font-size:26px}
+ .chart{margin:0 35px 36px;height:125px}
+ .chart .minor{display:none}
+ .chart :is(.tick,.axis){font-size:9px}
+ .chart .left{right:calc(100% + 6px)}
+ .chart .right{left:calc(100% + 6px)}
+ .graph i:not(.high){width:4px;height:4px}
+ .chart output{font-size:10px}
+}
+@media(max-width:390px){
+ #history .toggle button{font-size:11px;padding-inline:6px}
+ .summary{font-size:10px;gap:9px}
+}
+
+.arena-list{display:grid;gap:16px;min-width:0}
+#private .toolbar{height:60px}
+#private .toolbar>span{font-size:12px;color:var(--muted)}
+#private h2 svg,.parties>div>span:first-child{color:#b3a3ff}
+#private p{margin:0 20px 17px;color:var(--muted);font-size:13px}
+#private .columns,.parties>div{display:grid;grid-template-columns:13% 38% 16% 33%;align-items:center;padding:0 21px}
+#private .columns span:last-child{text-align:left}
+.parties>div{min-height:56px}
+.parties>div+div{border-top:1px solid var(--line)}
+.parties span,.parties button{display:flex;align-items:center;gap:9px}
+.parties img{width:53px;height:30px;image-rendering:pixelated;border-radius:4px}
+.parties svg{width:15px;height:15px}
+.parties .count{gap:0}
+.stats .parties button{justify-content:space-between;color:#d9ceff;min-height:40px;position:relative}
+.parties code{font:600 13px ui-monospace,Menlo,monospace;letter-spacing:.4px}
+.stats .parties button:hover{color:white}
+.parties .copied:after{content:'Copied';position:absolute;inset:0;background:var(--surface);color:#6be3ab;display:grid;place-items:center}
+@media(max-width:1110px){
+ #private .columns,.parties>div{padding-inline:14px;grid-template-columns:13% 35% 15% 37%}
+ .parties code{font-size:12px;letter-spacing:0}
+ .parties img{width:36px;height:26px}
+}
+@media(max-width:600px){
+ .arena-list{gap:12px}
+ #private .toolbar{height:52px}
+ #private .columns{display:none}
+ #private p{margin:0 12px 12px}
+ .parties>div{grid-template-columns:48px 1fr auto;padding:10px 12px;border-top:1px solid var(--line)}
+ .parties button{grid-column:2/4}
+ .stats .parties button{min-height:30px;justify-content:start}
+ .parties code{font-size:13px;letter-spacing:.4px}
+ .parties .count small{margin-right:0}
+}
+
+.stats #lock{display:grid;place-items:center;width:34px;height:34px;color:#cec9d3;border:1px solid #47444f;border-radius:6px}
+.stats #lock:hover{color:white;background:#312d36}
+.stats .gate{margin:clamp(36px,12vh,150px) auto;width:min(92%,460px);border:1px solid #453339;border-radius:12px;overflow:hidden;background:var(--surface)}
+.stats .gate header{padding:42px 28px;border:none;border-bottom:1px solid var(--line);border-radius:0}
+.stats .gate header:after{background:linear-gradient(90deg,#18161c 5%,#18161cd9 38%,transparent 80%)}
+.gate .panorama{width:auto;right:-22px;left:auto}
+.stats .gate h1{font-size:41px;max-width:180px}
+.gate form{display:grid;gap:14px;padding:27px}
+.stats .gate label{background:none;border:none;display:flex;align-items:center;gap:8px;font-weight:600}
+.stats .gate label svg{position:static;color:var(--orange);height:18px;width:18px}
+.gate input{font-size:18px;padding:11px 12px;width:100%;border:1px solid #514951;border-radius:5px;letter-spacing:3px;background:#101015}
+.stats .gate button{background:#ff8045;color:#20120c;font-weight:700;border-radius:5px;padding:13px}
+.gate p{font-size:13px;margin:0 0 6px;color:#c5bdce}
+@media(max-width:470px){
+ .stats #lock{width:26px;height:30px}
+ .stats nav .wrap{gap:7px}
+ .stats .status{font-size:9px}
+ .stats .back{font-size:10px}
+ .stats .brand b{font-size:18px}
+ .stats .brand img{width:24px}
+}

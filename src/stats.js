@@ -1,11 +1,27 @@
-import {readStats} from './stats-data.js';
+import {privateView} from './stats-private.js';
+import {historyView} from './stats-history.js';
+import {readStats,openSession} from './stats-data.js';
 import {landscape} from './stats-art.js';
 import styles from './stats.css?inline';
 import skull from './favicon.svg?inline';
 
+// Clear the fragment before rendering, fetching or starting any timers.
+function takePin(){
+ const pin=new URLSearchParams(location.hash.slice(1)).get('pin');
+ if(location.hash||new URLSearchParams(location.search).has('pin'))history.replaceState(null,'','/stats');
+ return pin
+}
+let linkPin=takePin(),submitPin;
+addEventListener('hashchange',()=>{
+ const pin=takePin();
+ if(pin)submitPin?.(pin)
+});
 const maps=__ARENAS__.map(({name,sheet})=>({name,art:landscape(sheet)}));
 const demo=import.meta.env.DEV&&new URLSearchParams(location.search).get('preview');
 const icons={
+ lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3',
+ copy:'M9 9h11v12H9zM5 16H3V3h11v2',
+ trend:'M2 19h20M3 14l6-6 4 4 8-8m-6 0h6v6',
  people:'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 4a4 4 0 0 1 0 7m1 4q5 0 5 6',
  arena:'m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5',
  frag:'M12 2v5m0 10v5M2 12h5m10 0h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 12h.01',
@@ -23,24 +39,75 @@ style.textContent=styles;
 document.head.append(style);
 document.title='Arena stats | Riftburn';
 document.body.className='stats';
+const brand='<a class="brand" href="/"><img src="'+skull+'" alt=""><b>RIFTBURN</b></a>';
+const back='<a class="back" href="/">'+icon('back')+' Back to game</a>';
+if(demo&&demo!=='lock')dashboard();
+else unlock();
+linkPin=null;
+
+function unlock(){
+ document.body.innerHTML=`
+  <nav><div class="wrap">${brand}${back}</div></nav>
+  <main class="gate">
+   <header>
+    <img alt="" class="panorama" src="${landscape()}">
+    <h1>Arena stats</h1>
+   </header>
+   <form autocomplete="off">
+    <label for="pin">${icon('lock')} Dashboard PIN</label>
+    <input id="pin" inputmode="numeric" type="password" maxlength="32" required
+     autocomplete="off" pattern="[0-9]{12,32}" aria-describedby="hint">
+    <p id="hint" role="status">Enter your PIN to view player activity and private arenas.</p>
+    <button type="submit">Unlock dashboard</button>
+   </form>
+  </main>`;
+ const form=$('.gate form'),field=$('#pin'),hint=$('#hint'),submit=form.querySelector('button');
+ async function login(pin){
+  if(submit.disabled)return;
+  field.value='';
+  submit.disabled=field.disabled=true;
+  hint.textContent='Checking PIN…';
+  let session;
+  try{
+   session=await openSession(pin);
+  }catch{
+   hint.textContent='Cannot reach the arena server. Try again.';
+  }
+  if(session?.request){
+   submitPin=null;
+   return dashboard(session)
+  }
+  if(session)hint.textContent=session.error;
+  submit.disabled=field.disabled=false;
+  field.focus()
+ }
+ submitPin=login;
+ form.onsubmit=e=>{e.preventDefault();login(field.value)};
+ if(linkPin)login(linkPin);else field.focus()
+}
+
+function dashboard(session){
 document.body.innerHTML=`
  <nav><div class="wrap">
-  <a class="brand" href="/"><img src="${skull}" alt=""><b>RIFTBURN</b></a>
+  ${brand}
   <div class="status" role="status">Connecting</div>
-  <a class="back" href="/">${icon('back')} Back to game</a>
+  <button id="lock" title="Lock dashboard" aria-label="Lock dashboard">${icon('lock')}</button> ${back}
  </div></nav>
  <main class="wrap">
   <header>
    <img alt="" class="panorama" src="${landscape()}">
    <h1>Arena stats</h1>
    <dl>
-    <div><dt>${icon('people')} Humans online</dt><dd id="humans">–</dd></div>
-    <div><dt>${icon('arena')} Active arenas</dt><dd id="active">–</dd></div>
+    <div><dt>${icon('people')} Public players</dt><dd id="humans">–</dd></div>
+    <div><dt>${icon('arena')} Public arenas</dt><dd id="active">–</dd></div>
     <div title="Frags earned by humans in the past minute"><dt>${icon('frag')} Frags <span>/ min</span></dt><dd id="frags">–</dd></div>
    </dl>
   </header>
   <div class="notice" role="alert" hidden></div>
+  <section id="history" aria-labelledby="history-title"></section>
   <div class="panels">
+   <div class="arena-list">
+   <section id="private" aria-labelledby="private-title"></section>
    <section aria-labelledby="arenas-title">
     <div class="toolbar">
      <h2 id="arenas-title">${icon('arena')} Public arenas</h2>
@@ -49,6 +116,7 @@ document.body.innerHTML=`
     <div class="columns"><span>Arena</span><span>Map</span><span>Humans</span><span>Time left</span></div>
     <div id="rows"></div>
    </section>
+   </div>
    <section id="activity" aria-labelledby="stream-title">
     <div class="toolbar">
      <h2 id="stream-title">${icon('stream')} Player activity</h2>
@@ -58,7 +126,7 @@ document.body.innerHTML=`
      </select>${icon('down')}</label>
      <button id="pause" aria-label="Pause feed" title="Pause feed">${icon('pause')}</button>
     </div>
-    <div class="scope"><span>Humans only</span><button hidden id="clear"></button><span id="paused" hidden>Paused</span></div>
+    <div class="scope"><span>Public players</span><button hidden id="clear"></button><span id="paused" hidden>Paused</span></div>
     <ol aria-label="Recent human activity"></ol>
    </section>
   </div>
@@ -67,7 +135,10 @@ document.body.innerHTML=`
 let data,received,paused,selected=-1,activeOnly=false,frozenAt;
 const elapsed=()=>Math.floor(((frozenAt??performance.now())-received)/1000);
 const rows=$('#rows'),list=$('ol'),filter=$('select'),clear=$('#clear');
-const buttons=document.querySelectorAll('.toggle button');
+const buttons=document.querySelectorAll('.panels .toggle button');
+$('#lock').onclick=()=>session?session.lock():location.replace('/stats?preview=lock');
+historyView($('#history'),demo,icon,session?.request);
+const privateRooms=privateView($('#private'),maps,icon);
 function empty(root,message){
  const note=document.createElement('div');
  note.className='empty';note.textContent=message;
@@ -189,7 +260,7 @@ $('#pause').onclick=()=>{
 
 async function read(){
  if(demo)return (await import('./stats-preview.js')).preview(demo);
- return readStats(maps.length)
+ return readStats(maps.length,session.request)
 }
 let timer,pending=false,delay=0;
 async function refresh(){
@@ -203,6 +274,7 @@ async function refresh(){
   $('.notice').hidden=true;
   $('.status').textContent=demo?'Preview':'Live';
   $('.status').className='status '+(demo?'demo':'live');
+  privateRooms(data.privateArenas);
   renderArenas();if(!paused&&changed)renderFeed();updateTimers()
  }catch{
   frozenAt??=performance.now();
@@ -221,3 +293,4 @@ empty(rows,'Loading arenas…');empty(list,'Loading player activity…');
 document.addEventListener('visibilitychange',refresh);
 setInterval(()=>{if(!document.hidden)updateTimers()},1000);
 refresh();
+}
