@@ -9,7 +9,6 @@ import {connectRoom,readHighScores,inviteCode} from './room.js';
 import {model,modelAspect,tintedSprites} from './models.js';
 import {pickupFrames,equipArt,collectibleArt} from './armory.js';
 import {mapSprites} from './map-art.js';
-import {createEnemyLighting} from './enemy-light.js';
 import {rosterLoader} from './match-art.js';
 import {matchLoader} from './match-loader.js';
 import {offerMonitoring} from './monitoring.js';
@@ -337,6 +336,11 @@ function canWalk(i,j){
 }
 function jump(p){
  if(!p||p.dead)return false;
+ if(p.grip){
+  if(p.grip.climb>=0)return false;
+  p.grip.climb=0;if(p===me)sound('jump',.65);
+  return true
+ }
  if(p.airJumped)return human(p)&&(!room||p!==me||canGrapple)&&wallKick(p);
  if(!p.air&&p.carryUntil>clock)p.glide=clock+.28;
  // Reset vertical speed so the second press also works on the way down.
@@ -348,7 +352,7 @@ function jump(p){
 // A spent dash stays on the fighter until landing, even after a double jump.
 const dashDuration=.16,dashDistance=3.2;
 function airDash(p,f,l,angle){
- if(!p?.air||p.dead||p.dash&&(p.dash.t>0||!hasPower(p,'HASTE')))return false;
+ if(!p?.air||p.dead||p.grip||p.dash&&(p.dash.t>0||!hasPower(p,'HASTE')))return false;
  const a=angle+(f||l?atan2(l,f):0);
  p.dash={x:cos(a),y:sin(a),t:dashDuration};
  if(p===me)sound('jump',.48);
@@ -389,6 +393,7 @@ function landingPoint(p){
  return best
 }
 function gravity(p,dt){
+ if(p.grip){if(p===me)cameraZ=p.z;return}
  const z=standingZ(p.x,p.y,activeLevel,playerRadius,p.z+(p.air?.001:.181));
  // A wall kick after a high double jump can otherwise put the whole
  // snapshot outside the altitude range supported by online clients.
@@ -403,7 +408,8 @@ function gravity(p,dt){
    if(p===me&&!p.dead&&p.vz<-3){land=min(.085,-p.vz*.011);sound('land',.42)}
    p.refunded=false;
    if(human(p)){
-    p.wallUsed=false;p.carryUntil=hypot(p.vx,p.vy)>6?clock+.14:0;p.hook=null
+    p.wallUsed=false;p.carryUntil=hypot(p.vx,p.vy)>6?clock+.14:0;
+    if(!p.cable||p.cable.age>=p.cable.cast)p.hook=null
    }
    p.z=z;p.dash=p.landing=null;p.air=p.airJumped=false;p.boost=false;p.lift=0;p.vz=0
   }
@@ -1258,6 +1264,7 @@ function walkSpeed(p){
  return p.air||p.dead?0:hypot(p.vx,p.vy)
 }
 function drive(p,dt,f,l,sprint){
+ if(p.grip){holdLedge(p,dt,f,l);return}
  const lift=lifts[p.lift];
  const speed=(hasPower(p,'HASTE')?2:1)*(p.speedUntil>clock?1.38:p.heat>=50?1.14:1)*(lift?(sprint&&p.lift===3?14:lift.carry):sprint?6.6:4.65)/max(1,hypot(f,l));
  // Turning the camera alone does not turn the jump. Coast when released.
@@ -1265,7 +1272,8 @@ function drive(p,dt,f,l,sprint){
  const k=1-Math.exp(-(carry?1.7:lift?(f||l?4:1):p.boost?1.2:14)*dt);
  p.vx+=((cos(p.angle)*f-sin(p.angle)*l)*speed-p.vx)*k;
  p.vy+=((sin(p.angle)*f+cos(p.angle)*l)*speed-p.vy)*k;
- if(p.hook)pull(p);
+ if(p.hook)pull(p,dt);
+ if(p.grip)return;
  const x=p.x,y=p.y,before=floor(x)+floor(y)*N;
  // Add a short horizontal impulse without changing the existing jump arc.
  let dx=p.vx*dt,dy=p.vy*dt;
@@ -1274,6 +1282,8 @@ function drive(p,dt,f,l,sprint){
   dx+=p.dash.x*d;dy+=p.dash.y*d;p.dash.t-=step
  }
  move(p,dx,dy);
+ // Let ramps, lift pads and rocket boosts complete their intended arcs.
+ if(!p.hook&&!p.boost&&!p.lift&&p.air&&p.vz<0&&f>0&&(!room||p!==me||canGrip))catchEdge(p);
  // Count distance actually covered, before a portal can move the pilot.
  if(hypot(dx,dy)>3*dt&&hypot(p.x-x,p.y-y)>3*dt)p.movingUntil=clock+.18;
  if(!p.anchor||dist(p,p.anchor)>1)p.anchor={x:p.x,y:p.y,time:clock};
@@ -1292,6 +1302,7 @@ function resetTrigger(p){
  p.charge=0;p.queuedRail=null;p.pressed=false
 }
 function trigger(p,dt,down,tapped){
+ if(p.grip){resetTrigger(p);return}
  if(reloading(p)){resetTrigger(p);return}
  if(p.gun!==3){
   resetTrigger(p);
@@ -1346,7 +1357,7 @@ const manualPickupBit=8;
 let dashPressed=false,canKeepGun=false,canAimSteep=false,canSendArcView=false;
 let fangPressed=false,canSlash=false;
 const quickBit=16,hookBit=32;
-let canGrapple=false,canAnchor=false,hookHeld=false;
+let canGrapple=false,canAnchor=false,canGrip=false,hookHeld=false,clickUntil=0;
 const arena={
  paused:()=>mode==='menu',
  suspended:()=>!!(me.dead||nextIn),
@@ -1401,6 +1412,7 @@ const arena={
   const pitch=canAimSteep?look:clamp(look,-.52,.4);
   const data=[+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown),+!!keys.KeyD-!!keys.KeyA,
     +!!(keys.ShiftLeft||keys.ShiftRight)+(dashPressed?2:0),me.angle,pitch,me.gun|(fangPressed&&canSlash?quickBit:0)|(!opts.autoEquip&&canKeepGun?manualPickupBit:0),mouse||held||keys.KeyJ?1:cancelFire?-1:0,jumpSeq];
+  if(clickUntil&&clock>=clickUntil)hook(false);
   if(canGrapple&&hookHeld&&!me.dead&&!nextIn&&!document.hidden)data[5]|=hookBit;
   // Only the coil needs the shooter's viewport. Older arenas require eight fields.
   if(canSendArcView&&me.gun===4)data.push(screenEl.width,screenEl.height-50);
@@ -1435,6 +1447,10 @@ const arena={
     manualPickup:true,steepAim:true,arcView:true,crowded:activeLevel.crowded,
     magazines,
     // Keep these optional so an older browser can keep playing mid-round.
+    grips:players.filter(p=>p.peer&&!p.dead&&p.grip)
+     .map(({slot,grip:g})=>[slot,g.x,g.y,g.z,g.dx,g.dy,quant(g.climb)]),
+    cables:players.filter(p=>p.peer&&!p.dead&&p.hook&&!p.hook.dead&&p.cable)
+     .map(({slot,cable:c,air})=>[slot,quant(c.age),quant(c.cast),quant(c.reel),c.dx,c.dy,+air]),
     anchors:players.filter(p=>p.peer&&!p.dead&&p.hook?.fixed)
      .map(({slot,hook:q})=>[slot,q.x,q.y,quant(q.z)]),
     combat:players.flatMap(p=>{
@@ -1442,7 +1458,7 @@ const arena={
      const flags=+p.wallUsed+2*p.blast+4*Number(underPressure(p));
      if(!flags&&!p.heat&&!p.hook&&max(p.hookReady,p.carryUntil,p.glide,p.cut,p.speedUntil)<=clock)return [];
      return [[p.slot,quant(p.heat),quant(p.frenzyUntil),flags,
-      p.hook&&!p.hook.dead&&!p.hook.fixed?p.hook.slot:-1,quant(p.hookEnd),quant(p.hookReady),
+      p.hook&&!p.hook.dead&&!p.hook.fixed?p.hook.slot:-1,quant(min(p.hookEnd,clock+.68)),quant(p.hookReady),
       quant(p.carryUntil),quant(p.glide),quant(p.cut),quant(p.speedUntil)]]
     }),
     openings:players.filter(p=>!p.peer&&!p.dead&&max(p.stagger,p.exposed)>clock)
@@ -1478,7 +1494,7 @@ const arena={
       magazines.push([p.slot,loaded(p,p.gun)]);
      if(p.dead&&!v[9])v[9]=.001; // Don't round the last fraction of a tick into a live player.
      if(p.gun===fang)v[6]=1; // Older pages can display Pulse in its place.
-     let air=p.lift?p.lift+2:p.boost?2:+p.air;
+     let air=p.lift?p.lift+2:p.boost?2:+(p.air||!!p.hook);
      if(p.z<0||p.z>5||!free(p.x,p.y)){
       const spot=landingPoint(p);
       if(p.lift===3&&p.z>5&&p.x>=1&&p.y>=1&&p.x<=N-1&&p.y<=N-1&&(p.z>=6||free(p.x,p.y))){
@@ -1646,6 +1662,7 @@ const arena={
    Object.assign(p,{heat,frenzyUntil,hook,hookEnd,hookReady,carryUntil,glide,cut,speedUntil,
     wallUsed:!!(flags&1),blast:!!(flags&2),danger:!!(flags&4)})
   }
+  if(s.combat)for(const p of next)if(p.peer&&p.heat==null)resetCombat(p);
   const anchors=s.anchors??[];
   if(!Array.isArray(anchors)||anchors.length>combat.length)return false;
   for(const row of anchors){
@@ -1656,7 +1673,26 @@ const arena={
       abs(surfaceZ(x,y,level)-z)>.001)return false;
    p.hook={fixed:true,x,y,z}
   }
-  if(s.combat)for(const p of next)if(p.peer&&p.heat==null)resetCombat(p);
+  // Legacy peers see a short airborne hook. New peers restore the actual
+  // cast and pull times, including grounded movement while the cable flies.
+  const cables=s.cables??[],grips=s.grips??[];
+  if(!Array.isArray(cables)||cables.length>combat.length||!Array.isArray(grips)||grips.length>next.length)return false;
+  for(const row of cables){
+   if(!finiteList(row,7))return false;
+   const [slot,age,cast,reel,dx,dy,air]=row,p=bySlot(slot);
+   if(!p?.hook||p.cable||age<0||cast<.22||cast>.35||reel<.43||reel>.91||
+      age>cast+reel+.182||![0,1].includes(air)||![0,1].includes(abs(dx)+abs(dy))||
+      !Number.isInteger(dx)||(!p.hook.fixed&&(dx||dy)))return false;
+   p.cable={age,cast,reel,dx,dy};p.air=!!air
+  }
+  for(const row of grips){
+   if(!finiteList(row,7))return false;
+   const [slot,x,y,z,dx,dy,climb]=row,p=bySlot(slot);
+   if(!p?.peer||p.dead||p.grip||p.hook||!p.air||abs(dx)+abs(dy)!==1||!Number.isInteger(dx)||
+      (climb!==-1&&(climb<0||climb>climbTime))||hypot(p.x-x,p.y-y)>lipOffset+.002||
+      abs(p.z-z)>hangDepth+.002||!gripFits(x,y,z,dx,dy,level))return false;
+   p.grip={x,y,z,dx,dy,climb}
+  }
   for(const row of openings){
    if(!finiteList(row,3))return false;
    const [slot,stagger,exposed]=row,p=bySlot(slot);
@@ -1822,18 +1858,23 @@ const arena={
   secondsLeft=left;nextIn=wait;champion=s.champion??null;
   // Resolve the listener before playing any events, regardless of roster order.
   if(!first&&!local.dead&&!me.dead){
-   local.angle=me.angle;
+   if(!local.grip)local.angle=me.angle;
    if(local.frenzyUntil>s.t&&local.frenzyUntil!==me.frenzyUntil)sound('power');
-   if(!local.hookReady&&me.hookReady>s.t)notify('HOOK READY');
+   if(!local.hookReady&&me.hookReady>s.t){
+    if(clickUntil)hook(false);
+    notify('HOOK READY')
+   }
    if(local.speedUntil>s.t&&local.speedUntil!==me.speedUntil)notify('PERFECT DODGE');
    if(!hookHeld)local.hook=null;
+   if(local.grip&&!me.grip){look=.48;land=0;sound('land',.55)}
+   if(me.grip&&!local.grip)look=0;
    if(local.air&&me.airJumped)local.airJumped=true;
    if(local.air&&me.dash&&!local.dash){
     if(local.refunded&&!me.refunded)notify('DASH RESTORED');
     else local.dash=me.dash
    }
    if(local.markerLeft)hit=local.markerLeft;
-   if(!raised.has(local.slot)&&free(me.x,me.y)&&local.lift!==3&&me.lift!==3&&dist(me,local)<1.1){
+   if(!local.grip&&!me.grip&&!raised.has(local.slot)&&free(me.x,me.y)&&local.lift!==3&&me.lift!==3&&dist(me,local)<1.1){
     const x=local.x+.55*(me.x-local.x),y=local.y+.55*(me.y-local.y);
     if(local.z<=headroom(x,y,local.z,level)&&standingZ(x,y,level,playerRadius,local.z)<=local.z+.181){
      local.x=x;local.y=y
@@ -1951,7 +1992,8 @@ const arena={
   canKeepGun=s.manualPickup===true;
   canGrapple=Array.isArray(s.combat);
   canAnchor=Array.isArray(s.anchors);
-  if(first||local.dead||wait)hookHeld=false;
+  canGrip=Array.isArray(s.grips);
+  if(first||local.dead||wait){hookHeld=false;clickUntil=0}
   canAimSteep=s.steepAim===true;canSlash=Array.isArray(s.cuts);
   canSendArcView=s.arcView===true;
   // Keep the same draw across snapshots. A late join or map change starts
@@ -2203,7 +2245,7 @@ function spawnAngle(pos){
 function resetCombat(p){
  Object.assign(p,{heat:0,lastHeat:0,lastKill:-Infinity,frenzyUntil:0,blast:false,
    hookDown:false,hookRequest:false,hookEnd:0,
-   hook:null,hookReady:0,fixedHook:false,wallUsed:false,glide:0,carryUntil:0,speedUntil:0,safeUntil:0,cut:0,freeze:0})
+   grip:null,cable:null,hook:null,hookReady:0,fixedHook:false,wallUsed:false,glide:0,carryUntil:0,speedUntil:0,safeUntil:0,cut:0,freeze:0})
 }
 function spawn(p,start,population=populationSize()){
  p.frostUntil=0;p.airFrag=p.arc=p.discharge=p.marker=null;
@@ -2259,7 +2301,16 @@ function gainHeat(n,p=me){
   if(solo(p)){sound('power');alertFight('RIFTBURN / '+weaponNames[fang]+' BLAST')}
  }
 }
+function clickHook(){
+ if(!me||me.dead||me.grip)return;
+ if(clickUntil>clock&&me.hook){hook(false);return}
+ if(me.hookReady>clock)return;
+ hook(true);
+ if(me.hook)clickUntil=clock+1.6;
+ else hook(false)
+}
 function hook(down){
+ clickUntil=0;
  hookHeld=down&&!!me&&!me.dead&&!arenaWaiting();
  if(!hookHeld){if(me)me.hook=null;return}
  if(!room||canGrapple)grapple(me,look)
@@ -2300,29 +2351,104 @@ function hookTarget(p,pitch){
 }
 const hookDelay=2.5;
 function grapple(p,pitch){
- if(p.hookReady>clock||p.hook)return;
+ if(p.hookReady>clock||p.hook||p.grip)return;
  const q=hookTarget(p,pitch);
  if(!q){if(p===me)notify('AIM AT ENEMY OR LEDGE');return}
  p.fixedHook=!!q.fixed;
- p.hook=q;p.hookReady=clock+hookDelay;p.hookEnd=clock+.68;
- p.air=p.boost=true;p.lift=0;p.vz=4;if(p===me)sound('jump')
+ const range=hypot(dist(p,q),q.z-p.z);
+ const cast=.22+min(1,range/14)*.13,reel=.43+min(1,range/14)*.48;
+ const edge=q.fixed&&q.z>p.z+.7&&(!room||p!==me||canGrip)?hookEdge(p,q):null;
+ p.cable={age:0,cast,reel,dx:edge?.dx||0,dy:edge?.dy||0};
+ p.hook=q;p.hookReady=clock+hookDelay;p.hookEnd=clock+cast+reel+.18;
+ if(p===me)sound('jump',.65)
 }
-function pull(p){
- const q=p.hook,d=dist(p,q);
- if(q.fixed){
-  if(clock>p.hookEnd){p.hook=null;return}
-  // Lift feet clear before crossing the lip. Brake at the landing so
-  // holding the hook catches a narrow roof, while releasing early coasts.
-  const rise=q.z-p.z;
-  const speed=min(24,18*d,rise>-.05?16*max(0,d-.72)/(rise+.12):Infinity);
-  if(d<.12&&rise<.02){p.hook=null;p.vx=p.vy=0;p.vz=min(0,p.vz);return}
-  p.vx=(q.x-p.x)*speed/max(.01,d);p.vy=(q.y-p.y)*speed/max(.01,d);
-  p.vz=clamp((rise+.19)*20,-15,18);
+// A grip sits outside the face with the camera just below the rim.
+// Check the hanging body and the full landing on every sideways step.
+const lipOffset=.62,hangDepth=.69,climbTime=.38;
+function gripFits(x,y,z,dx,dy,level=activeLevel){
+ const u=x+dx*lipOffset,v=y+dy*lipOffset;
+ return min(x,y,u,v)>=.24&&max(x,y,u,v)<=N-.24&&
+  abs(surfaceZ(u,v,level)-z)<.002&&standingZ(u,v,level)<=z+.002&&
+  standingZ(x,y,level,playerRadius,z)<=z-hangDepth&&
+  headroom(x,y,z-hangDepth,level)>=z&&headroom(u,v,z,level)>=z
+}
+function hookEdge(p,q){
+ const x=q.x-p.x,y=q.y-p.y;
+ const dirs=[[Math.sign(x),0],[0,Math.sign(y)]];
+ if(abs(y)>abs(x))dirs.reverse();
+ for(const [dx,dy] of dirs){
+  if(x*dx+y*dy<.45)continue;
+  if(gripFits(q.x-dx*lipOffset,q.y-dy*lipOffset,q.z,dx,dy))return {dx,dy}
+ }
+}
+function grab(p,x,y,z,dx,dy){
+ p.grip={x,y,z,dx,dy,climb:-1};
+ p.x=x;p.y=y;p.z=z-hangDepth;
+ p.angle=atan2(dy,dx);
+ p.hook=p.cable=p.dash=null;
+ p.air=true;p.airJumped=p.boost=false;
+ p.lift=p.vx=p.vy=p.vz=0;
+ resetTrigger(p);
+ if(p===me){look=.48;land=0;sound('land',.55)}
+}
+function catchEdge(p){
+ const a=round(p.angle/(Math.PI/2))*Math.PI/2,dx=round(cos(a)),dy=round(sin(a));
+ const u=p.x+dx*.46,v=p.y+dy*.46;
+ const z=surfaceZ(u,v);
+ if(z-p.z<.32||z-p.z>.84)return;
+ const x=dx?(floor(2*u)+.5)/2-dx*lipOffset:p.x;
+ const y=dy?(floor(2*v)+.5)/2-dy*lipOffset:p.y;
+ if(gripFits(x,y,z,dx,dy))grab(p,x,y,z,dx,dy)
+}
+function holdLedge(p,dt,f,l){
+ const g=p.grip,{dx,dy,z}=g;
+ p.angle=atan2(dy,dx);
+ if(g.climb<0){
+  if(f<0){
+   p.grip=null;p.vx=-dx*3;p.vy=-dy*3;p.vz=-1;
+   if(p===me)look=0;
+   return
+  }
+  const step=l*dt*2.7,x=g.x-dy*step,y=g.y+dx*step;
+  if(step&&gripFits(x,y,z,dx,dy)){
+   p.x=g.x=x;p.y=g.y=y;p.anim+=abs(step)*4
+  }
+  if(p===me)look=.48;
   return
  }
- if(q.dead||cloaked(q)||clock>p.hookEnd||d<1.1||!sight(p,q)){p.hook=null;return}
- p.vx=(q.x-p.x)*16/d;p.vy=(q.y-p.y)*16/d;
- p.vz=clamp((q.z+.35-p.z)*14/d,-9,9)
+ // Raise the body clear before shifting over the lip.
+ g.climb+=dt;
+ const t=min(1,g.climb/climbTime),up=min(1,t*1.65),over=clamp((t-.6)*2.5);
+ p.z=z-hangDepth*(1-up)**2+.08*sin(Math.PI*t);
+ p.x=g.x+dx*lipOffset*over;p.y=g.y+dy*lipOffset*over;
+ if(p===me)look=.48*(1-t);
+ if(t>=1){
+  p.grip=null;p.z=z;p.air=p.wallUsed=p.refunded=false;
+  if(p===me)sound('land',.45)
+ }
+}
+function pull(p,dt){
+ const q=p.hook,c=p.cable;
+ if(!c||q.dead||(!q.fixed&&(cloaked(q)||!sight(p,q)))){p.hook=null;return}
+ c.age+=dt;
+ if(c.age<c.cast)return;
+ if(c.age>c.cast+c.reel+.18){p.hook=null;return}
+ if(c.age-dt<c.cast&&p===me)sound('pick',.3);
+ p.air=p.boost=true;p.lift=0;
+ const grip=c.dx||c.dy,x=q.x-c.dx*lipOffset,y=q.y-c.dy*lipOffset;
+ const d=hypot(x-p.x,y-p.y),rise=q.z-p.z-(grip?hangDepth:0);
+ if(!q.fixed&&d<1.1){p.hook=null;return}
+ if(q.fixed&&d<.105&&abs(rise)<.12){
+  if(grip&&gripFits(x,y,q.z,c.dx,c.dy))grab(p,x,y,q.z,c.dx,c.dy);
+  else{p.hook=null;p.vx=p.vy=0;p.vz=min(0,p.vz)}
+  return
+ }
+ const left=max(.055,c.cast+c.reel-c.age);
+ const speed=min(21,d/left);
+ p.vx=(x-p.x)*speed/max(.001,d);p.vy=(y-p.y)*speed/max(.001,d);
+ // Small lift for flat pulls, earlier clearance for solid steps.
+ const lift=q.fixed?(grip?0:.09):.35;
+ p.vz=clamp((rise+lift)/(rise>0?max(.055,left*.72):left),-15,16)+15*dt
 }
 function kickWall(p){
  if(p.wallUsed)return;
@@ -2347,7 +2473,7 @@ function quickFang(){
  quickStrike(me)
 }
 function quickStrike(p){
- if(p.ready[fang]>clock)return;
+ if(p.grip||p.ready[fang]>clock)return;
  const gun=p.gun,cool=p.cool;
  resetTrigger(p);p.gun=fang;p.cool=0;if(p===me)swap=0;
  shoot(p,p.angle);
@@ -3069,7 +3195,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  if(q.hp<=0){
  if(powerDrop?.holder===q)powerDrop=null;
  q.frostUntil=0;
- resetTrigger(q);q.hp=0;q.deaths++;
+ resetTrigger(q);q.grip=q.hook=q.cable=null;q.hp=0;q.deaths++;
  q.dead=human(q)?playerRespawnDelay():q.id===impId?1.25-.5*pressure():2.65-pressure();
  p.kills+=q===p?-1:1;
  const aerial=shot.air&&eligible;
@@ -3203,7 +3329,7 @@ function meleeTarget(p,a){
 }
 function shoot(p,a,charge=0){
  const k=p.gun;
- if(p.dead||p.cool>0||winner||melee(p)||reloading(p))return;
+ if(p.dead||p.grip||p.cool>0||winner||melee(p)||reloading(p))return;
  if(k!==fang&&supply(p,k)<=0){
   if(human(p))equip(p,nextWeapon(p));
   return
@@ -3455,7 +3581,7 @@ function tick(dt){
  let distance=hypot(dist(q,o),o.z-q.z-.54);
  if(!q.dead&&distance<2.65&&sight(origin,q)){
   damage(q,o.owner,(1-distance/2.65)*(q===o.owner?74:power[2]),o.lethal,o);
-  if(q===o.owner&&human(q)&&!q.dead&&q.z<4.6&&distance<1.85&&o.vz<=-3.8&&o.z<=q.z+.25){
+  if(q===o.owner&&human(q)&&!q.dead&&!q.grip&&q.z<4.6&&distance<1.85&&o.vz<=-3.8&&o.z<=q.z+.25){
    const scale=5/max(.25,dist(q,o));
    q.vx+=(q.x-o.x)*scale;q.vy+=(q.y-o.y)*scale;
    q.lift=0;q.air=q.boost=true;q.vz=min(8.4,sqrt(max(0,30*(4.6-q.z))));
@@ -3485,7 +3611,7 @@ let reduced,depthAt,displayWidth,displayHeight;
 let bearingKeys,skyRows,cachedPitch,cachedMid;
 const backdrop={};
 // Art follows activation, never speculative preparation of the next map.
-const drawEnemy=createEnemyLighting(surface);
+let drawEnemy;
 // Feet stay on the projected floor. Body collision and weapon traces are unchanged.
 const actorHeights=[1.1,.78*1.14,1.02*1.08,1.04*1.1,.91*1.17,1.1*1.08];
 let pickupSprites,plates,fieldArt,portals;
@@ -4404,16 +4530,6 @@ function world(){
  if(!m.dead){
  const size=h/310;
  const bottom=h+round(size*3);
- if(m.hook){
-  const {x,y,z,fixed}=m.hook;
-  const target=fixed?camera.project((x-m.x)*cs+(y-m.y)*sn,(y-m.y)*cs-(x-m.x)*sn,z-eye)
-   :fighters.find(t=>t.q===m.hook);
-  if(target){
-   line(w*.68,h,target.X,target.Y,'#230d17',4);
-   line(w*.68,h,target.X,target.Y,'#ffa333',2);
-   glow(target.X,target.Y,14,'#ffd86daa')
-  }
- }
  if(m.heat>=25&&kick>.16)glow(w/2,h*.83,62*size,frenzy()?'#fd3429bc':'#ff922764');
  const recoil=round((visibleGun(m)===3?21:10)*size*kick)*(opts.shake?1:0);
  if(m.cut>clock){
@@ -4423,12 +4539,21 @@ function world(){
  }
  const slashing=showingSlash(m);
  const motion=opts.shake?{walk,speed:velocity,now:viewTime,round:roundId,dashDuration,w,h}:null;
- const muzzle=drawWeapon(g,m,palette(m),h*.51,m.burst>0?0:swap,w/2,bottom+recoil,size,glow,slashing?fang:visibleGun(m),motion,reloadTime(m),
+ const muzzle=m.grip?{x:w/2,y:h}:drawWeapon(g,m,palette(m),h*.51,m.burst>0?0:swap,w/2,bottom+recoil,size,glow,slashing?fang:visibleGun(m),motion,reloadTime(m),
   holdsPower(m)?powerDrop.pickup:null);
  pickupAge=muzzle.pickupAge;
  if(players.some(p=>p.arc))drawLightning(camera,m,cs,sn,eye,muzzle.x,muzzle.y,size);
  if(discharge)railDischarge(discharge.r,muzzle.x,muzzle.y,discharge.X,discharge.Y,size);
- if(!swap)chargeDisplay(m,muzzle.x,bottom,size,muzzle.y);
+ if(m.grip){
+  const grip=m.grip;
+  const rim=camera.project(.37,0,grip.z-eye);
+  scenery.drawGrip(g,w,h,rim?.Y??h,m.anim,grip.climb/climbTime,palette(m))
+ }else if(!swap)chargeDisplay(m,muzzle.x,bottom,size,muzzle.y);
+ if(m.hook&&m.cable){
+  const {x,y,z,fixed}=m.hook,dx=x-m.x-m.cable.dx*.25,dy=y-m.y-m.cable.dy*.25;
+  const target=fixed?camera.project(dx*cs+dy*sn,dy*cs-dx*sn,z-eye):fighters.find(t=>t.q===m.hook);
+  scenery.drawCable(g,w,h,target,m.cable,glow,palette(m))
+ }
  if(flash>0){g.globalAlpha=flash;rect(0,0,w,h,'#ffcf50');g.globalAlpha=1}
  if(ouch>0){
   if(m.flinch)damageCue(w,h,m.flinch);
@@ -4452,7 +4577,7 @@ function world(){
   burn.addColorStop(0,'#ff00001e');burn.addColorStop(1,'#da0014ad');
   rect(0,0,w,h,burn);g.restore()
  }
- reticle(w,h,hit>0&&(m.marker||'#ff3e1b'));
+ if(!m.grip)reticle(w,h,hit>0&&(m.marker||'#ff3e1b'));
  if(m.air&&m.gun===3&&m.charge>.1){
   const count=railLineup(m,look),y=round(h*.51)-23;
   rect(w/2-18,y-6,36,12,'#150825dc');
@@ -4808,7 +4933,7 @@ function hud(h,pickupAge){
  }
  if(showHeat){
   const onlineMoves=!room||canGrapple;
-  const ready=onlineMoves&&!hookHeld&&!p.hook&&!(p.hookReady>clock)&&hookTarget(p,look);
+  const ready=onlineMoves&&!p.grip&&(!hookHeld||clickUntil&&clock>=clickUntil)&&!p.hook&&!(p.hookReady>clock)&&hookTarget(p,look);
   const wall=onlineMoves&&p.airJumped&&kickWall(p);
   const target=(!room||canSlash)&&meleeTarget(p,p.angle);
   const hint=combatHint(p,viewTime,pad.enabled,ready,wall,target&&executable(target),p.frenzyUntil-clock);
@@ -5421,6 +5546,7 @@ const match=matchLoader(async()=>{
   audio,suits,angles,view,art,loot,gates,launch,import('./environments.js'),loadPilots(),loadRoster.arsenal(),index
  ]);
  scenery=environmentArt;
+ drawEnemy=scenery.createEnemyLighting(surface);
  combatHint=scenery.combatHints();
  portals=gatePixels;
  await yieldPaint();
@@ -5798,11 +5924,11 @@ function drawMenu(){
  ]:[['MOVE','W A S D'],['LOOK','MOUSE / ARROWS'],['CENTER VIEW','Q'],['FIRE','CLICK / J'],['JUMP / DOUBLE','SPACE ONCE / TWICE'],['SPRINT','SHIFT'],['WEAPON','0-6 / WHEEL'],['SCORES','HOLD TAB'],['MAP','M'],['PAUSE','ESC / P'],['FULLSCREEN','F']];
  rows.splice(6,0,['AIR DASH',pad.enabled?'DASH IN AIR':'TAP SHIFT IN AIR']);
  rows.push(['QUICK MELEE',pad.enabled?'MELEE':'E']);
- rows.push(['GRAPPLE',pad.enabled?'HOLD HOOK':'HOLD R']);
+ rows.push(['GRAPPLE',pad.enabled?'HOLD HOOK':'MIDDLE CLICK / R']);
  rows.splice(4,0,['SLOT 5','HOLD TO CHARGE']);
  rows.forEach(([a,b],i)=>{txt(a,40,78+i*12,1,dim,'left',1,2);txt(b,308,78+i*12,1,bone,'right',1,2)});
  txt('WALL KICK / DOUBLE JUMP THEN JUMP BY A WALL',40,259,1,gold);
- txt('HOOK ENEMIES OR LEDGES / 2.5S RECHARGE',40,270,1,gold);
+ txt(pad.enabled?'HANG / SLIDE STICK / UP TO CLIMB / BACK TO DROP':'HANG / A D SLIDE / SPACE CLIMB / S DROP',40,270,1,gold);
  txt('GOLD RAMP  /  CYAN PORTAL  /  SLOT 6 DOWN TO JUMP',40,280,1,bone);
  row(0,34,292,200,'BACK')
  }else{
@@ -5896,6 +6022,14 @@ screenEl.addEventListener('pointerdown',e=>{
 screenEl.addEventListener('pointerup',e=>{
  if(e.pointerType==='touch'&&e.isPrimary&&mode==='menu'&&!pad.blocked&&!joinDialog.open)tapMenu(e)
 });
+// Mouse events still fire when the primary button is held down to shoot.
+screenEl.addEventListener('mousedown',e=>{
+ if(e.button!==1||mode!=='play'||pad.blocked)return;
+ e.preventDefault();
+ if(!document.pointerLockElement)capture();
+ clickHook()
+});
+screenEl.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault()});
 document.addEventListener('mouseup',e=>{if(e.button===0)mouse=false});
 screenEl.addEventListener('pointercancel',e=>{if(e.pointerType==='mouse'){mouse=false;cancelTrigger()}});
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)pause()});

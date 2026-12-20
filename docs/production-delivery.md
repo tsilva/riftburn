@@ -249,6 +249,10 @@ The server tracks recovery separately for each weapon. When the snapshot include
 
 When the server sends `combat`, bit 5 of the weapon field means the grapple button is held. The server selects a target on each new press and enforces the cooldown. Enemy grapples reference a player slot in `combat`. For terrain, that slot stays at -1 and the optional `anchors` array carries `[slot, x, y, z]` for active pulls. The client checks each anchor against the incoming map. An empty array indicates support for terrain grappling. Without this field the client only predicts enemy grapples.
 
+Middle-click holds the grapple input through one cast and pull. A second click cancels it. While the grapple bit is set, the client refreshes stationary input every 500 ms. The optional `cables` rows carry `[slot, age, castDuration, pullDuration, normalX, normalY, airborne]` in seconds and map coordinates. For older clients the combat row still caps the remaining pull at 0.68 seconds.
+
+The optional `grips` rows carry `[slot, hangX, hangY, rimHeight, normalX, normalY, climbTime]`. The normal points from the player toward the ledge. A climb time of -1 means the player is hanging. A new jump starts the 0.38-second climb. The server checks clearance when catching a ledge and moving sideways. Clients validate the same clearance against the incoming map. Grip state persists independently of the grapple cooldown.
+
 The optional `rifts` snapshot array lists opening enemy portals as `[slot, startIndex, enemyId]`. The index selects a start on the current map. The bot stays dead until its countdown reaches zero. The last 0.7 seconds drive the animation, so late joiners see the same stage. An absent array means no portal previews.
 
 The arena rolls temporary pickups on human kills of bots. The optional `enemyDrops` snapshot array holds up to 16 entries of `[x, y, gun, secondsRemaining]`. The gun field uses the internal ammo index or `-1` for health. These items expire after ten seconds. Consumers treat a missing array as empty. Fixed pickup timers and weapon cache positions keep their existing order.

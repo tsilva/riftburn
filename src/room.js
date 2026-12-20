@@ -27,7 +27,8 @@ function needsUpdate(input,previous,elapsed){
   if(forward!==previous[0]||strafe!==previous[1]||sprint!==previous[2]||
      gun!==previous[5]||fire!==previous[6]||jump!==previous[7]||
      input[8]!==previous[8]||input[9]!==previous[9])return true;
-  const moving=forward||strafe;
+  // A long grapple needs a heartbeat even with the movement keys released.
+  const moving=forward||strafe||(gun&32);
   // The arena stops driving after 850 ms and drops silent sockets after 22 s.
   if(elapsed>=(moving||fire>0?500:10000))return true;
   if(yaw===previous[3]&&pitch===previous[4])return false;

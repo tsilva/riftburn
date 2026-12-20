@@ -19,8 +19,9 @@ simulate(`
  reset(skeletonId,3);look=.12;damage(q,me,14);assert(q.broken);assert.equal(q.armor,0);
  reset(ravagerId,3);q.rushLine={x:q.x,y:q.y,angle:Math.PI,near:true};me.y++;
  bot(q,.01);assert(q.exposed>clock&&me.speedUntil>clock);
- reset(impId,3);hook(true);assert.equal(me.hook,q);drive(me,.01,0,0,false);hook(false);
- assert(me.vx>10&&!me.hook);
+ reset(impId,3);hook(true);assert.equal(me.hook,q);
+ for(let i=0;i<30;i++)drive(me,.01,0,0,false);
+ hook(false);assert(me.vx>4&&!me.hook);
  airDash(me,1,0,0);damage(q,me,14);assert(me.refunded&&!me.dash);
  reset(impId,3);airDash(me,1,0,0);damage(q,me,14);assert(me.dash);
  gainHeat(100);assert(frenzy()&&me.blast);reset(impId);quickFang();assert(!me.blast);
@@ -247,6 +248,9 @@ simulate(`
   p.hp=45;p.mag[1]=1;p.ammo[1]=8;
   p.cool=p.immune=q.immune=q.armor=0;
   const input=(flags,fire=0)=>arena.input('one',[0,0,0,0,0,1|flags,fire,0]);
+  input(hookBit);tick(.01);
+  assert(!p.air&&p.x===lane.x&&p.hook===q);
+  for(let i=0;i<30;i++)tick(.01);
   input(hookBit,1);tick(.01);
   assert.equal(p.hook,q);assert(p.air&&p.x>lane.x&&mobile(p));
   assert.equal(q.hp,82);assert.equal(p.hp,45);assert.equal(p.heat,0);
@@ -334,7 +338,7 @@ simulate(`
 `);
 
 simulate(`
- // Hold the hook to brake on the lip, including narrow suspended floors.
+ // A single middle press extends, reels in, then stops at the exposed lip.
  for(const [id,x,y,angle,pitch,top] of [
   [0,3.5,2.5,0,0,1.55],
   [0,19.5,12.5,-Math.PI/2,.32,1.44],
@@ -343,14 +347,22 @@ simulate(`
   [2,18.5,20.5,0,.97,5.04]
  ]){
   startMatch(id);players=[me];spawn(me,{x,y});me.angle=angle;look=pitch;clock=2;
-  hook(true);const q=me.hook;
+  clickHook();const q=me.hook;
+  assert(hookHeld&&me.cable.cast>=.22&&me.cable.reel>=.43);
   assert(q?.fixed);assert.equal(q.z,top);
   assert.equal(me.hookReady,4.5);
-  for(let n=0;n<90;n++){
+  for(let n=0;n<144;n++){
    clock+=1/90;drive(me,1/90,0,0,false);gravity(me,1/90);
+   if(n<18)assert(me.x===x&&me.y===y&&!me.air);
+   if(n===38)assert(me.hook&&me.air&&!me.grip&&dist(me,q)<hypot(q.x-x,q.y-y));
    assert(me.z<=headroom(me.x,me.y,me.z)+.001)
   }
-  assert(!me.air&&!me.hook);assert.equal(me.z,top);assert(dist(me,q)<.2);
+  assert(me.air&&!me.hook&&me.grip);assert.equal(me.z,top-hangDepth);
+  hook(false);assert(me.grip);assert(!airDash(me,1,0,0));
+  const ammo=me.ammo[1];me.cool=0;shoot(me,me.angle);assert.equal(me.ammo[1],ammo);
+  assert(jump(me));assert(!jump(me));
+  for(let n=0;n<40;n++){clock+=1/90;drive(me,1/90,0,0,false);gravity(me,1/90)}
+  assert(!me.air&&!me.grip);assert.equal(me.z,top);assert(dist(me,q)<.2);
   hook(false);hook(true);assert(!me.hook);hook(false)
  }
  startMatch();players=[me];
@@ -361,13 +373,13 @@ simulate(`
   look=pitch;hook(true);assert(!me.hook&&!me.hookReady,'No charge for distant walls or sky')
  }
  spawn(me,{x:3.5,y:2.5});me.angle=look=0;clock=5;
- hook(true);drive(me,.01,0,0,false);hook(false);
- assert(me.vx>10&&!me.hook);
+ clickHook();for(let n=0;n<40;n++)drive(me,.01,0,0,false);
+ clickHook();assert(me.vx>5&&!me.hook&&!hookHeld);
  rewardKill(me,{},1,true,false);
  assert.equal(me.hookReady,7.5,'Air kills cannot bypass the terrain cooldown');
  hook(true);assert(!me.hook);hook(false);
  clock=7.5;hook(true);assert(me.hook?.fixed);
- console.log('Surface hooks climb all three arenas, brake on roofs and respect cover and recharge')
+ console.log('Middle-click cast, reel, hang and manual climb respect cover and recharge on all three maps')
 `);
 
 simulate(`
@@ -390,7 +402,7 @@ simulate(`
    assert(!arena.receive('one',{...state,anchors:invalid}))
   }
   hook(false);assert(!me.hook);
-  assert(arena.receive('one',{...state,anchors:undefined}));assert(!canAnchor&&!me.hook)
+  assert(arena.receive('one',{...state,anchors:undefined,cables:undefined,grips:undefined}));assert(!canAnchor&&!me.hook)
  }
  console.log('Public and private arena hooks validate fixed anchors and accept older snapshots')
 `);
@@ -407,7 +419,7 @@ simulate(`
   for(const label of [...action,'RIFTBURN','RAPID FIRE','HOOK 2.5S'])assert(words.includes(label));
   p.blast=false;
   assert.equal(hint(p,1,touch,false,false,true,5)[1],'EXECUTE +HP');
-  assert.equal(hint(p,2,touch,{fixed:true})[0],touch?'HOLD HOOK':'HOLD R');
+  assert.equal(hint(p,2,touch,{fixed:true})[0],touch?'HOLD HOOK':'MIDDLE CLICK');
   assert(!hint(p,2.1,touch,false));
   p.hook={fixed:true};assert(!hint(p,3,touch,false));p.hook=null;
   assert(!hint(p,19,touch,{fixed:true}),'Stop teaching a successful grapple');
@@ -422,4 +434,102 @@ simulate(`
   assert.equal(air({air:true,airJumped:true},11.1,touch,false,true)[1],'WALL KICK');
  }
  console.log('Context prompts prioritize timed attacks, follow input type and retire learned moves')
+}
+
+simulate(`
+ // Falling toward the choir crossing can also catch it without a hook.
+ startMatch();players=[me];spawn(me,{x:19.5,y:10.35});
+ Object.assign(me,{angle:-Math.PI/2,z:.97,vz:-1,air:true});
+ drive(me,.01,0,0,false);assert(!me.grip);
+ drive(me,.01,1,0,false);assert(me.grip&&!me.hookReady);
+ const edge=me.y;
+ for(let i=0;i<20;i++){drive(me,.01,-1,0,false);gravity(me,.01)}
+ assert(!me.grip&&!me.air&&me.z===0&&me.y>edge);
+ console.log('Forward aerial catch and backwards drop passed')
+`);
+
+simulate(`
+ // Exercise a full round trip across the wire, including reversing along
+ // the rim and the final climb, in both public and private rooms.
+ for(const privateMatch of [false,true]){
+  room={privateMatch,ready:true};me={x:N/2,y:N/2};players=[];
+  arena.roster(null,[['one',{suit:0}],['two',{suit:1}]]);
+  resetArena(0);clock=5;
+  const [p,q]=players;players=[p,q];
+  spawn(p,{x:19.5,y:12.5});spawn(q,{x:4.5,y:2.5});
+  const input=(flags,l=0,j=0)=>arena.input('one',[0,l,0,-Math.PI/2,.32,1|flags,0,j]);
+  const states=[];
+  const run=n=>{
+   for(let i=0;i<n;i++){tick(.01);states.push(JSON.parse(JSON.stringify(arena.snapshot())))}
+  };
+  input(hookBit);run(20);
+  assert(p.hook&&p.cable.age<p.cable.cast&&!p.air);
+  run(80);assert(p.grip);
+  const x=p.x;
+  input(0,1);run(55);assert(p.x>x+1);
+  input(0,-1);run(260);assert(p.x<x-1&&p.grip);
+  const stop=p.x;run(15);assert.equal(p.x,stop,'Stop before the gap');
+  input(0,0,1);run(15);assert(p.grip.climb>0);
+  run(25);assert(!p.grip&&!p.air);assert.equal(p.z,1.44);
+  hookHeld=true;
+  const first=states[0],hanging=states[120];
+  assert(!arena.receive('one',{...first,cables:[first.cables[0],first.cables[0]]}));
+  assert(!arena.receive('one',{...hanging,grips:[[p.slot,1,1,1,0,1,-1]]}));
+  for(const s of states){
+   assert(arena.receive('one',s),'Rejected movement at '+s.t);
+   assert.equal(!!me.grip,!!s.grips.length)
+  }
+  assert(!me.grip&&!me.air&&me.z===1.44)
+ }
+ console.log('Online cast, grip, lateral movement, edge stop and climb snapshots passed')
+`);
+
+{
+ const assert=require('node:assert/strict');
+ const {combatHints}=require('../src/combat-hints.js');
+ const {drawCable,drawGrip}=require('../src/grapple-view.js');
+ const hint=combatHints();
+ const player={grip:{climb:-1},blast:true};
+ assert.deepEqual(hint(player,1,false,null,null,null,3),['SPACE','CLIMB / A D SLIDE / S DROP']);
+ assert.equal(hint(player,1,true)[0],'TAP UP');
+ player.grip.climb=.1;assert.equal(hint(player,1,false),null);
+ const tips=[],poses=[],palette=['#467af1','#aceaff'];
+ let saves=0;
+ const noop=()=>{};
+ const g={save(){saves++},restore(){saves--},translate(...args){poses.push(args)},
+  rotate:noop,scale:noop,fillRect:noop,setLineDash:noop,stroke:noop,
+  beginPath:noop,moveTo:noop,quadraticCurveTo(a,b,x,y){tips.push([x,y])}};
+ for(const age of [.05,.14,.25,.6])drawCable(g,640,310,{X:320,Y:120},{age,cast:.25},noop,palette);
+ assert(tips[0][1]>tips[1][1]&&tips[1][1]>tips[2][1]);
+ assert.deepEqual(tips[2],[320,120]);assert.deepEqual(tips[2],tips[3]);
+ poses.length=0;drawGrip(g,640,310,180,0,-1,palette);
+ assert(poses[0][0]<320&&poses[1][0]>320);
+ drawGrip(g,640,310,180,Math.PI/2,-1,palette);
+ assert.notEqual(poses[2][1],poses[3][1]);assert.equal(saves,0);
+ console.log('Ledge control prompts, cable flight and alternating hand poses passed')
+}
+
+{
+ // Mouse down also arrives while the primary fire button is held.
+ const {readFileSync}=require('node:fs');
+ const source=readFileSync('src/game.js','utf8'),client=readFileSync('src/room.js','utf8');
+ simulate(`
+  const handlers={};screenEl.addEventListener=(kind,fn)=>handlers[kind]=fn;
+  pad={blocked:false,reset(){},sync(){}};
+  document.pointerLockElement=screenEl;
+  ${source.slice(source.indexOf("screenEl.addEventListener('mousedown'"),source.indexOf("document.addEventListener('mouseup'"))}
+  ${client.slice(client.indexOf('function needsUpdate'),client.indexOf('// The primary socket owns'))}
+  startMatch(0);players=[me];spawn(me,{x:3.5,y:2.5});me.angle=look=0;
+  let canceled=0;
+  const send=(button,kind='mousedown')=>handlers[kind]({button,preventDefault(){canceled++}});
+  send(0);send(2);assert(!me.hook&&canceled===0);
+  mouse=true;send(1);send(1,'auxclick');assert(me.hook&&mouse&&canceled===2);
+  room={ready:true};canGrapple=true;
+  const sample=arena.controls();
+  assert(sample[5]&hookBit);assert.equal(sample[6],1);
+  assert(!needsUpdate(sample,sample,450)&&needsUpdate(sample,sample,500));
+  clock+=.4;assert(arena.controls()[5]&hookBit);
+  send(1);assert(!me.hook&&!(arena.controls()[5]&hookBit));
+  console.log('Middle click, cancellation, simultaneous fire and stationary grapple heartbeat passed')
+ `)
 }

@@ -9,6 +9,7 @@ export function combatHints(){
   if(p.dash)learned.add('dash');
   if(p.wallUsed)learned.add('wall');
   if(p.hook)learned.add(p.hook.fixed?'ledge':'enemy');
+  if(p.grip)return p.grip.climb<0?[jump,touch?'CLIMB / SLIDE STICK / BACK DROPS':'CLIMB / A D SLIDE / S DROP']:null;
   if(p.blast&&blastSeconds>0)return [melee,'CHAINBREAKER BLAST',Math.ceil(blastSeconds)+'S'];
   if(finish)return [melee,'EXECUTE +HP'];
   if(p.hook)return;
@@ -31,7 +32,7 @@ export function combatHints(){
   if(type==='approach')return [jump,'KICK OFF A WALL'];
   if(type==='jump')return [jump,'DOUBLE JUMP'];
   if(type==='dash')return [touch?'TAP DASH':'SHIFT','AIR DASH'];
-  return [touch?'HOLD HOOK':'HOLD R',type==='ledge'?'GRAPPLE TO SURFACE':'GRAPPLE TO ENEMY']
+  return [touch?'HOLD HOOK':'MIDDLE CLICK',type==='ledge'?'GRAPPLE TO SURFACE':'GRAPPLE TO ENEMY']
  }
 }
 
@@ -63,7 +64,7 @@ export function drawCombatHud({rect,txt},p,w,h,clock,delay,danger,ready,hint){
  if(!hint)return;
  const [key,action,timer]=hint,accent=timer?'#ffda5c':cyan;
  const cap=key.length*7+10,width=cap+action.length*7+(timer?38:14);
- const left=x-Math.round(width/2),top=Math.round(h*.65);
+ const left=x-Math.round(width/2),top=Math.round(h*(p.grip?.38:.65));
  rect(left,top,width,19,'#10050cf2');
  rect(left+2,top+2,cap,15,accent);
  txt(key,left+2+cap/2,top+6,1,'#160d13','center',1);
