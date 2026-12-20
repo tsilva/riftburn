@@ -72,7 +72,9 @@ test('read-only audits cannot start sync or publication and live verification re
   assert.match(job(workflow,'sync'),/needs: \[checks, scan\]/);
   assert.match(job(workflow,'publish'),/needs: \[checks, scan, sync\]/);
   assert.match(job(release,'receipts'),/mode: cache-gate/);
-  assert.match(job(release,'promotion'),/needs: \[stage, receipts\][\s\S]+needs\.receipts\.result == 'success'[\s\S]+operation: promote/);
+  assert.match(job(release,'verified-stage'),/needs: \[stage, receipts\][\s\S]+needs\.receipts\.result == 'success'[\s\S]+operation: stage/);
+  assert.match(job(release,'verify'),/needs: verified-stage/);
+  assert.match(job(release,'promotion'),/needs: \[stage, receipts, verified-stage, verify\][\s\S]+needs\.receipts\.result == 'success'[\s\S]+operation: promote/);
   assert.match(job(release,'promote'),/needs\.promotion\.result == 'success'/);
   assert.doesNotMatch(release + workflow, /VERCEL_TOKEN/);
   assert.match(job(release,'refresh-pages'),/needs: promote[\s\S]+refresh-riftburn\.yml@[a-f0-9]{40}\b/);
