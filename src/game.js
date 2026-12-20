@@ -24,6 +24,10 @@ import {createScore} from './soundtrack.js';
 'use strict';
 // The standalone build replaces public matchmaking with a bot race.
 const offline=false;
+if(!offline&&location.pathname==='/stats')import('./stats.js');
+else startGame();
+
+function startGame(){
 const media=async name=>(await import('./media.js')).media(name);
 const screenEl=document.getElementById('screen'),ctx=screenEl.getContext('2d',{alpha:false});
 const cover=document.querySelector('#join img');
@@ -2583,6 +2587,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  if(aerial)p.airFrag={score:p.kills,pierced,time:clock};
  else if(p===q)p.airFrag=null;
  if(p!==q&&human(p)){
+  room?.onFrag?.(p,q);
   if(human(q)&&!aiPilot(q))p.humanFrags=(p.humanFrags||0)+1;
   else p.botFrags=(p.botFrags||0)+1
  }
@@ -4909,6 +4914,7 @@ function askName(target=null){
  invitation=target;
  const create=target==='create';
  arenaHeading(joinDialog,create?'START ARENA':'JOIN ARENA');
+ joinDialog.querySelector('.stats-notice').hidden=!!target;
  joinDialog.querySelector('.arena-label').textContent=target?'Private arena':'Public arena';
  joinForm.querySelector('[type=submit] span').textContent=create?'Start private arena':target?'Join private arena':'Enter arena';
  match.warm();
@@ -5361,3 +5367,4 @@ function loop(time){
 requestAnimationFrame(loop);
 
 if (import.meta.env.PROD) offerMonitoring(send=>{track=send;track('game_open',{kind:'direct'})});
+}

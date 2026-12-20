@@ -3,11 +3,19 @@ import {DurableObject,RpcTarget} from 'cloudflare:workers';
 // NICKNAME_POLICY
 
 // The build inlines the same rules as Solo Match without the rendering loop.
-export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,scoreFloor=()=>0,roomIndex=0){
+export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,scoreFloor=()=>0,roomIndex=0,report=()=>{}){
   const gold='#ffb549',fire='#ff4a21',sound=()=>{};
   // GAME_SIMULATION
   // Use a neutral listener for spatial effects. Every human is remote.
   me={x:N/2,y:N/2};room={privateMatch:!publicArena};
+  const connected=p=>p?.peer&&!aiPilot(p);
+  function event(type,p,target){
+    if(!publicArena||!connected(p))return;
+    const entry={type,arena:roomIndex,map:mapId,name:p.name,avatar:p.suit};
+    if(target)entry.target=connected(target)?target.name:'BOT';
+    report(entry);
+  }
+  if(publicArena)room.onFrag=(p,q)=>event('frag',p,q);
   const openingMap=publicArena?undefined:floor(rand()*layouts.length);
   const visitors=publicArena?pilotVisits(roomIndex):null;
   const period=(roundSeconds+breakSeconds)*1000;
@@ -59,6 +67,10 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,score
     spawn(entrant)
   }
   return {
+    presence(type,id){event(type,players.find(p=>p.peer===id))},
+    status(){
+      return {map:mapId,humans:players.filter(connected).length,endsAt:deadline,results:!!nextIn}
+    },
     pilotScores(){
       return {start:deadline-roundSeconds*1000,closedAt:min(now(),deadline),
         scores:players.filter(aiPilot).map(p=>[p.peer,[p.kills,p.deaths,p.idleMs??0]])}
@@ -85,6 +97,7 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,score
       }
       if(time>=deadline&&!nextIn){
         finishArena();
+        event('win',winner);
         const scores=topFive([],players.filter(p=>p.peer&&!aiPilot(p)&&p.kills>0))
           .map(({name,kills,id,suit,color})=>scoreFields({name,kills,suit:id,color,avatar:suit}));
         if(scores.length)onFinish(scores,mixed?'mixed':'players');
@@ -236,6 +249,11 @@ export default {
     if(['/scores','/scores/mixed','/scores/players'].includes(url.pathname)&&request.method==='GET'){
       return highScores(url,env.ROOM,ctx).catch(()=>new Response(null,{status:503,headers:{'Cache-Control':'no-store'}}));
     }
+    if(url.pathname==='/stats'&&request.method==='GET'){
+      const headers={'Cache-Control':'no-store','Access-Control-Allow-Origin':'*'};
+      return host(env.ROOM).readStats().then(data=>Response.json(data,{headers}))
+        .catch(()=>new Response(null,{status:503,headers}));
+    }
     if(url.pathname==='/health')return Response.json({arenas:arenaCount,capacity,protocol:1,transport:'split'},{headers:{'Cache-Control':'no-store'}});
     if(!['/ws','/input','/friends'].includes(url.pathname))return new Response(null,{status:404});
     const origin=request.headers.get('Origin');
@@ -249,6 +267,35 @@ export default {
 
 export class Crucible extends DurableObject {
   rooms=new Map();
+  // Keep only recent public events in memory. A busy room can fill the feed
+  // in under a minute, so count frags independently in one-second buckets.
+  events=[];
+  frags=new Map();
+  prune(now){
+    while(this.events.length&&this.events.at(-1).at<=now-300000)this.events.pop();
+    for(const second of this.frags.keys()){
+      if(second>Math.floor(now/1000)-60)break;
+      this.frags.delete(second);
+    }
+  }
+  recordEvent(entry){
+    const at=Date.now();
+    this.prune(at);
+    this.events.unshift({...entry,at});
+    if(this.events.length>100)this.events.pop();
+    if(entry.type==='frag'){
+      const second=Math.floor(at/1000);
+      this.frags.set(second,(this.frags.get(second)??0)+1);
+    }
+  }
+  async readStats(){
+    const now=Date.now();
+    this.prune(now);
+    // Reading the dashboard must never reserve a seat or start a match.
+    const arenas=Array.from({length:arenaCount},(_,i)=>
+      this.rooms.get(String(i))?.match?.status()??{humans:0});
+    return {now,capacity,arenas,events:this.events.slice(),frags:[...this.frags.values()].reduce((a,b)=>a+b,0)};
+  }
   room(key){
     if(!this.rooms.has(key)){
       const room=new Arena(this,()=>this.rooms.delete(key));
@@ -385,7 +432,7 @@ class Arena {
           saved=this.ctx.storage.kv.get(this.scoreKey)
         }
         this.match=createMatch(Date.now,privateMatch?undefined:(scores,category)=>this.publishScores(scores,category),
-          !privateMatch,()=>this.host.floor??0,active[0].room);
+          !privateMatch,()=>this.host.floor??0,active[0].room,event=>this.host.recordEvent(event));
         this.last=Date.now();
       }
       if(active.length>1)this.waiting=false;
@@ -400,6 +447,7 @@ class Arena {
   remove(id,code=1000){
     const c=this.clients.get(id);
     if(!c)return;
+    if(!c.pending&&!c.privateMatch)this.match?.presence('leave',id);
     this.clients.delete(id);
     try{c.ws?.close(code)}catch{}
     this.sync();
@@ -429,8 +477,12 @@ class Arena {
     if(!c||c.ws||Date.now()-c.last>5000)return null;
     c.ws=ws;c.key=c.watch?undefined:c.room+':'+crypto.randomUUID();
     c.pending=pending&&!c.watch;c.suit=suit;c.sequence=0;c.delivered=c.last=Date.now();
-    if(!pending)this.sync();
+    if(!pending)this.admit(c);
     return c.key??true;
+  }
+  admit(c){
+    this.sync();
+    if(!c.privateMatch)this.match.presence('join',c.id);
   }
   attachInput(key){
     for(const c of this.clients.values()){
@@ -478,7 +530,7 @@ class Arena {
       if(Number.isInteger(command?.color)&&command.color>=0&&command.color<32)c.color=command.color;
       c.random=command?.random===true;
       c.impSeats=!c.privateMatch&&command?.impSeats===true;
-      c.pending=false;c.delivered=c.last=Date.now();this.sync();return true;
+      c.pending=false;c.delivered=c.last=Date.now();this.admit(c);return true;
     }
     // Sequenced controls have eight fields plus optional coil viewport dimensions.
     if(Array.isArray(command)&&(command.length===9||command.length===11)){

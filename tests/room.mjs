@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {allowedName} from '../src/nicknames.js';
+import {readStats} from '../src/stats-data.js';
 import {connectRoom,endpoint,readHighScores,inviteCode} from '../src/room.js';
 import {registerHooks} from 'node:module';
 import {readFileSync} from 'node:fs';
@@ -29,7 +30,7 @@ const {default:worker,createMatch,Crucible}=await import('../arena-build/arena.m
 hooks.deregister();
 const publicSeats=20;
 
-test('only the matchmaker can select an arena or inspect its occupancy',async()=>{
+test('only the matchmaker can select an arena',async()=>{
   const seen=[];
   const ROOM={idFromName:name=>name,get:id=>({fetch(url){
     seen.push([id,url]);return new Response(null,{status:503})
@@ -48,6 +49,77 @@ test('only the matchmaker can select an arena or inspect its occupancy',async()=
   assert.deepEqual(seen,[0,2].map(suit=>['matchmaker','https://arena.internal/match?suit='+suit+'&join=0']));
   assert.deepEqual(await worker.fetch(new Request('https://arena.example/health'),{ROOM}).json(),
     {arenas:10,capacity:publicSeats,protocol:1,transport:'split'});
+});
+
+test('stats observe confirmed public seats without exposing keys, private rooms or AI',async t=>{
+  t.mock.timers.enable({apis:['setInterval','Date'],now:100});
+  const lobby=new Crucible({});
+  const ROOM={idFromName:name=>name,get:key=>{assert.equal(key,'matchmaker');return lobby}};
+  const request=async()=>{
+    const res=await worker.fetch(new Request('https://arena.example/stats?room=A'),{ROOM});
+    assert.equal(res.headers.get('cache-control'),'no-store');
+    assert.equal(res.headers.get('access-control-allow-origin'),'*');
+    return readStats(3,(url,options)=>{
+      assert.equal(url.href,endpoint.replace('wss:','https:').replace('/ws','/stats'));
+      assert.equal(options.credentials,'omit');
+      return res
+    })
+  };
+  const blank=await request();
+  assert.equal(lobby.rooms.size,0);
+  for(const entry of [{name:'<html>'},{type:'unknown'},{arena:-1},{map:3},{avatar:avatarCount},{type:'frag',target:'<a>'}]){
+    const events=[{name:'ACE',type:'join',at:100,arena:0,map:0,avatar:1,...entry}];
+    await assert.rejects(readStats(3,()=>Response.json({...blank,events})),/Invalid stats/);
+  }
+  assert.deepEqual(blank,{now:100,arenas:Array(10).fill({humans:0}),capacity:20,events:[],frags:0});
+  const guest=lobby.findSeat('secret',false);
+  const friends=lobby.rooms.get('A');
+  friends.attach(guest.id,receiver(),true,1);
+  friends.control(guest.id,'{"nickname":"PRIVATE"}');
+  const viewer=lobby.findSeat('secret',true);
+  friends.attach(viewer.id,receiver(),false,0);
+  const seat=lobby.publicSeat(),room=lobby.rooms.get('0'),client=receiver();
+  room.attach(seat.id,client,true,5);
+  assert.deepEqual(await request(),blank);
+  room.control(seat.id,'{"nickname":"ACE","impSeats":true}');
+  t.mock.timers.tick(50);
+  assert(client.state.p.some(p=>p[1].startsWith('pilot:')));
+  const stats=await request();
+  assert.deepEqual(stats.arenas,[{humans:1,map:0,endsAt:120000,results:false},...blank.arenas.slice(1)]);
+  const join={name:'ACE',avatar:5,type:'join',arena:0,map:0,at:100};
+  assert.deepEqual(stats.events,[join]);
+  const duplicate=lobby.publicSeat();
+  room.attach(duplicate.id,receiver(),true,3);
+  room.control(duplicate.id,'{"nickname":"ACE"}');
+  assert.equal((await request()).events[0].name,'ACE2');
+  room.remove(duplicate.id);
+  room.remove(seat.id);
+  room.remove(seat.id);
+  friends.remove(guest.id);
+  const final=await request();
+  assert.deepEqual(final.arenas,blank.arenas);
+  assert.deepEqual(final.events.map(e=>e.type),['leave','leave','join','join']);
+  assert.deepEqual(final.events[0],{...join,type:'leave',at:150});
+  assert.equal(worker.fetch(new Request('https://arena.example/stats',{method:'POST'}),{ROOM}).status,404)
+});
+
+test('feed and rolling human frag counts expire independently without persistent writes',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:0});
+  const lobby=new Crucible({});
+  for(let i=0;i<110;i++)lobby.recordEvent({type:'frag',name:'ACE',target:'BOT'});
+  t.mock.timers.tick(55000);
+  lobby.recordEvent({type:'frag',name:'ACE',target:'RUNE'});
+  const recent=await lobby.readStats();
+  assert.equal(recent.events.length,100);
+  assert.equal(recent.frags,111);
+  assert.equal(recent.events[0].target,'RUNE');
+  t.mock.timers.tick(5000);
+  assert.equal((await lobby.readStats()).frags,1);
+  t.mock.timers.tick(240000);
+  assert.deepEqual((await lobby.readStats()).events,[recent.events[0]]);
+  t.mock.timers.tick(55000);
+  assert.equal((await lobby.readStats()).events.length,0);
+  assert.equal(lobby.frags.size,0)
 });
 
 test('high scores keep the best five distinct names across rooms and restarts',async()=>{
@@ -985,7 +1057,8 @@ test('one bot interval classifies the round even after the eighth human joins',t
   for(const size of [7,8]){
     let now=0,kind,scores;
     random.mock.mockImplementationOnce(()=>0); // The Crucible's galleries.
-    const match=createMatch(()=>now,(rows,category)=>{scores=rows;kind=category},true);
+    const events=[];
+    const match=createMatch(()=>now,(rows,category)=>{scores=rows;kind=category},true,undefined,0,e=>events.push(e));
     match.roster(peers.slice(0,size));match.step(.05);match.roster(peers);
     // Close the 14 m gap between galleries before firing Pulse.
     for(let i=1;i<=130;i++){
@@ -998,6 +1071,9 @@ test('one bot interval classifies the round even after the eighth human joins',t
     assert(scores.length>0);
     for(const score of scores)assert.deepEqual(Object.keys(score).sort(),['color','kills','name','suit']);
     assert(end.split.some(([slot,h])=>slot===2&&h>0));
+    assert(events.some(e=>e.type==='frag'&&e.name==='P2'&&e.target.startsWith('P')));
+    match.step(.05);
+    assert.deepEqual(events.filter(e=>e.type==='win').map(e=>e.name),[end.champion]);
   }
 });
 
@@ -1192,8 +1268,8 @@ test('public pilots compete with player gear without taking a connection or a hi
   const original=Math.random;
   Math.random=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
   try{
-    const published=[];
-    const match=createMatch(()=>now,(scores,category)=>published.push({scores,category}),true);
+    const published=[],events=[];
+    const match=createMatch(()=>now,(scores,category)=>published.push({scores,category}),true,undefined,0,e=>events.push(e));
     match.roster([['one',{suit:0,nickname:'ACE',impSeats:true}]]);
     const openingScores=new Map();
     let shots=false,looted=false,jumped=false;
@@ -1222,6 +1298,8 @@ test('public pilots compete with player gear without taking a connection or a hi
     }
     const end=match.step(.05);
     assert(shots&&looted&&jumped);
+    assert(events.length>0&&events.every(e=>e.name==='ACE'));
+    assert.equal(events.filter(e=>e.type==='frag'&&e.target==='BOT').length,end.split[0][2]);
     assert(end.p.some(row=>row[1].startsWith('pilot:')&&row[3][7]>(openingScores.get(row[1])??0)));
     assert.deepEqual(end.split.map(row=>row[0]),[0]);
     assert.deepEqual(published.map(r=>[r.category,r.scores.map(s=>s.name)]),[['mixed',['ACE']]])

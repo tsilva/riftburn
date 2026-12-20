@@ -21,6 +21,8 @@ previous promoted index, but still verifies every public object. Both paths
 match early artifact IDs, transfer mode and manifest to the completed stage
 before promotion. Failed staging may leave unused immutable assets or maps.
 
+The website rewrites `/stats` to the same entry page with a no-store response. The entry loads the dashboard module on that path and starts the game elsewhere. The dashboard reads uncached snapshots from the arena Worker. When introducing this route, release the Worker before the website. Verify the Worker returns ten public arenas and check the dashboard's Live indicator. A failed request must show a reconnecting state.
+
 Only the canonical homepage has a one-day Cloudflare lifetime.
 Browsers revalidate it. After promotion or rollback, the isolated purge
 clears the website hostname `riftburn.tsilva.eu` so cache entries keyed by

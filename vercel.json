@@ -3,7 +3,13 @@
   "git": {"deploymentEnabled": false},
   "framework": "vite",
   "outputDirectory": "dist",
+  "rewrites": [{"source":"/stats","destination":"/index.html"}],
   "headers": [
+    {"source": "/stats", "headers": [
+      {"key":"Cache-Control","value":"no-store"},
+      {"key":"X-Robots-Tag","value":"noindex"},
+      {"key":"Link","value":"<https://assets-riftburn.tsilva.eu>; rel=preconnect; crossorigin"}
+    ]},
     {"source": "/assets/(.*)", "headers": [{"key":"Cache-Control","value":"public, max-age=31536000, immutable"}]},
     {"source": "/site.webmanifest", "headers": [{"key":"Cache-Control","value":"public, max-age=86400, must-revalidate"}]},
     {"source": "/apple-touch-icon.png", "headers": [{"key":"Cache-Control","value":"public, max-age=86400, must-revalidate"}]},

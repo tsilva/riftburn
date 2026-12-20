@@ -382,3 +382,6 @@ html,body{overscroll-behavior:none}
   #invite .arena-label{display:none}
   #invite h2{margin:0}
 }
+
+#join .stats-notice{margin:8px 0 0;font:13px/1.35 system-ui;color:#e3b798;text-transform:none}
+#join .stats-notice a{color:#ffcb78}

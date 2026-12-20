@@ -47,13 +47,16 @@ const read = path => readFileSync(new URL('../'+path,import.meta.url),'utf8');
 test('only the homepage has a day at the edge and browsers must revalidate',()=>{
   const {r2} = JSON.parse(read('.github/scripts/production-delivery.json'));
   assert.deepEqual(r2.cachedRoutes,{'/':86400});
-  const {headers} = JSON.parse(read('vercel.json'));
+  const {headers,rewrites} = JSON.parse(read('vercel.json'));
   const edge = 'Cloudflare-CDN-Cache-Control';
   assert.deepEqual(headers.filter(r=>r.headers.some(h=>h.key===edge)).map(r=>r.source),['/']);
   const values = route => Object.fromEntries(headers.find(r=>r.source===route).headers.map(h=>[h.key,h.value]));
   assert.equal(values('/')[edge],'public, max-age='+r2.cachedRoutes['/']);
   assert.equal(values('/')['Cache-Control'],'public, max-age=0, must-revalidate');
   assert.equal(values('/index.html')['Cache-Control'],'no-store');
+  assert.equal(rewrites.find(rule=>rule.source==='/stats').destination,'/index.html');
+  assert.equal(values('/stats')['Cache-Control'],'no-store');
+  assert.equal(values('/stats')['X-Robots-Tag'],'noindex');
   for(const path of ['/site.webmanifest','/apple-touch-icon.png','/favicon.ico']){
     assert.equal(values(path)['Cache-Control'],'public, max-age=86400, must-revalidate');
     assert(read('public'+path).length>0);
