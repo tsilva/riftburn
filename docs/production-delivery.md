@@ -53,7 +53,7 @@ with full transfer. Never fall back to an older workflow without a purge.
 The menu preloads one WebP cover. The preload and game use the same
 800 CSS pixel breakpoint. The game starts with the opening layout and a
 small index of the rotation. Opening the player setup dialog prepares the weapon
-renderer, arsenal, suits, effects, audio and media index. Only visible
+renderer, arsenal, suits, scenery generators, effects, audio and media index. Only visible
 character choices need preview canvases. Scores reuse idle previews.
 The local HUD loads the selected portrait strip. Opponents use their
 legacy appearance until their directional heads are ready.

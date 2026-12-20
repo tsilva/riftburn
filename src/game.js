@@ -14,7 +14,6 @@ import {createEnemyLighting} from './enemy-light.js';
 import {rosterLoader} from './match-art.js';
 import {matchLoader} from './match-loader.js';
 import {badgeAnchor,badgeBoxes,badgeLoadout} from './badges.js';
-import {createEnvironment,createLava} from './environments.js';
 import {offerMonitoring} from './monitoring.js';
 import menuSound from './menu.json';
 import roster from '../image-assets/avatars/roster.json';
@@ -447,6 +446,7 @@ for(let j=0;j<3;j++){
 layout.art={tex:cathedral,horizon:grain(g,11)};g=ctx;
 seed=previousSeed
 }
+let scenery;
 function environment(ice){
  const previous=g,previousSeed=seed;
  seed=ice?81729:43176;
@@ -454,7 +454,7 @@ function environment(ice){
   g=surface(w,h);draw();return grain(g,noise)
  }
  try{
-  return createEnvironment(ice,{paint,rect,poly,gradient,line,bevel,glow,circ,stud,txt,rng})
+  return scenery.createEnvironment(ice,{paint,rect,poly,gradient,line,bevel,glow,circ,stud,txt,rng})
  }finally{g=previous;seed=previousSeed}
 }
 // Only the renderer needs a light field. Bake it once per visited map.
@@ -4971,7 +4971,7 @@ async function prepareScenery(level){
   await yieldPaint()
  }
  if(layout.theme!==1&&!lavaSea){
-  lavaBake??=createLava(yieldPaint);
+  lavaBake??=scenery.createLava(yieldPaint);
   lavaSea=await lavaBake;
   await yieldPaint()
  }
@@ -4990,9 +4990,10 @@ const match=matchLoader(async()=>{
  const gates=playerImage(import('./portals.webp?inline')).then(portalPixels);
  const suits=offline?null:playerImage(import('./suits-play.webp?inline'));
  const angles=offline?null:playerSheet(import('./avatars/originals.webp?inline'),40);
- const [effects,body,turns,renderer,visuals,sheet,gatePixels,launchSheet]=await Promise.all([
-  audio,suits,angles,view,art,loot,gates,launch,loadPilots(),loadRoster.arsenal(),index
+ const [effects,body,turns,renderer,visuals,sheet,gatePixels,launchSheet,environmentArt]=await Promise.all([
+  audio,suits,angles,view,art,loot,gates,launch,import('./environments.js'),loadPilots(),loadRoster.arsenal(),index
  ]);
+ scenery=environmentArt;
  portals=gatePixels;
  await yieldPaint();
  ({plates,fieldArt}=launchArt(launchSheet,surface,lifts));
