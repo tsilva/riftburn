@@ -779,12 +779,34 @@ function rollGun(n=rand()*cacheWeight){
  for(const tier of cacheTiers)if((n-=tier.weight)<0)return tier.id;
  return cacheTiers.at(-1).id
 }
-function relocate(d){
+function relocate(d,opening){
  const region=locations.filter(p=>!travel[floor(p.x)+floor(p.y)*N]&&
   (powerDrop?.x==null||dist(p,powerDrop)>1)&&(max(abs(p.x-N/2),abs(p.y-N/2))>=10)===d.outer);
+ const soloOpener=opening&&!room&&d===caches[0];
  const valid=region.filter(p=>dist(p,d)>2.5&&caches.every(q=>q===d||!q.x||dist(q,p)>4)&&
-  players.every(q=>q.dead||dist(q,p)>2));
- const spot=choice(valid.length?valid:region);
+  players.every(q=>q.dead||(soloOpener?dist(q,p)>=2:dist(q,p)>2)));
+ let pool=valid.length?valid:region;
+ if(soloOpener){
+  const cost=walkCosts(me);
+  const ahead=valid.filter(p=>cost[navIndex(p)]<=8&&
+   abs(wrap(atan2(p.y-me.y,p.x-me.x)-me.angle))<.8&&sight(me,p));
+  if(ahead.length)pool=ahead
+ }
+ let spot=choice(pool);
+ if(opening){
+  // Sample several legal sites. Reward shortening the longest walks and
+  // stop competing for a start once it has an upgrade within five steps.
+  let best=-1;
+  for(let i=0;i<(soloOpener?1:24);i++){
+   const candidate=i?choice(pool):spot,index=navIndex(candidate);
+   let gain=0;
+   for(const {cost,nearest,weight} of opening){
+    gain+=weight*max(0,nearest-max(5,cost[index]))
+   }
+   if(gain>best){best=gain;spot=candidate}
+  }
+  for(const entry of opening)entry.nearest=min(entry.nearest,entry.cost[navIndex(spot)])
+ }
  Object.assign(d,spot,{gun:rollGun(),t:0})
 }
 const enemyDropLife=10,enemyDropLimit=16;
@@ -889,7 +911,13 @@ function resetLoot(){
  for(const d of caches){d.x=0;d.y=0}
  // Place the tier-four cache first so the others respect its spacing.
  if(layouts[mapId].theme===2)Object.assign(caches[2],{x:23.5,y:20.5});
- for(const d of caches)if(!d.x)relocate(d);
+ const occupied=new Set(players.filter(human).map(navIndex));
+ const opening=starts.map(p=>{
+  const cost=walkCosts(p);
+  const nearest=caches[2].x?cost[navIndex(caches[2])]:16;
+  return {cost,nearest:min(16,nearest),weight:occupied.has(navIndex(p))?4:1}
+ });
+ for(const d of caches)if(!d.x)relocate(d,opening);
  // Positions still vary. Only the opening loadout has guaranteed variety.
  const court=caches.filter(d=>!d.outer),wings=caches.filter(d=>d.outer);
  for(let i=0;i<3;i++)court[i].gun=slots[i+2];
@@ -1128,10 +1156,23 @@ function online(nickname,random,avatar,color){
  }});
  pad?.sync()
 }
+// Preserve network start IDs. Reserve close, mutually exposed starts for
+// overflow seats, after the more separated positions have been assigned.
+function openingStart(slot){
+ if(!activeLevel.openings){
+  const spaced=[],overflow=[];
+  for(const p of starts){
+   if(spaced.some(q=>dist(p,q)<4&&sight(p,q)))overflow.push(p);
+   else spaced.push(p)
+  }
+  activeLevel.openings=spaced.concat(overflow)
+ }
+ return activeLevel.openings[slot%starts.length]
+}
 function allocate(slot,peer,skin,nickname,random,population){
  const p={slot,peer,id:peer?skin%4:skin,suit:skin,name:'BOT',kills:0,deaths:0};
  // A late join gets the same cover and distance check as a respawn.
- spawn(p,peer&&clock>0?undefined:starts[slot%starts.length],population);
+ spawn(p,peer&&clock>0?undefined:openingStart(slot),population);
  if(peer)giveName(p,nickname,random);
  else if(clock>0){
   // A vacant seat filled during play needs the same warning as a respawn.
@@ -1152,7 +1193,7 @@ function resetArena(id=roundId?nextMap():0,elapsed=0){
   const waiting=p.paused&&p.dead;
   p.kills=p.deaths=p.humanFrags=p.botFrags=0;
   if(!human(p))continue;
-  spawn(p,starts[p.slot%starts.length]);
+  spawn(p,openingStart(p.slot));
   if(waiting){p.dead=awaitingResume;p.hp=0}
  }
  spawnSwarm();
@@ -2030,7 +2071,14 @@ function spawnPoint(p,id,population){
   if(!human(p))for(const point of reserved)risk=min(risk,dist(point,candidate)-6);
   // Keep small private fights within reach, with cover from every opponent.
   const duel=room?.privateMatch&&population<=3&&nearest>=6&&nearest<=11&&risk>=6;
-  const score=risk-max(0,nearest-10)*.3+(perimeter?10:0)+swarm+(duel?12:0);
+  // When several starts are safe, favor one with a short route back to a gun.
+  let supply=0;
+  if(human(p)&&risk>=6){
+   const cost=walkCosts(candidate);
+   for(const d of caches)if(!d.t&&d.x)supply=max(supply,(10-cost[navIndex(d)])*.25)
+  }
+  const isolation=rivals.length?max(0,nearest-10)*.3:0;
+  const score=risk-isolation+(perimeter?10:0)+swarm+(duel?12:0)+supply;
   if(!pos||score>best){best=score;pos=candidate}
  }
  return pos
@@ -2212,7 +2260,7 @@ function spawnSwarm(){
  // Leave the numbered starts clear for humans joining before the first tick.
  const spots=locations.filter(q=>!travel[floor(q.x)+floor(q.y)*N]);
  for(const [i,p] of bots.entries()){
-  if(!pilots.length){spawn(p,starts[p.slot]);continue}
+  if(!pilots.length){spawn(p,openingStart(p.slot));continue}
   const pilot=pilots[i%pilots.length];
   const c=cos(pilot.angle),s=sin(pilot.angle);
   // Keep the easy solo target just right of the crosshair.
@@ -2222,9 +2270,13 @@ function spawnSwarm(){
   }
   const depth=5+floor(i/pilots.length)*1.25;
   const goal={x:pilot.x+c*depth,y:pilot.y+s*depth};
+  const approach=walkCosts(pilot,true);
   let best=Infinity,pos;
   for(const q of spots){
-   const d=dist(q,goal);
+   // A monster right below a bridge can be half a map away on foot.
+   const detour=max(0,approach[navIndex(q)]-depth-3);
+   const offAxis=(q.x-pilot.x)*c+(q.y-pilot.y)*s<dist(q,pilot)*cos(Math.PI/7);
+   const d=dist(q,goal)+detour*.6+(offAxis?18:0);
    if(d>=best||pilots.some(t=>dist(q,t)<5)||placed.some(t=>dist(q,t)<1.5))continue;
    best=d;pos=q
   }
@@ -2319,6 +2371,29 @@ function navigation(){
  })
 }
 const queue=new Int16Array(2*layerSize),prevTile=new Int16Array(2*layerSize);
+// Only local walking distances matter for placement. Search backwards for
+// approaching enemies because a drop is not a climb in the other direction.
+function walkCosts(point,incoming=false){
+ const start=navIndex(point),links=activeLevel.links??=navigation();
+ const cache=activeLevel.costs??=new Map(),key=incoming?~start:start;
+ if(cache.has(key))return cache.get(key);
+ if(incoming&&!activeLevel.reverse){
+  const reverse=links.map(()=>[]);
+  for(let i=0;i<links.length;i++)for(const j of links[i])reverse[j].push(i);
+  activeLevel.reverse=reverse
+ }
+ const graph=incoming?activeLevel.reverse:links;
+ const limit=incoming?36:16;
+ const cost=new Uint8Array(graph.length).fill(limit);
+ cost[start]=0;queue[0]=start;
+ for(let k=0,end=1;k<end;k++){
+  const i=queue[k],next=cost[i]+1;
+  if(next>=limit)break;
+  for(const j of graph[i])if(cost[j]===limit){cost[j]=next;queue[end++]=j}
+ }
+ cache.set(key,cost);
+ return cost
+}
 function route(a,b){
  const s=navIndex(a),t=navIndex(b);
  const links=activeLevel.links??=navigation();

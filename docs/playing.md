@@ -96,6 +96,8 @@ Look ahead at the start of a round. The swarm lines up in front of you, with sep
 
 Players respawn after 1.65 seconds in solo play and online rooms with up to 13 pilots. From 14 pilots onward, the wait gets shorter, reaching 0.7 seconds at 28 pilots. You can still take damage with the online arena menu open. If you die, the countdown runs while the menu is open. Once it ends, you respawn as soon as you resume play, with your full spawn shield.
 
+At the start of a round, pilots take separated positions before anyone uses a nearby spot in plain sight. After a death, safe respawns with a short walk to an available weapon get priority. Look for an upgrade as you leave cover.
+
 Watch for **fiery floor portals**. Listen for a rising electronic shimmer. Two quick pulses at the start mean the portal opened behind you. Stereo sound tells you which side it’s on. During the last 0.7 seconds of a bot’s respawn, a ring opens and the enemy rises through it. It can’t attack or take damage until the ring closes. If someone stands on the opening, the portal reopens elsewhere with a fresh warning. Bots filling empty seats mid-round arrive the same way. Only cyan portals teleport you.
 
 The game picks from eligible types when a bot joins or its portal opens. A living bot keeps its type. Its score carries over to its next life. Each arena allows one living gunship and one living hunter. Locked or occupied types share their chances proportionally among the remaining types.
@@ -205,6 +207,8 @@ The crosshair flashes blue on armor hits, red on flesh and gold on kills.
 Press **E** or tap **Melee** for a quick slash in any mode. Press **0** to draw your melee weapon at any time. Face an opponent at arm’s length and press fire to slash. Each swing deals 45 damage before armor to the nearest opponent in front of you. Hold fire to keep swinging. Melee attacks never need ammo.
 
 Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. Look for the same details on pickups and in other players’ hands, such as Black Halo’s broken ring and Hellmouth’s iron jaws. At the start of each map, the four central pickups always include **Spite & Malice**, **Gravebell** and **Black Halo**. The six outer pickups include at least one **Kingslayer** or **Hellmouth**. Head to the center for close combat or take the longer route for a ranged weapon.
+
+In solo play, look ahead for **Spite & Malice** as the first swarm approaches. Opening weapons are spread across the map by walking distance, so a gun across a ravine or several flights above you counts as a longer trip.
 
 Each pickup respawns in a new location after 6 to 10 seconds with one pilot. The odds below apply to these respawns. New weapons equip immediately by default. Turn off **Options → Auto Equip** to keep aiming with your current weapon while collecting a new one. Duplicates refill ammo. If all guns are empty, the first usable pickup still equips a gun.
 

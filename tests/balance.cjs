@@ -1,6 +1,55 @@
 const simulate=require('./simulation.cjs');
 
 simulate(`
+ for(let id=0;id<3;id++){
+  room=null;startMatch(id);
+  const early=players.slice(1,4).map(bot=>route(bot,me).length);
+  assert(early.every(n=>n>0&&n<=12));
+  for(const bot of players.slice(1)){
+   assert.equal(walkCosts(me,true)[navIndex(bot)],route(bot,me).length)
+  }
+  const sites=new Set();
+  for(let trial=0;trial<32;trial++){
+   seed=51000+trial;resetLoot();
+   const gun=caches[0],distance=route(me,gun).length;
+   assert(distance>0&&distance<=8&&sight(me,gun));
+   assert(abs(wrap(atan2(gun.y-me.y,gun.x-me.x)-me.angle))<.8);
+   for(const d of caches)sites.add(navIndex(d))
+  }
+  assert(sites.size>40);
+  room={privateMatch:true};me={x:N/2,y:N/2};players=[];
+  arena.roster(null,Array.from({length:20},(_,i)=>['id'+i,{suit:i%4,nickname:'TEST'+i}]));
+  resetArena(id);
+  assert.equal(new Set(Array.from({length:32},(_,i)=>openingStart(i))).size,32);
+  for(const p of players){
+   assert(players.every(q=>q===p||dist(p,q)>=4||!sight(p,q)));
+   for(const d of caches)assert.equal(walkCosts(p)[navIndex(d)],min(16,route(p,d).length))
+  }
+  let total=0;
+  for(let trial=0;trial<32;trial++){
+   seed=51000+trial;resetLoot();
+   for(const p of players){
+    const cost=walkCosts(p);
+    total+=min(...caches.map(d=>cost[navIndex(d)]))
+   }
+  }
+  assert(total/(32*players.length)<7);
+  // Respawning with the pistol should favor a ready upgrade over an
+  // equally safe start next to a weapon that is still on cooldown.
+  players=[players[0]];
+  const all=starts;starts=[all[0],all[1]];
+  for(const d of caches)d.t=5;
+  const nearby=locations.find(d=>!travel[navIndex(d)]&&walkCosts(starts[1])[navIndex(d)]<8&&walkCosts(starts[0])[navIndex(d)]>=10);
+  assert(nearby);
+  assert.equal(spawnPoint(players[0],players[0].id,1),starts[0]);
+  Object.assign(caches[0],nearby,{t:0});
+  assert.equal(spawnPoint(players[0],players[0].id,1),starts[1]);
+  starts=all
+ }
+ console.log('Opening sightlines, upgrade distances, swarm routes and covered resupply passed')
+`);
+
+simulate(`
  for(const [id,tier] of [[ravagerId,3],[veilId,2]]){
   for(const auto of [0,1]){
    opts.autoEquip=auto;startMatch();
