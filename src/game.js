@@ -421,7 +421,7 @@ for(let kind of '#PWBTf~d'){
  let v=sin(x*.26+sin(.4*y))+sin(y*.43+sin(x*.32))+rng();
  rect(x,y,1,1,v>1.8?'#fff575':v>.9?'#ff9a19':v>0?'#f84a08':v>-.4?'#c2260b':'#651411')
  }
- cathedral[kind]=grain(g,24)
+ cathedral[kind]=grain(g,20)
 }
 g=surface(1536,256);
 rect(0,0,1536,256,gradient(25,190,'#230d25','#800d26','#ff310c','#ff921a','#ffd269'));

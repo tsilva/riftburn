@@ -220,7 +220,7 @@ export function createEnvironment(ice,draw){
   }
  }
  const tex={};
- for(const k of '#PWBTfd~')tex[k]=paint(64,128,()=>ice?iceTile(k):millTile(k),ice?15:24);
+ for(const k of '#PWBTfd~')tex[k]=paint(64,128,()=>ice?iceTile(k):millTile(k),ice?13:20);
  return {tex,horizon:paint(1536,256,ice?polarSky:factorySky,8)}
 }
 
