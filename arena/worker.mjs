@@ -106,18 +106,10 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,score
 
 const avatarCount=__AVATAR_COUNT__;
 const capacity=20,privateCapacity=32,arenaCount=10;
-const lobby='matchmaker';
-// Share duration across independent simulations. The first public pair and
-// first party land together even on a quiet day. No host exceeds 72 seats.
-const privateKeys='ABCDEFGH',privateSlots=privateKeys.length;
-const privateHosts=[0,1,2,3,5,5,6,6];
-const publicHost=i=>Math.floor(i/2);
-function host(rooms,n){
-  return rooms.get(rooms.idFromName('games-'+n));
-}
-function privateRoom(rooms,index){
-  return host(rooms,privateHosts[index]);
-}
+// Keep the existing leaderboard's identity. Concurrent matches and their
+// input sessions accrue duration on this one object.
+const host=rooms=>rooms.get(rooms.idFromName('matchmaker'));
+const privateKeys='ABCDEFGHIJKLMNOPQRST',privateSeats=256;
 
 // Tied frags preserve existing records, then roster order within a round.
 // Live match standings have a separate tie-break.
@@ -147,7 +139,7 @@ async function highScores(url,rooms,ctx){
   const cache=globalThis.caches?.default;
   const hit=await cache?.match(key).catch(()=>null);
   if(hit)return hit;
-  const scores=await rooms.get(rooms.idFromName(lobby)).readScores(category);
+  const scores=await host(rooms).readScores(category);
   const response=Response.json(scores,{headers:{
     'Access-Control-Allow-Origin':'*','Cache-Control':'public, max-age=60'
   }});
@@ -162,130 +154,30 @@ function full(reason,protocol){
   return new Response(null,{status:101,webSocket:client,headers:protocol?{'Sec-WebSocket-Protocol':protocol}:{}});
 }
 
-// The lobby never holds a player's RPC session.
-class Matchmaker {
-  constructor(storage,namespace){
-    this.storage=storage;
-    this.fullUntil=new Map();
-    this.revision=0;
-    this.namespace=namespace;
-    this.admissions=new Set();
+// Forward only the join fields. Room selection and the primary
+// WebSocket upgrade happen together in one request to the shared object.
+async function connect(request,rooms,url){
+  const params=url.searchParams;
+  const query=new URLSearchParams({suit:params.get('suit')||'0',join:params.get('join')==='1'?'1':'0'});
+  if(params.get('probe')==='host')query.set('probe','host');
+  const headers={Upgrade:'websocket'};
+  const friends=url.pathname==='/friends';
+  if(friends){
+    const protocol=request.headers.get('Sec-WebSocket-Protocol');
+    const action=params.get('action')||'legacy';
+    const valid=action==='legacy'?/^riftburn-[A-HJ-NP-Z2-9]{8}$/:
+      /^(create|join)$/.test(action)?/^riftburn-[A-HJ-NP-Z2-9]{16}$/:null;
+    if(!valid?.test(protocol))return new Response(null,{status:400});
+    headers['Sec-WebSocket-Protocol']=protocol;
+    query.set('action',action);
+    query.set('watch',params.get('watch')==='1'?'1':'0');
+    query.set('join','1');
   }
-  vacant(i){
-    this.revision++;
-    this.fullUntil.delete(i);
-  }
-  async census(){
-    // Let earlier reservations reach their rooms before asking for live counts.
-    // Simultaneous joins share this read and reserve seats synchronously below.
-    await Promise.allSettled([...this.admissions]);
-    const active=this.active??=await this.storage.get('active')??[];
-    // Load once per cold lobby. A missing score read must not block a join.
-    if(this.floor==null){
-      try{
-        const rows=await this.storage.get('highScores');
-        this.floor??=lowestScore(rows??[])
-      }catch{console.warn('High scores unavailable')}
-    }
-    const counts=Array(arenaCount).fill(0);
-    const now=Date.now(),revision=this.revision;
-    // One probe per host, even if both rooms need a live count.
-    const probes=new Set();
-    for(const i of active){
-      if(this.fullUntil.get(i)>now)counts[i]=capacity;
-      else probes.add(publicHost(i));
-    }
-    const results=await Promise.allSettled([...probes].map(async n=>{
-      // Skip both rooms on an unreachable host for just this census.
-      const indices=[2*n,2*n+1];
-      for(const i of indices)counts[i]=capacity;
-      const reply=await host(this.namespace,n).fetch('https://arena.internal/count');
-      if(!reply.ok)throw Error('Arena unavailable');
-      const pair=await reply.json();
-      if(!Array.isArray(pair)||pair.length!==2||!pair.every(c=>Number.isInteger(c)&&c>=0&&c<=capacity))
-        throw Error('Invalid occupancy');
-      for(const i of indices){
-        counts[i]=pair[i%2];
-        if(counts[i]!==capacity)this.fullUntil.delete(i);
-        else if(this.revision===revision)this.fullUntil.set(i,now+5000);
-      }
-    }));
-    const occupied=counts.flatMap((count,i)=>count?[i]:[]);
-    if(occupied.length!==active.length||occupied.some(i=>!active.includes(i)))await this.save(occupied);
-    return {counts,occupied,unreachable:results.some(r=>r.status==='rejected')};
-  }
-  async save(occupied){
-    const active=[...occupied];
-    await this.storage.put('active',active);
-    this.active=active;
-  }
-  async join(attempt=0){
-    this.reading??=this.census().finally(()=>{this.reading=null});
-    const batch=await this.reading;
-    const {counts,occupied}=batch;
-    let best=-1;
-    for(let i=0;i<counts.length;i++){
-      if(counts[i]<capacity&&(best<0||counts[i]>counts[best]))best=i;
-    }
-    if(best<0)return new Response(null,{status:batch.unreachable?503:409});
-    if(counts[best]++===0){
-      occupied.push(best);
-      // Persist before forwarding, including other joins in this batch.
-      batch.saved=this.save(occupied);
-    }
-    const admission=this.reserve(best,batch.saved);
-    this.admissions.add(admission);
-    let response;
-    try{response=await admission}finally{this.admissions.delete(admission)}
-    // A cold lobby can discover an already occupied room while reserving.
-    // Only the census can declare all arenas full. Release this admission
-    // before repeating it, since the next census waits for earlier arrivals.
-    if(response.status!==409)return response;
-    // Allow a final census even after discovering ten occupied rooms.
-    if(attempt>=arenaCount)return new Response(null,{status:503});
-    return this.join(attempt+1);
-  }
-  async reserve(i,saved){
-    await saved;
-    return host(this.namespace,publicHost(i)).fetch('https://arena.internal/reserve',{
-      headers:{'X-Room':String(i),'X-Score-Floor':String(this.floor??0)}
-    });
-  }
+  const path=friends?'friends':'match';
+  return host(rooms).fetch('https://arena.internal/'+path+'?'+query,{headers});
 }
 
-// Return the room's upgrade unchanged. The public Worker never handles
-// snapshots, and the seat lives as long as this primary socket.
-async function connect(params,rooms){
-  const reservation=await rooms.get(rooms.idFromName(lobby)).fetch('https://arena.internal/match');
-  if(reservation.status===409)return full();
-  if(!reservation.ok)return new Response(null,{status:503});
-  const {room,id}=await reservation.json();
-  const target=host(rooms,publicHost(room));
-  const query=new URLSearchParams({id,room,join:params.get('join')==='1'?'1':'0',suit:params.get('suit')||'0'});
-  return target.fetch('https://arena.internal/play?'+query,{headers:{Upgrade:'websocket'}});
-}
-
-// A separate bounded pool keeps private rooms out of matchmaking and high scores.
-// Persist only code digests and slot numbers across directory eviction.
-async function friends(request,rooms,url){
-  // Carry the invitation in the upgrade headers, outside URLs and snapshots.
-  const protocol=request.headers.get('Sec-WebSocket-Protocol');
-  const action=url.searchParams.get('action')||'legacy';
-  const valid=action==='legacy'?/^riftburn-[A-HJ-NP-Z2-9]{8}$/:
-    /^(create|join)$/.test(action)?/^riftburn-[A-HJ-NP-Z2-9]{16}$/:null;
-  if(!valid?.test(protocol))return new Response(null,{status:400});
-  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(protocol));
-  const code=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
-  const watch=url.searchParams.get('watch')==='1';
-  const directory=rooms.get(rooms.idFromName('friends-directory'));
-  const seat=await directory.findSeat(code,watch,action);
-  if(seat.reason)return full(seat.reason,protocol);
-  const query=new URLSearchParams({id:seat.id,room:privateKeys[seat.index],join:'1',suit:url.searchParams.get('suit')||'0'});
-  return privateRoom(rooms,seat.index).fetch('https://arena.internal/play?'+query,
-    {headers:{Upgrade:'websocket','Sec-WebSocket-Protocol':protocol}});
-}
-
-// Only the low-volume input channel uses RPC. Closing this target must
+// The input channel reuses one RPC session. Closing this target must
 // never evict a player or interrupt the room's snapshot stream.
 class Controls extends RpcTarget {
   constructor(room,id){super();this.room=room;this.id=id}
@@ -319,12 +211,9 @@ function inputs(rooms){
       if(!session){
         // The private seat key is sent only in a frame, never in a URL
         // or a shared game snapshot. An input socket cannot reserve a seat.
-        if(connecting||!/^[0-9A-H]:[a-f0-9-]{36}$/.test(data))return finish(4002);
+        if(connecting||!/^[0-9A-T]:[a-f0-9-]{36}$/.test(data))return finish(4002);
         connecting=true;
-        const index=privateKeys.indexOf(data[0]);
-        const room=index<0?host(rooms,publicHost(Number(data[0]))):privateRoom(rooms,index);
-        const target=await room.attachInput(data);
-        if(!target)return finish(4002);
+        const target=await host(rooms).attachInput(data);
         if(closed){target[Symbol.dispose]();return}
         session=target;clearTimeout(timer);timer=setTimeout(expire,22000);
         ws.send('ready');return;
@@ -354,8 +243,7 @@ export default {
     if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')
       return new Response(null,{status:426});
     if(url.pathname==='/input')return inputs(env.ROOM);
-    if(url.pathname==='/friends')return friends(request,env.ROOM,url).catch(()=>new Response(null,{status:503}));
-    return connect(url.searchParams,env.ROOM).catch(()=>new Response(null,{status:503}));
+    return connect(request,env.ROOM,url).catch(()=>new Response(null,{status:503}));
   }
 };
 
@@ -363,59 +251,49 @@ export class Crucible extends DurableObject {
   rooms=new Map();
   room(key){
     if(!this.rooms.has(key)){
-      const room=new Arena(this.ctx,this.env,()=>this.rooms.delete(key));
+      const room=new Arena(this,()=>this.rooms.delete(key));
       this.rooms.set(key,room);
     }
     return this.rooms.get(key);
   }
   attachInput(key){return this.rooms.get(key[0])?.attachInput(key)??null}
-  occupied(index){return !!this.rooms.get(privateKeys[index])?.clients.size}
-  reservePrivate(watch,index,code,action){
-    const key=privateKeys[index];
-    if(!this.rooms.has(key)&&(watch||action==='join'))return {reason:'NO PLAYERS'};
-    return this.room(key).reservePrivate(watch,index,code,action);
-  }
-  async slots(){
-    return [...(this.directory??=await this.ctx.storage.get('friends')??[])];
-  }
-  async saveSlots(slots){
-    await this.ctx.storage.put('friends',slots);
-    this.directory=slots;
-  }
-  // Serialize releases with reservations, including across asynchronous RPCs.
-  inDirectory(operation){
-    const result=(this.queue??Promise.resolve()).then(operation);
-    this.queue=result.catch(()=>{});
-    return result;
-  }
-  releaseRoom(index,code){
-    return this.inDirectory(async()=>{
-      const slots=await this.slots();
-      if(slots?.[index]!==code||await privateRoom(this.env.ROOM,index).occupied(index))return;
-      slots[index]=null;
-      await this.saveSlots(slots);
-    });
+  // The host serializes these synchronous reservations. Include pending
+  // handshakes, fill the busiest open room and prefer lower indices on ties.
+  publicSeat(){
+    let best=-1,largest=-1;
+    for(let i=0;i<arenaCount;i++){
+      const count=this.rooms.get(String(i))?.clients.size??0;
+      if(count<capacity&&count>largest){best=i;largest=count}
+    }
+    if(best<0)return null;
+    if(this.floor==null){
+      try{this.floor=lowestScore(this.ctx.storage.kv.get('highScores')??[])}
+      catch{console.warn('High scores unavailable')}
+    }
+    return this.room(String(best)).reservePublic(best)
   }
   findSeat(code,watch,action='legacy'){
-    return this.inDirectory(async()=>{
-      const slots=await this.slots();
-      let index=slots.indexOf(code);
-      if(index<0){
-        if(watch||action==='join')return {reason:'NO PLAYERS'};
-        index=slots.indexOf(null);
-        if(index<0&&slots.length<privateSlots)index=slots.length;
-        if(index<0){
-          // Recover slots after a lost release notification or object restart.
-          const busy=await Promise.all(slots.map((_,i)=>privateRoom(this.env.ROOM,i).occupied(i)));
-          index=busy.indexOf(false);
-          if(index<0)return {reason:'ROOMS BUSY'};
-        }
-        slots[index]=code;
-        await this.saveSlots(slots);
-      }else if(action==='create')return {reason:'ROOMS BUSY'};
-      const seat=await privateRoom(this.env.ROOM,index).reservePrivate(watch,index,code,action);
-      return {index,...seat};
-    });
+    // An invite lives exactly as long as its room. Never write a private
+    // directory to storage or keep a separate object awake to resolve it.
+    let index=-1,empty=-1,players=0,partySize=0;
+    for(let i=0;i<privateKeys.length;i++){
+      const room=this.rooms.get(privateKeys[i]);
+      if(!room){
+        if(empty<0)empty=i;
+        continue
+      }
+      let size=0;
+      for(const client of room.clients.values())if(!client.watch)size++;
+      players+=size;
+      if(room.invite===code){index=i;partySize=size}
+    }
+    if(index<0){
+      if(watch||action==='join')return {reason:'NO PLAYERS'};
+      if(empty<0)return {reason:'ROOMS BUSY'};
+      index=empty;
+    }else if(action==='create')return {reason:'ROOMS BUSY'};
+    if(!watch&&players>=privateSeats)return {reason:partySize>=privateCapacity?'ROOM FULL':'ROOMS BUSY'};
+    return this.room(privateKeys[index]).reservePrivate(watch,index,code,action);
   }
   async readScores(category){
     if(category!==undefined&&!['mixed','players'].includes(category))throw Error('Unknown score category');
@@ -423,7 +301,7 @@ export class Crucible extends DurableObject {
     return rows.filter(row=>allowedName(row.name)).map(scoreFields);
   }
   async recordScores(round,category){
-    // Only arena objects call this RPC. No public submission endpoint.
+    // Called locally on public round completion. No submission endpoint.
     const floor=await this.ctx.storage.transaction(async tx=>{
       let overall;
       const keys=['highScores'];
@@ -437,60 +315,46 @@ export class Crucible extends DurableObject {
       }
       return overall;
     });
-    if(this.lobby)this.lobby.floor=floor;
+    this.floor=floor;
     return floor;
   }
   fetch(request){
-    const url=new URL(request.url),path=url.pathname;
-    if(path==='/vacant'){
-      this.lobby?.vacant(Number(url.searchParams.get('room')));
-      return new Response(null,{status:204});
-    }
-    if(path==='/match'){
-      this.lobby??=new Matchmaker(this.ctx.storage,this.env.ROOM);
-      return this.lobby.join();
-    }
-    if(path==='/play'){
-      const room=this.rooms.get(url.searchParams.get('room'));
-      return room?.play(url.searchParams,request.headers.get('Sec-WebSocket-Protocol'))??new Response(null,{status:503});
-    }
-    if(path==='/count'){
-      const counts=[0,0];
-      for(const [key,room] of this.rooms)if(!privateKeys.includes(key))counts[Number(key)%2]=room.clients.size;
-      return Response.json(counts);
-    }
-    if(path!=='/reserve')return new Response(null,{status:404});
-    const index=Number(request.headers.get('X-Room'));
-    return this.room(String(index)).reservePublic(index,Number(request.headers.get('X-Score-Floor')));
+    const {pathname,searchParams}=new URL(request.url);
+    let seat,protocol;
+    if(pathname==='/match'){
+      seat=this.publicSeat();
+      if(!seat)return full();
+    }else if(pathname==='/friends'){
+      protocol=request.headers.get('Sec-WebSocket-Protocol');
+      seat=this.findSeat(protocol,searchParams.get('watch')==='1',searchParams.get('action'));
+      if(seat.reason)return full(seat.reason,protocol);
+    }else return new Response(null,{status:404});
+    return this.rooms.get(String(seat.room)).play(seat.id,searchParams,protocol);
   }
 }
 
 // Never share a roster, timer, input capability or snapshot across rooms.
 class Arena {
   clients=new Map();
-  constructor(ctx,env,dispose){
-    this.ctx=ctx;this.env=env;this.dispose=dispose;
+  constructor(host,dispose){
+    this.host=host;this.ctx=host.ctx;this.dispose=dispose;
   }
-  reservePublic(index,floor=0){
-    if(this.clients.size>=capacity)return new Response(null,{status:409});
-    this.scoreFloor=floor;
-    return Response.json(this.reserve(index,false));
+  reservePublic(index){
+    if(this.clients.size>=capacity)return null;
+    return this.reserve(index,false);
   }
   reservePrivate(watch,index=0,code,action='legacy'){
     if((watch||action==='join')&&![...this.clients.values()].some(p=>!p.pending&&!p.watch))
       return {reason:'NO PLAYERS'};
     const spectators=[...this.clients.values()].filter(p=>p.watch).length;
     if(watch?spectators>=8:this.clients.size-spectators>=privateCapacity)return {reason:'ROOM FULL'};
-    // Hold only the opening round while the creator is copying the link.
+    // Hold the opening round until the first gameplay input or a second arrival.
     if(action==='create')this.waiting=true;
-    this.directoryEntry={index,code};
+    this.invite=code;
     return this.reserve(privateKeys[index],watch,true);
   }
   publishScores(scores,category){
-    const rooms=this.env.ROOM;
-    const lobbyStub=rooms.get(rooms.idFromName(lobby));
-    this.ctx.waitUntil(lobbyStub.recordScores(scores,category)
-      .then(floor=>{this.scoreFloor=floor})
+    this.ctx.waitUntil(this.host.recordScores(scores,category)
       .catch(()=>console.warn('High scores unavailable')));
   }
   sync(){
@@ -503,7 +367,7 @@ class Arena {
       this.match=null
     }
     // A spectator or incomplete join cannot keep a vacated match alive.
-    if(!participants.length||(!active.length&&this.match&&this.directoryEntry)){
+    if(!participants.length||(!active.length&&this.match&&participants[0].privateMatch)){
       for(const [id,p] of this.clients){
         this.clients.delete(id);
         try{p.ws?.close(1000)}catch{}
@@ -521,7 +385,7 @@ class Arena {
           saved=this.ctx.storage.kv.get(this.scoreKey)
         }
         this.match=createMatch(Date.now,privateMatch?undefined:(scores,category)=>this.publishScores(scores,category),
-          !privateMatch,()=>this.scoreFloor,active[0].room);
+          !privateMatch,()=>this.host.floor??0,active[0].room);
         this.last=Date.now();
       }
       if(active.length>1)this.waiting=false;
@@ -530,26 +394,13 @@ class Arena {
       clearInterval(this.timer);
       this.dispose();
       this.match=null;
-      const entry=this.directoryEntry;
-      this.directoryEntry=null;this.waiting=false;
-      if(entry?.code&&this.ctx.waitUntil){
-        const rooms=this.env.ROOM;
-        this.ctx.waitUntil(rooms.get(rooms.idFromName('friends-directory'))
-          .releaseRoom(entry.index,entry.code).catch(()=>console.warn('Room release delayed')));
-      }
+      this.invite=null;this.waiting=false;
     }
   }
   remove(id,code=1000){
     const c=this.clients.get(id);
     if(!c)return;
     this.clients.delete(id);
-    if(!c.privateMatch&&this.clients.size===capacity-1){
-      // Only the first departure from a full room needs to wake the lobby.
-      const rooms=this.env.ROOM;
-      const lobbyStub=rooms.get(rooms.idFromName(lobby));
-      this.ctx.waitUntil(lobbyStub.fetch('https://arena.internal/vacant?room='+c.room)
-        .catch(()=>{}));
-    }
     try{c.ws?.close(code)}catch{}
     this.sync();
   }
@@ -587,9 +438,9 @@ class Arena {
     }
     return null;
   }
-  play(params,protocol){
+  play(id,params,protocol){
     const [client,ws]=Object.values(new WebSocketPair());
-    const id=params.get('id'),suit=Number(params.get('suit'));
+    const suit=Number(params.get('suit'));
     const key=this.attach(id,ws,params.get('join')==='1',Number.isInteger(suit)&&suit>=0&&suit<avatarCount?suit:0);
     if(!key)return new Response(null,{status:503});
     ws.accept();
@@ -602,7 +453,11 @@ class Arena {
       this.control(id,data);
     });
     for(const event of ['close','error'])ws.addEventListener(event,()=>this.remove(id));
-    ws.send(JSON.stringify({id,input:this.clients.get(id).key}));
+    const hello={id,input:this.clients.get(id).key};
+    // Compare overlapping connections without exposing the durable ID.
+    // This random marker lives only on the current Crucible instance.
+    if(params.get('probe')==='host')hello.host=this.host.probeId??=crypto.randomUUID();
+    ws.send(JSON.stringify(hello));
     const headers=protocol?{'Sec-WebSocket-Protocol':protocol}:{};
     return new Response(null,{status:101,webSocket:client,headers});
   }

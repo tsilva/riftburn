@@ -5,6 +5,7 @@ import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 import {createInterface} from 'node:readline';
 import {connectRoom,endpoint} from '../src/room.js';
+import {verifySharedHost} from './shared-host.mjs';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -69,6 +70,7 @@ try{
         const first=JSON.parse(data);
         if(first.full){ws.full=true;return}
         assert(first.id);
+        assert(!('host' in first));
         ws.id=first.id;
         if(query)ws.send('{"nickname":"SIRGOOSE","random":true}');
         return;
@@ -160,6 +162,41 @@ try{
   assert.equal(expired.error,'INVITE EXPIRED');
   assert.deepEqual(await scores(),[]);
   console.log('Private links, host departure, forwarding and expiration passed');
+  if(process.argv.includes('--split')){
+    await verifySharedHost(LocalSocket);
+    // Use real WebSocket upgrades and RPC controls, including seat prefix T.
+    // Keep the first public match test below independent of these sessions.
+    for(const [people,parties] of [[0,20],[0,10],[8,6]]){
+      const groups=Array.from({length:parties},()=>[player('create')]);
+      await until(()=>groups.every(([p])=>p.created),'Private creator did not get a link');
+      if(parties===20){
+        const extra=player('create');
+        await until(()=>extra.error,'Missing private room limit');
+        assert.equal(extra.error,'ROOMS BUSY');
+      }else for(const group of groups)group.push(player(group[0].created));
+      if(people)groups.push(Array.from({length:people},()=>player()));
+      const all=groups.flat();
+      assert.equal(all.length,20);
+      await until(()=>groups.every(group=>group.every(p=>humans(p).length===group.length)),'Missing player');
+      assert.equal(new Set(all.map(p=>p.id)).size,20);
+      console.log(people,'public players and',parties,'private rooms');
+      await exercise(all,50);
+      for(const group of groups){
+        const ids=new Set(group.map(p=>p.id));
+        for(const p of group){
+          assert.deepEqual(new Set(humans(p)),ids);
+          assert(p.sockets.some(s=>s.aux&&s.controls>0));
+          assert.equal(p.created,group[0].created);
+          p.link.leave()
+        }
+      }
+      await until(()=>all.every(p=>p.sockets.every(s=>s.readyState===WebSocket.CLOSED)),'Clients failed to close');
+      const gone=player(groups[0][0].created);
+      await until(()=>gone.error,'Vacated room still accepted joins');
+      assert.equal(gone.error,'INVITE EXPIRED')
+    }
+    samples=0; // Schedule the forced input disconnect relative to the public match.
+  }
   const first=[player()];
   await until(()=>first[0].state?.p.length===12,'Extra Imp seats missing');
   const opening=first[0].state.p;
@@ -247,11 +284,9 @@ try{
     const minInputs=Math.min(...all.map((p,i)=>ack(p)-before[i]));
     console.log(all.length,'seats over',Date.now()-started,'ms, minimum frames',minFrames,'minimum input advance',minInputs);
     assert(minInputs>=15,'Every seat must receive fresh acknowledgements');
-    // A single simulated host should sustain the same floor as the first room.
-    // The local runtime also runs all seven hosts on one machine. Report that
-    // throughput separately from the per-host check and the admission limit.
-    if(all.length===72)assert(minFrames>=40,'Shared host below 10 snapshots/s');
-    else if(minFrames<40)console.warn('Fleet below 10 snapshots/s on this machine');
+    // Measure saturation separately from the steady-play target.
+    if(all.length<=72)assert(minFrames>=40,'Shared host below 10 snapshots/s');
+    else if(minFrames<40)console.warn('Saturated host below 10 snapshots/s on this machine');
     assert(all.every(p=>p.sockets.filter(s=>!s.aux).length===1));
   }
   async function privateParty(i){
