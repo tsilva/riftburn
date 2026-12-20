@@ -229,8 +229,8 @@ html,body{overscroll-behavior:none}
 #rotate svg{width:min(30vw,130px);filter:drop-shadow(0 4px 12px #fa4a1466)}
 #rotate h2{margin:32px 0 8px;font:900 clamp(20px,6vw,32px) monospace;text-shadow:0 3px #8e2711;text-transform:uppercase}
 #rotate p{margin:0;color:#ffbd77;font:16px/1.5 system-ui}
+#stage{--unit:clamp(44px,min(14vh,9vw),72px)}
 #pad{
-  --unit:clamp(44px,min(14vh,9vw),72px);
   --gap:clamp(6px,2vh,14px);
   position:absolute;inset:0 0 calc(14% + var(--gap));pointer-events:none
 }
@@ -284,12 +284,71 @@ html,body{overscroll-behavior:none}
 #pad [data-pad=dash]{right:calc(4% + 2.66 * var(--unit))}
 
 #invite-banner{
-  position:absolute;z-index:2;top:max(18%,64px);left:50%;transform:translateX(-50%);
-  width:max-content;max-width:min(82%,540px);padding:8px 14px;pointer-events:none;
-  background:#190b0bf2;border:1px solid #af5328;border-top:2px solid #ffac50;
-  color:#fff0cd;box-shadow:0 3px 12px #0008;text-align:center;text-wrap:balance;
-  font:600 clamp(12px,1.8vh,16px)/1.35 system-ui;
+  position:absolute;z-index:2;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:min(94%,976px);padding:24px 0 27px;container-type:inline-size;
+  pointer-events:none;isolation:isolate;text-align:center;color:#fff4db;
+  font:600 19px/1.3 system-ui;text-shadow:0 2px 3px #000;
+  background:linear-gradient(90deg,#7a1409,#270909 21%,#180908 50%,#1a0a11 79%,#5f1309);
+  border-block:2px solid #ff8a30;
+  box-shadow:inset 0 3px #571c0c,inset 0 -3px #571c0c,0 0 0 5px #0e0505,0 14px 28px #080305bd
 }
+#invite-banner .pilot{
+  position:absolute;top:0;left:0;z-index:-1;width:20.4%;object-fit:cover;
+  mask-image:linear-gradient(to right,#000 38%,transparent)
+}
+#invite-banner .pilot:nth-child(2){
+  left:auto;right:0;mask-image:linear-gradient(to left,#000 38%,transparent)
+}
+#invite-banner header canvas{width:min(52%,374px);height:auto;margin:auto;filter:drop-shadow(0 3px #1e0505)}
+#invite-banner p{max-width:68%;margin:8px auto 16px;text-wrap:balance}
+.invite-address{
+  display:inline-flex;align-items:center;max-width:70%;background:#0b0506;
+  box-shadow:0 0 0 1px #b66033,0 4px #0d0204
+}
+.invite-address code{margin:0 16px;overflow-wrap:anywhere;font:16px monospace;color:#e0cbb3}
+.invite-address b{white-space:nowrap;color:#ffca66}
+.invite-address button{
+  flex:none;display:flex;align-items:center;justify-content:center;gap:12px;padding:10px 13px 12px;
+  pointer-events:auto;cursor:pointer;font:bold 17px monospace;text-transform:uppercase;
+  letter-spacing:1px;color:#fff7d6;background:linear-gradient(#f95414,#ad1907);
+  border:1px solid #ff9a42;box-shadow:inset 0 2px #ffbe67;min-height:44px
+}
+.invite-address button:is(:hover,:focus-visible){filter:brightness(1.2)}
+.invite-address button:active{transform:translateY(2px)}
+.invite-address kbd{
+  font:bold 16px/1 monospace;padding:2px 5px;color:#271006;background:#ffdc81;
+  border:1px solid #fff3c9;box-shadow:0 3px #a84313
+}
+#pad:not([hidden]) ~ #invite-banner kbd{display:none}
+/* Leave the stick and combat buttons exposed on landscape phones. */
+#pad:not([hidden]) ~ #invite-banner:not(.compact){
+  width:clamp(224px,92% - 7.6 * var(--unit) - 16px,976px);
+  left:min(50%,96% - 3.8 * var(--unit) - 120px)
+}
+@container (max-width:860px){
+  #invite-banner p{font-size:clamp(14px,2.1cqw,18px)}
+  .invite-address code{font-size:14px;margin-inline:8px}
+}
+@container (max-width:660px){
+  #invite-banner .pilot{width:24%;height:45%;object-position:center 25%}
+  #invite-banner header canvas{width:58%}
+  #invite-banner p{margin:6px auto 10px}
+  .invite-address{max-width:94%}
+  .invite-address button{font-size:14px;padding:8px}
+}
+@container (max-width:450px){
+  .invite-address{flex-direction:column;width:92%}
+  .invite-address code{font-size:13px;margin:5px}
+  .invite-address button{width:100%}
+}
+@media (max-height:500px){
+  #invite-banner{padding:10px 0 12px}
+}
+#invite-banner.compact{
+  top:24%;width:auto;padding:0;border:0;container-type:normal;box-shadow:0 0 0 3px #100607
+}
+#invite-banner.compact :is(.pilot,header,p,code){display:none}
+#invite-banner.compact .invite-address{display:flex;max-width:none;width:auto}
 #invite{
   max-width:94vw;max-height:calc(100dvh - 24px);overflow:auto;
   padding:0 var(--gutter) var(--gutter)

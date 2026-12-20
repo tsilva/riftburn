@@ -62,9 +62,11 @@ If the arena service is unavailable after four connection attempts, choose **Try
 
 ## Play with friends
 
-Choose **Start Private Arena** and confirm your character to start playing. Share the link in your browser’s address bar, including the part beginning with `#room/`. A brief reminder appears when you enter the arena.
+Choose **Start Private Arena** and confirm your character. Press **C** or select **Copy link** on the **Invite Friends** banner, then paste the link into a message to your friends. Once you start moving or another player joins, the banner shrinks to a button above the crosshair.
 
-Open the link, pick a nickname and select **Join private arena** to enter the same match. Everyone in the match has the same link in their address bar. In fullscreen, press **Esc** or tap pause and choose **Invite Friends** to copy it. The match continues if its creator leaves. Once everyone leaves, the link expires.
+After you copy, the game checks that the clipboard contains the full arena link. The browser may ask for clipboard access. The banner disappears when the game confirms the link. If the check fails, you can retry or share the full address from your browser, including the part beginning with `#room/`.
+
+Open the link, pick a nickname and select **Join private arena** to enter the same match. Anyone in the arena can press **Esc** or tap pause and choose **Invite Friends** to copy the link again. The match continues if its creator leaves. Once everyone leaves, the link expires.
 
 Private arenas are for human players only. No monsters or AI pilots spawn, even if you play alone. Up to 20 private arenas can run at once, with up to 32 people per arena and 256 private players in total. Private matches never post High Scores. If the arena is full, wait for a spot and choose **Try Again**. If the link has expired, ask for a new one.
 

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {allowedName} from '../src/nicknames.js';
 import {connectRoom,endpoint,readHighScores,inviteCode} from '../src/room.js';
 import {registerHooks} from 'node:module';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import simulate from './simulation.cjs';
 import roster from '../image-assets/avatars/roster.json' with {type:'json'};
 const avatarCount=4+roster.characters.length;
@@ -1265,6 +1267,64 @@ test('one private link survives reconnects and stays out of WebSocket URLs',t=>{
   ws.onmessage({data:'{"full":true,"reason":"NO PLAYERS"}'});
   assert.equal(error,'INVITE EXPIRED');
   link.leave()
+});
+
+test('invite stays available until the current room link is read back exactly',async()=>{
+  const source=readFileSync(new URL('../src/game.js',import.meta.url),'utf8');
+  const banner={hidden:true,classList:new Set(),querySelector:name=>fields[name]};
+  banner.classList.remove=banner.classList.delete;
+  banner.classList.contains=banner.classList.has;
+  const fields={button:{},p:{},'code span':{},'code b':{}};
+  const field={focus(){},select(){this.selected=true}},label={},copy={querySelector:()=>label};
+  const dialog={querySelector:()=>field,querySelectorAll:()=>[copy,{}],showModal(){this.open=true}};
+  let value,reads=0;
+  const clipboard={async writeText(text){value=text},async readText(){reads++;return value}};
+  const context={
+    room:{code:'ABCDEFGHJKLMNPQR'},mode:'play',players:[{}],keys:{},me:{},mouse:false,
+    document:{getElementById:id=>id==='invite'?dialog:banner},navigator:{clipboard},
+    location:new URL('https://arena.example/game/?tracking=123'),activeLevel:{cells:true},
+    arenaWaiting:()=>false,pilotRow:null,arenaHeading(){},pause(){},notify(){},capture(){}
+  };
+  const {show,update}=runInNewContext(
+    source.slice(source.indexOf('const inviteDialog='),source.indexOf('function askName('))+
+    '\n({show:prepareInviteBanner,update(){if(invitePending)updateInviteBanner()}})',context);
+  show(context.room.code);update();
+  assert.equal(banner.hidden,false);
+  assert.equal(reads,0);
+  const read=clipboard.readText;
+  clipboard.readText=async()=>value+' ';
+  await fields.button.onclick();
+  assert.equal(value,'https://arena.example/game/#room/ABCDEFGHJKLMNPQR');
+  assert.equal(banner.hidden,false);
+  clipboard.readText=async()=>{throw Error('Read denied')};
+  await fields.button.onclick();
+  assert.equal(banner.hidden,false);
+  const pending=Promise.withResolvers();
+  clipboard.readText=()=>pending.promise;
+  const old=fields.button.onclick();
+  await Promise.resolve();
+  context.room={code:'23456789ABCDEFGH'};
+  show(context.room.code);update();
+  pending.resolve(value);
+  await old;
+  assert.equal(banner.hidden,false);
+  clipboard.readText=read;
+  await fields.button.onclick();
+  update();
+  assert.equal(reads,1);
+  assert.equal(banner.hidden,true);
+  show(context.room.code);update();
+  const write=clipboard.writeText;
+  clipboard.writeText=async()=>{throw Error('Write denied')};
+  await fields.button.onclick();
+  assert.equal(reads,1);
+  assert(field.selected&&dialog.open);
+  assert.equal(field.value,'https://arena.example/game/#room/23456789ABCDEFGH');
+  assert.equal(banner.hidden,false);
+  clipboard.writeText=write;
+  await copy.onclick();
+  assert.equal(label.textContent,'Copied!');
+  assert.equal(banner.hidden,true)
 });
 
 test('only an admitted private guest gets a shareable code on the first valid frame',()=>{

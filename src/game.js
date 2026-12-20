@@ -919,12 +919,13 @@ function updateActivity(self,next,peers){
 }
 function online(nickname,random,avatar,color){
  // Only the server knows which map and fighters we are joining.
- disconnect();preparePlayer(0,avatar);play();
+ // Keep the pointer free for the host's Copy link button until they click the arena.
+ disconnect();preparePlayer(0,avatar);play(invitation!=='create');
  unavailableReason='ARENA UNAVAILABLE';
  room=connectRoom(arena,{nickname,random,color,invite:invitation,onInvite(code){
   invitation=code;
   setRoomAddress(code);
-  invitePending=true
+  prepareInviteBanner(code)
  },onUnavailable(reason){
   unavailableReason=reason||'ARENA UNAVAILABLE';
   disconnect();menu('unavailable')
@@ -2021,7 +2022,11 @@ function cancelTrigger(){
 }
 function release(){if(solo(me))me.hook=null;pad?.reset();keys={};mouse=dashPressed=fangPressed=false;cancelTrigger()}
 function capture(){if(pad?.enabled)return;try{screenEl.requestPointerLock()?.catch(()=>{})}catch{}}
-function play(){release();mode='play';pad?.sync();screenEl.style.cursor='none';capture();screenEl.setAttribute('aria-label',pad?.enabled?'In match. Drag to aim. Tap pause for the menu.':'In match. Escape pauses. Hold Tab for scores.')}
+function play(lock=true){
+ release();mode='play';pad?.sync();screenEl.style.cursor=lock?'none':'default';
+ if(lock)capture();
+ screenEl.setAttribute('aria-label',pad?.enabled?'In match. Drag to aim. Tap pause for the menu.':'In match. Escape pauses. Hold Tab for scores.')
+}
 function menu(p='home'){
  mode='menu';page=p;sel=0;release();pad?.sync();screenEl.style.cursor='default';if(document.pointerLockElement)document.exitPointerLock();
  screenEl.setAttribute('aria-label','Riftburn '+(p==='unavailable'?unavailableReason:p)+(pad?.enabled?'. Tap to select.':'. Arrow keys select. Enter confirms.'))
@@ -4754,44 +4759,90 @@ function startPrepared(play){
 }
 const inviteDialog=document.getElementById('invite');
 const inviteBanner=document.getElementById('invite-banner');
-let invitePending=false,inviteTimer;
+const bannerCopy=inviteBanner.querySelector('button');
+const bannerHint=inviteBanner.querySelector('p');
+let invitePending=false,copyingRoom=null;
 function setRoomAddress(code){
  // Keep the code in the fragment and leave tracking parameters out of invites.
  const path=location.pathname+(code?'#room/'+code:location.search);
  history.replaceState(history.state,'',path)
 }
 function hideInviteBanner(){
- clearTimeout(inviteTimer);
  invitePending=false;
- inviteBanner.hidden=true
+ inviteBanner.hidden=true;
+ inviteBanner.querySelector('code b').textContent=''
 }
-function showInviteBanner(){
- invitePending=false;
- inviteBanner.hidden=false;
- inviteBanner.textContent=document.fullscreenElement||document.webkitFullscreenElement
-  ?'Pause and choose Invite Friends to share this arena.'
-  :'Share the link in your address bar so friends can join.';
- inviteTimer=setTimeout(hideInviteBanner,8000)
+function prepareInviteBanner(code){
+ arenaHeading(inviteBanner,'INVITE FRIENDS');
+ if(pilotRow)inviteBanner.querySelectorAll('.pilot').forEach((canvas,i)=>{
+  const image=pilotRow(humanColors[i?16:17],i?3:0,true);
+  canvas.getContext('2d').drawImage(image,0,0,44,40,0,0,44,40)
+ });
+ inviteBanner.querySelector('code span').textContent=location.host+location.pathname;
+ inviteBanner.querySelector('code b').textContent='#room/'+code;
+ bannerHint.textContent='Send this link to friends so they can join your match.';
+ inviteBanner.classList.remove('compact');
+ invitePending=true
+}
+function updateInviteBanner(){
+ const hidden=arenaWaiting()||!activeLevel.cells||!!keys.Tab;
+ if(inviteBanner.hidden!==hidden)inviteBanner.hidden=hidden;
+ // Keep the shortcut available without covering the reticle during play.
+ if(!hidden&&!inviteBanner.classList.contains('compact')&&(players.length>1||mouse||keys.KeyJ||me.air||
+    keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||keys.ArrowUp||keys.ArrowDown||keys.ArrowLeft||keys.ArrowRight)){
+  inviteBanner.classList.add('compact')
+ }
+}
+function inviteURL(){
+ return location.origin+location.pathname+'#room/'+room.code
 }
 const linkField=inviteDialog.querySelector('textarea');
 const [copyLink,enterGame]=inviteDialog.querySelectorAll('button');
 const copyLabel=copyLink.querySelector('span');
 function showInvite(){
  arenaHeading(inviteDialog,'PRIVATE ARENA');
- linkField.value=location.origin+location.pathname+'#room/'+room.code;
+ linkField.value=inviteURL();
  copyLabel.textContent='Copy link';
  inviteDialog.showModal()
 }
 linkField.onclick=()=>linkField.select();
-copyLink.onclick=async()=>{
+// Only check the clipboard directly after a requested write. Never poll it.
+async function copyInvite(){
+ if(!room?.code||copyingRoom===room)return;
+ const target=room,url=inviteURL();
+ copyingRoom=target;
+ let written=false,verified=false;
  try{
-  await navigator.clipboard.writeText(linkField.value);
-  copyLabel.textContent='Copied!'
+  await navigator.clipboard.writeText(url);
+  if(room!==target)return;
+  written=true;
+  verified=await navigator.clipboard.readText()===url
  }catch{
-  linkField.focus();linkField.select();
-  copyLabel.textContent='Copy manually'
+  // Some browsers allow copying but block reading the result.
+ }finally{
+  if(copyingRoom===target)copyingRoom=null
  }
-};
+ if(room!==target)return;
+ if(verified){
+  hideInviteBanner();
+  if(inviteDialog.open)copyLabel.textContent='Copied!';
+  else if(mode==='play'){
+   notify('LINK COPIED');
+   if(!document.pointerLockElement)capture()
+  }
+  return
+ }
+ if(!written&&!inviteDialog.open&&mode==='play'){pause();showInvite()}
+ if(inviteDialog.open){
+  linkField.focus();linkField.select();
+  copyLabel.textContent=written?'Not verified':'Copy manually'
+ }
+ bannerHint.textContent='Could not verify the link. Check clipboard access and try again.';
+ if(mode==='play'&&inviteBanner.classList.contains('compact'))notify('COPY UNVERIFIED')
+}
+// Do not let a tap on the button start a drag-to-aim gesture.
+bannerCopy.onpointerdown=e=>e.stopPropagation();
+bannerCopy.onclick=copyLink.onclick=copyInvite;
 enterGame.onclick=()=>{inviteDialog.close();play()};
 inviteDialog.oncancel=e=>{e.preventDefault();enterGame.click()};
 function askName(target=null){
@@ -5100,6 +5151,7 @@ document.addEventListener('keydown',e=>{
  if(e.repeat)return;
  if(k==='KeyF'){pad.fullscreen();return}
  if(k==='Escape'||k==='KeyP'){back();return}
+ if(k==='KeyC'&&mode==='play'&&!inviteBanner.hidden){copyInvite();return}
  if(mode==='menu'){
  if(k==='Enter'||k==='Space'){action();return}
  let dir=['ArrowUp','KeyW','ArrowLeft','KeyA'].includes(k)?-1:['ArrowDown','KeyS','ArrowRight','KeyD'].includes(k)?1:0;
@@ -5147,7 +5199,8 @@ screenEl.addEventListener('pointerdown',e=>{
   else tapMenu(e)
  }
  else if(e.pointerType==='mouse'){
-  if(!document.pointerLockElement)capture();mouse=held=true
+  if(!document.pointerLockElement){screenEl.style.cursor='none';capture()}
+  mouse=held=true
  }
 });
 screenEl.addEventListener('pointerup',e=>{
@@ -5235,11 +5288,12 @@ function loop(time){
  }
  if(menuCanvas!==(mode==='menu')){
   menuCanvas=mode==='menu';resize();lastMenu=-99
+  if(menuCanvas&&invitePending)inviteBanner.hidden=true
  }
  if(menuCanvas){if(time-lastMenu>=32){drawMenu();lastMenu=time}}
  else{
   const drawn=world();
-  if(drawn&&invitePending)showInviteBanner();
+  if(invitePending)updateInviteBanner();
   if(drawn&&!arenaWaiting())resolution.sample(performance.now()-began,interval)
  }
  requestAnimationFrame(loop)

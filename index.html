@@ -94,7 +94,16 @@
     <svg viewBox="0 0 32 32"><path d="M4 8l8-4 8 4 8-4v20l-8 4-8-4-8 4zM12 4v20M20 8v20"/></svg>
   </button>
 </div>
-<div id="invite-banner" role="status" hidden></div>
+<section id="invite-banner" aria-label="Invite friends" hidden>
+  <canvas class="pilot" width="44" height="40" aria-hidden="true"></canvas>
+  <canvas class="pilot" width="44" height="40" aria-hidden="true"></canvas>
+  <header><canvas width="264" height="32" aria-hidden="true"></canvas></header>
+  <p role="status"></p>
+  <div class="invite-address">
+    <code><span></span><b></b></code>
+    <button type="button" aria-keyshortcuts="C"><kbd aria-hidden="true">C</kbd>Copy link</button>
+  </div>
+</section>
 </main>
 <dialog id="invite" aria-labelledby="invite-title" aria-describedby="invite-expiry">
   <header>
