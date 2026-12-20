@@ -260,22 +260,30 @@ Watch the Heat meter for **MOVE!** when enemies have you lined up. Staying put a
 
 The same movement and kill bonuses work offline, in public arenas and in private duels. Online, the server checks movement and awards each pilot their own Heat and supplies. Private matches have no monsters, so monster executions, loot and charger dodges are available only in matches with monsters.
 
-- Keep moving through a gun kill to recover up to **5 health**. An airborne shot that kills while you’re moving restores up to **9 health** instead and recharges your hook. Airborne gun hits while moving deal **25% more damage**. For delayed hits, your movement at impact counts.
+- Keep moving through a gun kill to recover up to **5 health**. An airborne shot that kills while you’re moving restores up to **9 health** instead and instantly recharges an enemy grapple. Terrain grapples always take the full 2.5 seconds to recharge. Airborne gun hits while moving deal **25% more damage**. For delayed hits, your movement at impact counts.
 - With **Ghostlight** or **Spite & Malice**, each moving kill returns a round directly to the magazine. You can keep firing through the last round if it kills. Overdrive already supplies unlimited ammo.
 - Press **E** or tap **Melee** within arm's reach to slash and return to your gun. A melee kill refills your most depleted owned gun. Execute a swarm enemy or a flashing monster to recover up to 25 health and block monster damage for 0.38 seconds. A wounded monster staggers once for 1.6 seconds at a quarter of its starting health or less. Pilots can always fight back.
 - Finish an enemy at close range with a **shotgun** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
-- Aim at a visible opponent within 14 meters and hold **R** or **Hook** to pull yourself toward it. Release early to coast. The hook recharges in 2.5 seconds. After a double jump, jump near a wall to kick away once per flight. Jump again just after a fast landing to carry speed.
+- After a double jump, press **Space** or tap the **up arrow** again next to a wall to kick up and away. You get one wall kick per flight. Jump again just after a fast landing to carry speed.
 - Sidestep a **charger** rush for a speed boost and a chance to deal extra damage.
 
 If you still have only your starting weapons, finish a charger with **Ghostlight** to earn **Gravebell** or finish a skirmisher with it to earn **Spite & Malice**. The gun follows your Auto Equip setting. Picking up another gun first ends this opportunity until your next life.
 
 In offline play, interrupt a **skirmisher** with your starter pistol when its charge prompt appears. Aim low at a **gunship** to ground it. Break a **hunter’s** weak point to strip its armor and stop regeneration, dodges, rockets and rapid bursts. Aim for the gold diamond with a bullet or piercing bolt.
 
+### Grappling
+
+Aim at a wall, ledge, rooftop, floor or enemy within 14 meters. **Cyan marks beside the crosshair** mean the hook has a target. Hold **R** or the **Hook** button to pull yourself in. Aim at the exposed edge of a bridge to climb it. You cannot hook through its underside. If an enemy is in your sights, the hook prefers the enemy.
+
+Keep holding to settle on a ledge, or let go early to coast past it. The timer under the crosshair shows when you can grapple again. Release and press again for each pull. Missing a target costs no charge.
+
+Short prompts teach the controls as you play. Once you perform a move, its tutorial prompt retires for the session. The cyan marks, recharge timer and prompts for time-limited attacks stay available.
+
 ### Heat
 
 A kill adds 10 heat. An airborne kill adds another 15, an execution adds 15 and a chain kill adds 20. A perfect dodge or landing hits with two weapons on the same enemy within 1.1 seconds adds 10. Heat drains after three quiet seconds.
 
-**Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement and **Quickdraw** at 75 speeds up weapon swaps. At 100, **Riftburn** gives six seconds of faster fire and one explosive melee swing. Use it before the meter resets. Turn off Shake to disable the brief pause on heavy solo kills.
+**Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement by 14% and **Quickdraw** at 75 speeds up weapon swaps. At 100, **Riftburn** gives six seconds of faster fire and one explosive melee swing. Get close to a group and press **E** or tap **Melee** while **Chainbreaker Blast** is counting down. The next swing uses the blast even if it misses. Turn off Shake to disable the brief pause on heavy solo kills.
 
 ## Play offline
 
@@ -308,7 +316,8 @@ Rotating to portrait blocks input and freezes solo play. Online rounds continue 
 | Jump / double jump | Space, then Space again in midair |
 | Air dash | Tap Shift in midair, optionally with WASD |
 | Quick melee | E |
-| Grapple | Hold R |
+| Grapple to terrain or an enemy | Hold R |
+| Wall kick | After a double jump, press Space again beside a wall |
 | Toggle minimap | M |
 | Show scores | Hold Tab |
 | Pause and resume | P or Esc |

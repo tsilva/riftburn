@@ -1,3 +1,5 @@
+export {combatHints,drawCombatHud} from './combat-hints.js';
+export {badgeAnchor,badgeBoxes,badgeLoadout} from './badges.js';
 export {launchArt} from './launch-art.js';
 
 // Bake small pixel-art texture sets once, on first visit. The gallery and

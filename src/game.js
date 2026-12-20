@@ -12,7 +12,6 @@ import {mapSprites} from './map-art.js';
 import {createEnemyLighting} from './enemy-light.js';
 import {rosterLoader} from './match-art.js';
 import {matchLoader} from './match-loader.js';
-import {badgeAnchor,badgeBoxes,badgeLoadout} from './badges.js';
 import {offerMonitoring} from './monitoring.js';
 import menuSound from './menu.json';
 import roster from '../image-assets/avatars/roster.json';
@@ -515,7 +514,7 @@ for(let j=0;j<3;j++){
 layout.art={tex:cathedral,horizon:grain(g,11)};g=ctx;
 seed=previousSeed
 }
-let scenery;
+let scenery,combatHint;
 function environment(ice){
  const previous=g,previousSeed=seed;
  seed=ice?81729:43176;
@@ -1347,7 +1346,7 @@ const manualPickupBit=8;
 let dashPressed=false,canKeepGun=false,canAimSteep=false,canSendArcView=false;
 let fangPressed=false,canSlash=false;
 const quickBit=16,hookBit=32;
-let canGrapple=false,hookHeld=false;
+let canGrapple=false,canAnchor=false,hookHeld=false;
 const arena={
  paused:()=>mode==='menu',
  suspended:()=>!!(me.dead||nextIn),
@@ -1393,7 +1392,7 @@ const arena={
   feed=feed.filter(h=>players.includes(h.p)&&players.includes(h.q));
   for(const p of players){
    if(p.target&&!players.includes(p.target))p.target=null;
-   if(p.hook&&!players.includes(p.hook))p.hook=null;
+   if(p.hook&&!p.hook.fixed&&!players.includes(p.hook))p.hook=null;
    if(p.killedBy&&!players.includes(p.killedBy))p.killedBy=null
   }
  },
@@ -1436,12 +1435,14 @@ const arena={
     manualPickup:true,steepAim:true,arcView:true,crowded:activeLevel.crowded,
     magazines,
     // Keep these optional so an older browser can keep playing mid-round.
+    anchors:players.filter(p=>p.peer&&!p.dead&&p.hook?.fixed)
+     .map(({slot,hook:q})=>[slot,q.x,q.y,quant(q.z)]),
     combat:players.flatMap(p=>{
      if(!p.peer||p.dead)return [];
      const flags=+p.wallUsed+2*p.blast+4*Number(underPressure(p));
      if(!flags&&!p.heat&&!p.hook&&max(p.hookReady,p.carryUntil,p.glide,p.cut,p.speedUntil)<=clock)return [];
      return [[p.slot,quant(p.heat),quant(p.frenzyUntil),flags,
-      p.hook&&!p.hook.dead?p.hook.slot:-1,quant(p.hookEnd),quant(p.hookReady),
+      p.hook&&!p.hook.dead&&!p.hook.fixed?p.hook.slot:-1,quant(p.hookEnd),quant(p.hookReady),
       quant(p.carryUntil),quant(p.glide),quant(p.cut),quant(p.speedUntil)]]
     }),
     openings:players.filter(p=>!p.peer&&!p.dead&&max(p.stagger,p.exposed)>clock)
@@ -1641,9 +1642,19 @@ const arena={
    if(!p?.peer||p.dead||p.heat!=null||heat<0||heat>100||!Number.isInteger(flags)||flags<0||flags>7||
       target!==-1&&(!hook||hook===p||hook.dead||!p.air)||
       min(frenzyUntil,hookEnd,hookReady,carryUntil,glide,cut,speedUntil)<0||
-      max(frenzyUntil-6,hookEnd-.68,hookReady-2.5,carryUntil-.14,glide-.28,cut-.27,speedUntil-1)>s.t+.001)return false;
+      max(frenzyUntil-6,hookEnd-.68,hookReady-hookDelay,carryUntil-.14,glide-.28,cut-.27,speedUntil-1)>s.t+.001)return false;
    Object.assign(p,{heat,frenzyUntil,hook,hookEnd,hookReady,carryUntil,glide,cut,speedUntil,
     wallUsed:!!(flags&1),blast:!!(flags&2),danger:!!(flags&4)})
+  }
+  const anchors=s.anchors??[];
+  if(!Array.isArray(anchors)||anchors.length>combat.length)return false;
+  for(const row of anchors){
+   if(!finiteList(row,4))return false;
+   const [slot,x,y,z]=row,p=bySlot(slot);
+   if(!p?.peer||!p.air||p.hook||!(p.hookEnd>=s.t)||!(p.hookReady>s.t)||
+      x<.24||x>N-.24||y<.24||y>N-.24||x%0.5!==.25||y%0.5!==.25||
+      abs(surfaceZ(x,y,level)-z)>.001)return false;
+   p.hook={fixed:true,x,y,z}
   }
   if(s.combat)for(const p of next)if(p.peer&&p.heat==null)resetCombat(p);
   for(const row of openings){
@@ -1939,6 +1950,7 @@ const arena={
   }
   canKeepGun=s.manualPickup===true;
   canGrapple=Array.isArray(s.combat);
+  canAnchor=Array.isArray(s.anchors);
   if(first||local.dead||wait)hookHeld=false;
   canAimSteep=s.steepAim===true;canSlash=Array.isArray(s.cuts);
   canSendArcView=s.arcView===true;
@@ -2191,7 +2203,7 @@ function spawnAngle(pos){
 function resetCombat(p){
  Object.assign(p,{heat:0,lastHeat:0,lastKill:-Infinity,frenzyUntil:0,blast:false,
    hookDown:false,hookRequest:false,hookEnd:0,
-   hook:null,hookReady:0,wallUsed:false,glide:0,carryUntil:0,speedUntil:0,safeUntil:0,cut:0,freeze:0})
+   hook:null,hookReady:0,fixedHook:false,wallUsed:false,glide:0,carryUntil:0,speedUntil:0,safeUntil:0,cut:0,freeze:0})
 }
 function spawn(p,start,population=populationSize()){
  p.frostUntil=0;p.airFrag=p.arc=p.discharge=p.marker=null;
@@ -2252,32 +2264,77 @@ function hook(down){
  if(!hookHeld){if(me)me.hook=null;return}
  if(!room||canGrapple)grapple(me,look)
 }
+// Trace the crosshair through half-tile treads. Stop at the first face,
+// including the underside of a bridge. Only exposed tops can be climbed.
+function hookSurface(p,pitch){
+ const dx=cos(p.angle),dy=sin(p.angle),eye=p.z+.55,limit=14/hypot(1,pitch);
+ let i=floor(p.x*2),j=floor(p.y*2),d=0;
+ const sx=dx<0?-1:1,sy=dy<0?-1:1;
+ const tx=.5/abs(dx),ty=.5/abs(dy);
+ let rx=dx?((i+(dx>0))*.5-p.x)/dx:Infinity;
+ let ry=dy?((j+(dy>0))*.5-p.y)/dy:Infinity;
+ while(d<limit&&i>=0&&i<D&&j>=0&&j<D){
+  const end=min(rx,ry,limit),k=i+j*D,z=eye+d*pitch;
+  if(end>d&&blockedInterval(k,z,eye+end*pitch)){
+   const x=(i+.5)/2,y=(j+.5)/2,top=surfaceZ(x,y);
+   const span=activeLevel.spans[k];
+   if((span&&z<span.bottom)||hypot(x-p.x,y-p.y)<.45||
+      hypot(x-p.x,y-p.y,top-eye)>14||top>headroom(p.x,p.y,p.z))return;
+   return {fixed:true,x,y,z:top}
+  }
+  d=end;
+  if(rx<=end){i+=sx;rx+=tx}
+  if(ry<=end){j+=sy;ry+=ty}
+ }
+}
+function hookTarget(p,pitch){
+ let best,range=14;
+ for(const q of players){
+  const d=dist(q,p);
+  if(q!==p&&!q.dead&&!cloaked(q)&&d>1&&d<range&&
+     abs(wrap(atan2(q.y-p.y,q.x-p.x)-p.angle))<.2&&abs(q.z-p.z-pitch*d)<1.4&&sight(p,q)){
+   best=q;range=d
+  }
+ }
+ return best||((!room||p!==me||canAnchor)&&hookSurface(p,pitch))
+}
+const hookDelay=2.5;
 function grapple(p,pitch){
  if(p.hookReady>clock||p.hook)return;
- const targets=players.filter(q=>{
-  const d=dist(q,p);
-  return q!==p&&!q.dead&&!cloaked(q)&&d>1&&d<14&&sight(p,q)&&
-   abs(wrap(atan2(q.y-p.y,q.x-p.x)-p.angle))<.2&&abs(q.z-p.z-pitch*d)<1.4
- });
- const q=targets.sort((a,b)=>dist(a,p)-dist(b,p))[0];
- if(!q){if(p===me)notify('AIM HOOK AT ENEMY');return}
- p.hook=q;p.hookReady=clock+2.5;p.hookEnd=clock+.68;
+ const q=hookTarget(p,pitch);
+ if(!q){if(p===me)notify('AIM AT ENEMY OR LEDGE');return}
+ p.fixedHook=!!q.fixed;
+ p.hook=q;p.hookReady=clock+hookDelay;p.hookEnd=clock+.68;
  p.air=p.boost=true;p.lift=0;p.vz=4;if(p===me)sound('jump')
 }
 function pull(p){
  const q=p.hook,d=dist(p,q);
+ if(q.fixed){
+  if(clock>p.hookEnd){p.hook=null;return}
+  // Lift feet clear before crossing the lip. Brake at the landing so
+  // holding the hook catches a narrow roof, while releasing early coasts.
+  const rise=q.z-p.z;
+  const speed=min(24,18*d,rise>-.05?16*max(0,d-.72)/(rise+.12):Infinity);
+  if(d<.12&&rise<.02){p.hook=null;p.vx=p.vy=0;p.vz=min(0,p.vz);return}
+  p.vx=(q.x-p.x)*speed/max(.01,d);p.vy=(q.y-p.y)*speed/max(.01,d);
+  p.vz=clamp((rise+.19)*20,-15,18);
+  return
+ }
  if(q.dead||cloaked(q)||clock>p.hookEnd||d<1.1||!sight(p,q)){p.hook=null;return}
  p.vx=(q.x-p.x)*16/d;p.vy=(q.y-p.y)*16/d;
  p.vz=clamp((q.z+.35-p.z)*14/d,-9,9)
 }
-function wallKick(p){
- if(p.wallUsed)return false;
+function kickWall(p){
+ if(p.wallUsed)return;
  for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]){
-  if(standingZ(p.x+x*.26,p.y+y*.26,activeLevel,playerRadius,p.z)<=p.z+.28)continue;
-  p.wallUsed=true;p.vx=-x*9;p.vy=-y*9;p.vz=14;
-  p.boost=true;p.lift=0;p.hook=null;if(p===me)sound('jump');return true
+  if(standingZ(p.x+x*.26,p.y+y*.26,activeLevel,playerRadius,p.z)>p.z+.28)return [x,y]
  }
- return false
+}
+function wallKick(p){
+ const wall=kickWall(p);
+ if(!wall)return false;
+ p.wallUsed=true;p.vx=-wall[0]*9;p.vy=-wall[1]*9;p.vz=14;
+ p.boost=true;p.lift=0;p.hook=null;if(p===me)sound('jump');return true
 }
 function perfectDodge(q,p){
  q.exposed=clock+1.25;p.speedUntil=clock+1;
@@ -2320,7 +2377,7 @@ function rewardKill(p,q,gun,aerial,execution){
  if(mobile(p)&&gun>=0&&gun!==fang){
   const hp=p.hp;
   p.hp=min(p.spawnHealth,hp+(aerial?9:5));
-  const hookBack=aerial&&p.hookReady>clock;
+  const hookBack=aerial&&!p.fixedHook&&p.hookReady>clock;
   if(hookBack)p.hookReady=0;
   // Feed pistol kills straight back into the magazine, even on the last round.
   if((gun===1||gun===5)&&!boosted(p)){
@@ -3134,6 +3191,16 @@ function advanceRails(dt){
  }
  rails=rails.filter(r=>r.age<r.range/railSpeed+railTail)
 }
+function meleeTarget(p,a){
+ let target=null,reach=weaponRange[fang];
+ for(const q of players){
+  if(q===p||q.dead||(q.immune>0&&!empowered(p))||abs(q.z-p.z)>.65)continue;
+  const d=dist(p,q);
+  if(d>reach||abs(wrap(atan2(q.y-p.y,q.x-p.x)-a))>Math.PI/4||!sight(p,q))continue;
+  target=q;reach=d
+ }
+ return target
+}
 function shoot(p,a,charge=0){
  const k=p.gun;
  if(p.dead||p.cool>0||winner||melee(p)||reloading(p))return;
@@ -3152,13 +3219,7 @@ function shoot(p,a,charge=0){
  shotSound(p,me,left);
  if(p===me){kick=arsenal[k].recoil;if([0,2,3].includes(k))sound('thump')}
  if(k===fang){
-  let target=null,reach=weaponRange[k];
-  for(const q of players){
-   if(q===p||q.dead||(q.immune>0&&!empowered(p))||abs(q.z-p.z)>.65)continue;
-   const d=dist(p,q);
-   if(d>reach||abs(wrap(atan2(q.y-p.y,q.x-p.x)-a))>Math.PI/4||!sight(p,q))continue;
-   target=q;reach=d
-  }
+  const target=meleeTarget(p,a);
   if(p.blast&&frenzy(p)){
    p.blast=false;sound('explode',1,p);if(solo(p))flash=.28;
    for(const q of players)if(q!==p&&!q.dead&&dist(p,q)<3.6&&abs(q.z-p.z)<2&&sight(p,q)){
@@ -3445,7 +3506,7 @@ function shade(c,v,light){
 // Keep one painted badge per network slot, including the resolved avatar.
 const badgePanels=[];
 function drawBadges(labels,width,height){
- const boxes=badgeBoxes(labels,width,height);
+ const boxes=scenery.badgeBoxes(labels,width,height);
  for(const {x,y,w,h,anchor,q} of boxes){
   const tip=clamp(anchor.x,x+5,x+w-5);
   if(anchor.y>y+h+7)line(tip,y+h,anchor.x,anchor.y-2,palette(q)[1]);
@@ -3463,7 +3524,7 @@ function drawBadges(labels,width,height){
    rect(1,1,w,h,marked?'#611011f5':'#10101bef');
    rect(1,1,w,1,rim);
    rect(1,2,3,h-1,paint[0]);
-   badgeLoadout(g,1,1,w,q,paint,suitArt,currentArt,tier,avatar);
+   scenery.badgeLoadout(g,1,1,w,q,paint,suitArt,currentArt,tier,avatar);
    if(marked)skull(27,11,.48,'#ffe799','#c22910');
    txt(q.name,marked?34:24,7,1,'#fff7e2','left',1);
    panel=badgePanels[q.slot]={image:g.canvas,name:q.name,paint,marked,tier,avatar,theme:currentArt.id};
@@ -4335,7 +4396,7 @@ function world(){
  for(let i=0;i<fighters.length;i++){
   const {X,Y,s,d,q}=fighters[i];
   if(!q.peer)continue;
-  const anchor=badgeAnchor(X,Y,s,d,depthAt,w,h,fighters,i+1);
+  const anchor=scenery.badgeAnchor(X,Y,s,d,depthAt,w,h,fighters,i+1);
   if(anchor)labels.push({anchor,q,marked:identity(q)===revengeTarget})
  }
  if(labels.length)drawBadges(labels,w,h);
@@ -4344,7 +4405,9 @@ function world(){
  const size=h/310;
  const bottom=h+round(size*3);
  if(m.hook){
-  const target=fighters.find(t=>t.q===m.hook);
+  const {x,y,z,fixed}=m.hook;
+  const target=fixed?camera.project((x-m.x)*cs+(y-m.y)*sn,(y-m.y)*cs-(x-m.x)*sn,z-eye)
+   :fighters.find(t=>t.q===m.hook);
   if(target){
    line(w*.68,h,target.X,target.Y,'#230d17',4);
    line(w*.68,h,target.X,target.Y,'#ffa333',2);
@@ -4353,10 +4416,6 @@ function world(){
  }
  if(m.heat>=25&&kick>.16)glow(w/2,h*.83,62*size,frenzy()?'#fd3429bc':'#ff922764');
  const recoil=round((visibleGun(m)===3?21:10)*size*kick)*(opts.shake?1:0);
- if(m.hookReady>clock){
-  const progress=1-(m.hookReady-clock)/2.5;
-  rect(w/2-12,h*.51+18,24,2,'#241019');rect(w/2-12,h*.51+18,24*progress,2,'#ffb942')
- }
  if(m.cut>clock){
   const progress=1-(m.cut-clock)/.27;
   line(w*.18,h*(.12+progress*.5),w*.82,h*(.46+progress*.5),currentArt.flashes[0]+'99',6);
@@ -4738,7 +4797,7 @@ function hud(h,pickupAge){
    g.restore()
   }
  }
- if(chilled(p)&&!p.dead)txt('SLOWED',W/2,h*.51+22,1.5,'#89eaff','center',1);
+ if(chilled(p)&&!p.dead)txt('SLOWED',W/2,h*.51-42,1.5,'#89eaff','center',1);
  if((shielded||guard)&&!arenaWaiting()){
   const width=round(96*(guard||clamp(p.immune/spawnShield)));
   const label=guard?'GUARD '+Math.ceil(100*guard)+'%':'SPAWN SHIELD';
@@ -4748,16 +4807,12 @@ function hud(h,pickupAge){
   rect(W/2-48,h-14-offset,96,3,'#244754');rect(W/2-48,h-14-offset,width,3,guard?'#58efb9':'#67efff')
  }
  if(showHeat){
-  const level=floor(p.heat/25),color=['#ffa557','#ffac45','#ff7539','#ff4740','#ffda5c'][level];
-  const label=['HEAT','HEATED','BURNING','QUICKDRAW','RIFTBURN'][level];
-  const y=h-14;
-  rect(W/2-89,y-3,178,17,'#10050cef');
-  const danger=room?p.danger:underPressure(p);
-  txt(danger?'MOVE!':label,W/2-82,y,1,danger?'#ff633b':color,'left',1);
-  rect(W/2-11,y+1,94,5,'#4e2018');
-  rect(W/2-11,y+1,94*(frenzy()?(p.frenzyUntil-clock)/6:p.heat/100),5,color);
-  for(let i=1;i<4;i++)rect(W/2-11+i*23.5,y,1,7,black);
-  if(p.blast)heavy(weaponNames[fang]+' BLAST READY',W/2,h*.67,1,gold,'center')
+  const onlineMoves=!room||canGrapple;
+  const ready=onlineMoves&&!hookHeld&&!p.hook&&!(p.hookReady>clock)&&hookTarget(p,look);
+  const wall=onlineMoves&&p.airJumped&&kickWall(p);
+  const target=(!room||canSlash)&&meleeTarget(p,p.angle);
+  const hint=combatHint(p,viewTime,pad.enabled,ready,wall,target&&executable(target),p.frenzyUntil-clock);
+  scenery.drawCombatHud({rect,txt},p,W,h,clock,hookDelay,room?p.danger:underPressure(p),ready,hint)
  }
  if(showMap&&!arenaWaiting())automap();
  if(!arenaWaiting())drawDrop(p,h);
@@ -5366,6 +5421,7 @@ const match=matchLoader(async()=>{
   audio,suits,angles,view,art,loot,gates,launch,import('./environments.js'),loadPilots(),loadRoster.arsenal(),index
  ]);
  scenery=environmentArt;
+ combatHint=scenery.combatHints();
  portals=gatePixels;
  await yieldPaint();
  ({plates,fieldArt}=scenery.launchArt(launchSheet,surface,lifts));
@@ -5745,7 +5801,8 @@ function drawMenu(){
  rows.push(['GRAPPLE',pad.enabled?'HOLD HOOK':'HOLD R']);
  rows.splice(4,0,['SLOT 5','HOLD TO CHARGE']);
  rows.forEach(([a,b],i)=>{txt(a,40,78+i*12,1,dim,'left',1,2);txt(b,308,78+i*12,1,bone,'right',1,2)});
- if(offline)txt('WALL JUMP / JUMP AGAIN NEAR A WALL',40,265,1,gold,'left',1);
+ txt('WALL KICK / DOUBLE JUMP THEN JUMP BY A WALL',40,259,1,gold);
+ txt('HOOK ENEMIES OR LEDGES / 2.5S RECHARGE',40,270,1,gold);
  txt('GOLD RAMP  /  CYAN PORTAL  /  SLOT 6 DOWN TO JUMP',40,280,1,bone);
  row(0,34,292,200,'BACK')
  }else{

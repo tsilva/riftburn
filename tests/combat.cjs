@@ -332,3 +332,94 @@ simulate(`
  assert(!arena.receive('peer',{...dodge,openings:[[me.slot,0,clock+1]]}));
  console.log('Online wall kick limits, network ceiling and targeted dodge rewards passed')
 `);
+
+simulate(`
+ // Hold the hook to brake on the lip, including narrow suspended floors.
+ for(const [id,x,y,angle,pitch,top] of [
+  [0,3.5,2.5,0,0,1.55],
+  [0,19.5,12.5,-Math.PI/2,.32,1.44],
+  [1,30.5,17.5,-Math.PI/2,.35,3.24],
+  [2,18.5,19.5,0,.4,5.76],
+  [2,18.5,20.5,0,.97,5.04]
+ ]){
+  startMatch(id);players=[me];spawn(me,{x,y});me.angle=angle;look=pitch;clock=2;
+  hook(true);const q=me.hook;
+  assert(q?.fixed);assert.equal(q.z,top);
+  assert.equal(me.hookReady,4.5);
+  for(let n=0;n<90;n++){
+   clock+=1/90;drive(me,1/90,0,0,false);gravity(me,1/90);
+   assert(me.z<=headroom(me.x,me.y,me.z)+.001)
+  }
+  assert(!me.air&&!me.hook);assert.equal(me.z,top);assert(dist(me,q)<.2);
+  hook(false);hook(true);assert(!me.hook);hook(false)
+ }
+ startMatch();players=[me];
+ spawn(me,{x:19.5,y:9.5});me.angle=0;look=1;hook(true);
+ assert(!me.hook&&!me.hookReady,'Bridge underside must block the hook');
+ spawn(me,{x:18.5,y:2.5});me.angle=0;
+ for(const pitch of [0,5]){
+  look=pitch;hook(true);assert(!me.hook&&!me.hookReady,'No charge for distant walls or sky')
+ }
+ spawn(me,{x:3.5,y:2.5});me.angle=look=0;clock=5;
+ hook(true);drive(me,.01,0,0,false);hook(false);
+ assert(me.vx>10&&!me.hook);
+ rewardKill(me,{},1,true,false);
+ assert.equal(me.hookReady,7.5,'Air kills cannot bypass the terrain cooldown');
+ hook(true);assert(!me.hook);hook(false);
+ clock=7.5;hook(true);assert(me.hook?.fixed);
+ console.log('Surface hooks climb all three arenas, brake on roofs and respect cover and recharge')
+`);
+
+simulate(`
+ for(const privateMatch of [false,true]){
+  room={privateMatch,ready:true};me={x:N/2,y:N/2};players=[];
+  arena.roster(null,[['one',{suit:0}],['two',{suit:1}]]);
+  resetArena(2);clock=5;
+  const [p,q]=players;players=[p,q];
+  spawn(p,{x:18.5,y:19.5});spawn(q,{x:18.5,y:21.5});
+  const input=flags=>arena.input('one',[0,0,0,0,.4,1|flags,0,0]);
+  input(hookBit);tick(.01);assert(p.hook?.fixed);
+  const state=JSON.parse(JSON.stringify(arena.snapshot()));
+  const [anchor]=state.anchors;assert.deepEqual(anchor,[p.slot,24.25,19.75,5.76]);
+  const due=p.hookReady;
+  input(0);tick(.01);input(hookBit);tick(.01);
+  assert(!p.hook&&p.hookReady===due);
+  hookHeld=true;
+  assert(arena.receive('one',state));assert(me.hook?.fixed);
+  for(const invalid of [[anchor,anchor],[[31,1,1,0]],[[p.slot,24.25,19.75,10]],[[p.slot,-1,1,0]]]){
+   assert(!arena.receive('one',{...state,anchors:invalid}))
+  }
+  hook(false);assert(!me.hook);
+  assert(arena.receive('one',{...state,anchors:undefined}));assert(!canAnchor&&!me.hook)
+ }
+ console.log('Public and private arena hooks validate fixed anchors and accept older snapshots')
+`);
+
+{
+ const assert=require('node:assert/strict');
+ const {combatHints,drawCombatHud}=require('../src/combat-hints.js');
+ for(const touch of [false,true]){
+  const hint=combatHints(),p={heat:100,blast:true,frenzyUntil:6,hookReady:2.5};
+  const action=hint(p,0,touch,true,true,true,5.8);
+  assert.deepEqual(action,[touch?'TAP MELEE':'PRESS E','CHAINBREAKER BLAST','6S']);
+  const words=[];
+  drawCombatHud({rect(){},txt(s){words.push(s)}},p,550,310,0,2.5,false,false,action);
+  for(const label of [...action,'RIFTBURN','RAPID FIRE','HOOK 2.5S'])assert(words.includes(label));
+  p.blast=false;
+  assert.equal(hint(p,1,touch,false,false,true,5)[1],'EXECUTE +HP');
+  assert.equal(hint(p,2,touch,{fixed:true})[0],touch?'HOLD HOOK':'HOLD R');
+  assert(!hint(p,2.1,touch,false));
+  p.hook={fixed:true};assert(!hint(p,3,touch,false));p.hook=null;
+  assert(!hint(p,19,touch,{fixed:true}),'Stop teaching a successful grapple');
+  assert.equal(hint(p,20,touch,{})[1],'GRAPPLE TO ENEMY');
+  p.air=p.airJumped=true;
+  assert.equal(hint(p,21,touch,false,true)[1],'WALL KICK');
+  p.wallUsed=true;assert(!hint(p,22,touch,false,true));
+  const air=combatHints();
+  assert.equal(air({air:true},1,touch)[1],'DOUBLE JUMP');
+  assert.equal(air({air:true,airJumped:true},6,touch)[1],'KICK OFF A WALL');
+  assert.equal(air({air:true,airJumped:true},11,touch)[1],'AIR DASH');
+  assert.equal(air({air:true,airJumped:true},11.1,touch,false,true)[1],'WALL KICK');
+ }
+ console.log('Context prompts prioritize timed attacks, follow input type and retire learned moves')
+}
