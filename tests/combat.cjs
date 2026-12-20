@@ -360,7 +360,7 @@ simulate(`
    if(n===38)assert(me.hook&&me.air&&dist(me,q)<hypot(q.x-x,q.y-y));
    assert(me.z<=headroom(me.x,me.y,me.z)+.001)
   }
-  assert(!me.air&&!me.hook);assert.equal(me.z,top);assert(dist(me,q)<.1);
+  assert(!me.air&&!me.hook);assert.equal(me.z,top);assert(dist(me,q)<1.9);
   assert(!hookTarget(me,look),'No lock during recharge');
   assert.equal(me.angle,angle);assert.equal(look,pitch);
   hook(false);hook(true);assert(!me.hook);hook(false)
@@ -427,13 +427,16 @@ simulate(`
   const action=hint(p,0,touch,true,true,true,5.8);
   assert.deepEqual(action,[touch?'TAP MELEE':'PRESS E','CHAINBREAKER BLAST','6S']);
   const words=[];
-  drawCombatHud({rect(){},txt(s){words.push(s)}},p,550,310,0,2.5,false,false,action);
-  for(const label of [...action,'RIFTBURN','RAPID FIRE','HOOK 2.5S'])assert(words.includes(label));
+  drawCombatHud({rect(){},txt(s){words.push(s)}},p,550,310,0,false,action);
+  assert.deepEqual(words,action);
   p.blast=false;
   assert.equal(hint(p,1,touch,false,false,true,5)[1],'EXECUTE +HP');
   assert.equal(hint(p,2,touch,{fixed:true})[0],touch?'HOLD HOOK':'MIDDLE CLICK');
   assert(!hint(p,2.1,touch,false));
-  p.hook={fixed:true};assert(!hint(p,3,touch,false));p.hook=null;
+  p.hook={fixed:true};assert(!hint(p,3,touch,false));
+  p.cable={age:.4,cast:.24};
+  assert.deepEqual(hint(p,3.2,touch,false),[touch?'TAP UP':'SPACE','JUMP ON LANDING']);
+  p.cable.jump=true;assert(!hint(p,3.3,touch,false));p.hook=null;
   assert(!hint(p,19,touch,{fixed:true}),'Stop teaching a successful grapple');
   assert.equal(hint(p,20,touch,{})[1],'GRAPPLE TO ENEMY');
   p.air=p.airJumped=true;
@@ -461,9 +464,64 @@ simulate(`
    clock+=1/90;drive(me,1/90,n<25?1:0,0,true);gravity(me,1/90);
    assert(me.z<=headroom(me.x,me.y,me.z)+.001)
   }
-  assert(!me.air&&!me.hook&&dist(me,roof)<.1&&me.z===roof.z)
+  assert(!me.air&&!me.hook&&dist(me,roof)<1.9&&me.z===roof.z)
  }
  console.log('Sprinting under a grapple target preserves the landing on all three maps')
+`);
+
+simulate(`
+ for(const [id,x,y,angle,pitch] of [[0,19.5,12.5,-Math.PI/2,.32],[1,30.5,17.5,-Math.PI/2,.35],[2,18.5,19.5,0,.4]]){
+  for(const timing of ['queued','late','run','brake']){
+   startMatch(id);players=[me];spawn(me,{x,y});me.angle=angle;look=pitch;clock=2;
+   const step=(f=0)=>{clock+=1/90;drive(me,1/90,f,0,false);gravity(me,1/90)};
+   clickHook();const roof=me.hook;
+   for(let i=0;i<140&&me.hook;i++){
+    if(timing==='queued'&&i===40){
+     me.airJumped=true;assert(jump(me));assert(!jump(me));assert(me.hook)
+    }
+    step()
+   }
+   const speed=hypot(me.vx,me.vy);
+   assert(speed>5&&speed<=exitLimit);assert(dist(roof,me)<.1);
+   if(timing==='run'||timing==='brake'){
+    for(let i=0;i<10;i++)step(timing==='run'?1:-1);
+    if(timing==='run')assert(dist(roof,me)>.45&&hypot(me.vx,me.vy)>5);
+    else assert(hypot(me.vx,me.vy)<3&&!me.grappleExit);
+    assert.equal(me.hookReady,4.5);continue
+   }
+   if(timing==='late'){
+    for(let i=0;i<15;i++)step();
+    assert(!me.air&&jump(me))
+   }
+   assert(me.air&&!me.airJumped&&!me.hook&&me.vz>16);
+   assert(hypot(me.vx,me.vy)>=speed-.01);
+   assert(Math.abs(me.hookReady-clock-.38)<.001);
+   clickHook();assert(!me.hook);
+   for(let i=0;i<36;i++)step();
+   assert(me.air&&hypot(me.vx,me.vy)>2.8);
+   look=-1.5;clickHook();assert(me.hook&&me.hookReady===clock+2.5);
+  }
+ }
+ console.log('Grapple speed, buffered jumps, late jumps, braking and midair chains passed')
+`);
+
+simulate(`
+ for(const privateMatch of [false,true]){
+  room={privateMatch,ready:true};me={x:N/2,y:N/2};players=[];
+  arena.roster(null,[['one',{suit:0}],['two',{suit:1}]]);
+  resetArena(0);clock=5;
+  const [p,q]=players;players=[p,q];
+  spawn(p,{x:19.5,y:12.5});spawn(q,{x:4.5,y:2.5});
+  const input=(flags,jumps,pitch=.32)=>arena.input('one',[0,0,0,-Math.PI/2,pitch,1|flags,0,jumps]);
+  const states=[];
+  const run=n=>{for(let i=0;i<n;i++){tick(.01);states.push(JSON.parse(JSON.stringify(arena.snapshot())))}};
+  input(hookBit,0);run(45);input(hookBit,1);run(30);
+  assert(!p.hook&&p.air&&p.vz>12&&p.vy< -5&&!p.airJumped);
+  input(0,1);run(40);assert(p.hookReady<clock&&p.air);
+  input(hookBit,1,-.6);run(1);assert(p.hook);
+  for(const s of states)assert(arena.receive('one',s),'Rejected chain at '+s.t)
+ }
+ console.log('Arena jump input chains into a second midair grapple')
 `);
 
 simulate(`
@@ -521,10 +579,14 @@ simulate(`
   input(hookBit);run(20);
   assert(p.hook&&p.cable.age<p.cable.cast&&!p.air);
   run(100);assert(!p.air&&!p.hook);assert.equal(p.z,1.44);
-  assert.equal(p.x,19.75);assert.equal(p.y,9.75);
+  assert(p.x>19.75&&p.y<9.5&&p.y>9,'Coast onto the bridge without running off it');
   input(0);run(20);
   hookHeld=true;
   const first=states[0];
+  const landing=states.find(s=>s.grappleExits.length);
+  assert(landing);
+  assert(!arena.receive('one',{...landing,grappleExits:[[p.slot,landing.t+.3,0,0]]}));
+  assert(!arena.receive('one',{...landing,grappleExits:[[p.slot,landing.t+.1,20,0]]}));
   assert.deepEqual(first.cables[0].slice(4,6),[0,0]);
   assert(!arena.receive('one',{...first,cables:[first.cables[0],first.cables[0]]}));
   for(const s of states){
@@ -538,27 +600,39 @@ simulate(`
 
 {
  const assert=require('node:assert/strict');
- const {drawCombatHud}=require('../src/combat-hints.js');
- const {drawCable,drawHookMarker}=require('../src/grapple-view.js');
- const labels=(ready,remaining=0,held=false)=>{
-  const words=[];
-  drawCombatHud({rect(){},txt(s){words.push(s)}},{heat:0,hookReady:remaining},640,310,0,2.5,false,ready,null,held);
-  return words
+ const {drawCombatHud,drawMeters}=require('../src/combat-hints.js');
+ const meters=(heat,hookReady,frenzyUntil=0)=>{
+  const bars=[],lights=[];
+  drawMeters({rect(...args){bars.push(args)},glow(...args){lights.push(args)}},{heat,hookReady,frenzyUntil},0,2.5,false);
+  assert(bars.every(([x,y,w,h])=>x>=295&&x+w<=402&&y>=0&&y+h<=50));
+  return {bars,lights}
  };
- assert(labels({fixed:true}).includes('HOOK READY'));
- assert(labels({peer:'rival'}).includes('HOOK READY'));
- assert(labels({fixed:true,tow:true}).includes('PULL ONLY'));
- assert(labels({fixed:true,launch:true}).includes('HOOK BOOST'));
- assert(labels(null).includes('NO TARGET'));
- assert(labels(null,0,true).includes('RELEASE'));
- assert(labels(null,1.22).includes('HOOK 1.3S'));
- assert(!labels(null,1.22).includes('HOOK READY'));
- const tips=[],poses=[],palette=['#467af1','#aceaff'];
+ const partial=meters(50,1.25),full=meters(100,0,6);
+ assert(partial.bars.some(([x,y,w])=>x===360&&y===33&&w===19));
+ assert(full.bars.some(([x,y,w])=>x===360&&y===33&&w===37));
+ assert(full.bars.some(([x,y,w])=>x===320&&y===2&&w===24));
+ assert(!partial.lights.length&&full.lights.length===6);
+ assert(!partial.bars.some(([x,y,w,h,c])=>y===2&&c==='#b3330b'));
+ const {drawCable,drawHookMarker}=require('../src/grapple-view.js');
+ const cues=(ready,remaining=0,held=false)=>{
+  const words=[],colors=[];
+  drawCombatHud({rect(x,y,w,h,tint){if(y<200)colors.push(tint)},txt(s){words.push(s)}},
+   {heat:0,hookReady:remaining},640,310,0,ready,null,held);
+  assert.deepEqual(words,[]);
+  return colors
+ };
+ assert(cues({fixed:true}).includes('#7efaff'));
+ assert(cues({peer:'rival'}).includes('#7efaff'));
+ assert(cues({fixed:true,tow:true}).includes('#ffe89a'));
+ assert(cues({fixed:true,launch:true}).includes('#c2baff'));
+ assert(!cues(null).length&&!cues(null,0,true).length);
+ assert(!cues(null,1.22).length);
+ const tips=[],poses=[],glove={width:223,height:212};
  let saves=0;
  const noop=()=>{};
  let angle;
  const g={save(){saves++},restore(){saves--},translate(...args){poses.push(args)},
-  rotate(a){angle=a},scale:noop,fillRect:noop,stroke:noop,closePath:noop,fill:noop,
+  drawImage(frame){assert.equal(frame,glove)},rotate(a){angle=a},scale:noop,fillRect:noop,stroke:noop,closePath:noop,fill:noop,
   beginPath:noop,moveTo:noop,lineTo:noop,bezierCurveTo(a,b,c,d,length){
    if(tips.length===frame){
     const [x,y]=poses[0];
@@ -568,7 +642,7 @@ simulate(`
  let frame=0;
  for(const age of [.05,.14,.25,.6,.81]){
   poses.length=0;
-  drawCable(g,640,310,{X:320,Y:120},{age,cast:.25,reel:.6},noop,palette);
+  drawCable(g,640,310,{X:320,Y:120},{age,cast:.25,reel:.6},noop,glove);
   frame++
  }
  assert(tips[0][1]>tips[1][1]&&tips[1][1]>tips[2][1]);
@@ -579,7 +653,7 @@ simulate(`
  drawHookMarker(g,640,310,{X:320,Y:158},true);
  assert.equal(poses.length,1,'Marker must not obscure the crosshair');
  assert.equal(saves,0);
- console.log('Persistent grapple status, landing marker and cable flight passed')
+ console.log('Quiet grapple indicators, landing marker and cable flight passed')
 }
 
 {
@@ -588,15 +662,24 @@ simulate(`
  const source=readFileSync('src/game.js','utf8'),client=readFileSync('src/room.js','utf8');
  simulate(`
   const handlers={};screenEl.addEventListener=(kind,fn)=>handlers[kind]=fn;
+  const addEventListener=document.addEventListener=screenEl.addEventListener;
   pad={blocked:false,reset(){},sync(){}};
   document.pointerLockElement=screenEl;
-  ${source.slice(source.indexOf("screenEl.addEventListener('mousedown'"),source.indexOf("document.addEventListener('mouseup'"))}
+  ${source.slice(source.indexOf("let wheelDelta="),source.indexOf("screenEl.addEventListener('pointercancel'"))}
   ${client.slice(client.indexOf('function needsUpdate'),client.indexOf('// The primary socket owns'))}
   startMatch(0);players=[me];spawn(me,{x:3.5,y:2.5});me.angle=look=0;
   let canceled=0;
-  const send=(button,kind='mousedown')=>handlers[kind]({button,preventDefault(){canceled++}});
+  const send=(button,kind='mousedown')=>handlers[kind]({button,timeStamp:100,preventDefault(){canceled++}});
+  const wheel=(timeStamp,deltaY,deltaMode=0,buttons=0)=>handlers.wheel({timeStamp,deltaY,deltaMode,buttons,preventDefault(){}});
+  wheel(25,100);stepWheel(90);assert.equal(me.gun,1);
   send(0);send(2);assert(!me.hook&&canceled===0);
   mouse=true;send(1);send(1,'auxclick');assert(me.hook&&mouse&&canceled===2);
+  stepWheel(120);wheel(140,100);handlers.mouseup({button:1,timeStamp:140});
+  wheel(375,100);stepWheel(480);assert.equal(me.gun,1);
+  wheel(510,15);wheel(520,25);stepWheel(620);assert.equal(me.gun,1);
+  wheel(800,100);wheel(812,100);stepWheel(895);assert.equal(me.gun,fang);
+  wheel(910,100);stepWheel(1010);assert.equal(me.gun,fang);
+  wheel(1060,-3,1);stepWheel(1150);assert.equal(me.gun,1);
   room={ready:true};canGrapple=true;
   const sample=arena.controls();
   assert(sample[5]&hookBit);assert.equal(sample[6],1);

@@ -1083,3 +1083,23 @@ test('supply motions yield immediately and stay cancelled until a fresh pickup',
   assert.notDeepEqual(render(1,{supplyPickup:{...supplyPickup,elapsed:.14}}),idle(1))
  }
 });
+
+test('grappling reuses the tinted open hand and fist without rendering a third hand',()=>{
+ const draw=createWeaponView((width,height)=>{
+  const canvas={width,height};
+  return {canvas,drawImage(source){canvas.source=source},getImageData(){return {data:[]}},putImageData(){}}
+ });
+ const layers=[];
+ const g=new Proxy({drawImage(image){layers.push(image.source)}},{get:(target,key)=>target[key]??(()=>{})});
+ for(const id of [0,1,2]){
+  const art=testMap(id);
+  for(const gun of slots)for(const age of [.12,.45]){
+   const player={gun,ammo:Array(6).fill(1),air:true,hook:{fixed:true},cable:{age,cast:.24},burst:-1};
+   layers.length=0;
+   const tip=draw(g,player,suit,158,0,320,313,1,()=>{},gun,flightAt(2));
+   assert.equal(tip.glove.source,art.reload[age<.2?0:5]);
+   assert(!layers.includes(art.spiteHand));
+   assert(!layers.some(sprite=>art.reload.includes(sprite)))
+  }
+ }
+});

@@ -14,14 +14,14 @@ export function drawHookMarker(g,w,h,point,fixed){
 
 // The fist throws forward, then braces under tension. Only the hand moves
 // during the pull. The other end stays on the projected world contact.
-export function drawCable(g,w,h,point,c,glow,palette){
+export function drawCable(g,w,h,point,c,glow,glove){
  if(!c)return;
  const s=h/310,age=c.age,cast=Math.min(1,age/c.cast),pull=Math.max(0,age-c.cast);
  const ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)};
  const wind=ease(age/.105),brace=ease(pull/.145),drop=ease((pull/c.reel-.76)/.28);
  const x=w*.29+s*(-39+63*wind-34*brace-13*drop);
- const y=h+s*(15-104*wind+29*brace+116*drop);
- const ink='#120f19',metal='#b9c9d0',hot='#ffc464';
+ const y=h+s*(15-95*wind+23*brace+116*drop);
+ const ink='#100e19',hot='#ffbb4a';
  g.save();
  if(point){
   const dx=point.X-x,dy=point.Y-y;
@@ -33,22 +33,46 @@ export function drawCable(g,w,h,point,c,glow,palette){
   const bend=s*Math.min(1,length/(110*s))*(1-ease(pull/.07));
   g.save();g.translate(x,y);g.rotate(angle);
   const end=Math.min(length,Math.hypot(w,h)*1.5);
+  const wave=(26-12*fly)*bend;
   const path=(color,width,offset)=>{
    g.beginPath();g.moveTo(0,offset);
-   g.bezierCurveTo(end*.3,offset+bend*(26-12*fly),end*.68,offset-12*bend,end,offset);
+   g.bezierCurveTo(end*.3,offset+wave,end*.68,offset-12*bend,end,offset);
    g.lineWidth=width*s;g.strokeStyle=color;g.stroke()
   };
   g.lineCap='round';
-  path(ink,4.2,0);path('#91603b',2.45,0);path('#ffdc94',.95,-.66*s);
+  path(ink,7,0);path('#4b4451',5.2,0);path('#9dabb4',3.3,-.4*s);
+  // Opposing twists ride the same cubic as the cord. Keep the braids
+  // fixed to the hook so they feed into the fist as the line shortens.
+  const strand=(color,width,offset)=>{
+   g.beginPath();
+   for(let i=3*s;i<end-2*s;i+=6*s){
+    const t=1-i/end,r=1-t;
+    const px=end*t*(.9*r*r+2.04*r*t+t*t);
+    const py=3*t*r*(r*wave-12*bend*t)+offset*s;
+    g.moveTo(px-1.6*s,py-1.8*s);g.lineTo(px+1.6*s,py);
+    g.lineTo(px-.9*s,py+1.8*s)
+   }
+   g.lineWidth=width*s;g.strokeStyle=color;g.stroke()
+  };
+  strand('#232332',2.2,.35);strand('#eef4e9',1.15,-.6);
   if(length===end){
    g.translate(end,0);
-   const size=s*(1-.55*fly+.38*ease(pull/c.reel));
+   const size=s*(1.15-.39*fly+.28*ease(pull/c.reel));
    g.scale(size,size);
-   // A narrow harpoon with swept barbs and a bright collar.
-   g.beginPath();g.moveTo(2,0);g.lineTo(-8,-6);g.lineTo(-6,-2);
-   g.lineTo(-14,-2);g.lineTo(-14,2);g.lineTo(-6,2);g.lineTo(-8,6);g.closePath();
-   g.strokeStyle=ink;g.lineWidth=3;g.stroke();g.fillStyle=metal;g.fill();
-   g.fillStyle=hot;g.fillRect(-13,-3,4,6)
+   // Forged, hooked flukes around a steel spike with a brass ferrule.
+   for(const side of [-1,1]){
+    g.save();g.scale(1,side);
+    g.beginPath();g.moveTo(-1,0);g.lineTo(-7,10);g.lineTo(-15,10);
+    g.lineTo(-19,5);g.lineTo(-11,7);g.lineTo(-7,0);g.closePath();
+    g.strokeStyle=ink;g.lineWidth=3;g.stroke();g.fillStyle='#8495a6';g.fill();
+    g.fillStyle='#fff4c9';g.fillRect(-14,8,6,1.4);g.restore()
+   }
+   g.fillStyle=ink;g.fillRect(-23,-4,20,8);
+   g.fillStyle='#cbd7df';g.fillRect(-17,-2,16,4);
+   g.fillStyle='#fff8e4';g.fillRect(-17,-2,16,1);
+   g.fillStyle='#9e471e';g.fillRect(-21,-4,7,8);
+   g.fillStyle=hot;g.fillRect(-20,-3,5,4);
+   g.fillStyle='#fff2af';g.fillRect(-20,-3,5,1)
   }
   g.restore();
   if(pull>0&&pull<.12&&u>=0&&v>=0&&u<=w&&v<=h){
@@ -61,32 +85,13 @@ export function drawCable(g,w,h,point,c,glow,palette){
    g.restore()
   }
  }
- // The wrist stays below the fist even when the camera turns past the hook.
- g.translate(x,y);g.scale(s,s);g.rotate(.66-.18*brace);
- const shape=(color,...coords)=>{
-  g.fillStyle=color;g.beginPath();g.moveTo(coords[0],coords[1]);
-  for(let i=2;i<coords.length;i+=2)g.lineTo(coords[i],coords[i+1]);
-  g.closePath();g.fill()
- };
- shape(ink,-20,22,15,20,37,190,-51,190);
- shape(palette[0],-17,30,11,30,24,190,-44,190);
- shape('#28303e',-4,38,12,35,32,190,-5,190);
- shape(palette[1],-17,39,-10,39,-16,93,-27,107);
- shape(ink,-21,18,17,18,20,37,7,44,-22,38);
- shape('#525968',-19,22,13,22,17,34,6,40,-20,35);
- shape('#1c1c26',-11,23,11,23,13,32,5,37,-12,34);
- g.fillStyle=hot;g.fillRect(-9,27,17,3);
- shape(ink,-21,1,-10,-9,4,-10,12,-4,19,7,14,23,3,28,-16,23,-22,15);
- shape('#413944',-19,4,-10,-6,9,-2,14,12,8,21,-4,24,-16,20);
- for(let i=0;i<4;i++){
-  const a=-18+i*7,b=-6+Math.abs(i-1.6)*2;
-  g.fillStyle=ink;g.fillRect(a-1,b-2,9,15);
-  g.fillStyle='#65555a';g.fillRect(a,b,6,10);
-  g.fillStyle=metal;g.fillRect(a,b,5,2);
-  g.fillStyle='#342937';g.fillRect(a,b+6,6,3)
+ // Position the cable between the fingers. Keep the cuff below the HUD
+ // even on the widest reach, using the same atlas scale as the weapons.
+ if(glove){
+  const open=cast<.78,width=s*(146-12*wind+10*brace);
+  const height=width*glove.height/glove.width;
+  g.translate(x,y);g.rotate(-.08+.13*brace);
+  g.drawImage(glove,-width*(open ? .68 : .75),-height*(open ? .31 : .24),width,height)
  }
- shape(ink,17,4,11,-4,3,-2,-7,11,0,17,14,13);
- shape('#82695a',16,5,10,-1,4,1,-3,10,1,14,13,10);
- shape('#c9a67d',11,0,4,1,-3,10,5,6);
  g.restore()
 }

@@ -11,7 +11,15 @@ export function combatHints(){
   if(p.hook)learned.add(p.hook.tow?'pull':p.hook.fixed?'ledge':'enemy');
   if(p.blast&&blastSeconds>0)return [melee,'CHAINBREAKER BLAST',Math.ceil(blastSeconds)+'S'];
   if(finish)return [melee,'EXECUTE +HP'];
-  if(p.hook)return;
+  if(p.hook){
+   if(p.cable?.jump)learned.add('vault');
+   if(p.hook.fixed&&!p.hook.tow&&p.cable?.age>=p.cable?.cast&&!learned.has('vault')&&
+      (now<(shown.get('vault')??0)||!shown.has('vault'))){
+    if(!shown.has('vault'))shown.set('vault',now+1.5);
+    return [jump,'JUMP ON LANDING']
+   }
+   return
+  }
   // A recently shown lesson should not starve other moves on the next jump.
   const teach=type=>!learned.has(type)&&
    ((current===type&&now<until)||now>=(shown.get(type)??0));
@@ -21,7 +29,7 @@ export function combatHints(){
   else if(p.airJumped&&!learned.has('wall')&&teach('approach'))type='approach';
   else if(p.air&&!p.dash&&teach('dash'))type='dash';
   else if(ready)type=ready.launch?'boost':ready.tow?'pull':ready.fixed?'ledge':'enemy';
-  if(!type||!teach(type))return;
+  if(!type||!teach(type)||type==='boost'&&shown.has(type)&&now>=until)return;
   if(current!==type||now>=until){
    if(type!=='wall'&&now<next)return;
    current=type;until=now+2.4;next=now+4;
@@ -36,30 +44,55 @@ export function combatHints(){
  }
 }
 
-export function drawCombatHud({rect,txt},p,w,h,clock,delay,danger,ready,hint,held=false){
- const x=Math.round(w/2),y=h-14,level=Math.floor(p.heat/25);
- const color=['#ffa557','#ffac45','#ff7539','#ff4740','#ffda5c'][level];
- const name=['HEAT','HEATED','BURNING','QUICKDRAW','RIFTBURN'][level];
- const perk=['KILLS BUILD HEAT','CHAIN KILLS +20','+14% SPEED','FASTER SWAPS','RAPID FIRE'][level];
- const time=p.frenzyUntil-clock;
- rect(x-134,y-3,268,17,'#10050cef');
- txt(danger?'MOVE!':name,x-127,y,1,danger?'#ff633b':color,'left',1);
- rect(x-58,y+1,80,5,'#4e2018');
- rect(x-58,y+1,80*(time>0?time/6:p.heat/100),5,color);
- for(let i=1;i<4;i++)rect(x-58+i*20,y+1,1,5,'#10050c');
- txt(perk,x+127,y,1,'#ffe7bc','right');
+// Frame the 44 x 40 portrait from the bottom center up both sides.
+// During Riftburn the same path drains with the six-second power window.
+export function drawMeters({rect,glow},p,clock,delay,danger){
+ const time=p.frenzyUntil-clock,active=time>0,heat=active?time/6:p.heat/100;
+ const amount=Math.round(Math.max(0,Math.min(1,heat))*92);
+ const color=active?'#fff092':heat>=.75?'#ff3e1a':heat>=.5?'#ff731d':'#ffc056';
+ const pulse=.5+.5*Math.sin(clock*10);
+ for(const side of [-1,1]){
+  const bar=(x,y,w,h,tint)=>{if(w>0&&h>0)rect(side>0?320+x:320-x-w,y,w,h,tint)};
+  bar(0,45,24,3,'#451811');bar(22,4,3,42,'#451811');bar(0,2,25,3,'#451811');
+  const bottom=Math.min(24,amount),up=Math.min(44,amount-24),top=Math.min(24,amount-68);
+  for(const inset of [0,1]){
+   const tint=inset?(active?'#fffbe0':color):(active?'#ff5316':'#b3330b');
+   bar(0,45+inset,bottom,3-2*inset,tint);
+   bar(22+inset,47-up,3-2*inset,up,tint);
+   bar(24-top,2+inset,top,3-2*inset,tint)
+  }
+  if(active){
+   for(const y of [5,25,44])glow(320+side*22,y,8+pulse*5,'#ff4400aa')
+  }
+  if(danger)for(let i=0;i<5;i++)bar(30-i,20+i*2,2,10-i*2,pulse>.5?'#ff592c':'#bc2917')
+ }
+ // A steel hook above an inset spool, in the old map-number slot.
+ const fraction=Math.max(0,Math.min(1,1-(p.hookReady-clock)/delay));
+ const steel=fraction>=1?'#aafaff':'#8c8282';
+ for(const side of [-1,1]){
+  const x=378;
+  for(let i=0;i<6;i++)rect(x+side*(4+i)-1,13+i,3,3,steel);
+  rect(x+side*9-1,18,3,6,steel);
+  rect(x+side*7-1,22,3,4,steel);
+  rect(x+side*5-1,21,3,3,steel)
+ }
+ rect(377,10,3,17,steel);rect(376,9,5,4,steel);
+ rect(375,23,7,5,'#9b431e');rect(375,24,7,2,'#ffca60');
+ rect(359,32,39,7,'#090911');rect(360,33,37,5,'#36323b');
+ const fill=Math.round(37*fraction);
+ rect(360,33,fill,5,fraction>=1?'#25b7c8':'#d77323');
+ rect(360,33,fill,2,fraction>=1?'#9dffff':'#ffd18d')
+}
 
- // The lock remains visible after the introductory control hint retires.
- const remaining=p.hookReady-clock,cy=Math.round(h*.51);
- const cyan='#7efaff',dark='#0b1017';
- const status=remaining>0?'HOOK '+(Math.ceil(remaining*10)/10).toFixed(1)+'S':
-  p.hook?'HOOKED':held?'RELEASE':ready?.launch?'HOOK BOOST':ready?.tow?'PULL ONLY':ready?'HOOK READY':'NO TARGET';
- const locked=ready&&!held&&!p.hook&&!(remaining>0);
- const tint=remaining>0?'#ffc365':locked?(ready.launch?'#c2baff':ready.tow?'#ffe89a':cyan):'#c9c4bd';
- rect(x-39,cy+17,78,14,locked?tint:'#10050ce0');
- txt(status,x,cy+20,1,locked?dark:tint,'center',locked?1:0);
- if(remaining>0)rect(x-38,cy+29,76*Math.max(0,1-remaining/delay),2,tint);
- if(locked&&!ready.launch){
+export function drawCombatHud({rect,txt},p,w,h,clock,ready,hint,held=false){
+ const x=Math.round(w/2),cy=Math.round(h*.51),cyan='#7efaff',dark='#0b1017';
+ const lock=ready&&!held&&!p.hook&&p.hookReady<=clock;
+ if(lock&&ready.launch){
+  for(const a of [-1,1]){
+   rect(x+a*12-1,cy-2,3,5,dark);rect(x+a*12,cy-1,1,3,'#c2baff')
+  }
+ }else if(lock){
+  const tint=ready.tow?'#ffe89a':cyan;
   for(const a of [-1,1])for(const b of [-1,1]){
    const u=x+a*14,v=cy+b*14;
    rect(u-(a>0?6:1),v-1,8,4,dark);rect(u-1,v-(b>0?6:1),4,8,dark);

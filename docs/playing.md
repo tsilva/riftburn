@@ -256,11 +256,11 @@ The pilot in the center of your HUD wears your helmet and armor color. Look for 
 
 ## Movement and kill rewards
 
-Watch the Heat meter for **MOVE!** when enemies have you lined up. Staying put also makes tougher reinforcements favor nearby flanks. Keep a swarm enemy in sight as you leave a ledge, fire on the way down and hook toward the next group.
+Red marks beside your portrait warn you when enemies have you lined up. Staying put also makes tougher reinforcements favor nearby flanks. Keep a swarm enemy in sight as you leave a ledge, fire on the way down and hook toward the next group.
 
 The same movement and kill bonuses work offline, in public arenas and in private duels. Online, the server checks movement and awards each pilot their own Heat and supplies. Private matches have no monsters, so monster executions, loot and charger dodges are available only in matches with monsters.
 
-- Keep moving through a gun kill to recover up to **5 health**. An airborne shot that kills while you’re moving restores up to **9 health** instead and instantly recharges an enemy grapple. Terrain grapples always take the full 2.5 seconds to recharge. Airborne gun hits while moving deal **25% more damage**. For delayed hits, your movement at impact counts.
+- Keep moving through a gun kill to recover up to **5 health**. An airborne shot that kills while you’re moving restores up to **9 health** instead and instantly recharges an enemy grapple. Kills do not refill a terrain grapple. Airborne gun hits while moving deal **25% more damage**. For delayed hits, your movement at impact counts.
 - With **Ghostlight** or **Spite & Malice**, each moving kill returns a round directly to the magazine. You can keep firing through the last round if it kills. Overdrive already supplies unlimited ammo.
 - Press **E** or tap **Melee** within arm's reach to slash and return to your gun. A melee kill refills your most depleted owned gun. Execute a swarm enemy or a flashing monster to recover up to 25 health and block monster damage for 0.38 seconds. A wounded monster staggers once for 1.6 seconds at a quarter of its starting health or less. Pilots can always fight back.
 - Finish an enemy at close range with a **shotgun** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
@@ -273,17 +273,19 @@ In offline play, interrupt a **skirmisher** with your starter pistol when its ch
 
 ### Grappling
 
-**Middle-click once** to move in the direction you’re aiming. Check the label under the crosshair before you fire.
+**Middle-click once** to move where you aim. You can also hold **R** or the touch **Hook** button through the pull. A second click or releasing the held control lets you coast. Small wheel movements around a middle-click are ignored to prevent accidental weapon swaps.
 
-- **HOOK READY** in cyan means the cable can pull you onto a surface within 20 meters or toward an enemy within 14 meters. Enemies take priority. Aim at or just above a platform edge to land on top automatically. A cyan arrow marks the destination when there’s space near the crosshair.
-- **PULL ONLY** in gold means you can hit the surface but the climb is blocked. The hook still pulls you toward the hit point. You can use this to travel under bridges.
-- **HOOK BOOST** in purple gives you a forward burst when you aim into open space, beyond reach or directly at your feet. Look up for extra height.
+- **Cyan brackets** mark a reachable surface within 20 meters or an enemy within 14 meters. Enemies take priority. Aim at or just above an edge to land on top automatically.
+- **Gold brackets** mean the hook can pull you toward the surface but the climb is blocked.
+- **Purple ticks** mean you’ll boost forward. Aim into open space, beyond reach or at your feet. Look up for extra height.
 
-The cable stays attached where it hits while you move. Middle-click again to release early and coast. You can also hold **R** or the touch **Hook** button through the pull. If you see **RELEASE**, let go before starting another grapple.
+Keep moving to run through a landing. Let go of movement to settle on a narrow platform, or pull back to brake. **Press Space or tap the up arrow during the pull onto a platform or within 0.22 seconds of landing** to jump with your approach speed. You keep your double jump and the remaining recharge drops to 0.38 seconds, so you can grapple again in midair.
 
-All three moves use the same **2.5-second recharge**. The amber countdown shows how long remains. **HOOK REFILLED** means a kill restored your charge.
+The hook meter to the right of your portrait fills from amber to cyan. A full cyan bar means the hook is ready. Ordinary grapples and boosts take 2.5 seconds to recharge.
 
 ### Heat
+
+Heat fills the border around your portrait from the bottom up. Your expression changes as you charge. At full Heat your eyes glow and the border drains over the six seconds of Riftburn.
 
 A kill adds 10 heat. An airborne kill adds another 15, an execution adds 15 and a chain kill adds 20. A perfect dodge or landing hits with two weapons on the same enemy within 1.1 seconds adds 10. Heat drains after three quiet seconds.
 

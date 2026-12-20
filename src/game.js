@@ -334,10 +334,28 @@ function canWalk(i,j){
  }
  return a===goal
 }
+const grappleWindow=.22,exitLimit=18;
 function jump(p){
  if(!p||p.dead)return false;
+ const c=p.hook&&p.cable;
+ if(c&&c.age>=c.cast&&p.hook.fixed&&!p.hook.tow){
+  if(c.jump)return false;
+  c.jump=true;
+  return true
+ }
+ // Spring off the platform even if the player just ran past its lip.
+ // Keep the approach speed through the short braking window.
+ const exit=p.grappleExit;
+ if(exit&&exit.until>clock){
+  if(hypot(p.vx,p.vy)<hypot(exit.vx,exit.vy)){
+   p.vx=exit.vx;p.vy=exit.vy
+  }
+  p.air=p.airJumped=false;p.glide=clock+.52;
+  p.hookReady=min(p.hookReady,clock+.38);
+  p.grappleExit=null
+ }else if(!p.air&&p.carryUntil>clock)p.glide=clock+.28;
  if(p.airJumped)return human(p)&&(!room||p!==me||canGrapple)&&wallKick(p);
- if(!p.air&&p.carryUntil>clock)p.glide=clock+.28;
+ if(c&&c.age>=c.cast){p.hook=null;p.glide=clock+.28}
  // Reset vertical speed so the second press also works on the way down.
  p.airJumped=p.air;
  p.air=true;p.vz=17.2;p.lift=0;p.boost=false;
@@ -405,6 +423,7 @@ function gravity(p,dt){
     p.wallUsed=false;p.carryUntil=hypot(p.vx,p.vy)>6?clock+.14:0;
    }
    p.z=z;p.dash=p.landing=null;p.air=p.airJumped=false;p.boost=false;p.lift=0;p.vz=0
+   if(p.grappleExit?.queued)jump(p)
   }
  }
  if(p===me){
@@ -1260,11 +1279,19 @@ function drive(p,dt,f,l,sprint){
  const lift=lifts[p.lift];
  const speed=(hasPower(p,'HASTE')?2:1)*(p.speedUntil>clock?1.38:p.heat>=50?1.14:1)*(lift?(sprint&&p.lift===3?14:lift.carry):sprint?6.6:4.65)/max(1,hypot(f,l));
  // Turning the camera alone does not turn the jump. Coast when released.
- const carry=p.glide>clock||!p.air&&p.carryUntil>clock;
- const k=1-Math.exp(-(carry?1.7:lift?(f||l?4:1):p.boost?1.2:14)*dt);
- p.vx+=((cos(p.angle)*f-sin(p.angle)*l)*speed-p.vx)*k;
- p.vy+=((sin(p.angle)*f+cos(p.angle)*l)*speed-p.vy)*k;
- if(p.hook)pull(p,dt);
+ const wantX=(cos(p.angle)*f-sin(p.angle)*l)*speed,wantY=(sin(p.angle)*f+cos(p.angle)*l)*speed;
+ if(p.grappleExit&&p.grappleExit.until<=clock){
+  if(!f&&!l&&!p.air)p.vx=p.vy=0;
+  p.grappleExit=null
+ }
+ const brake=wantX*p.vx+wantY*p.vy<0;
+ if(p.grappleExit&&brake){p.grappleExit=null;p.carryUntil=0}
+ const carry=p.glide>clock||!p.air&&(p.carryUntil>clock||p.grappleExit);
+ const drag=carry?(brake?12:p.grappleExit&&!f&&!l?9:1.7):lift?(f||l?4:1):p.boost?1.2:14;
+ const k=1-Math.exp(-drag*dt);
+ p.vx+=(wantX-p.vx)*k;
+ p.vy+=(wantY-p.vy)*k;
+ if(p.hook&&pull(p,dt))return;
  const x=p.x,y=p.y,before=floor(x)+floor(y)*N;
  // Add a short horizontal impulse without changing the existing jump arc.
  let dx=p.vx*dt,dy=p.vy*dt;
@@ -1272,7 +1299,7 @@ function drive(p,dt,f,l,sprint){
   const step=min(dt,p.dash.t),d=dashDistance*step/dashDuration;
   dx+=p.dash.x*d;dy+=p.dash.y*d;p.dash.t-=step
  }
- move(p,dx,dy);
+ move(p,dx,dy,!!p.grappleExit&&!p.grappleExit.queued&&!f&&!l&&!p.air);
  // Count distance actually covered, before a portal can move the pilot.
  if(hypot(dx,dy)>3*dt&&hypot(p.x-x,p.y-y)>3*dt)p.movingUntil=clock+.18;
  if(!p.anchor||dist(p,p.anchor)>1)p.anchor={x:p.x,y:p.y,time:clock};
@@ -1458,8 +1485,11 @@ const arena={
      if(!flags&&!p.heat&&!p.hook&&max(p.hookReady,p.carryUntil,p.glide,p.cut,p.speedUntil)<=clock)return [];
      return [[p.slot,quant(p.heat),quant(p.frenzyUntil),flags,
       p.hook&&!p.hook.dead&&!p.hook.fixed?p.hook.slot:-1,quant(min(p.hookEnd,clock+.68)),quant(p.hookReady),
-      quant(p.carryUntil),quant(p.glide),quant(p.cut),quant(p.speedUntil)]]
+      quant(p.carryUntil),quant(min(p.glide,clock+.28)),quant(p.cut),quant(p.speedUntil)]]
     }),
+    // Older clients still get the velocity and the next 280 ms of glide.
+    grappleExits:players.filter(p=>p.peer&&!p.dead&&p.grappleExit?.until>clock)
+     .map(({slot,grappleExit:e})=>[slot,quant(e.until),quant(e.vx),quant(e.vy)]),
     openings:players.filter(p=>!p.peer&&!p.dead&&max(p.stagger,p.exposed)>clock)
      .map(p=>[p.slot,quant(p.stagger),quant(p.exposed)]),
     frost:players.filter(chilled).map(p=>[p.slot,quant(p.frostUntil-clock)]),
@@ -1662,6 +1692,15 @@ const arena={
     wallUsed:!!(flags&1),blast:!!(flags&2),danger:!!(flags&4)})
   }
   if(s.combat)for(const p of next)if(p.peer&&p.heat==null)resetCombat(p);
+  const exits=s.grappleExits??[];
+  if(!Array.isArray(exits)||exits.length>combat.length)return false;
+  for(const row of exits){
+   if(!finiteList(row,4))return false;
+   const [slot,until,vx,vy]=row,p=bySlot(slot);
+   if(!p?.peer||p.dead||p.grappleExit||!(p.hookReady>s.t)||until<s.t||
+      until>s.t+grappleWindow+.001||hypot(vx,vy)>exitLimit+.001)return false;
+   p.grappleExit={until,vx,vy}
+  }
   const anchors=s.anchors??[];
   if(!Array.isArray(anchors)||anchors.length>combat.length)return false;
   for(const row of anchors){
@@ -1873,12 +1912,15 @@ const arena={
     local.hook=me.hook;local.cable=me.cable
    }else if(!local.hookReady&&me.hookReady>s.t){
     if(clickUntil)hook(false);
-    notify('HOOK REFILLED')
    }
    if(local.speedUntil>s.t&&local.speedUntil!==me.speedUntil)notify('PERFECT DODGE');
+   // Release the latched button only after the arena confirms arrival.
+   if(clickUntil&&!local.hook&&(local.grappleExit||local.glide>s.t&&!local.pendingHook))hook(false);
    if(!hookHeld)local.hook=null;
-   if(local.air&&me.airJumped)local.airJumped=true;
-   if(local.air&&me.dash&&!local.dash){
+   if(local.hook&&local.cable&&me.hook&&me.cable?.jump)local.cable.jump=true;
+   const vaulted=me.hook?.fixed&&!local.hook&&local.glide>s.t;
+   if(!vaulted&&local.air&&me.airJumped)local.airJumped=true;
+   if(!vaulted&&local.air&&me.dash&&!local.dash){
     if(local.refunded&&!me.refunded)notify('DASH RESTORED');
     else local.dash=me.dash
    }
@@ -2253,7 +2295,7 @@ function spawnAngle(pos){
 }
 function resetCombat(p){
  Object.assign(p,{heat:0,lastHeat:0,lastKill:-Infinity,frenzyUntil:0,blast:false,
-   hookDown:false,hookRequest:false,hookEnd:0,pendingHook:0,
+   hookDown:false,hookRequest:false,hookEnd:0,pendingHook:0,grappleExit:null,
    cable:null,hook:null,hookReady:0,fixedHook:false,wallUsed:false,glide:0,carryUntil:0,speedUntil:0,safeUntil:0,cut:0,freeze:0})
 }
 function spawn(p,start,population=populationSize()){
@@ -2403,6 +2445,7 @@ function grapple(p,pitch){
  const q=hookTarget(p,pitch);
  if(!q){if(p===me&&!p.hook&&p.hookReady<=clock)notify('AIM AT ENEMY OR LEDGE');return}
  p.fixedHook=!!q.fixed;
+ p.grappleExit=null;
  p.hookReady=clock+hookDelay;
  if(q.launch)return hookBoost(p,p.angle,pitch);
  const range=hypot(dist(p,q),q.z-p.z);
@@ -2434,13 +2477,17 @@ function pull(p,dt){
  // the approach, including solid walls and the underside of bridges.
  if(q.fixed&&!q.tow&&d<.1&&rise<=.001&&rise>-.2){
   p.x=q.x;p.y=q.y;p.z=q.z;
-  p.vx=p.vy=p.vz=0;p.hook=null;
-  return
+  const scale=exitLimit/max(exitLimit,hypot(p.vx,p.vy));
+  p.vx*=scale;p.vy*=scale;p.vz=0;p.hook=null;
+  p.grappleExit={vx:p.vx,vy:p.vy,until:clock+grappleWindow,queued:c.jump};
+  // Gravity resolves contact and any buffered jump before the next step.
+  return true
  }
  const left=max(.055,c.cast+c.reel-c.age);
  // Clear the rim with both feet before moving across the final half tile.
  const climb=q.fixed&&!q.tow&&rise>-.04;
- let speed=min(27,d/left,climb?16*max(0,d-.72)/(rise+.12):Infinity);
+ const approach=q.fixed&&!q.tow?max(dt,c.cast+c.reel-c.age):left;
+ let speed=min(27,d/approach,climb?16*max(0,d-.72)/(rise+.12):Infinity);
  // Rise outside overhangs instead of sliding under a suspended floor.
  if(climb&&speed&&headroom(p.x+(q.x-p.x)*speed*dt/d,p.y+(q.y-p.y)*speed*dt/d,p.z)<q.z)speed=0;
  p.vx=(q.x-p.x)*speed/max(.001,d);p.vy=(q.y-p.y)*speed/max(.001,d);
@@ -2513,7 +2560,7 @@ function rewardKill(p,q,gun,aerial,execution){
     p.ready[gun]=clock+p.cool
    }
   }
-  if(solo(p)&&(hookBack||p.hp>hp))notify([hookBack?'HOOK REFILLED':'',p.hp>hp?'+'+(p.hp-hp)+' HP':''].filter(Boolean).join(' / '))
+  if(solo(p)&&p.hp>hp)notify('+'+(p.hp-hp)+' HP')
  }
  // A starter-pistol finisher earns a first upgrade. Finding a gun on the
  // map still gets it sooner, and the same kill cannot stockpile refills.
@@ -2627,7 +2674,7 @@ function sight(a,b,offset=.54){
  return true
 }
 function free(x,y,r=playerRadius,tiles=map){return !(wall(x-r,y-r,tiles)||wall(x+r,y-r,tiles)||wall(x-r,y+r,tiles)||wall(x+r,y+r,tiles))}
-function move(p,dx,dy){
+function move(p,dx,dy,guardEdge=false){
  if(chilled(p)){dx*=frostSpeed;dy*=frostSpeed}
  for(let q of players)if(p!==q&&!q.dead&&abs(p.z-q.z)<.87){
  let d=dist(q,p);if(d>0&&d<.62){let f=(.62-d)*.13/d;dx+=(p.x-q.x)*f;dy+=(p.y-q.y)*f}
@@ -2635,6 +2682,7 @@ function move(p,dx,dy){
  const ceiling=p.z+(p.air?.001:.181);
  function fits(x,y){
   const floorZ=standingZ(x,y,activeLevel,playerRadius,ceiling);
+  if(guardEdge&&floorZ<p.z-.18)return false;
   const roof=headroom(x,y,ceiling);
   // During the throw, don't sprint underneath the bridge we need to clear.
   if(p.hook?.fixed&&!p.hook.tow&&roof<p.hook.z&&headroom(p.x,p.y,p.z)>=p.hook.z)return false;
@@ -4549,7 +4597,7 @@ function world(){
  if(m.hook&&m.cable){
   const {x,y,z}=m.hook.pin||m.hook,dx=x-m.x,dy=y-m.y;
   const target=camera.project(dx*cs+dy*sn,dy*cs-dx*sn,z+(m.hook.fixed?0:.54)-eye);
-  scenery.drawCable(g,w,h,target,m.cable,glow,palette(m))
+  scenery.drawCable(g,w,h,target,m.cable,glow,muzzle.glove)
  }
  if(flash>0){g.globalAlpha=flash;rect(0,0,w,h,'#ffcf50');g.globalAlpha=1}
  if(ouch>0){
@@ -4648,8 +4696,9 @@ function loadPilots(){
 }
 const eyeLines=[13,12,16,16],lipLines=[27,25,30,30];
 function portrait(p){
- const hurt=pain>0&&!p.dead,grin=!hurt&&smirk>0;
- const frame=p.dead?3:hurt?2:grin?1:0;
+ const rage=!p.dead&&frenzy(p),heat=p.heat||0;
+ const hurt=pain>0&&!p.dead&&!rage,grin=!hurt&&(smirk>0||heat>=50);
+ const frame=p.dead?3:hurt||rage?2:grin?1:0;
  const side=hurt?Math.sign(sin(yawHit-p.angle)):0;
  g.save();g.translate(298,5);g.beginPath();g.rect(0,0,44,40);g.clip();
  if(!pilotRow){
@@ -4662,13 +4711,21 @@ function portrait(p){
  }
  g.drawImage(strip,44*frame,0,44,40,0,0,44,40);
  if(!p.dead){
+  if(heat>=25||rage){
+   const intensity=rage?1:heat/125;
+   g.save();g.globalCompositeOperation='lighter';g.globalAlpha=intensity;
+   for(const x of [0,44])glow(x,21,24,'#ff4400ac');
+   g.restore()
+  }
   // The new sheets include nonhuman faces. Preserve their painted eyes and mouths.
   const y=eyeLines[avatar]??16,gaze=round(sin(clock*2.35)*.72);
   for(const x of [14,29]){
-   if(empowered(p)){
+   if(empowered(p)||rage){
     glow(x,y,8,'#ff1500');rect(x-3,y,7,2,'#ff501d');rect(x-2,y,5,1,'#fffada')
    }else if(avatar<4&&!hurt&&!(avatar===2&&x===14)){
-    if(clock%3.2<.11||p.hp<25&&x===29){
+    if(heat>=75){
+     glow(x,y,6,'#ff3e00');rect(x-2,y,5,1,'#ffef7a')
+    }else if(clock%3.2<.11||p.hp<25&&x===29){
      rect(x-3,y-1,7,3,'#451811');rect(x-3,y,7,1,'#170909')
     }else{
      rect(x-2,y,5,1,'#ffdea6');
@@ -4676,7 +4733,7 @@ function portrait(p){
     }
    }
   }
-  if(avatar<4&&!hurt&&!grin&&(p.burst>0||p.hp<28)){
+  if(avatar<4&&!hurt&&!grin&&(heat>=25||p.burst>0||p.hp<28)){
    // Show clenched teeth without changing the open eyes or the jawline.
    const lip=lipLines[avatar];
    rect(17,lip,10,2,'#390b09');rect(18,lip,8,1,'#f1bc8c')
@@ -4834,12 +4891,11 @@ function paintStatus(p){
   const k=slots[j];if(k===p.gun)bevel(x-6,y-2,12,15,'#ffc462','#862f14','#40130d');
   txt(j,x,y,1.5,k===p.gun?'#fff5b8':k===fang?bone:supply(p,k)?tierColors[j-1]:p.owned&(1<<k)?dim:'#645459','center',1)
  }
- txt(room?'MAP':'LIMIT',380,12,1,'#d4c3ae','center',0,2);
- txt(room?mapId+1:limit,380,24,2,gold,'center',1);g.restore();
+ g.restore()
 }
 function hud(h,pickupAge,ready){
  const p=me;
- const key=[W,mapId,p.gun,p.ammo,p.mag?.[p.gun],boosted(p),p.owned,p.hp,p.armor,p.kills,streak,room?'map'+mapId:'limit'+limit].join('|');
+ const key=[W,mapId,p.gun,p.ammo,p.mag?.[p.gun],boosted(p),p.owned,p.hp,p.armor,p.kills,streak].join('|');
  if(key!==statusKey){
   if(statusStrip?.canvas.width!==W)statusStrip=surface(W,50);
   const previous=g;
@@ -4858,6 +4914,8 @@ function hud(h,pickupAge,ready){
   rect(139,5,floor(76*p.recovery/recoveryTarget),3,'#ff815e')
  }
  portrait(p);
+ const showHeat=p.heat!=null&&!p.dead&&!arenaWaiting();
+ if(showHeat)scenery.drawMeters({rect,glow},p,clock,hookDelay,room?p.danger:underPressure(p));
  g.restore();
  const title=layouts[mapId].name,upcoming=layouts[nextMap()].name;
  const seconds=room?secondsLeft:floor(clock);
@@ -4903,7 +4961,6 @@ function hud(h,pickupAge,ready){
  }
  else if(!p.dead&&p.armor>=armorCap&&drops.some(d=>d.k==='a'&&d.t<=0&&inReach(p,d)))heavy('ARMOR FULL',W/2,33,2,'#55dfed','center');
  const guard=spawnGuard(p),shielded=p.immune>0&&!p.dead;
- const showHeat=p.heat!=null&&!p.dead&&!arenaWaiting();
  if(powerDrop&&!arenaWaiting()){
   const remaining=powerDrop.until-clock;
   const waiting=!powerDrop.holder&&powerDrop.x==null;
@@ -4913,7 +4970,7 @@ function hud(h,pickupAge,ready){
    mine?name+'  /  '+max(1,Math.ceil(remaining))+'S':
    powerDrop.holder?powerDrop.holder.name+' / '+kind:kind+' DROP';
   if(mine||waiting||remaining>(powerDrop.holder?powerDrop.life:orbLife)-2){
-   const y=h-(shielded||guard?56:30)-(showHeat?17:0);
+   const y=h-(shielded||guard?56:30);
    // Leave the hands visible through the catch, then fade in the timer.
    g.save();
    if(mine&&pickupAge!=null)g.globalAlpha=clamp((pickupAge-.45)*4);
@@ -4929,17 +4986,16 @@ function hud(h,pickupAge,ready){
  if((shielded||guard)&&!arenaWaiting()){
   const width=round(96*(guard||clamp(p.immune/spawnShield)));
   const label=guard?'GUARD '+Math.ceil(100*guard)+'%':'SPAWN SHIELD';
-  const offset=showHeat?17:0;
-  rect(W/2-51,h-28-offset,102,21,'#041323de');
-  txt(label,W/2,h-24-offset,1,guard?'#92ffcf':'#91faff','center',1);
-  rect(W/2-48,h-14-offset,96,3,'#244754');rect(W/2-48,h-14-offset,width,3,guard?'#58efb9':'#67efff')
+  rect(W/2-51,h-28,102,21,'#041323de');
+  txt(label,W/2,h-24,1,guard?'#92ffcf':'#91faff','center',1);
+  rect(W/2-48,h-14,96,3,'#244754');rect(W/2-48,h-14,width,3,guard?'#58efb9':'#67efff')
  }
  if(showHeat){
   const onlineMoves=!room||canGrapple;
   const wall=onlineMoves&&p.airJumped&&kickWall(p);
   const target=(!room||canSlash)&&meleeTarget(p,p.angle);
   const hint=combatHint(p,viewTime,pad.enabled,ready,wall,target&&executable(target),p.frenzyUntil-clock);
-  scenery.drawCombatHud({rect,txt},p,W,h,clock,hookDelay,room?p.danger:underPressure(p),ready,hint,hookHeld&&!clickUntil)
+  scenery.drawCombatHud({rect,txt},p,W,h,clock,ready,hint,hookHeld&&!clickUntil)
  }
  if(showMap&&!arenaWaiting())automap();
  if(!arenaWaiting())drawDrop(p,h);
@@ -5665,7 +5721,6 @@ function askName(target=null){
  invitation=target;
  const create=target==='create';
  arenaHeading(joinDialog,create?'START ARENA':'JOIN ARENA');
- joinDialog.querySelector('.stats-notice').hidden=!!target;
  joinDialog.querySelector('.arena-label').textContent=target?'Private arena':'Public arena';
  joinForm.querySelector('[type=submit] span').textContent=create?'Start private arena':target?'Join private arena':'Enter arena';
  match.warm();
@@ -6024,15 +6079,37 @@ screenEl.addEventListener('pointerdown',e=>{
 screenEl.addEventListener('pointerup',e=>{
  if(e.pointerType==='touch'&&e.isPrimary&&mode==='menu'&&!pad.blocked&&!joinDialog.open)tapMenu(e)
 });
+// The wheel rocks slightly just before and after a middle press. Hold a
+// deliberate scroll briefly so the press can cancel that pending switch.
+let wheelDelta=0,wheelLast=0,wheelBlocked=0,wheelDue=0;
+function stepWheel(time){
+ if(!wheelDue||time<wheelDue)return;
+ if(mode==='play'&&!pad.blocked&&!me.dead&&time-wheelDue<160)cycleWeapon(Math.sign(wheelDelta));
+ wheelDue=wheelDelta=0
+}
+addEventListener('wheel',e=>{
+ if(mode!=='play'||pad.blocked||e.ctrlKey||!e.deltaY)return;
+ e.preventDefault();
+ const t=e.timeStamp;
+ if((e.buttons&4)||t<wheelBlocked||wheelDue)return;
+ if(t-wheelLast>160||wheelDelta*e.deltaY<0)wheelDelta=0;
+ wheelLast=t;
+ wheelDelta+=e.deltaY*(e.deltaMode===1?36:e.deltaMode===2?100:1);
+ if(abs(wheelDelta)>=72){wheelDue=t+80;wheelBlocked=t+200}
+},{passive:false});
 // Mouse events still fire when the primary button is held down to shoot.
 screenEl.addEventListener('mousedown',e=>{
  if(e.button!==1||mode!=='play'||pad.blocked)return;
  e.preventDefault();
+ wheelDue=wheelDelta=0;wheelBlocked=e.timeStamp+250;
  if(!document.pointerLockElement)capture();
  clickHook()
 });
 screenEl.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault()});
-document.addEventListener('mouseup',e=>{if(e.button===0)mouse=false});
+document.addEventListener('mouseup',e=>{
+ if(e.button===0)mouse=false;
+ if(e.button===1)wheelBlocked=e.timeStamp+250
+});
 screenEl.addEventListener('pointercancel',e=>{if(e.pointerType==='mouse'){mouse=false;cancelTrigger()}});
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)pause()});
 document.addEventListener('visibilitychange',()=>{
@@ -6046,9 +6123,6 @@ addEventListener('pagehide',()=>{
  if(loading.open)loading.close();
  if(room){disconnect();menu()}
  if(ac)updateScore(ac,ac.destination,0)
-});
-addEventListener('wheel',e=>{
- if(mode==='play'&&!pad.blocked)cycleWeapon(e.deltaY>0?1:-1)
 });
 pad=touchControls(document.getElementById('stage'),{
  playing:()=>mode==='play',browsing,showHome,pause,release,hint:notify,
@@ -6086,6 +6160,7 @@ if(!offline){
 let last=0,lastMenu=-99,viewTime=0;
 function loop(time){
  const began=performance.now(),interval=time-last;
+ stepWheel(time);
  let delta=min(.09,interval/1000);last=time;tNow=time/1000;
  if(pad.blocked){
   spatialAudio?.reset();

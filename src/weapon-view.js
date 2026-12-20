@@ -380,7 +380,7 @@ function applySwitch(g,weapon,gun,side,carry,{from,to,t},paint){
  carry.y+=((blade?156:dual?109:123)*travel-(6+6.6*heavy)*snap)/viewScale;
  carry.roll+=(out?1:-1)*twist*(blade?.48:dual?.33:.21+.11*heavy)+(blade?.071:.038)*snap;
  carry.depth*=1-(out?.12:.16)*travel+.036*snap;
- if(dual||to===5)return;
+ if(dual||to===5||carry.grappling)return;
  const draw=drawTime(to),long=to!==1&&to!==6;
  if(long&&(from===5||age>=draw*.36)){
   carry.release=motionRise(age-draw-.014,0,.096+.032*heavy);
@@ -541,6 +541,7 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
  if(age<9)fireEffect(g,gun,age,fire,Math.hypot(x,y-aim),glow);
  g.restore();
  if(scatter||gun===1||dual)eject(g,gun,age);
+ if(carry.grappling)return {x,y};
  if(arrival?.hand&&!dual&&gun!==1){
   const {hand:reach,lock}=arrival,loc=height*.68-tip;
   const gx=(1-lock)*(-163+48*reach)/viewScale+lock*(x-Math.sin(angle)*loc-40/viewScale);
@@ -582,7 +583,8 @@ export function createWeaponView(surface,collectibles){
   const arrival=advanceArrival(player,gun,motion,swap);
   const change=advanceSwitch(player,gun,arrival?null:motion);
   if(change)gun=change.gun;
-  const weapon=equipment[gun],{burst,ammo}=player;
+ const weapon=equipment[gun],{burst,ammo}=player;
+ const grappling=!!(player.hook&&player.cable&&!player.dead);
   if(color!==palette[0]){
    color=palette[0];tinted=new WeakMap()
   }
@@ -619,14 +621,14 @@ export function createWeaponView(surface,collectibles){
    firing?motionRise(age,recovery,recovery+.15)*(1-.7*motionRamp(progress,0,.24,.77,1)):1;
   // The same glove pumps the shotgun and inserts ammunition.
   const busy=firing&&!weapon.blade?motionRamp(progress,-.12,0,.94,1):0;
-  const support=change?motionRise(change.t,.30,.37):
+ const support=grappling?0:change?motionRise(change.t,.30,.37):
    swap||gun===0&&firing&&progress<0?0:strength*(1-busy);
   let idle=motion&&!player.dead&&!player.charge ? .82*(1-motionRise(stride.amp,0,.7)) : 0;
   if(flight)idle*=flight.landed<0?1-motionRise(flight.elapsed,0,.085):motionRise(flight.landed,.2,.46);
   if(change)idle*=1-motionRamp(change.t,0,lowerTime,.22,.37);
   else if(firing)idle*=weapon.blade?motionRise(age,.37,.52):motionRise(progress,.82,1);
   const aim=(aimY-bottom)/scale;
-  const blocked=arrival||change||swap||loading||player.dead||player.flinch||player.charge||
+ const blocked=grappling||arrival||change||swap||loading||player.dead||player.flinch||player.charge||
    player.burst>0||frame>=0||gun!==player.gun;
   const power=advancePickup(pickup,motion,blocked||player.air,gun);
   // Armor can be collected in midair. Give dashes and power-ups priority.
@@ -658,10 +660,11 @@ export function createWeaponView(surface,collectibles){
     equipment[player.supplyPickup.item]?.fire)
   }
   let muzzle;
-  const sides=gun!==5?[1]:fatal&&Math.sin(fatal.angle)>0?[1,-1]:[-1,1];
+ const sides=gun!==5||grappling?[1]:fatal&&Math.sin(fatal.angle)>0?[1,-1]:[-1,1];
   for(const side of sides){
-   const live=gun!==5||((player.mag?.[gun]??ammo[gun])%2?-1:1)===side;
+   const live=grappling||gun!==5||((player.mag?.[gun]??ammo[gun])%2?-1:1)===side;
    const carry=carryPose(gun,side,stride,strength);
+   carry.grappling=grappling;
    g.save();g.translate(x,bottom);g.scale(side*scale,scale);
    if(flight)applyFlight(g,weapon,gun,side,carry,flight,strength,support,paint);
    if(change)applySwitch(g,weapon,gun,side,carry,change,paint);
@@ -673,7 +676,7 @@ export function createWeaponView(surface,collectibles){
     applyBreathing(carry,gun,side,motion.now,idle*pose.idle,aim);
     carry.arrival=pose;
     carry.x+=side*pose.x;carry.y+=pose.y;carry.roll+=side*pose.roll;carry.depth*=pose.depth;
-    if(hand&&(weapon.blade||gun===1)){
+    if(!grappling&&hand&&(weapon.blade||gun===1)){
      const {respawn}=arrival,cross=gun===1?hand*(respawn?43:53)+14*lock:0;
      const width=equipment[5].leftHand?107:117;
      impactGrip(g,paint(weapon.reload[0]),(-164+54*hand+cross+(respawn?10:0))/viewScale,
@@ -687,7 +690,7 @@ export function createWeaponView(surface,collectibles){
     carry.shock=shock;
     carry.x+=side*shock.x;carry.y+=shock.y;
     carry.roll+=side*shock.roll;carry.depth*=shock.depth;
-    if(brace&&(weapon.blade||gun===1)){
+    if(!grappling&&brace&&(weapon.blade||gun===1)){
      const {sweep=0,turn=0}=shock;
      const drop=fatal?1290*Math.max(0,fatal.age-.255+.052*right)**2:0;
      impactGrip(g,paint(weapon.reload[0]),(-143+42*brace-24*hit*right-(42+52*right)*sweep-28*turn)/viewScale,
@@ -702,6 +705,9 @@ export function createWeaponView(surface,collectibles){
    if(live)muzzle={x:x+side*scale*tip.x,y:bottom+scale*tip.y}
   }
   if(arrival)arrivalEffects(g,arrival,motion,true);
+  // The left gauntlet releases the hook, then closes around the cable.
+  // Reuse the two atlas poses and the same tint cache as the reload.
+  if(grappling)muzzle.glove=paint(weapon.reload[player.cable.age<player.cable.cast*.78?0:5]);
   return muzzle
  }
 }
