@@ -278,7 +278,9 @@ Rotating to portrait blocks input and freezes solo play. Online rounds continue 
 | Pause and resume | P or Esc |
 | Fullscreen | F |
 
-Each map has its own looping heavy metal track. The Crucible plays **Black Foundry**, Frost Vault plays **Whiteout**, and Cinder Spire plays **Slagstorm**. Music stays at the selected volume through firefights and respawns. Opening the menu pauses playback. Use **Options → Music** to adjust the music independently of sound effects or turn it off.
+**Iron Vespers** starts quietly when the main menu opens. If your browser blocks autoplay, click or tap anywhere on the page to start it. The theme keeps playing while you browse Controls, adjust Options or choose your pilot. **Options → Music** controls both menu and match music independently of sound effects. The menu plays about 8 dB quieter than the match at the same setting.
+
+Each map has its own looping heavy metal track. The Crucible plays **Black Foundry**, Frost Vault plays **Whiteout**, and Cinder Spire plays **Slagstorm**. Music stays at the selected volume through firefights and respawns. Opening the pause menu silences the track until you resume.
 
 Choose **Options** to change aim sensitivity, sound, music or screen shake.
 

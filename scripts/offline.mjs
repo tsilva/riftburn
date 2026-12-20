@@ -8,7 +8,7 @@ const sounds = JSON.parse(read('src/sounds.json'));
 const menuSound = JSON.parse(read('src/menu.json'));
 assert.equal(Object.keys({...menuSound,...sounds}).length, 21);
 const arenas=JSON.parse(read('src/arenas.json'));
-const media={};
+const media={'iron-vespers':'data:audio/mpeg;base64,'+readFileSync('src/iron-vespers.mp3','base64')};
 for(const {sheet,track} of arenas){
   media[sheet+'-art']??='data:image/webp;base64,'+readFileSync('src/'+sheet+'-enemies.webp','base64');
   media[track]??='data:audio/mpeg;base64,'+readFileSync('src/'+track+'.mp3','base64')

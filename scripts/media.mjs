@@ -19,6 +19,8 @@ export function mediaPacks(){
   add(sheet+'-art','src/'+sheet+'-enemies.webp');
   add(track,'src/'+track+'.mp3','audio/mpeg')
  }
+ // Append after the arena songs to preserve their numbered cache slots.
+ add('iron-vespers','src/iron-vespers.mp3','audio/mpeg');
  for(let i=0;i<roster.characters.length/8;i++){
   for(const kind of ['portraits','faces','preview']){
    const key=kind+'-'+i;

@@ -120,8 +120,9 @@ code-only releases reuse the media URLs and incremental uploads skip
 those objects after checking the prior manifest and stored bytes.
 
 The HTML preloads only the selected cover using the same URL and CORS
-mode as the dynamic import. Each map
-loads its song when the scene is ready and music is enabled.
+mode as the dynamic import. With music enabled, the title theme loads as soon
+as the browser allows audio on the visible menu, either on startup or after
+interaction. Each map loads its song when the scene is ready.
 The media loader resolves the versioned URL through the import map and
 reads the data URL without executing the response. This lets the browser
 release large strings when art pages leave the cache. The production build includes each original

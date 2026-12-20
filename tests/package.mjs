@@ -41,7 +41,7 @@ const arenas=JSON.parse(await readFile('src/arenas.json'));
 const {characters}=JSON.parse(await readFile('image-assets/avatars/roster.json'));
 const players=['originals'];
 for(let i=0;i<characters.length/8;i++)for(const type of ['preview','portraits','faces'])players.push(type+'-'+i);
-const tracks=[...new Set(arenas.map(a=>a.track))];
+const tracks=[...new Set(arenas.map(a=>a.track)),'iron-vespers'];
 const sheets=[...new Set(arenas.map(a=>a.sheet+'-art'))];
 const layouts=[];
 for(let i=1;i<arenas.length;i+=8)layouts.push('virtual_riftburn-layouts-'+i);

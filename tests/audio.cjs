@@ -248,6 +248,47 @@ simulate(`
  console.log('Portal cues follow openings, relocations and new seats without snapshot repeats')
 `);
 
+for(const blocked of [false,true])simulate(`
+ let ac,bus,muffled,from='home',last,click,created=0,resumes=0,gesture=false;
+ const soundBank=new Map(),menuSound={};
+ function loadSamples(){}
+ function makeCursorSound(){}
+ class AudioContext{
+  constructor(){created++;this.state=${blocked}?'suspended':'running'}
+  createGain(){return {gain:{},connect(){}}}
+  createBiquadFilter(){return {frequency:{},connect(){}}}
+  createDynamicsCompressor(){return {connect(){}}}
+  resume(){resumes++;if(gesture)this.state='running';return Promise.resolve()}
+ }
+ const window={AudioContext};
+ document.addEventListener=(name,fn,options)=>{
+  if(name==='click'){assert(options.capture);click=fn}
+ };
+ ${source.slice(source.indexOf('function audioInit()'),source.indexOf('const soundBank='))}
+ ${source.slice(source.indexOf('let chargingTone;'),source.indexOf('let track=()=>'))}
+ ${source.slice(source.indexOf('function browsing()'),source.indexOf('function showHome('))}
+ function updateScore(context,bus,level,id){last=[level,id]}
+ function check(level,id){music();assert.deepEqual(last,[level,id])}
+ pad={blocked:false,reset(){},sync(){}};
+ opts.sound=0;
+ check(${blocked}?0:.8,'iron-vespers');
+ music();assert.equal(resumes,${blocked}?1:0);
+ gesture=true;click();click();check(.8,'iron-vespers');
+ assert.equal(created,1);assert.equal(resumes,${blocked}?2:0);
+ menu('controls');check(.8,'iron-vespers');
+ menu('options');opts.music=0;check(0,'iron-vespers');
+ opts.music=3;check(3*.4,'iron-vespers');
+ document.hidden=true;check(0,'iron-vespers');
+ document.hidden=false;pad.blocked=true;check(0,'iron-vespers');
+ pad.blocked=false;ac.state='suspended';check(0,'iron-vespers');
+ ac.state='running';startMatch();activeLevel.cells={};check(3,layouts[0].track);
+ pause();check(0,layouts[0].track);
+ from='pause';menu('options');check(0,layouts[0].track);
+ play();check(3,layouts[0].track);
+ menu();check(3*.4,'iron-vespers');
+ console.log('Quiet title music with ${blocked?'click fallback':'autoplay'}, mute, visibility and match transitions')
+`);
+
 // Drive the actual music controller with a delayed decode and a virtual clock.
 async function testScore(){
  const {createScore}=await import('../src/soundtrack.js');
@@ -329,11 +370,11 @@ simulate(`
  }}).buffer.getChannelData(0);
  assert(samples.length<2200&&samples.every(v=>Number.isFinite(v)&&abs(v)<1));
  assert(samples.some(v=>abs(v)>.55));assert(samples.slice(-50).every(v=>abs(v)<.02));
- const events=[],navigator={userActivation:{hasBeenActive:false}};
+ const events=[];
  let ac;
- function audioInit(){ac??={state:'running'}}
+ function audioInit(){ac={state:'running'}}
  function sound(name){events.push(name)}
- moveCursor(1,true);assert.equal(ac,undefined);
+ ac={state:'suspended'};moveCursor(1,true);assert.equal(ac.state,'suspended');
  moveCursor(2);moveCursor(2,true);moveCursor(3,true);moveCursor(0);
  assert.deepEqual(events,['cursor','cursor','cursor']);
  page='options';moveCursor(1);assert.equal(sel,1);assert.equal(events.length,3);

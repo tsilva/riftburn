@@ -4326,14 +4326,15 @@ function moveCursor(index,hover=false){
  sel=index;
  if(page!=='home')return;
  // A hover cannot unlock Web Audio. Never queue a backlog of suspended clicks.
- if(hover&&!ac&&!navigator.userActivation?.hasBeenActive)return;
+ if(hover&&ac?.state!=='running')return;
  audioInit();
  if(!hover||ac?.state==='running')sound('cursor')
 }
 function audioInit(){
  if(!window.AudioContext)return;
  if(!ac){
- ac=new AudioContext();bus=ac.createGain();bus.gain.value=.44;
+ try{ac=new AudioContext()}catch{return}
+ bus=ac.createGain();bus.gain.value=.44;
  muffled=ac.createBiquadFilter();muffled.type='lowpass';muffled.frequency.value=1500;muffled.connect(bus);
  let comp=ac.createDynamicsCompressor();bus.connect(comp);comp.connect(ac.destination);loadSamples(menuSound);
  soundBank.set('cursor',makeCursorSound(ac));
@@ -4460,7 +4461,8 @@ function sound(name,vol=1,where=null,listener=me,pitch=1){
 let chargingTone;
 function music(){
  if(!ac)return;
- const active=mode==='play'&&(!room||room.ready)&&!pad.blocked&&!document.hidden&&ac.state==='running';
+ const audible=!pad.blocked&&!document.hidden&&ac.state==='running';
+ const active=audible&&mode==='play'&&(!room||room.ready);
  const charge=active&&opts.sound&&me.gun===3&&!me.dead?railStrength(me):0;
  if(charge&&!chargingTone){
   const tone=ac.createOscillator(),gain=ac.createGain();
@@ -4473,7 +4475,8 @@ function music(){
   if(charge)tone.frequency.setTargetAtTime(115+525*charge,now,.022);
   else{tone.stop(now+.06);chargingTone=null}
  }
- updateScore(ac,ac.destination,active&&activeLevel.cells?opts.music:0,layouts[mapId].track)
+ if(browsing())updateScore(ac,ac.destination,audible?opts.music*.4:0,'iron-vespers');
+ else updateScore(ac,ac.destination,active&&activeLevel.cells?opts.music:0,layouts[mapId].track)
 }
 let track=()=>{},completed=false;
 roundEvent=event=>{
@@ -4522,6 +4525,12 @@ names.home.forEach((label,i)=>{
 function browsing(){
  return mode==='menu'&&(page==='home'||(from==='home'&&(page==='controls'||page==='options')))
 }
+// Try autoplay once. If blocked, even a click on the background or a dialog
+// can resume the same context before a control consumes the event.
+if(opts.music)audioInit();
+document.addEventListener('click',()=>{
+ if(browsing()&&ac?.state!=='running')audioInit()
+},{capture:true});
 function showHome(touch){
  const visible=(touch||narrowScreen.matches)&&mode==='menu'&&page==='home';
  mobileHome.hidden=!visible;
