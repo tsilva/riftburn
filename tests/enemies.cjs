@@ -744,7 +744,7 @@ require('./simulation.cjs')(`
  pilotInput(p,avenger,.05);
  assert.equal(b.target,me);
  const seen={...b.lastSeen};
- place(me,-2,-4);
+ place(me,-3,-4); // Behind the southwest buttress, clear of the crypt roof.
  assert(!sight(p,me));
  clock+=.4;pilotInput(p,avenger,.05);
  assert(!b.target&&p.cmd[6]===0);
@@ -766,7 +766,7 @@ require('./simulation.cjs')(`
  damage(p,me,100);
  assert(p.dead&&p.killedBy===me);
  rememberKiller(p);
- place(me,-2,-4);place(p,0,0);
+ place(me,-3,-4);place(p,0,0);
  const rematch=pilotLife(p,avenger);
  assert.equal(rematch.rival.peer,me.peer);
  assert.equal(rematch.rival.x,x);assert.equal(rematch.rival.y,y);
@@ -888,7 +888,7 @@ require('./simulation.cjs')(`
  const alert=pilotLife(p,profile);
  me.angle=TAU/4;
  pilotTarget(p,alert);assert.equal(alert.waitUntil,0);
- place(other,-2,-4);me.angle=TAU/2;
+ place(other,-3,-4);me.angle=TAU/2;
  pilotTarget(p,alert);assert.equal(alert.waitUntil,0);
  const shooter={id:skeletonId,slot:3,kills:0,deaths:0};
  place(shooter,1,-4);players=[p,me,shooter];
@@ -904,14 +904,14 @@ require('./simulation.cjs')(`
  players=[p];place(p);p.brain=null;
  const memory=pilotLife(p,profile);
  const cache={x,y:y-3,k:'w',gun:0,t:0};
- drops=[cache,{x:x-2,y:y-4,k:'h',t:0}];
+ drops=[cache,{x:x-3,y:y-4,k:'h',t:0}];
  assert(!sight(p,drops[1]));
  pilotSupplies(p,memory);
  assert.equal(memory.memory.supplies.size,2);
  const novice=pilotLife(p,{...profile,...pilotSkills[0]});
  pilotSupplies(p,novice);
  assert.equal(novice.memory.supplies.size,1);
- p.angle=TAU/4;cache.x=x-2;cache.y=y-4;
+ p.angle=TAU/4;cache.x=x-3;cache.y=y-4;
  pilotSupplies(p,memory);
  assert.equal(memory.memory.supplies.get(x+(y-3)*N).x,x);
  clock+=6;pilotSupplies(p,novice);

@@ -1,3 +1,54 @@
+// Cross each stacked route through the same movement functions as a live pilot.
+require('./simulation.cjs')(`
+ startMatch(0);players=[me];
+ const dt=1/120;
+ function walkTo(x,y,z,drop=false){
+  const start=me.z;
+  for(let i=0;i<500&&dist(me,{x,y})>.021;i++){
+   const d=dist(me,{x,y}),step=min(.04,d)/d;
+   move(me,(x-me.x)*step,(y-me.y)*step);gravity(me,dt);
+   assert(drop||!me.air,'unexpected fall at '+me.x+','+me.y);
+   assert(me.z<=headroom(me.x,me.y,me.z)+.001)
+  }
+  assert(dist(me,{x,y})<.022,'stuck at '+me.x+','+me.y+' heading to '+x+','+y);
+  if(drop)for(let i=0;i<90&&me.air;i++)gravity(me,dt);
+  assert(abs(me.z-z)<.001,'expected '+z+', reached '+me.z+' from '+start)
+ }
+ spawn(me,{x:3.5,y:14});
+ walkTo(13,14,1.44);walkTo(13,17.5,2.16);
+ walkTo(13,14,1.44);walkTo(3.5,14,0);
+ spawn(me,{x:12.5,y:9.5});
+ walkTo(19,9.5,1.44);walkTo(27.5,9.5,0);
+ spawn(me,{x:21.5,y:8.5});walkTo(21.5,9.5,0);
+ assert(jump(me));gravity(me,.05);assert(me.z<.27);
+ for(let i=0;i<60;i++)gravity(me,dt);
+ walkTo(21.5,10.5,0);
+ spawn(me,{x:12.5,y:10.5});walkTo(12.5,11.5,.18);walkTo(12.5,12.5,0);
+ spawn(me,{x:27.5,y:20.5});walkTo(27.5,21.5,1.44);
+ walkTo(29.5,21.5,1.44);walkTo(29.5,24.5,0,true);walkTo(29.5,21.5,0);
+ spawn(me,{x:14.25,y:18.5});walkTo(14.25,17,-.18);
+ walkTo(17,17,-.72);walkTo(17,20,-.72);walkTo(19.75,20,-.72);
+ walkTo(19.75,17,-.72);walkTo(22.75,17,-.18);walkTo(22.75,18.5,0);
+ for(const crowded of [false,true]){
+  activateMap(0,crowded);
+  for(const [x,y,z,top] of [[17.5,17.5,-.72,.72],[19.5,9.5,0,1.44],[29.5,21.5,0,1.44]]){
+   const low={x,y,z},high={x,y,z:top};
+   assert(!sight(low,high)&&!sight(high,low));
+   assert(blocksShot(x,y,top-.08)&&!blocksShot(x,y,z+.54)&&!blocksShot(x,y,top+.54));
+   assert(railRange(low,1,0,6)<.2);
+   for(const [a,b] of [[low,high],[high,low]]){
+    const path=route(a,b);
+    assert(path.length>1&&path.every(q=>q.y<N));
+    assert.deepEqual(path.at(-1),b)
+   }
+  }
+ }
+ const west={x:17,y:17,z:-.72},east={x:20,y:17,z:-.72};
+ assert(!sight(west,east));assert(sight(west,{...west,y:20}));
+ assert(route(west,east).some(p=>p.y>19&&p.z<0));
+ console.log('Grand stair, pulpit, choir crossing, windows, balcony drop and crypt passed')
+`);
+
 require('./simulation.cjs')(`
  const dt=1/120;
  function reset(x,y,a=0){
@@ -27,12 +78,13 @@ require('./simulation.cjs')(`
  assert(walkSpeed(me)>0&&walk>phase&&me.anim>step);
  console.log('Air steering preserves the walk cycle until landing');
  for(let x of [2.5,10.5,18.5])for(let dir of [-1,1]){
+  if(x===2.5&&dir===1)continue; // The west flight now starts in the outer nave.
   const center=x===10.5;
   reset(x,10.5-(center?7:9)*dir,dir*Math.PI/2);
   run(center?1.31:1.55,{KeyW:true});run(.2);
   assert(Math.abs(me.z-(center?.72:1.44))<.001);
   assert(!me.air);console.log('climb',x,me.y.toFixed(2),me.z);
-  run(center?1.24:1.49,{KeyS:true});run(.39);assert.equal(me.z,0);
+  run(center?1.24:dir===1?1.35:1.49,{KeyS:true});run(.39);assert.equal(me.z,0);
  }
  reset(10.5,10.5);assert(jump(me));run(.37);
  assert(me.z>.72+3&&me.z<.72+3.3);
@@ -112,7 +164,7 @@ require('./simulation.cjs')(`
  const dt=1/90;
  function advance(p,forward,sprint=false){
   drive(p,dt,forward,0,sprint);gravity(p,dt);
-  assert(p.z>=standingZ(p.x,p.y)-.001)
+  assert(p.z>=standingZ(p.x,p.y,activeLevel,playerRadius,p.z)-.001)
  }
  for(let id=0;id<layouts.length;id++){
   startMatch(id);players=[me];
@@ -221,7 +273,7 @@ require('./simulation.cjs')(`
     drive(me,dt,+(hypot(ax,ay)>.28),0,true);
     gravity(me,dt)
    }
-   assert(!me.air&&free(me.x,me.y)&&me.z===ground(me.x,me.y));
+   assert(!me.air&&free(me.x,me.y)&&me.z===surfaceZ(me.x,me.y));
    assert.equal(floor(me.x),floor(x));assert.equal(floor(me.y),floor(y));count++
   }
   console.log(layouts[id].name,count,'open landing tiles reached by steering')

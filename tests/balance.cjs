@@ -61,7 +61,10 @@ simulate(`
    look=(target.z-me.z)/dist(me,target);
    shoot(me,atan2(target.y-me.y,target.x-me.x));advanceRails(1);
    const inRange=hypot(dist(me,target),target.z-me.z)<=weaponRange[gun];
-   assert.equal(125-target.hp-target.armor,inRange?power[gun]:0)
+   // The new pulpit screens the west spawn from these northern angles.
+   const screened=m===0&&b===2&&(a===1||a===26);
+   if(screened)assert(!sight(me,target));
+   assert.equal(125-target.hp-target.armor,inRange&&!screened?power[gun]:0)
   }
  }
  startMatch(0);

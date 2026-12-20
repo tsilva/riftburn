@@ -1060,3 +1060,26 @@ require('./simulation.cjs')(`
  }
  console.log('Public AI over ten room-hours:',total/(10*duration),'average,',arrivals,'joined,',departures,'left')
 `);
+require('./simulation.cjs')(`
+ startMatch(0);room={};arena.roster('self',[['other',{suit:2}]]);
+ const q=players.find(p=>p.peer==='other');
+ Object.assign(me,{x:17.5,y:17.5,z:-.72});
+ Object.assign(q,{x:17.5,y:17.5,z:.72});
+ enemyDrops=[{x:17.5,y:17.5,z:-.72,k:'h',until:clock+2}];
+ const snapshot=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert(arena.receive('self',snapshot));
+ const upper=players.find(p=>p.peer==='other');
+ assert.equal(me.z,-.72);assert.equal(upper.z,.72);
+ assert(!sight(me,upper));assert(inReach(me,enemyDrops[0]));assert(!inReach(upper,enemyDrops[0]));
+ for(const [x,y,z] of [[17.5,17.5,-.73],[17.5,17.5,-.1],[12.5,10.5,-.72],[19.5,9.5,1.3]]){
+  assert(!arena.receive('self',{...snapshot,elevated:[[me.slot,x,y,z]]}));
+  assert.equal(me.z,-.72)
+ }
+ assert(!arena.receive('self',{...snapshot,alternateDrops:[1]}));
+ Object.assign(me,{x:19.5,y:9.5,z:1.44});Object.assign(upper,{x:19.5,y:9.5,z:0});
+ enemyDrops=[{x:19.5,y:9.5,z:1.44,k:'h',until:clock+2}];
+ assert(arena.receive('self',JSON.parse(JSON.stringify(arena.snapshot()))));
+ assert.equal(me.z,1.44);assert.equal(enemyDrops[0].z,1.44);
+ assert(!inReach(players.find(p=>p.peer==='other'),enemyDrops[0]));
+ console.log('Stacked players and supply drops preserve their floor across snapshots')
+`);

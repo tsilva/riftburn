@@ -36,7 +36,8 @@ require('./simulation.cjs')(`
  for(let p of players){
   if(human(p)||p.id===bastionId&&!free(p.x,p.y)&&!aloft(p)){
    assert(p.x>=.23&&p.x<=N-.23&&p.y>=.23&&p.y<=N-.23);
-   assert(p.z+.002>=standingZ(p.x,p.y)&&p.z<=14)
+   assert(p.z+.002>=standingZ(p.x,p.y,activeLevel,playerRadius,p.z)&&p.z<=14);
+   assert(p.z<=headroom(p.x,p.y,p.z)+.002)
   }else if(aloft(p)){
    const spot=landingPoint(p);
    assert(p.z>=6&&p.z<=14&&p.x>=1&&p.y>=1&&p.x<N-1&&p.y<N-1);
@@ -157,6 +158,29 @@ require('./simulation.cjs')(`
    assert(k>0);assert.equal(ray.slope[k],Infinity);
    assert.equal(full.cell[k],-1);
    for(const key of ['cell','slope','front'])assert.deepEqual(ray[key].subarray(0,k),full[key].subarray(0,k))
+  }
+ }
+ // Check the actual renderer against collision on both sides of each slab.
+ // A ray must be clear until the painted depth, then hit solid material.
+ startMatch(0);
+ const plates=[1,2,3,4],fieldArt=plates.map(pixels=>({pixels}));
+ const cells=renderCells(activeLevel),ray=rayProfile();
+ for(const [x,y,z] of [[17.1,17.2,-.72],[18.6,20.2,-.72],[21.5,9.3,0],
+   [11.3,11.1,.18],[22.8,17,-.18],[17.4,17.2,.72],[27.5,21.5,1.44],
+   [29.5,24.5,0],[18.75,9.23,1.44],[18.3,10.6,0],[13.2,17.3,2.16]]){
+  const eye=z+.55;
+  for(let a=.03;a<TAU;a+=.173){
+   const dx=cos(a),dy=sin(a);
+   traceProfile(ray,{x,y},eye,dx,dy,cells,activeLevel.highest);
+   for(const pitch of [-5,-1.24,-.56,-.1,.001,.12,.43,1,3.8]){
+    let n=0;
+    while(ray.slope[n]<pitch)n++;
+    const i=ray.cell[n],d=i<0?Infinity:abs(ray.front[n])||(profileCell(cells,i).top-eye)/pitch;
+    const exit=min((dx>0?N-x:-x)/dx,(dy>0?N-y:-y)/dy);
+    const open=t=>sight({x,y,z:eye},{x:x+t*dx,y:y+t*dy,z:eye+pitch*t},0);
+    assert(open(min(exit,d)-.0001));
+    if(d<exit)assert(!open(d+.0001))
+   }
   }
  }
  const p={x:3.5,y:1.5,z:ground(3.5,1.5),angle:0};
@@ -359,7 +383,7 @@ require('./simulation.cjs')(`
  const W=550,H=360,ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})};
  let g;
  const tile=Uint32Array.from({length:8192},(_,i)=>0xff103000+i);
- const plates=Array(4).fill(Array(12).fill(new Uint32Array(128*128))),fieldArt=plates.map(pixels=>({pixels}));
+ const plates=Array(4).fill(Array(12).fill(new Uint32Array(128*128).fill(0xff001122))),fieldArt=plates.map(pixels=>({pixels}));
  const portals=new Uint32Array(768*736);
  const tex=new Proxy({}, {get:()=>tile});
  const horizon=Uint32Array.from({length:1536*256},(_,i)=>0xff000000+i);
@@ -380,6 +404,17 @@ require('./simulation.cjs')(`
   startMatch(id);
   activeLevel.lighting=lighting(activeLevel);
   activeLevel.cells=renderCells(activeLevel);
+  if(!id){
+   for(const [x,y,z,angle] of [[17.1,17.2,-.72,1.4],[19.1,9.3,0,.4],[19.1,9.3,1.44,.2],
+     [3.5,14,0,0],[12.25,11.5,.18,-1.5],[29.5,22.5,0,-1.4]]){
+    Object.assign(me,{x,y,z,angle});cameraZ=z;
+    for(const pitch of [0,.62,-.8]){
+     look=pitch;world();
+     assert(depth.every(d=>Number.isFinite(d)&&d>0));
+     assert(pixels.every(p=>p>>>24===255))
+    }
+   }
+  }
   for(const height of [0,4]){
    cameraZ=height;
    me.angle+=.93;

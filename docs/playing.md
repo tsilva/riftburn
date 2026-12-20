@@ -173,7 +173,7 @@ Listen for movement outside your view. Other players wear heavy boots. Swarms ma
 
 With stereo audio, turn toward the louder ear to face the source. Movement, gunfire and portal sounds get louder as you get closer. Walls muffle them. When several footsteps overlap on one side, they soften so you can still hear a portal or someone approaching from the other side.
 
-- **The Crucible** has a raised altar and twin galleries. Use the pillars for cover. Follow the gold-edged passage north of the southeast portal to a vest and the east gallery. The four central starts each require a short detour for armor.
+- **The Crucible** has a cathedral above a crypt. Follow the red carpet up the west staircase, turn right on the landing and fire down from the pulpit. To flank the altar, take the firelit steps on either side and follow the tunnel around the stone pier beneath the Sky Lift. The minimap shows the bend when you descend. In the north, cross the narrow choir bridge, slip underneath it or cut through the open windows. In the east, drop from the broken balcony and follow the gold-edged passage to the southeast portal.
 - **Frost Vault** has a high western ridge above a frozen channel. Cross the narrow ice bridge or follow the frozen channel through the eastern caves to flank shooters on the ridge.
 - **Cinder Spire** has an L-shaped steel gantry around a foundry. Head north through the freight depot or take the new stairs east from the western mill directly onto the loading dock.
 

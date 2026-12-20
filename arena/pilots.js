@@ -369,18 +369,18 @@ function pilotRetreat(p,b){
 // Search nearby walkable tiles in travel order. Don't run through an
 // attacker or take a lift just because the landing spot looks protected.
 function pilotCover(p,threat){
-  const pos=landingPoint(p),start=floor(pos.x)+floor(pos.y)*N;
+  const start=navIndex(landingPoint(p));
   const links=activeLevel.links??=navigation(),tiles=[start],from=new Map([[start,null]]);
   const clearance=min(3,dist(p,threat)-.3);
   for(let i=0;i<tiles.length&&i<64;i++){
     for(const j of links[tiles[i]]){
       if(from.has(j)||travel[j])continue;
-      const step={x:j%N+.5,y:floor(j/N)+.5};
+      const step=navPoint(j);
       if(dist(step,threat)<clearance)continue;
       from.set(j,tiles[i]);
       if(!sight(threat,step)){
         const path=[];
-        for(let k=j;k!==start;k=from.get(k))path.push({x:k%N+.5,y:floor(k/N)+.5});
+        for(let k=j;k!==start;k=from.get(k))path.push(navPoint(k));
         return path.reverse()
       }
       tiles.push(j)

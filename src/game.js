@@ -130,20 +130,57 @@ let requestLayout;
 // The old 21-tile courtyards sit eight tiles inside the new perimeter.
 const N=layouts[0].tiles.length,centerTile=floor(N/2),inset=centerTile-10;
 const D=N*2,indexAt=(x,y)=>floor(x*2)+D*floor(y*2);
+// A span leaves an open passage between the lower floor and the soffit.
+// Terrain remains the default layer for spawns, pickups and launch plates.
+const bodyHeight=.92;
 let mapId,activeLevel,map,terrain,steps,levelNames,locations,drops,caches,legacyDropCount;
 const nextMap=()=>(mapId+1)%layouts.length;
 const wall=(x,y,tiles=map)=>'#BPWT'.includes(tiles[floor(y)]?.[floor(x)]||'#');
 // Treads run along y (1) or x (2). Both physics and rendering sample this grid.
 function elevations(id){
  id=layouts[id].theme;
- const terrain=new Float64Array(D*D),steps=new Uint8Array(D*D);
+ const terrain=new Float64Array(D*D),steps=new Uint8Array(D*D),spans=[];
  for(let j=0;j<D;j++)for(let i=0;i<D;i++){
   const x=(i+.5)/2-inset,y=(j+.5)/2-inset,v=min(y,21-y),u=min(x,21-x),idx=j*D+i;
   if(id===0){
    if(u>=8&&v>=8)terrain[idx]=.72;
    if(u>=9&&v>=6&&v<8){steps[idx]=1;terrain[idx]=.18*(1+floor((v-6)*2))}
    if(u>=0&&(u<5&&v>=7||u<6&&v>=9))terrain[idx]=1.44;
-   if(u>=0&&u<3&&v>=3&&v<7){steps[idx]=1;terrain[idx]=.18*(1+floor((v-3)*2))}
+   if(u>=0&&u<3&&v>=3&&v<7&&(x>10||y>10)){steps[idx]=1;terrain[idx]=.18*(1+floor((v-3)*2))}
+   const col=i>>1,row=j>>1;
+   // Eight deep treads, a turning landing and four short risers to the pulpit.
+   if(row>=13&&row<=14&&col>=4&&col<12){
+    terrain[idx]=.18*(col-3);steps[idx]=2
+   }
+   if(col>=12&&col<=13&&row>=13&&row<=17){
+    terrain[idx]=1.44+.18*clamp(j-29,0,4);
+    if(row===15||row===16)steps[idx]=1
+   }
+   // Choir crossing and the two open lancet windows below it.
+   if(row===9&&col>=13&&col<=26){
+    if(col>=17&&col<=22)spans[idx]={low:0,bottom:1.18,top:1.44,kind:'choir'};
+    else{steps[idx]=2;terrain[idx]=.18*(col<17?i-25:54-i)}
+   }
+   if(row===11&&[11,12,24,25].includes(col)){
+    terrain[idx]=.18;
+    const jamb=i===22||i===25||i===48||i===51;
+    spans[idx]={low:.18,bottom:jamb?1.54:1.91,top:2.26,kind:'window'}
+   }
+   // The stone beneath the lift is left intact. Both crypt entrances
+   // turn south around it, keeping the opposite mouth out of sight.
+   if(row>=16&&row<=17&&[14,15,21,22].includes(col)){
+    steps[idx]=2;terrain[idx]=-.18*(min(i,73-i)-27)
+   }
+   if(col===14&&row===15){steps[idx]=1;terrain[idx]=-.18}
+   if(col>=16&&col<=20&&row>=16&&row<=20&&(col!==18||row>=19)){
+    const rib=j<38?i%4===0||i%4===3:j===38||j===41;
+    spans[idx]={low:-.72,bottom:rib?.44:.56,top:.72,kind:'crypt'}
+   }
+   if(row===21&&col===27)terrain[idx]=1.44;
+   if(row>=21&&row<=22&&col>=28&&col<=29){
+    terrain[idx]=0;steps[idx]=0;
+    if(row===21||col===28)spans[idx]={low:0,bottom:1.18,top:1.44,kind:'balcony'}
+   }
   }else if(id===1){
    // The western ridge overlooks a winding ice channel. Its broken bridge
    // descends east in two flights, with exits off both sides of the span.
@@ -165,7 +202,7 @@ function elevations(id){
    else if(x>=6&&x<8&&y>=12&&y<14){steps[idx]=2;terrain[idx]=.18*floor((8-x)*2)}
   }
  }
- return {terrain,steps}
+ return {terrain,steps,spans}
 }
 function ground(x,y){return terrain[indexAt(x,y)]||0}
 function wallHeight(kind,x,y,id=mapId){
@@ -176,32 +213,62 @@ function wallHeight(kind,x,y,id=mapId){
  const border=x===0||x===N-1||y===0||y===N-1;
  return ht+(border?.65:0)
 }
-// Match the renderer: each column has one level cap, even over stairs.
-function surfaceZ(x,y,level=activeLevel){
+// Without a height, return the top exposed to the sky for roofs and lighting.
+function surfaceZ(x,y,level=activeLevel,z=Infinity){
  const i=floor(x),j=floor(y);
  if(i<0||j<0||i>=N||j>=N)return Infinity;
- if(!wall(i,j,level.map))return level.terrain[indexAt(x,y)];
+ if(!wall(i,j,level.map)){
+  const idx=indexAt(x,y),span=level.spans[idx];
+  return span?z>=span.top?span.top:span.low:level.terrain[idx]
+ }
  return level.terrain[indexAt(i+.5,j+.5)]+wallHeight(level.map[j][i],i,j,level.id)
 }
 // A boot still touching the rim supports the player. Keep stairs sampled at center.
 const playerRadius=.235;
-function standingZ(x,y,level=activeLevel,r=playerRadius){
- let z=level.terrain[indexAt(x,y)];
+function standingZ(x,y,level=activeLevel,r=playerRadius,feet=Infinity){
+ let z=surfaceZ(x,y,level,feet);
  for(const u of [x-r,x+r])for(const v of [y-r,y+r]){
-  if(wall(u,v,level.map))z=max(z,surfaceZ(u,v,level))
+  const span=level.spans[indexAt(u,v)];
+  if(span&&feet>=span.top)z=max(z,span.top);
+  else if(wall(u,v,level.map))z=max(z,surfaceZ(u,v,level))
  }
  return z
 }
+function headroom(x,y,feet,level=activeLevel,r=playerRadius){
+ let limit=Infinity;
+ if(level.spans.length)for(const u of [x-r,x+r])for(const v of [y-r,y+r]){
+  const span=level.spans[indexAt(u,v)];
+  if(span&&feet<span.top)limit=min(limit,span.bottom-bodyHeight)
+ }
+ return limit
+}
 const levelOf=z=>z>1.08?2:z>.36?1:0;
+// Keep existing tile IDs for the map's authored floor. The second bank
+// holds the other walkable surface, whether it is above or below that floor.
+const layerSize=N*N;
+function alternateZ(level,idx){
+ const span=level.spans[idx];
+ return level.terrain[idx]===span.top?span.low:span.top
+}
+function navPoint(i){
+ const x=i%N+.5,y=floor(i%layerSize/N)+.5;
+ return {x,y,z:i<layerSize?ground(x,y):alternateZ(activeLevel,indexAt(x,y))}
+}
+function navIndex(p){
+ const i=floor(p.x)+floor(p.y)*N,idx=indexAt(p.x,p.y),span=activeLevel.spans[idx];
+ if(!span||p.z==null)return i;
+ return (p.z>=span.top)===(terrain[idx]===span.top)?i:i+layerSize
+}
 function canWalk(i,j){
- let x=i%N+.5,y=floor(i/N)+.5,X=j%N+.5,Y=floor(j/N)+.5;
- let a=ground(x,y);
+ const {x,y,z}=navPoint(i),{x:X,y:Y,z:goal}=navPoint(j);
+ let a=z;
  for(let k=1;k<=4;k++){
- let b=ground(x+(X-x)*k/4,y+(Y-y)*k/4);
- if(b-a>.181)return false;
+ const u=x+(X-x)*k/4,v=y+(Y-y)*k/4;
+ const b=surfaceZ(u,v,activeLevel,a+.181);
+ if(b-a>.181||max(a,b)>headroom(u,v,a+.181))return false;
  a=b
  }
- return true
+ return a===goal
 }
 function jump(p){
  if(!p||p.dead)return false;
@@ -257,12 +324,14 @@ function landingPoint(p){
  return best
 }
 function gravity(p,dt){
- const z=human(p)||p.dead?standingZ(p.x,p.y):ground(p.x,p.y);
+ const z=standingZ(p.x,p.y,activeLevel,playerRadius,p.z+(p.air?.001:.181));
+ const roof=headroom(p.x,p.y,p.z);
  if(!p.air&&abs(p.z-z)<.19)p.z=z;
  else{
   // Keep the longer flight arcs of ramps, rockets and lift pads.
   const acceleration=p.lift===3?11.9:p.lift||p.boost||!human(p)?15:46;
   p.air=true;p.vz-=acceleration*dt;p.z+=p.vz*dt;
+  if(p.z>roof){p.z=roof;p.vz=min(0,p.vz)}
   if(p.z<=z){
    if(p===me&&!p.dead&&p.vz<-3){land=min(.085,-p.vz*.011);sound('land',.42)}
    p.refunded=false;
@@ -412,6 +481,10 @@ function lighting(level){
   }else if(ammoTile(k)||k==='n')sources.push({x:cx,y:cy,color:'fire',radius:1.75,strength:.38})
  }
  if(id===0){
+  for(const x of [15.55,21.45]){
+   sources.push({x,y:17,color:'fire',radius:2.6,strength:1.5})
+  }
+  for(const x of [16.25,20.75])torches.push({x,y:19.8,z:-.72});
   for(let x of [7,13])for(let y of [4,16])torches.push({x:inset+x+(x<10?1.13:-.13),y:inset+y+.5});
   for(let x of [4,16])for(let y of [4,16])torches.push({x:inset+x+.5,y:inset+y+(y<10?1.13:-.13)})
  }
@@ -575,7 +648,7 @@ function prepareMap(id,crowded=false){
  if(crowded)for(const [x,y] of layout.pillars){
   tiles[y]=tiles[y].slice(0,x)+'T'+tiles[y].slice(x+1)
  }
- const {terrain,steps}=elevations(id),drops=[],locations=[];
+ const {terrain,steps,spans}=elevations(id),drops=[],locations=[];
  const court=(layout.starts??defaultStarts).map(([x,y])=>({x:x+inset+.5,y:y+inset+.5}));
  const wings=layout.wings.map(([x,y])=>({x:x+.5,y:y+.5}));
  const starts=[...court.slice(0,4),...wings.slice(0,4),...court.slice(4),...wings.slice(4)];
@@ -605,7 +678,7 @@ function prepareMap(id,crowded=false){
  const caches=Array.from({length:10},(_,i)=>({k:'w',x:0,y:0,t:0,gun:1,outer:i>=4}));
  drops.push(...caches);
  const roster=combatRoster(layout.roster??=collection(layout.enemies));
- return layout[key]={id,crowded,validSite,roster,starts,map:tiles,levelNames:layout.levels,terrain,steps,drops,locations,legacyDropCount,caches,travel}
+ return layout[key]={id,crowded,validSite,roster,starts,map:tiles,levelNames:layout.levels,terrain,steps,spans,drops,locations,legacyDropCount,caches,travel}
 }
 function activateMap(id,crowded=false){
  mapId=id;
@@ -795,13 +868,14 @@ function dropFromEnemy(p,q){
  // A flying Bastion may die over a wall. Use a nearby walkable floor,
  // never the inside of a column or a tile that launches the collector.
  const point=landingPoint(q);
- let x=quant(point.x),y=quant(point.y);
+ let x=gridQuant(point.x),y=gridQuant(point.y);
  if(travel[floor(x)+floor(y)*N]){
   const choices=locations.filter(d=>!travel[floor(d.x)+floor(d.y)*N]);
   ({x,y}=choices.reduce((a,b)=>dist(a,q)<dist(b,q)?a:b))
  }
  if(enemyDrops.length>=enemyDropLimit)enemyDrops.shift();
- enemyDrops.push({...reward,x,y,t:0,until:clock+enemyDropLife})
+ const z=surfaceZ(x,y,activeLevel,q.z);
+ enemyDrops.push({...reward,x,y,z,t:0,until:clock+enemyDropLife})
 }
 function takeWeapon(p,k){
  if(p.ammo[k]>=capacities[k])return;
@@ -1057,7 +1131,7 @@ function drive(p,dt,f,l,sprint){
  }
  move(p,dx,dy);
  const after=floor(p.x)+floor(p.y)*N,tile=travel[after];
- if(!p.air&&tile&&p.z<=ground(p.x,p.y)+.19&&
+ if(!p.air&&tile&&abs(p.z-ground(p.x,p.y))<=.19&&
     (tile.exit?entersPortal(p,tile,x,y,dx,dy):before!==after))traverse(p,tile,p.x-x,p.y-y);
  const v=walkSpeed(p);
  p.anim+=v*dt*2;
@@ -1110,6 +1184,8 @@ function remote(p,dt){
 }
 const packed=['x','y','z','angle','hp','armor','gun','kills','deaths','dead','immune','cool','hurt','burst','anim','vx','vy','vz','owned'];
 const quant=v=>round(v*1000)/1000;
+// A rounded coordinate must stay on the same side of a stair riser.
+const gridQuant=v=>min(quant(v),floor(v*2)*.5+.499);
 // Ammo uses its internal gun ID. Match the health code in enemyDrops.
 const medkitId=-1,vestId=-2,collectionWindow=.66;
 function finiteList(a,n){
@@ -1233,12 +1309,12 @@ const arena={
      if(p.dead&&!v[9])v[9]=.001; // Don't round the last fraction of a tick into a live player.
      if(p.gun===fang)v[6]=1; // Older pages can display Pulse in its place.
      let air=p.lift?p.lift+2:p.boost?2:+p.air;
-     if(p.z>5||!free(p.x,p.y)){
+     if(p.z<0||p.z>5||!free(p.x,p.y)){
       const spot=landingPoint(p);
       if(p.lift===3&&p.z>5&&p.x>=1&&p.y>=1&&p.x<=N-1&&p.y<=N-1&&(p.z>=6||free(p.x,p.y))){
        air=v.slice(0,3)
-      }else elevated.push([p.slot,v[0],v[1],v[2]]);
-      v[0]=quant(spot.x);v[1]=quant(spot.y);v[2]=min(5,v[2])
+      }else elevated.push([p.slot,gridQuant(p.x),gridQuant(p.y),v[2]]);
+      v[0]=quant(spot.x);v[1]=quant(spot.y);v[2]=clamp(v[2],0,5)
      }
      // Older clients only accept four skins and ignore bot tags. They
      // display a skeleton. Newer clients recognize the reserved Imp tag.
@@ -1254,6 +1330,7 @@ const arena={
     loot:caches.slice(0,legacySlots).map(d=>[d.x,d.y,d.gun]),
     moreLoot:caches.slice(legacySlots).map(d=>[d.x,d.y,d.gun,quant(max(0,d.t))]),
     enemyDrops:enemyDrops.map(d=>[d.x,d.y,d.gun??-1,quant(d.until-clock)]),
+    alternateDrops:enemyDrops.flatMap((d,i)=>navIndex(d)>=layerSize?[i]:[]),
     o:orbs.map(o=>[o.owner.slot,...['x','y','z','vx','vy','vz','t'].map(k=>quant(o[k]))]),
     // Retain the old rocket rows. Send bolt indices and actual lightning
     // victims separately so clients never have to guess who was struck.
@@ -1293,9 +1370,12 @@ const arena={
   const level=prepareMap(id,s.crowded);
   const validCrate=v=>rank(v[2])>1&&level.validSite(v[0],v[1]);
   const extra=s?.moreLoot??[],shots=s?.rails??[],rewards=s?.enemyDrops??[];
+  const alternate=s.alternateDrops??[];
   if(!Array.isArray(rewards)||rewards.length>enemyDropLimit||!rewards.every(v=>finiteList(v,4)&&
      free(v[0],v[1],.2,level.map)&&!level.travel[floor(v[0])+floor(v[1])*N]&&
      (v[2]===-1||ranks.includes(v[2]))&&v[3]>=0&&v[3]<=enemyDropLife))return false;
+  if(!Array.isArray(alternate)||alternate.length>rewards.length||!alternate.every(i=>
+    Number.isInteger(i)&&rewards[i]&&level.spans[indexAt(rewards[i][0],rewards[i][1])]))return false;
   if(!Array.isArray(shots)||shots.length>96||!shots.every(v=>finiteList(v,9)&&
      Number.isInteger(v[0])&&v[0]>=0&&v[0]<32&&v[1]>=0&&v[1]<N&&v[2]>=0&&v[2]<N&&
      abs(hypot(v[4],v[5])-1)<.002&&v[7]>=0&&v[7]<=2*N&&v[8]>=0&&v[8]<=2))return false;
@@ -1355,8 +1435,8 @@ const arena={
   for(const entry of elevated){
    if(!finiteList(entry,4))return false;
    const [slot,x,y,z]=entry,p=bySlot(slot);
-   if(!p||raised.has(slot)||x<.23||y<.23||x>N-.23||y>N-.23||z<0||z>14||
-      z+.002<standingZ(x,y,level,.233))return false;
+   if(!p||raised.has(slot)||x<.23||y<.23||x>N-.23||y>N-.23||z<-.72||z>14||
+      z+.002<standingZ(x,y,level,.233,z+.002)||z>headroom(x,y,z,level,.233)+.002)return false;
    raised.add(slot);Object.assign(p,{x,y,z})
   }
   const blades=s.blades??[];
@@ -1545,7 +1625,12 @@ const arena={
     else local.dash=me.dash
    }
    if(local.markerLeft)hit=local.markerLeft;
-   if(!raised.has(local.slot)&&free(me.x,me.y)&&local.lift!==3&&me.lift!==3&&dist(me,local)<1.1){local.x+=.55*(me.x-local.x);local.y+=.55*(me.y-local.y)}
+   if(!raised.has(local.slot)&&free(me.x,me.y)&&local.lift!==3&&me.lift!==3&&dist(me,local)<1.1){
+    const x=local.x+.55*(me.x-local.x),y=local.y+.55*(me.y-local.y);
+    if(local.z<=headroom(x,y,local.z,level)&&standingZ(x,y,level,playerRadius,local.z)<=local.z+.181){
+     local.x=x;local.y=y
+    }
+   }
    if(local.lift&&!me.lift){sound('jump');notify(lifts[local.lift].name)}
   }
   const previous=new Array(32);
@@ -1681,6 +1766,10 @@ const arena={
   const elapsed=s.t-clock;
   local.synced=true;me=local;players=next;roundId=s.r;clock=s.t;powerDrop=event;
   enemyDrops=rewards.map(([x,y,gun,t])=>({x,y,k:gun===-1?'h':'i',gun,t:0,until:clock+t}));
+  for(const i of alternate){
+   const d=enemyDrops[i];
+   d.z=alternateZ(level,indexAt(d.x,d.y))
+  }
   s.d.forEach((t,i)=>drops[i].t=t);
   s.loot.forEach(([x,y,gun],i)=>Object.assign(caches[i],{x,y,gun}));
   for(let i=legacySlots;i<caches.length;i++){
@@ -1966,7 +2055,7 @@ function pull(p){
 function wallKick(p){
  if(p.wallUsed)return false;
  for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]){
-  if(standingZ(p.x+x*.26,p.y+y*.26)<=p.z+.28)continue;
+  if(standingZ(p.x+x*.26,p.y+y*.26,activeLevel,playerRadius,p.z)<=p.z+.28)continue;
   p.wallUsed=true;p.vx=-x*9;p.vy=-y*9;p.vz=14;
   p.boost=true;p.lift=0;p.hook=null;sound('jump');return true
  }
@@ -2089,25 +2178,29 @@ function menu(p='home'){
 function pause(){if(mode==='play')menu('pause')}
 // Use the rendered wall tops for shots across the arena during a high jump.
 function blocksShot(x,y,z){
- return z<=surfaceZ(x,y)
+ const span=activeLevel.spans[indexAt(x,y)];
+ return span?z<=span.low||z>=span.bottom&&z<=span.top:z<=surfaceZ(x,y)
 }
-function sight(a,b){
+function blockedInterval(i,a,b){
+ const span=activeLevel.spans[i];
+ if(span)return min(a,b)<=span.low||min(a,b)<=span.top&&max(a,b)>=span.bottom;
+ const x=i%D/2,y=floor(i/D)/2;
+ return min(a,b)<=(wall(x,y)?surfaceZ(x,y):terrain[i])
+}
+function sight(a,b,offset=.54){
  // Traverse in a canonical direction. A ray through a grid vertex enters
  // the diagonal cell directly, touching neither side for a positive distance.
  if(a.x>b.x||a.x===b.x&&a.y>b.y){const swap=a;a=b;b=swap}
  let x=floor(a.x*2),y=floor(a.y*2),X=floor(b.x*2),Y=floor(b.y*2),dx=b.x-a.x,dy=b.y-a.y,sx=dx<0?-1:1,sy=dy<0?-1:1;
  let tx=abs(.5/(dx||1e-10)),ty=abs(.5/(dy||1e-10)),rx=(dx<0?a.x*2-x:x+1-a.x*2)*tx,ry=(dy<0?a.y*2-y:y+1-a.y*2)*ty;
- let za=(a.z??ground(a.x,a.y))+.54,zb=(b.z??ground(b.x,b.y))+.54;
- // A descending ray can hit the roof before it leaves its starting cell.
- if(za>zb&&blocksShot(a.x,a.y,za+(zb-za)*min(1,rx,ry)))return false;
+ let za=(a.z??ground(a.x,a.y))+offset,zb=(b.z??ground(b.x,b.y))+offset;
+ // Even a vertical shot can cross a slab without leaving its starting cell.
+ if(blockedInterval(x+y*D,za,za+(zb-za)*min(1,rx,ry)))return false;
  while(x!==X||y!==Y){
   let entry=min(rx,ry);
   if(x!==X&&y!==Y&&abs(rx-ry)<1e-10){x+=sx;y+=sy;rx+=tx;ry+=ty}
   else if(y===Y||x!==X&&rx<ry){x+=sx;rx+=tx}else{y+=sy;ry+=ty}
-  const z=za+(zb-za)*(zb>za?entry:min(1,rx,ry));
-  if(wall(x/2,y/2)){
-   if(blocksShot(x/2,y/2,z))return false
-  }else if(terrain[x+y*D]>=z)return false
+  if(blockedInterval(x+y*D,za+(zb-za)*entry,za+(zb-za)*min(1,rx,ry)))return false
  }
  return true
 }
@@ -2118,24 +2211,37 @@ function move(p,dx,dy){
  let d=dist(q,p);if(d>0&&d<.62){let f=(.62-d)*.13/d;dx+=(p.x-q.x)*f;dy+=(p.y-q.y)*f}
  }
  const ceiling=p.z+(p.air?.001:.181);
+ function fits(x,y){
+  const floorZ=standingZ(x,y,activeLevel,playerRadius,ceiling);
+  return floorZ<=ceiling&&max(p.z,floorZ)<=headroom(x,y,ceiling)+.0001
+ }
  if(human(p)){
   const x=clamp(p.x+dx,.24,N-.24),y=clamp(p.y+dy,.24,N-.24);
-  if(standingZ(x,p.y)<=ceiling)p.x=x;
-  if(standingZ(p.x,y)<=ceiling)p.y=y;
+  if(fits(x,p.y))p.x=x;
+  if(fits(p.x,y))p.y=y;
   return
  }
- if(free(p.x+dx,p.y)&&ground(p.x+dx,p.y)<=ceiling)p.x+=dx;
- if(free(p.x,p.y+dy)&&ground(p.x,p.y+dy)<=ceiling)p.y+=dy
+ if(free(p.x+dx,p.y)&&fits(p.x+dx,p.y))p.x+=dx;
+ if(free(p.x,p.y+dy)&&fits(p.x,p.y+dy))p.y+=dy
 }
 // A drop is a one-way edge. Bake directed neighbors once per map and reuse
 // the two search buffers for each bot instead of sampling every tread again.
 function navigation(){
- return Array.from({length:N*N},(_,i)=>wall(i%N,floor(i/N))?[]:
-  [i+1,i-1,i+N,i-N].filter(j=>!wall(j%N,floor(j/N))&&canWalk(i,j)))
+ const extra=i=>activeLevel.spans[indexAt(i%N,floor(i/N))];
+ return Array.from({length:layerSize*(activeLevel.spans.length?2:1)},(_,i)=>{
+  const at=i%layerSize,links=[];
+  if(wall(at%N,floor(at/N))||i!==at&&!extra(at))return links;
+  for(const j of [at+1,at-1,at+N,at-N]){
+   if(wall(j%N,floor(j/N)))continue;
+   if(canWalk(i,j))links.push(j);
+   if(extra(j)&&canWalk(i,j+layerSize))links.push(j+layerSize)
+  }
+  return links
+ })
 }
-const queue=new Int16Array(N*N),prevTile=new Int16Array(N*N);
+const queue=new Int16Array(2*layerSize),prevTile=new Int16Array(2*layerSize);
 function route(a,b){
- const s=floor(a.x)+floor(a.y)*N,t=floor(b.x)+floor(b.y)*N;
+ const s=navIndex(a),t=navIndex(b);
  const links=activeLevel.links??=navigation();
  prevTile.fill(-1);prevTile[s]=s;queue[0]=s;
  for(let k=0,end=1;k<end&&prevTile[t]===-1;k++){
@@ -2143,7 +2249,7 @@ function route(a,b){
   for(const j of links[i])if(prevTile[j]===-1){prevTile[j]=i;queue[end++]=j}
  }
  const path=[];
- if(prevTile[t]!==-1)for(let i=t;i!==s;i=prevTile[i])path.push({x:i%N+.5,y:floor(i/N)+.5});
+ if(prevTile[t]!==-1)for(let i=t;i!==s;i=prevTile[i])path.push(navPoint(i));
  return path.reverse()
 }
 const challenge=[
@@ -2280,20 +2386,20 @@ function flyBastion(p,dt){
    const u=p.x+stride*cos(dir),v=p.y+stride*sin(dir);
    const gap=hypot(u-t.x,v-t.y);
    if(gap<=best||u<1.25||v<1.25||u>N-1.25||v>N-1.25||(!roof&&!free(u,v))||
-      standingZ(u,v)>t.z+.7||!sight({x:u,y:v,z:p.z},t))continue;
+      standingZ(u,v,activeLevel,playerRadius,p.z)>t.z+.7||!sight({x:u,y:v,z:p.z},t))continue;
    x=u;y=v;best=gap;
    if(gap>d+stride*.99)break
   }
  }
- const open=roof||free(x,y),floorZ=standingZ(x,y);
+ const open=roof||free(x,y),floorZ=standingZ(x,y,activeLevel,playerRadius,p.z);
  const retreat=step<0;
  const allowed=!retreat||open&&floorZ<=t.z+.7&&sight({x,y,z:p.z,lift:3},t);
- const hover=(allowed?floorZ:standingZ(p.x,p.y))+.38+.06*sin(p.anim*.6);
+ const hover=(allowed?floorZ:standingZ(p.x,p.y,activeLevel,playerRadius,p.z))+.38+.06*sin(p.anim*.6);
  const goal=clear&&(open||!allowed)?max(hover,t.z+.28):max(6.6,t.z);
  const climb=7*dt*speed;
- const z=clamp(p.z+clamp(goal-p.z,-climb,climb),0,13.8);
- if(allowed&&(z>=6||open&&floorZ<=z)){p.x=x;p.y=y}
- p.z=max(z,standingZ(p.x,p.y));
+ const z=clamp(p.z+clamp(goal-p.z,-climb,climb),-.72,min(13.8,headroom(p.x,p.y,p.z)));
+ if(allowed&&(z>=6||open&&floorZ<=z&&z<=headroom(x,y,p.z))){p.x=x;p.y=y}
+ p.z=max(z,standingZ(p.x,p.y,activeLevel,playerRadius,p.z));
  const gap=dist(p,t);
  if(gap<minRange||p.z-t.z>gap*.32){
   p.react=max(p.react,.35);p.salvo=0;return
@@ -2358,7 +2464,7 @@ function bot(p,dt){
  if(!room){
   if(p.grounded>clock||p.stagger>clock){
    if(p.id===bastionId){
-    p.vz-=24*dt;p.z=max(standingZ(p.x,p.y),p.z+p.vz*dt)
+    p.vz-=24*dt;p.z=max(standingZ(p.x,p.y,activeLevel,playerRadius,p.z),p.z+p.vz*dt)
    }
    return
   }
@@ -2484,7 +2590,7 @@ function boltImpact({x,y,z}){
 }
 function notify(s){notice=s;noteTime=1.5}
 function leaveRemains(p,t){
- corpses.push({x:p.x,y:p.y,z:surfaceZ(p.x,p.y),startZ:p.z,lifetime:t,angle:p.angle,id:p.id,suit:p.suit,peer:p.peer,slot:p.slot,color:p.color,gun:p.gun,hitAngle:p.hitAngle,broken:p.broken,t})
+ corpses.push({x:p.x,y:p.y,z:surfaceZ(p.x,p.y,activeLevel,p.z),startZ:p.z,lifetime:t,angle:p.angle,id:p.id,suit:p.suit,peer:p.peer,slot:p.slot,color:p.color,gun:p.gun,hitAngle:p.hitAngle,broken:p.broken,t})
 }
 function earnRecovery(p,q,shot,amount){
  // Only credit actual damage from this life. A delayed rocket can outlive
@@ -2646,7 +2752,8 @@ function railRange(p,dx,dy,slope){
  let range=0;
  for(let d=.04;d<2*N&&d<=reach;d+=.04){
   const x=p.x+dx*d,y=p.y+dy*d,h=z+slope*d;
-  if(blocksShot(x,y,h))break;
+  if(blocksShot(x,y,h)||activeLevel.spans.length&&
+     !sight({x:x-.04*dx,y:y-.04*dy,z:h-.04*slope},{x,y,z:h},0))break;
   range=d
  }
  return range
@@ -2729,7 +2836,7 @@ function shoot(p,a,charge=0){
   return
  }
  if(!room&&p===me){
-  const {x,y}=landingPoint(p);lastShot={x,y,time:clock}
+  const {x,y}=landingPoint(p);lastShot={x,y,z:p.z,time:clock}
  }
  if(p.mag)p.mag[k]=supply(p,k)===1?undefined:loaded(p,k)-1;
  if(!boosted(p))p.ammo[k]--;
@@ -2840,7 +2947,7 @@ function fireGun(p,a,k,charge){
 function inReach(p,d){
  const armor=d.k==='a';
  const distance=dist(d,p);
- if(d.until)return human(p)&&distance<1.15&&abs(p.z-ground(d.x,d.y))<.55&&sight(p,d);
+ if(d.until)return human(p)&&distance<1.15&&abs(p.z-(d.z??ground(d.x,d.y)))<.55&&sight(p,d);
  if(distance>=(armor ? .8 : d.k==='i' ? .74 : .59))return false;
  const z=ground(d.x,d.y);
  // Collect armor throughout a jump, but never through a raised floor.
@@ -2936,7 +3043,9 @@ function tick(dt){
  for(let o of orbs){
  const step=min(dt,o.t);
  o.x+=step*o.vx;o.y+=step*o.vy;o.z+=step*o.vz;o.t-=step;
- const blocked=blocksShot(o.x,o.y,o.z);
+ // Test the swept segment too. A fast vertical shot can cross an entire slab in one tick.
+ const blocked=blocksShot(o.x,o.y,o.z)||activeLevel.spans.length&&
+  !sight({x:o.x-step*o.vx,y:o.y-step*o.vy,z:o.z-step*o.vz},o,0);
  const target=!blocked&&players.find(q=>!q.dead&&q!==o.owner&&dist(o,q)<.42&&abs(o.z-q.z-.54)<.58&&hostile(o.owner,q,o.sourceId));
  if(blocked||target||o.t<=0){
  if(blocked){o.x-=step*o.vx;o.y-=step*o.vy;o.z-=step*o.vz}
@@ -2967,7 +3076,7 @@ function tick(dt){
   h.x+=(me.x-h.x)*k;h.y+=(me.y-h.y)*k;h.z+=(me.z+.45-h.z)*k;continue
  }
  h.x+=h.vx*dt;h.y+=h.vy*dt;h.z+=h.vz*dt;h.vz-=dt*6}
- particles=particles.filter(h=>h.t>0&&h.z>ground(h.x,h.y));corpses=corpses.filter(h=>(h.t-=dt)>0);feed=feed.filter(h=>(h.t-=dt)>0);
+ particles=particles.filter(h=>h.t>0&&!blocksShot(h.x,h.y,h.z));corpses=corpses.filter(h=>(h.t-=dt)>0);feed=feed.filter(h=>(h.t-=dt)>0);
 }
 
 let frame,depth,pixels,rises,slopes,fw,fh,viewId=0;
@@ -3122,11 +3231,12 @@ function portalOffset(time){
 }
 // A pitched screen column crosses several bearings. Cache a vertical
 // profile per bearing and sample it by elevation, including past vertical.
-// Each half-tile can contribute one riser and one horizontal surface.
+// The base terrain contributes a riser and floor. Suspended slabs can
+// also split an existing run, leaving a separate opening below the face.
 function rayProfile(){
  const length=D*4+2;
  return {dx:0,dy:0,cursor:0,wall:-1,sky:0,scale:0,stamp:0,u:0,portal:-1,riser:0,
-  lt:0,base:0,shadow:0,v:0,col:null,
+  lt:0,base:0,shadow:0,v:0,col:null,overlays:[],
   slope:new Float64Array(length),cell:new Int16Array(length),
   front:new Float32Array(length)}
 }
@@ -3138,30 +3248,64 @@ function renderCells(level){
  const cells=Array.from(terrain,(height,idx)=>{
   const bx=(idx%D)>>1,by=floor(idx/D)>>1,kind=map[by][bx],solid='#PBWT'.includes(kind);
   const base=solid?terrain[indexAt(bx+.5,by+.5)]:height;
-  const top=solid?base+wallHeight(kind,bx,by,id):base;
+  const span=level.spans[idx],top=span?.top??(solid?base+wallHeight(kind,bx,by,id):base);
   highest=max(highest,top);
   const tile=travel[bx+by*N];
   const plateArt=tile?.tier?fieldArt[tile.tier].pixels:tile&&!tile.exit?plates[tile.dx===1?0:tile.dy===1?1:tile.dx===-1?2:3]:null;
   const grate=ice?top>.36:mill?top>.36&&(bx===inset+17||by===inset+3||top<1):!solid&&((abs(bx-centerTile)<2&&abs(by-centerTile)<2)||(abs(by-centerTile)<2&&abs(bx-centerTile)===4));
-  return {bx,by,kind,solid,base,top,tileIndex:bx+by*N,
+  const cell={bx,by,kind,solid,base,top,tileIndex:bx+by*N,span,
    emissive:ice?kind==='T'||kind==='B':kind==='T'||kind==='W',gate:gates.get(bx+by*N),plateArt,ramp:!!plateArt&&!tile.tier,grate,tread:steps[idx]&&!solid}
+  if(span){
+   cell.lower={...cell,top:span.low,base:span.low,under:true,plateArt:null,grate:false};
+   cell.soffit={...cell.lower,top:span.bottom,ceiling:true};
+   if(span.kind!=='crypt')cell.grate=span.kind==='choir'
+  }
+  return cell
  });
  level.highest=highest;
  return cells
+}
+// Replace only (lo,hi] in the ordered profile. Preserve sky gaps as well
+// as partial walls. The same depth runs feed level and pitched views.
+function coverRun(ray,n,lo,hi,idx,face){
+ if(!(hi>lo))return n;
+ const {slope,cell,front}=ray;
+ let a=0;
+ while(slope[a]<=lo)a++;
+ let b=a;
+ while(slope[b]<=hi&&b<n)b++;
+ const split=lo>-Infinity&&(!a||slope[a-1]<lo);
+ const dest=a+1+Number(split);
+ for(const data of [slope,cell,front])data.copyWithin(dest,b,n+1);
+ if(split){slope[a]=lo;a++}
+ slope[a]=hi;cell[a]=idx;front[a]=face;
+ return n+dest-b
 }
 function traceProfile(ray,m,eye,dx,dy,cells,highest){
  const ceiling=highest-eye;
  let X=floor(m.x*2),Y=floor(m.y*2);
  const sx=dx<0?-1:1,sy=dy<0?-1:1,tx=abs(.5/(dx||1e-10)),ty=abs(.5/(dy||1e-10));
  let rx=(dx<0?m.x*2-X:X+1-m.x*2)*tx,ry=(dy<0?m.y*2-Y:Y+1-m.y*2)*ty;
- let d=0,side=false,high=-Infinity,n=0;
- const {slope,cell,front}=ray;
+ let d=0,side=false,high=-Infinity,n=0,count=0;
+ const {slope,cell,front,overlays}=ray;
  ray.dx=dx;ray.dy=dy;ray.cursor=0;ray.wall=-1;
  ray.sky=floor((atan2(dy,dx)/TAU+1)*1536)%1536;
  ray.scale=1/sqrt(dx*dx+dy*dy);
  while(X>=0&&X<D&&Y>=0&&Y<D){
-  const idx=X+Y*D,z=cells[idx].top;
+  const pos=X+Y*D,span=cells[pos].span,idx=span?pos+D*D:pos,z=span?span.low:cells[pos].top;
   const end=min(rx,ry),height=z-eye;
+  if(span&&end>d){
+   const cap=span.top-eye,base=span.bottom-eye;
+   const lo=base>0?base/end:d?base/d:-Infinity;
+   const hi=cap<0?cap/end:d?cap/d:Infinity;
+   if(hi>high){
+    const part=overlays[count++]??={};
+    part.pos=pos;part.lo=max(high,lo);part.hi=hi;
+    part.bottom=d?base/d:base>0?Infinity:-Infinity;
+    part.top=d?cap/d:part.bottom;
+    part.face=side?-d:d
+   }
+  }
   if(d>0&&height>high*d+1e-8){
    // Signed distance also encodes which wall was crossed.
    slope[n]=high=height/d;cell[n]=idx;front[n++]=side?-d:d
@@ -3175,7 +3319,22 @@ function traceProfile(ray,m,eye,dx,dy,cells,highest){
   side=rx>=ry;
   if(side){Y+=sy;d=ry;ry+=ty}else{X+=sx;d=rx;rx+=tx}
  }
- slope[n]=Infinity;cell[n]=-1
+ slope[n]=Infinity;cell[n]=-1;front[n]=0;
+ while(count){
+  const {pos,lo,hi,bottom,top,face}=overlays[--count];
+  if(n+5>=ray.slope.length){
+   for(const key of ['slope','cell','front']){
+    const data=ray[key];ray[key]=new data.constructor(data.length*2);ray[key].set(data)
+   }
+  }
+  if(bottom>0)n=coverRun(ray,n,lo,min(hi,bottom),pos+2*D*D,0);
+  if(face)n=coverRun(ray,n,max(lo,bottom),min(hi,top),pos,face);
+  if(top<0)n=coverRun(ray,n,max(lo,top),hi,pos,0)
+ }
+}
+function profileCell(cells,idx){
+ if(idx<D*D)return cells[idx];
+ return idx<2*D*D?cells[idx-D*D].lower:cells[idx-2*D*D].soffit
 }
 function projectOrb(o,project,cs,sn,compact=false){
  if(o.gun===1){
@@ -3405,7 +3564,7 @@ function world(){
  }
  function floorPixel(cell,idx,t,ax,ay){
   const {kind,top,plateArt}=cell;
-  const x=m.x+t*ax,y=m.y+t*ay,rift=floorRifts[cell.tileIndex];
+  const x=m.x+t*ax,y=m.y+t*ay,rift=!cell.under&&floorRifts[cell.tileIndex];
   if(rift){
    const pixel=riftPixel(rift,x,y);
    if(pixel)return pixel
@@ -3421,15 +3580,35 @@ function world(){
   const l=floorLight[k]+flashes[k];
   const v=1/(1+t*f*.113)/128;
   let c=(cell.grate?grateArt:floorArt)[j];
+  if(cell.under){
+   // Recessed stone ribs and brass fire strips mark the buried route.
+   const crypt=cell.span.kind==='crypt';
+   if(cell.ceiling){
+    const rib=(u&63)<5||(r&63)<5;
+    return shade(rib?0x00395571:tex['#'][j],v*.57,crypt?neutralLight:l)
+   }
+   if(crypt&&((u&63)<2||(r&63)<2))return 0xff2256ac;
+   return shade(c,v*(crypt?.72:.62),l)
+  }
+  if(cell.span?.kind==='balcony'&&((r&63)<5||(u&63)<5))c=0x004784be;
+  const runner=!layout.theme&&((cell.by>=13&&cell.by<=14&&cell.bx>=4&&cell.bx<=13)||
+   (cell.by>=15&&cell.by<=17&&cell.bx>=12&&cell.bx<=13));
+  if(runner){
+   const across=cell.by<=14?(r-13*64):(u-12*64);
+   const edge=min(across,127-across);
+   if(edge>13)c=edge<18?0x004c9de1:(c&0xfefefe)>>2|0x00101075
+  }
   if(cell.tread){
    const {bx,by}=cell;
    const horizontal=steps[idx]===2,along=horizontal?u:r;
-   const reverse=ice?horizontal||by>=centerTile:mill?!horizontal||bx<inset+8:by>=centerTile;
-   const edge=reverse?31-(along&31):along&31;
+   const reverse=ice?horizontal||by>=centerTile:mill?!horizontal||bx<inset+8:
+    horizontal?(by===9?bx>centerTile:by>=16&&bx<centerTile):by>=centerTile;
+   const mask=runner&&horizontal?63:31;
+   const edge=reverse?mask-(along&mask):along&mask;
    if(edge<3)c=ice?0x00ffffce:mill?0x0021a2ed:0x007eaddc;else if(edge<5)c=0x0015151d;
    if(((horizontal?r:u)&63)<3)c=0x002b2630
   }else if(kind==='='&&((u&63)<4||(r&63)<4))c=0x001eabff;
-  else if(!layout.theme&&top>1.08)c=(c&0xfefefe)+0x00180c00;
+  else if(!layout.theme&&top>1.08&&!runner)c=(c&0xfefefe)+0x00180c00;
   return shade(c,v,l)
  }
  // Reuse scenery and depth together when only the actors or HUD change.
@@ -3463,13 +3642,13 @@ function world(){
      if(slopes[y]>edge)continue;
      const idx=ray.cell[n];
      if(idx<0){
-      for(;y>=0;y--,at-=rw){
+      for(;y>=0&&slopes[y]<=edge;y--,at-=rw){
        depth[at]=100;
        buf[at]=background(ray,rises[y],slopes[y],ax,ay,at)
       }
-      break
+      continue
      }
-     const cell=cells[idx],face=ray.front[n];
+     const cell=profileCell(cells,idx),face=ray.front[n];
      if(face){
       const d=abs(face);
       faceLight(ray,face,d,cell);
@@ -3531,7 +3710,7 @@ function world(){
       buf[at]=background(ray,rise,elevation,across-sn*right,along+cs*right,at);
       continue
      }
-     const cell=cells[idx],face=ray.front[n];
+     const cell=profileCell(cells,idx),face=ray.front[n];
      if(face){
       const d=abs(face);
       if(ray.wall!==n){
@@ -3567,7 +3746,7 @@ function world(){
  if(!point)return;
  const {X,Y,d}=point,s=f*size/d;
  if(X+s<0||X-s>=w||Y+s<0||Y-s>=h)return;
- const base=extra.shadow&&camera.project(forward,right,surfaceZ(p.x,p.y)-eye);
+ const base=extra.shadow&&camera.project(forward,right,surfaceZ(p.x,p.y,activeLevel,p.z??ground(p.x,p.y))-eye);
  list.push({X,Y,s,d,img,baseY:base?base.Y:Y,...extra})
  }
  const heights=actorHeights;
@@ -3611,7 +3790,7 @@ function world(){
   const pickup=ammo?ammoColors[d.gun]:supplyColors[d.k];
   const age=d.until?enemyDropLife+clock-d.until:1;
   const pop=age<.45 ? .34*sin(age*Math.PI/.45) : 0;
-  project(d,ground(d.x,d.y)+.22+pop+.035*sin(clock*3+d.x),d.until ? .27 : ammo ? .35 : .31,image,{pickup,shadow:true})
+  project(d,(d.z??ground(d.x,d.y))+.22+pop+.035*sin(clock*3+d.x),d.until ? .27 : ammo ? .35 : .31,image,{pickup,shadow:true})
  }
  for(const d of caches)if(d.t<=0&&dist(m,d)>.35){
   const n=rank(d.gun);
@@ -3663,7 +3842,7 @@ function world(){
   const fade=1-(travel-head)/length;
   project({x:r.x+r.dx*head,y:r.y+r.dy*head},height(head),.62*(1+r.charge)*fade,items.rail,{light:currentArt.flashes[5]+'83'})
  }
- if(!ice)for(let p of torches)project(p,ground(p.x,p.y)+.96,.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});
+ if(!ice)for(let p of torches)project(p,(p.z??ground(p.x,p.y))+(p.z<0?.65:.96),.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});
  for(let i=0;i<(ice?470:240);i+=quality<.4?3:1){
   const x=1+(i*79.34)%(N-2),y=1+(i*21.127)%(N-2);
   const z=ice?4-(i*.478+clock*.79)%4:(i*.478+clock*.33)%3;
@@ -4314,6 +4493,9 @@ function mapFloor(level){
   }
   const i=indexAt(x+.5,y+.5);
   rect(px,py,tilePixels,tilePixels,map[y][x]==='~'?(layouts[mapId].theme===1?'#67cfe4':'#d34412'):floors[levelOf(terrain[i])]);
+  const span=level.spans[i];
+  if(span&&span.kind!=='crypt')rect(px,py+1,tilePixels,1,'#93d1dc');
+  if(terrain[i]<0)rect(px,py,tilePixels,tilePixels,'#932e1a');
   if(steps[i]===2)rect(px+1,py,1,tilePixels,'#ffcb71');
   if(steps[i]===1)rect(px,py+1,tilePixels,1,'#ffcb71')
  }
@@ -4332,6 +4514,14 @@ function automap(){
  rect(-3,-3,mapPixels+6,1,'#a78261');rect(-3,mapPixels+14,mapPixels+6,1,'#664235');
  const base=activeLevel.mini;
  g.drawImage(base,0,0);
+ const index=indexAt(me.x,me.y),span=activeLevel.spans[index];
+ const crypt=me.z<0&&layouts[mapId].theme===0;
+ if(crypt){
+  rect(16*scale,16*scale,5*scale,5*scale,'#140f17');
+  for(let y=16;y<=20;y++)for(let x=16;x<=20;x++){
+   if(activeLevel.spans[indexAt(x,y)])rect(x*scale,y*scale,scale,scale,'#ae4930')
+  }
+ }
  for(const group of [drops,enemyDrops])for(const d of group)if(d.t<=0){
   const x=floor(d.x*scale),y=floor(d.y*scale);
   if(d.k==='i'){
@@ -4351,9 +4541,13 @@ function automap(){
   g.beginPath();g.arc(x,y,6+8*pulse,0,TAU);g.stroke();g.restore();
   stamp(powerArt.marks[powerDrop.kind]??mapItems.berserk,x,y)
  }
- const index=indexAt(me.x,me.y),layer=levelOf(terrain[index]);
- txt(steps[index]?'STAIRS':levelNames[layer],1,mapPixels+4,1,bone,'left',1);
- txt(me.air?'AIR':!free(me.x,me.y)?'ROOF':'L'+(layer+1),mapPixels-1,mapPixels+4,1,layer===2?'#9cf6ff':gold,'right',1);
+ const above=span&&me.z>=span.top;
+ const layer=levelOf(above?span.top:terrain[index]);
+ const pulpit=!layouts[mapId].theme&&terrain[index]>2&&!steps[index];
+ const name=crypt?'CRYPT':steps[index]?'STAIRS':pulpit?'PULPIT':
+  above&&span.kind==='choir'?'CHOIR':above&&span.kind==='balcony'?'BALCONY':levelNames[layer];
+ txt(name,1,mapPixels+4,1,bone,'left',1);
+ txt(me.air?'AIR':!free(me.x,me.y)?'ROOF':crypt?'B1':pulpit?'L4':'L'+(layer+1),mapPixels-1,mapPixels+4,1,layer===2?'#9cf6ff':gold,'right',1);
  g.translate(me.x*scale,me.y*scale);g.rotate(me.angle);
  poly(black,9,0,-6,-6,-4,0,-6,6);poly('#fffef3',6,0,-4,-4,-2,0,-4,4);g.restore()
 }
