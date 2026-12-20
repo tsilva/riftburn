@@ -55,6 +55,17 @@ function pilotVisits(roomIndex=0){
   const interval=60000;
   const arrival=(i,random=visitRandom(roomIndex,i))=>i*interval+floor(random()*20000);
   const cycle=(i,n)=>((i%n)+n)%n;
+  // Replay the same schedule on every reopen, counting only new events.
+  // The first five cumulative idle seconds are quiet.
+  function idleEvents(seed,pace,previous,total){
+    const random=visitRandom(roomIndex,seed);
+    let nextAt=5001+floor(random()*(pace-5000)),count=0;
+    while(nextAt<=total){
+      if(nextAt>previous)count++;
+      nextAt+=pace*(.4+random()*1.2)
+    }
+    return count
+  }
   function scheduled(time){
     let last=floor(time/interval);
     if(arrival(last)>time)last--;
@@ -115,17 +126,10 @@ function pilotVisits(roomIndex=0){
         const elapsed=score?gap:max(0,time-max(start,v.start));
         const total=previous+elapsed;
         const pace={rookie:12000,regular:9000,veteran:7000}[v.profile.level];
-        // Rebuild this visit's frag times for the round, counting only the
-        // new part of the gap. The first five cumulative idle seconds are quiet.
-        const random=visitRandom(roomIndex,v.start^start);
-        let nextFrag=5001+floor(random()*(pace-5000));
-        p.kills=kills;
-        while(nextFrag<=total){
-          if(nextFrag>previous)p.kills++;
-          nextFrag+=pace*(.4+random()*1.2)
-        }
-        const deathPace=24000-pace;
-        p.deaths=deaths+floor(total/deathPace)-floor(previous/deathPace);
+        // Keep the existing frag sequence and give deaths a separate seed.
+        const seed=v.start^start;
+        p.kills=kills+idleEvents(seed,pace,previous,total);
+        p.deaths=deaths+idleEvents(~seed,24000-pace,previous,total);
         if(saved)p.idleMs=total;
         if(!swarm.length)continue;
         for(let i=0;i<p.kills;i++)swarm[victim++%swarm.length].deaths++;

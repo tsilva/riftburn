@@ -679,7 +679,7 @@ test('public rooms reconstruct visits and rotation without retaining a match or 
   const [returning,finalKills,finalDeaths]=pilotScores(results.client.state)[0];
   assert.equal(returning,id);
   assert(finalKills>kills);
-  assert.equal(finalDeaths,deaths+4);
+  assert(finalDeaths>deaths);
   assert(identities(results.client.state).length>lineup.length);
   results.room.remove(results.id);
   t.mock.timers.tick(3000);
@@ -725,7 +725,9 @@ test('public pilot frags and deaths survive room switches, host eviction and rep
       for(const [i,[id,kills,deaths]] of current.entries()){
         assert.equal(id,scores[i][0]);
         assert(kills>scores[i][1]);
-        assert.equal(deaths,scores[i][2]+Number(id==='pilot:0:0'))
+        const addedDeaths=deaths-scores[i][2];
+        assert(addedDeaths>=0&&addedDeaths<=2);
+        if(id==='pilot:0:0')assert(addedDeaths>=1)
       }
     }else assert.deepEqual(current,finalScores);
     back.room.remove(back.id)
@@ -754,10 +756,10 @@ test('a minute away advances only returning pilots by their idle time, even acro
   const [[returning,frags,losses],[arrival,newFrags,newDeaths]]=minute.scores;
   assert.equal(returning,id);
   assert(frags>kills);
-  assert.equal(losses,deaths+5);
+  assert(losses>deaths);
   assert.equal(arrival,'pilot:0:1');
   assert(newFrags>=1&&newFrags<=2);
-  assert.equal(newDeaths,0);
+  assert(newDeaths===0||newDeaths===1);
   assert.deepEqual(enter(first.saved).scores,minute.scores);
   assert.deepEqual(enter(minute.saved).scores,minute.scores);
   let split=first;
@@ -769,7 +771,7 @@ test('a minute away advances only returning pilots by their idle time, even acro
   assert.deepEqual(enter(legacy).scores,first.scores)
 });
 
-test('equal absences vary across pilots of the same skill without changing their average pace',()=>{
+test('idle frags and deaths vary independently around each skill level’s average pace',()=>{
   const gains=[[],[],[]];
   for(let round=0;round<60;round++){
     const start=round*125000;
@@ -779,12 +781,18 @@ test('equal absences vary across pilots of the same skill without changing their
     const index=Math.floor(start/60000),id='pilot:0:'+index;
     match.roster([['human',{suit:0,impSeats:true}]],{start,closedAt:start+20000,scores:[[id,[10,0,0]]]});
     const pilot=pilotScores(match.step(0)).find(row=>row[0]===id);
-    if(pilot)gains[(index+Math.floor(index/6))%3].push(pilot[1]-10)
+    if(pilot)gains[(index+Math.floor(index/6))%3].push([pilot[1]-10,pilot[2]])
   }
-  for(const [level,values] of gains.entries()){
+  function checkPace(values,seconds){
     assert(new Set(values).size>=3);
     const average=values.reduce((sum,n)=>sum+n,0)/values.length;
-    assert(Math.abs(average-60/[12,9,7][level])<1)
+    assert(Math.abs(average-60/seconds)<1)
+  }
+  for(const [level,results] of gains.entries()){
+    checkPace(results.map(([kills])=>kills),[12,9,7][level]);
+    checkPace(results.map(([,deaths])=>deaths),[12,15,17][level]);
+    // Rookies have identical average intervals but separate event times.
+    assert(results.some(([kills,deaths])=>kills!==deaths))
   }
 });
 
