@@ -1162,6 +1162,7 @@ function earnedFrag(victim,time,aerial=false,pierced=0){
  }
 }
 function disconnect(){
+ ledgeGrapples=0;
  if(room?.code){
   inviteDialog.close();
   hideInviteBanner();
@@ -1376,6 +1377,8 @@ let dashPressed=false,canKeepGun=false,canAimSteep=false,canSendArcView=false;
 let fangPressed=false,canSlash=false;
 const quickBit=16,hookBit=32;
 let canGrapple=false,canAnchor=false,canTow=false,hookHeld=false,clickUntil=0,hookAim;
+// This lesson belongs to the local play session, not a life or a map.
+let ledgeGrapples=0;
 const arena={
  paused:()=>mode==='menu',
  suspended:()=>!!(me.dead||nextIn),
@@ -1558,6 +1561,7 @@ const arena={
     // with its original weapon and hand, even after an automatic switch.
     discharges:players.filter(p=>p.peer&&p.discharge&&clock-p.discharge.at<.24)
      .map(({slot,discharge:d})=>[slot,d.at,d.gun,d.left]),
+    slams:players.filter(p=>p.peer&&p.slam&&clock-p.discharge.at<.24).map(p=>p.slot),
     dashRefunds:players.filter(p=>p.peer&&p.refunded&&p.air).map(p=>p.slot),
     impacts:players.filter(p=>p.peer&&p.markerUntil>clock).map(p=>[p.slot,p.markerKind,quant(p.markerUntil-clock)]),
     // Repeat the latest hit across snapshots so a dropped update can't hide it.
@@ -1753,6 +1757,13 @@ const arena={
    if(!p?.peer||p.discharge||at<0||at>s.t||s.t-at>.241||!slots.includes(gun)||
       !(left===0||left===1&&gun===5))return false;
    p.discharge={at,gun,left}
+  }
+  const slams=s.slams??[];
+  if(!Array.isArray(slams)||slams.length>next.length)return false;
+  for(const slot of slams){
+   const p=bySlot(slot);
+   if(p?.discharge?.gun!==fang||p.slam)return false;
+   p.slam=true
   }
   const airDashes=s.airDashes??[];
   if(!Array.isArray(airDashes)||airDashes.length>next.length)return false;
@@ -1986,6 +1997,7 @@ const arena={
    }
    if(fired!=null){
     shotSound(p,local,d?.left,fired);
+    if(p.slam)slamEffect(p,local);
     if(p===local&&fired!==fang){
      kick=arsenal[fired].recoil;if([0,2,3].includes(fired))sound('thump')
     }
@@ -2299,6 +2311,7 @@ function resetCombat(p){
    cable:null,hook:null,hookReady:0,fixedHook:false,wallUsed:false,glide:0,carryUntil:0,speedUntil:0,safeUntil:0,cut:0,freeze:0})
 }
 function spawn(p,start,population=populationSize()){
+ p.slam=false;p.shove=null;
  p.frostUntil=0;p.airFrag=p.arc=p.discharge=p.marker=null;
  Object.assign(p,{stagger:0,fired:false,rushLine:null,grounded:0,exposed:0,broken:false,charging:0,previousHit:null,regen:0});
  if(human(p))resetCombat(p);
@@ -2369,7 +2382,8 @@ function hook(down){
    hookAim=[me.angle,canAimSteep?look:clamp(look,-.52,.4)];
    me.pendingHook=clock+.55
   }
-  grapple(me,look)
+  const target=grapple(me,look);
+  if(target?.ledge&&ledgeGrapples<2)ledgeGrapples++
  }
 }
 // Check body clearance along the pull as well as sight to the aim point.
@@ -2406,7 +2420,12 @@ function hookSurface(p,pitch){
     const at=rim||!pitch||(!below&&z<=top)?d:clamp((height-eye)/pitch,d,end);
     const pin={x:p.x+dx*at,y:p.y+dy*at,z:rim?top:eye+at*pitch};
     if(!below&&(top>eye||hypot(x-p.x,y-p.y)>=.45)&&hypot(x-p.x,y-p.y,top-eye)<=range&&
-       top<=headroom(p.x,p.y,p.z)&&clearPull(p,x,y,top))return {fixed:true,x,y,z:top,pin};
+       top<=headroom(p.x,p.y,p.z)&&clearPull(p,x,y,top)){
+     // A raised face or an exposed rim seen from above, never flat ground.
+     const ledge=top>p.z+.18||pin.z<top-.01||
+      min(surfaceZ(x-.5,y),surfaceZ(x+.5,y),surfaceZ(x,y-.5),surfaceZ(x,y+.5))<top-.18;
+     return {fixed:true,x,y,z:top,pin,ledge}
+    }
     if(hit){
      if(!tow)return;
      if(at<.35&&pitch<0&&height<=p.z+.01)return {fixed:true,launch:true};
@@ -2452,7 +2471,8 @@ function grapple(p,pitch){
  const cast=.22+min(1,range/20)*.08,reel=.43+min(1,range/20)*.48;
  p.cable={age:0,cast,reel};
  p.hook=q;p.hookEnd=clock+cast+reel+.18;
- if(p===me)sound('jump',.65)
+ if(p===me)sound('jump',.65);
+ return q
 }
 function pull(p,dt){
  const q=p.hook,c=p.cable;
@@ -3376,6 +3396,21 @@ function meleeTarget(p,a){
  }
  return target
 }
+const blastRadius=3.6;
+function inBlast(p,q){
+ return q!==p&&!q.dead&&(q.immune<=0||empowered(p))&&!empowered(q)&&
+  dist(p,q)<blastRadius&&abs(q.z-p.z)<2&&sight(p,q)
+}
+function slamEffect(p,listener){
+ sound('explode',1,p,listener,.73);
+ if(p===listener)flash=.22;
+ // A hot leading edge followed by a slower crown of rising embers.
+ for(let i=0;i<96;i++){
+  const a=TAU*i/96,spark=i%3===0,speed=blastRadius/(spark?.36:.28);
+  particles.push({x:p.x,y:p.y,z:p.z+.15,vx:cos(a)*speed,vy:sin(a)*speed,
+   vz:spark?2.7:1,t:spark?.36:.28,size:spark?.058:.105,c:spark?'#ff4612':i%2?'#ff9429':'#fff496'})
+ }
+}
 function shoot(p,a,charge=0){
  const k=p.gun;
  if(p.dead||p.cool>0||winner||melee(p)||reloading(p))return;
@@ -3389,16 +3424,23 @@ function shoot(p,a,charge=0){
  if(p.ready)p.ready[k]=clock+p.cool;
  p.burst=flashTime(k);
  const left=k===5?(loaded(p,k)-1)%2:0;
+ p.slam=false;
  if(p.peer)p.discharge={at:quant(clock),gun:k,left};
  if(p.immune>0)p.immune=0; // Repeated shots must never restart the guard.
  shotSound(p,me,left);
  if(p===me){kick=arsenal[k].recoil;if([0,2,3].includes(k))sound('thump')}
  if(k===fang){
   const target=meleeTarget(p,a);
-  if(p.blast&&frenzy(p)){
-   p.blast=false;sound('explode',1,p);if(solo(p))flash=.28;
-   for(const q of players)if(q!==p&&!q.dead&&dist(p,q)<3.6&&abs(q.z-p.z)<2&&sight(p,q)){
-    damage(q,p,q===target?180:95,false,{gun:fang,air:p.air,pulse:q!==target})
+  const victims=p.blast&&frenzy(p)?players.filter(q=>inBlast(p,q)):null;
+  if(victims?.length){
+   p.blast=false;p.slam=true;
+   if(solo(p))slamEffect(p,p);
+   for(const q of victims){
+    damage(q,p,q===target?180:95,empowered(p),{gun:fang,air:p.air,pulse:q!==target});
+    if(!q.dead){
+     const angle=atan2(q.y-p.y,q.x-p.x);
+     q.shove={x:cos(angle),y:sin(angle),t:.22}
+    }
    }
   }else if(target)damage(target,p,power[k]);
   return
@@ -3595,6 +3637,12 @@ function tick(dt){
  if(human(p)&&!frenzy(p)){
   if(p.heat===100){p.heat=0;p.blast=false}
   else if(clock-p.lastHeat>3)p.heat=max(0,p.heat-7*dt)
+ }
+ if(p.shove){
+  // Integrate a fading impulse through normal wall and ledge collision.
+  const s=p.shove,step=min(dt,s.t),push=75*step*(s.t-step/2);
+  move(p,s.x*push,s.y*push);
+  if((s.t-=step)<=0)p.shove=null
  }
  if(p===me){
  let f=+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown),l=+!!keys.KeyD-!!keys.KeyA;
@@ -4994,7 +5042,8 @@ function hud(h,pickupAge,ready){
   const onlineMoves=!room||canGrapple;
   const wall=onlineMoves&&p.airJumped&&kickWall(p);
   const target=(!room||canSlash)&&meleeTarget(p,p.angle);
-  const hint=combatHint(p,viewTime,pad.enabled,ready,wall,target&&executable(target),p.frenzyUntil-clock);
+  const close=p.blast&&players.some(q=>inBlast(p,q));
+  const hint=combatHint(p,viewTime,pad.enabled,ready,wall,target&&executable(target),p.frenzyUntil-clock,ledgeGrapples,close);
   scenery.drawCombatHud({rect,txt},p,W,h,clock,ready,hint,hookHeld&&!clickUntil)
  }
  if(showMap&&!arenaWaiting())automap();

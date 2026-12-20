@@ -194,8 +194,15 @@ test('first-person weapon poses follow map, suit, hand, shot and recovery',()=>{
    assert.deepEqual(render(-2),rest);
    assert.equal(reads,before+(tier===0||tier===2?2:1));
    if(tier===0){
-    assert(render(-.025).x<rest.x);
-    assert.equal(flashes,1)
+    const slash=render(-.025);
+    assert(slash.x<rest.x);
+    assert.equal(flashes,1);
+    player.slam=true;
+    const raised=render(.095),slam=render(-.025);
+    assert(slam.y>raised.y&&slam.x<raised.x);
+    assert.notDeepEqual(slam,slash);
+    assert.deepEqual(render(-2),rest);
+    player.slam=false
    }
    if(tier===2){
     assert(shot.x>0);player.ammo[gun]=1;

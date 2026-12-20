@@ -285,7 +285,20 @@ function impactGrip(g,image,x,y,w,angle){
  const edge=1/viewScale-Math.cos(angle)*h*.5+Math.max(0,Math.sin(angle)*w*.48);
  angledGrip(g,image,x,Math.max(y,edge),w,angle)
 }
-function drawCut(g,cuts,frame,paint,fire,glow,carry){
+function drawCut(g,cuts,frame,paint,fire,glow,carry,slam=false){
+ if(slam&&frame>=0&&frame<10){
+  // Drive the raised chain down the center, then recoil into the usual grip.
+  const drop=motionRise(frame,0,3),bounce=motionRise(frame,3,9);
+  const hand=paint(cuts[frame<2?1:frame<7?3:4]);
+  const w=(frame<2?162:frame<7?248:142)*carry.depth,h=w*hand.height/hand.width;
+  const x=86-66*drop+32*bounce,y=12+68*drop-62*bounce;
+  g.save();g.translate(x,y);
+  g.rotate(.8-.69*drop+.07*bounce);
+  g.drawImage(hand,-w*.64,-h,w,h);g.restore();
+  glow(x,y-h*.78,82,'#ff6300a8');
+  if(frame>=2)weaponSparks(g,6,-52,frame-2,34,19,'#ffab25');
+  return {x,y:y-h*.78}
+ }
  const pose=[1,1,1,2,2,2,3,3,3,3,4,4,4,4,0,0][frame]??0;
  const hand=paint(cuts[pose]),w=[92,137,176,224,129][pose]*carry.depth,h=w*hand.height/hand.width;
  const angle=carry.roll*1.38+([.08,.16,.22,.32,.25,.19,.15,.12,.08,.04,.18,.13,.09,.04,0,0][frame]??0);
@@ -698,7 +711,7 @@ export function createWeaponView(surface,collectibles){
       -.42+.52*brace-.26*hit*right-(.83+.41*right)*turn)
     }
    }
-   const tip=weapon.blade?drawCut(g,weapon.cuts,frame,paint,weapon.fire,glow,carry):
+   const tip=weapon.blade?drawCut(g,weapon.cuts,frame,paint,weapon.fire,glow,carry,player.slam):
     drawGun(g,weapon,gun,paint(side<0?weapon.leftHand:weapon.hand),live?frame:-1,live&&firing?age*20:Infinity,
      firing?progress*(gun===5?35:30):-1,side,aim,paint,glow,carry,player.charge||0,motion?.now??0);
    g.restore();

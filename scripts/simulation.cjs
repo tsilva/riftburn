@@ -7,7 +7,11 @@ function core(arenas=require('../src/arenas.json'),avatarCount=4+require('../ima
   function block(from, to) {
     const start = source.indexOf(from), end = source.indexOf(to, start);
     assert(start >= 0 && end > start, 'Missing game section ' + from);
-    return source.slice(start, end);
+    // Omit standalone comments in the generated Worker, preserving line
+    // numbers. Leave multiline strings and templates untouched.
+    const code = source.slice(start, end);
+    if (/`|\\$|\/\*/m.test(code)) return code;
+    return code.replace(/^[ \t]*\/\/.*$/gm, '');
   }
   // Run the simulation without starting the canvas, Web Audio or animation loop.
   return [

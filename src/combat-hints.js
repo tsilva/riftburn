@@ -1,16 +1,23 @@
-// Keep lessons brief and infrequent. Once the player demonstrates a move,
-// only its availability marker remains. Timed attacks always take priority.
+// Most lessons are brief. Keep the ledge control visible for the first
+// two casts, independently of the movement lesson timers.
 export function combatHints(){
  const learned=new Set(),shown=new Map();
  let current,until=0,next=0;
- return function hint(p,now,touch,ready,wall,finish,blastSeconds){
+ return function hint(p,now,touch,ready,wall,finish,blastSeconds,ledgeGrapples=0,close=false){
   const jump=touch?'TAP UP':'SPACE',melee=touch?'TAP MELEE':'PRESS E';
   if(p.airJumped)learned.add('jump');
   if(p.dash)learned.add('dash');
   if(p.wallUsed)learned.add('wall');
-  if(p.hook)learned.add(p.hook.tow?'pull':p.hook.fixed?'ledge':'enemy');
-  if(p.blast&&blastSeconds>0)return [melee,'CHAINBREAKER BLAST',Math.ceil(blastSeconds)+'S'];
-  if(finish)return [melee,'EXECUTE +HP'];
+  if(p.hook?.tow)learned.add('pull');
+  else if(p.hook&&!p.hook.fixed)learned.add('enemy');
+  const attack=p.blast&&blastSeconds>0?[melee,'EXPLOSIVE MELEE',Math.ceil(blastSeconds)+'S',
+   close?'CHAINBREAKER / IN RANGE':'CHAINBREAKER / GET CLOSE TO ENEMIES']:
+   finish?[melee,'EXECUTE +HP']:null;
+  if(ready?.ledge&&ledgeGrapples<2){
+   const prompt=[touch?'HOLD HOOK':'PRESS MIDDLE MOUSE BUTTON','GRAPPLE TO LEDGE'];
+   return attack?{attack,prompt}:prompt
+  }
+  if(attack)return attack;
   if(p.hook){
    if(p.cable?.jump)learned.add('vault');
    if(p.hook.fixed&&!p.hook.tow&&p.cable?.age>=p.cable?.cast&&!learned.has('vault')&&
@@ -28,7 +35,7 @@ export function combatHints(){
   else if(p.air&&!p.airJumped&&teach('jump'))type='jump';
   else if(p.airJumped&&!learned.has('wall')&&teach('approach'))type='approach';
   else if(p.air&&!p.dash&&teach('dash'))type='dash';
-  else if(ready)type=ready.launch?'boost':ready.tow?'pull':ready.fixed?'ledge':'enemy';
+  else if(ready)type=ready.launch?'boost':ready.tow?'pull':ready.fixed?null:'enemy';
   if(!type||!teach(type)||type==='boost'&&shown.has(type)&&now>=until)return;
   if(current!==type||now>=until){
    if(type!=='wall'&&now<next)return;
@@ -40,7 +47,7 @@ export function combatHints(){
   if(type==='jump')return [jump,'DOUBLE JUMP'];
   if(type==='dash')return [touch?'TAP DASH':'SHIFT','AIR DASH'];
   return [touch?'HOLD HOOK':'MIDDLE CLICK',
-   type==='boost'?'BOOST FORWARD':type==='pull'?'PULL TO SURFACE':type==='ledge'?'GRAPPLE TO SURFACE':'GRAPPLE TO ENEMY']
+   type==='boost'?'BOOST FORWARD':type==='pull'?'PULL TO SURFACE':'GRAPPLE TO ENEMY']
  }
 }
 
@@ -100,12 +107,23 @@ export function drawCombatHud({rect,txt},p,w,h,clock,ready,hint,held=false){
   }
  }
  if(!hint)return;
- const [key,action,timer]=hint,accent=timer?'#ffda5c':cyan;
- const cap=key.length*7+10,width=cap+action.length*7+(timer?38:14);
- const left=x-Math.round(width/2),top=Math.round(h*.65);
- rect(left,top,width,19,'#10050cf2');
- rect(left+2,top+2,cap,15,accent);
- txt(key,left+2+cap/2,top+6,1,'#160d13','center',1);
- txt(action,left+cap+8,top+6,1,'#fff4de','left',1);
- if(timer)txt(timer,left+width-6,top+6,1,accent,'right',1)
+ const top=Math.round(h*.65);
+ drawPrompt(hint.attack||hint,top);
+ if(hint.prompt)drawPrompt(hint.prompt,top+22);
+ function drawPrompt([key,action,timer,title],top){
+  const accent=timer?'#ffda5c':cyan;
+  const cap=key.length*7+10,width=cap+action.length*7+(timer?38:14);
+  const left=x-Math.round(width/2);
+  if(title){
+   const span=Math.max(width,title.length*7+14);
+   rect(x-Math.round(span/2),top-16,span,16,'#37100af2');
+   txt(title,x,top-12,1,accent,'center',1);
+   rect(left,top+19,Math.ceil(width*(p.frenzyUntil-clock)/6),2,'#ff7625')
+  }
+  rect(left,top,width,19,'#10050cf2');
+  rect(left+2,top+2,cap,15,accent);
+  txt(key,left+2+cap/2,top+6,1,'#160d13','center',1);
+  txt(action,left+cap+8,top+6,1,'#fff4de','left',1);
+  if(timer)txt(timer,left+width-6,top+6,1,accent,'right',1)
+ }
 }

@@ -32,6 +32,46 @@ simulate(`
  console.log('Executions, stagger, counters, grapple, wall jump, dash cap, armor and frenzy passed')
 `);
 simulate(`
+ startMatch();clock=4;
+ const [,front,rear,guard]=players;players=[me,front,rear,guard];
+ const place=(p,x,y=1.5)=>{
+  if(p!==me)p.id=ravagerId;
+  spawn(p,{x,y});Object.assign(p,{angle:0,immune:0,hp:250,armor:0,cool:0})
+ };
+ place(me,7.5);place(front,8.5,3.5);place(rear,3.8);place(guard,6.5);guard.immune=2;
+ assert(!sight(me,front)&&dist(me,front)<blastRadius);
+ gainHeat(100);quickFang();
+ assert(me.blast&&!me.slam,'Cover, range and spawn shields protect the charge');
+ clock++;place(front,6.5);place(rear,3.5);place(guard,4.5);guard.immune=2;
+ me.x=5.5;quickFang();
+ assert(me.slam&&!me.blast&&me.gun===1);
+ assert.equal(front.hp,70);assert.equal(rear.hp,155);assert.equal(guard.hp,250);
+ assert(front.shove&&!guard.shove&&rear.shove);
+ assert(particles.some(b=>b.c==='#fff496'));
+ tick(.02);assert(front.x>6.5&&rear.x<3.5);
+ place(front,6.5);assert(!front.shove);
+ clock++;quickFang();assert(!me.slam&&front.hp===205,'Only the first hit slams');
+ console.log('Chainbreaker preserves misses, blasts in all directions and pushes survivors')
+`);
+simulate(`
+ startMatch();room={ready:true};arena.roster('host',[['peer',{suit:1}]]);
+ const p=players.find(q=>q.peer==='peer');players=[me,p];clock=4;
+ spawn(p,{x:3.5,y:1.5});spawn(me,{x:5.5,y:1.5});
+ me.immune=p.immune=0;gainHeat(100,p);
+ const before=arena.snapshot();
+ clock+=.1;arena.input('peer',[0,0,0,0,0,1|quickBit,0,0]);remote(p,.01);
+ assert(p.slam&&me.shove&&me.hp<100);
+ const after=arena.snapshot();assert.deepEqual(after.slams,[p.slot]);
+ assert(arena.receive('peer',before));
+ for(const slams of [[p.slot,p.slot],[99],[0.2],false])assert(!arena.receive('peer',{...after,slams}));
+ assert(arena.receive('peer',after));assert(me.slam&&!me.blast);
+ const sparks=()=>particles.filter(b=>b.c==='#fff496').length;
+ const count=sparks();assert(count>0);
+ assert(arena.receive('peer',after));assert.equal(sparks(),count);
+ assert(arena.receive('peer',{...after,slams:undefined}));
+ console.log('Arena slam snapshots validate and replay each shockwave only once')
+`);
+simulate(`
  startMatch();room={ready:true};arena.roster('host',[['second',{suit:1}]]);
  const other=players.find(p=>p.peer==='second');
  players=[me,other];clock=4;
@@ -425,23 +465,40 @@ simulate(`
  for(const touch of [false,true]){
   const hint=combatHints(),p={heat:100,blast:true,frenzyUntil:6,hookReady:2.5};
   const action=hint(p,0,touch,true,true,true,5.8);
-  assert.deepEqual(action,[touch?'TAP MELEE':'PRESS E','CHAINBREAKER BLAST','6S']);
+  assert.deepEqual(action,[touch?'TAP MELEE':'PRESS E','EXPLOSIVE MELEE','6S','CHAINBREAKER / GET CLOSE TO ENEMIES']);
+  assert.equal(hint(p,.5,touch,null,false,false,5.5,0,true)[3],'CHAINBREAKER / IN RANGE');
   const words=[];
   drawCombatHud({rect(){},txt(s){words.push(s)}},p,550,310,0,false,action);
-  assert.deepEqual(words,action);
+  assert.deepEqual(words,[action[3],...action.slice(0,3)]);
   p.blast=false;
   assert.equal(hint(p,1,touch,false,false,true,5)[1],'EXECUTE +HP');
-  assert.equal(hint(p,2,touch,{fixed:true})[0],touch?'HOLD HOOK':'MIDDLE CLICK');
+  const ledge={fixed:true,ledge:true};
+  const prompt=[touch?'HOLD HOOK':'PRESS MIDDLE MOUSE BUTTON','GRAPPLE TO LEDGE'];
+  for(const blast of [false,true]){
+   const both=hint({...p,blast},1.5,touch,ledge,false,true,5.8);
+   const lines=[];
+   drawCombatHud({rect(){},txt(s,x,y){lines.push([s,y])}},p,550,310,3,ledge,both);
+   assert.deepEqual(lines.map(([text])=>text),[...(blast?words:[action[0],'EXECUTE +HP']),...prompt]);
+   assert(lines.at(-1)[1]-lines[0][1]>=19);
+  }
+  assert.deepEqual(hint(p,2,touch,ledge),prompt);
   assert(!hint(p,2.1,touch,false));
   p.hook={fixed:true};assert(!hint(p,3,touch,false));
   p.cable={age:.4,cast:.24};
   assert.deepEqual(hint(p,3.2,touch,false),[touch?'TAP UP':'SPACE','JUMP ON LANDING']);
   p.cable.jump=true;assert(!hint(p,3.3,touch,false));p.hook=null;
-  assert(!hint(p,19,touch,{fixed:true}),'Stop teaching a successful grapple');
+  assert.deepEqual(hint(p,19,touch,ledge,false,false,0,1),prompt);
   assert.equal(hint(p,20,touch,{})[1],'GRAPPLE TO ENEMY');
+  for(const time of [20.1,22.6,34,120]){
+   assert.deepEqual(hint(p,time,touch,ledge,false,false,0,1),prompt);
+  }
+  assert(!hint(p,121,touch,ledge,false,false,0,2));
+  assert(!hint(p,150,touch,ledge,false,false,0,2));
+  assert(!hint(p,151,touch,{fixed:true}),'No ledge prompt on a flat floor');
+  assert.deepEqual(hint({...p,air:true},152,touch,ledge,false,false,0,0),prompt);
   p.air=p.airJumped=true;
-  assert.equal(hint(p,21,touch,false,true)[1],'WALL KICK');
-  p.wallUsed=true;assert(!hint(p,22,touch,false,true));
+  assert.equal(hint(p,153,touch,false,true)[1],'WALL KICK');
+  p.wallUsed=true;assert(!hint(p,154,touch,false,true));
   const air=combatHints();
   assert.equal(air({air:true},1,touch)[1],'DOUBLE JUMP');
   assert.equal(air({air:true,airJumped:true},6,touch)[1],'KICK OFF A WALL');
@@ -450,6 +507,31 @@ simulate(`
  }
  console.log('Context prompts prioritize timed attacks, follow input type and retire learned moves')
 }
+
+simulate(`
+ startMatch(0);players=[me];
+ const aim=()=>{
+  spawn(me,{x:19.5,y:12.5});me.angle=-Math.PI/2;look=.32;
+  assert(hookTarget(me,look).ledge)
+ };
+ spawn(me,{x:18.5,y:2.5});me.angle=0;look=5;clickHook();
+ assert.equal(ledgeGrapples,0,'An open-air boost is not a ledge grapple');
+ spawn(me,{x:19.5,y:9.5});me.angle=0;look=1;clickHook();
+ assert(me.hook.tow);assert.equal(ledgeGrapples,0);
+ aim();clickHook();assert.equal(ledgeGrapples,1);
+ for(let i=0;i<100;i++){clock+=.01;drive(me,.01,0,0,false);gravity(me,.01)}
+ clickHook();assert.equal(ledgeGrapples,1,'Cooldown clicks must not advance the lesson');
+ pause();play();aim();assert.equal(ledgeGrapples,1);
+ startMatch(1);assert.equal(ledgeGrapples,1,'Changing maps keeps the lesson progress');
+ startMatch(0);players=[me];aim();
+ room={ready:true,leave(){}};canGrapple=canAnchor=canTow=true;
+ clickHook();assert.equal(ledgeGrapples,2);
+ for(let i=0;i<10;i++)arena.controls();
+ assert.equal(ledgeGrapples,2);
+ disconnect();startMatch(0);players=[me];aim();
+ assert.equal(ledgeGrapples,0,'Leaving and joining again restarts the lesson');
+ console.log('Ledge lesson counts local casts across lives and resets on leaving')
+`);
 
 simulate(`
  // Reaching an overhang or a portal during the throw used to strand

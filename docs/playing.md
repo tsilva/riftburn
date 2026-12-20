@@ -279,6 +279,8 @@ In offline play, interrupt a **skirmisher** with your starter pistol when its ch
 - **Gold brackets** mean the hook can pull you toward the surface but the climb is blocked.
 - **Purple ticks** mean you’ll boost forward. Aim into open space, beyond reach or at your feet. Look up for extra height.
 
+When the hook is ready and you aim at a reachable ledge, **Press Middle Mouse Button** appears (**Hold Hook** on touch). The tip stops after you fire two ledge grapples. Respawns and map changes keep your progress. Leaving and rejoining resets it.
+
 Keep moving to run through a landing. Let go of movement to settle on a narrow platform, or pull back to brake. **Press Space or tap the up arrow during the pull onto a platform or within 0.22 seconds of landing** to jump with your approach speed. You keep your double jump and the remaining recharge drops to 0.38 seconds, so you can grapple again in midair.
 
 The hook meter to the right of your portrait fills from amber to cyan. A full cyan bar means the hook is ready. Ordinary grapples and boosts take 2.5 seconds to recharge.
@@ -289,7 +291,11 @@ Heat fills the border around your portrait from the bottom up. Your expression c
 
 A kill adds 10 heat. An airborne kill adds another 15, an execution adds 15 and a chain kill adds 20. A perfect dodge or landing hits with two weapons on the same enemy within 1.1 seconds adds 10. Heat drains after three quiet seconds.
 
-**Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement by 14% and **Quickdraw** at 75 speeds up weapon swaps. At 100, **Riftburn** gives six seconds of faster fire and one explosive melee swing. Get close to a group and press **E** or tap **Melee** while **Chainbreaker Blast** is counting down. The next swing uses the blast even if it misses. Turn off Shake to disable the brief pause on heavy solo kills.
+**Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement by 14% and **Quickdraw** at 75 speeds up weapon swaps. At 100, **Riftburn** gives six seconds of faster fire and one **Chainbreaker Blast**.
+
+Get close to a group. When the countdown says **In Range**, press **E** or tap **Melee** to slam Chainbreaker down. The shockwave hits in every direction and pushes survivors back. Face an enemy within arm’s reach for 180 base damage. Other enemies within 3.6 meters take 95 base damage. Walls block the blast. If you swing with nobody in range, you keep the charge until the countdown ends.
+
+Turn off Shake to disable the brief pause on heavy solo kills.
 
 ## Play offline
 
