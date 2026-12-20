@@ -18,9 +18,9 @@ After the tier draw, `joinChance` controls whether a reinforcement tries to foll
 
 Intelligence describes observed tactics. Basic enemies chase visible targets. Reactive enemies time a rush and recover. Tactical enemies manage distance or firing angles. Adaptive enemies prioritize vulnerable targets, dodge and lead shots. Changing this tag alone leaves the AI unchanged. The offline Bot Skill setting applies separately.
 
-Weapon tiers match keyboard slots. Tier 0 is always available, tier 1 is the starter and tiers 2 through 6 share the cache draw. A higher tier can have shorter reach. For example, Black Halo hits every enemy in view within five meters, provided terrain doesn’t block the shot.
+Weapon tiers match keyboard slots. Tier 0 is always available, tier 1 is the starter and tiers 2 through 6 share the cache draw. The table gives respawn odds. At map start, three central caches get tiers 2, 3 and 4. If the six outer caches all roll below tier 5, one gets a new draw restricted to tiers 5 and 6 at their relative weights. A higher tier can have shorter reach. For example, Black Halo hits every enemy in view within five meters, provided terrain doesn’t block the shot.
 
-| Tier | Weapon | Type | Delivery | Reach (m) | Cache chance |
+| Tier | Weapon | Type | Delivery | Reach (m) | Respawn chance |
 | --- | --- | --- | --- | --- | --- |
 | 0 | Chainbreaker | Blade | Melee | 1.35 | Always held |
 | 1 | Ghostlight | Pistol | Hitscan | 12 | Starter |

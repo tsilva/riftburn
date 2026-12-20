@@ -1,6 +1,47 @@
 const simulate=require('./simulation.cjs');
 
 simulate(`
+ for(const [id,tier] of [[ravagerId,3],[veilId,2]]){
+  for(const auto of [0,1]){
+   opts.autoEquip=auto;startMatch();
+   const q=players[1],gun=slots[tier];players=[me,q];
+   spawn(me,{x:3.5,y:1.5});q.id=id;spawn(q,{x:5.5,y:1.5});
+   q.immune=me.cool=0;q.hp=1;q.armor=0;
+   shoot(me,0);assert(q.dead);
+   assert.equal(me.gun,auto?gun:1);assert.equal(me.ammo[gun],packs[gun]);
+   assert.equal(notice,'GOT '+weaponNames[gun]);
+   me.ammo[gun]=1;selectGun(1);spawn(q,{x:5.5,y:1.5});q.immune=0;
+   damage(q,me,300);assert.equal(me.ammo[gun],1);
+   spawn(me,{x:3.5,y:1.5});me.ammo[1]=1;me.cool=0;
+   spawn(q,{x:5.5,y:1.5});q.immune=0;q.hp=1;q.armor=0;
+   shoot(me,0);assert.equal(me.gun,gun);assert.equal(me.ammo[1],0)
+  }
+ }
+ startMatch();room={};arena.roster('host',[]);
+ const q=players.find(p=>!human(p));q.id=ravagerId;q.immune=0;
+ damage(q,me,300);assert.equal(me.owned,2);
+ console.log('Solo pistol finishers respect auto equip, the last shot and the multiplayer boundary')
+`);
+
+simulate(`
+ for(let id=0;id<3;id++){
+  room=null;startMatch(id);players=[me];
+  const near=locations.find(d=>dist(me,d)>=4&&dist(me,d)<=9&&sight(me,d));
+  const far=locations.find(d=>dist(me,d)>15);
+  assert(near&&far);assert.equal(powerLocation([far,near]),near);
+  room={privateMatch:true};arena.roster('host',[['second',{suit:1}]]);
+  const other=players.find(p=>p.peer==='second');
+  Object.assign(other,starts[1]);
+  const shared=locations.find(d=>[me,other].every(p=>dist(p,d)>=4&&dist(p,d)<=11));
+  assert(shared);assert.equal(powerLocation([far,shared]),shared);
+  assert.equal(powerLocation([far]),far);
+  const spot=spawnPoint(me,me.id,2);
+  assert(dist(spot,other)>=6&&dist(spot,other)<=11&&!sight(other,spot));
+ }
+ console.log('Visible solo powers, contested private drops and covered small-room respawns passed')
+`);
+
+simulate(`
  // These center shots originally hit on Pulse in just one direction.
  const corners=[[[0,3],[1,2],[18,24],[26,1],[26,2],[31,21]],
    [[14,20],[19,28],[24,1],[24,2],[24,18],[26,29]],[[3,10]]];
@@ -42,17 +83,21 @@ simulate(`
   const life=()=>{bot.dead=.001;tick(.002);return bot.id};
   assert.equal(life(),skill?ravagerId:impId);
   me.kills=4;assert.equal(life(),veilId);
-  me.kills=7;me.immune=1;assert.equal(life(),impId);
+  me.kills=7;me.immune=1;assert.equal(life(),ravagerId);
   me.immune=0;
   const elite=skill===2?skeletonId:bastionId;
-  assert.equal(life(),skill?elite:impId);
+  assert.equal(life(),skill?elite:ravagerId);
   if(skill){
    assert(alertText.includes(combatName(bot)));
-   assert.equal(life(),impId)
+   assert.equal(life(),ravagerId)
+  }
+  me.kills=8;
+  for(const p of players.slice(2)){
+   assert.equal(reinforcement(p),p.slot<=skill+1?veilId:impId)
   }
   const name=seatName(bot);
-  bot.kills=8;me.immune=0;me.hp=1;damage(me,bot,30);
-  assert.equal(bot.kills,9);assert.equal(standings()[0],bot);
+  bot.kills=limit-2;me.immune=0;me.hp=1;damage(me,bot,30);
+  assert.equal(bot.kills,limit-1);assert.equal(standings()[0],bot);
   assert.equal(alertText,'MATCH POINT / '+name);
   assert.equal(standings().length,8);
   startMatch();assert(!matchPoint&&!alertText&&introduced.size===1)
@@ -156,7 +201,7 @@ simulate(`
  spawn(pilot);check(pilot,150,50);
  pilot.immune=-5;damage(pilot,a,220);assert.equal(pilot.dead,.7);
  roster(8);pilot.dead=.001;tick(.01);check(pilot,100,25);
- pilot.immune=0;damage(pilot,a,220);assert.equal(pilot.dead,2.1);
+ pilot.immune=0;damage(pilot,a,220);assert.equal(pilot.dead,1.65);
  console.log('Crowded starts, late joins, crossfire, healing and respawns passed')
 `);
 

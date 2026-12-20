@@ -71,8 +71,8 @@ const code = read('src/game.js')
 assert(code.includes('const offline=true;') && !code.includes('import('));
 new Script(code);
 const page = read('index.html')
-  .replace('Two minutes. One arena.', 'First to ten frags.')
-  .replace('Join a two-minute multiplayer deathmatch.', 'Race seven bots to ten frags.')
+  .replaceAll('Two minutes. One arena.', 'First to 20 frags.')
+  .replace('Join a two-minute multiplayer deathmatch.', 'Race seven bots to 20 frags.')
   .replace('Choose Join Public Arena to compete', 'Choose Play to compete')
   .replace(/<!-- web-only -->[\s\S]*?<!-- \/web-only -->/, '<link rel="icon" href="data:image/svg+xml;base64,' + readFileSync('src/favicon.svg').toString('base64') + '">')
   .replace('<link rel="stylesheet" href="/src/style.css">', () => '<style>' + read('src/style.css') + '</style>')

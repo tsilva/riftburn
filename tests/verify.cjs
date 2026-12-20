@@ -8,9 +8,10 @@ require('./simulation.cjs')(`
  startMatch();
  const killer=players[scorer],target=players[1];
  if(scorer){killer.id=ravagerId;spawn(killer,starts[scorer])}
- for(let i=0;i<10;i++){
+ assert.equal(limit,20);
+ for(let i=0;i<limit;i++){
  target.immune=0;damage(target,killer,300);assert.equal(killer.kills,i+1);
- if(i<9){assert(!winner);spawn(target)}
+ if(i<limit-1){assert(!winner);spawn(target)}
  }
  assert.equal(winner,killer);assert.equal(page,'end');assert.equal(mode,'menu');
  startMatch();assert(!winner);assert.equal(mode,'play');assert(players.every(p=>!p.kills&&!p.deaths&&!p.dead));assert(!orbs.length&&!feed.length&&!corpses.length)

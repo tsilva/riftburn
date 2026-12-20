@@ -609,9 +609,9 @@ test('one power drop countdown and landing spot for the whole arena, including l
     return state
   }
   const dropOf=s=>s.power??s.berserk;
-  assert.equal(dropOf(until(14950)),undefined);
+  assert.equal(dropOf(until(9950)),undefined);
   let warning;
-  while(!warning&&now<25000)warning=dropOf(until(now+50));
+  while(!warning&&now<14000)warning=dropOf(until(now+50));
   assert(warning);
   assert.equal(warning.until,now/1000+3);
   assert.equal(warning.x,undefined);

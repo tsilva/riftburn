@@ -364,11 +364,11 @@ require('./simulation.cjs')(`
  spawn(imp,starts[1]);secondsLeft=0;
  assert.deepEqual(times(),[5,9,3,9]);
  damage(imp,me,300);assert.equal(imp.dead,.75);
- me.immune=0;damage(me,me,300);assert.equal(me.dead,2.1);
+ me.immune=0;damage(me,me,300);assert.equal(me.dead,1.65);
  arena.roster('me',Array.from({length:31},(_,i)=>['peer'+i,{suit:1}]));
  assert.equal(supplyDelay(health),5*.65);assert.equal(supplyDelay(pulse),3*.65);
  resetArena();assert.equal(pressure(),0);
- room=null;startMatch();me.kills=9;
+ room=null;startMatch();me.kills=18;
  assert.equal(pressure(),.9);assert.equal(rollBot(null,.999),impId);
  console.log('Final-minute mix, respawn pacing, crowded room supply floor and solo gates passed')
 `);

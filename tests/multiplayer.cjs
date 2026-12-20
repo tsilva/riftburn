@@ -18,7 +18,7 @@ require('./simulation.cjs')(`
 
  // Pausing during the countdown and resuming early cannot shorten the delay.
  kill(other);advance(50);setPaused(true);advance(50);setPaused(false);
- advance(109);assert(other.dead>0);advance(2);assert.equal(other.dead,0);
+ advance(64);assert(other.dead>0);advance(2);assert.equal(other.dead,0);
  setPaused(true);kill(other);resetArena();
  assert(other.dead);assert.equal(other.deaths,0);
  setPaused(false);tick(.01);assert.equal(other.dead,0);assert.equal(other.immune,spawnShield);
@@ -269,7 +269,8 @@ require('./simulation.cjs')(`
  assert.equal(streak,0);assert.equal(medal,null);assert.equal(revengeTarget,firstBot.slot);
  spawn(me);frag(second,36);assert.equal(revengeTarget,firstBot.slot);
  frag(firstBot,42);assert.equal(medal.title,'REVENGE');assert.equal(revengeTarget,null);
- assert.equal(me.kills,10);assert.equal(winner,me);
+ assert.equal(me.kills,10);assert.equal(winner,null);
+ me.kills=limit-1;frag(second,46);assert.equal(winner,me);
  startMatch();assert.equal(medal,null);assert.equal(streak,0);
  me.hp=1;me.armor=0;me.immune=0;damage(me,me,5);
  assert.equal(revengeTarget,null);assert.equal(me.kills,-1);
@@ -695,7 +696,7 @@ require('./simulation.cjs')(`
  const snap=JSON.parse(JSON.stringify(arena.snapshot()));
  assert(arena.receive('self',snap));
  assert.equal(players.length,12);assert.equal(me.owned,2);
- assert.equal(playerRespawnDelay(),2.1);
+ assert.equal(playerRespawnDelay(),1.65);
  me.immune=0;assert.equal(spawnGuard(me),0);
  const extra=snap.p.find(p=>p[0]===8);
  extra[6]=-1;

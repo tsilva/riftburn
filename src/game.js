@@ -508,7 +508,7 @@ const flames=Array.from({length:6},()=>sprite(32,56,()=>{
 let drawWeapon,firingFrame,powerArt;
 
 let cameraZ=0,land=0,look=0,showMap=true,mode='menu',page='home',sel=0,keys={},mouse=false,held=false,players=[],me,clock=0,feed=[],particles=[],orbs=[],rails=[],corpses=[],flash=0,ouch=0,hit=0,kick=0,swap=0,notice='',noteTime=0,walk=0,winner=null,deathBy='',yawHit=0;
-const opts={skill:1,sens:3,sound:4,music:2,shake:1,voice:1,autoEquip:1},limit=10;
+const opts={skill:1,sens:3,sound:4,music:2,shake:1,voice:1,autoEquip:1},limit=20;
 let starts,travel;
 const defaultStarts=[[10,17],[10,3],[3,10],[17,10],[2,2],[18,2],[18,18],[2,18],[10,5],[10,15],[6,10],[14,10]];
 // Tier order is independent of the original sprite and network IDs.
@@ -517,6 +517,7 @@ const [impId,ravagerId,veilId,bastionId,skeletonId]=byDifficulty,impTag=-2;
 const slots=weaponTiers.map(t=>t.id),[fang,...ranks]=slots,rank=k=>slots.indexOf(k);
 const cacheTiers=weaponTiers.filter(t=>t.source==='cache');
 const cacheWeight=cacheTiers.reduce((sum,t)=>sum+t.weight,0);
+const longRangeWeight=cacheTiers.filter(t=>t.tier>=5).reduce((sum,t)=>sum+t.weight,0);
 let showRoster,botRoles,arsenal,weaponNames,weaponSounds,weaponRange,power,cooldown,capacities,packs,refills;
 // Show the outgoing gun's flash even though the next slot is already active.
 const visibleGun=p=>p.burst>0&&p.lastGun!=null?p.lastGun:p.gun;
@@ -537,10 +538,9 @@ const guardDuration=5;
 // Second Wind is for the high-crossfire rooms where Guard is at full strength.
 const secondWindAt=20;
 const secondWindActive=()=>room&&players.length>=secondWindAt;
-// Ramp the faster respawns more gradually so mid-sized rooms don't
-// replace every saved life with another immediate exchange.
+// Shorten the wait in small fights without accelerating crowded exchanges.
 function playerRespawnDelay(){
- const delay=2.1-1.1*crowdPressure(22);
+ const delay=min(1.65,2.1-1.1*crowdPressure(22));
  if(!secondWindActive())return delay;
  const reduction=min(.3,.2+.0125*(players.length-secondWindAt));
  return delay-reduction
@@ -644,7 +644,11 @@ const powers={
  HASTE:{life:10,color:'#ffe341'},FROSTBITE:{life:12,color:'#55caff'}
 };
 const powerKinds=Object.keys(powers);
-let nextDrop,powerDrop=null;
+// The closest two warnings are 36s apart, enough for a last-second
+// pickup to run its full course (3s warning + 20s orb + 12s power).
+const dropPeriod=40;
+const dropTime=period=>period*dropPeriod+(room?10:6)+floor(rand()*5);
+let nextDrop,powerDrop=null,remainingPowers=[];
 const holdsPower=p=>!!p&&powerDrop?.holder===p&&clock<powerDrop.until;
 const hasPower=(p,kind)=>holdsPower(p)&&powerDrop.kind===kind;
 const empowered=p=>hasPower(p,'BERSERK');
@@ -654,10 +658,36 @@ const cloaked=p=>phantom(p)&&!(powerDrop.reveal>clock);
 const chilled=p=>p?.frostUntil>clock;
 const frostSpeed=.2;
 const reloadTime=p=>arsenal[p.gun].reload/(boosted(p)?4:1);
+function powerLocation(open){
+ // In solo, give the player a visible detour. In a small private match,
+ // give both sides a chance to reach the orb without a point-blank grab.
+ if(!room&&!me.dead){
+  const nearby=open.filter(d=>dist(me,d)>=4&&dist(me,d)<=9&&sight(me,d));
+  if(nearby.length)return choice(nearby)
+ }else if(room?.privateMatch&&players.length<=3){
+  const alive=players.filter(p=>!p.dead);
+  if(alive.length>=2){
+   const contested=open.filter(d=>{
+    let nearby=0;
+    for(const p of alive){
+     const distance=dist(p,d);
+     if(distance<4)return false;
+     if(distance<=11)nearby++
+    }
+    return nearby>=2
+   });
+   if(contested.length)return choice(contested)
+  }
+ }
+ return choice(open)
+}
 function updatePowerDrop(){
  if(!powerDrop&&clock+1e-8>=nextDrop){
-  powerDrop={kind:choice(powerKinds),until:nextDrop+dropWarning};
-  nextDrop+=55+floor(rand()*26)
+  if(!remainingPowers.length)remainingPowers=powerKinds.slice();
+  const [kind]=remainingPowers.splice(floor(rand()*remainingPowers.length),1);
+  powerDrop={kind,until:nextDrop+dropWarning};
+  nextDrop=dropTime(floor(nextDrop/dropPeriod)+1);
+  if(clock>=powerDrop.until+orbLife)powerDrop=null
  }
  if(!powerDrop||clock+1e-8<powerDrop.until)return;
  const {holder,kind}=powerDrop;
@@ -675,7 +705,7 @@ function updatePowerDrop(){
  const floorSpots=locations.filter(d=>!travel[floor(d.x)+floor(d.y)*N]&&
   drops.every(q=>dist(d,q)>1));
  const open=floorSpots.filter(d=>players.every(p=>p.dead||dist(d,p)>2));
- powerDrop={kind,...choice(open.length?open:floorSpots),until:powerDrop.until+orbLife}
+ powerDrop={kind,...powerLocation(open.length?open:floorSpots),until:powerDrop.until+orbLife}
 }
 function pickupCue(kind,gun,elapsed=0){
  return {kind,gun,elapsed,color:powers[kind].color}
@@ -698,11 +728,18 @@ function claimPower(p){
  sound('power',1,p)
 }
 function resetLoot(){
- powerDrop=null;nextDrop=15+floor(rand()*11);
+ // A public arena can wake up partway through the round.
+ powerDrop=null;remainingPowers=[];nextDrop=dropTime(floor(clock/dropPeriod));
  enemyDrops=[];
  for(const d of drops)d.t=0;
  for(const d of caches){d.x=0;d.y=0}
- for(const d of caches)relocate(d)
+ for(const d of caches)relocate(d);
+ // Positions still vary. Only the opening loadout has guaranteed variety.
+ const court=caches.filter(d=>!d.outer),wings=caches.filter(d=>d.outer);
+ for(let i=0;i<3;i++)court[i].gun=slots[i+2];
+ if(!wings.some(d=>rank(d.gun)>=5)){
+  choice(wings).gun=rollGun(cacheWeight-longRangeWeight+rand()*longRangeWeight)
+ }
 }
 const outOfAmmo=p=>p.gun===fang&&!boosted(p)&&!p.ammo.some(n=>n>0);
 const needsAmmo=(p,k)=>(p.owned&(1<<k))&&p.ammo[k]<capacities[k];
@@ -723,7 +760,7 @@ function replenish(p,k,amount=refills[k]){
 }
 // Roll once per enemy. A nearly empty favorite can earn ammo, but the
 // larger rescue bonus only kicks in below five seconds of total fire.
-function enemyReward(p,roll=rand()){
+function enemyReward(p,roll=rand(),guaranteed=false){
  const health=.55*clamp((100-p.hp)/80)**2;
  let reserve=0,shortage=0,total=0;
  const weights=ranks.map(k=>{
@@ -736,7 +773,8 @@ function enemyReward(p,roll=rand()){
   return weight
  });
  const ammo=total ? .18*shortage+.34*clamp(1-reserve/5)**2 : 0;
- const chance=min(.65,health+ammo);
+ if(!health&&!ammo)return;
+ const chance=guaranteed?1:min(.65,health+ammo);
  if(roll>=chance)return;
  const pick=roll*(health+ammo)/chance;
  if(pick<health||!ammo)return {k:'h'};
@@ -747,7 +785,8 @@ function enemyReward(p,roll=rand()){
 }
 function dropFromEnemy(p,q){
  if(!human(p)||human(q)||p.dead)return;
- const reward=enemyReward(p);
+ // Winning a long fight should pay for some of the resources it cost.
+ const reward=enemyReward(p,rand(),botRoles[q.id]?.unique);
  if(!reward)return;
  // A flying Bastion may die over a wall. Use a nearby walkable floor,
  // never the inside of a column or a tile that launches the collector.
@@ -1742,7 +1781,7 @@ function alertFight(text){
  alertText=text;alertUntil=clock+1.8
 }
 function reinforcement(p){
- if(p.slot>=(room?arenaMinimum:5))return impId;
+ if(p.slot>=(room?arenaMinimum:6))return impId;
  if(room)return rollBot(p);
  const skill=difficulty(),lead=max(...players.map(q=>q.kills));
  const introducedOrIncoming=id=>introduced.has(id)||players.some(q=>q.rift?.id===id);
@@ -1751,6 +1790,9 @@ function reinforcement(p){
  const elite=skill===2?skeletonId:bastionId;
  const occupied=players.some(q=>q!==p&&!human(q)&&botRoles[incomingType(q)]?.unique);
  if(skill&&lead>=7&&!introducedOrIncoming(elite)&&!occupied&&!me.dead&&me.immune<=0)return elite;
+ // After the opening streak, keep a core of tougher opponents on the
+ // field. Leave two swarm seats for quick kills and executions.
+ if(lead>=5&&p.slot<=skill+1)return p.slot===1||lead<8?ravagerId:veilId;
  const id=rollBot(p);
  // Avoid simultaneous elite fights on Hard, or introducing the late
  // opponent while the player is still waiting for a fresh life.
@@ -1814,7 +1856,9 @@ function spawnPoint(p,id,population){
   const swarm=nearby?14+8*cos(atan2(candidate.y-pilot.y,candidate.x-pilot.x)-pilot.angle):0;
   // Independent arrivals should also spread away from pending portals.
   if(!human(p))for(const point of reserved)risk=min(risk,dist(point,candidate)-6);
-  const score=risk-max(0,nearest-10)*.3+(perimeter?10:0)+swarm;
+  // Keep small private fights within reach, with cover from every opponent.
+  const duel=room?.privateMatch&&population<=3&&nearest>=6&&nearest<=11&&risk>=6;
+  const score=risk-max(0,nearest-10)*.3+(perimeter?10:0)+swarm+(duel?12:0);
   if(!pos||score>best){best=score;pos=candidate}
  }
  return pos
@@ -1961,6 +2005,13 @@ function counterHit(q,gun,shot){
 }
 function rewardKill(q,gun,aerial,execution){
  let color;
+ // A starter-pistol finisher earns a first upgrade. Finding a gun on the
+ // map still gets it sooner, and the same kill cannot stockpile refills.
+ if(gun===1&&me.owned===(1<<1)&&(q.id===ravagerId||q.id===veilId)){
+  const upgrade=slots[q.id===ravagerId?3:2];
+  const message=takeWeapon(me,upgrade);
+  if(message){notify(message);sound('power')}
+ }
  if(gun===fang){
   const k=[1,0,5,4,3,2].filter(k=>needsAmmo(me,k))
    .sort((a,b)=>me.ammo[a]/capacities[a]-me.ammo[b]/capacities[b])[0];
@@ -2682,7 +2733,7 @@ function shoot(p,a,charge=0){
   p.ready[k]=clock+p.cool
  }
  fireGun(p,a,k,charge);
- if(!supply(p,k)&&human(p)){
+ if(!supply(p,k)&&human(p)&&p.gun===k){
   resetTrigger(p);p.lastGun=k;p.gun=nextWeapon(p);
   if(p.ready)p.cool=max(.105,p.ready[p.gun]-clock)
  }
@@ -4164,7 +4215,7 @@ function hud(h,pickupAge){
  }
  if(showMap&&!arenaWaiting())automap();
  if(!arenaWaiting())drawDrop(p,h);
- if(offline&&clock<3.4&&!medal)heavy('FIRST TO 10 FRAGS',W/2,52,1,gold,'center');
+ if(offline&&clock<3.4&&!medal)heavy('FIRST TO '+limit+' FRAGS',W/2,52,1,gold,'center');
  if(room){
   const label=room.status;
   const phase=nextIn?'Next map '+upcoming+' in '+nextIn:timer+' remaining';
@@ -5059,7 +5110,7 @@ function drawHomePanel(){
   }
   txt('DEATHMATCH',170,88,2,'#ffb453','center',0,3);
   names.home.forEach((s,i)=>row(i,offline?42:24,offline?136+i*44:124+i*40,offline?248:274,s));
-  if(offline)txt('FIRST TO TEN FRAGS.',43,294,1,bone,'left',1);
+  if(offline)txt('FIRST TO '+limit+' FRAGS.',43,294,1,bone,'left',1);
   badge(42,321,15,'<');badge(60,321,15,'>');txt('SELECT',82,325,1,dim,'left',0,1.5);
   badge(140,321,40,'ENTER');txt('CONFIRM',187,325,1,dim,'left',0,1.5);
   homePanel={layer:g,selection:sel,buttons};

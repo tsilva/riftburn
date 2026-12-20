@@ -68,13 +68,13 @@ After you copy, the game checks that the clipboard contains the full arena link.
 
 Open the link, pick a nickname and select **Join private arena** to enter the same match. Anyone in the arena can press **Esc** or tap pause and choose **Invite Friends** to copy the link again. The match continues if its creator leaves. Once everyone leaves, the link expires.
 
-Private arenas are for human players only. No monsters or AI pilots spawn, even if you play alone. Up to 20 private arenas can run at once, with up to 32 people per arena and 256 private players in total. Private matches never post High Scores. If the arena is full, wait for a spot and choose **Try Again**. If the link has expired, ask for a new one.
+Private arenas are for human players only. With two or three players, respawns favor cover six to eleven meters from the nearest opponent so you can get back into the fight quickly. No monsters or AI pilots spawn, even if you play alone. Up to 20 private arenas can run at once, with up to 32 people per arena and 256 private players in total. Private matches never post High Scores. If the arena is full, wait for a spot and choose **Try Again**. If the link has expired, ask for a new one.
 
 ## Enemy tiers
 
 Watch for glowing eyes and flames in The Crucible, pink crystals in Frost Vault and turquoise sensors in Cinder Spire. These lights brighten as an enemy closes in for a bite, winds up a rush or gets ready to fire. A brighter light can also mean the enemy is attacking another fighter.
 
-Every monster starts the round in the map’s tier 1 swarm. Monsters fight only at close range for the first 20 seconds. Up to four extra seats are reserved for swarm enemies in arenas with fewer than five players. The other bot seats use these chances once all tiers unlock.
+In a fresh public round, every monster starts in the map’s tier 1 swarm. The [offline race](#play-offline) also uses score milestones to bring in tougher enemies earlier. Online, monsters fight only at close range for the first 20 seconds. Up to four extra seats are reserved for swarm enemies in arenas with fewer than five players. The other bot seats use these chances once all tiers unlock.
 
 | Tier | The Crucible | Frost Vault | Cinder Spire | Attack | Eligible after | Base chance | Last 10 seconds |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -88,7 +88,7 @@ From 1:00 remaining to 0:10, each new enemy is gradually more likely to be a sho
 
 Look ahead at the start of a round. The swarm lines up in front of you, with separate groups for different players. Later, new swarms favor the direction the nearest player is facing. Watch the side where the first portal opens. Up to four more swarm enemies can follow from that direction over the next four seconds if there’s room. Chargers sometimes arrive in groups of two or three. Skirmishers rarely pair up. Gunships and hunters choose their own entry points.
 
-Players normally respawn after 2.1 seconds. In online rooms above eight players, the delay shortens with each additional player, with another 0.2 to 0.3 seconds taken off when Second Wind is active. You can still take damage with the online arena menu open. If you die, the countdown runs while the menu is open. Once it ends, you respawn as soon as you resume play, with your full spawn shield.
+Players respawn after 1.65 seconds in solo play and online rooms with up to 13 pilots. From 14 pilots onward, the wait gets shorter, reaching 0.7 seconds at 28 pilots. You can still take damage with the online arena menu open. If you die, the countdown runs while the menu is open. Once it ends, you respawn as soon as you resume play, with your full spawn shield.
 
 Watch for **fiery floor portals**. Listen for a rising electronic shimmer. Two quick pulses at the start mean the portal opened behind you. Stereo sound tells you which side it’s on. During the last 0.7 seconds of a bot’s respawn, a ring opens and the enemy rises through it. It can’t attack or take damage until the ring closes. If someone stands on the opening, the portal reopens elsewhere with a fresh warning. Bots filling empty seats mid-round arrive the same way. Only cyan portals teleport you.
 
@@ -120,11 +120,13 @@ In solo and multiplayer, your free hand pulls in a medkit, locks an armor plate 
 
 ## Power drops
 
-The first warning comes 15 to 25 seconds into each round. The announcer calls “Drop inbound in three seconds!” When it lands, follow the colored diamond and distance on your screen. A side arrow tells you which way to turn, even with the minimap hidden. The distance is a straight line in meters, counting one map tile as one meter. The marker disappears when the orb expires or someone takes it. Run into the floating orb to claim it. Only pilots can collect it. The orb disappears after 20 seconds if nobody takes it. Later warnings come 55 to 80 seconds apart, and each drop lands in a random location.
+A full online round has three power drops. Listen for warnings **10 to 14**, **50 to 54** and **90 to 94 seconds** into the fight. Offline, the first warning comes after **6 to 10 seconds** and the next comes 40 seconds later, give or take four seconds.
+
+The announcer calls “Drop inbound in three seconds!” When it lands, follow the colored diamond and distance on your screen. A side arrow tells you which way to turn, even with the minimap hidden. The distance is a straight line in meters, counting one map tile as one meter. The marker disappears when the orb expires or someone takes it. Run into the floating orb to claim it. Only pilots can collect it. The orb disappears after 20 seconds if nobody takes it. In solo play, the orb favors a visible spot four to nine meters away. In private matches with two or three pilots, it favors a spot within eleven meters of at least two living pilots and at least four meters from everyone alive. If no such spot is available, the arena uses the usual random placement.
 
 In solo and multiplayer, your hands react once when you collect a power. Berserk crushes the orb, Overdrive taps the weapon twice, and Vampire draws energy into your palm. Phantom makes your hands fade and return, Haste leaves gold trails, and Frostbite coats the weapon in ice before it shatters. With dual pistols, both weapons move together or in sequence. Firing interrupts the gesture immediately. Turn off **Shake** to skip these gestures.
 
-All six powers have an equal chance on every drop. The same power can appear twice in a row. Your timer shows how long your power lasts. You lose it on death.
+The arena draws from six powers in random order. Each online drop brings a different power. Long offline matches cycle through all six before reshuffling. Your timer shows how long your power lasts. You lose it on death.
 
 | Power | Duration | Screen effect | What it does |
 | --- | ---: | --- | --- |
@@ -194,7 +196,9 @@ The crosshair flashes blue on armor hits, red on flesh and gold on kills.
 
 Press **E** or tap **Melee** for a quick slash in any mode. Press **0** to draw your melee weapon at any time. Face an opponent at arm’s length and press fire to slash. Each swing deals 45 damage before armor to the nearest opponent in front of you. Hold fire to keep swinging. Melee attacks never need ammo.
 
-Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. Look for the same details on pickups and in other players’ hands, such as Black Halo’s broken ring and Hellmouth’s iron jaws. Four pickups spawn in the central area and six in the outer rooms and corridors. Each pickup respawns in a new location after 6 to 10 seconds. New weapons equip immediately by default. Turn off **Options → Auto Equip** to keep aiming with your current weapon while collecting a new one. Duplicates refill ammo. If all guns are empty, the first usable pickup still equips a gun.
+Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. Look for the same details on pickups and in other players’ hands, such as Black Halo’s broken ring and Hellmouth’s iron jaws. At the start of each map, the four central pickups always include **Spite & Malice**, **Gravebell** and **Black Halo**. The six outer pickups include at least one **Kingslayer** or **Hellmouth**. Head to the center for close combat or take the longer route for a ranged weapon.
+
+Each pickup respawns in a new location after 6 to 10 seconds with one pilot. The odds below apply to these respawns. New weapons equip immediately by default. Turn off **Options → Auto Equip** to keep aiming with your current weapon while collecting a new one. Duplicates refill ammo. If all guns are empty, the first usable pickup still equips a gun.
 
 The **slot 4 coil** strikes every opponent in view within five meters. Keep the center of each target on screen with a clear line of sight. You don’t need to put the crosshair on them. Each shot costs one round and deals 70 damage per target before armor.
 
@@ -204,7 +208,7 @@ The **slot 3 shotgun** deals up to 63 damage per blast when all ten pellets conn
 
 Look for the ammo shown next to your shot count. Each pack refills only its matching gun, up to capacity. If you have a full supply or lack the gun, the pack stays for another player. Each type has fixed locations in both the central court and outer wings. Plan a loop between them as the fight heats up.
 
-| Slot | Weapon | Reach | Chance per gun pickup | Ammo pack | Rounds | Refill time, start to finish |
+| Slot | Weapon | Reach | Chance per gun respawn | Ammo pack | Rounds | Refill time, start to finish |
 | --- | --- | --- | --- | --- | --- | --- |
 | 0 | Chainbreaker | 1.35 m | Always available | None | Unlimited | N/A |
 | 1 | Ghostlight | 12 m | Starting gun | Cyan cell | 24 | 5 to 3 seconds |
@@ -218,7 +222,9 @@ Supply times assume one pilot. Each additional pilot shortens the wait for new g
 
 **Enemy drops.** When you kill a bot, look for a small medkit or ammo pack bouncing above the body. Any player can collect it once by passing within 1.15 tiles at roughly the same height with clear sight. Bots leave it alone. It blinks for the last two seconds and disappears after ten. Medkits restore up to 20 health. Ammo packs hold half the usual amount, rounded up.
 
-The drop depends on the killer’s supplies. Full health and full guns give no drop. At 20 health or less with full ammo, the chance of a medkit is 55%. With full health and all guns empty, the chance of a pistol cell is 52%. When you need both, the combined chance tops out at 65%. Ammo favors depleted guns you own, with extra weight for the one in your hands. Killing another player never produces a drop.
+The drop depends on the killer’s supplies. Full health and full guns give no drop. Gunships and hunters always leave a useful pack if you need health or ammo and survive the kill. Solo melee kills give their own rewards instead.
+
+For other monsters, at 20 health or less with full ammo, the chance of a medkit is 55%. With full health and all guns empty, the chance of a pistol cell is 52%. When you need both, the combined chance tops out at 65%. Ammo favors depleted guns you own, with extra weight for the one in your hands. Killing another player never produces a drop.
 
 The **slot 5 rifle** fires on release. Tap the mouse button, **J** or the touch target for 110 damage. Hold to grow the charge, then release to fire. The bar fills in 1.2 seconds for up to 220 damage before armor. Every shot uses one round. Line up several enemies to hit each one for full damage with the same bolt. Only solid terrain stops it. Lead moving targets across long sightlines.
 
@@ -236,7 +242,11 @@ With Node.js 24 or newer, run this from the repository root.
 node scripts/offline.mjs
 ```
 
-Open `offline/Riftburn.html` in a browser and select **Play** to race seven bots to ten frags. Use **Options → Bot Skill** to choose the difficulty and **Next Map** after a match to advance. The file includes all three maps, title art, sound effects and music. You can copy it to another computer and play without an internet connection or a server.
+Open `offline/Riftburn.html` in a browser and select **Play** to race seven bots to **20 frags**. Use **Options → Bot Skill** to choose the difficulty and **Next Map** after a match to advance. The file includes all three maps, title art, sound effects and music. You can copy it to another computer and play without an internet connection or a server.
+
+All seven bots start as one-hit swarm enemies. Once the leader reaches five frags, some enemies return as chargers. At eight frags, tougher settings also bring back skirmishers. Two bots always return as swarm enemies, so you can still chain quick kills and recover health with executions. Watch for an incoming gunship on Normal or a hunter on Hard once the leader reaches seven frags.
+
+If you still have only your starting weapons, finish a charger with **Ghostlight** to earn **Gravebell** or finish a skirmisher with it to earn **Spite & Malice**. The gun follows your Auto Equip setting. Picking up another gun first ends this opportunity until your next life.
 
 ### Stay alive in solo combat
 

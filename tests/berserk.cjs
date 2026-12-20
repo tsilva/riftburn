@@ -15,11 +15,11 @@ simulate(`
   startMatch(map);
   players=[me];
   const first=nextDrop;
-  assert(first>=15&&first<=25);
+  assert(first>=6&&first<=10);
   for(let i=0;i<first*90-1;i++)tick(1/90);
   assert.equal(powerDrop,null);
-  tick(1/90);assert.equal(powerDrop.until,first+3);assert.equal(powerDrop.x,undefined);
-  assert(nextDrop>=first+55&&nextDrop<=first+80);
+  rollNext(.9);tick(1/90);assert.equal(powerDrop.until,first+3);assert.equal(powerDrop.x,undefined);
+  assert(nextDrop>=46&&nextDrop<=50);
   for(let i=0;i<269;i++)tick(1/90);
   assert.equal(powerDrop.x,undefined);
   tick(1/90);
@@ -34,7 +34,7 @@ simulate(`
   Object.assign(me,{x:powerDrop.x,y:powerDrop.y,z:ground(powerDrop.x,powerDrop.y)});
   tick(1/90);assert(empowered(me));assert.equal(powerDrop.until,clock+12);
  }
- startMatch();assert.equal(powerDrop,null);assert(nextDrop>=15&&nextDrop<=25);
+ startMatch();assert.equal(powerDrop,null);assert(nextDrop>=6&&nextDrop<=10);
  nextDrop=20;rollNext(0);clock=23;updatePowerDrop();
  const monster=players[1],spot={x:powerDrop.x,y:powerDrop.y,z:ground(powerDrop.x,powerDrop.y)};
  Object.assign(monster,spot);claimPower(monster);assert(!empowered(monster));
@@ -86,7 +86,7 @@ simulate(`
   assert(!arena.receive('self',{...active,berserk:bad}));
  assert(arena.receive('self',{...active,berserk:undefined}));assert.equal(powerDrop,null);
  assert(arena.receive('self',active));arena.roster('self',[]);assert.equal(powerDrop,null);
- resetArena();assert(nextDrop>=15&&nextDrop<=25);assert.equal(powerDrop,null);
+ resetArena();assert(nextDrop>=10&&nextDrop<=14);assert.equal(powerDrop,null);
  console.log('Berserk all weapons, shields, rival ownership, legacy snapshots and disconnect passed')
 `);
 
@@ -123,12 +123,12 @@ simulate(`
 simulate(`
  ${rollNext}
  startMatch();
- for(const [roll,time] of [[0,15],[.5,20],[.999,25]]){
+ for(const [roll,time] of [[0,6],[.5,8],[.999,10]]){
   rollNext(roll);resetLoot();assert.equal(nextDrop,time)
  }
  const kinds=Object.keys(powers);assert.equal(kinds.length,6);
- for(const i of [5,5,0,1,2,3,4]){
-  clock=nextDrop;rollNext((i+.5)/6);updatePowerDrop();
+ for(const i of [5,4,3,2,1,0,5]){
+  clock=nextDrop;rollNext(.999);updatePowerDrop();
   const kind=kinds[i];assert.equal(powerDrop.kind,kind);
   clock+=3;updatePowerDrop();assert.equal(powerDrop.kind,kind);
   Object.assign(me,{x:powerDrop.x,y:powerDrop.y,z:ground(powerDrop.x,powerDrop.y)});
@@ -137,7 +137,32 @@ simulate(`
   clock=powerDrop.until;updatePowerDrop();assert.equal(powerDrop,null)
  }
  assert.equal(new Set(Object.values(powers).map(p=>p.color)).size,6);
- console.log('Random first warning, independent rolls, repeat drops and six distinct powers passed')
+ console.log('Random first warning, six distinct powers and deck refill passed')
+`);
+
+simulate(`
+ ${rollNext}
+ startMatch();room={};arena.roster('host',[]);
+ resetArena();rollNext(.999);resetLoot();assert.equal(nextDrop,14);
+ const seen=new Set();
+ for(const period of [0,40,80]){
+  assert(nextDrop>=period+10&&nextDrop<=period+14);
+  // Force the longest power, then the earliest next warning.
+  clock=nextDrop;Math.random=()=>0;updatePowerDrop();
+  assert(!seen.has(powerDrop.kind));seen.add(powerDrop.kind);
+  clock+=3;updatePowerDrop();
+  clock=powerDrop.until-.01;
+  Object.assign(me,{x:powerDrop.x,y:powerDrop.y,z:ground(powerDrop.x,powerDrop.y)});
+  claimPower(me);assert(holdsPower(me));
+  assert(powerDrop.until<nextDrop);
+  clock=powerDrop.until;updatePowerDrop();assert.equal(powerDrop,null)
+ }
+ assert(nextDrop>roundSeconds);
+ resetArena(1,79);updatePowerDrop();assert.equal(powerDrop,null);
+ assert.equal(nextDrop,90);
+ resetArena(2,95);updatePowerDrop();assert.equal(powerDrop.until,113);
+ assert(Number.isFinite(powerDrop.x));
+ console.log('Three distinct online drops, late claims and mid-round arena starts passed')
 `);
 
 simulate(`

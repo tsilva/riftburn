@@ -44,6 +44,9 @@ require('./simulation.cjs')(`
  const positions=new Set();
  for(let i=0;i<100;i++){
   resetLoot();assert.equal(caches.length,10);
+  const court=caches.filter(d=>!d.outer),wings=caches.filter(d=>d.outer);
+  for(const tier of [2,3,4])assert(court.some(d=>rank(d.gun)===tier));
+  assert(wings.some(d=>rank(d.gun)>=5));
   assert.equal(caches.filter(d=>max(abs(d.x-N/2),abs(d.y-N/2))>=10).length,6);
   for(const d of caches){
    assert(free(d.x,d.y));assert(!steps[indexAt(d.x,d.y)]);
@@ -207,6 +210,25 @@ require('./simulation.cjs')(`
  me.gun=3;me.ammo=capacities.slice();me.ammo[3]=me.ammo[1]=0;
  assert.equal(enemyReward(me,.08).gun,3);
  console.log('Enemy drops scale with missing health and ammunition and favor the equipped gun')
+`);
+
+require('./simulation.cjs')(`
+ for(const online of [false,true]){
+  room=null;startMatch();
+  if(online){room={};arena.roster('host',[])}
+  const enemy=players.find(p=>!human(p));
+  // A roll that misses every ordinary drop still pays out on elite kills.
+  Math.random=()=>.99;
+  for(const id of [bastionId,skeletonId]){
+   enemy.id=id;me.hp=100;me.ammo[1]=capacities[1];
+   dropFromEnemy(me,enemy);assert.equal(enemyDrops.length,0);
+   me.hp=75;dropFromEnemy(me,enemy);assert.equal(enemyDrops.pop().k,'h');
+   me.hp=100;me.ammo[1]--;dropFromEnemy(me,enemy);
+   assert.equal(enemyDrops.pop().gun,1);
+   enemy.id=ravagerId;dropFromEnemy(me,enemy);assert.equal(enemyDrops.length,0)
+  }
+ }
+ console.log('Elite rewards cover missing supplies in solo and online play')
 `);
 
 require('./simulation.cjs')(`

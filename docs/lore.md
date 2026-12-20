@@ -120,5 +120,5 @@ Reserve the full horned, chained figure for the king. The existing red glow and 
 
 - Compare the same weapon slot and enemy tier across all three maps at fighting distance. Players should recognize the threat or function before they notice the decoration.
 - Check a fast pass on desktop and a small landscape phone. Remove any detail that competes with a target, projectile, route marker or pickup. With sound muted, every combat cue should remain readable.
-- Keep the [match rules](playing.md) independent of the fiction. Online draws need no new outcome. Offline stays first to ten with manual map changes. Its temporary Riftburn power surge carries no lasting penalty.
+- Keep the [match rules](playing.md) independent of the fiction. Online draws need no new outcome. Offline is first to 20 with manual map changes. Its temporary Riftburn power surge carries no lasting penalty.
 - Keep the damaged link a visual detail. It never advances, resets or promises an unlock. A player who misses it loses nothing.
