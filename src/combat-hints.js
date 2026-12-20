@@ -1,19 +1,20 @@
-// Most lessons are brief. Keep the ledge control visible for the first
-// two casts, independently of the movement lesson timers.
-export function combatHints(){
- const learned=new Set(),shown=new Map();
+// Track demonstrated actions for this play session independently of hint timers.
+export function combatHints(learned=new Set()){
+ const shown=new Map();
  let current,until=0,next=0;
- return function hint(p,now,touch,ready,wall,finish,blastSeconds,ledgeGrapples=0,close=false){
+ return function hint(p,now,touch,ready,wall,finish,blastSeconds,close=false,camped=false){
   const jump=touch?'TAP UP':'SPACE',melee=touch?'TAP MELEE':'PRESS E';
   if(p.airJumped)learned.add('jump');
   if(p.dash)learned.add('dash');
   if(p.wallUsed)learned.add('wall');
   if(p.hook?.tow)learned.add('pull');
   else if(p.hook&&!p.hook.fixed)learned.add('enemy');
-  const attack=p.blast&&blastSeconds>0?[melee,'EXPLOSIVE MELEE',Math.ceil(blastSeconds)+'S',
-   close?'CHAINBREAKER / IN RANGE':'CHAINBREAKER / GET CLOSE TO ENEMIES']:
-   finish?[melee,'EXECUTE +HP']:null;
-  if(ready?.ledge&&ledgeGrapples<2){
+  if(p.slam)learned.add('blast');
+  if(p.cut>0)learned.add('execute');
+  const attack=finish?(!learned.has('execute')&&[melee,'EXECUTE +HP']):
+   p.blast&&blastSeconds>0&&!learned.has('blast')&&[melee,'EXPLOSIVE MELEE',Math.ceil(blastSeconds)+'S',
+   close?'CHAINBREAKER / IN RANGE':'CHAINBREAKER / GET CLOSE TO ENEMIES'];
+  if(ready?.ledge&&!learned.has('ledge')){
    const prompt=[touch?'HOLD HOOK':'PRESS MIDDLE MOUSE BUTTON','GRAPPLE TO LEDGE'];
    return attack?{attack,prompt}:prompt
   }
@@ -27,6 +28,7 @@ export function combatHints(){
    }
    return
   }
+  if(camped&&!learned.has('move'))return [touch?'RUN':'MOVE','LEAVE THIS SPOT FOR FULL DAMAGE'];
   // A recently shown lesson should not starve other moves on the next jump.
   const teach=type=>!learned.has(type)&&
    ((current===type&&now<until)||now>=(shown.get(type)??0));
@@ -126,4 +128,42 @@ export function drawCombatHud({rect,txt},p,w,h,clock,ready,hint,held=false){
   txt(action,left+cap+8,top+6,1,'#fff4de','left',1);
   if(timer)txt(timer,left+width-6,top+6,1,accent,'right',1)
  }
+}
+
+// Called inside the sprite's depth clip. The gold blast halo remains visible
+// behind a stunned target's cyan edge. White chevrons mark the selected slash.
+export function highlightEnemy(g,glow,sprite,img,x,y,w,h,time,blast,stunned,focus){
+ const pulse=.5+.5*Math.sin(time*(focus?15:8));
+ const tint=stunned?'#36f5ff':'#ffb518';
+ const radius=Math.min(18,Math.max(4,h*.1));
+ g.save();
+ glow(x,y,h*(.66+.08*pulse),(blast?'#ff8b0a':tint)+'c9');
+ if(blast&&stunned)glow(x,y+h*.32,h*.44,'#ffb208f5');
+ g.shadowColor=tint;g.shadowBlur=radius;
+ sprite(img,x,y,w,h);
+ g.shadowColor=focus?'#f4ffff':tint;g.shadowBlur=radius*.33;
+ sprite(img,x,y,w,h);
+ g.restore();
+ if(!focus)return;
+ const step=Math.min(4,Math.max(2,Math.round(h/42)));
+ for(const sign of [-1,1])for(let i=-3;i<=3;i++){
+  const u=x+sign*(w*.27+step*(Math.abs(i)+2-pulse*2));
+  g.fillStyle='#06323c';g.fillRect(u-1,y+i*step-1,step*2+2,step+2);
+  g.fillStyle='#e2ffff';g.fillRect(u,y+i*step,step*2,step)
+ }
+}
+
+// Fixed trajectories keep the center clear while the execution slash passes.
+export function bloodSplash(g,w,h,t){
+ g.save();g.globalAlpha=Math.min(.94,Math.max(0,(1-t)*2));
+ for(let i=0;i<36;i++){
+  const a=i*2.4,r=.24+.23*Math.sin(i*7)**2+t*(.24+.19*Math.cos(i));
+  const x=Math.round(w*(.5+r*Math.cos(a))),y=Math.round(h*(.5+r*Math.sin(a)+.11*t*t));
+  const size=Math.max(2,Math.round(h*(.008+i%5*.004)));
+  g.fillStyle=i%3?'#8a0012':'#cf1019';
+  g.fillRect(x,y,size,size);
+  g.fillRect(x+1,y+1,size*.55,size*(1.1+t*2));
+  g.fillStyle='#fe4633';g.fillRect(x+1,y+1,size*.6,2)
+ }
+ g.restore()
 }

@@ -256,13 +256,19 @@ The pilot in the center of your HUD wears your helmet and armor color. Look for 
 
 ## Movement and kill rewards
 
-Red marks beside your portrait warn you when enemies have you lined up. Staying put also makes tougher reinforcements favor nearby flanks. Keep a swarm enemy in sight as you leave a ledge, fire on the way down and hook toward the next group.
+Red marks beside your portrait warn you when enemies have you lined up or you’ve stayed in one spot too long. Enemies favor nearby flanks and focus on stationary players. Take a shot from the ledge, then jump or grapple to another angle.
+
+**Change positions within 2.4 seconds on high ground or 3.6 seconds elsewhere.** After that, shots beyond 5 meters deal half damage, incoming hits are 30% stronger before damage caps, and Heat stops building and drains at 18 points per second. An active Riftburn still lasts six seconds. Move more than 2.5 meters from your spot or land on a floor over a meter higher or lower to clear the penalty. Turning, hopping in place and shuffling on a small perch won’t clear it.
+
+Combat hints retire individually when you perform the move. Respawning and changing maps keep that progress. Leaving and rejoining starts a new session. Target glows and the Heat meter stay visible even after you know the controls.
 
 The same movement and kill bonuses work offline, in public arenas and in private duels. Online, the server checks movement and awards each pilot their own Heat and supplies. Private matches have no monsters, so monster executions, loot and charger dodges are available only in matches with monsters.
 
 - Keep moving through a gun kill to recover up to **5 health**. An airborne shot that kills while you’re moving restores up to **9 health** instead and instantly recharges an enemy grapple. Kills do not refill a terrain grapple. Airborne gun hits while moving deal **25% more damage**. For delayed hits, your movement at impact counts.
 - With **Ghostlight** or **Spite & Malice**, each moving kill returns a round directly to the magazine. You can keep firing through the last round if it kills. Overdrive already supplies unlimited ammo.
-- Press **E** or tap **Melee** within arm's reach to slash and return to your gun. A melee kill refills your most depleted owned gun. Execute a swarm enemy or a flashing monster to recover up to 25 health and block monster damage for 0.38 seconds. A wounded monster staggers once for 1.6 seconds at a quarter of its starting health or less. Pilots can always fight back.
+- Press **E** or tap **Melee** within arm’s reach to slash and return to your gun. A melee kill refills your most depleted owned gun.
+- **Cyan glow** means a monster is stunned. Monsters stagger once for 1.6 seconds when they fall to a quarter of their starting health or less. Face one within 4 meters on your level. When white arrows point to it, press **E** or tap **Melee** to rush in and execute it. This takes priority over a charged blast and saves the blast for your next swing. Walls block the rush. Other players cannot be executed.
+- Executions restore up to 25 health and block monster damage for 0.38 seconds. You can also execute a swarm enemy at arm’s length. Look for a larger burst of blood and a slash across your view when you land an execution.
 - Finish an enemy at close range with a **shotgun** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
 - After a double jump, press **Space** or tap the **up arrow** again next to a wall to kick up and away. You get one wall kick per flight. Jump again just after a fast landing to carry speed.
 - Sidestep a **charger** rush for a speed boost and a chance to deal extra damage.
@@ -279,7 +285,7 @@ In offline play, interrupt a **skirmisher** with your starter pistol when its ch
 - **Gold brackets** mean the hook can pull you toward the surface but the climb is blocked.
 - **Purple ticks** mean you’ll boost forward. Aim into open space, beyond reach or at your feet. Look up for extra height.
 
-When the hook is ready and you aim at a reachable ledge, **Press Middle Mouse Button** appears (**Hold Hook** on touch). The tip stops after you fire two ledge grapples. Respawns and map changes keep your progress. Leaving and rejoining resets it.
+When the hook is ready and you aim at a reachable ledge, **Press Middle Mouse Button** appears (**Hold Hook** on touch). The tip stops after your first ledge grapple of the session.
 
 Keep moving to run through a landing. Let go of movement to settle on a narrow platform, or pull back to brake. **Press Space or tap the up arrow during the pull onto a platform or within 0.22 seconds of landing** to jump with your approach speed. You keep your double jump and the remaining recharge drops to 0.38 seconds, so you can grapple again in midair.
 
@@ -293,7 +299,7 @@ A kill adds 10 heat. An airborne kill adds another 15, an execution adds 15 and 
 
 **Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement by 14% and **Quickdraw** at 75 speeds up weapon swaps. At 100, **Riftburn** gives six seconds of faster fire and one **Chainbreaker Blast**.
 
-Get close to a group. When the countdown says **In Range**, press **E** or tap **Melee** to slam Chainbreaker down. The shockwave hits in every direction and pushes survivors back. Face an enemy within arm’s reach for 180 base damage. Other enemies within 3.6 meters take 95 base damage. Walls block the blast. If you swing with nobody in range, you keep the charge until the countdown ends.
+Get close to a group. **Gold glow** marks enemies in blast range. Press **E** or tap **Melee** to slam Chainbreaker down. If white arrows pick out a stunned monster, aim away from it to use the blast first. The shockwave hits in every direction and pushes survivors back. Face an enemy within arm’s reach for 180 base damage. Other enemies within 3.6 meters take 95 base damage. Walls block the blast. If you swing with nobody in range, you keep the charge until the countdown ends.
 
 Turn off Shake to disable the brief pause on heavy solo kills.
 

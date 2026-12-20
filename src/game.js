@@ -6,7 +6,7 @@ import {renderScale,depthLookup} from './render-scale.js';
 import {enemyTiers,weaponTiers,combatRoster,collection} from './combat-catalog.js';
 import {touchControls} from './touch.js';
 import {connectRoom,readHighScores,inviteCode} from './room.js';
-import {model,modelAspect,tintedSprites} from './models.js';
+import {tintedSprites} from './tinted-sprites.js';
 import {pickupFrames,equipArt,collectibleArt} from './armory.js';
 import {mapSprites} from './map-art.js';
 import {rosterLoader} from './match-art.js';
@@ -336,7 +336,7 @@ function canWalk(i,j){
 }
 const grappleWindow=.22,exitLimit=18;
 function jump(p){
- if(!p||p.dead)return false;
+ if(!p||p.dead||p.finish)return false;
  const c=p.hook&&p.cable;
  if(c&&c.age>=c.cast&&p.hook.fixed&&!p.hook.tow){
   if(c.jump)return false;
@@ -359,16 +359,20 @@ function jump(p){
  // Reset vertical speed so the second press also works on the way down.
  p.airJumped=p.air;
  p.air=true;p.vz=17.2;p.lift=0;p.boost=false;
- if(p===me)sound('jump',.65);
+ if(p===me){
+  if(p.airJumped)learnedMoves.add('jump');
+  if(exit?.until>clock)learnedMoves.add('vault');
+  sound('jump',.65)
+ }
  return true
 }
 // A spent dash stays on the fighter until landing, even after a double jump.
 const dashDuration=.16,dashDistance=3.2;
 function airDash(p,f,l,angle){
- if(!p?.air||p.dead||p.dash&&(p.dash.t>0||!hasPower(p,'HASTE')))return false;
+ if(!p?.air||p.dead||p.finish||p.dash&&(p.dash.t>0||!hasPower(p,'HASTE')))return false;
  const a=angle+(f||l?atan2(l,f):0);
  p.dash={x:cos(a),y:sin(a),t:dashDuration};
- if(p===me)sound('jump',.48);
+ if(p===me){learnedMoves.add('dash');sound('jump',.48)}
  return true
 }
 const lifts=[
@@ -1162,7 +1166,7 @@ function earnedFrag(victim,time,aerial=false,pierced=0){
  }
 }
 function disconnect(){
- ledgeGrapples=0;
+ learnedMoves.clear();
  if(room?.code){
   inviteDialog.close();
   hideInviteBanner();
@@ -1355,7 +1359,9 @@ function remote(p,dt){
   airDash(p,forward,right,yaw);p.dashRequest=null
  }
  p.previousRequest=gun;drive(p,dt,f,l,sprint&1);
- if(p.quick){p.quick=false;quickStrike(p);p.pressed=false;return}
+ if(p.quick){
+  p.angle=p.quick[3];p.quick=false;quickStrike(p);p.angle=angle;p.pressed=false;return
+ }
  if(fire<0)resetTrigger(p);
  else trigger(p,dt,fire,p.pressed);
  p.pressed=false
@@ -1377,8 +1383,8 @@ let dashPressed=false,canKeepGun=false,canAimSteep=false,canSendArcView=false;
 let fangPressed=false,canSlash=false;
 const quickBit=16,hookBit=32;
 let canGrapple=false,canAnchor=false,canTow=false,hookHeld=false,clickUntil=0,hookAim;
-// This lesson belongs to the local play session, not a life or a map.
-let ledgeGrapples=0;
+// Keep learned controls through deaths and map changes until disconnect.
+const learnedMoves=new Set();
 const arena={
  paused:()=>mode==='menu',
  suspended:()=>!!(me.dead||nextIn),
@@ -1456,7 +1462,7 @@ const arena={
    if(!down){p.hook=null;p.hookRequest=false}
    else if(!p.hookDown)p.hookRequest=data;
    p.hookDown=down;
-   if(data[5]&quickBit&&!p.dead&&!nextIn)p.quick=true;
+   if(data[5]&quickBit&&!p.dead&&!p.finish&&!nextIn)p.quick=data;
    if(data[5]>=manualPickupBit){data=data.slice();data[5]&=7}
    p.paused=data[2]===4;
    if(p.paused){p.cmd=p.dashRequest=null;p.quick=false;resetTrigger(p);return}
@@ -1561,6 +1567,9 @@ const arena={
     // with its original weapon and hand, even after an automatic switch.
     discharges:players.filter(p=>p.peer&&p.discharge&&clock-p.discharge.at<.24)
      .map(({slot,discharge:d})=>[slot,d.at,d.gun,d.left]),
+    meleeLocks:players.filter(p=>p.peer&&!p.dead&&(p.finish||p.ready?.[fang]>clock||p.meleeLocked)).map(p=>p.slot),
+    campers:players.filter(p=>p.peer&&!p.dead&&camping(p)).map(p=>p.slot),
+    executions:players.filter(q=>q.dead&&q.executed).map(q=>q.slot),
     slams:players.filter(p=>p.peer&&p.slam&&clock-p.discharge.at<.24).map(p=>p.slot),
     dashRefunds:players.filter(p=>p.peer&&p.refunded&&p.air).map(p=>p.slot),
     impacts:players.filter(p=>p.peer&&p.markerUntil>clock).map(p=>[p.slot,p.markerKind,quant(p.markerUntil-clock)]),
@@ -1758,13 +1767,21 @@ const arena={
       !(left===0||left===1&&gun===5))return false;
    p.discharge={at,gun,left}
   }
-  const slams=s.slams??[];
-  if(!Array.isArray(slams)||slams.length>next.length)return false;
-  for(const slot of slams){
-   const p=bySlot(slot);
-   if(p?.discharge?.gun!==fang||p.slam)return false;
-   p.slam=true
+  // Each optional cue names distinct, eligible slots in this snapshot.
+  function cue(slots,key,valid){
+   if(slots===undefined)return true;
+   if(!Array.isArray(slots)||slots.length>next.length)return false;
+   for(const slot of slots){
+    const p=bySlot(slot);
+    if(!p||p[key]||!valid(p))return false;
+    p[key]=true
+   }
+   return true
   }
+  const livePilot=p=>p.peer&&!p.dead;
+  if(!cue(s.meleeLocks,'meleeLocked',livePilot)||!cue(s.campers,'camped',livePilot)||
+     !cue(s.executions,'executed',q=>q.dead&&!q.peer)||
+     !cue(s.slams,'slam',p=>p.discharge?.gun===fang))return false;
   const airDashes=s.airDashes??[];
   if(!Array.isArray(airDashes)||airDashes.length>next.length)return false;
   for(const entry of airDashes){
@@ -1971,7 +1988,7 @@ const arena={
    }
    if(!old.dead&&p.dead){
     leaveRemains(p,8);
-    spray(p.x,p.y,p.z+.52,fire,18,3);sound('fall',.42,p,local)
+    killSpray(p);sound('fall',.42,p,local)
    }
    const d=p.discharge;
    let fired;
@@ -2003,6 +2020,11 @@ const arena={
     }
    }
    if(p===local){
+    if(old.camped&&!p.camped&&!p.dead&&p.deaths===old.deaths)learnedMoves.add('move');
+    if(p.slam)learnedMoves.add('blast');
+    if(p.cut>s.t&&p.cut!==old.cut){
+     learnedMoves.add('execute');sound('gib')
+    }
     const struck=p.incoming&&p.incoming.at!==old.incoming?.at;
     if(p.deaths===old.deaths&&!!p.dead===!!old.dead)p.flinch=old.flinch;
     if(p.dead)p.angle=old.angle;
@@ -2311,7 +2333,7 @@ function resetCombat(p){
    cable:null,hook:null,hookReady:0,fixedHook:false,wallUsed:false,glide:0,carryUntil:0,speedUntil:0,safeUntil:0,cut:0,freeze:0})
 }
 function spawn(p,start,population=populationSize()){
- p.slam=false;p.shove=null;
+ p.slam=p.executed=false;p.shove=p.finish=p.post=null;
  p.frostUntil=0;p.airFrag=p.arc=p.discharge=p.marker=null;
  Object.assign(p,{stagger:0,fired:false,rushLine:null,grounded:0,exposed:0,broken:false,charging:0,previousHit:null,regen:0});
  if(human(p))resetCombat(p);
@@ -2357,12 +2379,12 @@ const solo=p=>!room&&p===me&&!!p;
 const frenzy=(p=me)=>p?.frenzyUntil>clock;
 const executable=q=>!human(q)&&!q.dead&&q.immune<=0&&(q.id===impId&&q.hp<=power[1]||q.stagger>clock);
 function gainHeat(n,p=me){
- if(!human(p)||p.dead||frenzy(p))return;
+ if(!human(p)||p.dead||frenzy(p)||camping(p))return;
  p.lastHeat=clock;
  p.heat=min(100,p.heat+n);
  if(p.heat===100){
   p.frenzyUntil=clock+6;p.blast=true;
-  if(solo(p)){sound('power');alertFight('RIFTBURN / '+weaponNames[fang]+' BLAST')}
+  if(solo(p))sound('power')
  }
 }
 function clickHook(){
@@ -2383,7 +2405,7 @@ function hook(down){
    me.pendingHook=clock+.55
   }
   const target=grapple(me,look);
-  if(target?.ledge&&ledgeGrapples<2)ledgeGrapples++
+  if(target)learnedMoves.add(target.launch?'boost':target.tow?'pull':target.ledge?'ledge':target.fixed?'floor':'enemy')
  }
 }
 // Check body clearance along the pull as well as sight to the aim point.
@@ -2442,7 +2464,7 @@ function hookSurface(p,pitch){
  if(tow)return {fixed:true,launch:true}
 }
 function hookTarget(p,pitch){
- if(p.dead||p.hook||p.hookReady>clock)return;
+ if(p.dead||p.finish||p.hook||p.hookReady>clock)return;
  let best,range=14;
  for(const q of players){
   const d=dist(q,p);
@@ -2466,7 +2488,7 @@ function grapple(p,pitch){
  p.fixedHook=!!q.fixed;
  p.grappleExit=null;
  p.hookReady=clock+hookDelay;
- if(q.launch)return hookBoost(p,p.angle,pitch);
+ if(q.launch){hookBoost(p,p.angle,pitch);return q}
  const range=hypot(dist(p,q),q.z-p.z);
  const cast=.22+min(1,range/20)*.08,reel=.43+min(1,range/20)*.48;
  p.cable={age:0,cast,reel};
@@ -2525,7 +2547,9 @@ function wallKick(p){
  const wall=kickWall(p);
  if(!wall)return false;
  p.wallUsed=true;p.vx=-wall[0]*9;p.vy=-wall[1]*9;p.vz=14;
- p.boost=true;p.lift=0;p.hook=null;if(p===me)sound('jump');return true
+ p.boost=true;p.lift=0;p.hook=null;
+ if(p===me){learnedMoves.add('wall');sound('jump')}
+ return true
 }
 function perfectDodge(q,p){
  q.exposed=clock+1.25;p.speedUntil=clock+1;
@@ -2533,15 +2557,53 @@ function perfectDodge(q,p){
  if(solo(p)){alertFight('PERFECT DODGE');sound('pick')}
 }
 function quickFang(){
- if(!me||me.dead||winner||arenaWaiting())return;
+ if(!me||me.dead||me.finish||winner||arenaWaiting())return;
  if(room){if(canSlash)fangPressed=true;else notify('USE '+weaponNames[fang]+' / SLOT 0');return}
  quickStrike(me)
 }
-function quickStrike(p){
- if(p.ready[fang]>clock)return;
+// Prefer the stunned monster closest to the crosshair. Only E can start a
+// lunge, and only the simulation decides which target it can reach.
+function finishTarget(p){
+ let best,score=Infinity;
+ for(const q of players){
+  if(!(q.stagger>clock)||!executable(q)||abs(q.z-p.z)>.65)continue;
+  const d=dist(p,q),angle=abs(wrap(atan2(q.y-p.y,q.x-p.x)-p.angle));
+  if(d>4||angle>Math.PI/4||angle+d*.08>=score||!sight(p,q))continue;
+  if(d>weaponRange[fang]&&!clearPull(p,q.x,q.y,q.z))continue;
+  best=q;score=angle+d*.08
+ }
+ return best
+}
+function advanceFinish(p,dt){
+ const q=p.finish.target,d=dist(p,q);
+ if(!players.includes(q)||!executable(q)||!sight(p,q)||abs(q.z-p.z)>.65||clock>p.finish.until){
+  p.finish=null;return
+ }
+ // Sweep the normal player collider in short steps, including on slow frames.
+ const step=min(24*dt,max(0,d-.86)),n=Math.ceil(step/.12);
+ if(n){
+  const dx=(q.x-p.x)*step/(n*d),dy=(q.y-p.y)*step/(n*d);
+  for(let i=0;i<n;i++)move(p,dx,dy)
+ }
+ if(dist(p,q)<=weaponRange[fang]&&sight(p,q)){
+  p.finish=null;quickStrike(p,q)
+ }
+}
+function quickStrike(p,target){
+ if(p.dead||p.finish||p.ready[fang]>clock)return;
+ target??=finishTarget(p);
+ if(target&&dist(p,target)>weaponRange[fang]){
+  resetTrigger(p);
+  p.finish={target,until:clock+.21};
+  p.hook=p.cable=p.grappleExit=null;
+  p.vx=p.vy=0;
+  if(p.dash)p.dash.t=0;
+  if(solo(p))sound('jump',.6);
+  return
+ }
  const gun=p.gun,cool=p.cool;
  resetTrigger(p);p.gun=fang;p.cool=0;if(p===me)swap=0;
- shoot(p,p.angle);
+ shoot(p,p.angle,0,target);
  if(gun!==fang){
   p.gun=gun;p.lastGun=fang;p.cool=max(cool,.18)
  }
@@ -2593,6 +2655,7 @@ function rewardKill(p,q,gun,aerial,execution){
    .sort((a,b)=>p.ammo[a]/capacities[a]-p.ammo[b]/capacities[b])[0];
   const ammo=k==null?'':replenish(p,k,Math.ceil(refills[k]/2));
   if(execution){
+   if(solo(p))learnedMoves.add('execute');
    p.hp=min(p.spawnHealth,p.hp+25);
    p.safeUntil=clock+.38;p.cut=clock+.27;if(solo(p))flash=.21;
    sound('gib',1,q);sound('slash',1,q);color='#ff5832'
@@ -2786,8 +2849,19 @@ function route(a,b,tier=0){
  return path.reverse()
 }
 const pinned=p=>human(p)&&clock-p.anchor?.time>1.6;
-const mobile=p=>p.movingUntil>clock&&!pinned(p);
-const underPressure=p=>pinned(p)&&p.immune<=0&&players.some(q=>!q.dead&&q.target===p);
+const mobile=p=>p.movingUntil>clock&&!pinned(p)&&!camping(p);
+// Require a real change of position. Looking around, hopping in place or
+// shuffling on a roof cannot restart the grace period.
+function trackPost(p,dt){
+ const b=p.post;
+ if(!b||dist(p,b)>2.5||!p.air&&abs(p.z-b.z)>1){
+  if(solo(p)&&camping(p))learnedMoves.add('move');
+  p.post={x:p.x,y:p.y,z:p.z,time:0};return
+ }
+ b.time+=dt
+}
+const camping=p=>p.post?.time>=(p.post?.z>1.08?2.4:3.6)&&p.immune<=0;
+const underPressure=p=>camping(p)||pinned(p)&&p.immune<=0&&players.some(q=>!q.dead&&q.target===p);
 function follow(p,dt,speed){
  while(p.path.length&&dist(p.path[0],p)<.17)p.path.shift();
  const q=p.path[0];
@@ -2838,7 +2912,7 @@ function chooseTarget(p,priority,visible){
   if(q===p||q.dead||cloaked(q)||!hostile(p,q)||visible&&q.immune>0)continue;
   const player=human(q);
   if(foundPlayer&&!player)continue;
-  const score=priority(q);
+  const score=priority(q)-(camping(q)?6:0);
   if(foundPlayer===player&&score>=cost)continue;
   if(visible&&!sight(p,q))continue;
   best=q;cost=score;foundPlayer=player
@@ -3161,6 +3235,13 @@ function bot(p,dt){
 function spray(x,y,z,c,n,power){
  for(let i=0;i<n;i++)particles.push({x,y,z,c,vx:(rand()-.5)*power,vy:(rand()-.5)*power,vz:rand()*power*.8,t:.15+rand()*.35,size:.015+rand()*.04})
 }
+function killSpray(q){
+ const n=q.executed?30:11;
+ // Broad dark drops behind the fine, bright spray. Keep this client-side.
+ spray(q.x,q.y,q.z+.42,'#820615',n,3.8);
+ for(const bit of particles.slice(-n))bit.size*=2;
+ spray(q.x,q.y,q.z+.57,'#ff1b19',n*2,q.executed?7:4.5)
+}
 function boltImpact({x,y,z}){
  const {edge,body}=boltPalettes[layouts[mapId].theme];
  spray(x,y,z,edge,4,1.6);
@@ -3211,7 +3292,8 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  const gun=shot.gun??p.gun,execution=eligible&&gun===fang&&!shot.pulse&&executable(q);
  if(eligible){
   if(local)counterHit(q,gun,shot);
-  if(gun!==fang&&shot.air&&mobile(p))value*=1.25;
+  if(gun!==fang&&camping(p)&&dist(p,q)>5)value*=.5;
+  else if(gun!==fang&&shot.air&&mobile(p))value*=1.25;
   if(q.exposed>clock)value*=1.6;
   // Another pilot hitting the same target must not steal or reset a combo.
   const hits=q.previousHit??=new WeakMap(),previous=hits.get(p);
@@ -3221,6 +3303,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
   hits.set(p,{life:p.deaths,gun,time:clock});q.regen=clock+2;
   if(execution)value=q.hp+q.armor
  }
+ if(!lethal&&p!==q&&camping(q))value*=1.3;
  if(lethal&&p!==q)value=q.hp+q.armor;
  // Limit sudden damage from a bot
  // against a player, including blasts that land after the bot has respawned.
@@ -3253,7 +3336,6 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  }
  if(eligible&&!human(q)&&q.hp>0&&q.hp<=q.spawnHealth*.25&&!q.stagger){
   q.stagger=clock+1.6;q.rushLine=null;q.windup=q.charging=q.rush=q.threat=0;
-  if(local)alertFight('FINISH WITH '+weaponNames[fang])
  }
  const count=local?min(16,4+floor(v/10)):5;
  spray(q.x,q.y,q.z+.52,save?'#71cfff':'#e32812',count,1.9);
@@ -3291,7 +3373,8 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  }
  const upgrade=eligible&&rewardKill(p,q,shot.pulse?-1:gun,aerial,execution);
  if(showFrag(p,q)){feed.unshift(fragEvent(p,q,3.1));if(feed.length>3)feed.pop()}
- spray(q.x,q.y,q.z+.55,'#ac100b',24,4);spray(q.x,q.y,q.z+.45,gold,9,2);
+ q.executed=execution;
+ if(!room)killSpray(q);
  const gear=eligible&&!upgrade&&!human(q)&&q.id!==impId;
  dropFromEnemy(p,q,{gear,supplies:gun!==fang});
  leaveRemains(q,10);sound(p.gun===2?'gib':'fall',1,q);
@@ -3321,6 +3404,8 @@ function cycleWeapon(dir){
 function equip(p,k){
  const delay=p.heat>=75 ? .055 : .105;
  resetTrigger(p);p.gun=k;p.cool=p.ready?max(delay,p.ready[k]-clock):delay;
+ // A weapon picked up at the victim's feet must not erase the slash.
+ if(p.cut>clock){p.lastGun=fang;return}
  p.burst=-1;p.lastGun=null;
  if(p===me){swap=delay;sound('change')}
 }
@@ -3411,7 +3496,7 @@ function slamEffect(p,listener){
    vz:spark?2.7:1,t:spark?.36:.28,size:spark?.058:.105,c:spark?'#ff4612':i%2?'#ff9429':'#fff496'})
  }
 }
-function shoot(p,a,charge=0){
+function shoot(p,a,charge=0,finisher=null){
  const k=p.gun;
  if(p.dead||p.cool>0||winner||melee(p)||reloading(p))return;
  if(k!==fang&&supply(p,k)<=0){
@@ -3430,11 +3515,11 @@ function shoot(p,a,charge=0){
  shotSound(p,me,left);
  if(p===me){kick=arsenal[k].recoil;if([0,2,3].includes(k))sound('thump')}
  if(k===fang){
-  const target=meleeTarget(p,a);
-  const victims=p.blast&&frenzy(p)?players.filter(q=>inBlast(p,q)):null;
+  const target=finisher||meleeTarget(p,a);
+  const victims=!finisher&&p.blast&&frenzy(p)?players.filter(q=>inBlast(p,q)):null;
   if(victims?.length){
    p.blast=false;p.slam=true;
-   if(solo(p))slamEffect(p,p);
+   if(solo(p)){learnedMoves.add('blast');slamEffect(p,p)}
    for(const q of victims){
     damage(q,p,q===target?180:95,empowered(p),{gun:fang,air:p.air,pulse:q!==target});
     if(!q.dead){
@@ -3634,8 +3719,10 @@ function tick(dt){
  if(p.mag)for(const k of ranks){
   if(p.mag[k]===0&&p.ready[k]<=clock)fillMagazine(p,k)
  }
+ if(human(p))trackPost(p,dt);
  if(human(p)&&!frenzy(p)){
   if(p.heat===100){p.heat=0;p.blast=false}
+  else if(camping(p))p.heat=max(0,p.heat-18*dt);
   else if(clock-p.lastHeat>3)p.heat=max(0,p.heat-7*dt)
  }
  if(p.shove){
@@ -3644,7 +3731,8 @@ function tick(dt){
   move(p,s.x*push,s.y*push);
   if((s.t-=step)<=0)p.shove=null
  }
- if(p===me){
+ if(p.finish)advanceFinish(p,dt);
+ else if(p===me){
  let f=+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown),l=+!!keys.KeyD-!!keys.KeyA;
  p.angle=wrap(p.angle+dt*2.7*(+!!keys.ArrowRight-!!keys.ArrowLeft));
  drive(p,dt,f,l,keys.ShiftLeft||keys.ShiftRight);
@@ -3708,7 +3796,7 @@ let reduced,depthAt,displayWidth,displayHeight;
 let bearingKeys,skyRows,cachedPitch,cachedMid;
 const backdrop={};
 // Art follows activation, never speculative preparation of the next map.
-let drawEnemy;
+let drawEnemy,model,modelAspect;
 // Feet stay on the projected floor. Body collision and weapon traces are unchanged.
 const actorHeights=[1.1,.78*1.14,1.02*1.08,1.04*1.1,.91*1.17,1.1*1.08];
 let pickupSprites,plates,fieldArt,portals;
@@ -4382,6 +4470,10 @@ function world(){
  // pickups or shots during a connection retry or the between-map countdown.
  if(arenaWaiting()){hud(h);return}
  const list=[],labels=[],fighters=[];
+ const meleeReady=!m.dead&&!m.finish&&(!room||canSlash)&&!(m.ready?.[fang]>clock||m.meleeLocked);
+ const focus=meleeReady&&finishTarget(m);
+ const charged=meleeReady&&m.blast&&frenzy(m);
+ let close=false;
  let discharge;
  function project(p,z,size,img,extra={}){
  const x=p.x-m.x,y=p.y-m.y,forward=x*cs+y*sn,right=y*cs-x*sn;
@@ -4413,7 +4505,9 @@ function world(){
   const height=heights[tier];
   const hover=tier===4?.09+.035*sin(q.anim):0;
   const sprite=q.peer?null:currentArt.enemy(q,m,tier,clock);
-  project(q,q.z+height*.5+hover,height,sprite,{q,aspect:q.peer?modelAspect:undefined,shadow:true,light:holdsPower(q)&&!phantom(q)?powers[powerDrop.kind].color+'6b':null})
+  const blast=charged&&inBlast(m,q);
+  if(blast)close=true;
+  project(q,q.z+height*.5+hover,height,sprite,{q,blast,aspect:q.peer?modelAspect:undefined,shadow:true,light:holdsPower(q)&&!phantom(q)?powers[powerDrop.kind].color+'6b':null})
  }
  if(powerDrop?.x!=null){
   const d=powerDrop;
@@ -4495,7 +4589,7 @@ function world(){
  for(let p of particles)project(p,p.z,p.size,null,{color:p.c});
  list.sort((a,b)=>b.d-a.d);
  g.save();g.beginPath();g.rect(0,0,w,h);g.clip();
- for(let {X,Y,s,d,img,q,corpse,light,pickup,shadow,color,aspect,baseY,rail,flip,rift} of list){
+ for(let {X,Y,s,d,img,q,corpse,light,pickup,shadow,color,aspect,baseY,rail,flip,rift,blast} of list){
  if(rail){
   const {x,y,heat}=rail,size=clamp(s,1,4.5);
   g.globalAlpha=heat;
@@ -4505,7 +4599,8 @@ function world(){
   g.globalAlpha=1
   continue
  }
- const aura=pickup?s*.72:holdsPower(q)&&!phantom(q)?min(32,max(4,s*.2)):0;
+ const stunned=q?.stagger>clock;
+ const aura=pickup?s*.72:blast||stunned?min(26,max(5,s*.16)):holdsPower(q)&&!phantom(q)?min(32,max(4,s*.2)):0;
  let wide=s*(aspect||(img?img.width/img.height:1)),l=max(0,floor(X-wide*.5-aura)),r=min(w,Math.ceil(X+wide*.5+aura));
  if(l>=r)continue;
  if(color){
@@ -4547,6 +4642,7 @@ function world(){
  }
  if(clip)g.clip();
  if(phantom(q)){
+  if(blast)glow(X,Y,s*.74,'#ffb518ce');
   powerArt.cloak(g,img,X,Y,wide,s,viewTime);g.restore();continue
  }
  if(flip||img.flip){g.translate(2*X,0);g.scale(-1,1)}
@@ -4557,6 +4653,8 @@ function world(){
   // Leave the painted face clear. Keep the halo inside the wall mask.
   glow(X,Y,s*1.1,pickup+'a0');
   if(s<img.height){g.imageSmoothingEnabled=true;g.imageSmoothingQuality='medium'}
+ }else if(blast||stunned){
+  scenery.highlightEnemy(g,glow,drawSprite,img,X,Y,wide,s,viewTime,blast,stunned,q===focus);
  }else if(aura){
   const tint=powers[powerDrop.kind].color;
   glow(X,Y,s*.76,tint+'ed');
@@ -4564,8 +4662,8 @@ function world(){
   drawSprite(img,X,Y,wide,s);
   g.shadowColor='#fff1a1';g.shadowBlur=min(8,max(2,s*.035))
  }
- if(chilled(q))g.filter='grayscale(1) sepia(1) hue-rotate(155deg) saturate(4)';
- else if(q&&q.stagger>clock)g.filter='brightness('+ (1.45+.45*sin(clock*24))+') sepia(1) saturate(6)';
+ if(blast||stunned)g.filter='brightness(123%) saturate(135%)';
+ else if(chilled(q))g.filter='grayscale(1) sepia(1) hue-rotate(155deg) saturate(4)';
  else if(q?.windup>0)g.filter='brightness(180%) saturate(180%)';
  else if(q&&q.hurt>(q.peer?0:.07))g.filter='brightness(180%)';
  if(q&&!q.peer)drawEnemy(g,img,layout.theme,q,viewTime,X,Y,wide,s,glow);
@@ -4592,7 +4690,6 @@ function world(){
    const v=Y+s*.28,r=max(2,s*.044);
    glow(X,v,r*3,'#ff5a0ac9');poly('#fff573',X-r,v,X,v-r,X+r,v,X,v+r)
   }
-  if(q.stagger>clock)glow(X,Y,s*.64,'#ff7b116b')
  }
  g.restore();
  let center=depthAt(floor(X),floor(Y));
@@ -4600,7 +4697,7 @@ function world(){
  if(X>=0&&X<w&&Y>=0&&Y<h&&center>=d){
   if(light&&(quality>=.4||q||s>=16))glow(X,Y-s*.1,min(s*1.1,h*.54),light);
   if(q&&(!room||q.stagger>clock||q.exposed>clock)){
-   const label=q.stagger>clock?weaponNames[fang]:q.charging>clock?weaponNames[1]:q.exposed>clock?'EXPOSED':'';
+   const label=stunned?'':q.charging>clock?weaponNames[1]:q.exposed>clock?'EXPOSED':'';
    if(label)heavy(label,X,max(1,Y-s*.6-10),1,gold,'center');
    if(q.hp<q.spawnHealth){
     rect(X-16,Y-s*.53,32,2,black);
@@ -4631,6 +4728,7 @@ function world(){
  const recoil=round((visibleGun(m)===3?21:10)*size*kick)*(opts.shake?1:0);
  if(m.cut>clock){
   const progress=1-(m.cut-clock)/.27;
+  scenery.bloodSplash(g,w,h,progress);
   line(w*.18,h*(.12+progress*.5),w*.82,h*(.46+progress*.5),currentArt.flashes[0]+'99',6);
   line(w*.18,h*(.12+progress*.5),w*.82,h*(.46+progress*.5),'#ffecbe',2)
  }
@@ -4688,7 +4786,7 @@ function world(){
  }else if(!nextIn){
  deathView(m,w,h,fall)
  }
- g.restore();hud(h,pickupAge,ready);return !cached
+ g.restore();hud(h,pickupAge,ready,meleeReady,focus,close);return !cached
 }
 function statusPlate(w){
  rect(0,0,w,50,gradient(0,50,'#30252a','#1c161b','#120f13'));
@@ -4941,7 +5039,7 @@ function paintStatus(p){
  }
  g.restore()
 }
-function hud(h,pickupAge,ready){
+function hud(h,pickupAge,ready,meleeReady,focus,close){
  const p=me;
  const key=[W,mapId,p.gun,p.ammo,p.mag?.[p.gun],boosted(p),p.owned,p.hp,p.armor,p.kills,streak].join('|');
  if(key!==statusKey){
@@ -5041,9 +5139,8 @@ function hud(h,pickupAge,ready){
  if(showHeat){
   const onlineMoves=!room||canGrapple;
   const wall=onlineMoves&&p.airJumped&&kickWall(p);
-  const target=(!room||canSlash)&&meleeTarget(p,p.angle);
-  const close=p.blast&&players.some(q=>inBlast(p,q));
-  const hint=combatHint(p,viewTime,pad.enabled,ready,wall,target&&executable(target),p.frenzyUntil-clock,ledgeGrapples,close);
+  const target=meleeReady&&!p.blast&&meleeTarget(p,p.angle);
+  const hint=combatHint(p,viewTime,pad.enabled,ready,wall,focus||target&&executable(target),meleeReady?p.frenzyUntil-clock:0,close,room?p.camped:camping(p));
   scenery.drawCombatHud({rect,txt},p,W,h,clock,ready,hint,hookHeld&&!clickUntil)
  }
  if(showMap&&!arenaWaiting())automap();
@@ -5654,14 +5751,14 @@ const match=matchLoader(async()=>{
  ]);
  scenery=environmentArt;
  drawEnemy=scenery.createEnemyLighting(surface);
- combatHint=scenery.combatHints();
+ combatHint=scenery.combatHints(learnedMoves);
  portals=gatePixels;
  await yieldPaint();
  ({plates,fieldArt}=scenery.launchArt(launchSheet,surface,lifts));
  powerArt=visuals.createPowerEffects(surface,powers);
  collectibles=collectibleArt(surface,sheet,ammoColors,powers,supplyColors);
  drawWeapon=renderer.createWeaponView(surface,collectibles);
- firingFrame=renderer.firingFrame;
+ ({model,modelAspect,firingFrame}=renderer);
  if(body)suitArt={body:tintedSprites(body,surface,128,160,40),base:tintedSprites(body,surface,40),
   faces:(paint,i)=>headPage.peek(i>>3).faces(paint,i%8),
   turns:(paint,id)=>id<4?turns(paint,id):headPage.peek((id-4)>>3).turns(paint,(id-4)%8)};

@@ -32,6 +32,82 @@ simulate(`
  console.log('Executions, stagger, counters, grapple, wall jump, dash cap, armor and frenzy passed')
 `);
 simulate(`
+ for(const id of layouts.keys()){
+  startMatch(id);clock=4;drops=[];
+  const q=players[1];players=[me,q];q.id=ravagerId;
+  spawn(me,{x:3.5,y:2.5});spawn(q,{x:7.3,y:2.5});
+  me.angle=me.immune=q.immune=q.armor=0;me.hp=30;
+  damage(q,me,80);gainHeat(100);
+  assert.equal(finishTarget(me),q);
+  quickFang();assert(me.finish&&!q.dead&&me.blast);
+  tick(.02);assert(me.x>3.5&&me.x<4.1&&!q.dead);
+  for(let i=0;i<8;i++)tick(.02);
+  assert(q.dead&&q.executed&&!me.finish&&me.blast);
+  assert.equal(me.hp,55);assert(showingSlash(me)&&me.cut>clock);
+  assert(dist(q,me)>.6&&dist(q,me)<=weaponRange[fang]);
+  assert(learnedMoves.has('execute')&&!learnedMoves.has('blast'));
+  particles=[];killSpray(q);const spraySize=particles.length;
+  particles=[];killSpray({...q,executed:false});assert(spraySize>2*particles.length)
+ }
+ startMatch(0);const q=players[1];players=[me,q];q.id=ravagerId;
+ spawn(me,{x:7.5,y:1.5});spawn(q,{x:8.5,y:3.5});me.angle=1;
+ q.stagger=clock+1;q.immune=0;
+ assert(!sight(me,q)&&!finishTarget(me),'Walls block the lunge');
+ spawn(me,{x:3.5,y:2.5});spawn(q,{x:7.3,y:2.5});
+ q.immune=0;q.stagger=clock+1;me.angle=Math.PI;assert(!finishTarget(me));
+ me.angle=0;quickFang();assert(me.finish);
+ q.dead=1;tick(.02);assert(!me.finish&&!me.cut&&!me.kills);
+ console.log('Stunned targets, safe approach, execution rewards, blood and interrupted slashes passed')
+`);
+
+simulate(`
+ startMatch();room={ready:true};arena.roster('host',[['peer',{suit:1}]]);
+ const p=players.find(q=>q.peer==='peer'),q=players.find(q=>!human(q));clock=4;
+ players=[me,p,q];q.id=ravagerId;
+ spawn(me,{x:1.5,y:1.5});spawn(p,{x:3.5,y:2.5});spawn(q,{x:7.3,y:2.5});
+ q.immune=q.armor=p.immune=p.angle=0;damage(q,p,80);p.hp=35;
+ const before=arena.snapshot();
+ arena.input('peer',[0,0,0,0,0,1|quickBit,0,0]);
+ arena.input('peer',[0,0,0,Math.PI,0,1,0,0]);tick(.02);
+ assert(p.finish&&arena.snapshot().meleeLocks.includes(p.slot));
+ for(let i=0;i<8;i++)tick(.02);
+ assert(q.dead&&p.hp===60&&p.cut>clock);
+ const after=arena.snapshot();assert.deepEqual(after.executions,[q.slot]);
+ assert(arena.receive('peer',before));
+ assert(!arena.receive('peer',{...after,executions:[p.slot]}));
+ assert(!arena.receive('peer',{...after,executions:[q.slot,q.slot]}));
+ assert(arena.receive('peer',after));assert(me.meleeLocked&&learnedMoves.has('execute'));
+ const bloodCount=()=>particles.filter(b=>b.c==='#ff1b19').length;
+ const count=bloodCount();assert(count>30);
+ assert(arena.receive('peer',after));assert.equal(bloodCount(),count);
+ assert(arena.receive('peer',{...after,executions:undefined,meleeLocks:undefined,campers:undefined}));
+ console.log('Arena lunge honors the press direction, validates cues and emits one execution burst')
+`);
+
+simulate(`
+ startMatch();const q=players[1];players=[me,q];q.id=ravagerId;
+ spawn(me,{x:3.5,y:2.5});spawn(q,{x:11.5,y:2.5});
+ me.immune=me.armor=q.immune=q.armor=0;
+ me.z=2.16;me.heat=50;
+ trackPost(me,0);
+ for(let i=0;i<47;i++){me.x=i%2?3.5:5;trackPost(me,.05)}
+ assert(!camping(me));me.air=true;me.z+=2;trackPost(me,.1);assert(camping(me));
+ assert(underPressure(me));gainHeat(12);assert.equal(me.heat,50);
+ damage(q,me,40);assert.equal(q.hp,80);
+ me.x=6.1;trackPost(me,.01);assert(!camping(me)&&learnedMoves.has('move'));
+ damage(q,me,40);assert.equal(q.hp,40);
+ spawn(me,{x:3.5,y:2.5});me.immune=0;trackPost(me,0);
+ trackPost(me,3);assert(!camping(me));trackPost(me,.7);assert(camping(me));
+ me.heat=60;tick(.02);assert(me.heat<60);
+ room={ready:true};arena.roster('host',[['peer',{suit:1}]]);
+ const p=players.find(q=>q.peer==='peer');spawn(p,{x:3.5,y:2.5});
+ p.immune=p.armor=0;trackPost(p,0);trackPost(p,4);damage(p,me,10);
+ assert.equal(p.hp,87);assert(arena.snapshot().campers.includes(p.slot));
+ spawn(p,{x:3.5,y:2.5});assert(!camping(p));
+ console.log('Perch pressure resists shuffling and hopping, clears on relocation and applies in arenas')
+`);
+
+simulate(`
  startMatch();clock=4;
  const [,front,rear,guard]=players;players=[me,front,rear,guard];
  const place=(p,x,y=1.5)=>{
@@ -461,12 +537,22 @@ simulate(`
 
 {
  const assert=require('node:assert/strict');
+ const {highlightEnemy,bloodSplash}=require('../src/environments.js');
+ const shades=[],marks=[],glows=[];
+ const g={save(){},restore(){},fillRect(...r){marks.push(r)}};
+ function highlight(blast,stunned,focus){
+  highlightEnemy(g,(x,y,r,c)=>glows.push(c),()=>shades.push(g.shadowColor),{},160,90,52,60,1,blast,stunned,focus)
+ }
+ highlight(true,false,false);assert.equal(shades[0],'#ffb518');assert(!marks.length);
+ highlight(false,true,false);assert.equal(shades[2],'#36f5ff');assert(!marks.length);
+ highlight(true,true,true);assert.equal(shades.at(-1),'#f4ffff');assert(marks.length&&glows.includes('#ffb208f5'));
+ marks.length=0;bloodSplash(g,640,310,.4);assert(marks.length>30&&marks.every(r=>r.every(Number.isFinite)));
  const {combatHints,drawCombatHud}=require('../src/combat-hints.js');
  for(const touch of [false,true]){
-  const hint=combatHints(),p={heat:100,blast:true,frenzyUntil:6,hookReady:2.5};
-  const action=hint(p,0,touch,true,true,true,5.8);
+  const learned=new Set(),hint=combatHints(learned),p={heat:100,blast:true,frenzyUntil:6,hookReady:2.5};
+  const action=hint(p,0,touch,true,true,false,5.8);
   assert.deepEqual(action,[touch?'TAP MELEE':'PRESS E','EXPLOSIVE MELEE','6S','CHAINBREAKER / GET CLOSE TO ENEMIES']);
-  assert.equal(hint(p,.5,touch,null,false,false,5.5,0,true)[3],'CHAINBREAKER / IN RANGE');
+  assert.equal(hint(p,.5,touch,null,false,false,5.5,true)[3],'CHAINBREAKER / IN RANGE');
   const words=[];
   drawCombatHud({rect(){},txt(s){words.push(s)}},p,550,310,0,false,action);
   assert.deepEqual(words,[action[3],...action.slice(0,3)]);
@@ -475,7 +561,7 @@ simulate(`
   const ledge={fixed:true,ledge:true};
   const prompt=[touch?'HOLD HOOK':'PRESS MIDDLE MOUSE BUTTON','GRAPPLE TO LEDGE'];
   for(const blast of [false,true]){
-   const both=hint({...p,blast},1.5,touch,ledge,false,true,5.8);
+   const both=hint({...p,blast},1.5,touch,ledge,false,!blast,5.8);
    const lines=[];
    drawCombatHud({rect(){},txt(s,x,y){lines.push([s,y])}},p,550,310,3,ledge,both);
    assert.deepEqual(lines.map(([text])=>text),[...(blast?words:[action[0],'EXECUTE +HP']),...prompt]);
@@ -487,18 +573,25 @@ simulate(`
   p.cable={age:.4,cast:.24};
   assert.deepEqual(hint(p,3.2,touch,false),[touch?'TAP UP':'SPACE','JUMP ON LANDING']);
   p.cable.jump=true;assert(!hint(p,3.3,touch,false));p.hook=null;
-  assert.deepEqual(hint(p,19,touch,ledge,false,false,0,1),prompt);
+  assert.deepEqual(hint(p,19,touch,ledge,false,false,0),prompt);
   assert.equal(hint(p,20,touch,{})[1],'GRAPPLE TO ENEMY');
   for(const time of [20.1,22.6,34,120]){
-   assert.deepEqual(hint(p,time,touch,ledge,false,false,0,1),prompt);
+   assert.deepEqual(hint(p,time,touch,ledge,false,false,0),prompt);
   }
-  assert(!hint(p,121,touch,ledge,false,false,0,2));
-  assert(!hint(p,150,touch,ledge,false,false,0,2));
+  assert.deepEqual(hint({...p,air:true},120.5,touch,ledge),prompt);
+  learned.add('ledge');
+  assert(!hint(p,121,touch,ledge,false,false,0));
+  assert(!hint(p,150,touch,ledge,false,false,0));
   assert(!hint(p,151,touch,{fixed:true}),'No ledge prompt on a flat floor');
-  assert.deepEqual(hint({...p,air:true},152,touch,ledge,false,false,0,0),prompt);
+  hint({...p,slam:true,cut:2},152,touch);
+  assert(!hint({...p,blast:true},152.2,touch,ledge,false,false,6),'A used blast keeps the glow only');
+  assert(!hint(p,152.4,touch,ledge,false,true,0),'Execution control stays learned');
+  assert.equal(combatHints()({...p,blast:true},0,touch,false,false,true,6)[1],'EXECUTE +HP');
   p.air=p.airJumped=true;
   assert.equal(hint(p,153,touch,false,true)[1],'WALL KICK');
   p.wallUsed=true;assert(!hint(p,154,touch,false,true));
+  const warn=()=>hint({heat:0},155,touch,null,false,false,0,false,true);
+  assert(warn());learned.add('move');assert(!warn());
   const air=combatHints();
   assert.equal(air({air:true},1,touch)[1],'DOUBLE JUMP');
   assert.equal(air({air:true,airJumped:true},6,touch)[1],'KICK OFF A WALL');
@@ -515,22 +608,21 @@ simulate(`
   assert(hookTarget(me,look).ledge)
  };
  spawn(me,{x:18.5,y:2.5});me.angle=0;look=5;clickHook();
- assert.equal(ledgeGrapples,0,'An open-air boost is not a ledge grapple');
+ assert(learnedMoves.has('boost')&&!learnedMoves.has('ledge'));
  spawn(me,{x:19.5,y:9.5});me.angle=0;look=1;clickHook();
- assert(me.hook.tow);assert.equal(ledgeGrapples,0);
- aim();clickHook();assert.equal(ledgeGrapples,1);
- for(let i=0;i<100;i++){clock+=.01;drive(me,.01,0,0,false);gravity(me,.01)}
- clickHook();assert.equal(ledgeGrapples,1,'Cooldown clicks must not advance the lesson');
- pause();play();aim();assert.equal(ledgeGrapples,1);
- startMatch(1);assert.equal(ledgeGrapples,1,'Changing maps keeps the lesson progress');
- startMatch(0);players=[me];aim();
- room={ready:true,leave(){}};canGrapple=canAnchor=canTow=true;
- clickHook();assert.equal(ledgeGrapples,2);
- for(let i=0;i<10;i++)arena.controls();
- assert.equal(ledgeGrapples,2);
+ assert(me.hook.tow&&learnedMoves.has('pull')&&!learnedMoves.has('ledge'));
+ aim();me.hookReady=clock+1;clickHook();assert(!learnedMoves.has('ledge'));
+ me.hookReady=0;clickHook();assert(learnedMoves.has('ledge'));
+ pause();play();aim();assert(learnedMoves.has('ledge'));
+ startMatch(1);assert(learnedMoves.has('ledge'));
  disconnect();startMatch(0);players=[me];aim();
- assert.equal(ledgeGrapples,0,'Leaving and joining again restarts the lesson');
- console.log('Ledge lesson counts local casts across lives and resets on leaving')
+ assert.equal(learnedMoves.size,0);
+ room={ready:true,leave(){}};canGrapple=canAnchor=canTow=true;
+ clickHook();assert(learnedMoves.has('ledge'));
+ for(let i=0;i<10;i++)arena.controls();
+ assert.equal(learnedMoves.size,1);
+ disconnect();assert.equal(learnedMoves.size,0);
+ console.log('One successful grapple teaches its control until the next session')
 `);
 
 simulate(`
