@@ -349,3 +349,41 @@ require('./simulation.cjs')(`
  assert(arena.receive('other',{...ammo,r:ammo.r+1}));assert(!me.supplyPickup);
  console.log('Network collections play once for the collector, skip joins and validate before replacing the world')
 `);
+
+require('./simulation.cjs')(`
+ for(const online of [false,true])for(let m=0;m<layouts.length;m++){
+  room=null;startMatch(m);
+  if(online){room={ready:true};arena.roster('host',[])}
+  const q=players.find(p=>!human(p));
+  const site=locations.find(d=>!travel[navIndex(d)]&&dist(me,d)>3);
+  const kill=id=>{
+   q.id=id;spawn(q,site);q.immune=0;
+   damage(q,me,500,false,{gun:fang});
+  };
+  kill(ravagerId);kill(veilId);
+  assert.deepEqual(enemyDrops.map(d=>d.gun),[0,5]);
+  assert(enemyDrops.every(d=>d.k==='w'&&inReach({...me,peer:'pilot',...site,z:ground(site.x,site.y)},d)));
+  kill(bastionId);assert.equal(powerDrop.kind,'HASTE');assert.equal(dist(powerDrop,site),0);
+  const orb=powerDrop;
+  kill(skeletonId);assert.equal(powerDrop,orb);assert.equal(enemyDrops.at(-1).gun,2);
+  if(online){
+   const state=JSON.parse(JSON.stringify(arena.snapshot()));
+   assert.deepEqual(state.weaponDrops,[0,1,2]);
+   for(const weaponDrops of [[0,0],[3],['1'],[-1]])assert(!arena.receive('host',{...state,weaponDrops}));
+   assert(arena.receive('host',state));assert(enemyDrops.every(d=>d.k==='w'));
+   assert.equal(powerDrop.kind,'HASTE');
+   delete state.weaponDrops;assert(arena.receive('host',state));
+   assert(enemyDrops.every(d=>d.k==='i'))
+  }else{
+   players=[me];spawn(me,site);tick(.01);
+   assert(hasPower(me,'HASTE')&&available(me,0)&&available(me,5)&&available(me,2));
+   assert.equal(enemyDrops.length,0);
+   kill(bastionId);assert(hasPower(me,'HASTE'));assert.equal(enemyDrops[0].gun,3);
+   nextDrop=clock+1;clock=powerDrop.until;updatePowerDrop();assert(!powerDrop);
+   updatePowerDrop();assert.equal(powerDrop.until,clock+dropWarning);
+   powerDrop=null;kill(skeletonId);assert.equal(powerDrop.kind,'OVERDRIVE');
+   claimPower(me);assert(boosted(me))
+  }
+ }
+ console.log('Monster weapons, contested elite powers, heavy fallbacks and legacy snapshots passed')
+`);

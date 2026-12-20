@@ -262,7 +262,7 @@ test('timed magazines and legacy reloads animate on every map',()=>{
    render(0,{mag});
    assert.deepEqual(render(insert,{mag}),[]);
    mag[gun]=0;
-   assert.deepEqual(render(2,{mag,cool:.4}),[art.reload[item]]);
+   assert.deepEqual(render(2,{mag,cool:weapons[base].reload*.25}),[art.reload[item]]);
    assert.deepEqual(render(2,{mag,cool:0}),[])
   }
  }

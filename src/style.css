@@ -11,7 +11,8 @@ aside button:hover,aside button:focus{background:#833c1d}
   font:bold 16px monospace;text-transform:uppercase;touch-action:pan-y pinch-zoom;
 }
 #join::backdrop,#invite::backdrop{background:#080307bf;backdrop-filter:blur(4px)}
-#join form{max-height:calc(100dvh - 54px);overflow:auto;padding:0 var(--gutter) var(--gutter)}
+#join form{max-height:calc(100dvh - 54px);overflow:auto;scrollbar-width:none;padding:0 var(--gutter) var(--gutter)}
+#join form::-webkit-scrollbar{display:none}
 #join header,#invite header{
   position:relative;isolation:isolate;overflow:hidden;
   margin:0 calc(-1 * var(--gutter)) 22px;padding:clamp(14px,50dvh - 337px,31px) var(--gutter);

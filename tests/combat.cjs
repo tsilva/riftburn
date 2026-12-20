@@ -204,3 +204,31 @@ simulate(`
  assert(!me.mag);
  console.log('Holstered reload, pickups, spawn and arena magazine snapshots passed')
 `);
+
+simulate(`
+ for(let m=0;m<layouts.length;m++){
+  startMatch(m);clock=4;opts.skill=1;
+  const q=players[1];players=[me,q];
+  const lane={x:3.5,y:2.5};
+  spawn(me,lane);me.immune=me.cool=me.armor=me.angle=0;me.hp=50;
+  spawn(q,{x:7.5,y:2.5});
+  for(let i=0;i<10;i++){clock+=.02;drive(me,.02,1,0,true)}
+  assert(mobile(me));me.mag[1]=1;me.ammo[1]=8;
+  shoot(me,0);
+  assert(q.dead);assert.equal(me.hp,55);assert.equal(me.mag[1],1);
+  assert.equal(me.ammo[1],8);assert.equal(me.cool,cooldown[1]);
+  q.id=ravagerId;spawn(q,{x:7.5,y:2.5});q.immune=q.armor=0;
+  jump(me);me.mag[1]=2;me.hookReady=clock+2;me.cool=0;shoot(me,0);
+  assert.equal(q.hp,82);q.hp=1;me.cool=0;shoot(me,0);
+  assert(q.dead);assert.equal(me.hp,64);assert.equal(me.hookReady,0);
+  spawn(q,{x:7.5,y:2.5});damage(me,q,50);
+  assert.equal(me.hp,34);assert(!me.safeUntil);
+  clock+=2;assert(pinned(me)&&!mobile(me));
+  damage(me,q,50);assert(me.dead);
+  spawn(me,{x:m===1?3.24:1.24,y:2.5});me.angle=Math.PI;
+  for(let i=0;i<120;i++){clock+=.02;drive(me,.02,1,0,true)}
+  assert(pinned(me)&&!mobile(me));
+  spawn(me,lane);assert(!pinned(me)&&!mobile(me))
+ }
+ console.log('Moving shots sustain the magazine, air kills refresh the hook, and wall pushing cannot earn protection')
+`);

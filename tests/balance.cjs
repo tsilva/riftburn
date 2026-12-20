@@ -170,7 +170,7 @@ simulate(`
  const q=players[1];q.peer='peer';q.id=0;
  spawn(me,{x:3.5,y:1.5});spawn(q,{x:5.5,y:1.5});q.immune=0;
  me.gun=0;me.ammo[0]=2;me.owned|=1;
- for(let i=0;i<2;i++){me.cool=0;shoot(me,0);if(!i)assert.equal(q.hp,62)}
+ for(let i=0;i<2;i++){me.cool=0;shoot(me,0);if(!i)assert.equal(q.hp,46)}
  assert(q.dead&&me.humanFrags===1);
  const item={x:4.6,y:1.5,until:10,k:'h'};
  assert(inReach(me,item)&&!inReach(me,{...item,until:undefined}));

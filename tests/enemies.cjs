@@ -1006,3 +1006,44 @@ require('./simulation.cjs')(`
  assert.equal(pilotLife(p,profile).nerves,0);
  console.log('Progressive pilot errors, smooth score changes, respawns and new rounds passed')
 `);
+
+require('./simulation.cjs')(`
+ for(let m=0;m<layouts.length;m++){
+  startMatch(m);
+  const p=players[1],walk=activeLevel.links;
+  players=[p];clock=4;
+  let previous=0;
+  // Execute every new edge using the same collision and gravity as a match.
+  for(const tier of [1,2,3,5]){
+   const graph=climbingLinks(walk,tier);
+   let count=0;
+   for(let i=0;i<graph.length;i++)for(const j of graph[i]){
+    if(walk[i].includes(j))continue;
+    const a=navPoint(i),b=navPoint(j);
+    assert(b.z>a.z+.181&&b.z-a.z<=tier*.72+.001);
+    assert(walk[j].includes(i));
+    assert.notEqual(route(a,b).length,1);
+    p.id=byDifficulty[tier-1];spawn(p,a);p.z=a.z;
+    p.path=route(p,b,tier);
+    assert.equal(p.path.length,1);assert(p.path[0].leap);
+    follow(p,1/30,3);assert(p.air&&p.vz>0);
+    for(let f=0;f<60&&p.landing;f++){
+     bot(p,1/30);gravity(p,1/30);
+     assert(free(p.x,p.y)&&p.z<=headroom(p.x,p.y,p.z)+.001);
+     assert(p.z>=standingZ(p.x,p.y,activeLevel,playerRadius,p.z)-.001)
+    }
+    assert(!p.air&&abs(p.z-b.z)<.001&&dist(p,b)<.2);
+    count++
+   }
+   assert(count>previous);previous=count
+  }
+  seed=230;opts.skill=1;startMatch(m);clock=4;
+  const [x,y]=[[11.5,18.5],[20.5,17.5],[25.5,20.5]][m];
+  spawn(me,{x,y});me.immune=0;
+  const height=me.z;
+  for(let f=0;f<900&&me.armor===25;f++)tick(1/45);
+  assert(me.armor<25&&me.z===height);
+  assert(players.some(p=>p!==me&&p.id===impId&&!p.air&&abs(p.z-height)<.56&&dist(p,me)<1))
+ }
+ console.log('Tiered jumps clear every legal ledge and swarm patrols reach all three upper decks')
+`);

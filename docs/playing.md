@@ -112,6 +112,10 @@ In solo and online play, enemies go after a visible player whose spawn shield is
 - **Gunship (4)** locks onto a player and flies over walls to follow them. It backs off if you move underneath it. It cannot shoot within 2.4 tiles or from more than about 18 degrees above you. Thurible fires three orange fireballs straight at you. Manta fires violet orbs from alternating wings, then down the middle. Bellows sweeps turquoise plasma from left to right. All three volleys travel at seven meters per second and stop on impact without exploding.
 - **Hunter (5)** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Sidestep its four-shot bursts. Its bolts match the gunship’s color and fly at nine meters per second. It can also pick up rockets and aim ahead of you, so change direction when it fires one.
 
+Swarm patrols climb the upper decks even when they lose sight of you. Watch the ledges. Swarm enemies can jump up 0.72 m, chargers 1.44 m, skirmishers 2.16 m and hunters 3.6 m. They need a clear takeoff and landing. Gunships can fly over cover.
+
+**Keep moving.** Running or strafing faster than 3 m/s reduces monster damage by 20%, with a brief grace period through turns. Stay within a meter of the same spot for 1.6 seconds and you lose that protection. Enemies close faster and shooters aim more tightly. Jumping straight up in place won’t shake them. Damage from other pilots is unchanged.
+
 Your spawn shield lasts 2.5 seconds or until you fire or swing your melee weapon. Bots give you time to react, and a single bot hit cannot defeat you at full health.
 
 In online rooms above eight players, **Guard** reduces incoming damage for five seconds after the shield ends, even if you ended it by attacking. You can hit each other immediately. The starting reduction scales with the room size, from 50% at 16 players to 75% at 20 or more. It fades steadily to zero. In a full room, Guard still absorbs 15% after four seconds. Firing again never restarts it. Your green meter shows the current reduction. A green bar under a rival's name shows theirs. Guard does not reduce your own blast damage or stop Berserk hits.
@@ -128,13 +132,15 @@ In solo and multiplayer, your free hand pulls in a medkit, locks an armor plate 
 
 ## Power drops
 
-A full online round has three power drops. Listen for warnings **10 to 14**, **50 to 54** and **90 to 94 seconds** into the fight. Offline, the first warning comes after **6 to 10 seconds** and the next comes 40 seconds later, give or take four seconds.
+A full online round normally has three scheduled power drops. Listen for warnings **10 to 14**, **50 to 54** and **90 to 94 seconds** into the fight. Offline, the first warning comes after **6 to 10 seconds** and the next comes 40 seconds later, give or take four seconds.
+
+Killing a gunship can also drop **Haste**. Killing a hunter can drop **Overdrive**. These bonus orbs appear immediately near the kill. If a scheduled warning comes due during a bonus orb or its effect, it waits until the power clears.
 
 The announcer calls “Drop inbound in three seconds!” When it lands, follow the colored diamond and distance on your screen. A side arrow tells you which way to turn, even with the minimap hidden. The distance is a straight line in meters, counting one map tile as one meter. The marker disappears when the orb expires or someone takes it. Run into the floating orb to claim it. Only pilots can collect it. The orb disappears after 20 seconds if nobody takes it. In solo play, the orb favors a visible spot four to nine meters away. In private matches with two or three pilots, it favors a spot within eleven meters of at least two living pilots and at least four meters from everyone alive. If no such spot is available, the arena uses the usual random placement.
 
 In solo and multiplayer, your hands react once when you collect a power. Berserk crushes the orb, Overdrive taps the weapon twice, and Vampire draws energy into your palm. Phantom makes your hands fade and return, Haste leaves gold trails, and Frostbite coats the weapon in ice before it shatters. With dual pistols, both weapons move together or in sequence. Firing interrupts the gesture immediately. Turn off **Shake** to skip these gestures.
 
-The arena draws from six powers in random order. Each online drop brings a different power. Long offline matches cycle through all six before reshuffling. Your timer shows how long your power lasts. You lose it on death.
+The arena draws scheduled drops from six powers in random order. Each scheduled online drop brings a different power. Long offline matches cycle through all six before reshuffling. Your timer shows how long your power lasts. You lose it on death.
 
 | Power | Duration | Screen effect | What it does |
 | --- | ---: | --- | --- |
@@ -189,14 +195,14 @@ All three maps share the same seven weapons. You start each life with **Chainbre
 
 The large ammo number shows rounds loaded. The smaller number after the slash shows your reserve. Your starting pistol holds **12 / 36**. When the magazine empties, **RELOAD** and a gold bar show how long until you can fire again. You can move, slash or switch guns while it fills. Switching back early leaves the remaining wait in place.
 
-| Slot | Weapon | Magazine | Time from last shot to ready |
-| --- | --- | ---: | ---: |
-| 1 | Starter pistol | 12 | 1.1 s |
-| 2 | Dual pistols | 16 | 1.3 s |
-| 3 | Shotgun | 4 | 1.4 s |
-| 4 | Coil | 4 | 1.3 s |
-| 5 | Piercing rifle | 2 | 1.5 s |
-| 6 | Rocket launcher | 1 | 1.7 s |
+| Slot | Weapon | Magazine | Between shots | Empty to ready |
+| --- | --- | ---: | ---: | ---: |
+| 1 | Starter pistol | 12 | 0.22 s | 0.85 s |
+| 2 | Dual pistols | 16 | 0.14 s | 1.00 s |
+| 3 | Shotgun | 4 | 0.46 s | 1.05 s |
+| 4 | Coil | 4 | 0.48 s | 1.20 s |
+| 5 | Piercing rifle | 2 | 0.61 s | 1.30 s |
+| 6 | Rocket launcher | 1 | Reload each shot | 1.45 s |
 
 With no reserve, the last shot switches you to the next loaded gun in slot order, wrapping from 6 to 1. Empty and unowned guns are skipped. When all guns are empty, you draw your melee weapon. Collect ammo to switch back to a loaded gun.
 
@@ -216,7 +222,7 @@ The **slot 4 coil** strikes every opponent in view within five meters. Keep the 
 
 The **slot 5 rifle** has no distance limit. Its bolts pierce fighters until they hit terrain. **Slot 6** rockets explode on impact or after flying 16 meters. The blast can reach another 2.65 meters.
 
-The **slot 3 shotgun** deals up to 63 damage per blast when all ten pellets connect. Two close-range blasts can defeat a player with 100 health and 25 armor once the shield ends. Crowded rooms can require another blast. Gravebell fires two overlapping fans on every map.
+The **slot 3 shotgun** deals up to 79 damage inside 2.6 meters when all ten pellets connect. Its close-range bonus fades to a base of 63 damage at four meters. Use the shotgun for one tough target and the coil for a crowd. Two close-range blasts can defeat a player with 100 health and 25 armor once the shield ends. Crowded rooms can require another blast. Gravebell fires two overlapping fans on every map.
 
 Look for the ammo shown next to your shot count. Each pack refills only its matching gun, up to capacity. If you have a full supply or lack the gun, the pack stays for another player. Each type has fixed locations in both the central court and outer wings. Plan a loop between them as the fight heats up.
 
@@ -234,7 +240,9 @@ Supply times assume one pilot. Each additional pilot shortens the wait for new g
 
 **Enemy drops.** When you kill a bot, look for a small medkit or ammo pack bouncing above the body. Any player can collect it once by passing within 1.15 tiles at roughly the same height with clear sight. Bots leave it alone. It blinks for the last two seconds and disappears after ten. Medkits restore up to 20 health. Ammo packs hold half the usual amount, rounded up.
 
-The drop depends on the killer’s supplies. Full health and full guns give no drop. Gunships and hunters always leave a useful pack if you need health or ammo and survive the kill. Solo melee kills give their own rewards instead.
+Chargers also drop **Gravebell** and skirmishers drop **Spite & Malice**. If another power is pending, on the ground or active, or there’s no suitable orb location, a gunship leaves **Kingslayer** and a hunter leaves **Hellmouth**. If the killer has full ammo for the usual reward, another weapon can drop instead. These guns follow Auto Equip and can be claimed by any pilot. A solo starter pistol upgrade goes straight into your hands or inventory and replaces the dropped weapon.
+
+The extra medkit or ammo pack depends on the killer’s supplies. Full health and full guns give no pack. Gunships and hunters always leave a useful pack if you need health or ammo and survive the kill. Solo melee kills give their own supplies instead.
 
 For other monsters, at 20 health or less with full ammo, the chance of a medkit is 55%. With full health and all guns empty, the chance of a pistol cell is 52%. When you need both, the combined chance tops out at 65%. Ammo favors depleted guns you own, with extra weight for the one in your hands. Killing another player never produces a drop.
 
@@ -256,13 +264,18 @@ node scripts/offline.mjs
 
 Open `offline/Riftburn.html` in a browser and select **Play** to race seven bots to **20 frags**. Use **Options → Bot Skill** to choose the difficulty and **Next Map** after a match to advance. The file includes all three maps, title art, sound effects and music. You can copy it to another computer and play without an internet connection or a server.
 
-All seven bots start as one-hit swarm enemies. Once the leader reaches five frags, some enemies return as chargers. At eight frags, tougher settings also bring back skirmishers. Two bots always return as swarm enemies, so you can still chain quick kills and recover health with executions. Watch for an incoming gunship on Normal or a hunter on Hard once the leader reaches seven frags.
+All seven bots start as one-hit swarm enemies. Once the leader reaches five frags, some enemies return as chargers. At eight frags, tougher settings also bring back skirmishers. Three bots always return as swarm enemies, so you can still chain quick kills and recover health with executions. Watch for an incoming gunship on Normal or a hunter on Hard once the leader reaches seven frags.
 
 If you still have only your starting weapons, finish a charger with **Ghostlight** to earn **Gravebell** or finish a skirmisher with it to earn **Spite & Malice**. The gun follows your Auto Equip setting. Picking up another gun first ends this opportunity until your next life.
 
 ### Stay alive in solo combat
 
+Watch the Heat meter for **MOVE!** when enemies have you lined up. Staying put also makes tougher reinforcements favor nearby flanks. Keep a swarm enemy in sight as you leave a ledge, fire on the way down and hook toward the next group.
+
 The following combat bonuses apply only to the offline race.
+
+- Keep moving through a gun kill to recover up to **5 health**. An airborne shot that kills while you’re moving restores up to **9 health** instead and recharges your hook. Airborne gun hits while moving deal **25% more damage**. For delayed hits, your movement at impact counts.
+- With **Ghostlight** or **Spite & Malice**, each moving kill returns a round directly to the magazine. You can keep firing through the last round if it kills. Overdrive already supplies unlimited ammo.
 
 - Press **E** or tap **Melee** within arm's reach to slash and return to your gun. A melee kill refills your most depleted owned gun. Finish a swarm enemy or a flashing enemy to also recover up to 25 health and resist damage for 0.38 seconds. A wounded enemy staggers once for 1.6 seconds at a quarter of its starting health or less.
 - Finish an enemy at close range with a **shotgun** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
