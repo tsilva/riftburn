@@ -232,3 +232,103 @@ simulate(`
  }
  console.log('Moving shots sustain the magazine, air kills refresh the hook, and wall pushing cannot earn protection')
 `);
+
+simulate(`
+ // Use the Worker arrangement. The listener is not a fighter and both
+ // pilots play through submitted controls, even in a two-person room.
+ for(const privateMatch of [false,true])for(let m=0;m<layouts.length;m++){
+  room={privateMatch,ready:true};me={x:N/2,y:N/2};players=[];
+  arena.roster(null,[['one',{suit:0}],['two',{suit:1}]]);
+  resetArena(m);clock=4;
+  const [p,q]=players;
+  players=[p,q];
+  const lane={x:3.5,y:2.5},spot={x:7.5,y:2.5};
+  spawn(p,lane);spawn(q,spot);
+  p.hp=45;p.mag[1]=1;p.ammo[1]=8;
+  p.cool=p.immune=q.immune=q.armor=0;
+  const input=(flags,fire=0)=>arena.input('one',[0,0,0,0,0,1|flags,fire,0]);
+  input(hookBit,1);tick(.01);
+  assert.equal(p.hook,q);assert(p.air&&p.x>lane.x&&mobile(p));
+  assert.equal(q.hp,82);assert.equal(p.hp,45);assert.equal(p.heat,0);
+  const due=p.hookReady;
+  input(0);tick(.01);assert(!p.hook);
+  input(hookBit);tick(.01);assert(!p.hook);assert.equal(p.hookReady,due);
+  q.hp=14;p.mag[1]=1;p.cool=0;
+  input(0,1);tick(.01);
+  assert(q.dead);assert.equal(p.hp,54);assert.equal(p.mag[1],1);assert.equal(p.ammo[1],7);
+  assert.equal(p.hookReady,0);assert.equal(p.heat,25);assert.equal(q.heat,0);
+  assert.equal(p.owned,2);assert.equal(enemyDrops.length,0);
+  const state=JSON.parse(JSON.stringify(arena.snapshot()));
+  assert(arena.receive('one',state));assert.equal(me.hp,54);assert.equal(me.heat,25);
+  assert.equal(loaded(me,1),1);assert(!me.hookReady);
+  const entry=state.combat[0];
+  for(const [index,value] of [[0,99],[1,101],[2,clock+7],[3,8],[4,p.slot],[4,q.slot],[6,clock+3]]){
+   const invalid=entry.slice();invalid[index]=value;
+   assert(!arena.receive('one',{...state,combat:[invalid]}));
+   assert.equal(me.heat,25)
+  }
+  assert(!arena.receive('one',{...state,combat:[entry,entry]}));
+  hook(true);assert(arena.controls()[5]&hookBit);
+  hook(false);assert(!(arena.controls()[5]&hookBit));
+  delete state.combat;assert(arena.receive('one',state));
+  hook(true);assert(!(arena.controls()[5]&hookBit));hook(false)
+ }
+ console.log('Shared arena grapple, airborne damage, final-round refunds, Heat and old controls passed')
+`);
+
+simulate(`
+ startMatch();room={ready:true};arena.roster('host',[['peer',{suit:0}]]);
+ const p=players.find(q=>q.peer==='peer'),monster=players.find(q=>!human(q));
+ clock=5;
+ const reset=(q,id)=>{
+  q.id=id;spawn(q,{x:4.5,y:1.5});q.immune=q.armor=0
+ };
+ spawn(p,{x:3.5,y:1.5});p.hp=35;p.armor=0;p.ammo[1]=5;p.immune=0;
+ reset(monster,ravagerId);damage(monster,p,80);
+ assert(executable(monster));assert.equal(arena.snapshot().openings.length,1);
+ damage(monster,p,45,false,{gun:fang});
+ assert.equal(p.hp,60);assert.equal(p.ammo[1],17);assert.equal(p.heat,35);
+ reset(me,ravagerId);damage(me,p,80);assert(!executable(me)&&!me.stagger);
+ damage(p,me,10);assert.equal(p.hp,50);
+ damage(me,p,45,false,{gun:fang});
+ assert.equal(p.hp,50);assert.equal(p.heat,75);
+ reset(monster,impId);damage(monster,p,80,false,{gun:0});
+ assert.equal(p.armor,15);assert.equal(p.heat,100);
+ reset(monster,impId);damage(monster,p,80,false,{gun:0});
+ assert(frenzy(p)&&p.blast&&!frenzy(me));
+ const state=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert(arena.receive('peer',state));assert(frenzy()&&me.blast&&me.heat===100);
+ const rival=players.find(q=>q.peer==='host');
+ spawn(me,{x:3.5,y:1.5});me.hp=40;me.deaths++;me.movingUntil=clock+.2;
+ assert(!me.heat&&!me.blast&&!me.hookReady&&!me.wallUsed);
+ reset(rival,veilId);damage(rival,me,200,false,{gun:2,owner:me,life:me.deaths-1,air:true});
+ assert.equal(me.hp,40);assert.equal(me.heat,0);
+ me.immune=0;damage(me,me,500);assert.equal(me.heat,0);
+ console.log('Per-pilot armor, melee supplies, monster executions, combo Heat and stale projectile isolation passed')
+`);
+
+simulate(`
+ startMatch();room={ready:true};arena.roster('host',[['peer',{suit:0}]]);
+ const p=players.find(q=>q.peer==='peer'),q=players.find(q=>!human(q));
+ clock=5;spawn(p,{x:1.24,y:1.5});
+ Object.assign(p,{z:.2,air:true,airJumped:true,lastJump:0});
+ arena.input('peer',[0,0,0,0,0,1,0,1]);remote(p,.01);
+ assert(p.wallUsed&&p.vx>0&&p.vz===14&&!jump(p));
+ const kicked=JSON.parse(JSON.stringify(arena.snapshot()));
+ // Taking off from a high ledge and chaining boosts must never break the
+ // whole room's altitude validation, including on the way back down.
+ p.z=13.95;gravity(p,.01);assert.equal(p.z,14);assert.equal(p.vz,0);
+ const peak=JSON.parse(JSON.stringify(arena.snapshot()));
+ gravity(p,.01);assert(p.z<14);
+ spawn(p,{x:4.5,y:1.5});q.id=ravagerId;spawn(q,{x:3.5,y:1.5});
+ p.immune=0;q.rush=1.6;q.rushLine={x:q.x,y:q.y,angle:Math.PI/2,near:true,pilot:p};
+ bot(q,.01);
+ assert(p.speedUntil>clock&&q.exposed>clock&&p.heat===10&&!me.heat);
+ const dodge=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert(arena.receive('peer',kicked));assert(me.wallUsed&&!jump(me));
+ assert(arena.receive('peer',peak));assert.equal(me.z,14);
+ assert(arena.receive('peer',dodge));assert(me.speedUntil>clock&&!me.wallUsed);
+ assert(players.find(t=>t.slot===q.slot).exposed>clock);
+ assert(!arena.receive('peer',{...dodge,openings:[[me.slot,0,clock+1]]}));
+ console.log('Online wall kick limits, network ceiling and targeted dodge rewards passed')
+`);

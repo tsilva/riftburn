@@ -68,8 +68,9 @@ simulate(`
  }
  startMatch();room={};arena.roster('host',[]);
  const q=players.find(p=>!human(p));q.id=ravagerId;q.immune=0;
- damage(q,me,300);assert.equal(me.owned,2);
- console.log('Solo pistol finishers respect auto equip, the last shot and the multiplayer boundary')
+ damage(q,me,300);assert(available(me,slots[3]));
+ assert(!enemyDrops.some(d=>d.k==='w'));
+ console.log('Pistol finishers respect auto equip, the last shot and one upgrade in either mode')
 `);
 
 simulate(`

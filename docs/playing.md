@@ -114,7 +114,7 @@ In solo and online play, enemies go after a visible player whose spawn shield is
 
 Swarm patrols climb the upper decks even when they lose sight of you. Watch the ledges. Swarm enemies can jump up 0.72 m, chargers 1.44 m, skirmishers 2.16 m and hunters 3.6 m. They need a clear takeoff and landing. Gunships can fly over cover.
 
-**Keep moving.** Running or strafing faster than 3 m/s reduces monster damage by 20%, with a brief grace period through turns. Stay within a meter of the same spot for 1.6 seconds and you lose that protection. Enemies close faster and shooters aim more tightly. Jumping straight up in place won’t shake them. Damage from other pilots is unchanged.
+**Keep moving.** Running or strafing faster than 3 m/s reduces monster damage by 20%, with a brief grace period through turns. Stay within a meter of the same spot for 1.6 seconds and you lose that protection. Enemies close faster and shooters aim more tightly. Jumping straight up in place won’t shake them. This protection applies only to hits from monsters.
 
 Your spawn shield lasts 2.5 seconds or until you fire or swing your melee weapon. Bots give you time to react, and a single bot hit cannot defeat you at full health.
 
@@ -240,9 +240,9 @@ Supply times assume one pilot. Each additional pilot shortens the wait for new g
 
 **Enemy drops.** When you kill a bot, look for a small medkit or ammo pack bouncing above the body. Any player can collect it once by passing within 1.15 tiles at roughly the same height with clear sight. Bots leave it alone. It blinks for the last two seconds and disappears after ten. Medkits restore up to 20 health. Ammo packs hold half the usual amount, rounded up.
 
-Chargers also drop **Gravebell** and skirmishers drop **Spite & Malice**. If another power is pending, on the ground or active, or there’s no suitable orb location, a gunship leaves **Kingslayer** and a hunter leaves **Hellmouth**. If the killer has full ammo for the usual reward, another weapon can drop instead. These guns follow Auto Equip and can be claimed by any pilot. A solo starter pistol upgrade goes straight into your hands or inventory and replaces the dropped weapon.
+Chargers also drop **Gravebell** and skirmishers drop **Spite & Malice**. If another power is pending, on the ground or active, or there’s no suitable orb location, a gunship leaves **Kingslayer** and a hunter leaves **Hellmouth**. If the killer has full ammo for the usual reward, another weapon can drop instead. These guns follow Auto Equip and can be claimed by any pilot. A starter pistol upgrade goes straight into your hands or inventory and replaces the dropped weapon.
 
-The extra medkit or ammo pack depends on the killer’s supplies. Full health and full guns give no pack. Gunships and hunters always leave a useful pack if you need health or ammo and survive the kill. Solo melee kills give their own supplies instead.
+The extra medkit or ammo pack depends on the killer’s supplies. Full health and full guns give no pack. Gunships and hunters always leave a useful pack if you need health or ammo and survive the kill. Melee kills give their own supplies instead.
 
 For other monsters, at 20 health or less with full ammo, the chance of a medkit is 55%. With full health and all guns empty, the chance of a pistol cell is 52%. When you need both, the combined chance tops out at 65%. Ammo favors depleted guns you own, with extra weight for the one in your hands. Killing another player never produces a drop.
 
@@ -253,6 +253,29 @@ The **slot 5 rifle** fires on release. Tap the mouse button, **J** or the touch 
 Higher slots hit harder.
 
 The pilot in the center of your HUD wears your helmet and armor color. Look for the same face on High Scores. Your pilot grins after a frag, flinches when hit and shows more wounds as health falls. Health packs heal the portrait too.
+
+## Movement and kill rewards
+
+Watch the Heat meter for **MOVE!** when enemies have you lined up. Staying put also makes tougher reinforcements favor nearby flanks. Keep a swarm enemy in sight as you leave a ledge, fire on the way down and hook toward the next group.
+
+The same movement and kill bonuses work offline, in public arenas and in private duels. Online, the server checks movement and awards each pilot their own Heat and supplies. Private matches have no monsters, so monster executions, loot and charger dodges are available only in matches with monsters.
+
+- Keep moving through a gun kill to recover up to **5 health**. An airborne shot that kills while you’re moving restores up to **9 health** instead and recharges your hook. Airborne gun hits while moving deal **25% more damage**. For delayed hits, your movement at impact counts.
+- With **Ghostlight** or **Spite & Malice**, each moving kill returns a round directly to the magazine. You can keep firing through the last round if it kills. Overdrive already supplies unlimited ammo.
+- Press **E** or tap **Melee** within arm's reach to slash and return to your gun. A melee kill refills your most depleted owned gun. Execute a swarm enemy or a flashing monster to recover up to 25 health and block monster damage for 0.38 seconds. A wounded monster staggers once for 1.6 seconds at a quarter of its starting health or less. Pilots can always fight back.
+- Finish an enemy at close range with a **shotgun** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
+- Aim at a visible opponent within 14 meters and hold **R** or **Hook** to pull yourself toward it. Release early to coast. The hook recharges in 2.5 seconds. After a double jump, jump near a wall to kick away once per flight. Jump again just after a fast landing to carry speed.
+- Sidestep a **charger** rush for a speed boost and a chance to deal extra damage.
+
+If you still have only your starting weapons, finish a charger with **Ghostlight** to earn **Gravebell** or finish a skirmisher with it to earn **Spite & Malice**. The gun follows your Auto Equip setting. Picking up another gun first ends this opportunity until your next life.
+
+In offline play, interrupt a **skirmisher** with your starter pistol when its charge prompt appears. Aim low at a **gunship** to ground it. Break a **hunter’s** weak point to strip its armor and stop regeneration, dodges, rockets and rapid bursts. Aim for the gold diamond with a bullet or piercing bolt.
+
+### Heat
+
+A kill adds 10 heat. An airborne kill adds another 15, an execution adds 15 and a chain kill adds 20. A perfect dodge or landing hits with two weapons on the same enemy within 1.1 seconds adds 10. Heat drains after three quiet seconds.
+
+**Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement and **Quickdraw** at 75 speeds up weapon swaps. At 100, **Riftburn** gives six seconds of faster fire and one explosive melee swing. Use it before the meter resets. Turn off Shake to disable the brief pause on heavy solo kills.
 
 ## Play offline
 
@@ -265,28 +288,6 @@ node scripts/offline.mjs
 Open `offline/Riftburn.html` in a browser and select **Play** to race seven bots to **20 frags**. Use **Options → Bot Skill** to choose the difficulty and **Next Map** after a match to advance. The file includes all three maps, title art, sound effects and music. You can copy it to another computer and play without an internet connection or a server.
 
 All seven bots start as one-hit swarm enemies. Once the leader reaches five frags, some enemies return as chargers. At eight frags, tougher settings also bring back skirmishers. Three bots always return as swarm enemies, so you can still chain quick kills and recover health with executions. Watch for an incoming gunship on Normal or a hunter on Hard once the leader reaches seven frags.
-
-If you still have only your starting weapons, finish a charger with **Ghostlight** to earn **Gravebell** or finish a skirmisher with it to earn **Spite & Malice**. The gun follows your Auto Equip setting. Picking up another gun first ends this opportunity until your next life.
-
-### Stay alive in solo combat
-
-Watch the Heat meter for **MOVE!** when enemies have you lined up. Staying put also makes tougher reinforcements favor nearby flanks. Keep a swarm enemy in sight as you leave a ledge, fire on the way down and hook toward the next group.
-
-The following combat bonuses apply only to the offline race.
-
-- Keep moving through a gun kill to recover up to **5 health**. An airborne shot that kills while you’re moving restores up to **9 health** instead and recharges your hook. Airborne gun hits while moving deal **25% more damage**. For delayed hits, your movement at impact counts.
-- With **Ghostlight** or **Spite & Malice**, each moving kill returns a round directly to the magazine. You can keep firing through the last round if it kills. Overdrive already supplies unlimited ammo.
-
-- Press **E** or tap **Melee** within arm's reach to slash and return to your gun. A melee kill refills your most depleted owned gun. Finish a swarm enemy or a flashing enemy to also recover up to 25 health and resist damage for 0.38 seconds. A wounded enemy staggers once for 1.6 seconds at a quarter of its starting health or less.
-- Finish an enemy at close range with a **shotgun** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
-- Aim at a visible enemy and hold **R** or **Hook** to pull yourself toward it. Release early to coast. The hook recharges in 2.5 seconds. After a double jump, jump near a wall to kick away once per flight. Jump again just after a fast landing to carry speed.
-- Sidestep a **charger** rush for a speed boost and a chance to deal extra damage. Interrupt a **skirmisher** with your starter pistol when its charge prompt appears. Aim low at a **gunship** to ground it. Break a **hunter’s** weak point to strip its armor and stop regeneration, dodges, rockets and rapid bursts. Aim for the gold diamond with a bullet or piercing bolt.
-
-### Heat
-
-A kill adds 10 heat. An airborne kill adds another 15, an execution adds 15 and a chain kill adds 20. A perfect dodge or landing hits with two weapons on the same enemy within 1.1 seconds adds 10. Heat drains after three quiet seconds.
-
-**Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement and **Quickdraw** at 75 speeds up weapon swaps. At 100, **Riftburn** gives six seconds of faster fire and one explosive melee swing. Use it before the meter resets. Turn off Shake to disable the brief pause on heavy solo kills.
 
 ## Controls
 
@@ -307,7 +308,7 @@ Rotating to portrait blocks input and freezes solo play. Online rounds continue 
 | Jump / double jump | Space, then Space again in midair |
 | Air dash | Tap Shift in midair, optionally with WASD |
 | Quick melee | E |
-| Grapple in solo play | Hold R |
+| Grapple | Hold R |
 | Toggle minimap | M |
 | Show scores | Hold Tab |
 | Pause and resume | P or Esc |

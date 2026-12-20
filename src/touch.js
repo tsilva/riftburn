@@ -72,7 +72,6 @@ export function touchControls(stage,actions){
    if(blocked)rotate.showModal();else rotate.close()
   }
   pad.hidden=!enabled||blocked||!actions.playing();
-  for(const el of pad.querySelectorAll?.('[data-solo]')||[])el.hidden=!actions.solo();
   if(pad.hidden)reset();
   if(pendingStart&&!portrait.matches){
    const start=pendingStart;

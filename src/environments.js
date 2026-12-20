@@ -1,3 +1,5 @@
+export {launchArt} from './launch-art.js';
+
 // Bake small pixel-art texture sets once, on first visit. The gallery and
 // foundry share the raycaster's tile alphabet, but no surface artwork.
 export function createEnvironment(ice,draw){
