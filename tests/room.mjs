@@ -773,11 +773,11 @@ test('a minute away advances only returning pilots by their idle time, even acro
 
 test('idle frags and deaths vary independently around each skill level’s average pace',()=>{
   const gains=[[],[],[]];
-  for(let round=0;round<60;round++){
+  for(let round=0;round<120;round++){
     const start=round*125000;
     const match=createMatch(()=>start+80000,undefined,true);
-    // At 20 seconds into the round this visit has already started. Skip
-    // expired visits, just as the live roster does when a room reopens.
+    // Sample enough rounds for each skill after excluding skipped slots
+    // and visits that expired before the room reopened.
     const index=Math.floor(start/60000),id='pilot:0:'+index;
     match.roster([['human',{suit:0,impSeats:true}]],{start,closedAt:start+20000,scores:[[id,[10,0,0]]]});
     const pilot=pilotScores(match.step(0)).find(row=>row[0]===id);
@@ -1089,6 +1089,33 @@ test('a pending seat does not keep an empty public match alive',t=>{
   assert(client.state.p.some(row=>row[1].startsWith('pilot:')));
   assert(client.state.left<120);
   room.remove(b.id)
+});
+
+test('public rooms can go quiet between visits and stay quiet on reentry',()=>{
+  let now=300000;
+  const people=[['one',{suit:0,impSeats:true}],['two',{suit:1,impSeats:true}]];
+  function enter(saved){
+    const match=createMatch(()=>now,undefined,true);
+    match.roster(people.slice(0,1),saved);
+    return match
+  }
+  const live=enter();
+  assert.equal(pilots(live.step(0)).length,1);
+  now=330000;
+  const quiet=live.step(0);
+  assert.deepEqual(quiet.p.map(row=>row[1]).filter(Boolean),['one']);
+  assert.equal(quiet.p.length,12);
+  assert.deepEqual(live.pilotScores().scores,[]);
+  const reopened=enter(live.pilotScores());
+  reopened.roster(people);
+  now=350000;
+  assert.deepEqual(reopened.step(0).p.map(row=>row[1]).filter(Boolean),['one','two']);
+  assert.equal(pilots(enter().step(0)).length,0);
+  now=364000;
+  const returned=identities(live.step(0));
+  assert.equal(returned.length,1);
+  assert.deepEqual(identities(reopened.step(0)),returned);
+  assert.deepEqual(identities(enter().step(0)),returned)
 });
 
 test('public pilots stagger visits, keep their identity across maps and yield to people gradually',()=>{

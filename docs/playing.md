@@ -14,7 +14,9 @@ Each public arena follows its own clock. Two-minute rounds cycle through **The C
 
 You keep your avatar and assigned color across respawns and maps. The leaderboard in the upper right ranks pilots by frags and highlights your nickname. Hold Tab to see deaths as well. Both tables include human and AI pilots. Only the pilots on the scoreboard can win an online round. Eliminating a monster still earns a frag. The kill feed shows eliminations involving a pilot. Frag messages identify monsters by type and pilots by nickname.
 
-In quiet public arenas, AI pilots compete with the same weapons, movement and pickups as you. They wear player armor and use nicknames. Add `?showPilots=1` to the game URL to prefix names on both scoreboards with **H** for human or **AI** for computer-controlled. This affects only your view. Anyone can use the flag.
+Sometimes you’re the only pilot in a public arena. You can still fight monsters and earn frags until another pilot joins.
+
+AI pilots compete with the same weapons, movement and pickups as you. They wear player armor and use nicknames. Add `?showPilots=1` to the game URL to prefix names on both scoreboards with **H** for human or **AI** for computer-controlled. This affects only your view. Anyone can use the flag.
 
 **High Scores** on the title screen shows the five best rounds across all public arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. Only frags count. On a tie, the existing record keeps its place. Players who tie in the same round appear in roster order. Only human players can post High Scores. Nicknames are shared, so anyone using the same name can improve its record.
 
@@ -34,7 +36,7 @@ Listen for Chainbreaker’s rattling links, the alternating pitches of Spite & M
 
 If you leave a public arena, the fight continues while anyone is playing. When the last person leaves, the round clock and pilot visits continue. On your return, the server adds estimated frags and deaths to each returning AI pilot’s last score based on their skill and how long the arena was empty. Frags and deaths vary independently, so two pilots can earn the same number of frags and die a different number of times. Scores freeze during the countdown and reset on the next map.
 
-You enter with a full spawn shield and zero frags or deaths. If you're the only person in the arena, the opening lineup has 12 fighters, including you, one to three AI pilots and the remaining monsters. New AI pilots joining a live fight take a monster slot and start at zero. The arena stops adding AI pilots when five pilots are playing, including you. Each new map starts with everyone at zero.
+You enter with a full spawn shield and zero frags or deaths. If you're the only person in the arena, you face 11 opponents. Up to three are AI pilots and the rest are monsters. New AI pilots joining a live fight take a monster slot and start at zero. The arena stops adding AI pilots when five pilots are playing, including you. Each new map starts with everyone at zero.
 
 Each AI pilot has a skill level from rookie to veteran. Rookies take longer to react and lead moving targets less accurately. They’re more likely to hesitate, overshoot or wait out a reload in the open. Watch for pilots glancing over a shoulder, pausing to scan a corridor or running a step past a turn. A pilot caught against a wall can back up and try another approach.
 
@@ -50,7 +52,7 @@ In the last 25 seconds, pilots who are tied or behind push harder for a frag. Le
 
 As AI pilots approach the lowest score shown on the main High Scores board, they gradually hesitate more, miss shots and pass up some easy monster kills. The effect levels off at that score. Pilots can still beat it during a round, but only human players can enter High Scores. An empty board has no effect.
 
-Quiet arenas average two AI pilots. Expect about one **JOINED** and one **LEFT** message per minute. A pilot usually stays for about two minutes and keeps the same name, appearance, skill, personality and preferences across map changes. When more people join, excess pilots cut their visits short, usually after a death. They never reserve human seats.
+Watch for **JOINED** and **LEFT** messages as pilots come and go. An AI pilot usually stays for about two minutes and keeps the same name, appearance, skill, personality and preferences across map changes. When more people join, excess pilots cut their visits short, usually after a death. They never reserve human seats.
 
 Each of the next four human players reduces the total number of fighters by one, down to eight. At eight people the monsters are gone, though AI pilots may still be finishing their visits. Monsters return as people leave. Older clients limit monster slots to the first eight seats.
 

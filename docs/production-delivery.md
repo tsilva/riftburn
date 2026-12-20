@@ -276,7 +276,9 @@ Each input session uses one Worker upgrade and one Durable Object RPC session. A
 
 ### Round timing and delivery
 
-The Worker derives each public arena’s map, two-minute round and five-second intermission from its room index and the server clock. It schedules one AI arrival in the first 20 seconds of each minute. Each visit ends 9 to 18 seconds before or after the second subsequent arrival. This keeps quiet rooms at one to three AI pilots, averaging two. Reopening a room requires checking at most three visits. The room index and visit number determine the pilot’s identity, preferred color, appearance and play style. Normal nickname and color conflict rules still apply.
+The Worker derives each public arena’s map, two-minute round and five-second intermission from its room index and the server clock. Each minute has a possible AI arrival in the first 20 seconds. The Worker skips two consecutive arrivals in each ten-minute block, with timing that varies by room and block. Each visit ends 9 to 18 seconds before or after the second subsequent slot, even if that slot is skipped. This gives a lone player about a minute without AI pilots per block. Monsters still spawn.
+
+Reopening a room requires checking at most three visits. The room index and visit number determine the pilot’s identity, preferred color, appearance and play style. Normal nickname and color conflict rules still apply.
 
 On the first opening of a public round, the Worker estimates earlier frags and deaths against the swarm and simulates up to five seconds of combat in 50 ms steps before spawning the player with full protection. All connected players share one live simulation. When the last active player leaves, the host saves the round start, closing time and each AI visit’s ID, frags, deaths and accumulated time in an empty arena under one Durable Object storage key per public room.
 

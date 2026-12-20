@@ -49,12 +49,19 @@ function pilotVisits(roomIndex=0){
     for(const [id,v] of visits)roster.push([id,v.appearance]);
     arena.roster(null,roster)
   }
-  // One arrival per minute. Leave 9–18 seconds either side of the second
-  // following arrival so the roster fluctuates around two, never swapping
-  // two names at once. Arrivals are always at least 40 seconds apart.
+  // Keep the minute slots even when nobody arrives. Visits end 9–18 seconds
+  // either side of the slot two minutes later, so departures stay staggered.
   const interval=60000;
   const arrival=(i,random=visitRandom(roomIndex,i))=>i*interval+floor(random()*20000);
   const cycle=(i,n)=>((i%n)+n)%n;
+  // Skip two consecutive arrivals per ten minutes. Existing visits wind
+  // down normally, leaving about a minute alone. Stagger blocks by room.
+  function skipped(i){
+    const slot=i+roomIndex;
+    const block=floor(slot/10);
+    const first=block*10+1+floor(visitRandom(roomIndex,block)()*6);
+    return slot===first||slot===first+1
+  }
   // Replay the same schedule on every reopen, counting only new events.
   // The first five cumulative idle seconds are quiet.
   function idleEvents(seed,pace,previous,total){
@@ -72,6 +79,7 @@ function pilotVisits(roomIndex=0){
     next=arrival(last+1);
     const active=[];
     for(let i=last-2;i<=last;i++){
+      if(skipped(i))continue;
       const random=visitRandom(roomIndex,i);
       const start=arrival(i,random);
       const gap=random()-.5;

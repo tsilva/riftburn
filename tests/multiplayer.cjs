@@ -1007,7 +1007,7 @@ require('./simulation.cjs')(`
   if(ms%30000===0)visits.roster(peers,ms);
   visits.update(ms,.05);tick(.01);
   const visitors=players.filter(aiPilot);
-  assert(visitors.length>=1&&visitors.length<=3);
+  assert(visitors.length<=3);
   assert.equal(new Set(visitors.map(p=>profiles.get(p.peer).style)).size,visitors.length);
   peak=max(peak,visitors.length);
   if(ms%20000===0)for(const p of visitors)spawn(p)
@@ -1037,21 +1037,24 @@ require('./simulation.cjs')(`
   visits.roster([['real',{suit:0,nickname:'ACE',impSeats:true}]],0);
   resetArena();
   const ids=()=>players.filter(aiPilot).map(p=>p.peer);
-  let previous=ids(),sum=0,joined=0,left=0;
+  let previous=ids(),sum=0,joined=0,left=0,alone=0;
   for(let second=1;second<=duration;second++){
    const phase=(second+index*12.5)%125;
    if(phase<1)resetArena();
    if(phase<120)visits.update(second*1000,.05);
    const current=ids();
-   assert(current.length>=1&&current.length<=3);
+   assert(current.length<=3);
+   if(!current.length)alone++;
    const added=current.filter(id=>!previous.includes(id)).length;
    const gone=previous.filter(id=>!current.includes(id)).length;
    assert(added+gone<=1);
    joined+=added;left+=gone;sum+=current.length;
    previous=current
   }
-  assert(joined>=59&&left>=58);
-  assert(Math.abs(sum/duration-2)<.15);
+  // The hour can cut through a pair of skipped slots at either end.
+  assert(Math.abs(joined-48)<=2&&Math.abs(left-48)<=2);
+  assert(Math.abs(alone/duration-.1)<.05);
+  assert(Math.abs(sum/duration-1.6)<.15);
   total+=sum;arrivals+=joined;departures+=left
  }
  console.log('Public AI over ten room-hours:',total/(10*duration),'average,',arrivals,'joined,',departures,'left')
