@@ -162,27 +162,37 @@ require('./simulation.cjs')(`
  }
  // Check the actual renderer against collision on both sides of each slab.
  // A ray must be clear until the painted depth, then hit solid material.
- startMatch(0);
  const plates=[1,2,3,4],fieldArt=plates.map(pixels=>({pixels}));
- const cells=renderCells(activeLevel),ray=rayProfile();
- for(const [x,y,z] of [[17.1,17.2,-.72],[18.6,20.2,-.72],[21.5,9.3,0],
+ const probes=[
+  [[17.1,17.2,-.72],[18.6,20.2,-.72],[21.5,9.3,0],
    [11.3,11.1,.18],[22.8,17,-.18],[17.4,17.2,.72],[27.5,21.5,1.44],
-   [29.5,24.5,0],[18.75,9.23,1.44],[18.3,10.6,0],[13.2,17.3,2.16]]){
-  const eye=z+.55;
-  for(let a=.03;a<TAU;a+=.173){
-   const dx=cos(a),dy=sin(a);
-   traceProfile(ray,{x,y},eye,dx,dy,cells,activeLevel.highest);
-   for(const pitch of [-5,-1.24,-.56,-.1,.001,.12,.43,1,3.8]){
-    let n=0;
-    while(ray.slope[n]<pitch)n++;
-    const i=ray.cell[n],d=i<0?Infinity:abs(ray.front[n])||(profileCell(cells,i).top-eye)/pitch;
-    const exit=min((dx>0?N-x:-x)/dx,(dy>0?N-y:-y)/dy);
-    const open=t=>sight({x,y,z:eye},{x:x+t*dx,y:y+t*dy,z:eye+pitch*t},0);
-    assert(open(min(exit,d)-.0001));
-    if(d<exit)assert(!open(d+.0001))
+   [29.5,24.5,0],[18.75,9.23,1.44],[18.3,10.6,0],[13.2,17.3,2.16]],
+  [[17.3,17.2,-1.44],[17.3,17.2,1.44],[11.3,11.6,-.36],[15.8,11.2,-1.44],
+   [18.2,8.7,1.44],[28.2,14.4,0],[30.4,12.6,2.52]],
+  [[10.3,13.2,0],[10.3,13.2,1.8],[19.1,15.2,2.16],[21.2,22.4,0],
+   [25.3,16.3,.72],[25.3,16.3,4.68],[23.6,20.7,0],[23.6,20.7,5.04]]
+ ];
+ for(const [id,points] of probes.entries()){
+  startMatch(id);
+  const cells=renderCells(activeLevel),ray=rayProfile();
+  for(const [x,y,z] of points){
+   const eye=z+.55;
+   for(let a=.03;a<TAU;a+=.173){
+    const dx=cos(a),dy=sin(a);
+    traceProfile(ray,{x,y},eye,dx,dy,cells,activeLevel.highest);
+    for(const pitch of [-5,-1.24,-.56,-.1,.001,.12,.43,1,3.8]){
+     let n=0;
+     while(ray.slope[n]<pitch)n++;
+     const i=ray.cell[n],d=i<0?Infinity:abs(ray.front[n])||(profileCell(cells,i).top-eye)/pitch;
+     const exit=min((dx>0?N-x:-x)/dx,(dy>0?N-y:-y)/dy);
+     const open=t=>sight({x,y,z:eye},{x:x+t*dx,y:y+t*dy,z:eye+pitch*t},0);
+     assert(open(min(exit,d)-.0001));
+     if(d<exit)assert(!open(d+.0001))
+    }
    }
   }
  }
+ startMatch(0);
  const p={x:3.5,y:1.5,z:ground(3.5,1.5),angle:0};
  const drop={x:8.5,y:1.5,until:20};
  const marker=()=>dropBearing(p,drop,640,310);
@@ -404,15 +414,18 @@ require('./simulation.cjs')(`
   startMatch(id);
   activeLevel.lighting=lighting(activeLevel);
   activeLevel.cells=renderCells(activeLevel);
-  if(!id){
-   for(const [x,y,z,angle] of [[17.1,17.2,-.72,1.4],[19.1,9.3,0,.4],[19.1,9.3,1.44,.2],
-     [3.5,14,0,0],[12.25,11.5,.18,-1.5],[29.5,22.5,0,-1.4]]){
-    Object.assign(me,{x,y,z,angle});cameraZ=z;
-    for(const pitch of [0,.62,-.8]){
-     look=pitch;world();
-     assert(depth.every(d=>Number.isFinite(d)&&d>0));
-     assert(pixels.every(p=>p>>>24===255))
-    }
+  const views=[
+   [[17.1,17.2,-.72,1.4],[19.1,9.3,0,.4],[19.1,9.3,1.44,.2],
+    [3.5,14,0,0],[12.25,11.5,.18,-1.5],[29.5,22.5,0,-1.4]],
+   [[17.5,17.5,-1.44,-1.57],[12.5,17.5,1.44,0],[15.5,11.5,-1.44,0],[29,14.5,0,.4]],
+   [[10.5,19.5,.72,-1.57],[15.5,15.5,2.16,0],[23.5,20.5,5.04,3.14],[21,22.5,0,3.14]]
+  ];
+  for(const [x,y,z,angle] of views[id]){
+   Object.assign(me,{x,y,z,angle});cameraZ=z;
+   for(const pitch of [0,.62,-.8]){
+    look=pitch;world();
+    assert(depth.every(d=>Number.isFinite(d)&&d>0));
+    assert(pixels.every(p=>p>>>24===255))
    }
   }
   for(const height of [0,4]){

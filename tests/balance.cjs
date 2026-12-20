@@ -44,7 +44,7 @@ simulate(`
 simulate(`
  // These center shots originally hit on Pulse in just one direction.
  const corners=[[[0,3],[1,2],[18,24],[26,1],[26,2],[31,21]],
-   [[14,20],[19,28],[24,1],[24,2],[24,18],[26,29]],[[3,10]]];
+   [[14,20],[19,28],[24,1],[24,2],[24,18],[26,29],[0,2],[11,25]],[[3,10],[3,9],[9,18]]];
  for(let m=0;m<3;m++){
   startMatch(m);
   const target=players[1];target.peer='peer';target.id=0;players=[me,target];
@@ -61,8 +61,8 @@ simulate(`
    look=(target.z-me.z)/dist(me,target);
    shoot(me,atan2(target.y-me.y,target.x-me.x));advanceRails(1);
    const inRange=hypot(dist(me,target),target.z-me.z)<=weaponRange[gun];
-   // The new pulpit screens the west spawn from these northern angles.
-   const screened=m===0&&b===2&&(a===1||a===26);
+   // The pulpit, northern shelf and service roof now block these angles.
+   const screened=m===0?b===2&&(a===1||a===26):m===1?a===24:a===3&&b===10;
    if(screened)assert(!sight(me,target));
    assert.equal(125-target.hp-target.armor,inRange&&!screened?power[gun]:0)
   }

@@ -44,6 +44,16 @@ export function createEnvironment(ice,draw){
   }
   fissure(8+pick(38),10,20);
   if(k==='W'||k==='P'){
+   if(k==='W'){
+    // A memory sealed behind two layers of refracted ice.
+    glow(32,56,35,'#83fbff9c');
+    const shadow='#101e4cbf';
+    circ(33,38,7,shadow);
+    poly(shadow,27,45,38,45,46,53,52,40,56,42,49,65,41,60,
+     39,76,45,101,39,103,32,82,27,108,21,106,25,76,23,57,15,68,9,52,13,51,17,59);
+    poly('#9cefff55',8,20,47,45,31,76,48,108,15,79,29,53);
+    line(11,12,42,56,'#bdefffad');line(42,56,31,81,'#7effffbe')
+   }
    for(let i=0;i<7;i++){
     const x=pick(64),y=24+pick(94);
     poly('#081f4d84',x-24,y,x+8,y-7,x+32,y-17,x+29,y-8,x+4,y-2);

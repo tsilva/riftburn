@@ -279,9 +279,10 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
- const x=18.5,y=26.5;
  for(let map=0;map<layouts.length;map++){
   startMatch(map);
+  // Keep the entire encounter on a flat lane outside the new stairwells.
+  const x=[18.5,11.5,19.5][map],y=26.5;
   const [pilot,a,b]=players;
   players=[a,b,pilot];
   for(const first of byDifficulty)for(const second of byDifficulty){

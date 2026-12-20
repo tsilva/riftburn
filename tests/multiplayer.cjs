@@ -1083,3 +1083,27 @@ require('./simulation.cjs')(`
  assert(!inReach(players.find(p=>p.peer==='other'),enemyDrops[0]));
  console.log('Stacked players and supply drops preserve their floor across snapshots')
 `);
+
+require('./simulation.cjs')(`
+ for(const [id,x,y,low,top] of [[1,17.5,17.5,-1.44,1.44],[2,23.5,20.5,0,5.04]]){
+  startMatch(id);room={};arena.roster('self',[['other',{suit:2}]]);
+  const q=players.find(p=>p.peer==='other');
+  Object.assign(me,{x,y,z:low});Object.assign(q,{x,y,z:top});
+  const snapshot=JSON.parse(JSON.stringify(arena.snapshot()));
+  assert(arena.receive('self',snapshot));
+  assert.equal(me.z,low);
+  const upper=players.find(p=>p.peer==='other');
+  assert.equal(upper.z,top);assert(!sight(me,upper));
+  if(id===2){
+   const crown=caches.find(d=>d.x===x&&d.y===y);
+   assert(crown&&rank(crown.gun)===4);
+   assert(!inReach(me,crown));assert(inReach(upper,crown))
+  }
+  for(const z of [low-.1,top-.1]){
+   assert(!arena.receive('self',{...snapshot,elevated:[[me.slot,x,y,z]]}));
+   assert.equal(me.z,low)
+  }
+  room=null
+ }
+ console.log('Ravine and Crown heights, cover and weapon access survive multiplayer snapshots')
+`);

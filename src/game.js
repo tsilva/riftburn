@@ -136,12 +136,97 @@ let mapId,activeLevel,map,terrain,steps,levelNames,locations,drops,caches,legacy
 const nextMap=()=>(mapId+1)%layouts.length;
 const wall=(x,y,tiles=map)=>'#BPWT'.includes(tiles[floor(y)]?.[floor(x)]||'#');
 // Treads run along y (1) or x (2). Both physics and rendering sample this grid.
-function elevations(id){
+function elevations(id,tiles=layouts[id].tiles){
  id=layouts[id].theme;
  const terrain=new Float64Array(D*D),steps=new Uint8Array(D*D),spans=[];
- for(let j=0;j<D;j++)for(let i=0;i<D;i++){
-  const x=(i+.5)/2-inset,y=(j+.5)/2-inset,v=min(y,21-y),u=min(x,21-x),idx=j*D+i;
-  if(id===0){
+ // Half-cell treads share the same bounds as full-tile landings. Lay down
+ // the lower route first, then put the playable deck over it. The authored
+ // surface holds pickups and starts, including those on elevated catwalks.
+ function floorBox(x,y,w,h,z,kind=null,direction=null){
+  const axis=!direction?0:direction==='N'||direction==='S'?1:2;
+  for(let j=2*y;j<2*(y+h);j++)for(let i=2*x;i<2*(x+w);i++){
+   const k=j*D+i,col=i>>1,row=j>>1;
+   if((axis||kind)&&wall(col,row,tiles)){
+    if(kind==='shelf')terrain[k]=z;
+    continue
+   }
+   let top=z;
+   if(axis){
+    const offset=direction==='N'?2*(y+h)-1-j:direction==='S'?j-2*y:
+     direction==='W'?2*(x+w)-1-i:i-2*x;
+    top=.18*(round(z/.18)+(kind==='flight'?offset>>1:offset))
+   }
+   if(kind){
+    const low=terrain[k];
+    if(top-low>=bodyHeight+.3)spans[k]={low,bottom:top-.26,top,kind}
+   }
+   // The detached prisms are jump targets. Bots and supplies use the floor below.
+   if(kind!=='prism')terrain[k]=top;
+   steps[k]=axis
+  }
+ }
+ // Specify the uphill direction and the lowest tread. Suspended industrial
+ // flights have one deep tread per tile, all other stairs have two.
+ function stairs(x,y,w,h,direction,lowest,suspended=false){
+  floorBox(x,y,w,h,lowest,suspended?'flight':null,direction)
+ }
+ if(id===1){
+  // The Fracture. Offset the banks so the entire channel is never in sight.
+  floorBox(8,7,15,2,-1.44);
+  stairs(17,3,2,4,'N',-1.26);
+  floorBox(14,9,9,4,-1.44);
+  floorBox(15,13,5,1,-1.44);
+  floorBox(23,11,2,2,-1.44);
+  stairs(25,11,4,2,'E',-1.26);
+  floorBox(15,14,4,3,-1.44);
+  floorBox(16,17,5,3,-1.44);
+  floorBox(18,20,5,3,-1.44);
+  floorBox(20,23,5,2,-1.44);
+  stairs(22,25,2,4,'S',-1.26);
+  // Sixteen treads behind the ridge. The outside flight faces the caves.
+  stairs(8,9,2,8,'S',-1.26);
+  floorBox(10,9,4,13,1.44);
+  floorBox(8,17,2,5,1.44);
+  for(const y of [11,13]){
+   floorBox(10,y,4,1,y===11?-.36:.18);
+   floorBox(10,y,4,1,1.44,'slit')
+  }
+  stairs(4,20,4,2,'E',.18);
+  stairs(10,22,2,4,'N',0);
+  // A broad roof over the three-way fork and a narrow, exposed crossing.
+  floorBox(11,7,12,2,1.44,'shelf');
+  floorBox(14,9,9,4,1.44,'shelf');
+  stairs(23,8,4,2,'W',0);
+  floorBox(23,11,2,2,.72,'prism');
+  floorBox(14,17,11,1,1.44,'knife');
+  stairs(23,18,2,4,'N',0);
+  floorBox(15,19,1,1,1.8,'prism');
+  floorBox(21,16,1,1,1.8,'prism');
+  floorBox(28,14,2,2,1.8,'prism');
+  floorBox(30,12,2,2,2.52,'prism');
+ }else if(id===2){
+  // Three eight-tread flights coil clockwise around the mill. Stairs below
+  // walking clearance have solid foundations. Higher treads become spans.
+  stairs(7,20,2,2,'E',.18);
+  floorBox(9,19,5,4,.72);
+  stairs(14,20,2,2,'W',0);
+  floorBox(24,16,4,2,.72);
+  stairs(24,18,4,2,'N',0);
+  stairs(10,11,2,8,'N',.9,true);
+  floorBox(9,9,7,2,2.16,'depot');
+  stairs(16,9,8,2,'E',2.34,true);
+  floorBox(24,9,3,2,3.6,'gantry');
+  stairs(25,11,2,8,'S',3.78,true);
+  floorBox(23,19,5,3,5.04,'crown');
+  // A low service passage links the dock steps to the drop chute.
+  floorBox(14,22,11,2,1.44,'service');
+  stairs(16,24,2,4,'N',0);
+  // Keep the drop at the west lip and the Sky Lift beside it open to sky.
+  floorBox(15,11,1,5,2.16,'crane');
+  floorBox(16,15,4,1,2.16,'crane');
+ }else{
+  for(let j=0;j<D;j++)for(let i=0;i<D;i++){
+   const x=(i+.5)/2-inset,y=(j+.5)/2-inset,v=min(y,21-y),u=min(x,21-x),idx=j*D+i;
    if(u>=8&&v>=8)terrain[idx]=.72;
    if(u>=9&&v>=6&&v<8){steps[idx]=1;terrain[idx]=.18*(1+floor((v-6)*2))}
    if(u>=0&&(u<5&&v>=7||u<6&&v>=9))terrain[idx]=1.44;
@@ -180,25 +265,6 @@ function elevations(id){
     terrain[idx]=0;steps[idx]=0;
     if(row===21||col===28)spans[idx]={low:0,bottom:1.18,top:1.44,kind:'balcony'}
    }
-  }else if(id===1){
-   // The western ridge overlooks a winding ice channel. Its broken bridge
-   // descends east in two flights, with exits off both sides of the span.
-   if(x>=0&&x<6&&y>=6&&y<14)terrain[idx]=1.44;
-   if(x>=2&&x<4&&v>=2&&v<6){steps[idx]=1;terrain[idx]=.18*(1+floor((v-2)*2))}
-   if(y>=9&&y<11){
-    if(x>=6&&x<8){steps[idx]=2;terrain[idx]=.72+.18*floor((8-x)*2)}
-    if(x>=8&&x<14)terrain[idx]=.72;
-    if(x>=14&&x<16){steps[idx]=2;terrain[idx]=.18*floor((16-x)*2)}
-   }
-  }else{
-   // A high L-shaped gantry wraps the foundry. A separate loading dock
-   // breaks up the floor-level circuit around the two furnace stacks.
-   if(x>=-1&&x<1&&y>=12&&y<14){steps[idx]=2;terrain[idx]=.18*(1+floor((x+1)*2))}
-   else if(y<5||x>=16)terrain[idx]=1.44;
-   else if(x>=2&&x<5&&y<9){steps[idx]=1;terrain[idx]=.18*(1+floor((9-y)*2))}
-   else if(x>=12&&y>=16&&y<18){steps[idx]=2;terrain[idx]=.18*(1+floor((x-12)*2))}
-   else if(x>=0&&x<6&&y>=11&&y<15)terrain[idx]=.72;
-   else if(x>=6&&x<8&&y>=12&&y<14){steps[idx]=2;terrain[idx]=.18*floor((8-x)*2)}
   }
  }
  return {terrain,steps,spans}
@@ -206,6 +272,8 @@ function elevations(id){
 function ground(x,y){return terrain[indexAt(x,y)]||0}
 function wallHeight(kind,x,y,id=mapId){
  id=layouts[id].theme;
+ if(id===1&&x>=26&&x<=33&&y>=9&&y<=16)return kind==='T'?4.68:kind==='B'?3.24:2.16;
+ if(id===2&&kind==='T'&&x>=14&&x<=24&&y>=16&&y<=19)return 5.76;
  if(id===1)return kind==='T'?2.8:1.55+((x*13+y*7)%7)*.14;
  if(id===2)return kind==='T'?3.85:kind==='W'?2.6:kind==='B'?1.68:1.95;
  const ht=kind==='T'?2.45:kind==='P'?1.85:kind==='B'?2.24:kind==='W'?1.93:1.55;
@@ -488,6 +556,15 @@ function lighting(level){
   for(let x of [7,13])for(let y of [4,16])torches.push({x:inset+x+(x<10?1.13:-.13),y:inset+y+.5});
   for(let x of [4,16])for(let y of [4,16])torches.push({x:inset+x+.5,y:inset+y+(y<10?1.13:-.13)})
  }
+ if(id===1){
+  for(const [x,y] of [[9,8],[17,13],[24,12],[29,14],[18,17]]){
+   sources.push({x,y,color:[14,94,152],radius:3,strength:1.1})
+  }
+ }else if(id===2){
+  for(const [x,y] of [[15,22],[22,22],[25,14],[11,12],[19,10]]){
+   sources.push({x,y,color:[162,56,9],radius:2.5,strength:1.2})
+  }
+ }
  if(id!==1)for(const {x,y} of torches)sources.push({x,y,color:'fire',radius:2,strength:.8});
  return {...bakeLights(id,heights,sources),torches}
 }
@@ -648,7 +725,7 @@ function prepareMap(id,crowded=false){
  if(crowded)for(const [x,y] of layout.pillars){
   tiles[y]=tiles[y].slice(0,x)+'T'+tiles[y].slice(x+1)
  }
- const {terrain,steps,spans}=elevations(id),drops=[],locations=[];
+ const {terrain,steps,spans}=elevations(id,tiles),drops=[],locations=[];
  const court=(layout.starts??defaultStarts).map(([x,y])=>({x:x+inset+.5,y:y+inset+.5}));
  const wings=layout.wings.map(([x,y])=>({x:x+.5,y:y+.5}));
  const starts=[...court.slice(0,4),...wings.slice(0,4),...court.slice(4),...wings.slice(4)];
@@ -810,7 +887,9 @@ function resetLoot(){
  enemyDrops=[];
  for(const d of drops)d.t=0;
  for(const d of caches){d.x=0;d.y=0}
- for(const d of caches)relocate(d);
+ // Place the tier-four cache first so the others respect its spacing.
+ if(layouts[mapId].theme===2)Object.assign(caches[2],{x:23.5,y:20.5});
+ for(const d of caches)if(!d.x)relocate(d);
  // Positions still vary. Only the opening loadout has guaranteed variety.
  const court=caches.filter(d=>!d.outer),wings=caches.filter(d=>d.outer);
  for(let i=0;i<3;i++)court[i].gun=slots[i+2];
@@ -1435,7 +1514,7 @@ const arena={
   for(const entry of elevated){
    if(!finiteList(entry,4))return false;
    const [slot,x,y,z]=entry,p=bySlot(slot);
-   if(!p||raised.has(slot)||x<.23||y<.23||x>N-.23||y>N-.23||z<-.72||z>14||
+   if(!p||raised.has(slot)||x<.23||y<.23||x>N-.23||y>N-.23||z<-1.44||z>14||
       z+.002<standingZ(x,y,level,.233,z+.002)||z>headroom(x,y,z,level,.233)+.002)return false;
    raised.add(slot);Object.assign(p,{x,y,z})
   }
@@ -2397,7 +2476,7 @@ function flyBastion(p,dt){
  const hover=(allowed?floorZ:standingZ(p.x,p.y,activeLevel,playerRadius,p.z))+.38+.06*sin(p.anim*.6);
  const goal=clear&&(open||!allowed)?max(hover,t.z+.28):max(6.6,t.z);
  const climb=7*dt*speed;
- const z=clamp(p.z+clamp(goal-p.z,-climb,climb),-.72,min(13.8,headroom(p.x,p.y,p.z)));
+ const z=clamp(p.z+clamp(goal-p.z,-climb,climb),-1.44,min(13.8,headroom(p.x,p.y,p.z)));
  if(allowed&&(z>=6||open&&floorZ<=z&&z<=headroom(x,y,p.z))){p.x=x;p.y=y}
  p.z=max(z,standingZ(p.x,p.y,activeLevel,playerRadius,p.z));
  const gap=dist(p,t);
@@ -3255,10 +3334,16 @@ function renderCells(level){
   const grate=ice?top>.36:mill?top>.36&&(bx===inset+17||by===inset+3||top<1):!solid&&((abs(bx-centerTile)<2&&abs(by-centerTile)<2)||(abs(by-centerTile)<2&&abs(bx-centerTile)===4));
   const cell={bx,by,kind,solid,base,top,tileIndex:bx+by*N,span,
    emissive:ice?kind==='T'||kind==='B':kind==='T'||kind==='W',gate:gates.get(bx+by*N),plateArt,ramp:!!plateArt&&!tile.tier,grate,tread:steps[idx]&&!solid}
+  if(cell.tread){
+   const stride=steps[idx]===1?D:1;
+   const half=steps[idx]===1?floor(idx/D)%2:idx%2;
+   cell.longTread=height===terrain[idx+(half?-stride:stride)];
+   cell.reverse=terrain[idx+stride]<terrain[idx-stride]
+  }
   if(span){
    cell.lower={...cell,top:span.low,base:span.low,under:true,plateArt:null,grate:false};
    cell.soffit={...cell.lower,top:span.bottom,ceiling:true};
-   if(span.kind!=='crypt')cell.grate=span.kind==='choir'
+   if(span.kind!=='crypt')cell.grate=ice||mill||span.kind==='choir'
   }
   return cell
  });
@@ -3564,8 +3649,8 @@ function world(){
  }
  function floorPixel(cell,idx,t,ax,ay){
   const {kind,top,plateArt}=cell;
-  const x=m.x+t*ax,y=m.y+t*ay,rift=!cell.under&&floorRifts[cell.tileIndex];
-  if(rift){
+  const x=m.x+t*ax,y=m.y+t*ay,rift=floorRifts[cell.tileIndex];
+  if(rift&&!cell.ceiling&&top===terrain[idx%(D*D)]){
    const pixel=riftPixel(rift,x,y);
    if(pixel)return pixel
   }
@@ -3575,12 +3660,25 @@ function world(){
   }
   const u=floor(x*64),r=floor(y*64);
   const j=(u&63)+((r&63)<<6);
-  if(kind==='~'){backdrop.flow=flow;return pool[(j+flow)&4095]}
+  if(kind==='~'&&!cell.ceiling){backdrop.flow=flow;return pool[(j+flow)&4095]}
   const k=(u>>3)+(r>>3)*lightSize;
   const l=floorLight[k]+flashes[k];
   const v=1/(1+t*f*.113)/128;
   let c=(cell.grate?grateArt:floorArt)[j];
   if(cell.under){
+   if(ice){
+    // Glowing seams break up the hanging ice and mark the buried turns.
+    const seam=((u+(r>>1)+((r>>3)&3))&127)<2;
+    if(cell.ceiling)return seam?0xfffdd48e:shade(grateArt[j],v*.68,iceLight);
+    if((u&127)<2&&(r&63)<22)return 0xffecb066;
+    return shade(c,v*.8,l)
+   }
+   if(mill){
+    const rail=(r&63)<5,vent=(u&31)<3;
+    if(cell.ceiling)return rail&&vent?0xff50b6ff:shade(rail?0x002b2630:grateArt[j],v*.69,l);
+    if(rail&&(u&31)<19)return 0xff207ad6;
+    return shade(c,v*.84,l)
+   }
    // Recessed stone ribs and brass fire strips mark the buried route.
    const crypt=cell.span.kind==='crypt';
    if(cell.ceiling){
@@ -3591,6 +3689,13 @@ function world(){
    return shade(c,v*(crypt?.72:.62),l)
   }
   if(cell.span?.kind==='balcony'&&((r&63)<5||(u&63)<5))c=0x004784be;
+  if(ice&&cell.span?.kind==='knife'&&((r+3)&63)<6)c=0x00fff2ac;
+  if(mill&&cell.span){
+   const crane=cell.span.kind==='crane',lip=cell.span.kind==='crown'&&cell.bx===23;
+   if((crane&&((cell.by===15?r:u)&63)<9)||(lip&&(u&63)<12)){
+    c=((u+r)&15)<8?0x001d9df0:0x0012111a
+   }
+  }
   const runner=!layout.theme&&((cell.by>=13&&cell.by<=14&&cell.bx>=4&&cell.bx<=13)||
    (cell.by>=15&&cell.by<=17&&cell.bx>=12&&cell.bx<=13));
   if(runner){
@@ -3599,12 +3704,9 @@ function world(){
    if(edge>13)c=edge<18?0x004c9de1:(c&0xfefefe)>>2|0x00101075
   }
   if(cell.tread){
-   const {bx,by}=cell;
    const horizontal=steps[idx]===2,along=horizontal?u:r;
-   const reverse=ice?horizontal||by>=centerTile:mill?!horizontal||bx<inset+8:
-    horizontal?(by===9?bx>centerTile:by>=16&&bx<centerTile):by>=centerTile;
-   const mask=runner&&horizontal?63:31;
-   const edge=reverse?mask-(along&mask):along&mask;
+   const mask=cell.longTread?63:31;
+   const edge=cell.reverse?mask-(along&mask):along&mask;
    if(edge<3)c=ice?0x00ffffce:mill?0x0021a2ed:0x007eaddc;else if(edge<5)c=0x0015151d;
    if(((horizontal?r:u)&63)<3)c=0x002b2630
   }else if(kind==='='&&((u&63)<4||(r&63)<4))c=0x001eabff;
@@ -4480,9 +4582,10 @@ function mapKey(){
  stamp(mapItems.berserk,358,331,2);txt('POWER',370,328,1,bone,'left',1);
  txt('STEER IN THE AIR',534,328,1,bone,'right',1)
 }
-function mapFloor(level){
+function mapFloor(level,lower=false){
  const {id:mapId,map,terrain,steps}=level;
- const floors=[['#483239','#956036','#326376'],['#1a3355','#376a92','#7495af'],['#393640','#8c4532','#ac6a21']][layouts[mapId].theme];
+ const theme=layouts[mapId].theme;
+ const floors=[['#483239','#956036','#326376'],['#1a3355','#376a92','#7495af'],['#393640','#8c4532','#ac6a21']][theme];
  const previous=g;g=surface(mapPixels,mapPixels);
  rect(0,0,mapPixels,mapPixels,'#140f17');
  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
@@ -4491,11 +4594,16 @@ function mapFloor(level){
    if(!wall(x,y+1,map))rect(px,py+tilePixels-1,tilePixels,1,'#856955');
    continue
   }
-  const i=indexAt(x+.5,y+.5);
-  rect(px,py,tilePixels,tilePixels,map[y][x]==='~'?(layouts[mapId].theme===1?'#67cfe4':'#d34412'):floors[levelOf(terrain[i])]);
-  const span=level.spans[i];
+  const i=indexAt(x+.5,y+.5),span=level.spans[i],under=lower&&span;
+  const z=under?span.low:terrain[i];
+  const tint=theme===1?'#45bada':'#932e1a';
+  const color=z<0?tint:theme===2&&z>=5?'#ffcd61':floors[levelOf(z)];
+  rect(px,py,tilePixels,tilePixels,map[y][x]==='~'?(theme===1?'#67cfe4':'#d34412'):color);
+  if(under){
+   rect(px,py,tilePixels,tilePixels,theme===1?'#77e4f2':'#cd6736');
+   continue
+  }
   if(span&&span.kind!=='crypt')rect(px,py+1,tilePixels,1,'#93d1dc');
-  if(terrain[i]<0)rect(px,py,tilePixels,tilePixels,'#932e1a');
   if(steps[i]===2)rect(px+1,py,1,tilePixels,'#ffcb71');
   if(steps[i]===1)rect(px,py+1,tilePixels,1,'#ffcb71')
  }
@@ -4512,10 +4620,10 @@ function automap(){
  g.save();g.translate(11,11);
  rect(-4,-4,mapPixels+8,mapPixels+20,'#0e0a0cdb');
  rect(-3,-3,mapPixels+6,1,'#a78261');rect(-3,mapPixels+14,mapPixels+6,1,'#664235');
- const base=activeLevel.mini;
- g.drawImage(base,0,0);
  const index=indexAt(me.x,me.y),span=activeLevel.spans[index];
- const crypt=me.z<0&&layouts[mapId].theme===0;
+ const theme=layouts[mapId].theme,crypt=me.z<0&&theme===0;
+ const under=span&&me.z<span.top,ravine=theme===1&&me.z<0;
+ g.drawImage(theme&&(under||ravine)?activeLevel.lowerMini:activeLevel.mini,0,0);
  if(crypt){
   rect(16*scale,16*scale,5*scale,5*scale,'#140f17');
   for(let y=16;y<=20;y++)for(let x=16;x<=20;x++){
@@ -4542,12 +4650,15 @@ function automap(){
   stamp(powerArt.marks[powerDrop.kind]??mapItems.berserk,x,y)
  }
  const above=span&&me.z>=span.top;
- const layer=levelOf(above?span.top:terrain[index]);
- const pulpit=!layouts[mapId].theme&&terrain[index]>2&&!steps[index];
- const name=crypt?'CRYPT':steps[index]?'STAIRS':pulpit?'PULPIT':
-  above&&span.kind==='choir'?'CHOIR':above&&span.kind==='balcony'?'BALCONY':levelNames[layer];
+ const z=under?span.low:above?span.top:terrain[index],layer=levelOf(z);
+ const pulpit=!theme&&terrain[index]>2&&!steps[index];
+ const name=crypt?'CRYPT':ravine?(under?'VAULT':'RAVINE'):
+  under&&theme===2?'SERVICE':!under&&steps[index]?'STAIRS':pulpit?'PULPIT':
+  above&&span.kind==='service'?'CATWALK':
+  above&&!['crypt','slit','window'].includes(span.kind)?span.kind.toUpperCase():levelNames[layer];
+ const floorName=crypt||ravine?'B1':pulpit?'L4':theme===2&&z>2.16?(z>3.6?'L5':'L4'):'L'+(layer+1);
  txt(name,1,mapPixels+4,1,bone,'left',1);
- txt(me.air?'AIR':!free(me.x,me.y)?'ROOF':crypt?'B1':pulpit?'L4':'L'+(layer+1),mapPixels-1,mapPixels+4,1,layer===2?'#9cf6ff':gold,'right',1);
+ txt(me.air?'AIR':!free(me.x,me.y)?'ROOF':floorName,mapPixels-1,mapPixels+4,1,layer===2?'#9cf6ff':gold,'right',1);
  g.translate(me.x*scale,me.y*scale);g.rotate(me.angle);
  poly(black,9,0,-6,-6,-4,0,-6,6);poly('#fffef3',6,0,-4,-4,-2,0,-4,4);g.restore()
 }
@@ -4977,6 +5088,7 @@ async function prepareScenery(level){
  }
  level.lighting=lighting(level);
  level.mini=mapFloor(level);
+ if(layout.theme)level.lowerMini=mapFloor(level,true);
  await yieldPaint();
 }
 const match=matchLoader(async()=>{

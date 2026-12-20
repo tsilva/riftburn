@@ -47,6 +47,41 @@ require('./simulation.cjs')(`
  assert(!sight(west,east));assert(sight(west,{...west,y:20}));
  assert(route(west,east).some(p=>p.y>19&&p.z<0));
  console.log('Grand stair, pulpit, choir crossing, windows, balcony drop and crypt passed')
+ for(const crowded of [true,false]){
+  activateMap(1,crowded);
+  spawn(me,{x:12.5,y:17.5});
+  walkTo(24.5,17.5,1.44);walkTo(24.5,22.5,0);
+  // Pass below the knife, turn under the shelf and climb behind the ridge.
+  spawn(me,{x:17.5,y:18.5});
+  walkTo(17.5,11.5,-1.44);walkTo(15.5,11.5,-1.44);
+  walkTo(15.5,7.5,-1.44);walkTo(9.5,7.5,-1.44);
+  walkTo(9.5,17.5,1.44);
+  walkTo(9.5,11.75,-.36);walkTo(13.5,11.75,-.36);
+  Object.assign(me,{x:18.5,y:11.5,z:-1.44});
+  walkTo(29.5,11.5,0);
+  spawn(me,{x:22.5,y:29.5});
+  walkTo(22.5,23.5,-1.44);
+ }
+ activateMap(2);
+ spawn(me,{x:6.5,y:21.5});
+ walkTo(10.5,21.5,.72);walkTo(10.5,9.5,2.16);
+ walkTo(25.5,9.5,3.6);walkTo(25.5,20.5,5.04);
+ walkTo(22.5,20.5,0,true);walkTo(22.5,22.5,0);
+ walkTo(15.5,22.5,0);walkTo(15.5,21.5,0);walkTo(12.5,21.5,.72);
+ spawn(me,{x:15.5,y:10.5});
+ walkTo(15.5,15.5,2.16);walkTo(19.8,15.5,2.16);
+ me.angle=0;assert(jump(me));assert(airDash(me,1,0,0));
+ for(let i=0;i<120&&me.air;i++){drive(me,dt,1,0,true);gravity(me,dt)}
+ assert(!me.air&&me.z===4.5&&me.x>25&&me.x<27);
+ for(const [id,x,y,z,top] of [[1,17,17,-1.44,1.44],[1,15,11,-1.44,1.44],
+   [2,18,22,0,1.44],[2,23,20,0,5.04],[2,15,14,0,2.16]]){
+  activateMap(id);
+  const low={x:x+.5,y:y+.5,z},high={...low,z:top};
+  assert(!sight(low,high)&&!sight(high,low));
+  assert.deepEqual(route(low,high).at(-1),high);
+  assert.deepEqual(route(high,low).at(-1),low)
+ }
+ console.log('Glacier fork, rear ascent, ice knife, gantry climb, Crown drop, service tunnel and crane dash passed')
 `);
 
 require('./simulation.cjs')(`
