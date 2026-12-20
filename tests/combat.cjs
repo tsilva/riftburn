@@ -338,31 +338,30 @@ simulate(`
 `);
 
 simulate(`
- // A single middle press extends, reels in, then stops at the exposed lip.
+ // A single middle press extends, reels in, and lands on the platform without another input.
  for(const [id,x,y,angle,pitch,top] of [
   [0,3.5,2.5,0,0,1.55],
   [0,19.5,12.5,-Math.PI/2,.32,1.44],
+  [0,19.5,12.5,-Math.PI/2,.37,1.44], // Just above the choir crossing.
   [1,30.5,17.5,-Math.PI/2,.35,3.24],
   [2,18.5,19.5,0,.4,5.76],
   [2,18.5,20.5,0,.97,5.04]
  ]){
   startMatch(id);players=[me];spawn(me,{x,y});me.angle=angle;look=pitch;clock=2;
-  clickHook();const q=me.hook;
+  const marked=hookTarget(me,look);clickHook();const q=me.hook;
+  assert.deepEqual(marked,q);assert(!hookTarget(me,look));
   assert(hookHeld&&me.cable.cast>=.22&&me.cable.reel>=.43);
   assert(q?.fixed);assert.equal(q.z,top);
   assert.equal(me.hookReady,4.5);
   for(let n=0;n<144;n++){
    clock+=1/90;drive(me,1/90,0,0,false);gravity(me,1/90);
    if(n<18)assert(me.x===x&&me.y===y&&!me.air);
-   if(n===38)assert(me.hook&&me.air&&!me.grip&&dist(me,q)<hypot(q.x-x,q.y-y));
+   if(n===38)assert(me.hook&&me.air&&dist(me,q)<hypot(q.x-x,q.y-y));
    assert(me.z<=headroom(me.x,me.y,me.z)+.001)
   }
-  assert(me.air&&!me.hook&&me.grip);assert.equal(me.z,top-hangDepth);
-  hook(false);assert(me.grip);assert(!airDash(me,1,0,0));
-  const ammo=me.ammo[1];me.cool=0;shoot(me,me.angle);assert.equal(me.ammo[1],ammo);
-  assert(jump(me));assert(!jump(me));
-  for(let n=0;n<40;n++){clock+=1/90;drive(me,1/90,0,0,false);gravity(me,1/90)}
-  assert(!me.air&&!me.grip);assert.equal(me.z,top);assert(dist(me,q)<.2);
+  assert(!me.air&&!me.hook);assert.equal(me.z,top);assert(dist(me,q)<.1);
+  assert(!hookTarget(me,look),'No lock during recharge');
+  assert.equal(me.angle,angle);assert.equal(look,pitch);
   hook(false);hook(true);assert(!me.hook);hook(false)
  }
  startMatch();players=[me];
@@ -379,7 +378,9 @@ simulate(`
  assert.equal(me.hookReady,7.5,'Air kills cannot bypass the terrain cooldown');
  hook(true);assert(!me.hook);hook(false);
  clock=7.5;hook(true);assert(me.hook?.fixed);
- console.log('Middle-click cast, reel, hang and manual climb respect cover and recharge on all three maps')
+ startMatch(2);players=[me];spawn(me,{x:5.5,y:33.5});me.angle=-1.62;look=.17;
+ assert(!hookTarget(me,look),'Do not offer a pull blocked by taller cover');
+ console.log('Grapple lock, cast, automatic platform landing, cover and recharge passed on all maps')
 `);
 
 simulate(`
@@ -402,7 +403,7 @@ simulate(`
    assert(!arena.receive('one',{...state,anchors:invalid}))
   }
   hook(false);assert(!me.hook);
-  assert(arena.receive('one',{...state,anchors:undefined,cables:undefined,grips:undefined}));assert(!canAnchor&&!me.hook)
+  assert(arena.receive('one',{...state,anchors:undefined,cables:undefined}));assert(!canAnchor&&!me.hook)
  }
  console.log('Public and private arena hooks validate fixed anchors and accept older snapshots')
 `);
@@ -437,62 +438,60 @@ simulate(`
 }
 
 simulate(`
- // Falling toward the choir crossing can also catch it without a hook.
+ // Moving toward a ledge during a normal fall must not interrupt gravity.
  startMatch();players=[me];spawn(me,{x:19.5,y:10.35});
  Object.assign(me,{angle:-Math.PI/2,z:.97,vz:-1,air:true});
- drive(me,.01,0,0,false);assert(!me.grip);
- drive(me,.01,1,0,false);assert(me.grip&&!me.hookReady);
- const edge=me.y;
- for(let i=0;i<20;i++){drive(me,.01,-1,0,false);gravity(me,.01)}
- assert(!me.grip&&!me.air&&me.z===0&&me.y>edge);
- console.log('Forward aerial catch and backwards drop passed')
+ for(let i=0;i<30;i++){drive(me,.01,1,0,false);gravity(me,.01)}
+ assert(!me.air&&me.z===0);assert.equal(look,0);
+ console.log('Falling along a ledge preserves movement and aim')
 `);
 
 simulate(`
- // Exercise a full round trip across the wire, including reversing along
- // the rim and the final climb, in both public and private rooms.
+ // The server carries a stationary player onto the rim with no jump command.
  for(const privateMatch of [false,true]){
   room={privateMatch,ready:true};me={x:N/2,y:N/2};players=[];
   arena.roster(null,[['one',{suit:0}],['two',{suit:1}]]);
   resetArena(0);clock=5;
   const [p,q]=players;players=[p,q];
   spawn(p,{x:19.5,y:12.5});spawn(q,{x:4.5,y:2.5});
-  const input=(flags,l=0,j=0)=>arena.input('one',[0,l,0,-Math.PI/2,.32,1|flags,0,j]);
+  const input=flags=>arena.input('one',[0,0,0,-Math.PI/2,.32,1|flags,0,0]);
   const states=[];
   const run=n=>{
    for(let i=0;i<n;i++){tick(.01);states.push(JSON.parse(JSON.stringify(arena.snapshot())))}
   };
   input(hookBit);run(20);
   assert(p.hook&&p.cable.age<p.cable.cast&&!p.air);
-  run(80);assert(p.grip);
-  const x=p.x;
-  input(0,1);run(55);assert(p.x>x+1);
-  input(0,-1);run(260);assert(p.x<x-1&&p.grip);
-  const stop=p.x;run(15);assert.equal(p.x,stop,'Stop before the gap');
-  input(0,0,1);run(15);assert(p.grip.climb>0);
-  run(25);assert(!p.grip&&!p.air);assert.equal(p.z,1.44);
+  run(100);assert(!p.air&&!p.hook);assert.equal(p.z,1.44);
+  assert.equal(p.x,19.75);assert.equal(p.y,9.75);
+  input(0);run(20);
   hookHeld=true;
-  const first=states[0],hanging=states[120];
+  const first=states[0];
+  assert.deepEqual(first.cables[0].slice(4,6),[0,0]);
   assert(!arena.receive('one',{...first,cables:[first.cables[0],first.cables[0]]}));
-  assert(!arena.receive('one',{...hanging,grips:[[p.slot,1,1,1,0,1,-1]]}));
   for(const s of states){
    assert(arena.receive('one',s),'Rejected movement at '+s.t);
-   assert.equal(!!me.grip,!!s.grips.length)
+   assert(!('grips' in s))
   }
-  assert(!me.grip&&!me.air&&me.z===1.44)
+  assert(!me.air&&me.z===1.44)
  }
- console.log('Online cast, grip, lateral movement, edge stop and climb snapshots passed')
+ console.log('Online cast, direct landing and synchronized platform height passed')
 `);
 
 {
  const assert=require('node:assert/strict');
- const {combatHints}=require('../src/combat-hints.js');
- const {drawCable,drawGrip}=require('../src/grapple-view.js');
- const hint=combatHints();
- const player={grip:{climb:-1},blast:true};
- assert.deepEqual(hint(player,1,false,null,null,null,3),['SPACE','CLIMB / A D SLIDE / S DROP']);
- assert.equal(hint(player,1,true)[0],'TAP UP');
- player.grip.climb=.1;assert.equal(hint(player,1,false),null);
+ const {drawCombatHud}=require('../src/combat-hints.js');
+ const {drawCable,drawHookMarker}=require('../src/grapple-view.js');
+ const labels=(ready,remaining=0,held=false)=>{
+  const words=[];
+  drawCombatHud({rect(){},txt(s){words.push(s)}},{heat:0,hookReady:remaining},640,310,0,2.5,false,ready,null,held);
+  return words
+ };
+ assert(labels({fixed:true}).includes('HOOK READY'));
+ assert(labels({peer:'rival'}).includes('HOOK READY'));
+ assert(labels(null).includes('NO TARGET'));
+ assert(labels(null,0,true).includes('RELEASE'));
+ assert(labels(null,1.22).includes('HOOK 1.3S'));
+ assert(!labels(null,1.22).includes('HOOK READY'));
  const tips=[],poses=[],palette=['#467af1','#aceaff'];
  let saves=0;
  const noop=()=>{};
@@ -502,11 +501,13 @@ simulate(`
  for(const age of [.05,.14,.25,.6])drawCable(g,640,310,{X:320,Y:120},{age,cast:.25},noop,palette);
  assert(tips[0][1]>tips[1][1]&&tips[1][1]>tips[2][1]);
  assert.deepEqual(tips[2],[320,120]);assert.deepEqual(tips[2],tips[3]);
- poses.length=0;drawGrip(g,640,310,180,0,-1,palette);
- assert(poses[0][0]<320&&poses[1][0]>320);
- drawGrip(g,640,310,180,Math.PI/2,-1,palette);
- assert.notEqual(poses[2][1],poses[3][1]);assert.equal(saves,0);
- console.log('Ledge control prompts, cable flight and alternating hand poses passed')
+ poses.length=0;g.lineTo=noop;
+ drawHookMarker(g,640,310,{X:320,Y:80},true);
+ assert.deepEqual(poses,[[320,77]]);
+ drawHookMarker(g,640,310,{X:320,Y:158},true);
+ assert.equal(poses.length,1,'Marker must not obscure the crosshair');
+ assert.equal(saves,0);
+ console.log('Persistent grapple status, landing marker and cable flight passed')
 }
 
 {

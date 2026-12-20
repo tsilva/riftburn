@@ -1,3 +1,17 @@
+// Mark the actual destination, keeping the center clear for shooting.
+export function drawHookMarker(g,w,h,point,fixed){
+ if(!point)return;
+ const x=Math.round(point.X),y=Math.round(point.Y)-(fixed?3:12);
+ if(x<10||x>w-10||y<13||y>h-10||
+    (Math.abs(x-w/2)<25&&y>h*.51-18&&y<h*.51+42))return;
+ g.save();g.translate(x,y);
+ for(const [color,width] of [['#091321',6],['#7efaff',3]]){
+  g.strokeStyle=color;g.lineWidth=width;g.lineJoin='round';
+  g.beginPath();g.moveTo(-7,-6);g.lineTo(0,0);g.lineTo(7,-6);g.stroke()
+ }
+ g.restore()
+}
+
 // Project the grapple against the same lens as the map. The two cable passes
 // share a path, so the moving specular bands stay on the cable under pitch.
 export function drawCable(g,w,h,point,c,glow,palette){
@@ -39,35 +53,4 @@ export function drawCable(g,w,h,point,c,glow,palette){
   g.fillStyle=i/3<travel?'#ffb438':'#684836';g.fillRect(-7,9+i*5,14,3)
  }
  g.restore()
-}
-
-// First-person gauntlets. The fingertips stay at the projected lip while
-// alternate hands reach along the wall. Forearms extend down off screen.
-export function drawGrip(g,w,h,rim,phase,climb,palette){
- const s=h/310,up=Math.max(0,climb);
- for(const side of [-1,1]){
-  const swing=side*Math.sin(phase),lift=Math.max(0,swing);
-  const x=w/2+side*(94+12*swing+32*up)*s;
-  const y=rim-(lift*7-22*up)*s;
-  g.save();g.translate(Math.round(x),Math.round(y));g.scale(-side*s,s);
-  g.rotate(-.07+.08*swing-.26*up);
-  const ink='#110e17',shade='#302735',steel='#887783',edge='#dfcbb5';
-  const box=(a,b,c,d,color)=>{g.fillStyle=color;g.fillRect(a,b,c,d)};
-  box(-25,30,45,190,ink);box(-21,32,37,190,shade);
-  box(-19,55,31,86,palette[0]);box(-18,55,6,77,palette[1]);
-  box(-8,58,15,66,shade);box(-6,59,9,62,ink);
-  for(let i=0;i<3;i++)box(-6,63+i*7,9,3,'#ffa035');
-  box(-27,37,50,16,ink);box(-24,39,44,9,steel);box(-22,39,40,3,edge);
-  box(-25,0,49,39,ink);box(-22,3,43,32,shade);
-  box(17,9,13,22,ink);box(20,11,8,15,steel);box(21,12,6,4,edge);
-  box(-19,13,35,18,palette[0]);box(-17,13,30,4,palette[1]);
-  box(-15,21,24,7,ink);box(-12,23,17,2,steel);
-  for(let finger=0;finger<4;finger++){
-   const a=-25+finger*12,b=[-5,-10,-12,-8][finger]-Math.round(lift*3);
-   box(a,b,13,12-b,ink);box(a+2,b+2,9,8-b,shade);
-   box(a+2,b+2,9,6,steel);box(a+3,b+2,7,2,edge);
-   box(a+2,1,9,7,palette[0]);box(a+3,1,7,2,palette[1])
-  }
-  g.restore()
- }
 }

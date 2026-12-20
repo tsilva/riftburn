@@ -336,11 +336,6 @@ function canWalk(i,j){
 }
 function jump(p){
  if(!p||p.dead)return false;
- if(p.grip){
-  if(p.grip.climb>=0)return false;
-  p.grip.climb=0;if(p===me)sound('jump',.65);
-  return true
- }
  if(p.airJumped)return human(p)&&(!room||p!==me||canGrapple)&&wallKick(p);
  if(!p.air&&p.carryUntil>clock)p.glide=clock+.28;
  // Reset vertical speed so the second press also works on the way down.
@@ -352,7 +347,7 @@ function jump(p){
 // A spent dash stays on the fighter until landing, even after a double jump.
 const dashDuration=.16,dashDistance=3.2;
 function airDash(p,f,l,angle){
- if(!p?.air||p.dead||p.grip||p.dash&&(p.dash.t>0||!hasPower(p,'HASTE')))return false;
+ if(!p?.air||p.dead||p.dash&&(p.dash.t>0||!hasPower(p,'HASTE')))return false;
  const a=angle+(f||l?atan2(l,f):0);
  p.dash={x:cos(a),y:sin(a),t:dashDuration};
  if(p===me)sound('jump',.48);
@@ -393,7 +388,6 @@ function landingPoint(p){
  return best
 }
 function gravity(p,dt){
- if(p.grip){if(p===me)cameraZ=p.z;return}
  const z=standingZ(p.x,p.y,activeLevel,playerRadius,p.z+(p.air?.001:.181));
  // A wall kick after a high double jump can otherwise put the whole
  // snapshot outside the altitude range supported by online clients.
@@ -1264,7 +1258,6 @@ function walkSpeed(p){
  return p.air||p.dead?0:hypot(p.vx,p.vy)
 }
 function drive(p,dt,f,l,sprint){
- if(p.grip){holdLedge(p,dt,f,l);return}
  const lift=lifts[p.lift];
  const speed=(hasPower(p,'HASTE')?2:1)*(p.speedUntil>clock?1.38:p.heat>=50?1.14:1)*(lift?(sprint&&p.lift===3?14:lift.carry):sprint?6.6:4.65)/max(1,hypot(f,l));
  // Turning the camera alone does not turn the jump. Coast when released.
@@ -1273,7 +1266,6 @@ function drive(p,dt,f,l,sprint){
  p.vx+=((cos(p.angle)*f-sin(p.angle)*l)*speed-p.vx)*k;
  p.vy+=((sin(p.angle)*f+cos(p.angle)*l)*speed-p.vy)*k;
  if(p.hook)pull(p,dt);
- if(p.grip)return;
  const x=p.x,y=p.y,before=floor(x)+floor(y)*N;
  // Add a short horizontal impulse without changing the existing jump arc.
  let dx=p.vx*dt,dy=p.vy*dt;
@@ -1282,8 +1274,6 @@ function drive(p,dt,f,l,sprint){
   dx+=p.dash.x*d;dy+=p.dash.y*d;p.dash.t-=step
  }
  move(p,dx,dy);
- // Let ramps, lift pads and rocket boosts complete their intended arcs.
- if(!p.hook&&!p.boost&&!p.lift&&p.air&&p.vz<0&&f>0&&(!room||p!==me||canGrip))catchEdge(p);
  // Count distance actually covered, before a portal can move the pilot.
  if(hypot(dx,dy)>3*dt&&hypot(p.x-x,p.y-y)>3*dt)p.movingUntil=clock+.18;
  if(!p.anchor||dist(p,p.anchor)>1)p.anchor={x:p.x,y:p.y,time:clock};
@@ -1302,7 +1292,6 @@ function resetTrigger(p){
  p.charge=0;p.queuedRail=null;p.pressed=false
 }
 function trigger(p,dt,down,tapped){
- if(p.grip){resetTrigger(p);return}
  if(reloading(p)){resetTrigger(p);return}
  if(p.gun!==3){
   resetTrigger(p);
@@ -1357,7 +1346,7 @@ const manualPickupBit=8;
 let dashPressed=false,canKeepGun=false,canAimSteep=false,canSendArcView=false;
 let fangPressed=false,canSlash=false;
 const quickBit=16,hookBit=32;
-let canGrapple=false,canAnchor=false,canGrip=false,hookHeld=false,clickUntil=0;
+let canGrapple=false,canAnchor=false,hookHeld=false,clickUntil=0;
 const arena={
  paused:()=>mode==='menu',
  suspended:()=>!!(me.dead||nextIn),
@@ -1447,10 +1436,9 @@ const arena={
     manualPickup:true,steepAim:true,arcView:true,crowded:activeLevel.crowded,
     magazines,
     // Keep these optional so an older browser can keep playing mid-round.
-    grips:players.filter(p=>p.peer&&!p.dead&&p.grip)
-     .map(({slot,grip:g})=>[slot,g.x,g.y,g.z,g.dx,g.dy,quant(g.climb)]),
+    // Reserve the two former ledge offsets for older clients.
     cables:players.filter(p=>p.peer&&!p.dead&&p.hook&&!p.hook.dead&&p.cable)
-     .map(({slot,cable:c,air})=>[slot,quant(c.age),quant(c.cast),quant(c.reel),c.dx,c.dy,+air]),
+     .map(({slot,cable:c,air})=>[slot,quant(c.age),quant(c.cast),quant(c.reel),0,0,+air]),
     anchors:players.filter(p=>p.peer&&!p.dead&&p.hook?.fixed)
      .map(({slot,hook:q})=>[slot,q.x,q.y,quant(q.z)]),
     combat:players.flatMap(p=>{
@@ -1675,23 +1663,15 @@ const arena={
   }
   // Legacy peers see a short airborne hook. New peers restore the actual
   // cast and pull times, including grounded movement while the cable flies.
-  const cables=s.cables??[],grips=s.grips??[];
-  if(!Array.isArray(cables)||cables.length>combat.length||!Array.isArray(grips)||grips.length>next.length)return false;
+  const cables=s.cables??[];
+  if(!Array.isArray(cables)||cables.length>combat.length)return false;
   for(const row of cables){
    if(!finiteList(row,7))return false;
    const [slot,age,cast,reel,dx,dy,air]=row,p=bySlot(slot);
    if(!p?.hook||p.cable||age<0||cast<.22||cast>.35||reel<.43||reel>.91||
       age>cast+reel+.182||![0,1].includes(air)||![0,1].includes(abs(dx)+abs(dy))||
       !Number.isInteger(dx)||(!p.hook.fixed&&(dx||dy)))return false;
-   p.cable={age,cast,reel,dx,dy};p.air=!!air
-  }
-  for(const row of grips){
-   if(!finiteList(row,7))return false;
-   const [slot,x,y,z,dx,dy,climb]=row,p=bySlot(slot);
-   if(!p?.peer||p.dead||p.grip||p.hook||!p.air||abs(dx)+abs(dy)!==1||!Number.isInteger(dx)||
-      (climb!==-1&&(climb<0||climb>climbTime))||hypot(p.x-x,p.y-y)>lipOffset+.002||
-      abs(p.z-z)>hangDepth+.002||!gripFits(x,y,z,dx,dy,level))return false;
-   p.grip={x,y,z,dx,dy,climb}
+   p.cable={age,cast,reel};p.air=!!air
   }
   for(const row of openings){
    if(!finiteList(row,3))return false;
@@ -1858,23 +1838,21 @@ const arena={
   secondsLeft=left;nextIn=wait;champion=s.champion??null;
   // Resolve the listener before playing any events, regardless of roster order.
   if(!first&&!local.dead&&!me.dead){
-   if(!local.grip)local.angle=me.angle;
+   local.angle=me.angle;
    if(local.frenzyUntil>s.t&&local.frenzyUntil!==me.frenzyUntil)sound('power');
    if(!local.hookReady&&me.hookReady>s.t){
     if(clickUntil)hook(false);
-    notify('HOOK READY')
+    notify('HOOK REFILLED')
    }
    if(local.speedUntil>s.t&&local.speedUntil!==me.speedUntil)notify('PERFECT DODGE');
    if(!hookHeld)local.hook=null;
-   if(local.grip&&!me.grip){look=.48;land=0;sound('land',.55)}
-   if(me.grip&&!local.grip)look=0;
    if(local.air&&me.airJumped)local.airJumped=true;
    if(local.air&&me.dash&&!local.dash){
     if(local.refunded&&!me.refunded)notify('DASH RESTORED');
     else local.dash=me.dash
    }
    if(local.markerLeft)hit=local.markerLeft;
-   if(!local.grip&&!me.grip&&!raised.has(local.slot)&&free(me.x,me.y)&&local.lift!==3&&me.lift!==3&&dist(me,local)<1.1){
+   if(!raised.has(local.slot)&&free(me.x,me.y)&&local.lift!==3&&me.lift!==3&&dist(me,local)<1.1){
     const x=local.x+.55*(me.x-local.x),y=local.y+.55*(me.y-local.y);
     if(local.z<=headroom(x,y,local.z,level)&&standingZ(x,y,level,playerRadius,local.z)<=local.z+.181){
      local.x=x;local.y=y
@@ -1992,7 +1970,6 @@ const arena={
   canKeepGun=s.manualPickup===true;
   canGrapple=Array.isArray(s.combat);
   canAnchor=Array.isArray(s.anchors);
-  canGrip=Array.isArray(s.grips);
   if(first||local.dead||wait){hookHeld=false;clickUntil=0}
   canAimSteep=s.steepAim===true;canSlash=Array.isArray(s.cuts);
   canSendArcView=s.arcView===true;
@@ -2245,7 +2222,7 @@ function spawnAngle(pos){
 function resetCombat(p){
  Object.assign(p,{heat:0,lastHeat:0,lastKill:-Infinity,frenzyUntil:0,blast:false,
    hookDown:false,hookRequest:false,hookEnd:0,
-   grip:null,cable:null,hook:null,hookReady:0,fixedHook:false,wallUsed:false,glide:0,carryUntil:0,speedUntil:0,safeUntil:0,cut:0,freeze:0})
+   cable:null,hook:null,hookReady:0,fixedHook:false,wallUsed:false,glide:0,carryUntil:0,speedUntil:0,safeUntil:0,cut:0,freeze:0})
 }
 function spawn(p,start,population=populationSize()){
  p.frostUntil=0;p.airFrag=p.arc=p.discharge=p.marker=null;
@@ -2302,7 +2279,7 @@ function gainHeat(n,p=me){
  }
 }
 function clickHook(){
- if(!me||me.dead||me.grip)return;
+ if(!me||me.dead)return;
  if(clickUntil>clock&&me.hook){hook(false);return}
  if(me.hookReady>clock)return;
  hook(true);
@@ -2315,6 +2292,17 @@ function hook(down){
  if(!hookHeld){if(me)me.hook=null;return}
  if(!room||canGrapple)grapple(me,look)
 }
+// Check body clearance along the pull as well as sight to the aim point.
+// In particular, a visible edge beyond a low ceiling may be unreachable.
+function clearPull(p,x,y,top){
+ const distance=hypot(x-p.x,y-p.y),height=max(top,p.z)+.14;
+ const steps=Math.ceil(distance/.2);
+ for(let i=1;i<=steps;i++){
+  const u=p.x+(x-p.x)*i/steps,v=p.y+(y-p.y)*i/steps;
+  if(standingZ(u,v,activeLevel,playerRadius,height)>height||headroom(u,v,height)<height)return false
+ }
+ return true
+}
 // Trace the crosshair through half-tile treads. Stop at the first face,
 // including the underside of a bridge. Only exposed tops can be climbed.
 function hookSurface(p,pitch){
@@ -2326,12 +2314,16 @@ function hookSurface(p,pitch){
  let ry=dy?((j+(dy>0))*.5-p.y)/dy:Infinity;
  while(d<limit&&i>=0&&i<D&&j>=0&&j<D){
   const end=min(rx,ry,limit),k=i+j*D,z=eye+d*pitch;
-  if(end>d&&blockedInterval(k,z,eye+end*pitch)){
+  const hit=end>d&&blockedInterval(k,z,eye+end*pitch);
+  if(hit||pitch>0&&end>d){
    const x=(i+.5)/2,y=(j+.5)/2,top=surfaceZ(x,y);
    const span=activeLevel.spans[k];
-   if((span&&z<span.bottom)||hypot(x-p.x,y-p.y)<.45||
-      hypot(x-p.x,y-p.y,top-eye)>14||top>headroom(p.x,p.y,p.z))return;
-   return {fixed:true,x,y,z:top}
+   if(hit&&span&&z<span.bottom)return;
+   // Allow a slight overshoot above a narrow rim. Never lock through it.
+   const rim=z>top&&top>eye&&z-top<=min(.18,d*.025);
+   if((hit||rim)&&hypot(x-p.x,y-p.y)>=.45&&hypot(x-p.x,y-p.y,top-eye)<=14&&
+      top<=headroom(p.x,p.y,p.z)&&clearPull(p,x,y,top))return {fixed:true,x,y,z:top};
+   if(hit)return
   }
   d=end;
   if(rx<=end){i+=sx;rx+=tx}
@@ -2339,6 +2331,7 @@ function hookSurface(p,pitch){
  }
 }
 function hookTarget(p,pitch){
+ if(p.dead||p.hook||p.hookReady>clock)return;
  let best,range=14;
  for(const q of players){
   const d=dist(q,p);
@@ -2351,81 +2344,14 @@ function hookTarget(p,pitch){
 }
 const hookDelay=2.5;
 function grapple(p,pitch){
- if(p.hookReady>clock||p.hook||p.grip)return;
  const q=hookTarget(p,pitch);
- if(!q){if(p===me)notify('AIM AT ENEMY OR LEDGE');return}
+ if(!q){if(p===me&&!p.hook&&p.hookReady<=clock)notify('AIM AT ENEMY OR LEDGE');return}
  p.fixedHook=!!q.fixed;
  const range=hypot(dist(p,q),q.z-p.z);
  const cast=.22+min(1,range/14)*.13,reel=.43+min(1,range/14)*.48;
- const edge=q.fixed&&q.z>p.z+.7&&(!room||p!==me||canGrip)?hookEdge(p,q):null;
- p.cable={age:0,cast,reel,dx:edge?.dx||0,dy:edge?.dy||0};
+ p.cable={age:0,cast,reel};
  p.hook=q;p.hookReady=clock+hookDelay;p.hookEnd=clock+cast+reel+.18;
  if(p===me)sound('jump',.65)
-}
-// A grip sits outside the face with the camera just below the rim.
-// Check the hanging body and the full landing on every sideways step.
-const lipOffset=.62,hangDepth=.69,climbTime=.38;
-function gripFits(x,y,z,dx,dy,level=activeLevel){
- const u=x+dx*lipOffset,v=y+dy*lipOffset;
- return min(x,y,u,v)>=.24&&max(x,y,u,v)<=N-.24&&
-  abs(surfaceZ(u,v,level)-z)<.002&&standingZ(u,v,level)<=z+.002&&
-  standingZ(x,y,level,playerRadius,z)<=z-hangDepth&&
-  headroom(x,y,z-hangDepth,level)>=z&&headroom(u,v,z,level)>=z
-}
-function hookEdge(p,q){
- const x=q.x-p.x,y=q.y-p.y;
- const dirs=[[Math.sign(x),0],[0,Math.sign(y)]];
- if(abs(y)>abs(x))dirs.reverse();
- for(const [dx,dy] of dirs){
-  if(x*dx+y*dy<.45)continue;
-  if(gripFits(q.x-dx*lipOffset,q.y-dy*lipOffset,q.z,dx,dy))return {dx,dy}
- }
-}
-function grab(p,x,y,z,dx,dy){
- p.grip={x,y,z,dx,dy,climb:-1};
- p.x=x;p.y=y;p.z=z-hangDepth;
- p.angle=atan2(dy,dx);
- p.hook=p.cable=p.dash=null;
- p.air=true;p.airJumped=p.boost=false;
- p.lift=p.vx=p.vy=p.vz=0;
- resetTrigger(p);
- if(p===me){look=.48;land=0;sound('land',.55)}
-}
-function catchEdge(p){
- const a=round(p.angle/(Math.PI/2))*Math.PI/2,dx=round(cos(a)),dy=round(sin(a));
- const u=p.x+dx*.46,v=p.y+dy*.46;
- const z=surfaceZ(u,v);
- if(z-p.z<.32||z-p.z>.84)return;
- const x=dx?(floor(2*u)+.5)/2-dx*lipOffset:p.x;
- const y=dy?(floor(2*v)+.5)/2-dy*lipOffset:p.y;
- if(gripFits(x,y,z,dx,dy))grab(p,x,y,z,dx,dy)
-}
-function holdLedge(p,dt,f,l){
- const g=p.grip,{dx,dy,z}=g;
- p.angle=atan2(dy,dx);
- if(g.climb<0){
-  if(f<0){
-   p.grip=null;p.vx=-dx*3;p.vy=-dy*3;p.vz=-1;
-   if(p===me)look=0;
-   return
-  }
-  const step=l*dt*2.7,x=g.x-dy*step,y=g.y+dx*step;
-  if(step&&gripFits(x,y,z,dx,dy)){
-   p.x=g.x=x;p.y=g.y=y;p.anim+=abs(step)*4
-  }
-  if(p===me)look=.48;
-  return
- }
- // Raise the body clear before shifting over the lip.
- g.climb+=dt;
- const t=min(1,g.climb/climbTime),up=min(1,t*1.65),over=clamp((t-.6)*2.5);
- p.z=z-hangDepth*(1-up)**2+.08*sin(Math.PI*t);
- p.x=g.x+dx*lipOffset*over;p.y=g.y+dy*lipOffset*over;
- if(p===me)look=.48*(1-t);
- if(t>=1){
-  p.grip=null;p.z=z;p.air=p.wallUsed=p.refunded=false;
-  if(p===me)sound('land',.45)
- }
 }
 function pull(p,dt){
  const q=p.hook,c=p.cable;
@@ -2435,20 +2361,25 @@ function pull(p,dt){
  if(c.age>c.cast+c.reel+.18){p.hook=null;return}
  if(c.age-dt<c.cast&&p===me)sound('pick',.3);
  p.air=p.boost=true;p.lift=0;
- const grip=c.dx||c.dy,x=q.x-c.dx*lipOffset,y=q.y-c.dy*lipOffset;
- const d=hypot(x-p.x,y-p.y),rise=q.z-p.z-(grip?hangDepth:0);
+ const d=dist(q,p),rise=q.z-p.z;
  if(!q.fixed&&d<1.1){p.hook=null;return}
- if(q.fixed&&d<.105&&abs(rise)<.12){
-  if(grip&&gripFits(x,y,q.z,c.dx,c.dy))grab(p,x,y,q.z,c.dx,c.dy);
-  else{p.hook=null;p.vx=p.vy=0;p.vz=min(0,p.vz)}
+ // Finish inside the target cell. Normal collision and gravity handle
+ // the approach, including solid walls and the underside of bridges.
+ if(q.fixed&&d<.1&&rise<=.001&&rise>-.2){
+  p.x=q.x;p.y=q.y;p.z=q.z;
+  p.vx=p.vy=p.vz=0;p.hook=null;
   return
  }
  const left=max(.055,c.cast+c.reel-c.age);
- const speed=min(21,d/left);
- p.vx=(x-p.x)*speed/max(.001,d);p.vy=(y-p.y)*speed/max(.001,d);
- // Small lift for flat pulls, earlier clearance for solid steps.
- const lift=q.fixed?(grip?0:.09):.35;
- p.vz=clamp((rise+lift)/(rise>0?max(.055,left*.72):left),-15,16)+15*dt
+ // Clear the rim with both feet before moving across the final half tile.
+ const climb=q.fixed&&rise>-.04;
+ let speed=min(21,d/left,climb?16*max(0,d-.72)/(rise+.12):Infinity);
+ // Rise outside overhangs instead of sliding under a suspended floor.
+ if(climb&&speed&&headroom(p.x+(q.x-p.x)*speed*dt/d,p.y+(q.y-p.y)*speed*dt/d,p.z)<q.z)speed=0;
+ p.vx=(q.x-p.x)*speed/max(.001,d);p.vy=(q.y-p.y)*speed/max(.001,d);
+ const lift=q.fixed ? .14 : .35;
+ const ascent=rise>0?max(.055,left*(q.fixed ? .48 : .72)):left;
+ p.vz=clamp((rise+lift)/ascent,-15,16)+15*dt
 }
 function kickWall(p){
  if(p.wallUsed)return;
@@ -2473,7 +2404,7 @@ function quickFang(){
  quickStrike(me)
 }
 function quickStrike(p){
- if(p.grip||p.ready[fang]>clock)return;
+ if(p.ready[fang]>clock)return;
  const gun=p.gun,cool=p.cool;
  resetTrigger(p);p.gun=fang;p.cool=0;if(p===me)swap=0;
  shoot(p,p.angle);
@@ -2515,7 +2446,7 @@ function rewardKill(p,q,gun,aerial,execution){
     p.ready[gun]=clock+p.cool
    }
   }
-  if(solo(p)&&(hookBack||p.hp>hp))notify([hookBack?'HOOK READY':'',p.hp>hp?'+'+(p.hp-hp)+' HP':''].filter(Boolean).join(' / '))
+  if(solo(p)&&(hookBack||p.hp>hp))notify([hookBack?'HOOK REFILLED':'',p.hp>hp?'+'+(p.hp-hp)+' HP':''].filter(Boolean).join(' / '))
  }
  // A starter-pistol finisher earns a first upgrade. Finding a gun on the
  // map still gets it sooner, and the same kill cannot stockpile refills.
@@ -3195,7 +3126,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  if(q.hp<=0){
  if(powerDrop?.holder===q)powerDrop=null;
  q.frostUntil=0;
- resetTrigger(q);q.grip=q.hook=q.cable=null;q.hp=0;q.deaths++;
+ resetTrigger(q);q.hook=q.cable=null;q.hp=0;q.deaths++;
  q.dead=human(q)?playerRespawnDelay():q.id===impId?1.25-.5*pressure():2.65-pressure();
  p.kills+=q===p?-1:1;
  const aerial=shot.air&&eligible;
@@ -3329,7 +3260,7 @@ function meleeTarget(p,a){
 }
 function shoot(p,a,charge=0){
  const k=p.gun;
- if(p.dead||p.grip||p.cool>0||winner||melee(p)||reloading(p))return;
+ if(p.dead||p.cool>0||winner||melee(p)||reloading(p))return;
  if(k!==fang&&supply(p,k)<=0){
   if(human(p))equip(p,nextWeapon(p));
   return
@@ -3581,7 +3512,7 @@ function tick(dt){
  let distance=hypot(dist(q,o),o.z-q.z-.54);
  if(!q.dead&&distance<2.65&&sight(origin,q)){
   damage(q,o.owner,(1-distance/2.65)*(q===o.owner?74:power[2]),o.lethal,o);
-  if(q===o.owner&&human(q)&&!q.dead&&!q.grip&&q.z<4.6&&distance<1.85&&o.vz<=-3.8&&o.z<=q.z+.25){
+  if(q===o.owner&&human(q)&&!q.dead&&q.z<4.6&&distance<1.85&&o.vz<=-3.8&&o.z<=q.z+.25){
    const scale=5/max(.25,dist(q,o));
    q.vx+=(q.x-o.x)*scale;q.vy+=(q.y-o.y)*scale;
    q.lift=0;q.air=q.boost=true;q.vz=min(8.4,sqrt(max(0,30*(4.6-q.z))));
@@ -4526,7 +4457,7 @@ function world(){
   if(anchor)labels.push({anchor,q,marked:identity(q)===revengeTarget})
  }
  if(labels.length)drawBadges(labels,w,h);
- let pickupAge;
+ let pickupAge,ready;
  if(!m.dead){
  const size=h/310;
  const bottom=h+round(size*3);
@@ -4539,18 +4470,14 @@ function world(){
  }
  const slashing=showingSlash(m);
  const motion=opts.shake?{walk,speed:velocity,now:viewTime,round:roundId,dashDuration,w,h}:null;
- const muzzle=m.grip?{x:w/2,y:h}:drawWeapon(g,m,palette(m),h*.51,m.burst>0?0:swap,w/2,bottom+recoil,size,glow,slashing?fang:visibleGun(m),motion,reloadTime(m),
+ const muzzle=drawWeapon(g,m,palette(m),h*.51,m.burst>0?0:swap,w/2,bottom+recoil,size,glow,slashing?fang:visibleGun(m),motion,reloadTime(m),
   holdsPower(m)?powerDrop.pickup:null);
  pickupAge=muzzle.pickupAge;
  if(players.some(p=>p.arc))drawLightning(camera,m,cs,sn,eye,muzzle.x,muzzle.y,size);
  if(discharge)railDischarge(discharge.r,muzzle.x,muzzle.y,discharge.X,discharge.Y,size);
- if(m.grip){
-  const grip=m.grip;
-  const rim=camera.project(.37,0,grip.z-eye);
-  scenery.drawGrip(g,w,h,rim?.Y??h,m.anim,grip.climb/climbTime,palette(m))
- }else if(!swap)chargeDisplay(m,muzzle.x,bottom,size,muzzle.y);
+ if(!swap)chargeDisplay(m,muzzle.x,bottom,size,muzzle.y);
  if(m.hook&&m.cable){
-  const {x,y,z,fixed}=m.hook,dx=x-m.x-m.cable.dx*.25,dy=y-m.y-m.cable.dy*.25;
+  const {x,y,z,fixed}=m.hook,dx=x-m.x,dy=y-m.y;
   const target=fixed?camera.project(dx*cs+dy*sn,dy*cs-dx*sn,z-eye):fighters.find(t=>t.q===m.hook);
   scenery.drawCable(g,w,h,target,m.cable,glow,palette(m))
  }
@@ -4577,7 +4504,13 @@ function world(){
   burn.addColorStop(0,'#ff00001e');burn.addColorStop(1,'#da0014ad');
   rect(0,0,w,h,burn);g.restore()
  }
- if(!m.grip)reticle(w,h,hit>0&&(m.marker||'#ff3e1b'));
+ if((!room||canGrapple)&&(!hookHeld||clickUntil))ready=hookTarget(m,look);
+ if(ready){
+  const dx=ready.x-m.x,dy=ready.y-m.y;
+  const point=camera.project(dx*cs+dy*sn,dy*cs-dx*sn,ready.z+(ready.fixed?0:.54)-eye);
+  scenery.drawHookMarker(g,w,h,point,ready.fixed)
+ }
+ reticle(w,h,hit>0&&(m.marker||'#ff3e1b'));
  if(m.air&&m.gun===3&&m.charge>.1){
   const count=railLineup(m,look),y=round(h*.51)-23;
   rect(w/2-18,y-6,36,12,'#150825dc');
@@ -4589,7 +4522,7 @@ function world(){
  }else if(!nextIn){
  deathView(m,w,h,fall)
  }
- g.restore();hud(h,pickupAge);return !cached
+ g.restore();hud(h,pickupAge,ready);return !cached
 }
 function statusPlate(w){
  rect(0,0,w,50,gradient(0,50,'#30252a','#1c161b','#120f13'));
@@ -4834,7 +4767,7 @@ function paintStatus(p){
  txt(room?'MAP':'LIMIT',380,12,1,'#d4c3ae','center',0,2);
  txt(room?mapId+1:limit,380,24,2,gold,'center',1);g.restore();
 }
-function hud(h,pickupAge){
+function hud(h,pickupAge,ready){
  const p=me;
  const key=[W,mapId,p.gun,p.ammo,p.mag?.[p.gun],boosted(p),p.owned,p.hp,p.armor,p.kills,streak,room?'map'+mapId:'limit'+limit].join('|');
  if(key!==statusKey){
@@ -4933,11 +4866,10 @@ function hud(h,pickupAge){
  }
  if(showHeat){
   const onlineMoves=!room||canGrapple;
-  const ready=onlineMoves&&!p.grip&&(!hookHeld||clickUntil&&clock>=clickUntil)&&!p.hook&&!(p.hookReady>clock)&&hookTarget(p,look);
   const wall=onlineMoves&&p.airJumped&&kickWall(p);
   const target=(!room||canSlash)&&meleeTarget(p,p.angle);
   const hint=combatHint(p,viewTime,pad.enabled,ready,wall,target&&executable(target),p.frenzyUntil-clock);
-  scenery.drawCombatHud({rect,txt},p,W,h,clock,hookDelay,room?p.danger:underPressure(p),ready,hint)
+  scenery.drawCombatHud({rect,txt},p,W,h,clock,hookDelay,room?p.danger:underPressure(p),ready,hint,hookHeld&&!clickUntil)
  }
  if(showMap&&!arenaWaiting())automap();
  if(!arenaWaiting())drawDrop(p,h);
@@ -5928,7 +5860,7 @@ function drawMenu(){
  rows.splice(4,0,['SLOT 5','HOLD TO CHARGE']);
  rows.forEach(([a,b],i)=>{txt(a,40,78+i*12,1,dim,'left',1,2);txt(b,308,78+i*12,1,bone,'right',1,2)});
  txt('WALL KICK / DOUBLE JUMP THEN JUMP BY A WALL',40,259,1,gold);
- txt(pad.enabled?'HANG / SLIDE STICK / UP TO CLIMB / BACK TO DROP':'HANG / A D SLIDE / SPACE CLIMB / S DROP',40,270,1,gold);
+ txt('AIM AT AN EDGE OR ENEMY UNTIL HOOK READY',40,270,1,'#7efaff');
  txt('GOLD RAMP  /  CYAN PORTAL  /  SLOT 6 DOWN TO JUMP',40,280,1,bone);
  row(0,34,292,200,'BACK')
  }else{

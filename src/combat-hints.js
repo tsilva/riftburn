@@ -9,7 +9,6 @@ export function combatHints(){
   if(p.dash)learned.add('dash');
   if(p.wallUsed)learned.add('wall');
   if(p.hook)learned.add(p.hook.fixed?'ledge':'enemy');
-  if(p.grip)return p.grip.climb<0?[jump,touch?'CLIMB / SLIDE STICK / BACK DROPS':'CLIMB / A D SLIDE / S DROP']:null;
   if(p.blast&&blastSeconds>0)return [melee,'CHAINBREAKER BLAST',Math.ceil(blastSeconds)+'S'];
   if(finish)return [melee,'EXECUTE +HP'];
   if(p.hook)return;
@@ -36,7 +35,7 @@ export function combatHints(){
  }
 }
 
-export function drawCombatHud({rect,txt},p,w,h,clock,delay,danger,ready,hint){
+export function drawCombatHud({rect,txt},p,w,h,clock,delay,danger,ready,hint,held=false){
  const x=Math.round(w/2),y=h-14,level=Math.floor(p.heat/25);
  const color=['#ffa557','#ffac45','#ff7539','#ff4740','#ffda5c'][level];
  const name=['HEAT','HEATED','BURNING','QUICKDRAW','RIFTBURN'][level];
@@ -49,22 +48,27 @@ export function drawCombatHud({rect,txt},p,w,h,clock,delay,danger,ready,hint){
  for(let i=1;i<4;i++)rect(x-58+i*20,y+1,1,5,'#10050c');
  txt(perk,x+127,y,1,'#ffe7bc','right');
 
+ // The lock remains visible after the introductory control hint retires.
  const remaining=p.hookReady-clock,cy=Math.round(h*.51);
- const cyan='#7efaff';
- if(remaining>0){
-  rect(x-29,cy+14,58,14,'#10050ce0');
-  txt('HOOK '+(Math.ceil(remaining*10)/10).toFixed(1)+'S',x,cy+16,1,cyan,'center');
-  rect(x-27,cy+25,54*(1-remaining/delay),2,cyan)
- }else if(ready){
-  for(const side of [-1,1]){
-   rect(x+side*13-2,cy-5,5,11,'#10050ce0');
-   rect(x+side*13-1,cy-4,3,9,cyan)
+ const cyan='#7efaff',dark='#0b1017';
+ const status=remaining>0?'HOOK '+(Math.ceil(remaining*10)/10).toFixed(1)+'S':
+  p.hook?'HOOKED':held?'RELEASE':ready?'HOOK READY':'NO TARGET';
+ const locked=status==='HOOK READY';
+ const tint=remaining>0?'#ffc365':locked?cyan:'#c9c4bd';
+ rect(x-39,cy+17,78,14,locked?cyan:'#10050ce0');
+ txt(status,x,cy+20,1,locked?dark:tint,'center',locked?1:0);
+ if(remaining>0)rect(x-38,cy+29,76*Math.max(0,1-remaining/delay),2,tint);
+ if(locked){
+  for(const a of [-1,1])for(const b of [-1,1]){
+   const u=x+a*14,v=cy+b*14;
+   rect(u-(a>0?6:1),v-1,8,4,dark);rect(u-1,v-(b>0?6:1),4,8,dark);
+   rect(u-(a>0?5:0),v,7,2,cyan);rect(u,v-(b>0?5:0),2,7,cyan)
   }
  }
  if(!hint)return;
  const [key,action,timer]=hint,accent=timer?'#ffda5c':cyan;
  const cap=key.length*7+10,width=cap+action.length*7+(timer?38:14);
- const left=x-Math.round(width/2),top=Math.round(h*(p.grip?.38:.65));
+ const left=x-Math.round(width/2),top=Math.round(h*.65);
  rect(left,top,width,19,'#10050cf2');
  rect(left+2,top+2,cap,15,accent);
  txt(key,left+2+cap/2,top+6,1,'#160d13','center',1);

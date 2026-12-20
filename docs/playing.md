@@ -273,19 +273,14 @@ In offline play, interrupt a **skirmisher** with your starter pistol when its ch
 
 ### Grappling
 
-Aim at a wall, ledge, rooftop, floor or enemy within 14 meters. **Cyan marks beside the crosshair** mean the hook has a target. Click the **middle mouse button** once. The cable extends first, then pulls you in. Click again during the pull to release early and coast. You can also hold **R** or the touch **Hook** button and release it to let go. Aim at the exposed edge of a bridge to climb it. You cannot hook through its underside. If an enemy is in your sights, the hook prefers the enemy.
+Aim at the exposed edge of a platform within 14 meters. When **HOOK READY** appears in cyan and brackets light up around the crosshair, **middle-click once**. The cable extends, pulls you over the rim and lands you on top automatically. You can aim slightly above the lip. You cannot hook through the underside of a bridge.
 
-At a high ledge you catch the rim with both hands. You can release the hook now. You can also catch a ledge without the hook by holding forward toward the edge as you fall past it.
+You can also hook walls, rooftops, floors and enemies. Enemies take priority. A cyan arrow marks the target when there’s room to show it clear of the crosshair. The status under the crosshair stays visible after the first control hints disappear.
 
-| While hanging | Keyboard | Touch |
-| --- | --- | --- |
-| Move along the edge | A or D | Slide the stick sideways |
-| Climb onto the platform | Press Space again | Tap the up arrow |
-| Drop away | S | Pull the stick back |
+- **NO TARGET** means the hook is charged but your aim has no reachable target. Move closer or try a clearer angle. A miss costs no charge.
+- The **amber countdown** shows the 2.5-second recharge. **HOOK REFILLED** means a kill restored your charge. Look for **HOOK READY** before firing again.
 
-Your hands stay on the edge until you climb or drop. You cannot fire while hanging. A grapple to an enemy or flat ground finishes without a climb. The timer under the crosshair shows the 2.5-second recharge. Missing a target costs no charge.
-
-Short prompts teach the controls as you play. Once you perform a move, its tutorial prompt retires for the session. The cyan marks, recharge timer and prompts for time-limited attacks stay available.
+Middle-click again to release early and coast. You can also hold **R** or the touch **Hook** button through the pull. If you see **RELEASE**, let go before starting another grapple.
 
 ### Heat
 
@@ -326,7 +321,6 @@ Rotating to portrait blocks input and freezes solo play. Online rounds continue 
 | Quick melee | E |
 | Grapple to terrain or an enemy | Middle-click, or hold R |
 | Release the cable early | Middle-click again, or release R |
-| Hang from a ledge | A or D to move, Space to climb, S to drop |
 | Wall kick | After a double jump, press Space again beside a wall |
 | Toggle minimap | M |
 | Show scores | Hold Tab |
