@@ -205,7 +205,12 @@ const newPage=await readFile(page,'utf8');
 const textContent=newPage.match(/<script type="importmap">(.*?)<\/script>/)[1];
 const newImports=JSON.parse(textContent).imports;
 const loader=updated.find(item=>item.key.includes('/assets/media-'));
-const doc={querySelector:selector=>selector==='script[type="importmap"]'?{textContent}:null};
+let mapReads=0;
+const doc={querySelector:selector=>{
+ assert.equal(selector,'script[type="importmap"]');
+ mapReads++;
+ return {textContent}
+}};
 for(const item of independent){
  const file=item.key.split('/').pop();
  assert.deepEqual(updated.find(o=>o.key===item.key),item);
@@ -214,6 +219,7 @@ for(const item of independent){
  assert.equal(mediaURL(file,{url:loader.url},doc),item.url);
  assert.equal(mediaURL(file,{url:loader.url},{querySelector:()=>null}),new URL(file,loader.url).href);
 }
+assert.equal(mapReads,1,'Reuse the release import map across media requests');
 const handoff=await makeHandoff(nextPub,transfer,pub+'/publication.json',true);
 assert.equal(handoff.omitted,independent.length+1); // Also retain the social card.
 const receipt=await publishSiteAssets(transfer,next,sha256Of(plan),fake,async()=>'fixture',{mode:'storage',incremental:true});
