@@ -90,7 +90,7 @@ jobs:
           RECEIPT: ${{ needs.publish-assets.outputs.receipt }}
         run: python3 .github/scripts/verify_edge.py receipt
       - name: Require this attempt's registered cache preflight
-        uses: tsilva/.github/.github/actions/release-audit@28f2ae357ce4a939337feec443686567e77a7459
+        uses: tsilva/.github/.github/actions/release-audit@beae38ffe76fc4029b65005bdca7196f78a70de1
         with:
           mode: cache-gate
 
