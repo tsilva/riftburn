@@ -294,7 +294,7 @@ The **slot 5 rifle** fires on release. Tap the mouse button, **J** or the touch 
 
 Higher slots hit harder.
 
-The bronze HUD shows ammo in gold on the left and frags in ivory on the right. The red health and cyan armor bars flank your portrait. The highlighted number in the row below your ammo shows your equipped weapon slot, from 0 to 6. The pilot in the center of your HUD wears your helmet and armor color. Look for the same face on High Scores. Your pilot grins after a frag, flinches when hit and shows more wounds as health falls. Health packs heal the portrait too. Watch for sweat at low health, glowing eyes on revenge and a grin during a streak.
+The bronze HUD sits along the bottom edge of the screen. Ammo appears in gold on the left and frags in ivory on the right. The red health and cyan armor bars run straight across either side of your portrait and empty toward the center. The highlighted number in the row below your ammo shows your equipped weapon slot, from 0 to 6. The pilot in the center of your HUD wears your helmet and armor color. Look for the same face on High Scores. Your pilot grins after a frag, flinches when hit and shows more wounds as health falls. Health packs heal the portrait too. Watch for sweat at low health, glowing eyes on revenge and a grin during a streak.
 
 Shots can leave marks on walls. Look for scattered brass, broken armor, ice chips and rocket burns. These effects are local to your view and reset between rounds.
 

@@ -1312,11 +1312,11 @@ simulate(`
  const partial=meters(50,1.25),full=meters(100,0,true);
  assert.deepEqual(full,meters(100,0,true,3),'A stored blast keeps the full border after Riftburn');
  assert.deepEqual(meters(0,0,false,3),meters(0,0),'Spending a blast empties the border immediately');
- const cells=bars=>bars.filter(([x,y,w,h,c])=>y===126&&h===20&&c!=='#36323b').map(b=>b[2]);
+ const cells=bars=>bars.filter(([x,y,w,h,c])=>y===166&&h===20&&c!=='#36323b').map(b=>b[2]);
  assert.deepEqual(cells(partial.bars),[30,30,0,0]);
  assert.deepEqual(cells(full.bars),[30,30,30,30]);
  assert.deepEqual(cells(meters(0,2.5).bars),[0,0,0,0]);
- assert(full.bars.some(([x,y,w,h,c])=>x===1704&&y===126&&w===30&&h===20&&c==='#f9a526'));
+ assert(full.bars.some(([x,y,w,h,c])=>x===1704&&y===166&&w===30&&h===20&&c==='#f9a526'));
  assert(full.bars.some(([x,y,w])=>x===1056&&y===28&&w===80));
  assert(!partial.lights.length&&full.lights.length===6);
  assert(!partial.bars.some(([x,y,w,h,c])=>y===28&&c==='#b3330b'));

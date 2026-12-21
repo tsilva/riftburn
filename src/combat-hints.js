@@ -76,10 +76,10 @@ export function drawMeters({rect,glow},p,clock,delay,danger,showHeat){
  const fraction=Math.max(0,Math.min(1,1-((p.hookReady??0)-clock)/delay));
  for(let i=0;i<4;i++){
   const x=1704+35*i,fill=Math.round(30*Math.max(0,Math.min(1,4*fraction-i)));
-  rect(x,126,30,20,'#36323b');
-  rect(x,126,fill,20,fraction>=1?'#f9a526':'#d77323');
-  rect(x,126,fill,4,fraction>=1?'#fff5cc':'#ffd18d');
-  rect(x,143,fill,3,'#9b480c')
+  rect(x,166,30,20,'#36323b');
+  rect(x,166,fill,20,fraction>=1?'#f9a526':'#d77323');
+  rect(x,166,fill,4,fraction>=1?'#fff5cc':'#ffd18d');
+  rect(x,183,fill,3,'#9b480c')
  }
 }
 

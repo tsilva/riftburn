@@ -576,79 +576,14 @@ function sprite(w,h,draw,noise=0){
 const black='#0d0911',steel='#817c7a',iron='#3c3740';
 const colors=[['#c46e1c','#ffdc78','#782917','#ff3300'],['#e42b1b','#ff9763','#891322','#ffff68'],['#119aab','#6ffdfc','#154169','#48ffee'],['#9742d1','#f491ff','#531c7b','#ffcf22'],['#80be29','#c0ff64','#28723e','#ffff86']];
 let currentArt;
-// Looking straight along the trajectory exposes the warhead or the burning motor.
-function rocketEnd(motor){
- return sprite(96,96,()=>{
-  for(let i=0;i<4;i++){
-   poly('#21151b',42,28,44,4,52,4,54,28);
-   poly('#cb853d',45,26,46,5,50,5,50,26);
-   g.translate(48,48);g.rotate(TAU/4);g.translate(-48,-48)
-  }
-  circ(48,48,35,'#130d13');circ(48,48,33,'#b87130');
-  circ(48,47,30,'#ffce75');circ(48,48,28,'#37212a');
-  for(let i=0;i<8;i++){
-   const a=i*TAU/8;
-   circ(48+30*cos(a),48+30*sin(a),2,'#633923')
-  }
-  if(motor){
-   circ(48,48,23,'#0e0911');circ(48,48,19,'#ff4610');
-   circ(48,48,15,'#ffb219');circ(48,48,11,'#fffbd9');
-   glow(48,48,46,'#ffb619ab')
-  }else{
-   circ(48,48,25,'#741d10');glow(48,48,26,'#ff6700');
-   for(let i=0;i<8;i++){
-    const a=i*TAU/8;
-    line(48,48,48+24*cos(a),48+24*sin(a),'#ff7622',2)
-   }
-   circ(48,48,10,'#ffab19');circ(47,46,5,'#fff194')
-  }
- })
-}
-const rocketNose=rocketEnd(false),rocketMotor=rocketEnd(true);
+let rocketNose,rocketMotor;
 const items={
- fireball:sprite(96,96,()=>{
-  glow(48,48,48,'#ff4400');
-  for(let i=0;i<11;i++){
-   const a=i*TAU/11,r=21+5*sin(7*i),x=48+r*cos(a),y=48+r*sin(a);
-   circ(x,y,15,'#af2408');circ(x,y,12,'#ff5b08');
-   circ(x-4*cos(a),y-4*sin(a),10,'#ffac12')
-  }
-  circ(48,48,25,'#ffcf30');glow(48,48,40,'#fff37c');
-  circ(48,48,17,'#ffffdf')
- }),
  jet:sprite(32,32,()=>{
   glow(16,16,16,'#115cff7f');glow(16,16,10,'#34caffda');
   glow(16,16,7,'#cfffffff');circ(16,16,4,'#ffffff')
  }),
  plume:sprite(32,32,()=>{
   glow(16,16,16,'#176cffa8');glow(16,16,10,'#41e8ffa0')
- }),
- iceShard:sprite(36,64,()=>{
-  glow(18,36,18,'#0086ffbf');
-  poly('#2273ff',4,51,22,2,31,47,19,62);
-  poly('#98faff',4,51,22,2,17,46,19,62);
-  poly('#ffffff',5,50,22,2,11,45);
-  poly('#17cbff',17,46,22,2,31,47)
- }),
- crescent:[0,1].map(side=>sprite(48,64,()=>{
-  if(side){g.translate(48,0);g.scale(-1,1)}
-  glow(24,32,24,'#675dffcf');
-  poly('#7052ed',6,1,34,14,45,32,35,51,6,63,21,32);
-  poly('#78ecff',6,1,34,14,45,32,35,51,6,63,29,44,36,32,29,19);
-  poly('#ffffff',6,1,34,14,45,32,35,51,6,63,32,48,41,32,32,17)
- })),
- sun:sprite(48,48,()=>{
-  glow(24,24,24,'#ff8700');circ(24,24,12,'#ffc709');
-  poly('#fff38d',2,24,20,20,24,1,28,20,46,24,28,28,24,47,20,28);
-  circ(24,24,7,'#fffffc')
- }),
- fist:sprite(48,40,()=>{
-  glow(24,20,20,'#ff5d0c');poly('#430f0d',5,8,36,4,44,18,35,36,12,35,4,22);
-  for(let i=0;i<4;i++){
-   const x=6+9*i,y=6+abs(i-2)*2;
-   rect(x,y,8,16,'#a13e25');rect(x+1,y,6,7,'#fc9854');rect(x+1,y,5,2,'#ffedaa')
-  }
-  poly('#bc4c21',10,26,31,20,38,25,29,32,14,32);line(10,26,31,20,'#ffb251',3)
  }),
  nozzle:sprite(32,32,()=>{
   glow(16,16,16,'#ff4400');circ(16,16,5,'#ff6a0a');circ(16,16,3,'#ffda45')
@@ -4901,16 +4836,16 @@ function projectZone(o,segment,project,compact){
  if(kind==='whiteout'){
   if(age<0){
    const u=clamp(1+age/rule.delay);
-   floorArc(o,r,0,TAU,'#47dbff',.048,segment,10);
+   floorArc(o,r,0,TAU,'#47dbff',.024,segment,10);
    for(let i=0;i<3;i++){
     const a=i*TAU/3,X=x+cos(a)*r,Y=y+sin(a)*r;
-    segment(segment(null,X,Y,z+.04),X,Y,z+.34+.14*u,'#47dbff',.018,.85)
+    project({x:X,y:Y},z+.29+.11*u,.19+.1*u,items.spires[i],{jet:true})
    }
   }else{
    const height=clamp(age*15)*clamp((rule.duration-age)*6);
    for(let i=-1;i<=1;i++){
     const h=height*(i?.84:1.55);
-    project({x:x+i*.24,y:y-i*.18},z+h*.46,h,items.iceShard)
+    project({x:x+i*.24,y:y-i*.18},z+h*.46,h,items.spires[i+1])
    }
   }
   return
@@ -4927,69 +4862,29 @@ function projectZone(o,segment,project,compact){
  }
 }
 function projectStrike(p,segment,project,compact){
- const {kind,age}=p.strike,[wind,hold]=attacks[kind],u=clamp(1+age/wind),v=clamp(age/hold);
+ const {kind,age}=p.strike;
+ if(kind!=='piston'&&kind!=='tusk'&&kind!=='bellows')return;
  const a=p.angle,dx=cos(a),dy=sin(a),z=p.z;
  const at=(d,b=0)=>({x:p.x+d*dx-b*dy,y:p.y+d*dy+b*dx});
- const stroke=(d,b,h,D,B,H,tint,width)=>{
-  const left=at(d,b),right=at(D,B);
-  segment(segment(null,left.x,left.y,z+h),right.x,right.y,z+H,tint,width,.94)
- };
- if(kind==='penitent'){
-  const angle=1.24-2.48*clamp(v*1.6);
-  const reach=age<0?.28+.052*u:.36+.29*sin(v*Math.PI);
-  const hand=at(reach*cos(angle),reach*sin(angle)),h=.75+.095*u-.37*v;
-  if(age<0){
-   project(hand,z+h,.27+.26*u,items.nozzle,{jet:true})
-  }else{
-   project(hand,z+h,.54,items.fist,{jet:true});
-   floorArc(p,reach,a+1.24,angle-1.24,'#ffbd50',.052,segment,13,h)
-  }
- }else if(kind==='tusk'){
+ // The attack poses already include the claws, jaws, gauntlets and horns.
+ // Only the charge lane, ground warnings and exhaust live outside the body.
+ if(kind==='tusk'){
   for(const side of [-1,1]){
-   const h=.68-.34*u;
-   stroke(.12,.27*side,h,.57,.21*side,h+.08,'#fff4bf',.074);
    if(age<0){
     for(let i=0;i<14;i++){
-     const d=.32+i*.46;
-     stroke(d,.48*side,.065,d+.31,.48*side,.065,'#ff6041',.025)
+     const d=.32+i*.46,left=at(d,.48*side),right=at(d+.31,.48*side);
+     segment(segment(null,left.x,left.y,z+.065),right.x,right.y,z+.065,'#ff6041',.025,.94)
     }
-   }
-   else project(at(-.4,.31*side),z+.21,.58,items.steam,{jet:true})
+   }else project(at(-.4,.31*side),z+.21,.58,items.steam,{jet:true})
   }
  }else if(kind==='piston'){
-  for(const side of [-1,1]){
-   const h=age<0?.46+.58*u:.13;
-   stroke(.09,.27*side,.64,.27,.39*side,h,'#ff820f',.125);
-   project(at(.27,.39*side),z+h,.52,items.nozzle,{jet:true})
-  }
-  if(age<0)floorArc(p,.72-.23*u,0,TAU,'#ff9522',.055,segment,20)
- }else if(kind==='wick'){
-  for(let i=0;i<6;i++)project(at(-.12+.18*cos(i),.25*sin(i)),z+.46+.2*sin(i*3+viewTime*15),
-   (.35+.38*u)*(1-.48*v),powerArt.cinder(viewTime,i),{jet:true})
- }else if(kind==='clamp'||kind==='skitter'){
-  for(const side of [-1,1]){
-   if(kind==='clamp'){
-    const gap=side*(age<0?.09+.117*u:.027);
-    stroke(.1,.18*side,.42,.29,gap,.42,'#c7dee5',.058);
-    for(let i=0;i<4;i++)stroke(.18+i*.038,gap,.41,.19+i*.038,gap-side*.067,.41,'#fff2a1',.023)
-   }else for(let i=0;i<3;i++)stroke(.14,.28*side,.39,.42+v*.17,side*(.14+i*.065),.18,'#8df9ff',.032)
-  }
- }else if(kind==='bellows'){
-  if(age<0){
-   for(const side of [-1,1])project(at(.24,.26*side),z+.37,.25+u*.58,items.nozzle,{jet:true})
-  }else for(let i=0;i<(compact?20:46);i++){
+  if(age<0)floorArc(p,.72-.23*clamp(1+age/attacks.piston[0]),0,TAU,'#ff9522',.025,segment,20)
+ }else if(kind==='bellows'&&age>=0){
+  for(let i=0;i<(compact?20:46);i++){
    const d=.32+5.4*((i*.618+viewTime*2.7)%1),point=at(d,d*.51*sin(2.4*i));
    const h=z+.38-.085*d;
    if(!blocksShot(point.x,point.y,h))project(point,h,.4+d*.17,i%3?powerArt.cinder(viewTime,i):items.nozzle,{jet:true})
   }
- }else if(kind==='rotary'){
-  for(let i=0;i<5;i++){
-   const t=viewTime*(10+31*u)+i*TAU/5;
-   project(at(.39,.21+.105*cos(t)),z+.56+.105*sin(t),.13,items.nozzle)
-  }
- }else{
-  for(const side of [-1,1])project(at(.19,.32*side),z+.85,.29+.3*u,
-   kind==='whiteout'?items.iceShard:kind==='foreman'?items.nozzle:items.sun)
  }
 }
 function projectTorch(p,segment,project,compact){
@@ -5150,8 +5045,8 @@ function statusHeight(){
  return min(W*201/2111,H*.19)
 }
 function clipArms(){
- // End the arms inside the solid band, leaving the floor visible below it.
- g.save();g.beginPath();g.rect(0,0,W,H-statusHeight()*.42);g.clip()
+ // End the arms behind the lowered health and armor bars.
+ g.save();g.beginPath();g.rect(0,0,W,H-statusHeight()*.22);g.clip()
 }
 function deathView(m,w,h,age){
  const size=h/310;
@@ -5622,8 +5517,8 @@ function renderView(m,look,quality,warmCells){
   }
   if(q.dead)continue;
   const tier=q.peer?0:botRoles[q.id].tier;
-  const crouch=q.strike?.age<0&&(q.strike.kind==='skitter'||q.strike.kind==='tusk');
-  const height=heights[tier]*(crouch?.72:1);
+  // The painted windup already crouches. Keep the feet and claw span fixed.
+  const height=heights[tier];
   const phase=tier&&room?.motion?room.motion.phase(q):q.anim;
   const hover=tier===4?.09+.035*sin(phase):0;
   const sprite=q.peer?null:currentArt.enemy(q,m,tier,clock,phase);
@@ -6185,23 +6080,23 @@ function drawStatus(p,showHeat){
  g.clearRect(0,0,statusCanvas.width,statusCanvas.height);
  g.drawImage(statusStrip.canvas,0,0);
  if(!p.dead&&reloading(p)){
-  rect(166,106,198,5,'#451719');
-  rect(166,106,round(198*clamp(1-p.cool/reloadTime(p))),5,gold)
+  rect(166,146,198,5,'#451719');
+  rect(166,146,round(198*clamp(1-p.cool/reloadTime(p))),5,gold)
  }
  if(secondWindActive()&&!p.dead&&p.recovery<recoveryTarget){
-  rect(827,117,120,5,'#451719');
-  rect(827,117,floor(120*p.recovery/recoveryTarget),5,'#ff815e')
+  rect(827,150,120,5,'#451719');
+  rect(827,150,floor(120*p.recovery/recoveryTarget),5,'#ff815e')
  }
  panel.portrait(g,p,clock,medal,pain,smirk,streak,yawHit,bloodFor());
  if(showHeat||arenaWaiting()||!activeLevel.cells){
   scenery.drawMeters({rect,glow},p,clock,hookDelay,room?p.danger:underPressure(p),showHeat);
-  g.drawImage(panel.grapnel[+((p.hookReady??0)<=clock)],1748,63,46,47)
+  g.drawImage(panel.grapnel[+((p.hookReady??0)<=clock)],1748,103,46,47)
  }
  g=previous;
  // A paused match is composited below the menu dimmer.
  if(menuCanvas){
-  const width=min(W,H*1.995),height=width*201/2111;
-  g.drawImage(statusCanvas,(W-width)/2,H-height,width,height)
+  const height=statusHeight();
+  g.drawImage(statusCanvas,0,H-height,W,height)
  }
 }
 function drawResults(count){
@@ -6992,6 +6887,8 @@ const match=matchLoader(async()=>{
   audio,suits,angles,view,art,loot,gates,launch,import('./environments.js'),relics,bronzeArt,loadPilots(),loadRoster.arsenal(),index
  ]);
  scenery=environmentArt;
+ Object.assign(items,scenery.attackArt(surface));
+ ({rocketNose,rocketMotor}=items);
  landmarks=relicSheet;
  ({lightScale,bakeLights}=scenery);
  lightSize=N*lightScale;

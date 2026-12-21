@@ -26,8 +26,10 @@ const brows=[
  [[80,27],[84,27]]
 ];
 
-function enemyFrame(actor,tier,clock,phase){
+function enemyFrame(actor,tier,clock,phase,column){
  if(actor.lifetime!=null)return 14+fallFrame(actor.lifetime-actor.t);
+ // Only the frontal Piston has a separate raised ram and ground impact.
+ if(actor.strike?.kind==='piston'&&!column)return actor.strike.age<0?11:12;
  if(actor.strike)return actor.strike.age<0?10:11;
  if(actor.torch)return actor.torch.phase==='prime'?10:actor.torch.phase==='burn'?11:12;
  if(actor.hurt>0||actor.stagger>clock)return 13;
@@ -57,8 +59,8 @@ function enemyViews(sheet,id){
  }));
  return (actor,viewer,tier,clock=0,phase=actor.anim)=>{
   const bearing=Math.atan2(viewer.y-actor.y,viewer.x-actor.x);
-  const {turn}=actorFacing(actor.angle-bearing);
-  return poses[tier-1][turn][enemyFrame(actor,tier,clock,phase)]
+  const {turn,column}=actorFacing(actor.angle-bearing);
+  return poses[tier-1][turn][enemyFrame(actor,tier,clock,phase,column)]
  }
 }
 

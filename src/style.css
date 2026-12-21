@@ -387,7 +387,7 @@ html,body{overscroll-behavior:none}
 }
 /* The transparent bronze strip scales as one unit, including its type. */
 #status{position:absolute;inset:auto 0 0;margin:auto;pointer-events:none;
-  width:100%;height:auto;max-height:19%;object-fit:contain;object-position:bottom;image-rendering:auto}
+  width:100%;height:auto;max-height:19%;object-fit:fill;object-position:bottom;image-rendering:auto}
 #status[hidden],#screen[data-recap] ~ #status{display:none}
 #screen[data-crt="1"] ~ .scanlines {
   position:absolute;inset:0;pointer-events:none;

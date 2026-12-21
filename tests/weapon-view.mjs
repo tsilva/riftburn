@@ -329,10 +329,11 @@ test('the starting pistol rests low with part of its bracer visible and keeps it
  assert.equal(frames.length,2);
  const [x,y,width,height]=frames[0];
  assert.equal(x+width/2,0);
+ assert.equal(width,36*1.1);
  assert.deepEqual(frames[1].slice(2),[width,height]);
  const portraitTop=360-640*201/2111;
  const visible=portraitTop-(idle.y+1.32*y);
- assert(visible>16&&visible<24);
+ assert(visible>12&&visible<15);
  assert(idle.y+1.32*(y+height)>=portraitTop)
 });
 
@@ -348,7 +349,7 @@ test('both forearms reach behind the HUD throughout alternating pistol recoil',(
   drawImage(image,sx,sy,sw,sh,x,top,width,height){
    if(image!==bronze||sx!==720)return;
    const edge=y+Math.cos(angle)*(top+height)-Math.abs(Math.sin(angle))*width/2;
-   assert(313+1.32*edge>=360-640*201/2111*.42);
+   assert(313+1.32*edge>=360-640*201/2111*.22);
    count++
   }
  },{get:(target,key)=>target[key]??(()=>{})});
@@ -377,7 +378,7 @@ test('larger guns stay below the reticle through recoil and reload',()=>{
     if(tick===108){
      // Halo fires from the center of its ring, below the top of the sprite.
      const gap=tip.y-aim;
-     const [low,high]=gun===4?[51,56]:gun===5?[43,48]:[32,38];
+     const [low,high]=gun===4?[50,54]:gun===5?[70,73]:[30,34];
      assert(gap>low&&gap<high,`gun ${gun}, resting gap ${gap}`);
      if(gun!==5)assert.equal(tip.x,320)
     }

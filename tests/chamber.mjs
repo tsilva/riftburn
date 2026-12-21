@@ -120,6 +120,29 @@ test('split bodies fade independently of floor and wall blood, including after w
  marks.clear();assert(!marks.wallBlood.size&&!marks.tiles.some(Boolean))
 });
 
+test('the bronze frame is reused while health and armor drain on the same baseline',()=>{
+ const noop=()=>{},bronze={},frame={},fills=[],labels=[];
+ let builds=0;
+ const surface=(w,h)=>{
+  assert.deepEqual([w,h],[2111,201]);builds++;
+  return {canvas:frame,drawImage:noop,clearRect:noop,beginPath:noop,lineTo:noop,closePath:noop,clip:noop}
+ };
+ const panel=matchPanel({bronze,surface,sprite:noop,rect:noop,bevel:noop,heavy:noop,gradient:noop,
+  armorCap:200,slots:[6],txt:(text,x,y)=>{if(typeof text==='string')labels.push([text,y])}});
+ const g={clearRect:noop,drawImage(image,...args){
+  if(image===bronze)fills.push(args);
+  else assert.equal(image,frame)
+ }};
+ const paint=(hp,armor)=>panel.paintStatus(g,{gun:6,hp,armor,kills:2},100,0,[]);
+ paint(50,100);
+ assert.deepEqual(labels,[['HEALTH',159],['ARMOR',159],['FRAGS',166]]);
+ assert.deepEqual(fills,[[175,201,175,37,626,152,175,37],[350,201,175,37,1312,152,175,37]]);
+ fills.length=0;
+ paint(150,0);
+ assert.deepEqual(fills,[[0,201,350,37,451,152,350,37]]);
+ assert.equal(builds,1)
+});
+
 test('the coronation follows the countdown, uses winner colors and never crowns a draw',()=>{
  const noop=()=>{},portraits=[],lights=[],g={save:noop,restore:noop,translate:noop,scale:noop,beginPath:noop,rect:noop,clip:noop,drawImage:noop};
  const panel=matchPanel({sprite:noop,rect:noop,bevel:noop,glow:(...args)=>lights.push(args),pilotRow:()=>true,human:()=>true,

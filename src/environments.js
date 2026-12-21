@@ -1,3 +1,4 @@
+export {attackArt} from './attack-art.js';
 export {matchPanel} from './match-panel.js';
 export {lightScale,bakeLights,weaponLights} from './lighting.js';
 export {relicFrames,king,animateChamber,plumeFrames} from './relics.js';

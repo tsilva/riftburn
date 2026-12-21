@@ -96,3 +96,30 @@ test('each monster renders eight steps, six combat poses and five fall stages in
   }
  }
 });
+
+test('windups and contact use painted weapons with glints only on visible faces',()=>{
+ const draw=createEnemyLighting(surface);
+ const context={drawImage(){},save(){},restore(){},fillRect(){}};
+ for(const [id,tier,kind] of [[1,1,'skitter'],[1,2,'tusk'],[2,1,'clamp'],[2,2,'piston'],
+  [0,2,'penitent'],[0,1,'wick'],[2,4,'bellows'],[0,5,'high-judge'],[1,5,'whiteout'],[2,5,'foreman'],[2,5,'rotary']]){
+  const art=mapSprites(id,{}, {},surface);
+  function frame(angle,age){
+   const actor={x:0,y:0,slot:1,angle,threat:.8,strike:{age,kind}};
+   const img=art.enemy(actor,{x:1,y:0},tier);
+   const spots=[];
+   draw(context,img,id,actor,1,80,64,160,128,(x,y,r,color)=>{
+    assert(x>=0&&x<160&&y>=0&&y<128&&r>0,kind);
+    if(color.endsWith('99')||color==='#ffed91')spots.push([x,y])
+   });
+   return {pose:img.pose,spots}
+  }
+  for(const angle of [0,Math.PI/8,Math.PI/4,Math.PI/2]){
+   const wind=frame(angle,-.05),hit=frame(angle,.05);
+   assert(wind.spots.length&&hit.spots.length,kind);
+   assert.notEqual(wind.pose,hit.pose,kind);
+   assert.deepEqual(frame(-angle,-.05),wind,'Mirroring reuses the same lit pose')
+  }
+  assert.deepEqual(frame(Math.PI,-.05).spots,[]);
+  if(kind==='piston')assert.deepEqual([frame(0,-.05).pose,frame(0,0).pose],[7,8])
+ }
+});

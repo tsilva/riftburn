@@ -53,6 +53,32 @@ const features=[
  [[5.8,1,21],[5.5,3],[5.3,3.1],[5,2.2],[7,1.6]]
 ];
 
+// Glints on the actual weapons, in atlas pixels like the eye lights above.
+// Each pair of rows follows windup and contact, front through side view.
+// Leave the back unlit where the body hides the striking surface.
+const strikeLights=[
+ {
+  1:['#ff6015',17,[[94,51],[85,43],[82,48]],[[80,44],[80,48],[76,43]]],
+  2:['#ff6616',17,[[54,47],[108,70],[123,68]],[[58,61],[86,69],[125,68]]],
+  5:['#ffc124',15,[[125,51],[126,52],[123,53]],[[130,46],[123,51],[120,49]]]
+ },
+ {
+  1:['#50cdff',9,[[50,77,101,64],[111,61],[112,66]],[[47,49,115,49],[106,113,139,112],[115,116,146,112]]],
+  2:['#40beff',10,[[65,99,97,99],[104,83],[119,82]],[[61,49,100,49],[104,73],[119,73]]],
+  5:['#55dfff',17,[[122,77],[131,74],[130,80]],[[127,59],[127,65],[124,70]]]
+ },
+ {
+  1:['#ffaf58',8,[[67,74,95,74],[123,61],[133,62]],[[70,94,96,94],[119,80],[130,80]]],
+  2:['#ff921f',14,[[61,65,101,65],[111,93],[117,91]],[[58,115,103,115],[106,115],[119,115]]],
+  4:['#ff7915',15,[[62,86,80,89,98,86],[78,95,95,90,112,83],[49,94,65,94,81,94]],[[59,70,80,70,101,70],[66,85,87,83,104,80],[69,91,85,91,101,91]]],
+  5:['#ff771c',13,[[67,32,93,32],[66,31,89,31],[56,25,75,25]],[[69,29,91,29],[57,17,76,17],[51,19,66,21]]]
+ }
+];
+
+// The Foreman's spin-up and mortar attack use the same poses. The
+// rotating hot spot belongs on the barrel, separate from the launch tubes.
+const rotaryMuzzle=[[[40,91],[65,97],[139,65]],[[43,75],[74,79],[120,73]]];
+
 export function createEnemyLighting(surface){
  // Cache at native resolution, independent of distance and mirror direction.
  // Only shade visible sprites. Bound storage to 5 MiB of RGBA for one arena.
@@ -95,7 +121,16 @@ export function createEnemyLighting(surface){
    if(!id&&tier===1&&!column&&pose<4)points.push([...project(u,v-25),7,1,.65])
   }
   const brow=img.brow&&project(...img.brow);
-  const result={canvas:c.canvas,points,brow};
+  // The projection scratch space belongs to the next pose after this bake.
+  const light=strikeLights[id][tier],glints=[];
+  let muzzle;
+  if(light&&frame>=10&&frame<=12){
+   const wind=id===2&&tier===2&&!column?pose===7:frame===10;
+   const coords=light[wind?2:3][column];
+   if(id===2&&tier===5&&coords)muzzle=project(...rotaryMuzzle[wind?0:1][column]);
+   if(coords)for(let i=0;i<coords.length;i+=2)glints.push(project(coords[i],coords[i+1]))
+  }
+  const result={canvas:c.canvas,points,brow,glints,muzzle};
   c.putImageData(pixels,0,0);
   if(cache.size>=64)cache.delete(cache.keys().next().value);
   cache.set(key,result);
@@ -106,9 +141,10 @@ export function createEnemyLighting(surface){
  function draw(g,img,id,actor,time,X,Y,wide,size,glow){
   const w=Math.max(1,Math.round(wide)),h=Math.max(1,Math.round(size));
   const left=Math.round(X-wide*.5),top=Math.round(Y-size*.5);
-  const {canvas,points,brow}=shade(img,id);
+  const {canvas,points,brow,glints,muzzle}=shade(img,id);
   g.drawImage(canvas,left,top,w,h);
-  if(!points.length||actor.immune>0&&!actor.threat)return brow;
+  const strike=actor.strike,light=glints.length&&strike&&strikeLights[id][img.tier];
+  if((!points.length&&!light)||actor.immune>0&&!actor.threat)return brow;
   const [radius,aspect]=features[id][img.tier-1];
   const color=lightingColors[id],warning=actor.threat||0;
   const pulse=.88+.12*Math.sin(time*5+actor.slot*2);
@@ -116,7 +152,7 @@ export function createEnemyLighting(surface){
   g.filter='none';
   function point(u,v,r=radius,stretch=aspect,strength=1){
    const px=Math.round(left+w*u/img.width),py=Math.round(top+h*v/img.height);
-   const a=Math.max(1.45,size*r/img.height),reach=a*(1+warning*.64);
+   const a=Math.max(1.45,size*r/img.height*(light?.65:1)),reach=a*(1+warning*.64);
    g.globalCompositeOperation='lighter';
    g.globalAlpha=Math.min(1,pulse*strength+warning*.4);
    glow(px,py,reach*3.65,color.glow+'58');
@@ -132,6 +168,25 @@ export function createEnemyLighting(surface){
     Math.max(1,Math.round(core*stretch)),Math.max(1,Math.round(core)))
   }
   for(const p of points)point(...p);
+  if(muzzle&&strike?.kind==='rotary'){
+   const [u,v]=muzzle,r=h/img.height,t=strike.age;
+   const phase=t*(t<0?41+26*t:41);
+   const cx=left+w*u/img.width,cy=top+h*v/img.height;
+   g.globalCompositeOperation='lighter';
+   g.globalAlpha=t<0?.35+.65*warning:.9;
+   glow(cx,cy,14*r,'#ff4400b0');
+   glow(cx+7*r*Math.cos(phase),cy+7*r*Math.sin(phase),6*r,'#ffed91')
+  }else if(light){
+   const [tint,r]=light;
+   const power=strike.age<0?.3+.7*warning:Math.max(0,1-strike.age*7);
+   g.globalCompositeOperation='lighter';
+   g.globalAlpha=power;
+   for(const [u,v] of glints){
+    const px=left+w*u/img.width,py=top+h*v/img.height,reach=r*h/img.height;
+    glow(px,py,reach*1.6,tint+'99');
+    glow(px,py,reach*.65,tint+'d0')
+   }
+  }
   g.restore();
   return brow
  }

@@ -192,8 +192,8 @@ require('./simulation.cjs')(`
   function statusPlate(g,hp,armor){assert.equal(hp,1);assert.equal(armor,1)}
   function statusCounter(...args){values.push(args)}
   const collectibles={ammo:Array(6).fill({width:187,height:193})};
-  const g={drawImage(icon,x,y,w,h){assert(x>141&&x+w<212&&y>=63&&y+h<=109)}};
-  const txt=(label,x,y)=>{if(y===127)keys.push([label,x]);else calls.push(label)};
+  const g={drawImage(icon,x,y,w,h){assert(x>141&&x+w<212&&y>=103&&y+h<=149)}};
+  const txt=(label,x,y)=>{if(y===167)keys.push([label,x]);else calls.push(label)};
   const heavy=label=>calls.push(label),bevel=()=>{},rect=()=>{},dim='',bone='',tierColors=[];
   ${panelSource.slice(panelSource.indexOf('function paintStatus('),panelSource.indexOf('function statusPlate('))}
   Object.assign(me,{hp:150,armor:200,kills:-128});streak=100;
@@ -219,7 +219,7 @@ require('./simulation.cjs')(`
  const h=310,icons=[],gauges=[],glow=()=>{};
  const g={drawImage(icon,x,y,w,h){
   assert.equal(x+w/2,1771);
-  assert(y>=63&&y+h<=110);
+  assert(y>=103&&y+h<=150);
   icons.push(icon)
  }};
  const scenery={drawMeters(_ctx,p,t,delay,danger,showHeat){gauges.push(showHeat)}};
@@ -457,6 +457,22 @@ require('./simulation.cjs')(`
  },()=>{},false);
  assert(visible,'A floor impact rounded to ground level still has a visible ring');
  console.log('Full and reduced explosions expand to the splash boundary and respect walls')
+`);
+
+require('./simulation.cjs')(`
+ ${source.slice(source.indexOf('function floorArc('),source.indexOf('function projectRocketBurst('))}
+ ${source.slice(source.indexOf('function projectStrike('),source.indexOf('function projectTorch('))}
+ const actor={x:4,y:3,z:0,angle:0};
+ for(const kind of ['skitter','clamp','wick','penitent','tusk','piston','whiteout','high-judge','foreman','rotary']){
+  actor.strike={kind,age:-.05};
+  let marks=0;
+  projectStrike(actor,(last,x,y,z)=>{
+   assert(z<.1,'Only floor warnings belong outside the attack pose');
+   marks++;return {x,y,z}
+  },()=>assert.fail('Unexpected floating sprite during '+kind),false);
+  assert.equal(marks>0,kind==='tusk'||kind==='piston')
+ }
+ console.log('Painted windups preserve the charge lane and slam warning without floating weapons')
 `);
 
 // Tag the four corners and a gold chevron to check the sheet's orientation

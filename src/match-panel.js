@@ -50,36 +50,69 @@ function paintStatus(g,p,capacity,streak,ammo){
  const fang=slots[0];
  statusPlate(g,p.hp/capacity,p.armor/armorCap);
  if(p.gun===fang||reloading(p)){
-  heavy(p.gun===fang?'MELEE':'RELOAD',265,69,4.5,gold,'center')
+  heavy(p.gun===fang?'MELEE':'RELOAD',265,109,4.5,gold,'center')
  }else{
   const magazine=p.mag?.[p.gun];
   const icon=ammo[p.gun],scale=min(54/icon.width,46/icon.height);
   const w=round(icon.width*scale),h=round(icon.height*scale);
-  g.drawImage(icon,175-round(w/2),86-round(h/2),w,h);
+  g.drawImage(icon,175-round(w/2),126-round(h/2),w,h);
   statusCounter(258,magazine??p.ammo[p.gun],null,'ammo');
-  if(magazine!=null)txt(boosted(p)?'INF':'/'+(p.ammo[p.gun]-magazine),338,76,3.3,bone,'center',3,1,3.6)
+  if(magazine!=null)txt(boosted(p)?'INF':'/'+(p.ammo[p.gun]-magazine),338,116,3.3,bone,'center',3,1,3.6)
  }
  statusCounter(887,p.hp,'HEALTH','health');
  statusCounter(1232,p.armor,'ARMOR','armor');
  statusCounter(1918,p.kills,streak>=2?streak+' STREAK':'FRAGS','frags');
  for(const [j,k] of slots.entries()){
   const x=172+j*38,selected=k===p.gun;
-  if(selected)bevel(x-17,124,34,27,'#ffe48a','#ffb41e','#7c4509');
-  else rect(x-17,124,34,27,'#211d1d');
-  txt(j,x,127,3,selected?'#2d1907':k===fang?bone:supply(p,k)?tierColors[j-1]:p.owned&(1<<k)?dim:'#8d8381','center',4)
+  if(selected)bevel(x-17,164,34,27,'#ffe48a','#ffb41e','#7c4509');
+  else rect(x-17,164,34,27,'#211d1d');
+  txt(j,x,167,3,selected?'#2d1907':k===fang?bone:supply(p,k)?tierColors[j-1]:p.owned&(1<<k)?dim:'#8d8381','center',4)
  }
 }
-// Layout uses the native 2111 x 201 bronze artwork. The atlas row below
-// the frame contains both full gauges and the first-person bracer.
 function statusPlate(g,hp,armor){
  g.clearRect(0,0,2111,201);
- g.drawImage(bronze,0,0,2111,201,0,0,2111,201);
+ statusFrame??=makeStatusFrame();
+ g.drawImage(statusFrame,0,0);
  // Both gauges empty toward the portrait. Crop instead of compressing
  // the segments, so the illuminated divisions never shift.
  const red=round(350*clamp(hp)),blue=round(350*clamp(armor));
- if(red)g.drawImage(bronze,350-red,201,red,37,801-red,98,red,37);
- if(blue)g.drawImage(bronze,350,201,blue,37,1312,98,blue,37)
+ if(red)g.drawImage(bronze,350-red,201,red,37,801-red,152,red,37);
+ if(blue)g.drawImage(bronze,350,201,blue,37,1312,152,blue,37)
 }
+// Bake the lowered bronze plates once. Only the bevels between plates
+// slope. Both meter recesses and their moving fills stay horizontal.
+function makeStatusFrame(){
+ const g=surface(2111,201);
+ for(const right of [false,true]){
+  // Measure from each outer edge, preserving the original lighting.
+  const x=(i,w)=>right?2111-i-w:i;
+  function plate(start,end,drop){
+   const w=end-start,left=x(start,w);
+   g.drawImage(bronze,left,0,w,201-drop,left,drop,w,201-drop)
+  }
+  function join(start,end,from,to){
+   for(let i=start;i<end;i++)plate(i,i+1,round(from+(to-from)*(i-start)/(end-start)))
+  }
+  plate(0,411,40);
+  join(411,448,40,54);
+  plate(448,802,54);
+  join(802,825,54,33);
+  plate(825,951,33);
+  // Continue the flat lip to the inner bevel using the same bronze texture.
+  g.clearRect(x(473,287),54,287,98);
+  for(let i=473;i<760;i++){
+   const trim=i<632?i:1264-i,rise=round(10*clamp((i-744)/16));
+   g.drawImage(bronze,x(trim,1),80,1,18,x(i,1),134-rise,1,18+rise)
+  }
+  g.drawImage(bronze,x(950,1),85,1,81,x(951,105),96,105,105)
+ }
+ // Keep the original portrait rim above the lowered health and armor panels.
+ g.beginPath();
+ for(const [x,y] of [[944,0],[1167,0],[1167,54],[1155,71],[1155,172],[1180,201],[931,201],[956,172],[956,71],[944,54]])g.lineTo(x,y);
+ g.closePath();g.clip();g.drawImage(bronze,0,0);
+ return g.canvas
+}
+let statusFrame;
 const digitPaint={
  ammo:['#79350e','#fff4ba','#ffdb71','#ffb125','#d57812'],
  health:['#74050c','#ffaca1','#ff4034','#ff1012','#c30710'],
@@ -88,7 +121,7 @@ const digitPaint={
 };
 function statusCounter(x,n,label,kind){
  const [shade,edge,top,middle,base]=digitPaint[kind];
- const ammo=kind==='ammo',y=ammo?64:63;
+ const ammo=kind==='ammo',y=ammo?104:kind==='frags'?103:96;
  // Leave room for three digits and shrink only a signed or longer score.
  const size=min(ammo?5:5.4,18/String(n).length),thick=round(size*1.6),sy=ammo?6:7;
  const digits=(dx,dy,color)=>txt(n,x+dx,y+dy,size,color,'center',thick,1.3,sy);
@@ -96,7 +129,7 @@ function statusCounter(x,n,label,kind){
  digits(0,0,gradient(y,sy*7,top,middle,base));
  if(label){
   const scale=min(2.8,17/label.length);
-  txt(label,x,126,scale,bone,'center',round(scale),1,3)
+  txt(label,x,y+63,scale,bone,'center',round(scale),1,3)
  }
 }
 const eyeLines=[13,12,16,16],lipLines=[27,25,30,30];
