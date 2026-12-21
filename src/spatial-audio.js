@@ -214,6 +214,23 @@ export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
   return volume
  }
 
+ // A close, dry crack followed by staggered, lower tearing sounds as
+ // the hands pull away. The second accent follows the impact hold.
+ function crush(){
+  const rate=22050,buffer=ac.createBuffer(1,round(rate*.32),rate);
+  const out=buffer.getChannelData(0);
+  let seed=814,low=0,body=0;
+  for(let i=0;i<out.length;i++){
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+   const noise=seed/2147483648-1,t=i/rate;
+   low+=.35*(noise-low);body+=.09*(low-body);
+   const crack=(noise-low)*Math.exp(-t*82);
+   const tear=(t<.06?0:Math.exp(-18*(t-.06)))*(.55+.45*sin(219*t+sin(93*t)));
+   out[i]=Math.tanh(1.7*crack+body*7*Math.exp(-t*22)+(low+body*5)*tear)*min(1,t*1200,(.32-t)*32)
+  }
+  return {buffer,level:.95,tail:buffer.duration,last:-1}
+ }
+ soundBank.set('crush',crush());
  soundBank.set('rift',makeRiftSound(ac,false));
  soundBank.set('riftRear',makeRiftSound(ac,true));
  soundBank.set('boots',makeMovementSound(ac,0));

@@ -25,7 +25,7 @@ export function combatHints(learned=new Set()){
   if(p.cut>0)learned.add('execute');
   // This is a timed opportunity, so keep signaling it after the first kill.
   const attack=finish?[melee,'GLORY KILL']:
-   p.blast&&meleeReady&&!learned.has('blast')&&[melee,'EXPLOSIVE MELEE',
+   p.blast&&meleeReady&&!learned.has('blast')&&[melee,'GROUND POUND',
    close?'CHAINBREAKER / IN RANGE':'CHAINBREAKER / GET CLOSER'];
   if(ready?.ledge&&!learned.has('ledge')){
    const prompt=[hook,'GRAPPLE TO LEDGE'];
@@ -50,8 +50,8 @@ export function combatHints(learned=new Set()){
   else if(p.air&&!p.airJumped&&teach('jump'))type='jump';
   else if(p.airJumped&&!learned.has('wall')&&teach('approach'))type='approach';
   else if(p.air&&!p.dash&&teach('dash'))type='dash';
-  else if(ready)type=ready.launch?'boost':ready.tow?'pull':ready.fixed?null:'enemy';
-  if(!type||!teach(type)||type==='boost'&&shown.has(type)&&now>=until)return;
+  else if(ready)type=ready.tow?'pull':ready.fixed?null:'enemy';
+  if(!type||!teach(type))return;
   if(current!==type||now>=until){
    if(type!=='wall'&&now<next)return;
    current=type;until=now+2.4;next=now+4;
@@ -62,17 +62,17 @@ export function combatHints(learned=new Set()){
   if(type==='jump')return [jump,'DOUBLE JUMP'];
   if(type==='dash')return [dash,'AIR DASH'];
   return [hook,
-   type==='boost'?'BOOST FORWARD':type==='pull'?'PULL TO SURFACE':'GRAPPLE TO ENEMY']
+   type==='pull'?'PULL TO SURFACE':'GRAPPLE TO ENEMY']
  }
 }
 
 // Frame the 44 x 40 portrait from the bottom center up both sides.
-export function drawMeters({rect,glow},p,clock,delay,danger){
+export function drawMeters({rect,glow},p,clock,delay,danger,showHeat=true){
  const active=p.blast,heat=p.heat/100;
  const amount=Math.round(Math.max(0,Math.min(1,heat))*92);
  const color=active?'#fff092':heat>=.75?'#ff3e1a':heat>=.5?'#ff731d':'#ffc056';
  const pulse=.5+.5*Math.sin(clock*10);
- for(const side of [-1,1]){
+ if(showHeat)for(const side of [-1,1]){
   const bar=(x,y,w,h,tint)=>{if(w>0&&h>0)rect(side>0?320+x:320-x-w,y,w,h,tint)};
   bar(0,45,24,3,'#451811');bar(22,4,3,42,'#451811');bar(0,2,25,3,'#451811');
   const bottom=Math.min(24,amount),up=Math.min(44,amount-24),top=Math.min(24,amount-68);
@@ -88,7 +88,7 @@ export function drawMeters({rect,glow},p,clock,delay,danger){
   if(danger)for(let i=0;i<5;i++)bar(30-i,20+i*2,2,10-i*2,pulse>.5?'#ff592c':'#bc2917')
  }
  // Inset charge gauge below the grapnel.
- const fraction=Math.max(0,Math.min(1,1-(p.hookReady-clock)/delay));
+ const fraction=Math.max(0,Math.min(1,1-((p.hookReady??0)-clock)/delay));
  rect(358,31,41,9,'#694438');rect(359,32,39,7,'#090911');rect(360,33,37,5,'#36323b');
  const fill=Math.round(37*fraction);
  rect(360,33,fill,5,fraction>=1?'#25b7c8':'#d77323');
@@ -99,11 +99,7 @@ export function drawMeters({rect,glow},p,clock,delay,danger){
 export function drawCombatHud({rect,txt},p,w,h,clock,ready,hint){
  const x=Math.round(w/2),cy=Math.round(h*.51),dark='#0b1017';
  const lock=ready&&!p.hook&&p.hookReady<=clock;
- if(lock&&ready.launch){
-  for(const a of [-1,1]){
-   rect(x+a*12-1,cy-2,3,5,dark);rect(x+a*12,cy-1,1,3,'#c2baff')
-  }
- }else if(lock){
+ if(lock){
   // Mirror pixel bounds about the dot. Keep the two legs disjoint so
   // translucent corners don't get brighter where the strokes meet.
   function brackets(radius,length,stroke,color){
@@ -163,9 +159,15 @@ export function bloodSplash(g,w,h,t){
   const a=i*2.4,r=.24+.23*Math.sin(i*7)**2+t*(.24+.19*Math.cos(i));
   const x=Math.round(w*(.5+r*Math.cos(a))),y=Math.round(h*(.5+r*Math.sin(a)+.11*t*t));
   const size=Math.max(2,Math.round(h*(.008+i%5*.004)));
-  g.fillStyle=i%3?'#8a0012':'#cf1019';
-  g.fillRect(x,y,size,size);
-  g.fillRect(x+1,y+1,size*.55,size*(1.1+t*2));
+  // Thin tails point back to contact. Heavier drops run down the lens.
+  g.fillStyle=i%3?'#79000f':'#bd0616';
+  for(let j=0;j<5;j++){
+   const d=j*size*.8,s=size*(1-j*.19);
+   g.fillRect(x-d*Math.cos(a),y-d*Math.sin(a),s,s)
+  }
+  const run=size*(1+t*t*(i%4+3));
+  g.fillRect(x+size*.22,y,size*.48,run);
+  g.fillRect(x+size*.13,y+run-1,size*.66,size*.7);
   g.fillStyle='#fe4633';g.fillRect(x+1,y+1,size*.6,2)
  }
  g.restore()

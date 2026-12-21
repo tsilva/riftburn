@@ -328,13 +328,20 @@ function slamFire(g,frame,glow){
  }
  g.restore()
 }
-function drawCut(g,cuts,frame,paint,glow,carry,slam=false){
- if(slam&&frame>=0&&frame<10){
+function drawCut(g,cuts,frame,paint,glow,carry,player){
+ // Follow the jump's actual vertical speed. Only a confirmed landing
+ // advances the fire ring past frame three, even under a low ceiling.
+ if(player?.pound){
+  if(!player.air)frame=2.9; // Predicted landing, waiting for the arena.
+  else frame=player.vz>=0?player.vz*.12:Math.min(2.9,1+(-player.vz-11)*.5)
+ }else if(player?.slam&&frame>=0)frame=frame<9?3+frame*.8:-1;
+ if((player?.pound||player?.slam)&&frame>=0){
   // Drive the raised chain down the center, then recoil into the usual grip.
   const drop=motionRise(frame,0,3),bounce=motionRise(frame,3,9);
   const hand=paint(cuts[frame<2?1:frame<7?3:4]);
   const w=(frame<2?162:frame<7?248:142)*carry.depth,h=w*hand.height/hand.width;
-  const x=86-66*drop+32*bounce,y=12+68*drop-62*bounce;
+  const lift=player.pound?motionRise(10-player.vz,0,9)*(1-drop):0;
+  const x=86-66*drop+32*bounce,y=12+68*drop-62*bounce-68*lift;
   g.save();g.translate(x,y);
   g.rotate(.8-.69*drop+.07*bounce);
   g.drawImage(hand,-w*.64,-h,w,h);g.restore();
@@ -399,7 +406,7 @@ function createSwitchMotion(){
   const next=quickCut?player.gun:gun;
   const sheet=equipment[next].reload;
   if(!motion||player.dead||round!==id||deaths!==player.deaths||art!==sheet||
-     player.burst>0||player.charge>0||quickCut||change&&now<change.start){
+     player.pound||player.burst>0||player.charge>0||quickCut||change&&now<change.start){
    change=null
   }else if(selected!=null&&next!==selected){
    const age=change?now-change.start:Infinity;
@@ -756,7 +763,7 @@ export function createWeaponView(surface,collectibles){
       -.42+.52*brace-.26*hit*right-(.83+.41*right)*turn)
     }
    }
-   const tip=weapon.blade?drawCut(g,weapon.cuts,frame,paint,glow,carry,player.slam):
+   const tip=weapon.blade?drawCut(g,weapon.cuts,frame,paint,glow,carry,player):
     drawGun(g,weapon,gun,paint(side<0?weapon.leftHand:weapon.hand),live?frame:-1,live&&firing?age*20:Infinity,
      firing?progress*(gun===5?35:30):-1,side,aim,paint,glow,carry,player.charge||0,motion?.now??0);
    g.restore();

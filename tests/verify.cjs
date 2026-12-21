@@ -133,7 +133,7 @@ require('./simulation.cjs')(`
  assert.equal(opts.sens,defaults.sens+1);assert.equal(showMap,false);
  console.log('Options and minimap survive reloads, respect offline difficulty and tolerate unavailable storage')
 `);
-const combatOverlay=source.slice(source.lastIndexOf(' if(showHeat){'),source.indexOf(' if(showMap&&!arenaWaiting())'));
+const combatOverlay=source.slice(source.lastIndexOf(' if(showHeat&&!p.pound){'),source.indexOf(' if(showMap&&!arenaWaiting())'));
 require('./simulation.cjs')(`
  const offline=true,localStorage={getItem:key=>key==='riftburn.tooltips'?'0':null,setItem:(key,value)=>{
   assert.equal(key,'riftburn.tooltips');assert.equal(value,'1')
@@ -203,7 +203,22 @@ require('./simulation.cjs')(`
  ${source.slice(source.indexOf('const grapnel='),source.indexOf('// Scores need only the faces'))}
  assert.equal(grapnel[0].length,grapnel[1].length);
  assert(grapnel[1].includes('#74f5ff')&&!grapnel[0].includes('#74f5ff'));
- console.log('HUD counters, meters and grapnel stay aligned on odd and narrow displays')
+ startMatch();room={ready:true};nextIn=4;
+ const h=310,icons=[],gauges=[],g={drawImage(icon){icons.push(icon)}},glow=()=>{};
+ const scenery={drawMeters(_ctx,p,t,delay,danger,showHeat){gauges.push(showHeat)}};
+ function drawStatus(h,p,showHeat){
+  ${source.slice(source.indexOf(' if(showHeat||arenaWaiting()'),source.indexOf(' g.restore()',source.indexOf(' if(showHeat||arenaWaiting()')))}
+ }
+ function status(){
+  ${source.slice(source.indexOf(' const p=me,showHeat='),source.indexOf(' // Keep the grab clear'))}
+ }
+ me.dead=true;me.hookReady=clock+1;status();
+ room.ready=false;me.hookReady=undefined;status();
+ nextIn=0;room.ready=true;me.dead=false;status();
+ drawStatus(310,me,false);
+ assert.deepEqual(icons,[grapnel[0],grapnel[1],grapnel[1],grapnel[1]]);
+ assert.deepEqual(gauges,[false,false,true,false]);
+ console.log('HUD counters, meters and grapnel stay aligned and survive arena transitions')
 `);
 
 require('./simulation.cjs')(`

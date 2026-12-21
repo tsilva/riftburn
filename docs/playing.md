@@ -278,8 +278,8 @@ The same movement and kill bonuses work offline, in public arenas and in private
 - With **Ghostlight** or **Spite & Malice**, each moving kill returns a round directly to the magazine. You can keep firing through the last round if it kills. Overdrive already supplies unlimited ammo.
 - Press **E** or tap **Melee** within arm’s reach to slash and return to your gun. A melee kill refills your most depleted owned gun.
 - Every monster gives you **one stun per life**. Swarm enemies stun on the first hit. Tougher monsters stun at 25% health or less. A hit that would kill a monster before its first stun leaves it at 1 health instead. It freezes and pulses orange for **1.6 seconds**. Stop firing to take the Glory Kill or keep attacking for a normal kill.
-- For a **Glory Kill**, face a stunned monster within **7 meters** on the same level with a clear path to it. When white brackets close around it, press **E** or tap **Melee**. You rush in and grab it, keeping your charged blast. Firing the equipped blade always swings it normally. Players cannot be executed.
-- Each monster type cycles through three finishers. The first time, land a right cross on a swarm enemy, drive the blade up under a charger’s jaw, decapitate a skirmisher, slam a gunship into the floor or crack open a hunter’s chest armor and stab through it. The next two kills of that type mix in a launching uppercut and a diagonal blade cut before the cycle repeats.
+- For a **Glory Kill**, face a stunned monster within **7 meters** on the same level with a clear path to it. When white brackets close around it, press **E** or tap **Melee**. You rush in and grab it, keeping your charged blast. Firing the equipped blade can trigger a charged pound but never a Glory Kill. Players cannot be executed.
+- Each monster type cycles through three finishers. The first time, land a right cross on a swarm enemy, drive the blade up under a charger’s jaw, decapitate a skirmisher, slam a gunship into the floor or crack open a hunter’s chest armor and stab through it. The next two kills of that type mix in a launching uppercut and a diagonal blade cut before the cycle repeats. Turn off **Shake** in Options to disable the camera jolt on impact.
 - You’re invulnerable for the 0.62-second execution. Each Glory Kill restores up to 25 health and drops ammo for your current gun or a medkit. Turn off **Shake** to disable the rush’s speed lines and field-of-view change.
 - Finish an enemy at close range with a **shotgun** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
 - After a double jump, press **Space** or tap the **up arrow** again next to a wall to kick up and away. You get one wall kick per flight. Jump again just after a fast landing to carry speed.
@@ -295,13 +295,13 @@ Aim and **press R**, **middle-click**, or **tap Hook** once. The hook pulls you 
 
 - **Cyan brackets** mark a reachable surface within 20 meters or an enemy within 14 meters. Enemies take priority. Aim at or just above an edge to land on top automatically.
 - **Gold brackets** mean the hook can pull you toward the surface but the climb is blocked.
-- **Purple ticks** mean you’ll boost forward. Aim into open space, beyond reach or at your feet. Look up for extra height.
+- **No brackets** means there’s no grapple target. A miss leaves your movement and recharge unchanged.
 
 Grapple hints show **R** or a mouse icon with the wheel highlighted, followed by the action. On touch they show **Hook**. The **Grapple to ledge** tip stops after your first ledge grapple of the session.
 
 Keep moving to run through a landing. Let go of movement to settle on a narrow platform, or pull back to brake. **Press Space or tap the up arrow during the pull onto a platform or within 0.22 seconds of landing** to jump with your approach speed. You keep your double jump and the remaining recharge drops to 0.38 seconds, so you can grapple again in midair.
 
-The grapple icon to the right of your portrait turns gray while the four-part meter fills with amber. When the hook and meter turn cyan, you can grapple again. Ordinary grapples and boosts take 2.5 seconds to recharge.
+The grapple icon to the right of your portrait turns gray while the four-part meter fills with amber. When the hook and meter turn cyan, you can grapple again. A grapple takes 2.5 seconds to recharge. The icon and meter stay visible between rounds.
 
 ### Heat
 
@@ -311,7 +311,7 @@ Heat fills the border around your portrait from the bottom up. Your expression c
 
 **Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement by 14% and **Quickdraw** at 75 speeds up weapon swaps. At 100, you bank one **Chainbreaker Blast** and start **Riftburn**. The combat bonuses, including faster fire, last six seconds. The blast has no time limit. Once you spend the blast, your next Glory Kill fills the first quarter of the meter, even if Riftburn is still active.
 
-Get close to a group. **Gold glow** marks enemies in blast range. Press **E** or tap **Melee** to swing Chainbreaker overhead. A fiery arc follows the blade and a ring of flames spreads from the impact. If white arrows pick out a stunned monster, aim away from it to use the blast first. The shockwave hits in every direction and pushes survivors back. Face an enemy within arm’s reach for 180 base damage. Other enemies within 3.6 meters take 95 base damage. Walls block the blast. A missed swing keeps your charge.
+Get close to a group. **Gold glow** marks enemies in blast range. Press **E**, tap **Melee** or fire the equipped Chainbreaker to jump and pound the ground. If you’re already airborne, you dive straight down. A ring of fire spreads out on landing. If white arrows pick out a stunned monster, aim away from it to use the blast first. The shockwave hits in every direction and pushes survivors back. Face an enemy within arm’s reach for 180 base damage. Other enemies within 3.6 meters take 95 base damage. Walls block the blast. If everyone gets clear before you land, you keep the charge.
 
 Turn off Shake to disable the brief pause on heavy solo kills.
 

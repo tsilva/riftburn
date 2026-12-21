@@ -476,6 +476,10 @@ testTrackCache().catch(error=>{console.error(error);process.exitCode=1});
 
 simulate(mixer+`
  startMatch();loadEffects({bakeSpatialSounds,calls:{},samples:{},forgeShot});
+ const crush=soundBank.get('crush').buffer.getChannelData(0);
+ assert(crush.every(v=>Number.isFinite(v)&&abs(v)<=1));
+ assert(crush.slice(0,600).some(v=>abs(v)>.4));
+ assert(crush.slice(1800,3000).some(v=>abs(v)>.25)&&abs(crush.at(-1))<.001);
  const voices=new Set();
  for(let map=0;map<3;map++)for(let tier=1;tier<=5;tier++){
   for(const event of ['stun','death']){

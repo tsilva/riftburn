@@ -221,8 +221,15 @@ test('first-person weapon poses follow map, suit, hand, shot and recovery',()=>{
     assert(slash.x<rest.x);
     assert.equal(flashes,1);
     assert.equal(rings.length,0);
-    player.slam=true;
-    const raised=render(.095),slam=render(-.025);
+    player.pound=player.air=true;player.vz=1;
+    const raised=render(-1);
+    player.vz=-14;const dive=render(-1);
+    assert(dive.y>raised.y&&dive.x<raised.x);
+    player.air=false;player.vz=0;
+    assert(render(-1).y>raised.y);
+    assert.equal(rings.length,0);
+    player.pound=false;player.slam=true;
+    const slam=render(.095);
     assert(slam.y>raised.y&&slam.x<raised.x);
     assert.notDeepEqual(slam,slash);
     const impact=rings.at(-1);
@@ -1198,10 +1205,16 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
    getImageData(){return {data:[]}},putImageData(){}
   }));
   function render(tier,age,move='signature',landed=age>=.38,shake=true){
-   const layers=[],poses=[],tiles=[];let depth=0,rings=0,strokes=0,glows=0;
+   const layers=[],poses=[],tiles=[],debris=[];let depth=0,rings=0,strokes=0,glows=0;
+   let jolt=false;
    const g=new Proxy({
     save(){depth++},restore(){depth--;assert(depth>=0)},
     translate(x,y){assert(Number.isFinite(x+y));poses.push([x,y])},
+    transform(a,b,c,d,x,y){
+     assert([a,b,c,d,x,y].every(Number.isFinite));
+     if(a>1)jolt=true;
+     if(b)debris.push([x,y])
+    },
     drawImage(image,...args){
      assert(args.every(Number.isFinite));
      if(image.src)layers.push(image.src);
@@ -1211,7 +1224,7 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
    },{get:(target,key)=>target[key]??(()=>{})});
    draw.execute(g,art,suit,tier,640,310,age,landed,shake,()=>glows++,move);
    assert.equal(depth,0);
-   return {layers,poses,tiles,rings,strokes,glows}
+   return {layers,poses,tiles,rings,strokes,glows,debris,jolt}
   }
   const signatures=new Set();
   for(let tier=1;tier<=5;tier++){
@@ -1229,6 +1242,9 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
     assert(render(tier,.5).poses.some(([x])=>x< -100))
    }
    if(tier===5)assert.equal(hit.tiles.length,7);
+   if(tier===4)assert.equal(hit.tiles.length,4);
+   assert(hit.jolt&&!render(tier,.4,'signature',true,false).jolt);
+   assert(hit.debris.length>50);
    assert.deepEqual(hit.poses,render(tier,.43).poses);
    assert(!render(tier,.61).layers.length);
    signatures.add(JSON.stringify(hit.poses));
@@ -1242,6 +1258,9 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
     assert.equal(impact.tiles.length,move==='cleave'?2:1);
     assert.equal(impact.rings,move==='uppercut'?1:0);
     const pending=render(tier,.365,move,false);
+    assert.equal(pending.debris.length,0);
+    assert.notDeepEqual(impact.debris,render(tier,.5,move).debris);
+    assert.notDeepEqual(impact.debris,render(tier,.4,move==='cleave'?'uppercut':'cleave').debris);
     assert.equal(pending.tiles.length,1);assert.equal(pending.glows,0);
     assert.equal(impact.glows,1);
     assert(impact.strokes>render(tier,.4,move,true,false).strokes);

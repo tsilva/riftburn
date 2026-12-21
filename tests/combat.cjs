@@ -26,7 +26,9 @@ simulate(`
  hook(false);assert(me.vx>4&&!me.hook);
  airDash(me,1,0,0);damage(q,me,14);damage(q,me,14);assert(me.refunded&&!me.dash);
  reset(impId,3);airDash(me,1,0,0);damage(q,me,14);damage(q,me,14);assert(me.dash);
- gainHeat(100);assert(frenzy()&&me.blast);reset(impId);quickFang();assert(!me.blast&&!me.heat&&heatBonus(me)===100);
+ gainHeat(100);assert(frenzy()&&me.blast);reset(impId);quickFang();
+ for(let i=0;i<45&&me.pound;i++)tick(.01);
+ assert(!me.blast&&!me.heat&&heatBonus(me)===100);
  clock+=10;reset(ravagerId);tick(.01);assert(!frenzy()&&!me.heat);
  me.gun=0;me.armor=0;q.armor=0;damage(q,me,90);damage(q,me,63);assert.equal(me.armor,15);
  me.air=me.airJumped=true;me.x=1.27;me.y=1.5;me.z=.2;
@@ -218,6 +220,17 @@ simulate(`
  assert(me.blast&&!me.slam,'Cover, range and spawn shields protect the charge');
  clock++;place(front,6.5);place(rear,3.5);place(guard,4.5);guard.immune=2;
  me.x=5.5;quickFang();
+ assert(me.pound&&me.air&&me.vz>0&&me.blast&&!me.slam);
+ assert(!jump(me)&&!airDash(me,1,0,0)&&!hookTarget(me,0));
+ assert.equal(heldWeapon(me),fang);
+ front.stagger=rear.stagger=guard.stagger=clock+1;
+ let peak=0,dived=false;
+ for(let i=0;i<45&&me.pound;i++){
+  assert.equal(front.hp,250);assert.equal(rear.hp,250);
+  peak=Math.max(peak,me.z);if(me.vz<-10)dived=true;
+  tick(.01)
+ }
+ assert(peak>.9&&dived&&!me.air&&me.z===0);
  assert(me.slam&&!me.blast&&!me.heat&&me.gun===1);
  assert.equal(front.hp,70);assert.equal(rear.hp,155);assert.equal(guard.hp,250);
  assert(front.shove&&!guard.shove&&rear.shove);
@@ -229,6 +242,28 @@ simulate(`
  console.log('Chainbreaker preserves misses, blasts in all directions and pushes survivors')
 `);
 simulate(`
+ startMatch();clock=4;
+ const q=players[1];players=[me,q];
+ spawn(me,{x:3.5,y:1.5});q.id=ravagerId;spawn(q,{x:5.5,y:1.5});
+ me.gun=fang;me.angle=me.cool=me.immune=q.immune=0;
+ q.armor=0;q.hp=250;q.stagger=clock+4;
+ gainHeat(100);shoot(me,0);
+ assert(me.pound&&me.vz>0);
+ q.x=7.5;
+ for(let i=0;i<45&&me.pound;i++)tick(.01);
+ assert(!me.air&&!me.pound&&me.blast&&me.heat===100&&!me.slam&&q.hp===250);
+ // An airborne attack should plunge from its current height, even on a rising jump.
+ clock++;me.cool=0;q.x=5.5;me.air=true;me.z=1;me.vz=12;
+ shoot(me,0);assert(me.pound&&me.vz<0);
+ for(let i=0;i<12&&me.pound;i++)tick(.01);
+ assert(me.slam&&!me.air&&!me.blast&&q.hp<250);
+ spawn(me,{x:3.5,y:1.5});me.cool=me.immune=0;me.gun=fang;
+ gainHeat(100);shoot(me,0);assert(me.pound);
+ me.hp=1;me.armor=0;damage(me,q,100);
+ assert(me.dead&&!me.pound&&!me.slam);
+ console.log('Dodge, airborne plunge and interrupted pound preserve landing rules')
+`);
+simulate(`
  startMatch();room={ready:true};arena.roster('host',[['peer',{suit:1}]]);
  const p=players.find(q=>q.peer==='peer');players=[me,p];clock=4;
  spawn(p,{x:3.5,y:1.5});spawn(me,{x:5.5,y:1.5});
@@ -236,9 +271,17 @@ simulate(`
  clock+=15;tick(.01);assert(!frenzy(p)&&p.blast);
  const before=arena.snapshot();
  clock+=.1;arena.input('peer',[0,0,0,0,0,1|quickBit,0,0]);remote(p,.01);
+ assert(p.pound&&!p.slam&&p.blast&&!me.shove);
+ tick(.05);
+ const rising=arena.snapshot();assert.deepEqual(rising.pounds,[p.slot]);
+ for(let i=0;i<45&&p.pound;i++)tick(.01);
  assert(p.slam&&me.shove&&me.hp<100);
  const after=arena.snapshot();assert.deepEqual(after.slams,[p.slot]);
  assert(arena.receive('peer',before));assert(me.blast&&me.heat===100&&!frenzy());
+ for(const pounds of [[p.slot,p.slot],[99],[0.2],false])assert(!arena.receive('peer',{...rising,pounds}));
+ assert(!arena.receive('peer',{...before,pounds:[p.slot]}));
+ assert(arena.receive('peer',rising));assert(me.pound&&me.blast&&!me.slam);
+ predict(.3);assert(me.blast&&!me.slam);
  for(const slams of [[p.slot,p.slot],[99],[0.2],false])assert(!arena.receive('peer',{...after,slams}));
  assert(arena.receive('peer',after));assert(me.slam&&!me.blast&&!me.heat);
  const sparks=()=>particles.filter(b=>b.c==='#fff496').length;
@@ -601,11 +644,13 @@ simulate(`
  }
  assert(me.x>20&&!me.hook&&me.z===0,'Pull along the tunnel without crossing the ceiling');
  spawn(me,{x:18.5,y:2.5});me.angle=0;
- look=5;assert(hookTarget(me,look).launch);clickHook();
- assert(!me.hook&&me.air&&me.vx>10&&me.vz>6);
- const due=me.hookReady;assert.equal(due,clock+2.5);
- for(let n=0;n<50;n++){clock+=.01;drive(me,.01,0,0,false);gravity(me,.01)}
- clickHook();assert(me.x>23&&me.hookReady===due&&!me.hook);
+ for(look of [5,-5]){
+  assert(!hookTarget(me,look));clickHook();
+  assert(!me.hook&&!hookHeld&&!me.air&&!me.vx&&!me.vz&&!me.hookReady)
+ }
+ const lost={x:22.5,y:2.5,z:0};players.push(lost);
+ look=0;clickHook();assert.equal(me.hook,lost);lost.dead=true;pull(me,.01);
+ assert(!me.hook&&!me.cable&&!me.air&&!me.vz&&!me.vx);players=[me];
  spawn(me,{x:3.5,y:2.5});me.angle=look=0;clock=5;
  clickHook();for(let n=0;n<40;n++)drive(me,.01,0,0,false);
  clickHook();assert(me.vx>5&&!me.hook&&!hookHeld);
@@ -617,7 +662,7 @@ simulate(`
  clickHook();assert(me.hook.tow);
  for(let n=0;n<120;n++){clock+=.01;drive(me,.01,0,0,false);gravity(me,.01)}
  assert(!me.hook&&me.y<27&&me.y>25,'Pull up to the obstruction without tunneling');
- console.log('Grapple lock, landing, partial travel, launch and recharge passed on all maps')
+ console.log('Grapple lock, landing, partial travel, missed casts and recharge passed on all maps')
 `);
 
 simulate(`
@@ -666,7 +711,7 @@ simulate(`
   const learned=new Set(),hint=combatHints(learned),p={heat:100,blast:true,frenzyUntil:6,hookReady:2.5};
   const action=hint(p,0,touch,true,true,false,true);
   const melee=touch?'MELEE':'E';
-  assert.deepEqual(action,[[{key:melee}],'EXPLOSIVE MELEE','CHAINBREAKER / GET CLOSER']);
+  assert.deepEqual(action,[[{key:melee}],'GROUND POUND','CHAINBREAKER / GET CLOSER']);
   assert.equal(hint(p,30,touch,null,false,false,true,true)[2],'CHAINBREAKER / IN RANGE');
   const words=[];
   drawCombatHud({rect(){},txt(s){words.push(s)}},p,550,310,0,false,action);
@@ -701,7 +746,6 @@ simulate(`
   assert.deepEqual(hint(p,19,touch,ledge,false,false,false),prompt);
   assert.deepEqual(hint(p,20,touch,{}),[hook,'GRAPPLE TO ENEMY']);
   assert.deepEqual(combatHints()(p,20,touch,{fixed:true,tow:true}),[hook,'PULL TO SURFACE']);
-  assert.deepEqual(combatHints()(p,20,touch,{fixed:true,launch:true}),[hook,'BOOST FORWARD']);
   for(const time of [20.1,22.6,34,120]){
    assert.deepEqual(hint(p,time,touch,ledge,false,false,false),prompt);
   }
@@ -736,7 +780,7 @@ simulate(`
   assert(hookTarget(me,look).ledge)
  };
  spawn(me,{x:18.5,y:2.5});me.angle=0;look=5;clickHook();
- assert(learnedMoves.has('boost')&&!learnedMoves.has('ledge'));
+ assert(!me.hook&&!me.air&&!learnedMoves.has('ledge'));
  spawn(me,{x:19.5,y:9.5});me.angle=0;look=1;clickHook();
  assert(me.hook.tow&&learnedMoves.has('pull')&&!learnedMoves.has('ledge'));
  aim();me.hookReady=clock+1;clickHook();assert(!learnedMoves.has('ledge'));
@@ -935,7 +979,6 @@ simulate(`
  assert(cues({fixed:true}).includes('#7efaff99'));
  assert(cues({peer:'rival'},0,null,551,363).includes('#7efaff99'));
  assert(cues({fixed:true,tow:true}).includes('#ffe89a'));
- assert(cues({fixed:true,launch:true}).includes('#c2baff'));
  assert(!cues(null).length&&!cues({fixed:true},0,{fixed:true}).length);
  assert(!cues({fixed:true},1.22).length);
  const tips=[],poses=[],glove={width:223,height:212};
@@ -1025,6 +1068,7 @@ simulate(`
  reset();damage(q,me,14);assert(finishTarget(me));me.gun=fang;shoot(me,0);
  assert(q.dead&&!q.executed&&!me.cut&&me.hp===40);
  reset();damage(q,me,14);me.angle=Math.PI;gainHeat(100);quickFang();
+ for(let i=0;i<45&&me.pound;i++)tick(.01);
  assert(q.dead&&me.slam&&!q.executed&&!me.cut&&!me.finish);
  reset(7.01);damage(q,me,14);quickFang();
  assert(!me.finish&&!q.dead&&executable(q));
