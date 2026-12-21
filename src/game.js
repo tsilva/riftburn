@@ -4176,8 +4176,7 @@ function projectOrb(o,project,cs,sn,compact=false){
 }
 function drawSprite(img,X,Y,wide,s){
  const x=round(X-wide*.5),y=round(Y-s*.5),w=max(1,round(wide)),h=max(1,round(s));
- if(img.sheet)g.drawImage(img.sheet,img.x,img.y,img.width,img.height,x,y,w,h);
- else g.drawImage(img,x,y,w,h)
+ g.drawImage(img.sheet?drawEnemy.prepare(img,currentArt.id):img,x,y,w,h)
 }
 // Each start is centered on a flat tile. Sample the opening in that tile's
 // world coordinates so it shares the floor's perspective and occlusion.
@@ -4638,8 +4637,9 @@ function renderView(m,look,quality,warmCells){
   if(q.dead)continue;
   const tier=q.peer?0:botRoles[q.id].tier;
   const height=heights[tier];
-  const hover=tier===4?.09+.035*sin(q.anim):0;
-  const sprite=q.peer?null:currentArt.enemy(q,m,tier,clock);
+  const phase=tier&&room?.motion?room.motion.phase(q):q.anim;
+  const hover=tier===4?.09+.035*sin(phase):0;
+  const sprite=q.peer?null:currentArt.enemy(q,m,tier,clock,phase);
   const blast=charged&&inBlast(m,q);
   if(blast)close=true;
   const pose=renderPose(q);
@@ -4805,7 +4805,8 @@ function renderView(m,look,quality,warmCells){
   else if(q?.windup>0)g.filter='brightness(180%) saturate(180%)';
   else if(q&&q.hurt>(q.peer?0:.07))g.filter='brightness(180%)';
  }
- if(q&&!q.peer)drawEnemy(g,img,layout.theme,q,viewTime,X,Y,wide,s,glow);
+ let brow;
+ if(q&&!q.peer)brow=drawEnemy(g,img,layout.theme,q,viewTime,X,Y,wide,s,glow);
  else drawSprite(img,X,Y,wide,s);
  if(q&&!room){
   // Damage accumulates on the visible sprite, inside the wall mask.
@@ -4817,10 +4818,10 @@ function renderView(m,look,quality,warmCells){
     line(u,v,u+s*.038,v+s*.048,'#ff401e',max(1,s*.014))
    }
   }
-  if(crowned(q)&&img.brow){
+  if(crowned(q)&&brow){
    // The canvas mirror also reflects the illustrated weak point.
-   const [u,v]=img.brow;
-   const x=X+wide*(u-.5),y=Y+s*(v-.5),r=max(2,s*.044);
+   const [u,v]=brow;
+   const x=X+wide*(u/img.width-.5),y=Y+s*(v/img.height-.5),r=max(2,s*.044);
    if(q.broken){
     poly(ink,x-r,y,x,y-r*1.35,x+r,y,x,y+r*1.35);
     line(x+.4*r,y-r,x-.4*r,y+r,'#ff4328',max(1,r*.22))

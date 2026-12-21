@@ -1,3 +1,5 @@
+import {poseEnemy} from './enemy-motion.js';
+
 // Pixel anchors follow the actual atlas cells, including the shared side poses.
 // Per tier: ten frontal frames, six three-quarter frames, then six profiles.
 // A missing pair means that the feature is hidden (e.g. behind a raised fist).
@@ -56,43 +58,61 @@ export function createEnemyLighting(surface){
  // Only shade visible sprites. Bound storage to 5 MiB of RGBA for one arena.
  let sheet;
  const cache=new Map();
+ const scratch={source:new Uint32Array(160*128),body:new Float32Array(161),
+  waist:new Float32Array(161),sole:new Float32Array(161)};
+ // Reuse the projection buffer while lighting the source artwork.
+ const luma=new Uint8ClampedArray(scratch.source.buffer);
  function shade(img,id){
   const {x,y,width:w,height:h}=img;
   if(img.sheet!==sheet){cache.clear();sheet=img.sheet}
-  const key=y*sheet.width+x;
+  const {tier,column,pose,view,frame}=img;
+  const key=(tier*9+view)*19+frame;
   if(cache.has(key))return cache.get(key);
   const c=surface(w,h),tint=lightingColors[id].tint;
   c.drawImage(sheet,x,y,w,h,0,0,w,h);
   const pixels=c.getImageData(0,0,w,h),a=pixels.data;
+  for(let i=0;i<a.length;i+=4)luma[i/4]=a[i+3]<220?0:a[i]*.29+a[i+1]*.6+a[i+2]*.11;
   for(let i=0;i<a.length;i+=4){
    if(a[i+3]<30)continue;
    const k=i/4,u=(k%w)/w,v=Math.floor(k/w)/h;
    const l=(a[i]*.29+a[i+1]*.6+a[i+2]*.11)/255;
+   // Restore fine relief in the softer WebP keys. Limit the contrast
+   // boost to opaque interiors to avoid halos on horns, fur and chains.
+   const detail=luma[k]&&luma[k-1]&&luma[k+1]&&luma[k-w]&&luma[k+w]?
+    Math.max(-14,Math.min(14,(4*luma[k]-luma[k-1]-luma[k+1]-luma[k-w]-luma[k+w])*.1)):0;
    const high=Math.max(0,.76-v)*Math.min(1,1.3-u);
    const light=(high*66-14)*4*l*(1-l);
-   for(let j=0;j<3;j++)a[i+j]+=(a[i+j]-112)*.125+light*tint[j]
+   for(let j=0;j<3;j++)a[i+j]+=(a[i+j]-112)*.125+light*tint[j]+detail
   }
+  const project=poseEnemy(img,id,a,scratch);
+  const coords=lamps[id][tier-1][column],points=[];
+  if(frame<14&&coords?.[pose*2]){
+   const u=coords[pose*2],v=coords[pose*2+1],spacing=features[id][tier-1][2];
+   if(spacing&&!column)points.push(project(u-spacing,v),project(u+spacing,v));
+   else points.push(project(u,v));
+   if(!id&&tier===1&&!column&&pose<4)points.push([...project(u,v-25),7,1,.65])
+  }
+  const brow=img.brow&&project(...img.brow);
+  const result={canvas:c.canvas,points,brow};
   c.putImageData(pixels,0,0);
   if(cache.size>=64)cache.delete(cache.keys().next().value);
-  cache.set(key,c.canvas);
-  return c.canvas
+  cache.set(key,result);
+  return result
  }
 
  // The caller has already applied the wall mask, mirroring and status effects.
  function draw(g,img,id,actor,time,X,Y,wide,size,glow){
   const w=Math.max(1,Math.round(wide)),h=Math.max(1,Math.round(size));
   const left=Math.round(X-wide*.5),top=Math.round(Y-size*.5);
-  g.drawImage(shade(img,id),left,top,w,h);
-  const {tier,column,pose}=img;
-  const coords=lamps[id][tier-1][column];
-  if(!coords||!coords[pose*2]||actor.immune>0&&!actor.threat)return;
-  const x=coords[pose*2],y=coords[pose*2+1];
-  const [radius,aspect,spacing]=features[id][tier-1];
+  const {canvas,points,brow}=shade(img,id);
+  g.drawImage(canvas,left,top,w,h);
+  if(!points.length||actor.immune>0&&!actor.threat)return brow;
+  const [radius,aspect]=features[id][img.tier-1];
   const color=lightingColors[id],warning=actor.threat||0;
   const pulse=.88+.12*Math.sin(time*5+actor.slot*2);
   g.save();
   g.filter='none';
-  function point(u,v,r,stretch,strength=1){
+  function point(u,v,r=radius,stretch=aspect,strength=1){
    const px=Math.round(left+w*u/img.width),py=Math.round(top+h*v/img.height);
    const a=Math.max(1.15,size*r/img.height),reach=a*(1+warning*.64);
    g.globalCompositeOperation='lighter';
@@ -109,12 +129,10 @@ export function createEnemyLighting(surface){
    g.fillRect(px-Math.floor(core*stretch/2),py-Math.floor(core/2),
     Math.max(1,Math.round(core*stretch)),Math.max(1,Math.round(core)))
   }
-  if(spacing&&!column){
-   point(x-spacing,y,radius,aspect);point(x+spacing,y,radius,aspect)
-  }else point(x,y,radius,aspect);
-  if(!id&&tier===1&&!column&&pose<4)point(x,y-25,7,1,.65);
-  g.restore()
+  for(const p of points)point(...p);
+  g.restore();
+  return brow
  }
- draw.prepare=shade;
+ draw.prepare=(img,id)=>shade(img,id).canvas;
  return draw
 }

@@ -1,3 +1,5 @@
+import {actorFacings,actorFacing,strideFrame,fallFrame} from './actor-frames.js';
+
 // Profiles and hands follow keyboard order, with the two pistols separate.
 export const regions=[
  [[30,3,300,176],[407,3,266,176],[743,3,314,176],[21,185,318,176],
@@ -12,11 +14,11 @@ export const motionRegions=[
  [31,1525,208,212],[282,1525,246,212],[543,1552,264,158],[838,1525,213,212]
 ];
 
-// Each tier spans three rows of 20 tiles. The first 15 are the full
-// frontal animation. Other angles share recovery, hit and fall poses.
+// Every direction has eight movement frames, six combat poses and five
+// fall stages. The half steps use the extended key on either side of contact.
+const frontFrames= [0,0,1,2,2,2,3,0, 4,5,6,7,8,9,   10,11,12,13,14];
+const angledFrames=[2,0,0,0,3,1,1,1, 2,2,4,5,2,6,   6,7,8,9,10];
 const cellWidth=160,cellHeight=128;
-const angledFrames=[2,0,3,1,2,3,4,5,4,6,6,7,8,9,10];
-const angles=[0,1,2,3,4,3,2,1];
 // Hunter forehead anchors in tile pixels. Rear views hide the weak point.
 const brows=[
  [[80,26],[83,26],[86,27]],
@@ -24,43 +26,37 @@ const brows=[
  [[80,27],[84,27]]
 ];
 
-function enemyFrame(actor,tier,clock){
- if(actor.hurt>0||actor.stagger>clock)return 9;
- if(actor.hurt<0&&actor.hurt>-.06&&actor.burst<=0)return 5;
- if(actor.windup>0||actor.charging>clock)return 6;
+function enemyFrame(actor,tier,clock,phase){
+ if(actor.lifetime!=null)return 14+fallFrame(actor.lifetime-actor.t);
+ if(actor.hurt>0||actor.stagger>clock)return 13;
+ if(actor.hurt<0&&actor.hurt>-.06&&actor.burst<=0)return 9;
+ if(actor.windup>0||actor.charging>clock)return 10;
  const age=.095-actor.burst;
  if(actor.immune<=0&&age>=0){
   // The strike starts on actual contact. Let each shot of a volley
   // recoil independently, even during the hunter's shortest burst.
   const strike=tier>=4?.075:tier===2?.16:.11;
-  if(age<strike)return 7;
-  if(age<strike+(tier>=4?.09:.13))return 8;
-  if(age<strike+.2)return 4;
+  if(age<strike)return 11;
+  if(age<strike+(tier>=4?.09:.13))return 12;
+  if(age<strike+.2)return 8
  }
- return Math.floor(actor.anim)&3
+ return strideFrame(phase)
 }
 
 function enemyViews(sheet,id){
- const poses=Array.from({length:5},(_,row)=>angles.map((column,view)=>
-  Array.from({length:15},(_,frame)=>{
-   const tile=row*60+(column?15+(column-1)*11+angledFrames[frame]:frame);
-   const point=row===4&&frame<10&&brows[id][column];
-   return {sheet,tier:row+1,column,pose:column?angledFrames[frame]:frame,
+ const poses=Array.from({length:5},(_,row)=>actorFacings.map(({column,view,yaw,flip})=>{
+  return (column?angledFrames:frontFrames).map((pose,frame)=>{
+   const tile=row*60+(column?15+(column-1)*11+pose:pose);
+   const brow=row===4&&frame<14&&brows[id][column];
+   return {sheet,tier:row+1,column,pose,frame,view,yaw,flip,brow,
     x:tile%20*cellWidth,y:Math.floor(tile/20)*cellHeight,
-    width:cellWidth,height:cellHeight,flip:view>4,
-    brow:point&&[point[0]/cellWidth,point[1]/cellHeight]}
+    width:cellWidth,height:cellHeight}
   })
- ));
- return (actor,viewer,tier,clock=0)=>{
+ }));
+ return (actor,viewer,tier,clock=0,phase=actor.anim)=>{
   const bearing=Math.atan2(viewer.y-actor.y,viewer.x-actor.x);
-  const view=Math.round((bearing-actor.angle)*4/Math.PI)&7;
-  const frames=poses[tier-1][view];
-  if(actor.lifetime!=null){
-   const age=actor.lifetime-actor.t;
-   return frames[age<.2?10:age<.35?11:age<.5?12:age<.7?13:14]
-  }
-  const frame=enemyFrame(actor,tier,clock);
-  return frames[frame]
+  const {turn}=actorFacing(actor.angle-bearing);
+  return poses[tier-1][turn][enemyFrame(actor,tier,clock,phase)]
  }
 }
 

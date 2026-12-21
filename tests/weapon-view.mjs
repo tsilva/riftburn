@@ -87,19 +87,21 @@ test('each map ships transparent sprites for all poses, gear and projectiles',()
  }
 });
 
-test('enemy faces the target, shows its back to a pursuer and turns in eight sectors',()=>{
+test('enemy faces the target, shows its back to a pursuer and turns in sixteen sectors',()=>{
  for(const id of [0,1,2]){
   const {enemy}=testMap(id);
   const actor={x:5,y:2,angle:Math.PI,burst:-1,anim:0,immune:0};
-  for(const [view,column] of [0,1,2,3,4,3,2,1].entries()){
-   for(const offset of [-.39,0,.39]){
-    const a=actor.angle+view*Math.PI/4+offset;
+  for(let view=0;view<16;view++){
+   const facing=Math.min(view,16-view),column=[0,0,1,1,2,3,3,4,4][facing];
+   for(const offset of [-.499,0,.499]){
+    const a=actor.angle+(view+offset)*Math.PI/8;
     const observer={x:5+Math.cos(a),y:2+Math.sin(a),angle:1.6};
     for(let tier=1;tier<=5;tier++){
      const pose=enemy(actor,observer,tier);
      const tile=pose.y/pose.height*20+pose.x/pose.width;
      assert.equal(tile,(tier-1)*60+(column?17+(column-1)*11:0));
-     assert.equal(pose.flip,view>4);
+     assert.equal(pose.view,facing);
+     assert.equal(pose.flip,view>8);
      if(column>=3||tier<5)assert(!pose.brow);
      const firing=enemy({...actor,burst:.07},observer,tier);
      assert.equal(firing.flip,pose.flip);
@@ -121,9 +123,9 @@ test('enemy faces the target, shows its back to a pursuer and turns in eight sec
 test('movement, hit recovery, windup and volleys use the simulation timeline',()=>{
  const {enemy}=testMap(0);
  const frame=(overrides,tier=5)=>enemy({x:0,y:0,angle:0,burst:-1,anim:0,immune:0,...overrides},{x:1,y:0},tier,2);
- const walk=[0,1,2,3,4].map(anim=>frame({anim}));
- assert.equal(new Set(walk).size,4);
- assert.equal(walk[0],walk[4]);
+ const walk=Array.from({length:9},(_,i)=>frame({anim:i/2}));
+ assert.equal(new Set(walk).size,8);
+ assert.equal(walk[0],walk[8]);
  const hit=frame({hurt:.12}),shot=frame({burst:.095}),charged=frame({charging:2.1});
  assert.equal(frame({windup:.3}),charged);
  assert.equal(frame({charging:1.9}),walk[0]);

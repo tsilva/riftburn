@@ -1,3 +1,4 @@
+import {actorFacings,actorFacing,strideFrame,fallFrame} from './actor-frames.js';
 import {equipment,sideWeapon,swing} from './armory.js';
 // Leave space outside the 160 x 128 body tile for barrels and muzzle flashes.
 const poseWidth=192,poseHeight=128;
@@ -81,8 +82,7 @@ function drawStride(g,armor,paint,{row,push=false},column,legsOnly=false){
 }
 function suitPose(actor,step,air,shot,blade,motion){
  if(actor?.lifetime!=null){
-  const age=actor.lifetime-actor.t;
-  return age<.2?6:age<.35?8:age<.5?9:age<.7?10:11
+  return [6,8,9,10,11][fallFrame(actor.lifetime-actor.t)]
  }
  if(actor&&(actor.immune??0)<=0){
   if(actor.hurt>0)return Math.abs(Math.sin(actor.hitAngle??0))>.5?14:6;
@@ -90,14 +90,13 @@ function suitPose(actor,step,air,shot,blade,motion){
  }
  if(air)return 3;
  if(blade&&swing(shot)>.55)return 5;
- if(motion?Math.hypot(motion.vx,motion.vy)>.15:step!==0)return suitPoses.length+(Math.floor(step*2)&7);
+ if(motion?Math.hypot(motion.vx,motion.vy)>.15:step!==0)return suitPoses.length+strideFrame(step);
  return shot>=0&&shot<4?4:0
 }
 
 // Mirror nine views around the front/back axis. For the intermediate
 // 22.5-degree steps, project the painted front, rear or quarter view onto
 // rounded armor. The near side opens up while the far side recedes.
-const facingColumns=[0,0,1,1,2,3,3,4,4];
 function shell(width,size,radius,depth,step,scale=1,center=0){
  const yaw=step*Math.PI/8,cs=Math.cos(yaw)*scale,sn=Math.sin(yaw);
  const project=x=>Math.round(x*cs+sn*(depth*Math.sqrt(Math.max(0,1-(x/radius)**2))-center));
@@ -118,8 +117,7 @@ function shell(width,size,radius,depth,step,scale=1,center=0){
   for(const s of strips)g.drawImage(image,start+s.x,0,s.sw,sh,s.left,0,s.dw,height)
  }}
 }
-const facings=facingColumns.map((column,view)=>{
- const step=view-2*column;
+const suitTurns=actorFacings.slice(0,9).map(({column,yaw:step})=>{
  if(!step)return null;
  const side=column===1||column===3;
  // Place the axis inside the suit so the soles stay close to the pivot.
@@ -180,15 +178,14 @@ function drawHead(g,armor,suit,palette,row,column,turn){
 }
 
 export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor,motion=actor){
- const turn=Math.round(theta*8/Math.PI)&15;
- const view=Math.min(turn,16-turn),column=facingColumns[view],between=facings[view];
+ const {turn,view,column,flip:mirror}=actorFacing(theta),between=suitTurns[view];
  const dual=gun===5,{grip,bore,reach,fire,blade}=equipment[gun];
  const pose=suitPose(actor,step,air,shot,blade,motion),fallen=actor?.lifetime!=null;
  const run=runFrames[pose-suitPoses.length];
  const row=column===4&&run?.back?run.back:run?.row??pose;
  const lateral=row===14&&(view===0||view===8);
  // Positive theta points toward screen left, the atlas points right.
- const flip=lateral?(actor.hitAngle>0)!==(column===4):turn>0&&turn<8;
+ const flip=lateral?(actor.hitAngle>0)!==(column===4):mirror;
  const key=[equipment[gun].theme,suit,palette[0],turn,flip,pose,fallen,gun,shot,dual&&shot>=0?hand:0].join('/');
  if(cache.has(key))return cache.get(key);
  const c=document.createElement('canvas');

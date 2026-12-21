@@ -527,6 +527,24 @@ test('remote humans and AI share smooth motion at 60 and 120 Hz without moving h
   }
 });
 
+test('a charging monster plays the intervening half steps without delaying its aim or position',()=>{
+  const motion=createPilotMotion();
+  const start={slot:1,peer:'',id:2,x:0,y:0,z:0,angle:0,anim:0};
+  const end={...start,x:.5,angle:1,anim:1.5};
+  motion.receive([start],null,0,true,0);
+  motion.receive([end],null,.05,false,.05);
+  for(const [time,step] of [[.06,0],[.08,1],[.1,2],[.12,3]]){
+    motion.frame(time);
+    assert.equal(Math.floor(motion.phase(end)*2),step);
+    assert.equal(motion.pose(end),end);
+    assert.equal(end.anim,1.5)
+  }
+  const next={...end,id:3,anim:0};
+  motion.receive([next],null,.1,false,.1);
+  motion.frame(.12);
+  assert.equal(motion.phase(next),0)
+});
+
 test('remote poses hold on stalls and snap across lives, portals and seat changes',()=>{
   const motion=createPilotMotion();
   function update(time,x,changes={},reset=false,now=time){

@@ -53,6 +53,8 @@ The [cyan travel portals](../src/portals.webp) share a transparent 6 × 4 sheet 
 
 The [jump plate sheet](../src/launch.webp) contains four 128 × 128 tiles. The top row holds the green and blue lifts. The bottom row holds the violet lift and the gold ramp, which points north in the source art. The [renderer](../src/launch-art.js) rotates the ramp to match its launch direction and animates the floor glow and floating markers over 1.5 seconds. Each lift displays one upward chevron per tier.
 
+Monsters and pilots share [16 facings, eight movement frames per direction and five fall stages](../src/actor-frames.js). Both render bodies at 160 × 128 pixels. The extra width on a finished pilot sprite leaves room for weapons and muzzle flashes. The game builds intermediate poses at native resolution from the painted keys below.
+
 Each enemy WebP contains 20 columns and 15 rows of 160 × 128 tiles. Each tier occupies three rows, read from left to right. Keep the feet on the same baseline even as bodies fall.
 
 | Tiles within tier | Facing | Frames in order |
@@ -64,9 +66,11 @@ Each enemy WebP contains 20 columns and 15 rows of 160 × 128 tiles. Each tier o
 | 48–58 | Back | Same order as front right |
 | 59 | Reserved | Empty |
 
-The renderer mirrors the three angled views for the left side. Avoid lettering and other details that must stay on one side. Set the hunter’s visible forehead positions in `brows` in tile pixels. The angled views alternate the ready and stride poses with the two extra steps. They reuse the windup for recoil and start death with the hurt frame. The final pose stays until the existing remains timer expires.
+The [enemy renderer](../src/map-art.js) selects the nearest 22.5° view relative to the observer. It projects four intermediate views and mirrors seven angles for the left side. Avoid lettering and other details that must stay on one side. Set the hunter’s visible forehead positions in `brows` and the [light anchors](../src/enemy-light.js) in source tile pixels. The renderer moves those points with the artwork.
 
-The renderer picks the nearest 45° view from the enemy’s heading and the direction to the observer. Check a circle around a stationary enemy, then watch a strafing enemy fire. It should face its target even when moving sideways.
+Each direction plays four painted steps and four [intermediate poses](../src/enemy-motion.js). Grounded monsters bend their knees and lift the swinging foot. Flying variants fold their wings, bank or drift. Online, the client interpolates stride phase between snapshots while using the latest monster position and aim. Each direction also has separate ready, recovery, windup, strike, recoil and hurt poses. Angled recoveries and recoil use the stance as a base, and the collapse starts by buckling from the hurt pose. The last fall stage holds until the remains expire.
+
+Check a circle around a stationary enemy, then watch a strafing enemy fire. It should face its target even when moving sideways. Check the planted foot, wing tips and attack lights around the full cycle.
 
 Human and AI pilots face 16 directions. The [player renderer](../src/models.js) rounds the pilot’s heading relative to the viewer to the nearest 22.5° and uses that angle for the armor, helmet and weapon. The [multiplayer suit sheet](../src/suits.webp) starts with a 40-pixel strip of four front and four profile heads. Below it, 16 rows each contain five 160 × 128 body sprites facing front, front right, right, back right and back. Blue enamel takes the player's color. The [additional characters](../image-assets/avatars/README.md) share the body frames and supply their own heads.
 

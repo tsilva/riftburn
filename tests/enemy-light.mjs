@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {crc32} from 'node:zlib';
 import assert from 'node:assert/strict';
 import {createEnemyLighting} from '../src/enemy-light.js';
 import {mapSprites} from '../src/map-art.js';
@@ -51,5 +52,47 @@ test('native shading reuses a tile across mirrored views and sizes, never across
    for(const scale of [.2,1,2])draw(g,image,id,actor,1,80,64,160*scale,128*scale,()=>{})
   }
   assert.equal(shaded,id+1)
+ }
+});
+
+test('each monster renders eight steps, six combat poses and five fall stages in all sixteen directions',()=>{
+ // Give each source tile an asymmetric texture. Compare the resulting
+ // pixels so duplicate poses cannot pass by using different cache keys.
+ function textured(w,h){
+  const ctx=surface(w,h);
+  ctx.drawImage=(_,x,y)=>{
+   const data=new Uint8ClampedArray(w*h*4);
+   for(let v=8;v<h-4;v++)for(let u=24;u<w-24;u++){
+    const i=4*(v*w+u);
+    data[i]=u;data[i+1]=v;data[i+2]=(x/w+20*y/h)%256;data[i+3]=255
+   }
+   ctx.getImageData=()=>({data})
+  };
+  ctx.putImageData=({data})=>{ctx.canvas.data=data};
+  return ctx
+ }
+ const draw=createEnemyLighting(textured);
+ for(const id of [0,1,2]){
+  const art=mapSprites(id,{width:3200},{},surface);
+  for(let tier=1;tier<=5;tier++){
+   const states=[
+    ...Array.from({length:8},(_,i)=>({anim:i/2})),
+    {burst:tier>=4?-.12:-.20},{hurt:-.03},{windup:.3},{burst:.095},{burst:tier>=4?-.02:-.08},{hurt:.1},
+    ...[0,.25,.4,.6,.75].map(age=>({lifetime:8,t:8-age}))
+   ];
+   const seen=new Set();
+   for(let turn=0;turn<16;turn++)for(const [i,state] of states.entries()){
+    const actor={x:0,y:0,angle:turn*Math.PI/8,anim:0,burst:-1,immune:0,...state};
+    const img=art.enemy(actor,{x:1,y:0},tier);
+    assert.equal(img.frame,i);
+    if(i<8)assert.equal(art.enemy(actor,{x:1,y:0},tier,0,actor.anim+4.49),img);
+    const {width,height,data}=draw.prepare(img,id);
+    assert.equal(width,160);assert.equal(height,128);
+    const pixels=new Uint32Array(data.slice().buffer);
+    if(img.flip)for(let y=0;y<height;y++)pixels.subarray(y*width,(y+1)*width).reverse();
+    seen.add(crc32(pixels))
+   }
+   assert.equal(seen.size,16*19)
+  }
  }
 });
