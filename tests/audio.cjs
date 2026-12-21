@@ -473,3 +473,42 @@ async function testTrackCache(){
  console.log('Audio cache reuses unchanged recordings and handles replacement, corruption and unavailable storage')
 }
 testTrackCache().catch(error=>{console.error(error);process.exitCode=1});
+
+simulate(mixer+`
+ startMatch();loadEffects({bakeSpatialSounds,calls:{},samples:{},forgeShot});
+ const voices=new Set();
+ for(let map=0;map<3;map++)for(let tier=1;tier<=5;tier++){
+  for(const event of ['stun','death']){
+   const data=soundBank.get(event+map+'-'+tier).buffer.getChannelData(0);
+   assert(data.every(v=>Number.isFinite(v)&&abs(v)<=1));
+   assert(data.some(v=>abs(v)>.2)&&abs(data.at(-1))<.001);
+   voices.add(data.slice(0,200).join(','))
+  }
+ }
+ assert.equal(voices.size,30)
+`);
+
+simulate(`
+ const heard=[];
+ function sound(name){
+  if(/^(stun|death|fall|gib|hurt)/.test(name))heard.push(name)
+ }
+ for(let map=0;map<layouts.length;map++)for(const id of byDifficulty){
+  startMatch(map);clock=5;
+  const q=players[1];players=[me,q];q.id=id;
+  spawn(q,starts[1]);q.immune=0;heard.length=0;
+  damage(q,me,500,false,{gun:2});damage(q,me,500,false,{gun:2});
+  const key=layouts[map].theme+'-'+botRoles[id].tier;
+  assert.deepEqual(heard,['stun'+key,'death'+key])
+ }
+ startMatch(0);clock=5;room={ready:true};arena.roster('host',[]);
+ const q=players.find(p=>!human(p));q.id=impId;
+ spawn(me,{x:3.5,y:2.5});me.angle=0;spawn(q,{x:4.5,y:2.5});
+ const snap=()=>JSON.parse(JSON.stringify(arena.snapshot()));
+ const before=snap();damage(q,me,500);const stun=snap();
+ quickStrike(me);clock+=.4;advanceFinish(me,.02);assert(q.executed);
+ const after=snap();heard.length=0;
+ for(const s of [before,stun,stun,after,after])assert(arena.receive('host',s));
+ assert.deepEqual(heard,['stun0-1','death0-1']);
+ console.log('Every monster uses its own voice, including a single impact on repeated arena frames')
+`);

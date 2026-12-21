@@ -1198,7 +1198,13 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
    assert.equal(hit.tiles[0][0],9*160);
    assert.equal(hit.layers.includes(art.cuts[2]),tier===3);
    assert.equal(hit.layers.includes(art.cuts[0]),tier===2||tier===5);
-   assert.equal(hit.rings,tier===4?1:0);
+   assert.equal(hit.rings,tier===4||tier===1?1:0);
+   if(tier===1){
+    assert.equal(hit.tiles.length,1);
+    assert.deepEqual(hit.tiles[0].slice(2,4),[160,128]);
+    assert(render(tier,.27).poses.some(([x])=>x>180));
+    assert(render(tier,.5).poses.some(([x])=>x< -100))
+   }
    if(tier===5)assert.equal(hit.tiles.length,7);
    assert.deepEqual(hit.poses,render(tier,.43).poses);
    assert(!render(tier,.61).layers.length);

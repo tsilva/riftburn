@@ -146,7 +146,7 @@ The arena draws scheduled drops from six powers in random order. Each scheduled 
 
 | Power | Duration | Screen effect | What it does |
 | --- | ---: | --- | --- |
-| Berserk | 12 s | Red double heartbeat | Blocks all damage and makes hits lethal, except the opening shot on a swarm enemy. |
+| Berserk | 12 s | Red double heartbeat | Blocks all damage. One hit kills a pilot or stuns a fresh monster. |
 | Overdrive | 12 s | Orange ammo belts | Gives every gun you own infinite reserve ammo, 4× faster reloads and 50% faster fire between reloads. |
 | Vampire | 12 s | Purple trails flowing inward | Heals you for 40% of damage dealt to others, including armor damage, up to your starting health. Excess damage beyond a kill does not count. |
 | Phantom | 10 s | Teal ripples | Bots lose your trail. Firing reveals you to bots for 0.8 seconds. Melee stays silent. Other players see a moving blur with no name or map marker. They can still hit you. |
@@ -155,7 +155,7 @@ The arena draws scheduled drops from six powers in random order. Each scheduled 
 
 During Overdrive the ammo counter shows **INF** next to your magazine. Even empty guns work again. Your saved ammo and any pickups remain when the effect ends.
 
-When you hear “Berserk!”, the player who grabbed the orb glows red. If it’s you, the edges of your view pulse red like a heartbeat, your avatar’s eyes turn white and a timer shows how long you have left. For 12 seconds, you take no damage. Your hits kill even through a spawn shield or full hunter armor. A fresh swarm enemy still survives its first shot and enters a stun. This includes melee strikes, area attacks and rocket splash damage. Rockets and piercing bolts fired during Berserk keep their power until impact.
+When you hear “Berserk!”, the player who grabbed the orb glows red. If it’s you, the edges of your view pulse red like a heartbeat, your avatar’s eyes turn white and a timer shows how long you have left. For 12 seconds, you take no damage. Your hits bypass spawn shields and full hunter armor. A monster that hasn’t stunned yet drops to 1 health and stuns. A second hit kills it. This applies to melee strikes, area attacks and rocket splash damage. Rockets and piercing bolts fired during Berserk keep their power until impact.
 
 ## Streaks and revenge
 
@@ -277,9 +277,9 @@ The same movement and kill bonuses work offline, in public arenas and in private
 - Keep moving through a gun kill to recover up to **5 health**. An airborne shot that kills while you’re moving restores up to **9 health** instead and instantly recharges an enemy grapple. Kills do not refill a terrain grapple. Airborne gun hits while moving deal **25% more damage**. For delayed hits, your movement at impact counts.
 - With **Ghostlight** or **Spite & Malice**, each moving kill returns a round directly to the magazine. You can keep firing through the last round if it kills. Overdrive already supplies unlimited ammo.
 - Press **E** or tap **Melee** within arm’s reach to slash and return to your gun. A melee kill refills your most depleted owned gun.
-- **Stunned** monsters freeze in place and pulse orange for 1.6 seconds. Swarm enemies stun on the first shot. Tougher monsters stun once if a hit leaves them with a quarter of their health or less.
+- Every monster gives you **one stun per life**. Swarm enemies stun on the first hit. Tougher monsters stun at 25% health or less. A hit that would kill a monster before its first stun leaves it at 1 health instead. It freezes and pulses orange for **1.6 seconds**. Stop firing to take the Glory Kill or keep attacking for a normal kill.
 - For a **Glory Kill**, face a stunned monster within **6 meters** on the same level with a clear path to it. When white brackets close around it, press **E** or tap **Melee**. You rush in and grab it, keeping your charged blast. Firing the equipped blade always swings it normally. Players cannot be executed.
-- Crush a swarm enemy’s head, drive the blade up under a charger’s jaw, decapitate a skirmisher, slam a gunship into the floor or crack open a hunter’s chest armor and stab through it.
+- Grab a swarm enemy and land a right cross, drive the blade up under a charger’s jaw, decapitate a skirmisher, slam a gunship into the floor or crack open a hunter’s chest armor and stab through it.
 - You’re invulnerable for the 0.62-second execution. Each Glory Kill restores up to 25 health and drops ammo for your current gun or a medkit. Turn off **Shake** to disable the rush’s speed lines and field-of-view change.
 - Finish an enemy at close range with a **shotgun** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
 - After a double jump, press **Space** or tap the **up arrow** again next to a wall to kick up and away. You get one wall kick per flight. Jump again just after a fast landing to carry speed.

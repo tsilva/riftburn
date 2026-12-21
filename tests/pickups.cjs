@@ -248,6 +248,7 @@ require('./simulation.cjs')(`
   me.hp=100;me.ammo.fill(0);me.gun=fang;
   enemy.id=bastionId;spawn(enemy,starts[3]);enemy.immune=0;
   // A rocket in flight still earns a normal drop after auto-switching to Fang.
+  damage(enemy,me,300,false,{gun:2});
   Object.assign(enemy,{x:1.5,y:.5,z:8});damage(enemy,me,300,false,{owner:me,life:me.deaths,gun:2});
   const d=enemyDrops[0];assert(free(d.x,d.y));assert.equal(d.gun,1);
   assert(!travel[floor(d.x)+N*floor(d.y)]);
@@ -273,7 +274,7 @@ require('./simulation.cjs')(`
  a.hp=other.hp=me.hp=20;
  dropFromEnemy(a,b);dropFromEnemy(me,other);dropFromEnemy(me,me);
  assert(!enemyDrops.length);
- const spot=starts[3];spawn(a,spot);a.hp=1;damage(a,other,300);
+ const spot=starts[3];spawn(a,spot);damage(a,other,14);damage(a,other,300);
  assert.equal(enemyDrops.length,1);
  other.hp=100;takeWeapon(other,3);other.ammo[3]=0;dropFromEnemy(other,starts[4]);
  const before=JSON.parse(JSON.stringify(arena.snapshot()));
@@ -358,6 +359,7 @@ require('./simulation.cjs')(`
   const site=locations.find(d=>!travel[navIndex(d)]&&dist(me,d)>3);
   const kill=id=>{
    q.id=id;spawn(q,site);q.immune=0;
+   damage(q,me,500,false,{gun:fang});assert(executable(q));
    damage(q,me,500,false,{gun:fang});
   };
   kill(ravagerId);kill(veilId);

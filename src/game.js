@@ -1929,9 +1929,12 @@ const arena={
    if(old.armor>0&&!p.armor&&p.hp<old.hp){
     spray(p.x,p.y,p.z+.6,'#72deff',16,4);sound('fracture',.7,p,local)
    }
+   if(p.stagger>s.t&&!(old.stagger>clock))monsterSound(p,local,true);
    if(!old.dead&&p.dead&&(!p.rift||p.deaths>old.deaths)){
     leaveRemains(p,8);
-    killSpray(p);sound('fall',.42,p,local)
+    killSpray(p);
+    if(p.peer)sound('fall',.42,p,local);
+    else monsterSound(p,local,false)
    }
    const d=p.discharge;
    let fired;
@@ -1968,7 +1971,7 @@ const arena={
     if(p.finish&&!p.finish.landed&&p.finish.start!==old.finish?.start)sound('jump',.8,null,me,1.35);
     if(p.cut>s.t&&p.cut!==old.cut){
      learnedMoves.add('execute');notify('GLORY KILL');
-     if(p.finish)finishSound(p.finish.target);else sound('gib')
+     if(p.finish)finishSound(p.finish.target);else sound('thump')
     }
     const struck=p.incoming&&p.incoming.at!==old.incoming?.at;
     if(p.deaths===old.deaths&&!!p.dead===!!old.dead)p.flinch=old.flinch;
@@ -2538,9 +2541,14 @@ function finishTarget(p){
  }
  return best
 }
+function monsterSound(q,listener,stun){
+ const close=listener.finish?.target===q;
+ sound((stun?'stun':'death')+layouts[mapId].theme+'-'+botRoles[q.id].tier,
+  stun?.62:1,close?null:q,listener)
+}
 function finishSound(q){
  sound('thump',1.45,null,me,q.id===bastionId?.65:.85);
- sound(q.id===skeletonId?'shatter':'gib',1,null,me,.76);
+ if(q.id===impId||q.id===skeletonId)sound('fracture',.85,null,me,q.id===impId?.63:1);
  if(q.id!==impId&&q.id!==bastionId)sound('slash',.85,null,me,.9)
 }
 function advanceFinish(p,dt){
@@ -3350,6 +3358,8 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  const eligible=human(p)&&p!==q&&!p.dead&&(!shot.owner||shot.life===p.deaths);
  const local=eligible&&solo(p);
  const gun=shot.gun??p.gun,execution=eligible&&shot.execution===true&&p.finish?.target===q&&executable(q);
+ // Once a pilot commits to the grab, crossfire cannot steal the victim.
+ if(!execution&&q.stagger>clock&&players.some(other=>other.finish?.target===q))return;
  if(eligible){
   if(local)counterHit(q,gun,shot);
   if(gun!==fang&&shot.air&&mobile(p))value*=1.25;
@@ -3369,13 +3379,12 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
   value=min(skill.cap,value*skill.damage*(p.charged?1.9:1))*(mobile(q)?.8:1)
  }
  if(!lethal&&p!==q)value*=1-spawnGuard(q);
- // A fresh swarm enemy survives its first shot, even a boosted rail or
- // a full shotgun volley. Pellets are aggregated before damage is applied.
- const openingShot=gun!==fang&&!human(q)&&q.id===impId&&q.hp===q.spawnHealth;
- if(openingShot)value=min(value,q.hp-1);
  const absorb=crowned(q) ? .6 : .42;
- const v=round(value),save=min(q.armor,round(v*absorb));
- const dealt=min(v,q.hp+save);
+ const raw=round(value),save=min(q.armor,round(raw*absorb));
+ // A nonzero deadline records the one opening for this life, even after
+ // recovery. Resolve armor first so overkill still breaks armor normally.
+ const stun=!human(q)&&!q.stagger&&raw>0&&(q.id===impId||q.hp-raw+save<=q.spawnHealth*.25);
+ const v=stun?min(raw,q.hp+save-1):raw,dealt=min(v,q.hp+save);
  if(!lethal)earnRecovery(p,q,shot,dealt);
  if(dealt>0&&p!==q&&!p.dead&&(!shot.owner||shot.life===p.deaths)){
   if(hasPower(p,'VAMPIRE'))p.hp=min(p.spawnHealth,p.hp+round(dealt*.4));
@@ -3395,8 +3404,10 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
   p.marker=q.hp<=0?'#ffe660':save?'#52edff':'#ff4120';
   if(save&&!q.armor){spray(q.x,q.y,q.z+.6,'#72deff',18,4);sound('fracture',1,q);sound('shatter',.4,q)}
  }
- if(dealt>0&&q.hp>0&&!q.stagger&&(openingShot||eligible&&!human(q)&&q.hp<=q.spawnHealth*.25)){
+ if(stun){
+  if(q.immune>0)q.immune=0;
   q.stagger=clock+1.6;q.rushLine=null;q.windup=q.charging=q.rush=q.threat=0;
+  if(!room)monsterSound(q,me,true)
  }
  const count=local?min(16,4+floor(v/10)):5;
  spray(q.x,q.y,q.z+.52,save?'#71cfff':'#e32812',count,1.9);
@@ -3442,7 +3453,9 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  if(!room)killSpray(q);
  const gear=eligible&&!upgrade&&!human(q)&&q.id!==impId;
  dropFromEnemy(p,q,{gear,supplies:gun!==fang,glory});
- leaveRemains(q,10);sound(p.gun===2?'gib':'fall',1,q);
+ leaveRemains(q,10);
+ if(human(q))sound(gun===2?'gib':'fall',1,q);
+ else if(!room)monsterSound(q,me,false);
  if(!room&&p.kills>=limit){winner=p;menu('end');sound('begin')}
  }
 }

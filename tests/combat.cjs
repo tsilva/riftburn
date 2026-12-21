@@ -28,7 +28,7 @@ simulate(`
  reset(impId,3);airDash(me,1,0,0);damage(q,me,14);damage(q,me,14);assert(me.dash);
  gainHeat(100);assert(frenzy()&&me.blast);reset(impId);quickFang();assert(!me.blast);
  clock+=10;reset(ravagerId);tick(.01);assert(!frenzy()&&!me.heat);
- me.gun=0;me.armor=0;q.hp=10;q.armor=0;damage(q,me,63);assert.equal(me.armor,15);
+ me.gun=0;me.armor=0;q.armor=0;damage(q,me,90);damage(q,me,63);assert.equal(me.armor,15);
  me.air=me.airJumped=true;me.x=1.27;me.y=1.5;me.z=.2;
  assert(jump(me));assert(me.vx>0);assert(!jump(me));
  console.log('Executions, stagger, counters, grapple, wall jump, dash cap, armor and frenzy passed')
@@ -252,7 +252,7 @@ simulate(`
   spawn(q,{x,y});Object.assign(q,{immune:0,hp:100,armor:0})
  }
  assert(!sight(me,hidden));assert(sight(me,b));assert(sight(me,behind));
- shield.immune=1;a.hp=14;
+ shield.immune=1;a.hp=14;a.stagger=clock+1;
  takeWeapon(me,4);me.cool=0;me.ammo[4]=1;shoot(me,0);
  assert.equal(me.ammo[4],0);assert.equal(me.hp,100);
  assert(a.dead);assert.equal(b.hp,30);assert.equal(other.hp,30);
@@ -370,13 +370,13 @@ simulate(`
   spawn(me,lane);me.immune=me.cool=me.armor=me.angle=0;me.hp=50;
   spawn(q,{x:7.5,y:2.5});
   for(let i=0;i<10;i++){clock+=.02;drive(me,.02,1,0,true)}
-  assert(mobile(me));q.hp=14;me.mag[1]=1;me.ammo[1]=8;
+  assert(mobile(me));damage(q,me,14);me.mag[1]=1;me.ammo[1]=8;
   shoot(me,0);
   assert(q.dead);assert.equal(me.hp,55);assert.equal(me.mag[1],1);
   assert.equal(me.ammo[1],8);assert.equal(me.cool,cooldown[1]);
   q.id=ravagerId;spawn(q,{x:7.5,y:2.5});q.immune=q.armor=0;
   jump(me);me.mag[1]=2;me.hookReady=clock+2;me.cool=0;shoot(me,0);
-  assert.equal(q.hp,82);q.hp=1;me.cool=0;shoot(me,0);
+  assert.equal(q.hp,82);damage(q,me,81);me.cool=0;shoot(me,0);
   assert(q.dead);assert.equal(me.hp,64);assert.equal(me.hookReady,0);
   spawn(q,{x:7.5,y:2.5});damage(me,q,50);
   assert.equal(me.hp,34);assert(!me.finish);
@@ -453,9 +453,9 @@ simulate(`
  damage(p,me,10);assert.equal(p.hp,50);
  damage(me,p,45,false,{gun:fang});
  assert.equal(p.hp,50);assert.equal(p.heat,75);
- reset(monster,impId);monster.hp=14;damage(monster,p,80,false,{gun:0});
+ reset(monster,impId);damage(monster,p,14,false,{gun:0});damage(monster,p,80,false,{gun:0});
  assert.equal(p.armor,15);assert.equal(p.heat,100);
- reset(monster,impId);monster.hp=14;damage(monster,p,80,false,{gun:0});
+ reset(monster,impId);damage(monster,p,14,false,{gun:0});damage(monster,p,80,false,{gun:0});
  assert(frenzy(p)&&p.blast&&!frenzy(me));
  const state=JSON.parse(JSON.stringify(arena.snapshot()));
  assert(arena.receive('peer',state));assert(frenzy()&&me.blast&&me.heat===100);
@@ -936,7 +936,7 @@ simulate(`
   me.angle=me.cool=me.immune=me.armor=0;me.hp=40;enemyDrops=[];clock++
  }
  reset();assert(!finishTarget(me));quickFang();
- assert(q.dead&&!q.executed&&!me.finish&&!me.cut&&me.hp===40&&me.heat===10);
+ assert(executable(q)&&!q.executed&&!me.finish&&!me.cut&&me.hp===40&&!me.heat);
  assert(!notice.includes('GLORY KILL')&&!enemyDrops.length);
  reset();damage(q,me,14);clock=q.stagger;quickFang();
  assert(q.dead&&!q.executed&&!me.cut&&me.hp===40);
@@ -964,4 +964,32 @@ simulate(`
  for(let i=0;i<22;i++)tick(.01);
  assert(!me.finish);damage(me,rival,5);assert.equal(me.hp,60);
  console.log('Only in-range stunned targets trigger executions, with protection from rush through release')
+`);
+
+simulate(`
+ for(const online of [false,true])for(let map=0;map<layouts.length;map++)for(const id of byDifficulty){
+  room=null;startMatch(map);clock=3;
+  if(online){room={ready:true};arena.roster('host',[])}
+  const q=players.find(p=>!human(p));q.id=id;players=[me,q];drops=[];
+  const reset=()=>{
+   spawn(me,{x:3.5,y:2.5});me.angle=0;spawn(q,{x:4.5,y:2.5});q.immune=0;
+   assert(!executable(q)&&!q.stagger)
+  };
+  reset();
+  damage(q,me,999,false,{gun:fang});
+  assert.equal(q.hp,1);assert.equal(q.stagger,clock+1.6);
+  assert(!q.dead&&!me.kills&&!enemyDrops.length&&finishTarget(me)===q);
+  if(online)assert.deepEqual(arena.snapshot().openings,[[q.slot,4.6,0]]);
+  quickStrike(me);assert(me.finish);
+  damage(q,{peer:'crossfire',gun:1},999);assert(!q.dead);
+  clock+=.4;advanceFinish(me,.01);
+  assert(q.dead&&q.executed&&me.kills===1&&enemyDrops.length);
+  reset();q.armor=0;
+  if(id!==impId){damage(q,me,74);assert(!executable(q))}
+  damage(q,me,1);assert(executable(q));
+  const until=q.stagger;damage(q,me,1);assert.equal(q.stagger,until);
+  clock=until;assert(!finishTarget(me));damage(q,me,999);
+  assert(q.dead&&!q.executed&&me.kills===2)
+ }
+ console.log('All 15 monsters offer one stun per life in solo and arena, even on lethal melee')
 `);

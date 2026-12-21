@@ -10,7 +10,7 @@ require('./simulation.cjs')(`
  if(scorer){killer.id=ravagerId;spawn(killer,starts[scorer])}
  assert.equal(limit,20);
  for(let i=0;i<limit;i++){
- target.immune=0;target.hp=1;damage(target,killer,300);assert.equal(killer.kills,i+1);
+ target.immune=0;damage(target,killer,300);assert(executable(target));damage(target,killer,300);assert.equal(killer.kills,i+1);
  if(i<limit-1){assert(!winner);spawn(target)}
  }
  assert.equal(winner,killer);assert.equal(page,'end');assert.equal(mode,'menu');

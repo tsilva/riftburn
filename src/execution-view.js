@@ -16,10 +16,14 @@ export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow){
  const pull=rise(.19,.29),strike=rise(.275,.38),release=rise(.44,.595);
  const recoil=rise(.44,.56),burst=landed?1-rise(.44,.6):0;
  const swarm=tier===1,charger=tier===2,cut=tier===3,flying=tier===4,armor=tier===5;
+ // Pull the swarm monster into a right cross. Hold contact for 60 ms,
+ // then carry the whole body back along the punch instead of warping it.
+ const knock=swarm&&landed?1-(1-recoil)**2:0;
  const [cx,cy]=faces[art.id][tier-1];
+ const jawOffset=swarm?[18,26,6][art.id]:0;
  const hitY=flying?-58-30*pull+188*strike:armor?10:cut?-24:-32;
  const pitch=flying?-.22*pull+.44*strike:charger?.09*pull-.25*strike:cut?-.14*pull:0;
- const size=(swarm?4.6:flying?2.45:3.85)*(1+.19*pull)*(.68+.32*grab);
+ const size=(swarm?4.6:flying?2.45:3.85)*(1+.19*pull)*(.68+.32*grab)*(1-.55*knock);
  const width=w*310/h;
  const tile=art.enemy({x:0,y:0,angle:0,hurt:1},{x:1,y:0},tier);
  g.save();g.translate(w/2,h/2);g.scale(h/310,h/310);
@@ -39,18 +43,13 @@ export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow){
  // The world sprite hands off to the close-up as the dash reaches it.
  if(age>=.16&&age<.57){
   const drawPart=(y,height)=>g.drawImage(tile.sheet,tile.x,tile.y+y,160,height,-cx,y-cy,160,height);
-  g.save();g.translate(0,hitY+(armor?-78:0)+(charger?-44*strike:0));
-  g.rotate(pitch);g.scale(size,size);
+  g.save();g.translate(-125*knock,hitY+(armor?-78:0)+(charger?-44*strike:0)-47*knock);
+  g.rotate(pitch-.87*knock);g.scale(size,size);
   g.globalAlpha=1-recoil;
   if(cut&&landed){
    // The shoulder stays pinned while the severed head tumbles away.
    drawPart(cy+8,120-cy);
    g.translate(-13-44*recoil,-10-28*recoil);g.rotate(-.35-recoil*1.6);drawPart(0,cy+8)
-  }else if(swarm&&strike>.3){
-   // Compress only the skull between the two gauntlets.
-   drawPart(cy+10,118-cy);
-   const squeeze=(strike-.3)/.7;
-   g.scale(1-.76*squeeze,1+.12*squeeze);drawPart(0,cy+10)
   }else drawPart(0,128);
   g.restore()
  }
@@ -71,10 +70,15 @@ export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow){
    y+(1-grab)*235+release*240,closed?178:187,.22+.18*pull,side>0,true)
  }
  if(age>.08&&release<1){
-  const gripX=swarm?73-50*strike:charger?48:flying?97:cut?89:78;
-  const gripY=hitY+(charger?-19-38*strike:cut?52:flying?0:armor?-36:5);
+  const gripX=swarm?92-24*pull:charger?48:flying?97:cut?89:78;
+  const gripY=hitY+(charger?-19-38*strike:cut?52:flying?0:armor?-36:65);
   grip(-1,gripX,gripY,age>.207&&age<.48);
-  if(swarm||flying)grip(1,gripX,gripY,age>.216&&age<.48);
+  if(swarm){
+   const wind=rise(.16,.27),punch=rise(.285,.38);
+   const x=126+63*wind-186*punch-49*knock+175*release;
+   const y=hitY+85+48*wind-(128+jawOffset)*punch+(1-grab)*235+246*release;
+   arm(paint(art.reload[5]),x,y,193+48*wind-41*punch,.15+.58*punch,true,true)
+  }else if(flying)grip(1,gripX,gripY,age>.216&&age<.48);
   else if(armor&&age<.29){
    const punch=motionRamp(age,.145,.243,.252,.29);
    arm(paint(art.reload[5]),142-129*punch,224-214*punch,193,.47,true,true)
@@ -105,9 +109,13 @@ export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow){
   g.restore()
  }
  if(burst){
-  const y=hitY+(cut?28:0);
+  const y=hitY+(cut?28:0)-jawOffset;
   glow(0,y,114*burst,'#ff5410ca');
   g.save();g.translate(0,y);g.globalAlpha=burst;
+  if(swarm){
+   g.rotate(.32);g.strokeStyle='#ffdc84';g.lineWidth=5*burst;
+   g.beginPath();g.ellipse(-9,0,39+104*knock,51+89*knock,0,0,Math.PI*2);g.stroke()
+  }
   if(cut||charger||armor){
    g.rotate(cut?.39:charger?-1.35:-.78);
    g.fillStyle='#fff9cd';g.beginPath();g.moveTo(-210,0);g.lineTo(0,-6);

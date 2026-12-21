@@ -55,20 +55,20 @@ simulate(`
    opts.autoEquip=auto;startMatch();
    const q=players[1],gun=slots[tier];players=[me,q];
    spawn(me,{x:3.5,y:1.5});q.id=id;spawn(q,{x:5.5,y:1.5});
-   q.immune=me.cool=0;q.hp=1;q.armor=0;
+   q.immune=me.cool=0;q.armor=0;damage(q,me,99);
    shoot(me,0);assert(q.dead);
    assert.equal(me.gun,auto?gun:1);assert.equal(me.ammo[gun],packs[gun]);
    assert.equal(notice,'GOT '+weaponNames[gun]);
    me.ammo[gun]=1;selectGun(1);spawn(q,{x:5.5,y:1.5});q.immune=0;
-   damage(q,me,300);assert.equal(me.ammo[gun],1);
+   damage(q,me,300);damage(q,me,300);assert.equal(me.ammo[gun],1);
    spawn(me,{x:3.5,y:1.5});me.ammo[1]=1;me.cool=0;
-   spawn(q,{x:5.5,y:1.5});q.immune=0;q.hp=1;q.armor=0;
+   spawn(q,{x:5.5,y:1.5});q.immune=q.armor=0;damage(q,me,99);
    shoot(me,0);assert.equal(me.gun,gun);assert.equal(me.ammo[1],0)
   }
  }
  startMatch();room={};arena.roster('host',[]);
  const q=players.find(p=>!human(p));q.id=ravagerId;q.immune=0;
- damage(q,me,300);assert(available(me,slots[3]));
+ damage(q,me,300);damage(q,me,300);assert(available(me,slots[3]));
  assert(!enemyDrops.some(d=>d.k==='w'));
  console.log('Pistol finishers respect auto equip, the last shot and one upgrade in either mode')
 `);
@@ -191,7 +191,7 @@ simulate(`
  arena.input('peer',[0,0,0,0,0,1+manualPickupBit,0,0]);
  takeWeapon(remotePlayer,5);assert.equal(remotePlayer.gun,1);assert.equal(remotePlayer.cmd[5],1);
  opponent.immune=me.immune=0;
- opponent.hp=1;damage(opponent,remotePlayer,500);damage(me,remotePlayer,500);
+ damage(opponent,remotePlayer,500);damage(opponent,remotePlayer,500);damage(me,remotePlayer,500);
  finishArena();const snap=JSON.parse(JSON.stringify(arena.snapshot()));
  assert(!arena.receive('peer',{...snap,split:[[remotePlayer.slot,-1,0]]}));
  assert(!arena.receive('peer',{...snap,rushing:[remotePlayer.slot]}));
