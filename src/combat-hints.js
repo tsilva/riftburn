@@ -53,35 +53,34 @@ export function combatHints(learned=new Set()){
  }
 }
 
-// Frame the 44 x 40 portrait from the bottom center up both sides.
-export function drawMeters({rect,glow},p,clock,delay,danger,showHeat,hook){
+// Heat travels from the bottom center of the portrait to the top.
+// Keep the bronze bevel visible on an empty meter.
+export function drawMeters({rect,glow},p,clock,delay,danger,showHeat){
  const active=p.blast,heat=p.heat/100;
- const amount=Math.round(Math.max(0,Math.min(1,heat))*92);
+ const amount=Math.round(Math.max(0,Math.min(1,heat))*304);
  const color=active?'#fff092':heat>=.75?'#ff3e1a':heat>=.5?'#ff731d':'#ffc056';
  const pulse=.5+.5*Math.sin(clock*10);
  if(showHeat)for(const side of [-1,1]){
-  const bar=(x,y,w,h,tint)=>{if(w>0&&h>0)rect(side>0?320+x:320-x-w,y,w,h,tint)};
-  bar(0,45,24,3,'#451811');bar(22,4,3,42,'#451811');bar(0,2,25,3,'#451811');
-  const bottom=Math.min(24,amount),up=Math.min(44,amount-24),top=Math.min(24,amount-68);
-  for(const inset of [0,1]){
+  const bar=(x,y,w,h,tint)=>{if(w>0&&h>0)rect(side>0?1056+x:1056-x-w,y,w,h,tint)};
+  const bottom=Math.min(80,amount),up=Math.min(144,amount-80),top=Math.min(80,amount-224);
+  for(const inset of [0,2]){
    const tint=inset?(active?'#fffbe0':color):(active?'#ff5316':'#b3330b');
-   bar(0,45+inset,bottom,3-2*inset,tint);
-   bar(22+inset,47-up,3-2*inset,up,tint);
-   bar(24-top,2+inset,top,3-2*inset,tint)
+   bar(0,172+inset,bottom,6-2*inset,tint);
+   bar(78+inset,176-up,6-2*inset,up,tint);
+   bar(80-top,28+inset,top,6-2*inset,tint)
   }
-  if(active){
-   for(const y of [5,25,44])glow(320+side*22,y,8+pulse*5,'#ff4400aa')
-  }
-  if(danger)for(let i=0;i<5;i++)bar(30-i,20+i*2,2,10-i*2,pulse>.5?'#ff592c':'#bc2917')
+  if(active)for(const y of [34,103,172])glow(1056+side*78,y,26+pulse*16,'#ff4400aa');
+  if(danger)for(let i=0;i<5;i++)bar(101-i*3,88+i*3,5,30-i*6,pulse>.5?'#ff592c':'#bc2917')
  }
- // Inset charge gauge below the grapnel.
+ // Four amber cells leave open space above and below inside the recess.
  const fraction=Math.max(0,Math.min(1,1-((p.hookReady??0)-clock)/delay));
- const x=hook-22,fill=Math.round(44*fraction);
- rect(x-2,34,48,11,'#817974');rect(x-2,34,48,10,'#0e0b13');
- rect(x,36,44,6,'#36323b');
- rect(x,36,fill,6,fraction>=1?'#f9a526':'#d77323');
- rect(x,36,fill,2,fraction>=1?'#fff5cc':'#ffd18d');
- for(let i=1;i<4;i++)rect(x+11*i-1,36,1,6,'#100d19')
+ for(let i=0;i<4;i++){
+  const x=1704+35*i,fill=Math.round(30*Math.max(0,Math.min(1,4*fraction-i)));
+  rect(x,126,30,20,'#36323b');
+  rect(x,126,fill,20,fraction>=1?'#f9a526':'#d77323');
+  rect(x,126,fill,4,fraction>=1?'#fff5cc':'#ffd18d');
+  rect(x,143,fill,3,'#9b480c')
+ }
 }
 
 export function drawCombatHud({rect,txt},p,w,h,clock,ready,hint){

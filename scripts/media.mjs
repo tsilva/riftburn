@@ -16,6 +16,7 @@ export function mediaPacks(){
   files.set(name,{path,file:name+'-'+digest.slice(0,12)+'.js',type})
  }
  for(const {sheet,track} of arenas){
+  add(sheet+'-gate','src/'+sheet+'-gate.webp');
   add(sheet+'-art','src/'+sheet+'-enemies.webp');
   add(track,'src/'+track+'.mp3','audio/mpeg')
  }

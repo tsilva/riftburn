@@ -49,6 +49,7 @@ export function tintArmor(pixels,palette,width,height,reloadPose=-1){
 // The melee tools retain their off-axis swing pivots.
 const reach=[124,102,127,123,116,102];
 const viewScale=1.32;
+const gripScale=.72,gripLift=30;
 const dualHeight=94,dualSpread=21,muzzleInset=.035;
 // Progress comes from the local walk counter (2.5 units per meter), which
 // pauses in the air. Blend the arm movement separately so it settles on stops.
@@ -134,7 +135,7 @@ function arrivalEffects(g,{age,respawn},{w,h},front){
  if(!front&&flash){
   const glow=g.createLinearGradient(0,0,0,h),color=respawn?'#38b3ff':'#f59d33';
   glow.addColorStop(0,color+'0f');glow.addColorStop(.55,color+'1e');glow.addColorStop(1,color+'66');
-  g.globalAlpha=flash;g.fillStyle=glow;g.fillRect(0,0,w,h)
+  g.globalAlpha=flash;g.fillStyle=glow;g.fillRect(0,0,w,g.canvas?.height??h)
  }
  // Deterministic sparks on both sides of the gauntlet, independent of combat RNG.
  for(let i=front?1:0;i<(respawn?36:20);i+=2){
@@ -161,7 +162,7 @@ function applyBreathing(carry,gun,side,now,gain,aim){
  const phase=t*Math.PI/2,trail=breathLift(t-.19);
  const drift=.8*Math.sin(phase-.65)+.2*Math.sin(2*phase-.28);
  const dy=(-(4.25-1.6*heft)*breathLift(t)-(dual?side*.47*drift:0))*gain/viewScale;
- const depth=(.0045-.0018*heft)*trail*gain;
+ const depth=(.0045-.0018*heft)*trail*gain/(blade?1:gripScale);
  carry.y+=dy;
  carry.depth+=depth;
  if(blade){
@@ -172,8 +173,8 @@ function applyBreathing(carry,gun,side,now,gain,aim){
  // Keep the elbows tucked as both pistols rise. The renderer mirrors the
  // left grip, so both hands use a positive distance from the center.
  if(dual){
-  const length=dualHeight*(1-muzzleInset);
-  const tuck=.68*(dy-depth*length)*dualSpread/(5-length-aim);
+  const length=dualHeight*gripScale*(1-muzzleInset);
+  const tuck=.68*(dy-depth*length)*dualSpread/(5-gripLift-length-aim);
   carry.sight=tuck+(.16*trail+side*.19*drift)*gain/viewScale
  }else carry.sight=(.50-.24*heft)*drift*gain/viewScale
 }
@@ -441,7 +442,7 @@ function applySwitch(g,weapon,gun,side,carry,{from,to,t},paint){
  const snap=crest-.23*Math.sin(Math.PI*clamp((v-.45)/.55))**2;
  // Dual pistols already use mirrored hand coordinates.
  carry.x+=((blade?56:dual?35:25+10*heavy)*twist-3*snap)/viewScale;
- carry.y+=((blade?156:dual?109:123)*travel-(6+6.6*heavy)*snap)/viewScale;
+ carry.y+=((blade?156:dual?130:139)*travel-(6+6.6*heavy)*snap)/viewScale;
  carry.roll+=(out?1:-1)*twist*(blade?.48:dual?.33:.21+.11*heavy)+(blade?.071:.038)*snap;
  carry.depth*=1-(out?.12:.16)*travel+.036*snap;
  if(dual||to===5||carry.grappling)return;
@@ -541,7 +542,7 @@ function mechanism(g,gun,width,height,tip,age,charge,time,fire){
  }
  g.restore()
 }
-function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,charge,time){
+function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,charge,time,bronze){
  const {fire}=weapon,dual=gun===5,scatter=gun===0;
  const t=dual?(reload-(side===1?0:16))*1.65:reload;
  const tilt=motionRamp(t,0,7,23,30),open=motionRamp(t,4,10,19,23);
@@ -550,18 +551,20 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
  const kick=[0,.78,1,.75,.44,.17,0,-.08,-.06][pose]??0;
  const slide=[.5,1,1,.8,.54,.28,.1][pose]??0;
  const pump=scatter?pumpTravel(pose)/10:0;
- // Foreshorten long barrels to keep the sight line open. The pistols
- // need room to converge without turning the wrists too far sideways.
- const height=(dual?dualHeight:Math.min(reach[gun],106))*carry.depth;
- const width=reach[gun]*hand.width/hand.height*carry.depth;
+ // Expose the bracer by raising the grip, keeping one consistent
+ // weapon scale through firing, reloads and transitions.
+ const reachY=dual?dualHeight:Math.min(reach[gun],106);
+ const height=reachY*gripScale*carry.depth;
+ const width=reach[gun]*hand.width/hand.height*.78*carry.depth;
  const split=dual||gun===1?.47:scatter?.57:gun===3?.46:.49;
  const action=open*(gun===2?19:13)-slide*(gun===4?1:6)-pump*5;
  const collar=height*split,cut=hand.height*split;
  const tip=height*(gun===4?.22:muzzleInset);
  const spread=(dual?dualSpread:0)+(carry.sight??0);
  const offset=spread+tilt*[47,47,54,48,39,2][gun];
- const top=5-height+tilt*4+dip*120+close*7+open*8-kick*[11,12,11,11,10,12][gun]+pump*9;
- let y=top+tip-action+carry.y;
+ const top=5-height-gripLift-(gun===1?2:0)+tilt*4+dip*120+close*7+open*8-kick*[11,12,11,11,10,12][gun]+pump*9;
+ // Recoil and the open breech must clear the dot even at peak kick.
+ let y=Math.max(top+tip-action,aim+13/viewScale)+carry.y;
  // Project each moving sight through the fixed reticle.
  const {shock,arrival,pickup}=carry,pivot=pickup??arrival??shock;
  const sight=y-aim+(pivot?(height-tip)*(pivot.depth-1)/pivot.depth-pivot.y:0);
@@ -581,7 +584,14 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
  const seam=collar-tip+action;
  g.save();g.translate(x,y);g.rotate(angle);
  // Extend the cuff below the HUD while the gun rises or tilts.
- g.drawImage(hand,0,hand.height-6,hand.width,6,-width/2,height-tip+action-1,width,85);
+ const wrist=height-tip+action;
+ if(bronze){
+  const span=36*carry.depth;
+  // Continue the leather below the second band. Both forearms are
+  // visible down to the lower edge when the pistols spread apart.
+  g.drawImage(bronze,720,260,102,45,-span*.43,wrist+span*.49,span*.86,76);
+  g.drawImage(bronze,700,201,142,144,-span/2,wrist-8,span,span*.86)
+ }else g.drawImage(hand,0,hand.height-6,hand.width,6,-width/2,wrist-1,width,85);
  g.drawImage(hand,0,cut,hand.width,hand.height-cut,-width/2,seam,width,height-collar);
  const barrel=width*(1+slide*.055);
  if(gun===2&&age<6){
@@ -637,7 +647,7 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
  if(t>=5&&t<=28)loadHand(g,weapon,gun,t,x-Math.sin(angle)*seam,y+Math.cos(angle)*seam,paint,glow);
  return {x,y}
 }
-export function createWeaponView(surface,collectibles){
+export function createWeaponView(surface,collectibles,bronze){
  let active,color,tinted,firing=false;
  const advanceArrival=createArrivalMotion(),advancePickup=createPowerMotion(surface);
  const advanceSupply=createSupplyMotion(collectibles);
@@ -716,7 +726,7 @@ export function createWeaponView(surface,collectibles){
     if(behind)grip();
     const tip=weapon.blade?drawCut(layer,weapon.cuts,-1,paint,glow,carry):
      drawGun(layer,weapon,gun,paint(side<0?weapon.leftHand:weapon.hand),-1,Infinity,
-      -1,side,aim,paint,glow,carry,0,motion.now);
+      -1,side,aim,paint,glow,carry,0,motion.now,bronze);
     if(!behind)grip();
     layer.restore();
     const live=gun!==5||((player.mag?.[gun]??ammo[gun])%2?-1:1)===side;
@@ -767,7 +777,7 @@ export function createWeaponView(surface,collectibles){
    }
    const tip=weapon.blade?drawCut(g,weapon.cuts,frame,paint,glow,carry,player):
     drawGun(g,weapon,gun,paint(side<0?weapon.leftHand:weapon.hand),live?frame:-1,live&&firing?age*20:Infinity,
-     firing?progress*(gun===5?35:30):-1,side,aim,paint,glow,carry,player.charge||0,motion?.now??0);
+     firing?progress*(gun===5?35:30):-1,side,aim,paint,glow,carry,player.charge||0,motion?.now??0,bronze);
    g.restore();
    if(live)muzzle={x:x+side*scale*tip.x,y:bottom+scale*tip.y}
   }

@@ -253,6 +253,13 @@ export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
   }
   return {buffer,level:.9,tail:buffer.duration,last:-1}
  }
+ // A rising motor with accelerating gear teeth before the rotary burst.
+ const motor=ac.createBuffer(1,round(22050*.57),22050),samples=motor.getChannelData(0);
+ for(let i=0;i<samples.length;i++){
+  const u=i/samples.length,phase=TAU*(26*u+55*u*u);
+  samples[i]=min(1,u*22,(1-u)*30)*(.4*sin(phase)+.22*sin(phase*3)+.19*sin(phase*8)*sin(phase*.1))
+ }
+ soundBank.set('spin',{buffer:motor,level:.95,tail:.57,last:-1});
  soundBank.set('wave',skirmisherShot(true));
  soundBank.set('laser',skirmisherShot(false));
  function torchNoise(phase){

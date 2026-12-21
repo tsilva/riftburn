@@ -1,6 +1,5 @@
 import {validName,allowedName} from './nicknames.js';
 import {loadLayout} from 'virtual:riftburn-maps';
-import {createOfflineRecap} from './offline-recap.js';
 import {pageCache} from './page-cache.js';
 import {renderScale,depthLookup} from './render-scale.js';
 import {enemyTiers,weaponTiers,combatRoster,collection} from './combat-catalog.js';
@@ -11,7 +10,6 @@ import {tintedSprites} from './tinted-sprites.js';
 import {rosterLoader} from './match-art.js';
 import {matchLoader} from './match-loader.js';
 import {offerMonitoring} from './monitoring.js';
-import menuSound from './menu.json';
 import roster from '../image-assets/avatars/roster.json';
 import {createScore} from './soundtrack.js';
 // FreeDM 0.13.0 audio credits and license are in public/Freedoom.txt.
@@ -35,13 +33,13 @@ let seed=5583;function rng(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;retur
 const rand=()=>Math.random();
 const choice=arr=>arr[floor(rand()*arr.length)];
 function surface(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true})}
-let g=ctx,W,H,OX,OY,menuTransform,menuCanvas=true;
+let g=ctx,W,H,OX,OY,menuTransform,menuCanvas=true,showingRecap=false;
 function resize(){
  const a=max(1,screenEl.clientWidth)/max(1,screenEl.clientHeight);
  // Keep every one-pixel glyph stroke, including the cached score panel.
- // Only menus need the full 640-pixel grid on narrow screens.
- const h=round(max(360,(menuCanvas?640:550)/a));
- const w=max(menuCanvas?640:0,round(h*a));
+ const full=menuCanvas||showingRecap;
+ const h=round(max(360,(full?640:550)/a));
+ const w=max(full?640:0,round(h*a));
  if(W===w&&H===h)return;
  W=screenEl.width=w;H=screenEl.height=h;
  OX=round((W-640)/2);OY=round((H-360)/2);
@@ -129,7 +127,7 @@ const D=N*2,indexAt=(x,y)=>floor(x*2)+D*floor(y*2);
 // Terrain remains the default layer for spawns, pickups and launch plates.
 const bodyHeight=.92;
 let mapId,activeLevel,map,terrain,steps,levelNames,locations,drops,caches,legacyDropCount;
-const nextMap=()=>(mapId+1)%layouts.length;
+const nextMap=(id=mapId)=>(id+1)%layouts.length;
 const wall=(x,y,tiles=map)=>'#BPWT'.includes(tiles[floor(y)]?.[floor(x)]||'#');
 // Treads run along y (1) or x (2). Both physics and rendering sample this grid.
 function elevations(id,tiles=layouts[id].tiles){
@@ -525,35 +523,11 @@ function lighting(level){
 const violet=[.79,.28,1],amber=[1,.52,.16],cyan=[.17,.82,1],ember=[1,.29,.06],emerald=[.14,1,.36];
 const boltLights=[amber,violet,cyan];
 const waveLight=[1,.07,.12];
-let previousOrbs=[],blastLights=[],lastScene,lastRound,lastClock;
 function lightCombat(m,heights){
  const blast=ember,boltLight=boltLights[layouts[mapId].theme];
  const add=(p,color,power,z=p.z)=>combatLights.add(p.x,p.y,z,color,power,dist(m,p));
- if(arenaWaiting()||lastScene!==activeLevel||lastRound!==roundId||clock<lastClock){
-  previousOrbs=[];blastLights=[]
- }
- lastScene=activeLevel;lastRound=roundId;lastClock=clock;
  if(arenaWaiting())return combatLights.paint(heights);
- // Online snapshots replace projectile objects. A vanished rocket leaves
- // a short pulse at its last observed position, without a protocol change.
- if(previousOrbs!==orbs){
-  for(const old of previousOrbs){
-   if(old.gun!==2)continue;
-   const flying=orbs.some(o=>o===old||room&&o.gun===2&&o.owner.slot===old.owner.slot&&o.t<=old.t&&dist(o,old)<2);
-   if(!flying){
-    blastLights.push({x:old.x,y:old.y,z:old.z,until:clock+.18});
-    bloodArt?.debris(old,activeLevel,'blast');
-    if(old.vx||old.vy)bloodArt?.shot({...old,z:old.z-.54},activeLevel,activeLevel.art,
-     atan2(old.vy,old.vx),old.vz/hypot(old.vx,old.vy),2,1.1)
-   }
-  }
-  previousOrbs=orbs
- }
- for(let i=blastLights.length-1;i>=0;i--){
-  const p=blastLights[i];
-  if(p.until<=clock)blastLights.splice(i,1);
-  else add(p,blast,230*(p.until-clock)/.18)
- }
+ for(const p of rocketBursts)if(p.age<.18)add(p,blast,230*(1-p.age/.18));
  for(const p of players){
   if(p.torch&&!p.dead){
    const {phase,range,slope}=p.torch,d=range*.7;
@@ -562,6 +536,10 @@ function lightCombat(m,heights){
    continue
   }
   if(p.laser&&!p.dead)add(p,violet,65+135*clamp(1-(p.laser.at-clock)/skirmisherCharge),p.z+.54);
+  if(p.strike&&!p.dead){
+   const {kind,age}=p.strike;
+   if(kind==='wick'||kind==='bellows'||kind==='piston')add(p,ember,age<0?88:148,p.z+.4)
+  }
   if(!(p.burst>0)||p.dead||melee(p))continue;
   const gun=visibleGun(p);
   if(gun===fang)continue;
@@ -572,7 +550,15 @@ function lightCombat(m,heights){
   const pose=renderPose(p);
   add(pose,color,182*min(1,p.burst/(gun===5?.06:.095)),pose.z+.54)
  }
- for(const o of orbs)add(o,o.wave?waveLight:o.gun===1?boltLight:blast,o.gun===1?86:165);
+ for(const o of zones){
+  if(o.age<-.3||o.kind==='piston')continue;
+  const color=o.kind==='whiteout'?cyan:o.kind==='high-judge'?amber:ember;
+  add(o,color,o.age<0?66:145,o.z+.34)
+ }
+ for(const o of orbs){
+  const color=o.shape==='whiteout'?cyan:o.shape==='foreman'?ember:boltLight;
+  add(o,o.wave?waveLight:o.gun===1?color:blast,o.gun===1?86:165)
+ }
  for(const r of rails){
   const head=min(r.age*railSpeed,r.range),fade=1-(r.age-head/railSpeed)/railTail;
   if(fade<=0)continue;
@@ -590,10 +576,85 @@ function sprite(w,h,draw,noise=0){
 const black='#0d0911',steel='#817c7a',iron='#3c3740';
 const colors=[['#c46e1c','#ffdc78','#782917','#ff3300'],['#e42b1b','#ff9763','#891322','#ffff68'],['#119aab','#6ffdfc','#154169','#48ffee'],['#9742d1','#f491ff','#531c7b','#ffcf22'],['#80be29','#c0ff64','#28723e','#ffff86']];
 let currentArt;
+// Looking straight along the trajectory exposes the warhead or the burning motor.
+function rocketEnd(motor){
+ return sprite(96,96,()=>{
+  for(let i=0;i<4;i++){
+   poly('#21151b',42,28,44,4,52,4,54,28);
+   poly('#cb853d',45,26,46,5,50,5,50,26);
+   g.translate(48,48);g.rotate(TAU/4);g.translate(-48,-48)
+  }
+  circ(48,48,35,'#130d13');circ(48,48,33,'#b87130');
+  circ(48,47,30,'#ffce75');circ(48,48,28,'#37212a');
+  for(let i=0;i<8;i++){
+   const a=i*TAU/8;
+   circ(48+30*cos(a),48+30*sin(a),2,'#633923')
+  }
+  if(motor){
+   circ(48,48,23,'#0e0911');circ(48,48,19,'#ff4610');
+   circ(48,48,15,'#ffb219');circ(48,48,11,'#fffbd9');
+   glow(48,48,46,'#ffb619ab')
+  }else{
+   circ(48,48,25,'#741d10');glow(48,48,26,'#ff6700');
+   for(let i=0;i<8;i++){
+    const a=i*TAU/8;
+    line(48,48,48+24*cos(a),48+24*sin(a),'#ff7622',2)
+   }
+   circ(48,48,10,'#ffab19');circ(47,46,5,'#fff194')
+  }
+ })
+}
+const rocketNose=rocketEnd(false),rocketMotor=rocketEnd(true);
 const items={
+ fireball:sprite(96,96,()=>{
+  glow(48,48,48,'#ff4400');
+  for(let i=0;i<11;i++){
+   const a=i*TAU/11,r=21+5*sin(7*i),x=48+r*cos(a),y=48+r*sin(a);
+   circ(x,y,15,'#af2408');circ(x,y,12,'#ff5b08');
+   circ(x-4*cos(a),y-4*sin(a),10,'#ffac12')
+  }
+  circ(48,48,25,'#ffcf30');glow(48,48,40,'#fff37c');
+  circ(48,48,17,'#ffffdf')
+ }),
  jet:sprite(32,32,()=>{
-  glow(16,16,16,'#126affaf');glow(16,16,11,'#32daffdd');
-  glow(16,16,7,'#cfffffff');circ(16,16,3,'#ffffff')
+  glow(16,16,16,'#115cff7f');glow(16,16,10,'#34caffda');
+  glow(16,16,7,'#cfffffff');circ(16,16,4,'#ffffff')
+ }),
+ plume:sprite(32,32,()=>{
+  glow(16,16,16,'#176cffa8');glow(16,16,10,'#41e8ffa0')
+ }),
+ cinder:sprite(40,52,()=>{
+  glow(20,30,20,'#ff4400ec');
+  poly('#eb3308',8,44,4,25,13,31,16,6,24,24,32,15,34,36,26,47);
+  poly('#ff9f09',12,44,9,32,17,36,18,16,25,32,29,26,28,41,23,48);
+  poly('#fff8ac',16,45,20,30,26,40,22,47)
+ }),
+ iceShard:sprite(36,64,()=>{
+  glow(18,36,18,'#0086ffbf');
+  poly('#2273ff',4,51,22,2,31,47,19,62);
+  poly('#98faff',4,51,22,2,17,46,19,62);
+  poly('#ffffff',5,50,22,2,11,45);
+  poly('#17cbff',17,46,22,2,31,47)
+ }),
+ crescent:[0,1].map(side=>sprite(48,64,()=>{
+  if(side){g.translate(48,0);g.scale(-1,1)}
+  glow(24,32,24,'#675dffcf');
+  poly('#7052ed',6,1,34,14,45,32,35,51,6,63,21,32);
+  poly('#78ecff',6,1,34,14,45,32,35,51,6,63,29,44,36,32,29,19);
+  poly('#ffffff',6,1,34,14,45,32,35,51,6,63,32,48,41,32,32,17)
+ })),
+ sun:sprite(48,48,()=>{
+  glow(24,24,24,'#ff8700');circ(24,24,12,'#ffc709');
+  poly('#fff38d',2,24,20,20,24,1,28,20,46,24,28,28,24,47,20,28);
+  circ(24,24,7,'#fffffc')
+ }),
+ fist:sprite(48,40,()=>{
+  glow(24,20,20,'#ff5d0c');poly('#430f0d',5,8,36,4,44,18,35,36,12,35,4,22);
+  for(let i=0;i<4;i++){
+   const x=6+9*i,y=6+abs(i-2)*2;
+   rect(x,y,8,16,'#a13e25');rect(x+1,y,6,7,'#fc9854');rect(x+1,y,5,2,'#ffedaa')
+  }
+  poly('#bc4c21',10,26,31,20,38,25,29,32,14,32);line(10,26,31,20,'#ffb251',3)
  }),
  nozzle:sprite(32,32,()=>{
   glow(16,16,16,'#ff4400');circ(16,16,5,'#ff6a0a');circ(16,16,3,'#ffda45')
@@ -630,7 +691,7 @@ function boltArt({halo,rim,edge,body,core,center}){
  });
  return {frames,trail,light:edge+'55'}
 }
-// Gunships and hunters share each chamber's bolt, including in arena snapshots.
+// Default bolt for other catalog variants.
 const boltsByTheme=boltPalettes.map(boltArt);
 // Fixed silhouettes stay legible on the floor and beside the ammo counter.
 const ammoColors=['#ff5044','#39edff','#ff8628','#d586ff','#40ff9b','#ffc544'];
@@ -644,7 +705,7 @@ const flames=Array.from({length:6},()=>sprite(32,56,()=>{
 }));
 let drawWeapon,firingFrame,powerArt;
 
-let cameraZ=0,land=0,look=0,showMap=true,mode='menu',page='home',sel=0,keys={},mouse=false,held=false,players=[],me,clock=0,feed=[],particles=[],orbs=[],rails=[],corpses=[],flash=0,ouch=0,hit=0,kick=0,swap=0,notice='',noteTime=0,walk=0,winner=null,deathBy='',yawHit=0;
+let cameraZ=0,land=0,look=0,showMap=true,mode='menu',page='home',sel=0,keys={},mouse=false,held=false,players=[],me,clock=0,feed=[],particles=[],orbs=[],zones=[],rails=[],corpses=[],flash=0,ouch=0,hit=0,kick=0,swap=0,notice='',noteTime=0,walk=0,winner=null,deathBy='',yawHit=0;
 const opts={skill:1,sens:3,sound:4,music:2,shake:1,voice:1,autoEquip:1,crt:0},limit=20;
 let starts,travel;
 const defaultStarts=[[10,17],[10,3],[3,10],[17,10],[2,2],[18,2],[18,18],[2,18],[10,5],[10,15],[6,10],[14,10]];
@@ -663,6 +724,12 @@ const heldWeapon=p=>showingSlash(p)?fang:visibleGun(p);
 const flashTime=k=>k===5?.06:.095;
 function shotSound(p,listener,remaining=p.mag?.[5]??p.ammo?.[5],k=visibleGun(p)){
  const attack=!human(p)&&botRoles[p.id]?.delivery;
+ const key=attack&&botRoles[p.id].key;
+ if(key==='clamp')return sound('crush',.77,p,listener,1.4);
+ if(key==='piston'||key==='bellows')return sound('explode',.62,p,listener,.78);
+ if(key==='manta'||key==='whiteout')return sound('shatter',.43,p,listener,1.26);
+ if(key==='thurible')return sound('thump',.65,p,listener,.74);
+ if(key==='foreman'&&k===1)return sound('thump',.58,p,listener,1.5);
  if(attack==='torch')return; // Spatial audio follows the entire sweep.
  if(attack==='wave'||attack==='laser')return sound(attack,.58,p,listener);
  const pitch=k===5&&remaining%2?1.189:1;
@@ -1011,6 +1078,8 @@ function takeWeapon(p,k){
 let smirk=0,pain=0;
 
 let invitation=null,unavailableReason='ARENA UNAVAILABLE';
+const rocketRadius=2.65,rocketBurstTime=.44;
+let rocketBursts=[];
 let room=null,suit=0,jumpSeq=0,roundId=0,secondsLeft=roundSeconds,nextIn=0,champion=null;
 let activity=[];
 const signals='ASH ONYX ION ECHO LYNX BOLT NEON DUSK RUNE WOLF MOTH FLUX KITE APEX VEX ROOK ZINC FANG DASH EMBER TIDE DART JET JOLT MOSS JINX HALO GLINT FINCH HAZE VIPER SPARK TALON LUNA FUSE GHOST BLAZE AXIS DRIFT TUSK SLATE VALE OXIDE CIRCA VOLT ORBIT SPIRE FROST'.split(' ');
@@ -1204,7 +1273,7 @@ function resetArena(id=roundId?nextMap():0,elapsed=0){
  // Lock cover for the round. Roster changes must never move a wall under a player.
  activateMap(id,!!layouts[id].pillars&&players.length>=perimeterAt);
  roundId++;clock=elapsed;winner=null;champion=null;secondsLeft=roundSeconds-floor(elapsed);nextIn=0;
- feed=[];orbs=[];rails=[];corpses=[];particles=[];bloodArt?.clear();
+ feed=[];orbs=[];rocketBursts=[];zones=[];rails=[];corpses=[];particles=[];bloodArt?.clear();
  rollRoster();
  for(const p of players){
   const waiting=p.paused&&p.dead;
@@ -1397,6 +1466,7 @@ const arena={
   }
   for(const p of players)if(p.arc)p.arc.targets=p.arc.targets.filter(q=>players.includes(q));
   orbs=orbs.filter(o=>players.includes(o.owner));
+  zones=zones.filter(o=>players.includes(o.owner));
   rails=rails.filter(r=>players.includes(r.owner));
   if(powerDrop?.holder&&!players.includes(powerDrop.holder))powerDrop=null;
   feed=feed.filter(h=>players.includes(h.p)&&players.includes(h.q));
@@ -1485,6 +1555,9 @@ const arena={
      .map(p=>[p.slot,p.airFrag.score,p.airFrag.pierced]),
     // The existing death timer drives the reveal, including for late joins.
     rifts:players.filter(p=>p.rift).map(p=>[p.slot,starts.indexOf(p.rift.point),p.rift.id]),
+    strikes:players.filter(p=>p.strike&&!p.dead).map(p=>[p.slot,strikeKinds.indexOf(p.strike.kind),quant(p.strike.age)]),
+    zones:zones.map(o=>[o.owner.slot,zoneKinds.indexOf(o.kind),...['age','x','y','z','fromX','fromY','fromZ'].map(k=>quant(o[k]))]),
+    shapes:orbs.flatMap((o,i)=>shotKinds.includes(o.shape)?[[i,shotKinds.indexOf(o.shape),o.wing??0]]:[]),
     rushing:players.filter(p=>p.windup>0).map(p=>p.slot),
     // Keep attack cues out of the fixed-width player rows used by older clients.
     threats:players.filter(p=>!human(p)&&!p.dead&&p.threat>0).map(p=>[p.slot,Math.ceil(p.threat*255)]),
@@ -1537,6 +1610,10 @@ const arena={
     weaponDrops:enemyDrops.flatMap((d,i)=>d.k==='w'?[i]:[]),
     alternateDrops:enemyDrops.flatMap((d,i)=>navIndex(d)>=layerSize?[i]:[]),
     o:orbs.map(o=>[o.owner.slot,...['x','y','z','vx','vy','vz','t'].map(k=>quant(o[k]))]),
+    // A close hit can happen entirely between snapshots. Repeat its position
+    // and time for the lifetime of the effect, independently of the shooter.
+    rocketBursts:rocketBursts.map(b=>[b.at,gridQuant(b.x),gridQuant(b.y),quant(b.z),
+     quant(b.vx),quant(b.vy),quant(b.vz)]),
     // Retain the old rocket rows. Send bolt indices and actual lightning
     // victims separately so clients never have to guess who was struck.
     bolts:orbs.flatMap((o,i)=>o.gun===1?[i]:[]),
@@ -1866,6 +1943,35 @@ const arena={
       s.o[i][7]>=0&&s.o[i][7]<=skirmisher.range/skirmisher.boltSpeed+.001)||
      !Array.isArray(lasers)||lasers.length>arenaMinimum||
      !Array.isArray(arcs)||arcs.length>next.length)return false;
+  if(s.rocketBursts!==undefined&&(!Array.isArray(s.rocketBursts)||s.rocketBursts.length>96||
+     !s.rocketBursts.every(row=>finiteList(row,7)&&row[0]>=0&&row[0]<=s.t&&s.t-row[0]<=rocketBurstTime+.001&&
+      min(row[1],row[2])>=0&&max(row[1],row[2])<N&&row[3]>=-4&&row[3]<=40&&
+      hypot(row[4],row[5],row[6])<=10.002)))return false;
+  const strikes=s.strikes??[],areas=s.zones??[],shapes=s.shapes??[],pending=[],styles=[];
+  if(!Array.isArray(strikes)||strikes.length>next.length||!Array.isArray(areas)||areas.length>64||
+     !Array.isArray(shapes)||shapes.length>bolts.length)return false;
+  const roles=level.roster.botRoles;
+  for(const row of strikes){
+   if(!finiteList(row,3))return false;
+   const [slot,i,age]=row,p=bySlot(slot),kind=strikeKinds[i];
+   if(!p||p.peer||p.dead||p.strike||!kind||roles[p.id]?.key!==(kind==='rotary'?'foreman':kind)||
+      age< -attacks[kind][0]||age>attacks[kind][1])return false;
+   p.strike={kind,age}
+  }
+  for(const row of areas){
+   if(!finiteList(row,9))return false;
+   const [slot,i,age,x,y,z,fromX,fromY,fromZ]=row,kind=zoneKinds[i],owner=bySlot(slot);
+   if(!owner||owner.peer||!kind||!Object.values(roles).some(r=>r.key===kind)||age< -1.31||age>hazards[kind].duration||
+      min(x,y,fromX,fromY)<0||max(x,y,fromX,fromY)>N||min(z,fromZ)<-4||max(z,fromZ)>16)return false;
+   pending.push({owner,kind,age,x,y,z,fromX,fromY,fromZ})
+  }
+  for(const row of shapes){
+   if(!finiteList(row,3))return false;
+   const [j,i,wing]=row,kind=shotKinds[i];
+   if(kind==='manta'?abs(wing)!==1:wing!==0)return false;
+   if(!kind||!bolts.includes(j)||waves.includes(j)||styles[j]||!Object.values(roles).some(r=>r.key===kind))return false;
+   styles[j]={shape:kind,wing}
+  }
   for(const row of lasers){
    if(!finiteList(row,6))return false;
    const [slot,dx,dy,slope,range,left]=row,p=bySlot(slot);
@@ -1945,7 +2051,8 @@ const arena={
   const first=me.peer!==self||me.slot!==local.slot||roundId!==s.r||activeLevel!==level||!me.synced;
   if(first){
    lostLife();
-   recap?.start(room?.code?'private':'public',id)
+   recap?.start(room?.code?'private':'public',id);
+   warmRecap(id)
   }else if(revengeTarget!==null&&!next.some(q=>identity(q)===revengeTarget))revengeTarget=null;
   updateActivity(self,next,peers);
   if(activeLevel!==level)activateMap(id,level.crowded);
@@ -2022,6 +2129,8 @@ const arena={
     if(p.peer)sound('fall',.42,p,local);
     else monsterSound(p,local,false)
    }
+   if(p.strike?.age<0&&!old.strike)strikeCue(p,local);
+   if(old.strike?.kind==='tusk'&&p.stagger>s.t)sound('crush',.8,p,local);
    const d=p.discharge;
    let fired;
    if(d){
@@ -2137,7 +2246,7 @@ const arena={
    if(powerDrop?.holder===me&&powerDrop.kind===event.kind)event.pickup=powerDrop.pickup;
    else if(elapsed<.8)event.pickup=pickupCue(event.kind,local.gun,elapsed)
   }
-  const elapsed=s.t-clock;
+  const previousTime=clock,elapsed=s.t-clock;
   room?.motion?.receive(next,local,s.t,first||ended||!!wait);
   local.synced=true;me=local;players=next;roundId=s.r;clock=s.t;powerDrop=event;
   enemyDrops=rewards.map(([x,y,gun,t])=>({x,y,k:gun===-1?'h':'i',gun,t:0,until:clock+t}));
@@ -2153,16 +2262,28 @@ const arena={
     if(row)[d.x,d.y,d.gun,d.t]=row;
     else d.t=1; // Hide additional pickups until the server sends them.
   }
+  if(!first&&!wait&&!ended&&elapsed>0&&elapsed<=.25){
+   for(const o of pending)if(o.age>=0&&o.age<elapsed)zoneSound(o,local)
+  }
+  zones=pending;
   const previousShots=orbs;
-  orbs=s.o.map(([i,x,y,z,vx,vy,vz,t],j)=>({gun:bolts.includes(j)?1:2,wave:waves.includes(j),owner:bySlot(i),x,y,z,vx,vy,vz,t})).filter(o=>o.owner);
+  orbs=s.o.map(([i,x,y,z,vx,vy,vz,t],j)=>({gun:bolts.includes(j)?1:2,...styles[j],wave:waves.includes(j),owner:bySlot(i),x,y,z,vx,vy,vz,t})).filter(o=>o.owner);
+  if(first||wait||ended)rocketBursts=[];
+  else if(elapsed>0&&s.rocketBursts){
+   for(const [at,x,y,z,vx,vy,vz] of s.rocketBursts){
+    if(at>previousTime)rocketImpact({x,y,z,vx,vy,vz},at)
+   }
+  }
   // Snapshots omit particles. Match each bolt by shooter and expiry time
   // (rounded to milliseconds), so a later shot cannot hide an earlier hit.
   if(!first&&!wait&&!ended&&elapsed>0&&elapsed<=.25){
    for(const old of previousShots){
-    if(old.gun!==1)continue;
+    if(old.gun===2&&s.rocketBursts)continue;
     const owner=bySlot(old.owner.slot);
     if(!owner||owner.peer!==old.owner.peer)continue;
-    if(!orbs.some(o=>o.gun===1&&o.owner===owner&&abs(old.t-elapsed-o.t)<.003))boltImpact(old)
+    if(orbs.some(o=>o.gun===old.gun&&o.owner===owner&&abs(old.t-elapsed-o.t)<.003))continue;
+    if(old.gun===1)boltImpact(old);
+    else rocketImpact(old) // Older arenas only send the flying rocket.
    }
   }
   rails=shots.map(([i,x,y,z,dx,dy,slope,range,age],j)=>({owner:bySlot(i),x,y,z,dx,dy,slope,range,age,charge:strengths[j]??0})).filter(r=>r.owner);
@@ -2197,6 +2318,7 @@ function requestDash(){
  if(airDash(me,f,l,me.angle)&&room)dashPressed=true
 }
 function predict(dt){
+ advanceRocketBursts(dt);
  if(reloading(me))me.cool=max(0,me.cool-dt);
  else if(!me.pound&&me.gun===3&&!me.dead&&supply(me,3)&&(mouse||keys.KeyJ))me.charge=min(railChargeTime,me.charge+dt);
  for(const r of rails)r.age+=dt;
@@ -2214,7 +2336,7 @@ function predict(dt){
  }
  for(const h of particles){h.t-=dt;h.x+=h.vx*dt;h.y+=h.vy*dt;h.z+=h.vz*dt}
  particles=particles.filter(h=>h.t>0);corpses=corpses.filter(h=>(h.t-=dt)>0);
- bloodArt?.advance(dt,activeLevel);
+ bloodArt?.advance(dt,activeLevel,uppercutCrash);
  advanceFlinch(dt);
  ouch=max(0,ouch-dt);kick=max(0,kick-3.8*dt);hit-=dt;noteTime-=dt;swap=max(0,swap-dt);flash=max(0,flash-dt)
 }
@@ -2385,7 +2507,7 @@ function resetCombat(p){
 }
 function spawn(p,start,population=populationSize()){
  p.slam=p.executed=p.hunting=false;p.shove=p.finish=p.pound=p.post=p.lane=null;
- p.frostUntil=0;p.airFrag=p.arc=p.discharge=p.marker=p.laser=p.torch=null;
+ p.frostUntil=0;p.airFrag=p.arc=p.discharge=p.marker=p.laser=p.torch=p.strike=null;p.specialAt=0;
  Object.assign(p,{stagger:0,fired:false,rushLine:null,grounded:0,exposed:0,broken:false,charging:0,previousHit:null,regen:0});
  if(human(p))resetCombat(p);
  resetTrigger(p);
@@ -2421,7 +2543,7 @@ function preparePlayer(id,avatar){
  lostLife();powerDrop=null;
  activateMap(id);enemyDrops=[];nextIn=0;champion=null;secondsLeft=roundSeconds;
  suit=avatar??floor(rand()*4);
- clock=0;feed=[];orbs=[];rails=[];particles=[];corpses=[];bloodArt?.clear();winner=null;
+ clock=0;feed=[];orbs=[];rocketBursts=[];zones=[];rails=[];particles=[];corpses=[];bloodArt?.clear();winner=null;
  me={name:'YOU',id:suit%4,suit,slot:0,kills:0,deaths:0};
  players=[me];spawn(me,starts[0])
 }
@@ -2731,11 +2853,11 @@ function counterHit(q,gun,shot){
  const d=dist(shot,q);
  const z=shot===me?me.z+look*d-q.z:shot.z-.54+shot.slope*d-q.z;
  if(crowned(q)&&!q.broken&&z>.22&&z<=.55){
-  q.broken=true;q.ammo[2]=0;q.salvo=0;q.armor=0;
+  q.broken=true;q.strike=null;q.ammo[2]=0;q.salvo=0;q.armor=0;
   alertFight('CROWN SHATTERED');sound('shatter',.46,q);spray(q.x,q.y,q.z+.93,gold,15,3)
  }
  if(q.id===bastionId&&z<-.17&&z>=-.56&&!(q.grounded>clock)){
-  q.grounded=clock+2.4;q.vz=q.threat=0;q.exposed=q.grounded;
+  q.grounded=clock+2.4;q.strike=null;q.vz=q.threat=0;q.exposed=q.grounded;
   alertFight('ENGINES DOWN');sound('explode',.45,q);spray(q.x,q.y,q.z+.2,'#5eefff',15,3)
  }
 }
@@ -2823,8 +2945,12 @@ function startMatch(id=0){
  rollRoster();
  spawnSwarm();
  resetLoot();play();sound('begin');
- // Warm just these two scenes. Missing recap artwork cannot block play.
- if(recapArt)for(const stage of [layouts[id],layouts[nextMap()]])recapArt(stage.sheet).catch(()=>{})
+ warmRecap(id)
+}
+// Ask for artwork only after accepting the arena. Never wait for it to play.
+function warmRecap(id){
+ if(!recapArt)return;
+ for(const stage of [layouts[id],layouts[nextMap(id)]])recapArt(stage.sheet).catch(()=>{})
 }
 let pad,recapArt,recapTime=0;
 function advanceRecap(elapsed,level){
@@ -3057,11 +3183,160 @@ const challenge=[
  {reaction:.24,spread:.4,pause:.07,damage:.74,cap:72},
  {reaction:.07,spread:.2,pause:.015,damage:.96,cap:98}
 ];
-// The final 300 ms of an attack drive the sprite light. Never delay a hit
-// for the animation. Contact attacks use the remaining approach distance.
+// Approach and cooldown cues lead into the committed attack pose.
 function warnAttack(p,seconds){
  const reaction=p.id===impId?0:p.react;
  p.threat=clamp(1-max(seconds,p.cool,reaction,1.3-clock)/.3)
+}
+// Ages are relative to impact. Facing locks as soon as the windup begins.
+const attacks={
+ penitent:[.39,.2],tusk:[.48,.88],piston:[.54,.26],
+ wick:[.22,.19],skitter:[.32,.56],clamp:[.28,.14],
+ bellows:[.62,.45],rotary:[.57,.79],
+ 'high-judge':[.32,.82],whiteout:[.38,.26],foreman:[.38,1.04]
+};
+const hazards={
+ piston:{radius:4.6,duration:.92,height:.32,damage:30},
+ thurible:{radius:1.28,duration:2.45,height:1,damage:25,delay:.86},
+ 'high-judge':{radius:.94,duration:.48,height:3.2,damage:30,delay:.65},
+ whiteout:{radius:.65,duration:.45,height:1.32,damage:26,delay:.36},
+ foreman:{radius:1.46,duration:.33,height:1.65,damage:38,delay:.9}
+};
+const strikeKinds=Object.keys(attacks),zoneKinds=Object.keys(hazards);
+const shotKinds=['manta','high-judge','whiteout','foreman'];
+function beginStrike(p,kind,a){
+ if(!Object.hasOwn(attacks,kind))return swipe(p,p.target);
+ p.angle=a;
+ p.strike={kind,age:-attacks[kind][0],distance:dist(p,p.target),base:p.z};
+ p.threat=.12;p.windup=0;
+ strikeCue(p,me)
+}
+function strikeCue(p,listener){
+ const kind=p.strike.kind;
+ sound(kind==='rotary'?'spin':kind==='skitter'?'jump':kind==='clamp'?'crush':'thump',.55,p,listener,kind==='clamp'?.68:.84)
+}
+function markFloor(p,kind,x,y,z,delay=0){
+ zones.push({kind,x,y,z,age:-delay,owner:p,life:p.deaths,sourceId:p.id,gun:1,hit:new Set(),
+  fromX:p.x,fromY:p.y,fromZ:p.z+.67})
+}
+function markTarget(p,t,kind){
+ const z=surfaceZ(t.x,t.y,activeLevel,t.z);
+ if(sight(p,{x:t.x,y:t.y,z}))markFloor(p,kind,t.x,t.y,z,hazards[kind].delay)
+}
+function rupture(p,dx,dy){
+ let z=surfaceZ(p.x,p.y,activeLevel,p.z);
+ const hit=new Set();
+ for(let i=1;i<=13;i++){
+  const x=p.x+dx*i*.9,y=p.y+dy*i*.9;
+  if(x<=0||x>=N||y<=0||y>=N)break;
+  const h=surfaceZ(x,y,activeLevel,z+.2);
+  if(abs(h-z)>.36||!sight(p,{x,y,z:h},.18))break;
+  markFloor(p,'whiteout',x,y,h,.28+i*.078);
+  zones.at(-1).hit=hit;z=h
+ }
+}
+function zoneSound(o,listener){
+ if(o.kind!=='piston')sound(o.kind==='whiteout'?'shatter':o.kind==='high-judge'?'wave':'explode',
+  o.kind==='whiteout'?.17:.56,o,listener)
+}
+function advanceZones(dt){
+ zones=zones.filter(o=>{
+  const rule=hazards[o.kind],before=o.age;
+  o.age+=dt;
+  if(o.age<0)return true;
+  const wave=o.kind==='piston',pool=o.kind==='thurible',radius=rule.radius;
+  if(before<0)zoneSound(o,me);
+  if(pool&&floor(o.age/.4)>floor(before/.4))o.hit.clear();
+  for(const q of players){
+   if(q.dead||q.immune>0||q===o.owner||o.hit.has(q)||!hostile(o.owner,q,o.sourceId))continue;
+   const d=dist(q,o),h=q.z-o.z;
+   if(d>radius||wave&&(d<before*5-.22||d>o.age*5+.22))continue;
+   if(h<-.35||h>rule.height||!sight(o,q,wave?.18:.54))continue;
+   o.hit.add(q);
+   damage(q,o.owner,pool&&o.age>.15?6:rule.damage,false,o)
+  }
+  return o.age<rule.duration
+ })
+}
+function advanceStrike(p,dt){
+ const s=p.strike,{kind}=s,[wind,duration]=attacks[kind],before=s.age;
+ s.age+=dt;
+ const dx=cos(p.angle),dy=sin(p.angle);
+ if(s.age<0){
+  if(kind==='bellows'){
+   const floorZ=standingZ(p.x,p.y,activeLevel,playerRadius,p.z);
+   // Pull up before the dive, then drive the exhaust down toward the floor.
+   const goal=max(floorZ+.22,s.base+sin(-Math.PI*s.age/wind)*.86-.12);
+   p.z=min(14,headroom(p.x,p.y,p.z),goal)
+  }
+  p.threat=.12+.88*(1+s.age/wind);return
+ }
+ const first=before<0,step=min(dt,s.age,duration-max(0,before)),t=p.target;
+ if(first){
+  p.immune=0;p.cool=botRoles[p.id].recovery??duration+.65;
+  if(kind!=='rotary'){p.burst=.095;shotSound(p,me)}
+ }
+ if(kind==='bellows'){
+  if(first)p.ammo[p.gun]--;
+  s.hit??=new Set();
+  for(const q of players){
+   if(q.dead||q===p||q.immune>0||empowered(q)||s.hit.has(q)||!hostile(p,q))continue;
+   const d=dist(q,p),h=p.z-q.z;
+   if(d>5.8||h<-.18||h>2.3||(q.x-p.x)*dx+(q.y-p.y)*dy<d*.86||!sight(p,q))continue;
+   s.hit.add(q);damage(q,p,32);
+   if(!q.dead&&!q.finish)q.shove={x:(q.x-p.x)/max(.1,d),y:(q.y-p.y)/max(.1,d),t:.23}
+  }
+ }else if(kind==='whiteout'){
+  if(first)rupture(p,dx,dy)
+ }else if(kind==='foreman'||kind==='high-judge'){
+  // Each warning is fixed once placed. Moving spoils the next aim only
+  // if the caster loses sight of its target.
+  const interval=kind==='foreman'?.33:.39;
+  if((first||floor(before/interval)!==floor(s.age/interval))&&s.age<duration&&
+     t&&!t.dead&&!cloaked(t)&&sight(p,t)&&dist(p,t)<=12)markTarget(p,t,kind)
+ }else if(kind==='rotary'){
+  if(!t||t.dead||cloaked(t)||!sight(p,t)){p.strike=null;p.cool=.48;return}
+  p.angle+=clamp(wrap(atan2(t.y-p.y,t.x-p.x)-p.angle),-dt*.65,dt*.65);
+  if(first||s.age<duration&&floor(s.age/.09)>floor(before/.09)){
+   p.cool=0;shoot(p,p.angle+(rand()-.5)*.064);p.cool=.72
+  }
+ }else if(p.id===impId){
+  if(kind==='skitter'&&first){p.air=true;p.vz=4.05}
+  if(kind!=='clamp'&&!s.bit){
+   const speed=kind==='wick'?5:max(0,s.distance-.48)/duration;
+   move(p,dx*step*speed,dy*step*speed)
+  }
+  if(!s.bit&&(kind!=='clamp'||first)){
+   const q=players.find(q=>q!==p&&!q.dead&&q.immune<=0&&hostile(p,q)&&
+    dist(p,q)<=botRoles[p.id].range&&abs(q.z-p.z)<.56&&
+    (q.x-p.x)*dx+(q.y-p.y)*dy>=0&&sight(p,q));
+   if(q){damage(q,p,botRoles[p.id].damage);s.bit=true}
+  }
+ }else if(kind==='piston'){
+  if(first)markFloor(p,kind,p.x,p.y,surfaceZ(p.x,p.y,activeLevel,p.z))
+ }else if(kind==='penitent'){
+  if(first)for(const q of players){
+   if(q===p||q.dead||!hostile(p,q)||abs(q.z-p.z)>=.65||dist(p,q)>1.1)continue;
+   if((q.x-p.x)*dx+(q.y-p.y)*dy>=dist(p,q)*.24&&sight(p,q))damage(q,p,botRoles[p.id].damage)
+  }
+ }else if(kind==='tusk'){
+  const stride=step*8*(chilled(p)?frostSpeed:1),x=p.x+stride*dx,y=p.y+stride*dy;
+  // A committed ram must never slide along the wall or turn to reacquire.
+  if(!free(x,y)||standingZ(x,y,activeLevel,playerRadius,p.z+.181)>p.z+.181||headroom(x,y,p.z)<p.z){
+   p.stagger=clock+1.05;p.strike=null;p.rush=0;finishRush(p);
+   sound('crush',.8,p);return
+  }
+  p.x=x;p.y=y;p.anim+=step*19;
+  for(const q of players){
+   if(q===p||q.dead||!hostile(p,q)||abs(q.z-p.z)>.66||dist(p,q)>.7||!sight(p,q))continue;
+   damage(q,p,botRoles[p.id].damage);
+   p.rushLine=p.strike=null;p.cool=.95;return
+  }
+ }
+ if(s.age>=duration){
+  if(kind==='tusk')finishRush(p);
+  p.strike=null
+ }
 }
 function swipe(p,t){
  const role=botRoles[p.id];
@@ -3118,11 +3393,14 @@ function impBrain(p,dt){
   p.angle=atan2(t.y-y,t.x-x);
   const speed=(3.25+.3*difficulty())*(pinned(t)?1.3:1),step=min(max(0,d-.61),dt*speed);
   if(pursueUp(p,t,dt,speed))return;
-  // Skitter scuttles across the approach but closes straight for the bite.
+  // The leap locks its bearing when Skitter crouches.
   const approach=p.angle+(botRoles[p.id].key==='skitter'&&d>1.2?.38*sin(p.anim*1.6):0);
   move(p,step*cos(approach),step*sin(approach));
-  if(abs(p.z-t.z)<.56)warnAttack(p,(dist(p,t)-botRoles[p.id].range)/speed);
-  swipe(p,t)
+  const kind=botRoles[p.id].key,reach=kind==='skitter'?2.9:kind==='wick'?1.52:botRoles[p.id].range;
+  if(abs(p.z-t.z)<.56){
+   if(!p.air&&p.cool<=0&&clock>1.3&&dist(p,t)<=reach)return beginStrike(p,kind,p.angle);
+   warnAttack(p,(dist(p,t)-reach)/speed)
+  }
  }else{
   if(lastShot)investigate(p);
   // Idle swarm members patrol overlooks without sensing hidden players.
@@ -3304,6 +3582,23 @@ function fireAtTarget(p,t,d,a,approach=0){
   if(!needsCharge)warnAttack(p,0);
   return
  }
+ if(role.key==='thurible'){
+  markTarget(p,t,role.key);p.angle=a;p.burst=.095;p.cool=1.86+skill.pause;p.immune=0;
+  p.ammo[primary]--;shotSound(p,me);return
+ }
+ if(role.key==='bellows'){
+  if(d<=5.4&&p.z>=t.z-.12)beginStrike(p,role.key,a)
+  return
+ }
+ if(role.key==='manta')return fireEnemyShot(p,t,a);
+ if(king&&p.gun===primary){
+  if(p.specialAt&&clock>=p.specialAt&&!p.salvo&&Object.hasOwn(attacks,role.key)){
+   p.specialAt=clock+5.4;
+   return beginStrike(p,role.key,a)
+  }
+  if(!p.specialAt)p.specialAt=clock+2.4;
+  if(role.key==='foreman')return beginStrike(p,'rotary',a)
+ }
  if(role.delivery==='torch'){
   p.charging=clock+torchPrime;
   p.torch={at:p.charging,phase:'prime',aim:a,slope:(t.z-p.z)/max(.1,d),range:0,next:0};
@@ -3328,9 +3623,6 @@ function fireAtTarget(p,t,d,a,approach=0){
   const lead=min(.65,d/10);
   a=atan2(t.y-p.y+t.vy*lead,t.x-p.x+t.vx*lead)
  }
- // Bellows sweeps left to right. Manta fires from alternating wings.
- if(role.key==='bellows')a+=(p.salvo-1)*.045;
- if(role.key==='manta')a+=[-.035,.035,0][p.salvo];
  return fireEnemyShot(p,t,a+err)
 }
 function fireEnemyShot(p,t,a){
@@ -3339,13 +3631,13 @@ function fireEnemyShot(p,t,a){
  p.charging=0;p.charged=!room&&p.id===veilId&&p.fired;
  shoot(p,a);p.fired=true;p.charged=false;
  if(king&&p.gun===primary){
+  if(botRoles[p.id].key==='whiteout'){p.cool=1.03+skill.pause;return}
   p.salvo=(p.salvo+1)%4;
   p.cool=p.ammo[p.gun]?(p.salvo ? .115 : .44)+skill.pause*.6:.8;
   return
  }
  if(p.id===bastionId){
-  p.salvo=(p.salvo+1)%3;
-  p.cool=p.ammo[p.gun]?(p.salvo ? .15 : .46)+skill.pause:.9;
+  p.cool=1.28+skill.pause;
   return
  }
  p.cool+=[.23,.1,.02][difficulty()]*([1,5].includes(p.gun)?.35:1);
@@ -3353,6 +3645,13 @@ function fireEnemyShot(p,t,a){
  if(p.id===veilId){p.cool+=.19;p.strafe*=-1}
 }
 
+function finishRush(p){
+ if(!p.rushLine)return;
+ const {x,y,angle,near,pilot=me}=p.rushLine;
+ const side=abs((pilot.x-x)*sin(angle)-(pilot.y-y)*cos(angle));
+ if(!pilot.dead&&players.includes(pilot)&&near&&(side>.82||pilot.z>p.z+.75))perfectDodge(p,pilot);
+ p.rushLine=null
+}
 function bot(p,dt){
  p.threat=0;
  if(p.torch)return sweepTorch(p);
@@ -3366,25 +3665,23 @@ function bot(p,dt){
   }else if(clock<l.at+laserFade)return;
   else p.laser=null
  }
- if(cloaked(p.target)){
+ if(cloaked(p.target)&&!(p.strike?.age>=0)){
+  p.strike=null;
   p.target=p.rushLine=null;p.path=[];
   p.think=p.charging=p.windup=p.salvo=p.rush=0
  }
  if(p.stagger>clock||p.grounded>clock){
+  p.strike=null;
   if(p.id===bastionId){
    p.vz-=24*dt;p.z=max(standingZ(p.x,p.y,activeLevel,playerRadius,p.z),p.z+p.vz*dt)
   }
   return
  }
+ if(p.strike)return advanceStrike(p,dt);
  if(!room&&crowned(p)&&!p.broken&&p.regen<=clock&&p.armor<botRoles[p.id].armor){
   p.armor++;p.regen=clock+.14
  }
- if(p.rushLine&&p.rush<=1.65){
-  const {x,y,angle,near,pilot=me}=p.rushLine;
-  const side=abs((pilot.x-x)*sin(angle)-(pilot.y-y)*cos(angle));
-  if(!pilot.dead&&players.includes(pilot)&&near&&(side>.82||pilot.z>p.z+.75))perfectDodge(p,pilot);
-  p.rushLine=null
- }
+ if(p.rushLine&&p.rush<=1.65)finishRush(p);
  const skill=challenge[difficulty()],role=botRoles[p.id];
  p.rush=max(0,p.rush-dt);
  p.think-=dt;p.roam-=dt;p.react-=dt;
@@ -3463,8 +3760,15 @@ function bot(p,dt){
   if(!free(p.x-sin(a)*p.strafe*.45,p.y+cos(a)*p.strafe*.45))p.strafe*=-1;
   u=p.strafe*(p.dodge>.28?1.5:finish ? .38 : .77)
  }else if(p.id===ravagerId){
-  // Commit to a short rush, then circle at close range before the next one.
-  if(!p.rush&&p.react<=0&&d>2.6){
+  const kind=role.key,reach=kind==='tusk'?6.8:kind==='piston'?3.65:role.range;
+  if(!p.air&&p.cool<=0&&p.react<=0&&clock>1.3&&t.immune<=0&&d<=reach&&abs(p.z-t.z)<.56){
+   if(kind==='tusk'&&human(t))p.rushLine={x:p.x,y:p.y,angle:a,near:true,pilot:t};
+   else p.rushLine=null;
+   p.rush=0;
+   return beginStrike(p,kind,a)
+  }
+  // Penitent closes the gap before pulling back his fist.
+  if(kind==='penitent'&&!p.rush&&p.react<=0&&d>2.6){
    if(!p.windup)p.windup=.3;
    p.windup=max(0,p.windup-dt);
    if(!p.windup){
@@ -3488,11 +3792,9 @@ function bot(p,dt){
   u=p.strafe*(d<5 ? .35 : .74)
  }
  p.angle=a;dx=f*cos(a)-u*sin(a);dy=f*sin(a)+u*cos(a);
- if(p.id===ravagerId){
-  if(p.react<=0){swipe(p,t);if(p.cool>0)p.rushLine=null}
- }else{
+ if(p.id!==ravagerId){
   fireAtTarget(p,t,d,a,f*speed);
-  if(p.laser||p.torch)return
+  if(p.laser||p.torch||p.strike)return
  }
  }else if(follow(p,dt,speed))return;
  let x=p.x,y=p.y;move(p,dx*dt*speed,dy*dt*speed);
@@ -3513,15 +3815,37 @@ function hitSpray(q,count){
 }
 function killSpray(q,pilot){
  const ink=bloodFor(q),finish=pilot?.finish;
- // Only the executing client has the chosen move and its cut plane.
- if(q.executed&&finish?.target===q&&(finish.move==='slice'||finish.move==='cleave')){
-  bloodArt?.split(q,activeLevel,ink,pilot,botRoles[q.id].tier,max(0,(finish.age??gloryImpact)-gloryImpact))
+ // Only the executing client knows which move landed.
+ const decap=finish?.move==='signature'&&q.id===veilId;
+ if(q.executed&&finish?.target===q&&(decap||finish.move==='slice'||finish.move==='cleave'||finish.move==='uppercut')){
+  const age=max(0,(finish.age??gloryImpact)-gloryImpact);
+  bloodArt?.finish(q,activeLevel,ink,pilot,botRoles[q.id].tier,age,headroom)
  }else bloodArt?.stain(q,activeLevel,ink);
  const n=q.executed?30:11;
  // Broad dark drops behind the fine, bright spray. Keep this client-side.
  spray(q.x,q.y,q.z+.42,ink?.dark,n,3.8,ink);
  for(const bit of particles.slice(-n))bit.size*=2;
  spray(q.x,q.y,q.z+.57,ink?.bright,n*2,q.executed?7:4.5,ink)
+}
+function advanceRocketBursts(dt){
+ if(rocketBursts.length)rocketBursts=rocketBursts.filter(b=>(b.age+=dt)<rocketBurstTime)
+}
+function rocketImpact({x,y,z,vx,vy,vz},at=quant(clock)){
+ rocketBursts.push({x,y,z,vx,vy,vz,at,age:max(0,clock-at)});
+ bloodArt?.debris({x,y,z},activeLevel,'blast');
+ if(vx||vy)bloodArt?.shot({x,y,z:z-.54},activeLevel,activeLevel.art,atan2(vy,vx),vz/hypot(vx,vy),2,1.1)
+}
+function uppercutCrash(p){
+ sound('thump',1.45,p,me,.72);
+ sound('fracture',.8,p,me,.85);
+ if(opts.shake&&!me.dead&&dist(me,p)<4)land=max(land,.065);
+ // A low radial splash. Keep the delayed impact out of the match RNG.
+ const {x,y,z,ink}=p;
+ for(let i=0;i<24;i++){
+  const a=i*2.4,speed=1.1+i%6*.37;
+  particles.push({x,y,z:z+.06,c:i%3?ink.body:ink.bright,blood:ink,
+   vx:cos(a)*speed,vy:sin(a)*speed,vz:.48+i%5*.28,t:.16+i%7*.023,size:.025+i%4*.012})
+ }
 }
 function boltImpact({x,y,z,wave}){
  if(wave)return spray(x,y,z,'#ff3344',8,2);
@@ -3623,7 +3947,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  }
  if(stun){
   if(q.immune>0)q.immune=0;
-  q.stagger=clock+1.6;q.torch=q.laser=q.rushLine=null;q.windup=q.charging=q.rush=q.threat=0;
+  q.stagger=clock+1.6;q.strike=q.torch=q.laser=q.rushLine=null;q.windup=q.charging=q.rush=q.threat=0;
   if(!room)monsterSound(q,me,true)
  }
  const count=local?min(16,4+floor(v/10)):5;
@@ -3637,6 +3961,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  if(powerDrop?.holder===q)powerDrop=null;
  q.frostUntil=0;
  resetTrigger(q);q.hook=q.cable=q.pound=null;q.hp=0;q.deaths++;
+ q.strike=null;
  q.dead=human(q)?playerRespawnDelay():q.id===impId?1.25-.5*pressure():2.65-pressure();
  p.kills+=q===p?-1:1;
  const aerial=shot.air&&eligible;
@@ -3927,7 +4252,25 @@ function fireGun(p,a,k,charge){
  }
  if((role?.delivery==='projectile'||role?.delivery==='wave')&&k===1){
   const slope=p.target?(p.target.z-p.z)/max(.1,dist(p,p.target)):0;
-  const shot=launchOrb(p,k,a,slope,role.boltSpeed,range);
+  if(role.key==='manta'&&p.target){
+   const d=max(.2,dist(p,p.target));
+   for(const wing of [-1,1]){
+    const o=launchOrb(p,k,a,slope,role.boltSpeed,range);
+    o.shape='manta';o.wing=wing;o.curve={wing,angle:a,time:d*hypot(1,slope)/role.boltSpeed,age:0};
+    o.x-=sin(a)*wing*.43;o.y+=cos(a)*wing*.43
+   }
+   return
+  }
+  if(role.key==='whiteout'&&!p.broken){
+   const hit=new Set();
+   for(let i=-2;i<=2;i++){
+    const o=launchOrb(p,k,a+i*.165,slope,role.boltSpeed,range);
+    o.shape='whiteout';o.pierce=hit
+   }
+   return
+  }
+  const shot=launchOrb(p,k,a,slope,role.key==='foreman'?15:role.boltSpeed,range);
+  if(p.id===skeletonId&&shotKinds.includes(role.key))shot.shape=role.key;
   if(role.delivery==='wave'){shot.wave=true;shot.charged=p.charged}
   return
  }
@@ -4043,6 +4386,7 @@ function warnOfSpawn(p,id){
  if(!room)riftSound(p.rift.point,me)
 }
 function tick(dt){
+ advanceRocketBursts(dt);
  clock+=dt;flash=max(0,flash-dt);ouch=max(0,ouch-dt);kick=max(0,kick-3.8*dt);swap=max(0,swap-dt);hit-=dt;noteTime-=dt;
  advanceFlinch(dt);
  updatePowerDrop();
@@ -4098,25 +4442,38 @@ function tick(dt){
  }
  if(!winner&&clock>=nextAirCheck)callGunship();
  if(rails.length)advanceRails(dt);
+ if(zones.length)advanceZones(dt);
  for(let o of orbs){
- const step=min(dt,o.t);
+ const step=min(dt,o.t),old={x:o.x,y:o.y,z:o.z};
  o.x+=step*o.vx;o.y+=step*o.vy;o.z+=step*o.vz;o.t-=step;
+ if(o.curve){
+  const c=o.curve;
+  // Ease inward from the wings, cross the original aim point, then separate.
+  const offset=u=>.43*(1-u)+.63*sin(Math.PI*u);
+  const delta=c.wing*(offset(min(1.5,(c.age+step)/c.time))-offset(min(1.5,c.age/c.time)));
+  c.age+=step;o.x-=sin(c.angle)*delta;o.y+=cos(c.angle)*delta
+ }
  // Test the swept segment too. A fast vertical shot can cross an entire slab in one tick.
- const blocked=blocksShot(o.x,o.y,o.z)||activeLevel.spans.length&&
-  !sight({x:o.x-step*o.vx,y:o.y-step*o.vy,z:o.z-step*o.vz},o,0);
- const target=!blocked&&players.find(q=>!q.dead&&q!==o.owner&&hostile(o.owner,q,o.sourceId)&&
+ const blocked=blocksShot(o.x,o.y,o.z)||(o.curve||activeLevel.spans.length)&&!sight(old,o,0);
+ if(!blocked&&o.pierce)for(const q of players){
+  if(!q.dead&&q!==o.owner&&!o.pierce.has(q)&&hostile(o.owner,q,o.sourceId)&&dist(o,q)<.36&&abs(o.z-q.z-.54)<.58){
+   o.pierce.add(q);damage(q,o.owner,18,false,o)
+  }
+ }
+ const target=!blocked&&!o.pierce&&players.find(q=>!q.dead&&q!==o.owner&&hostile(o.owner,q,o.sourceId)&&
   (o.wave?waveTouches(o,q):dist(o,q)<.42&&abs(o.z-q.z-.54)<.58));
  if(blocked||target||o.t<=0){
- if(blocked){o.x-=step*o.vx;o.y-=step*o.vy;o.z-=step*o.vz}
+ if(blocked)Object.assign(o,old)
  if(o.gun===1){
-  if(target)damage(target,o.owner,power[1]*.78,false,o);
+  if(target)damage(target,o.owner,o.curve?14:o.shape==='foreman'?7:power[1]*.78,false,o);
   boltImpact(o);o.t=0;continue
  }
+ rocketImpact(o);
  const origin={x:o.x,y:o.y,z:o.z-.53};
  for(let q of players){
  let distance=hypot(dist(q,o),o.z-q.z-.54);
- if(!q.dead&&distance<2.65&&sight(origin,q)){
-  damage(q,o.owner,(1-distance/2.65)*(q===o.owner?74:power[2]),o.lethal,o);
+ if(!q.dead&&distance<rocketRadius&&sight(origin,q)){
+  damage(q,o.owner,(1-distance/rocketRadius)*(q===o.owner?74:power[2]),o.lethal,o);
   if(q===o.owner&&human(q)&&!q.dead&&q.z<4.6&&distance<1.85&&o.vz<=-3.8&&o.z<=q.z+.25){
    const scale=5/max(.25,dist(q,o));
    q.vx+=(q.x-o.x)*scale;q.vy+=(q.y-o.y)*scale;
@@ -4136,7 +4493,7 @@ function tick(dt){
  }
  h.x+=h.vx*dt;h.y+=h.vy*dt;h.z+=h.vz*dt;h.vz-=dt*6}
  particles=particles.filter(h=>h.t>0&&!blocksShot(h.x,h.y,h.z));corpses=corpses.filter(h=>(h.t-=dt)>0);
- bloodArt?.advance(dt,activeLevel);feed=feed.filter(h=>(h.t-=dt)>0);
+ bloodArt?.advance(dt,activeLevel,uppercutCrash);feed=feed.filter(h=>(h.t-=dt)>0);
 }
 
 let frame,depth,pixels,rises,slopes,fw,fh,viewId=0;
@@ -4404,6 +4761,176 @@ function profileCell(cells,idx){
 }
 // Draw in the plane normal to travel, so a side view shows the spacing
 // between pulses and a head-on view shows the full width of the attack.
+// All edges use the world depth buffer, including the far side of a ring.
+function floorArc(o,r,start,arc,color,width,segment,n,z=.046){
+ let last;
+ for(let i=0;i<=n;i++){
+  const a=start+arc*i/n;
+  last=segment(last,o.x+cos(a)*r,o.y+sin(a)*r,o.z+z,color,width,.94)
+ }
+}
+function projectRocketBurst(o,segment,project,compact){
+ const {x,y,z,age}=o,t=clamp(age/rocketBurstTime),fade=1-t*t;
+ // The leading edge reaches the damage boundary in 120 ms, then fades in place.
+ const radius=rocketRadius*(1-(1-clamp(age/.12))**3);
+ // Show the footprint at a fighter's feet. At chest height the circle
+ // would collapse to a line for anyone standing on the same floor.
+ const floorZ=surfaceZ(x,y,activeLevel,z);
+ const ringZ=z-floorZ<.8?floorZ+.08:z;
+ // Match the small clearance used by the damage ray, even when a snapshot
+ // rounds a ground impact down to the height of the floor.
+ const origin={x,y,z:z+.01};
+ const n=compact?32:64;
+ let last;
+ for(let i=0;i<=n;i++){
+  const a=TAU*i/n,edge={x:x+radius*cos(a),y:y+radius*sin(a),z:origin.z};
+  // Break the ring at cover instead of connecting points across a wall.
+  last=sight(origin,edge,0)?segment(last,edge.x,edge.y,ringZ,'#ff650b',.035*fade,fade):null
+ }
+ // Throw burning fragments into the same sphere, including above floor hits.
+ const count=compact?12:24;
+ for(let i=0;i<count;i++){
+  const a=i*2.4,h=1-(2*i+1)/count,r=sqrt(1-h*h);
+  const reach=radius*(.72+.28*sin(i*7)**2);
+  const p={x:x+reach*r*cos(a),y:y+reach*r*sin(a),z:z+reach*h};
+  if(!sight(origin,p,0))continue;
+  const tail=segment(null,x+(p.x-x)*.74,y+(p.y-y)*.74,z+(p.z-z)*.74);
+  segment(tail,p.x,p.y,p.z,'#ff8b14',.024,fade);
+  project(p,p.z,.32*fade,items.nozzle,{jet:true})
+ }
+ const core=(.8+radius*.65)*(1-t);
+ project(o,z,core,items.fireball,{jet:true,light:'#ff6800bb'});
+ for(let i=0;i<(compact?5:10);i++){
+  const a=i*2.4,r=radius*(.17+.28*t),h=radius*(.19*sin(i*4.6)+.32*t);
+  const p={x:x+r*cos(a),y:y+r*sin(a),z:z+h};
+  if(sight(origin,p,0))project(p,p.z,core*(.44+.16*cos(i*4+t*9)),items.fireball,{jet:true})
+ }
+}
+function projectZone(o,segment,project,compact){
+ const {kind,age,x,y,z}=o,rule=hazards[kind],n=compact?16:32;
+ const frost=kind==='whiteout',holy=kind==='high-judge',bomb=kind==='thurible',wave=kind==='piston';
+ const tint=frost?'#47dbff':holy?'#ffde47':bomb?'#ff7b13':'#ff3928';
+ if(wave){
+  const r=age*5;
+  floorArc(o,r,0,TAU,'#ff5100',.18,segment,n,.118);
+  floorArc(o,r+.045,0,TAU,'#fff487',.054,segment,n,.19);
+  if(r>.23)floorArc(o,r-.22,0,TAU,'#ffad18',.04,segment,n);
+  return
+ }
+ const r=rule.radius;
+ if(age<0){
+  const u=clamp(1+age/rule.delay);
+  floorArc(o,r,0,TAU,tint,.048,segment,frost?10:n);
+  if(!frost){
+   floorArc(o,r*(1-u),0,TAU,'#fff3b1',.032,segment,n);
+   // The floor is below the camera at point blank. Float a broken halo
+   // along the same boundary so the player inside it can still see the fuse.
+   for(let i=0;i<12;i++)floorArc(o,r,(i+u*.36)*TAU/12,.34,tint,.013,segment,3,.34+.14*u)
+  }
+  // Raised ticks stay in peripheral vision when the mark is underfoot.
+  for(let i=0;i<(frost?3:8);i++){
+   const a=i*TAU/(frost?3:8),dx=cos(a)*r,dy=sin(a)*r;
+   const tip=segment(null,x+dx,y+dy,z+.04);
+   segment(tip,x+dx,y+dy,z+.34+.14*u,tint,.018,.85);
+   if(holy)segment(tip,x+cos(a+TAU*3/8)*r,y+sin(a+TAU*3/8)*r,z+.04,'#fff396',.031,.94)
+  }
+  if(bomb||kind==='foreman'){
+   const at=v=>({x:o.fromX+(x-o.fromX)*v,y:o.fromY+(y-o.fromY)*v,
+    z:o.fromZ+(z-o.fromZ)*v+4*v*(1-v)*(bomb?1.14:3.4)});
+   for(let i=0;i<5;i++){
+    const q=at(max(0,u-.023*i));
+    project(q,q.z,i?.24-i*.03:.42,i?items.nozzle:bomb?items.cinder:currentArt.rocket,{jet:true})
+   }
+  }
+  return
+ }
+ const fade=clamp((rule.duration-age)*6),height=clamp(age*15)*fade;
+ if(frost){
+  for(let i=-1;i<=1;i++){
+   const h=height*(i?.84:1.55);
+   project({x:x+i*.24,y:y-i*.18},z+h*.46,h,items.iceShard)
+  }
+ }else{
+  floorArc(o,r,0,TAU,tint,.07,segment,n);
+  if(holy){
+   for(let i=0;i<8;i++){
+    const a=TAU*i/8+age*7,X=x+.47*cos(a),Y=y+.47*sin(a);
+    segment(segment(null,X,Y,z),X,Y,z+height*3.4,i%2?tint:'#ffffcb',.21,.88)
+   }
+  }
+  const count=compact?8:16;
+  for(let i=0;i<count;i++){
+   const a=2.4*i,b=r*sqrt(i/count),h=(.8+.24*sin(viewTime*23+i))*fade*(bomb&&age>.22?.54:1.6);
+   project({x:x+cos(a)*b,y:y+sin(a)*b},z+h*.4,h,items.cinder,{jet:true})
+  }
+ }
+}
+function projectStrike(p,segment,project,compact){
+ const {kind,age}=p.strike,[wind,hold]=attacks[kind],u=clamp(1+age/wind),v=clamp(age/hold);
+ const a=p.angle,dx=cos(a),dy=sin(a),z=p.z;
+ const at=(d,b=0)=>({x:p.x+d*dx-b*dy,y:p.y+d*dy+b*dx});
+ const stroke=(d,b,h,D,B,H,tint,width)=>{
+  const left=at(d,b),right=at(D,B);
+  segment(segment(null,left.x,left.y,z+h),right.x,right.y,z+H,tint,width,.94)
+ };
+ if(kind==='penitent'){
+  const angle=1.24-2.48*clamp(v*1.6);
+  const reach=age<0?.28+.052*u:.36+.29*sin(v*Math.PI);
+  const hand=at(reach*cos(angle),reach*sin(angle)),h=.75+.095*u-.37*v;
+  if(age<0){
+   project(hand,z+h,.27+.26*u,items.nozzle,{jet:true})
+  }else{
+   project(hand,z+h,.54,items.fist,{jet:true});
+   floorArc(p,reach,a+1.24,angle-1.24,'#ffbd50',.052,segment,13,h)
+  }
+ }else if(kind==='tusk'){
+  for(const side of [-1,1]){
+   const h=.68-.34*u;
+   stroke(.12,.27*side,h,.57,.21*side,h+.08,'#fff4bf',.074);
+   if(age<0){
+    for(let i=0;i<14;i++){
+     const d=.32+i*.46;
+     stroke(d,.48*side,.065,d+.31,.48*side,.065,'#ff6041',.025)
+    }
+   }
+   else project(at(-.4,.31*side),z+.21,.58,items.steam,{jet:true})
+  }
+ }else if(kind==='piston'){
+  for(const side of [-1,1]){
+   const h=age<0?.46+.58*u:.13;
+   stroke(.09,.27*side,.64,.27,.39*side,h,'#ff820f',.125);
+   project(at(.27,.39*side),z+h,.52,items.nozzle,{jet:true})
+  }
+  if(age<0)floorArc(p,.72-.23*u,0,TAU,'#ff9522',.055,segment,20)
+ }else if(kind==='wick'){
+  for(let i=0;i<6;i++)project(at(-.12+.18*cos(i),.25*sin(i)),z+.46+.2*sin(i*3+viewTime*15),
+   (.35+.38*u)*(1-.48*v),items.cinder,{jet:true})
+ }else if(kind==='clamp'||kind==='skitter'){
+  for(const side of [-1,1]){
+   if(kind==='clamp'){
+    const gap=side*(age<0?.09+.117*u:.027);
+    stroke(.1,.18*side,.42,.29,gap,.42,'#c7dee5',.058);
+    for(let i=0;i<4;i++)stroke(.18+i*.038,gap,.41,.19+i*.038,gap-side*.067,.41,'#fff2a1',.023)
+   }else for(let i=0;i<3;i++)stroke(.14,.28*side,.39,.42+v*.17,side*(.14+i*.065),.18,'#8df9ff',.032)
+  }
+ }else if(kind==='bellows'){
+  if(age<0){
+   for(const side of [-1,1])project(at(.24,.26*side),z+.37,.25+u*.58,items.nozzle,{jet:true})
+  }else for(let i=0;i<(compact?20:46);i++){
+   const d=.32+5.4*((i*.618+viewTime*2.7)%1),point=at(d,d*.51*sin(2.4*i));
+   const h=z+.38-.085*d;
+   if(!blocksShot(point.x,point.y,h))project(point,h,.4+d*.17,i%3?items.cinder:items.nozzle,{jet:true})
+  }
+ }else if(kind==='rotary'){
+  for(let i=0;i<5;i++){
+   const t=viewTime*(10+31*u)+i*TAU/5;
+   project(at(.39,.21+.105*cos(t)),z+.56+.105*sin(t),.13,items.nozzle)
+  }
+ }else{
+  for(const side of [-1,1])project(at(.19,.32*side),z+.85,.29+.3*u,
+   kind==='whiteout'?items.iceShard:kind==='foreman'?items.nozzle:items.sun)
+ }
+}
 function projectTorch(p,segment,project,compact){
  const {at,phase,slope,range}=p.torch,age=clock-at;
  const dx=cos(p.angle),dy=sin(p.angle),z=p.z+.54;
@@ -4413,10 +4940,10 @@ function projectTorch(p,segment,project,compact){
   const heat=clamp(1+age/torchPrime);
   project(muzzle,z-.14,.24+.4*heat,items.jet);
   for(let i=0;i<9;i++){
-   const t=(viewTime*4+i*.38)%1,a=i*2.4,r=t*(.1+.23*heat);
+   const t=(viewTime*4+i*.38)%1,a=i*2.4,r=t*(.18+.26*heat);
    const x=muzzle.x+r*cos(a),y=muzzle.y+r*sin(a),h=z-.14+r*(i%3)-t*t*.29;
-   const tail=segment(null,x-.04*cos(a),y-.04*sin(a),h-.05*(1-t),null,0,0);
-   segment(tail,x,y,h,'#ffb233',.009,1-t*t)
+   const tail=segment(null,x-.07*cos(a),y-.07*sin(a),h-.08*(1-t),null,0,0);
+   segment(tail,x,y,h,'#ff9b1d',.015,1-t*t)
   }
   return
  }
@@ -4440,16 +4967,16 @@ function projectTorch(p,segment,project,compact){
   const pulse=8*d-viewTime*36;
   const x=p.x+dx*d+base*(muzzle.x-p.x),y=p.y+dy*d+base*(muzzle.y-p.y);
   const h=z+slope*d-.14*base;
-  project({x,y},h,r*(2.4+.55*sin(pulse)),items.jet,{jet:true});
+  project({x,y},h,r*(1.9+.43*sin(pulse)),items.jet,{jet:true});
   last=segment(last,x,y,h,'#5aefff',r*.52,.96);
-  // Taper individual tongues outward with the gas flow.
-  if(i%3===0&&d+.32<range){
-   const side=r*sin(pulse)*.82,rise=r*(.28+.65*cos(pulse));
-   segment(last,x+.32*dx+dy*side,y+.32*dy-dx*side,h+.32*slope+rise,'#208aff',r*.16,.67)
+  // Moving wisps soften the edge of the white core without changing its path.
+  if(!compact){
+   const side=r*sin(pulse)*.55,rise=r*(.2+.49*cos(pulse));
+   project({x:x+dy*side,y:y-dx*side},h+rise,r*(1.7+.55*cos(pulse*1.6)),items.plume,{jet:true})
   }
  }
 }
-function projectOrb(o,project,cs,sn,compact=false){
+function projectOrb(o,project,compact=false){
  if(o.gun===1){
   const {frames,trail,light}=boltsByTheme[layouts[mapId].theme];
   project(o,o.z,.38,frames[floor(viewTime*16)%frames.length],{light});
@@ -4460,8 +4987,40 @@ function projectOrb(o,project,cs,sn,compact=false){
   return
  }
  const tint=currentArt.flashes[6];
- project(o,o.z,.34,currentArt.rocket,{light:tint+'77',flip:o.vy*cs-o.vx*sn<0});
- for(let i=1;i<=4;i+=compact?2:1)project({x:o.x-o.vx*.019*i,y:o.y-o.vy*.019*i},o.z-o.vz*.019*i,.14-i*.022,null,{color:i<3?'#fffbd9':tint})
+ const shot=project(o,o.z,.34,currentArt.rocket,{light:tint+'77',rocket:true});
+ // End-on exhaust would stack between the shooter and the motor.
+ if(shot?.rocket.blend===1)return;
+ for(let i=1;i<=4;i+=compact?2:1){
+  const t=.019*(i+1);
+  project({x:o.x-o.vx*t,y:o.y-o.vy*t},o.z-o.vz*t,.22-i*.034,items.nozzle)
+ }
+}
+function rocketView(o,cs,sn,camera,forward,right,rise,aspect){
+ const vf=o.vx*cs+o.vy*sn,vr=o.vy*cs-o.vx*sn;
+ // Project the flight axis relative to this sightline, including perspective
+ // at the screen edges. A rocket aimed at the eye has no screen direction.
+ const along=clamp((vf*forward+vr*right+o.vz*rise)/
+  (hypot(vf,vr,o.vz)*hypot(forward,right,rise)||1),-1,1);
+ const side=sqrt(1-along*along);
+ const dx=camera.c*(vr*forward-vf*right)+camera.s*(vr*rise-o.vz*right);
+ const dy=vf*rise-o.vz*forward;
+ const angle=side<.1?0:atan2(dy,dx);
+ const length=1+(aspect-1)*clamp((side-.1)/.9),x=abs(cos(angle)),y=abs(sin(angle));
+ return {angle,length,width:length*x+y,height:length*y+x,
+  end:along<0?rocketNose:rocketMotor,blend:clamp((.55-side)/.45)}
+}
+function drawRocket(img,X,Y,s,view){
+ const {angle,length,end,blend}=view,w=s*length;
+ g.translate(X,Y);g.rotate(angle);
+ if(blend<1){
+  g.globalAlpha=min(1,(1-blend)*3);
+  g.drawImage(img,-w/2,-s/2,w,s)
+ }
+ if(blend){
+  const cap=s*(.55+.45*blend);
+  g.globalAlpha=blend;
+  g.drawImage(end,end===rocketNose?w/2-cap:-w/2,-s/2,cap,s)
+ }
 }
 function drawSprite(img,X,Y,wide,s){
  const x=round(X-wide*.5),y=round(Y-s*.5),w=max(1,round(wide)),h=max(1,round(s));
@@ -4514,7 +5073,7 @@ function damageCue(w,h,{age,angle,power}){
  const dy=-cos(angle),x=w/2,y=h*.51;
  const fade=clamp((age-.046)/.264),rear=clamp((dy-.65)/.35);
  g.save();g.globalAlpha=(1-fade*fade*(3-2*fade))*min(1,power);
- bloodArt.hit(g,w,h,angle);
+ bloodArt.hit(g,w,H,angle);
  g.translate(x,y);g.rotate(angle);g.scale(h/310,h/310);
  g.translate(0,22*rear*rear*(3-2*rear));
  poly('#360505',-10,-33,0,-46,10,-33);
@@ -4539,7 +5098,7 @@ function deathView(m,w,h,age){
  }
  if(m.flinch?.power&&m.flinch.age<.31)damageCue(w,h,m.flinch);
  g.globalAlpha=deathFade(age,.14,.66);
- rect(0,0,w,h,'#42000a7f');
+ rect(0,0,w,H,'#42000a7f');
  g.globalAlpha=deathFade(age,.485,.675);
  heavy('FRAGGED BY '+deathBy,w/2,h/2-18,2,bone,'center');
  txt(m.dead===awaitingResume?'WAITING TO RESPAWN':'RESPAWN IN '+Math.ceil(m.dead),w/2,h/2+10,1,gold,'center',0,2);
@@ -4560,6 +5119,11 @@ function reticle(w,h,marked){
 }
 function world(){
  g=ctx;
+ if(room?.ready&&nextIn){
+  drawResults(nextIn);
+  if(keys.Tab)tabScores(H,standings());
+  return false
+ }
  const w=W,h=H-50,m=me;
  // The server identifies the map in its first snapshot. Never bake or show
  // the previous arena while connecting, or render partly prepared geometry.
@@ -4568,7 +5132,7 @@ function world(){
   if(room&&!room.ready)hud(h);
   else{
    prepareScene(activeLevel);
-   if(room)drawStatus(h,m,false);
+   if(room)drawStatus(m,false);
    heavy('LOADING '+layouts[mapId].name,w/2,h/2,2,gold,'center')
   }
   return false
@@ -4608,14 +5172,16 @@ function renderView(m,look,quality,warmCells){
  const zoom=opts.shake&&finish?1-.19*clamp(age/.07)*clamp((.205-age)/.135):1;
  const camera=lens(w,h,look,opts.shake?kick*9:0,zoom);
  const {f,mid,c,s}=camera;
- const rw=round(w*quality),rh=round(h*quality);
- const dx=w/rw,dy=h/rh;
+ // Keep the original camera projection and reticle. Trace the additional
+ // floor rows behind the transparent gaps around the bronze HUD.
+ const rw=round(w*quality),rh=round(H*quality);
+ const dx=w/rw,dy=H/rh;
  const bins=Math.ceil(f/dx),stride=2*bins+1;
  if(fw!==rw||fh!==rh||displayWidth!==w||displayHeight!==h){
   fw=rw;fh=rh;displayWidth=w;displayHeight=h;
   reduced=quality===1?null:surface(rw,rh);
   frame=ctx.createImageData(rw,rh);depth=new Float32Array(rw*rh);
-  depthAt=depthLookup(depth,rw,rh,w,h);
+  depthAt=depthLookup(depth,rw,rh,w,H);
   pixels=new Uint32Array(frame.data.buffer);
   bearingKeys=new Uint16Array(rw*rh);skyRows=new Uint8Array(rw*rh);cachedPitch=null;
   rises=new Float64Array(rh);slopes=new Float64Array(rh)
@@ -4922,7 +5488,7 @@ function renderView(m,look,quality,warmCells){
  if(warmCells)return;
  if(reduced){
   if(!cached)reduced.putImageData(frame,0,0);
-  g.drawImage(reduced.canvas,0,0,w,h)
+  g.drawImage(reduced.canvas,0,0,w,H)
  }else g.putImageData(frame,0,0);
  // Keep the architecture and status overlay, but never draw stale actors,
  // pickups or shots during a connection retry or the between-map countdown.
@@ -4938,7 +5504,14 @@ function renderView(m,look,quality,warmCells){
  const point=camera.project(forward,right,z-eye);
  if(!point)return;
  const {X,Y,d}=point,s=extra.fragment?min(h*.046,f*size/d):extra.jet?min(h*.38,f*size/d):f*size/d;
- if(X+s<0||X-s>=w||Y+s<0||Y-s>=h)return;
+ if(extra.rocket){
+  const rocket=rocketView(p,cs,sn,camera,forward,right,z-eye,img.width/img.height);
+  const rx=s*rocket.width/2,ry=s*rocket.height/2;
+  const shot={X,Y,s,d,img,baseY:Y,light:extra.light,rocket,aspect:rocket.width};
+  if(X+rx>=0&&X-rx<w&&Y+ry>=0&&Y-ry<H)list.push(shot);
+  return shot
+ }
+ if(X+s<0||X-s>=w||Y+s<0||Y-s>=H)return;
  const base=extra.shadow&&camera.project(forward,right,surfaceZ(p.x,p.y,activeLevel,p.z??ground(p.x,p.y))-eye);
  list.push({X,Y,s,d,img,baseY:base?base.Y:Y,...extra})
  }
@@ -4972,7 +5545,8 @@ function renderView(m,look,quality,warmCells){
   }
   if(q.dead)continue;
   const tier=q.peer?0:botRoles[q.id].tier;
-  const height=heights[tier];
+  const crouch=q.strike?.age<0&&(q.strike.kind==='skitter'||q.strike.kind==='tusk');
+  const height=heights[tier]*(crouch?.72:1);
   const phase=tier&&room?.motion?room.motion.phase(q):q.anim;
   const hover=tier===4?.09+.035*sin(phase):0;
   const sprite=q.peer?null:currentArt.enemy(q,m,tier,clock,phase);
@@ -4986,15 +5560,35 @@ function renderView(m,look,quality,warmCells){
   project(d,ground(d.x,d.y)+.65+.09*sin(clock*3.6),.82+.035*sin(clock*5),collectibles.orbs[d.kind],{pickup:powers[d.kind].color,spark:2,shadow:true})
  }
  // Hand the close-up back to the world over the same fade interval.
+ if(stains)for(const p of stains.launched){
+  if(p.age<=.125)continue;
+  const size=heights[p.tier];
+  const center=p.z+p.lift+size/2;
+  // Carry the fist's rotation through one tumble. The painted collapse
+  // starts just before contact and ends on the monster's prone frame.
+  if(p.t===p.lifetime){
+   const img=currentArt.hurt(p.tier);
+   const turn=p.spin;
+   const c=abs(cos(turn)),s=abs(sin(turn));
+   const width=img.width*c+img.height*s,height=img.width*s+img.height*c;
+   project(p,center,size*height/img.height,img,{shadow:true,aspect:width/height,
+    half:{turn,squash:1,height,alpha:clamp((p.age-.125)/.065)}})
+  }else{
+   project(p,center,size,currentArt.enemy(p,m,p.tier),{shadow:true})
+  }
+ }
  if(stains)for(const part of stains.halves){
   if(part.age<=.125)continue;
-  const img=part.img??=currentArt.half(part.tier,part.angle,part.side,part.ink);
-  const u=part.progress,unit=heights[part.tier]/128;
-  const turn=part.side*u*(img.width>img.height*1.25?Math.PI:Math.PI/2);
-  const squash=1-.34*clamp((u-.72)/.28);
+  const img=part.img??=currentArt.half(part);
+  const u=part.progress,head=part.kind==='head',unit=heights[part.tier]/128*(head?1.15:1);
+  const flip=part.kind==='half'&&img.width>img.height*1.25;
+  const turn=head?part.spin:part.side*u*(flip?Math.PI:Math.PI/2);
+  const squash=head?1:part.kind==='body'?1-.54*u-.15*sin(Math.PI*u):1-.34*clamp((u-.72)/.28);
   const c=abs(cos(turn)),s=abs(sin(turn));
   const width=img.width*c+img.height*s,height=(img.width*s+img.height*c)*squash;
-  project(part,part.z+part.lift+height*unit/2,height*unit,img,
+  // Roll on the rounded outline, not the transparent corners of the sprite.
+  const extent=head?Math.hypot(img.width*s,img.height*c):height;
+  project(part,part.z+part.lift+extent*unit/2,height*unit,img,
    {shadow:true,aspect:width/height,half:{turn,squash,height,alpha:clamp((part.age-.125)/.065)}})
  }
  for(const p of corpses){
@@ -5037,11 +5631,22 @@ function renderView(m,look,quality,warmCells){
  }
  for(const p of players)if(!p.dead){
   if(p.laser)powerArt.projectLaser(p,segment,project,clock);
-  if(p.torch)projectTorch(p,segment,project,quality<.4)
+  if(p.torch)projectTorch(p,segment,project,quality<.4);
+  if(p.strike)projectStrike(p,segment,project,quality<.4)
  }
+ for(const o of zones)projectZone(o,segment,project,quality<.4);
+ for(const o of rocketBursts)projectRocketBurst(o,segment,project,quality<.4);
  for(const o of orbs){
   if(o.wave)powerArt.projectWave(o,segment,quality<.4,botRoles[veilId],waveRadius(o));
-  else projectOrb(o,project,cs,sn,quality<.4)
+  else if(o.shape){
+   const blade=o.shape==='manta',shard=o.shape==='whiteout',round=o.shape==='foreman';
+   project(o,o.z,blade?.59:shard?.38:round?.21:.46,blade?items.crescent[+(o.wing<0)]:shard?items.iceShard:round?items.nozzle:items.sun);
+   for(let i=1;i<=4;i++){
+    const t=.013*i;
+    project({x:o.x-t*o.vx,y:o.y-t*o.vy},o.z-t*o.vz,(5-i)*.067,
+     blade||shard?items.plume:round?items.nozzle:items.sun)
+   }
+  }else projectOrb(o,project,quality<.4)
  }
  for(const r of rails){
   // Clip the world beam to the same depth buffer as the other sprites.
@@ -5101,8 +5706,8 @@ function renderView(m,look,quality,warmCells){
  // Keep close-up fragments from covering the reward as they pass the eye.
  for(let p of particles)project(p,p.z,p.size,null,{color:p.c,fragment:true,blood:p.blood});
  list.sort((a,b)=>a.landmark?-1:b.landmark?1:b.d-a.d);
- g.save();g.beginPath();g.rect(0,0,w,h);g.clip();
- for(let {X,Y,s,d,img,q,corpse,half,light,pickup,spark,landmark,shadow,color,blood,aspect,baseY,rail,stroke,flip,rift,blast} of list){
+ g.save();g.beginPath();g.rect(0,0,w,H);g.clip();
+ for(let {X,Y,s,d,img,q,corpse,half,light,pickup,spark,landmark,shadow,color,blood,aspect,baseY,rail,stroke,rocket,rift,blast} of list){
  if(stroke){
   const {last,tint,alpha}=stroke,size=clamp(s,.7,5);
   g.globalAlpha=alpha;
@@ -5127,14 +5732,15 @@ function renderView(m,look,quality,warmCells){
  let wide=s*(aspect||(img?img.width/img.height:1)),l=max(0,floor(X-wide*.5-aura)),r=min(w,Math.ceil(X+wide*.5+aura));
  if(l>=r)continue;
  if(color){
-  if(X>=0&&X<w&&Y>=0&&Y<h&&depthAt(floor(X),floor(Y))>=d){
+  if(X>=0&&X<w&&Y>=0&&Y<H&&depthAt(floor(X),floor(Y))>=d){
    if(blood)bloodArt.drop(g,X,Y,s,color,blood);
    else rect(l,Y,r-l,max(1,s),color)
   }
   continue
  }
  // Clip each sprite to the nearest visible step, including partial cover.
- let y0=max(0,floor(Y-s*.52-aura)),y2=min(h,Math.ceil(max(Y+s*.52+aura,baseY+wide*.1)));
+ const halfHeight=rocket?s*rocket.height*.5:s*.52;
+ let y0=max(0,floor(Y-halfHeight-aura)),y2=min(H,Math.ceil(max(Y+halfHeight+aura,baseY+wide*.1)));
  if(y0>=y2)continue;
  // Skip hidden sprites before touching the canvas. Adjacent columns
  // sharing a depth texel have the same silhouette even at steep pitch.
@@ -5147,7 +5753,7 @@ function renderView(m,look,quality,warmCells){
      g.save();visible=true;
      // A plain image wholly in view needs no extra clipping path. Keep
      // masks for effects, shadows and anything crossing a depth boundary.
-     clip=!(end&&start===l&&last===y2&&!aura&&!shadow&&!q&&!rift&&!flip&&!img?.flip);
+     clip=!(end&&start===l&&last===y2&&!aura&&!shadow&&!q&&!rift&&!img?.flip);
      if(clip)g.beginPath()
     }
     if(clip)g.rect(start,y0,min(i,r)-start,last-y0)
@@ -5176,14 +5782,14 @@ function renderView(m,look,quality,warmCells){
   powerArt.aura(g,img,powerKind,X,Y,wide,s,viewTime);
   g.restore();continue
  }
- if(flip||img.flip){g.translate(2*X,0);g.scale(-1,1)}
+ if(img.flip){g.translate(2*X,0);g.scale(-1,1)}
  if(rift!=null){drawRift(img,X,Y,s,baseY,rift);g.restore();continue}
  if(half){
   g.globalAlpha=half.alpha;
   g.beginPath();g.ellipse(X,baseY,wide*.42,wide*.075,0,0,TAU);g.fillStyle='#10091496';g.fill();
   const scale=s/half.height;
   g.translate(X,Y);g.scale(scale,scale*half.squash);g.rotate(half.turn);
-  g.drawImage(img,-img.width/2,-img.height/2);
+  drawSprite(img,0,0,img.width,img.height);
   g.restore();continue
  }
  if(shadow){g.beginPath();g.ellipse(X,baseY,wide*.45,wide*.1,0,0,TAU);g.fillStyle='#10091496';g.fill()}
@@ -5212,6 +5818,7 @@ function renderView(m,look,quality,warmCells){
  }
  let brow;
  if(q&&!q.peer)brow=drawEnemy(g,img,layout.theme,q,viewTime,X,Y,wide,s,glow);
+ else if(rocket)drawRocket(img,X,Y,s,rocket);
  else drawSprite(img,X,Y,wide,s);
  if(powerKind)powerArt.aura(g,img,powerKind,X,Y,wide,s,viewTime);
  if(q&&!room){
@@ -5252,7 +5859,7 @@ function renderView(m,look,quality,warmCells){
 
  }
  }
- let vig=g.createRadialGradient(w/2,h/2,h*.33,w/2,h/2,w*.59);vig.addColorStop(0,'#09030700');vig.addColorStop(1,'#0e0309b0');rect(0,0,w,h,vig);
+ let vig=g.createRadialGradient(w/2,h/2,h*.33,w/2,h/2,w*.59);vig.addColorStop(0,'#09030700');vig.addColorStop(1,'#0e0309b0');rect(0,0,w,H,vig);
  for(let i=0;i<fighters.length;i++){
   const {X,Y,s,d,q}=fighters[i];
   if(!q.peer)continue;
@@ -5289,12 +5896,12 @@ function renderView(m,look,quality,warmCells){
   scenery.drawCable(g,w,h,target,m.cable,glow,muzzle.glove)
  }
  }
- if(flash>0){g.globalAlpha=flash;rect(0,0,w,h,'#ffcf50');g.globalAlpha=1}
+ if(flash>0){g.globalAlpha=flash;rect(0,0,w,H,'#ffcf50');g.globalAlpha=1}
  if(ouch>0){
   if(m.flinch)damageCue(w,h,m.flinch);
   else{
    // Older arenas send health changes without a direction.
-   g.globalAlpha=ouch*1.6;bloodArt.hit(g,w,h);g.globalAlpha=1
+   g.globalAlpha=ouch*1.6;bloodArt.hit(g,w,H);g.globalAlpha=1
   }
  }
  if(holdsPower(m)&&!empowered(m)){
@@ -5302,13 +5909,13 @@ function renderView(m,look,quality,warmCells){
  }
  if(empowered(m)){
   // Keep the reticle, HUD and white eyes at full contrast above the tint.
-  g.save();g.globalCompositeOperation='multiply';rect(0,0,w,h,'#ff6165');
+  g.save();g.globalCompositeOperation='multiply';rect(0,0,w,H,'#ff6165');
   g.globalCompositeOperation='source-over';
   const pulse=berserkPulse(viewTime);
   g.globalAlpha=.8+.2*pulse;
   const burn=g.createRadialGradient(w/2,h/2,h*.14,w/2,h/2,w*(.58-.06*pulse));
   burn.addColorStop(0,'#ff00001e');burn.addColorStop(1,'#da0014ad');
-  rect(0,0,w,h,burn);g.restore()
+  rect(0,0,w,H,burn);g.restore()
  }
  if(!finish&&(!room||canGrapple))ready=hookTarget(m,look);
  if(!finish)reticle(w,h,hit>0&&(m.marker||'#ff3e1b'));
@@ -5325,48 +5932,6 @@ function renderView(m,look,quality,warmCells){
  }
  g.restore();hud(h,pickupAge,ready,meleeReady,focus,close);return !cached
 }
-// The grapnel's two hooked blades flank a central spike. Bake each palette
-// once at HUD resolution so the only moving part is the recharge gauge.
-const grapnel=[false,true].map(ready=>sprite(29,30,()=>{
- const colors=ready
-  ?{'#':'#190e09',W:'#fff5cc',C:'#ffdc73',S:'#f9a526',s:'#913e0c',G:'#ffe594'}
-  :{'#':'#100f15',W:'#d9d4ca',C:'#a39a91',S:'#716777',s:'#443e4a',G:'#b97937'};
- const rows=[
-  '..............#',
-  '..............W',
-  '..............W',
-  '.............#W#',
-  '......###....#W#....###',
-  '......W#.....CWC.....#W',
-  '....#WS......CWC......SW#',
-  '...#WW#.....#CWC#.....#WW#',
-  '..#WWS#.....#SWS#.....#SWW#',
-  '.#WWSS#.....#SWS#.....#SSWW#',
-  '.#WCssS.....#SWS#.....SssCW#',
-  '.WWC#.#......SWS......#.#CWW',
-  '#CCS#........SWS........#SCC#',
-  '#CCSS........SWS........sSCC#',
-  '#CsSW.......#SSS#.......SSsC#',
-  '#ssSWW#....##CSC##....#WWSss#',
-  '.#ssSWW##.##WCSCW##.##WWSss#',
-  '..#ssSSCCWWSCsSsCCWWCCSSss#',
-  '...#ssssSSSSSsSsSSSSSssss#',
-  '.....##sssssssssssssss##',
-  '...........#sSSSs#',
-  '............#SSss',
-  '...........#GGGGG#',
-  '...........#GGGGG#',
-  '............#SSs#',
-  '............#SSs#',
-  '...........#WS#SW#',
-  '...........#S#.#S#',
-  '...........#sW#Ws#',
-  '............#sss#'
- ];
- rows.forEach((row,y)=>[...row].forEach((key,x)=>{
-  if(key!=='.')rect(x,y,1,1,colors[key])
- }))
-}));
 // Scores need only the faces. Load the directional suits on match entry.
 let pilotRow,pilotLoad,suitArt;
 async function playerImage(source){
@@ -5522,105 +6087,73 @@ function drawDrop(p,h){
   poly(color,ax+dx*size,ay+dy*size,ax-dy*size,ay+dx*size,ax+dy*size,ay-dx*size)
  }
 }
-// Health, ammunition and score typically persist for many frames. Draw
-// the moving portrait and recovery indicator over this strip each frame.
-let statusStrip,statusKey,statusGeometry,panel;
-// Keep the portrait, weapon grid and hook at native size. Narrow screens
-// give up the spare space around the four counters, never glyph columns.
-function statusLayout(width){
- const origin=round(width/2)-320;
- const inset=-origin,divider=134+round(max(0,inset)*.48);
- const ammo=round((inset+divider)/2),health=round((divider+228)/2);
- const armor=386,hook=466,frags=round((506+width-origin)/2);
- return {origin,divider,ammo,health,armor,hook,frags,ammoSpan:ammo-inset-12,healthSpan:228-health-10}
-}
-function paintStatus(p,{origin,divider,ammo,health,armor,frags}){
- g.save();g.translate(origin,0);
- const edges=[-origin,divider,228,294,346,426,506,W-origin];
- for(let i=1;i<edges.length;i++)panel.statusPlate(g,edges[i-1],edges[i]);
- bevel(295,2,50,46,'#20191a','#361b14','#a79079');
- if(p.gun===fang)panel.statusCounter(ammo,'MELEE',weaponNames[fang]);
- else{
-  const magazine=p.mag?.[p.gun],busy=reloading(p);
-  // Leave room for two digits and the plate rim, even on narrow screens.
-  const icon=collectibles.ammo[p.gun],scale=min(min(32,ammo+origin-28)/icon.width,28/icon.height);
-  const w=round(icon.width*scale),h=round(icon.height*scale);
-  g.drawImage(icon,ammo-24-w,round(20-h/2),w,h);
-  if(magazine!=null)heavy(boosted(p)?'INF':'/'+(p.ammo[p.gun]-magazine),ammo+38,14,1.5,bone,'center',1);
-  panel.statusCounter(ammo,magazine??p.ammo[p.gun],busy?'RELOAD':weaponNames[p.gun])
- }
- panel.statusCounter(health,p.hp,'HEALTH','health');
- panel.statusCounter(armor,p.armor,'ARMOR','armor');
- let caption='FRAGS';
- if(streak>=2){
-  const suffix=streak+' STREAK';
-  caption=frags-506>=66?'FRAGS / '+suffix:suffix
- }
- panel.statusCounter(frags,p.kills,caption,'frags');
- bevel(246,6,44,38,'#171317','#242027','#887e74');
- for(let j=0;j<slots.length;j++){
-  const x=j?254+((j-1)%3)*14:237,y=j===0?19:j<=3?10:28;
-  const k=slots[j],selected=k===p.gun;
-  if(selected)bevel(x-6,y-2,13,16,'#ffe48a','#ffb41e','#7c4509');
-  else if(j)bevel(x-6,y-2,13,16,'#51494b','#322d32','#171419');
-  txt(j,x,y,1.5,selected?'#2d1907':k===fang?bone:supply(p,k)?tierColors[j-1]:p.owned&(1<<k)?dim:'#8d8381','center',1)
- }
- g.restore()
-}
-function drawStatus(h,p,showHeat){
- const key=[W,mapId,p.gun,p.ammo,p.mag?.[p.gun],boosted(p),p.owned,p.hp,p.armor,p.kills,streak].join('|');
+// Paint counters in the artwork's pixel coordinates, independently of
+// scenery resolution. CSS scales the whole strip without reflowing slots.
+const statusCanvas=document.getElementById('status');
+let statusStrip,statusKey,panel;
+function drawStatus(p,showHeat){
+ const capacity=p.spawnHealth??(100+2*round(25*crowdPressure(32)));
+ const key=[mapId,p.gun,p.ammo,p.mag?.[p.gun],boosted(p),p.owned,p.hp,capacity,p.armor,p.kills,streak].join('|');
+ const previous=g;
  if(key!==statusKey){
-  if(statusStrip?.canvas.width!==W)statusStrip=surface(W,50);
-  const previous=g;
-  g=statusStrip;g.imageSmoothingEnabled=false;
-  statusGeometry=statusLayout(W);
-  paintStatus(p,statusGeometry);
-  g=previous;statusKey=key
+  statusStrip??=surface(statusCanvas.width,statusCanvas.height);
+  g=statusStrip;
+  panel.paintStatus(g,p,capacity,streak,collectibles.ammo);
+  statusKey=key
  }
- g.drawImage(statusStrip.canvas,0,h);
- const {origin,ammo,health,ammoSpan,healthSpan,hook}=statusGeometry;
- g.save();g.translate(origin,h);
+ g=statusCanvas.getContext('2d');
+ g.clearRect(0,0,statusCanvas.width,statusCanvas.height);
+ g.drawImage(statusStrip.canvas,0,0);
  if(!p.dead&&reloading(p)){
-  rect(ammo-ammoSpan,3,2*ammoSpan,2,'#451719');
-  rect(ammo-ammoSpan,3,round(2*ammoSpan*clamp(1-p.cool/reloadTime(p))),2,gold)
+  rect(166,106,198,5,'#451719');
+  rect(166,106,round(198*clamp(1-p.cool/reloadTime(p))),5,gold)
  }
  if(secondWindActive()&&!p.dead&&p.recovery<recoveryTarget){
-  rect(health-healthSpan,3,2*healthSpan,2,'#451719');
-  rect(health-healthSpan,3,floor(2*healthSpan*p.recovery/recoveryTarget),2,'#ff815e')
+  rect(827,117,120,5,'#451719');
+  rect(827,117,floor(120*p.recovery/recoveryTarget),5,'#ff815e')
  }
  panel.portrait(g,p,clock,medal,pain,smirk,streak,yawHit);
  if(showHeat||arenaWaiting()||!activeLevel.cells){
-  scenery.drawMeters({rect,glow},p,clock,hookDelay,room?p.danger:underPressure(p),showHeat,hook);
-  g.drawImage(grapnel[+((p.hookReady??0)<=clock)],hook-14,3)
+  scenery.drawMeters({rect,glow},p,clock,hookDelay,room?p.danger:underPressure(p),showHeat);
+  g.drawImage(panel.grapnel[+((p.hookReady??0)<=clock)],1748,63,46,47)
  }
- g.restore()
+ g=previous;
+ // A paused match is composited below the menu dimmer.
+ if(menuCanvas){
+  const width=min(W,H*1.995),height=width*201/2111;
+  g.drawImage(statusCanvas,(W-width)/2,H-height,width,height)
+ }
 }
-function throne(center,h,solo=false){
- panel.throne(g,center,h,W,solo,tNow,recap,roundId,mapId,nextIn,winner,champion,layouts[nextMap()])
+function drawResults(count){
+ const current=layouts[mapId],next=layouts[nextMap()];
+ const result=recap.result??{outcome:roundOutcome()};
+ const rows=standings().map(p=>({
+  name:p===me?'YOU':human(p)?seatName(p):seatName(p)+' '+combatName(p),self:p===me,
+  color:p===me?gold:palette(p)[1],kills:p.kills,deaths:p.deaths
+ }));
+ drawRecap(g,W,H,current,next,result,rows,count);
+ // Keep a winner portrait in the empty gateway if its illustration is unavailable.
+ if(room&&!recapArt.peek(next.sheet)){
+  g.save();g.translate(0,round(H*.32)-20);
+  panel.throne(g,W*.75,H,W,true,tNow,recap,roundId,mapId,nextIn,winner,champion,next);
+  g.restore()
+ }
+ if(mode!=='play'&&room)return;
+ const label=current.name+'. '+(result.description??result.outcome)+'. '+next.name+' in '+count+
+  (room?'.':'. Escape returns to the menu.');
+ if(screenEl.getAttribute('aria-label')!==label)screenEl.setAttribute('aria-label',label)
 }
 function hud(h,pickupAge,ready,meleeReady,focus,close){
  const p=me,showHeat=p.heat!=null&&!p.dead&&!arenaWaiting();
- drawStatus(h,p,showHeat);
+ drawStatus(p,showHeat);
  // Keep the grab clear of combat banners and pickup markers.
  if(p.finish&&!arenaWaiting())return;
- const title=layouts[mapId].name,upcoming=layouts[nextMap()].name;
+ const title=layouts[mapId].name;
  const seconds=room?secondsLeft:floor(clock);
  const timer=floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
  const urgent=room&&seconds<=10;
  const accent=urgent?'#ff583e':gold;
  const order=standings();
- if(room?.ready&&nextIn){
-  // Keep the result clear of the second leaderboard column on narrow displays.
-  const edge=W-12-Math.ceil(order.length/16)*scoreColumnWidth;
-  const outcome=recap.result?.outcome??roundOutcome();
-  throne(edge>=368?min(W/2,edge-184):W/2,h);
-  if(edge>=368)leaderboard(order);
-  recap.drawIntermission(edge>=368?min(W/2,edge-184):W/2,h/2,title,upcoming,nextIn,outcome);
-  const status=title+'. '+(recap.result?.description??outcome)+'. Next map '+upcoming+' in '+nextIn;
-  if(screenEl.getAttribute('aria-label')!==status)screenEl.setAttribute('aria-label',status);
-  tabScores(h,order);
-  return
- }
  const center=order.length>16?min(W/2,W-scoreInset-2*scoreColumnWidth-84):W/2;
  if(!room||room.ready){
   drawClock(center,title,timer,accent);
@@ -5656,6 +6189,7 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
  }
  else if(!p.dead&&p.armor>=armorCap&&drops.some(d=>d.k==='a'&&d.t<=0&&inReach(p,d)))heavy('ARMOR FULL',center,45,2,'#55dfed','center');
  const guard=spawnGuard(p),shielded=p.immune>0&&!p.dead;
+ const aboveHud=H-Math.ceil(min(W*201/2111,H*.19));
  if(showPowerStatus()){
   const remaining=powerDrop.until-clock;
   const waiting=!powerDrop.holder&&powerDrop.x==null;
@@ -5664,7 +6198,7 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
   const label=waiting?kind+' IN '+max(1,Math.ceil(remaining-1e-8))+'S':
    mine?name+'  /  '+max(1,Math.ceil(remaining))+'S':kind+' DROP';
   if(mine||waiting||remaining>orbLife-2){
-   const y=h-(shielded||guard?56:30);
+   const y=aboveHud-(shielded||guard?56:30);
    // Leave the hands visible through the catch, then fade in the timer.
    g.save();
    if(mine&&pickupAge!=null)g.globalAlpha=clamp((pickupAge-.45)*4);
@@ -5680,9 +6214,9 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
  if((shielded||guard)&&!arenaWaiting()){
   const width=round(96*(guard||clamp(p.immune/spawnShield)));
   const label=guard?'GUARD '+Math.ceil(100*guard)+'%':'SPAWN SHIELD';
-  rect(W/2-51,h-28,102,21,'#041323de');
-  txt(label,W/2,h-24,1,guard?'#92ffcf':'#91faff','center',1);
-  rect(W/2-48,h-14,96,3,'#244754');rect(W/2-48,h-14,width,3,guard?'#58efb9':'#67efff')
+  rect(W/2-51,aboveHud-28,102,21,'#041323de');
+  txt(label,W/2,aboveHud-24,1,guard?'#92ffcf':'#91faff','center',1);
+  rect(W/2-48,aboveHud-14,96,3,'#244754');rect(W/2-48,aboveHud-14,width,3,guard?'#58efb9':'#67efff')
  }
  if(showHeat&&!p.pound){
   const onlineMoves=!room||canGrapple;
@@ -5872,7 +6406,7 @@ function audioInit(){
  try{ac=new AudioContext()}catch{return}
  bus=ac.createGain();bus.gain.value=.44;
  muffled=ac.createBiquadFilter();muffled.type='lowpass';muffled.frequency.value=1500;muffled.connect(bus);
- let comp=ac.createDynamicsCompressor();bus.connect(comp);comp.connect(ac.destination);loadSamples(menuSound);
+ let comp=ac.createDynamicsCompressor();bus.connect(comp);comp.connect(ac.destination);
  soundBank.set('cursor',makeCursorSound(ac));
  }
  if(ac.state==='suspended')ac.resume().catch(()=>{})
@@ -5961,8 +6495,24 @@ function loadEffects({bakeSpatialSounds,calls,samples,forgeShot}){
   soundBank.set(name,{buffer:clip,level:.74,tail:.18,last:-1})
  }
 }
+// Start fetching on cursor movement. Coalesce confirmations during a cold
+// load and discard stale clicks if the menu has already closed.
+let menuLoading=false,confirmUntil=0;
+function prepareMenuSound(confirm){
+ if(confirm)confirmUntil=ac.currentTime+.3;
+ if(menuLoading)return;
+ menuLoading=true;
+ import('./menu.json').then(({default:samples})=>{
+  loadSamples(samples);
+  if(ac.currentTime<confirmUntil&&mode==='menu'&&!document.hidden)sound('menu')
+ }).catch(()=>{menuLoading=false})
+}
 function sound(name,vol=1,where=null,listener=me,pitch=1){
  if(!ac||!opts.sound||vol<=0)return;
+ if((name==='menu'||name==='cursor')&&!soundBank.has('menu')){
+  prepareMenuSound(name==='menu');
+  if(name==='menu')return
+ }
  const spatial=where&&where!==listener,t=ac.currentTime;
  let output=bus,balance=0;
  if(spatial){
@@ -6338,20 +6888,28 @@ async function prepareScenery(level){
  if(layout.theme)level.lowerMini=mapFloor(level,true);
  await yieldPaint();
 }
+let drawRecap;
 const match=matchLoader(async()=>{
  const view=import('./weapon-view.js');
  // Warm the address book in parallel with shared art, before matchmaking.
  const index=offline?null:import('./media.js');
  const audio=window.AudioContext?import('./match-audio.js'):null;
  const art=import('./power-effects.js');
+ // Restore the compact atlas to the mockup's coordinates once, before
+ // extracting the strip, meters and wrist with integer source rectangles.
+ const bronzeArt=playerImage(import('./bronze-hud.webp?inline')).then(image=>{
+  const atlas=surface(2111,353);
+  atlas.drawImage(image,0,0,2111,353);
+  return atlas.canvas
+ });
  const relics=playerImage(import('./landmarks.webp?inline'));
  const loot=playerImage(import('./collectibles.webp?inline'));
  const launch=playerImage(import('./launch.webp?inline'));
  const gates=playerImage(import('./portals.webp?inline')).then(portalPixels);
  const suits=offline?null:playerImage(import('./suits-play.webp?inline'));
  const angles=offline?null:playerSheet(import('./avatars/originals.webp?inline'),40);
- const [effects,body,turns,renderer,visuals,sheet,gatePixels,launchSheet,environmentArt,relicSheet]=await Promise.all([
-  audio,suits,angles,view,art,loot,gates,launch,import('./environments.js'),relics,loadPilots(),loadRoster.arsenal(),index
+ const [effects,body,turns,renderer,visuals,sheet,gatePixels,launchSheet,environmentArt,relicSheet,bronze]=await Promise.all([
+  audio,suits,angles,view,art,loot,gates,launch,import('./environments.js'),relics,bronzeArt,loadPilots(),loadRoster.arsenal(),index
  ]);
  scenery=environmentArt;
  landmarks=relicSheet;
@@ -6360,10 +6918,13 @@ const match=matchLoader(async()=>{
  combatLights=scenery.weaponLights(lightSize);
  bloodArt=scenery.createBlood(D,surfaceZ);
  const savedSeed=seed;
- panel=scenery.matchPanel({rect,glow,bevel,gradient,stud,skull,sprite,surface,txt,heavy,
+ panel=scenery.matchPanel({rect,glow,bevel,gradient,bronze,skull,surface,sprite,txt,heavy,
+  armorCap,slots,tierColors,supply,reloading,boosted,dim,
   palette,frenzy,empowered,human,pilotRow,bloodArt,king:scenery.king(landmarks),colors,gold,bone,fire,breakSeconds});
  seed=savedSeed;
- recap=scenery.createRoundSummary({rect,txt,heavy,trophy,gradient,dim,gold,bone,fire,milestones,breakSeconds});
+ recap=scenery.createRoundSummary();
+ recapArt=pageCache(2,sheet=>playerImage(media(sheet+'-gate')));
+ drawRecap=scenery.createRecapView({surface,rect,txt,heavy,trophy,gradient,bone,gold,fire,recapArt});
  drawEnemy=scenery.createEnemyLighting(surface);
  combatHint=scenery.combatHints(learnedMoves);
  portals=gatePixels;
@@ -6372,7 +6933,7 @@ const match=matchLoader(async()=>{
  powerArt=visuals.createPowerEffects(surface,powers,{prism:items.prism,skirmisherCharge,laserFade});
  ({equipArt,pickupFrames}=renderer);
  collectibles=renderer.collectibleArt(surface,sheet,ammoColors,powers,supplyColors);
- drawWeapon=renderer.createWeaponView(surface,collectibles);
+ drawWeapon=renderer.createWeaponView(surface,collectibles,bronze);
  ({model,modelAspect,firingFrame,createPilotMotion,mapSprites}=renderer);
  if(body)suitArt={body:tintedSprites(body,surface,128,160,40),base:tintedSprites(body,surface,40),
   faces:(paint,i)=>headPage.peek(i>>3).faces(paint,i%8),
@@ -6515,8 +7076,6 @@ joinForm.onsubmit=e=>{
   })
  })
 };
-if(offline)recapArt=pageCache(2,sheet=>playerImage(media(sheet+'-gate')));
-const drawOfflineRecap=offline?createOfflineRecap({surface,rect,txt,heavy,trophy,gradient,bone,gold,fire,recapArt}):null;
 function action(){
  if(page==='end')return;
  audioInit();const s=names[page][sel];
@@ -6739,17 +7298,7 @@ function drawMenu(){
  // showing the leaderboard or loading its character portraits.
  if(connectRoom&&!records&&page==='home'&&!joinDialog.open&&!loading.open)loadRecords();
  buttons=[];g=ctx;menuTransform=null;
- if(page==='end'){
-  const current=layouts[mapId],next=layouts[nextMap()],count=max(1,Math.ceil(recapTime));
-  const rows=standings().map(p=>({
-   name:p===me?'YOU':seatName(p)+' '+combatName(p),self:p===me,
-   color:p===me?gold:palette(p)[1],kills:p.kills,deaths:p.deaths
-  }));
-  drawOfflineRecap(g,W,H,current,next,recap.result,rows,count);
-  const label=recap.result.description+'. '+next.name+' in '+count+'. Escape returns to the menu.';
-  if(screenEl.getAttribute('aria-label')!==label)screenEl.setAttribute('aria-label',label);
-  return
- }
+ if(page==='end')return drawResults(max(1,Math.ceil(recapTime)));
  if(page==='pause'||((page==='options'||page==='controls')&&from==='pause')){world();rect(0,0,W,H,'#0e060ade')}
  else art();
  if(!mobileHome.hidden)return;
@@ -7021,8 +7570,14 @@ function loop(time){
   if(!layouts[id].tiles)requestLayout(id);
   else prepareScene(prepareMap(id,!!layouts[id].pillars&&players.length>=perimeterAt))
  }
+ const intermission=!!(room?.ready&&nextIn);
+ if(showingRecap!==intermission){
+  showingRecap=intermission;
+  screenEl.toggleAttribute('data-recap',intermission);
+  resize()
+ }
  if(menuCanvas!==(mode==='menu')){
-  menuCanvas=mode==='menu';resize();lastMenu=-99
+  menuCanvas=mode==='menu';statusCanvas.hidden=menuCanvas;resize();lastMenu=-99
   if(menuCanvas&&invitePending)inviteBanner.hidden=true
  }
  if(menuCanvas){if(time-lastMenu>=32){drawMenu();lastMenu=time}}

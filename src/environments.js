@@ -1,6 +1,7 @@
 export {matchPanel} from './match-panel.js';
 export {lightScale,bakeLights,weaponLights} from './lighting.js';
 export {relicFrames,king,animateChamber,plumeFrames} from './relics.js';
+export {createRecapView} from './recap-view.js';
 export {createRoundSummary} from './round-summary.js';
 export {createBlood} from './blood.js';
 export {drawCable} from './grapple-view.js';

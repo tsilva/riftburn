@@ -1,27 +1,84 @@
 // Only load the in-match panel and end-of-round artwork on match intent.
-export function matchPanel({rect,glow,bevel,gradient,stud,skull,sprite,surface,txt,heavy,
+export function matchPanel({rect,glow,bevel,gradient,bronze,skull,surface,sprite,txt,heavy,
+ armorCap,slots,tierColors,supply,reloading,boosted,dim,
  palette,frenzy,empowered,human,pilotRow,bloodArt,king,colors,gold,bone,fire,breakSeconds}){
 const {round,floor,sin,cos,min}=Math;
 const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(v,hi));
-// Bake the mottled metal once. Clip the end plates to the viewport, but
-// keep all the hardware and markings at the native pixel resolution.
-const bar=sprite(640,50,()=>{
- rect(0,0,640,50,gradient(0,50,'#595456','#403c41','#302e36'));
-},24);
-function statusPlate(g,left,right){
- const width=right-left;
- bevel(left,0,width,50,'#c5b7a3','#847d77','#100e12');
- bevel(left+1,1,width-2,48,'#938c85','#3c373d','#242027');
- for(let x=left+2;x<right-2;x+=bar.width){
-  const w=min(bar.width,right-2-x);
-  g.drawImage(bar,0,2,w,46,x,2,w,46)
+// The grapnel's two hooked blades flank a central spike. Bake each palette
+// once at HUD resolution so the only moving part is the recharge gauge.
+const grapnel=[false,true].map(ready=>sprite(29,30,()=>{
+ const colors=ready
+  ?{'#':'#190e09',W:'#fff5cc',C:'#ffdc73',S:'#f9a526',s:'#913e0c',G:'#ffe594'}
+  :{'#':'#100f15',W:'#d9d4ca',C:'#a39a91',S:'#716777',s:'#443e4a',G:'#b97937'};
+ const rows=[
+  '..............#',
+  '..............W',
+  '..............W',
+  '.............#W#',
+  '......###....#W#....###',
+  '......W#.....CWC.....#W',
+  '....#WS......CWC......SW#',
+  '...#WW#.....#CWC#.....#WW#',
+  '..#WWS#.....#SWS#.....#SWW#',
+  '.#WWSS#.....#SWS#.....#SSWW#',
+  '.#WCssS.....#SWS#.....SssCW#',
+  '.WWC#.#......SWS......#.#CWW',
+  '#CCS#........SWS........#SCC#',
+  '#CCSS........SWS........sSCC#',
+  '#CsSW.......#SSS#.......SSsC#',
+  '#ssSWW#....##CSC##....#WWSss#',
+  '.#ssSWW##.##WCSCW##.##WWSss#',
+  '..#ssSSCCWWSCsSsCCWWCCSSss#',
+  '...#ssssSSSSSsSsSSSSSssss#',
+  '.....##sssssssssssssss##',
+  '...........#sSSSs#',
+  '............#SSss',
+  '...........#GGGGG#',
+  '...........#GGGGG#',
+  '............#SSs#',
+  '............#SSs#',
+  '...........#WS#SW#',
+  '...........#S#.#S#',
+  '...........#sW#Ws#',
+  '............#sss#'
+ ];
+ rows.forEach((row,y)=>[...row].forEach((key,x)=>{
+  if(key!=='.')rect(x,y,1,1,colors[key])
+ }))
+}));
+function paintStatus(g,p,capacity,streak,ammo){
+ const fang=slots[0];
+ statusPlate(g,p.hp/capacity,p.armor/armorCap);
+ if(p.gun===fang||reloading(p)){
+  heavy(p.gun===fang?'MELEE':'RELOAD',265,69,4.5,gold,'center')
+ }else{
+  const magazine=p.mag?.[p.gun];
+  const icon=ammo[p.gun],scale=min(54/icon.width,46/icon.height);
+  const w=round(icon.width*scale),h=round(icon.height*scale);
+  g.drawImage(icon,175-round(w/2),86-round(h/2),w,h);
+  statusCounter(258,magazine??p.ammo[p.gun],null,'ammo');
+  if(magazine!=null)txt(boosted(p)?'INF':'/'+(p.ammo[p.gun]-magazine),338,76,3.3,bone,'center',3,1,3.6)
  }
- for(let j=0;j<width/9;j++){
-  const x=left+3+(j*37+width)%(width-9),y=3+(j*19+width)%41;
-  rect(x,y,4,1,'#17101c72');rect(x+1,y+1,3,1,'#efcb9940');
-  if(j%3===0){rect(x,y-2,1,3,'#170f1877');rect(x,0,4,1,'#504041')}
+ statusCounter(887,p.hp,'HEALTH','health');
+ statusCounter(1232,p.armor,'ARMOR','armor');
+ statusCounter(1918,p.kills,streak>=2?streak+' STREAK':'FRAGS','frags');
+ for(const [j,k] of slots.entries()){
+  const x=172+j*38,selected=k===p.gun;
+  if(selected)bevel(x-17,124,34,27,'#ffe48a','#ffb41e','#7c4509');
+  else rect(x-17,124,34,27,'#211d1d');
+  txt(j,x,127,3,selected?'#2d1907':k===fang?bone:supply(p,k)?tierColors[j-1]:p.owned&(1<<k)?dim:'#8d8381','center',4)
  }
- for(const x of [left+5,right-6])for(const y of [5,44])stud(x,y)
+}
+// Layout uses the native 2111 x 201 bronze artwork. The atlas row below
+// the frame contains both full gauges and the first-person bracer.
+function statusPlate(g,hp,armor){
+ g.clearRect(0,0,2111,201);
+ g.drawImage(bronze,0,0,2111,201,0,0,2111,201);
+ // Both gauges empty toward the portrait. Crop instead of compressing
+ // the segments, so the illuminated divisions never shift.
+ const red=round(350*clamp(hp)),blue=round(350*clamp(armor));
+ if(red)g.drawImage(bronze,350-red,201,red,37,801-red,98,red,37);
+ if(blue)g.drawImage(bronze,350,201,blue,37,1312,98,blue,37)
 }
 const digitPaint={
  ammo:['#79350e','#fff4ba','#ffdb71','#ffb125','#d57812'],
@@ -29,15 +86,18 @@ const digitPaint={
  armor:['#074573','#dcffff','#70faff','#24d4f1','#1290c4'],
  frags:['#715340','#ffffff','#fffde3','#ffe8be','#d5b38f']
 };
-function statusCounter(x,n,label,kind='ammo'){
+function statusCounter(x,n,label,kind){
  const [shade,edge,top,middle,base]=digitPaint[kind];
- const size=n==='MELEE'?2.5:3;
- // A hard shadow and one bright upper edge keep the digits legible on steel.
- txt(n,x+2,10,size,'#100a0e','center',4,1,3.5);
- txt(n,x,8,size,shade,'center',4,1,3.5);
- txt(n,x,6,size,edge,'center',4,1,3.5);
- txt(n,x,7,size,gradient(7,24,top,middle,base),'center',4,1,3.5);
- heavy(label,x,36,1,bone,'center',label.length>12?1:1.5)
+ const ammo=kind==='ammo',y=ammo?64:63;
+ // Leave room for three digits and shrink only a signed or longer score.
+ const size=min(ammo?5:5.4,18/String(n).length),thick=round(size*1.6),sy=ammo?6:7;
+ const digits=(dx,dy,color)=>txt(n,x+dx,y+dy,size,color,'center',thick,1.3,sy);
+ digits(3,5,'#090507');digits(0,3,shade);digits(0,-1,edge);
+ digits(0,0,gradient(y,sy*7,top,middle,base));
+ if(label){
+  const scale=min(2.8,17/label.length);
+  txt(label,x,126,scale,bone,'center',round(scale),1,3)
+ }
 }
 const eyeLines=[13,12,16,16],lipLines=[27,25,30,30];
 function portrait(g,p,clock,medal,pain,smirk,streak,yawHit){
@@ -47,7 +107,10 @@ function portrait(g,p,clock,medal,pain,smirk,streak,yawHit){
  const hurt=pain>0&&!p.dead&&!rage,grin=!hurt&&!escape&&(smirk>0||heat>=50||streak>=3||revenge);
  const frame=p.dead?3:hurt||rage||revenge?2:grin?1:0;
  const side=hurt?Math.sign(sin(yawHit-p.angle)):0;
- g.save();g.translate(298,5);g.beginPath();g.rect(0,0,44,40);g.clip();
+ g.save();g.translate(978,34);g.scale(156/44,138/40);
+ g.beginPath();
+ for(const [x,y] of [[3,0],[41,0],[44,3],[44,37],[41,40],[3,40],[0,37],[0,3]])g.lineTo(x,y);
+ g.closePath();g.clip();
  if(!pilotRow){
   rect(0,0,44,40,palette(p)[2]);skull(22,20,1.4,palette(p)[1]);g.restore();return
  }
@@ -156,5 +219,5 @@ function throne(g,center,h,W,solo,tNow,recap,roundId,mapId,nextIn,winner,champio
  }
  g.restore()
 }
-return {portrait,throne,statusPlate,statusCounter}
+return {portrait,throne,paintStatus,grapnel}
 }

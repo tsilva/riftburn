@@ -94,6 +94,114 @@ simulate(`
 `);
 
 simulate(`
+ ${bloodSource}
+ bloodArt=createBlood(D,surfaceZ);
+ for(const id of [0,1,2]){
+  startMatch(id);clock=4;
+  assert.equal(bloodArt.halves.length,0);
+  const q=players[1];players=[me,q];
+  const {x,y}=locations.find(({x,y})=>[0,.5,1,1.5,2,2.5].every(dx=>[-1.5,-1,0,1,1.5].every(dy=>
+    !wall(x+dx,y+dy)&&surfaceZ(x+dx,y+dy)===ground(x,y))));
+  spawn(me,{x,y});me.angle=me.immune=0;
+  q.id=veilId;spawn(q,{x:x+.9,y});q.immune=0;q.stagger=clock+1;
+  lastFinishMove=null;finishRoll=()=>0;
+  quickStrike(me);assert.equal(me.finish.move,'signature');
+  clock+=.39;advanceFinish(me,.02);
+  assert(q.executed&&!corpses.length);
+  const [head,body]=bloodArt.halves,ink=bloodFor(q);
+  assert.deepEqual(bloodArt.halves.map(h=>h.kind),['head','body']);
+  tick(.25);assert(head.lift>0&&!body.lift&&body.progress>0&&body.progress<1);
+  tick(.45);assert.equal(body.progress,1);assert(body.radius&&!head.radius);
+  const before={...head},small=body.radius;
+  assert.equal(head.lift,0);
+  predict(.32);
+  assert(dist(head,before)>.05&&head.spin<before.spin&&!head.radius);
+  assert(body.radius>small);
+  predict(1);
+  assert(dist(head,body)>1&&head.radius<body.radius);
+  for(const part of [head,body]){
+   assert(part.radius&&part.ink===ink&&!part.lift);
+   const patch=bloodArt.tiles[indexAt(part.x,part.y)];
+   const pixel=patch[(floor(part.x*16)&7)+8*(floor(part.y*16)&7)];
+   assert([ink.pool,ink.wet].includes(pixel))
+  }
+  const settled=bloodArt.halves.map(part=>({...part})),revision=bloodArt.revision;
+  predict(15);assert.equal(bloodArt.revision,revision);
+  assert.deepEqual(bloodArt.halves,settled)
+ }
+ console.log('Skirmisher heads roll to a stop and both pieces keep separate pools on every map')
+`);
+
+simulate(`
+ ${bloodSource}
+ bloodArt=createBlood(D,surfaceZ);
+ let impacts=0;
+ sound=(name,volume,source)=>{if(name==='thump'&&source?.kind==='whole')impacts++};
+ for(const map of [0,1,2])for(const id of byDifficulty){
+  startMatch(map);clock=4;
+  assert.equal(bloodArt.launched.length,0);
+  const q=players[1];players=[me,q];
+  const {x,y}=locations.find(({x,y})=>[0,.5,1,1.5,2,2.5,3,3.5].every(dx=>[-1,0,1].every(dy=>
+    !wall(x+dx,y+dy)&&surfaceZ(x+dx,y+dy)===ground(x,y)&&headroom(x+dx,y+dy,ground(x,y))===Infinity)));
+  spawn(me,{x,y});me.angle=me.immune=0;
+  q.id=id;spawn(q,{x:x+.9,y});q.immune=0;q.stagger=clock+1;
+  lastFinishMove=null;finishRoll=()=>.625;quickStrike(me);
+  assert.equal(me.finish.move,'uppercut');
+  clock+=.37;advanceFinish(me,.01);assert(!bloodArt.launched.length);
+  clock+=.02;advanceFinish(me,.02);
+  assert(q.executed&&!corpses.length&&!bloodArt.halves.length);
+  assert.equal(bloodArt.launched.length,1);
+  const [body]=bloodArt.launched,ink=bloodFor(q),before=impacts;
+  tick(.25);const rising=body.lift;
+  tick(.32);assert(body.lift>rising&&body.lift>1);
+  predict(.35);assert(body.lift<rising&&!body.radius&&body.spin>0);
+  assert.equal(impacts,before);
+  predict(.21);assert.equal(impacts,before+1);
+  assert(particles.some(p=>p.blood===ink&&p.x===body.x&&p.y===body.y));
+  const small=body.radius;assert(small>0&&dist(body,q)>1);
+  predict(1);assert(body.radius>small&&!body.lift&&!body.t);
+  const patch=bloodArt.tiles[indexAt(body.x,body.y)];
+  const pixel=patch[(floor(body.x*16)&7)+8*(floor(body.y*16)&7)];
+  assert([ink.pool,ink.wet].includes(pixel));
+  const settled={...body},revision=bloodArt.revision;
+  predict(15);assert.equal(impacts,before+1);assert.equal(bloodArt.revision,revision);
+  assert.deepEqual(bloodArt.launched,[settled])
+ }
+ console.log('All 15 uppercuts launch, crash once and leave a prone body in its own pool until reset')
+`);
+
+simulate(`
+ ${bloodSource}
+ bloodArt=createBlood(D,surfaceZ);
+ for(const map of [0,1,2]){
+  startMatch(map);
+  let under=0;
+  for(const [cell,span] of activeLevel.spans.entries()){
+   if(!span)continue;
+   const x=(cell%D+.5)/2,y=(floor(cell/D)+.5)/2,z=span.low;
+   if(wall(x,y)||surfaceZ(x,y,activeLevel,z)!==z)continue;
+   bloodArt.clear();
+   const pilot={x:x-.85,y,finish:{move:'uppercut'}};
+   bloodArt.finish({x,y,z,slot:1},activeLevel,bloodArt.palette('wick'),pilot,1,0,headroom);
+   const [body]=bloodArt.launched;
+   while(!body.radius&&body.age<2){
+    bloodArt.advance(.02,activeLevel);
+    assert(body.z+body.lift+bodyHeight<=span.bottom+.0001);
+    assert.equal(surfaceZ(body.x,body.y,activeLevel,z),z)
+   }
+   assert(body.radius);
+   const at=indexAt(body.x,body.y);
+   if(activeLevel.spans[at]?.top>z){
+    assert(bloodArt.tiles[at+D*D]&&!bloodArt.tiles[at]);
+    under++
+   }
+  }
+  assert(under>0)
+ }
+ console.log('Uppercuts under bridges keep the flight and landing pool on the lower level')
+`);
+
+simulate(`
  startMatch();finishSeed=42;
  const before=seed,moves=['signature','slice','uppercut','cleave'];
  for(const last of [undefined,...moves]){
@@ -489,7 +597,64 @@ simulate(`
  const rocket=orbs[0];
  for(let i=0;i<150;i++)tick(1/90);
  assert(!orbs.length);assert(abs(rocket.x-34.5)<.001);
+ assert.equal(rocketBursts.length,1);assert.equal(rocketBursts[0].x,rocket.x);
  console.log('Weapon reach, unrestricted Railgun and Nova detonation distance passed')
+`);
+
+simulate(`
+ for(const online of [false,true]){
+  startMatch();
+  if(online){room={ready:true};arena.roster('self',[['other',{suit:2}]])}
+  const [direct,near,edge,out,hidden]=players.filter(q=>q!==me&&!q.peer);
+  players=[me,direct,near,edge,out,hidden];
+  // Hold the targets still. The rocket strikes at (4.4, 3.75), beside a corner.
+  spawn(me,{x:1.5,y:3.75});
+  for(const [q,x,y] of [[direct,4.8,3.75],[near,4.4,2.1],[edge,7.04,3.75],
+                       [out,6.41,2],[hidden,3.75,4.4]]){
+   q.id=ravagerId;spawn(q,{x,y});
+   Object.assign(q,{immune:0,hp:100,armor:0,grounded:clock+1})
+  }
+  me.gun=slots[6];me.ammo=capacities.slice();me.cool=0;shoot(me,0);
+  const rocket=orbs[0];
+  for(let i=0;i<60&&orbs.length;i++)tick(.01);
+  assert(!orbs.length);
+  const blast={...rocket,z:rocket.z-.53};
+  assert.equal(rocketBursts.length,1);
+  assert.equal(dist(rocketBursts[0],rocket),0);assert.equal(rocketBursts[0].z,rocket.z);
+  assert(abs(dist(edge,blast)-2.64)<1e-6);
+  assert(dist(out,blast)>2.65&&dist(out,blast)<2.67&&sight(blast,out));
+  assert(dist(hidden,blast)<1&&!sight(blast,hidden));
+  assert(direct.hp<near.hp&&near.hp<edge.hp&&edge.hp<100);
+  assert.equal(out.hp,100);assert.equal(hidden.hp,100)
+ }
+ console.log('Hellmouth splash falls off across exposed targets and stops at cover or 2.65 m')
+`);
+
+simulate(`
+ startMatch();room={ready:true};arena.roster('self',[]);
+ const before=arena.snapshot();
+ // Close floor hit. No snapshot ever contains the flying rocket.
+ const shot=launchOrb(me,2,0,-6,10,16);
+ for(let i=0;i<10&&orbs.length;i++)tick(.01);
+ const after=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert(!after.o.length&&after.rocketBursts.length===1);
+ assert(arena.receive('self',before));assert(!rocketBursts.length);
+ assert(!arena.receive('self',{...after,rocketBursts:[[after.t,1,1,1,0,0,100]]}));
+ assert(!arena.receive('self',{...after,rocketBursts:[[after.t+1,1,1,1,0,0,0]]}));
+ assert(arena.receive('self',after));assert.equal(rocketBursts.length,1);
+ const burst=rocketBursts[0];
+ assert(dist(burst,shot)<.002&&abs(burst.z-shot.z)<.001);
+ predict(.08);
+ assert(arena.receive('self',{...after,t:after.t+.08}));
+ assert.equal(rocketBursts.length,1);assert.equal(rocketBursts[0],burst);
+ assert(burst.age>=.08);
+ predict(rocketBurstTime);assert(!rocketBursts.length);
+ const legacy={...after,rocketBursts:undefined};
+ assert(arena.receive('self',{...legacy,t:1,o:[[me.slot,3,2,.54,10,0,0,.4]]}));
+ assert(arena.receive('self',{...legacy,t:1.05}));
+ assert.equal(rocketBursts.length,1);assert.equal(rocketBursts[0].x,3);
+ startMatch();assert(!rocketBursts.length);
+ console.log('Arena floor impacts survive skipped shots, expire once and support legacy rooms')
 `);
 
 simulate(`
@@ -1093,18 +1258,21 @@ simulate(`
  const {drawCombatHud,drawMeters}=require('../src/combat-hints.js');
  const meters=(heat,hookReady,blast=false,frenzyUntil=0)=>{
   const bars=[],lights=[];
-  drawMeters({rect(...args){bars.push(args)},glow(...args){lights.push(args)}},{heat,hookReady,blast,frenzyUntil},0,2.5,false,true,466);
-  assert(bars.every(([x,y,w,h])=>x>=295&&x+w<=490&&y>=0&&y+h<=50));
+  drawMeters({rect(...args){bars.push(args)},glow(...args){lights.push(args)}},{heat,hookReady,blast,frenzyUntil},0,2.5,false,true);
+  assert(bars.every(([x,y,w,h])=>x>=950&&x+w<=1839&&y>=0&&y+h<=201));
   return {bars,lights}
  };
  const partial=meters(50,1.25),full=meters(100,0,true);
  assert.deepEqual(full,meters(100,0,true,3),'A stored blast keeps the full border after Riftburn');
  assert.deepEqual(meters(0,0,false,3),meters(0,0),'Spending a blast empties the border immediately');
- assert(partial.bars.some(([x,y,w])=>x===444&&y===36&&w===22));
- assert(full.bars.some(([x,y,w,h,c])=>x===444&&y===36&&w===44&&h===6&&c==='#f9a526'));
- assert(full.bars.some(([x,y,w])=>x===320&&y===2&&w===24));
+ const cells=bars=>bars.filter(([x,y,w,h,c])=>y===126&&h===20&&c!=='#36323b').map(b=>b[2]);
+ assert.deepEqual(cells(partial.bars),[30,30,0,0]);
+ assert.deepEqual(cells(full.bars),[30,30,30,30]);
+ assert.deepEqual(cells(meters(0,2.5).bars),[0,0,0,0]);
+ assert(full.bars.some(([x,y,w,h,c])=>x===1704&&y===126&&w===30&&h===20&&c==='#f9a526'));
+ assert(full.bars.some(([x,y,w])=>x===1056&&y===28&&w===80));
  assert(!partial.lights.length&&full.lights.length===6);
- assert(!partial.bars.some(([x,y,w,h,c])=>y===2&&c==='#b3330b'));
+ assert(!partial.bars.some(([x,y,w,h,c])=>y===28&&c==='#b3330b'));
  const {drawCable}=require('../src/grapple-view.js');
  const cues=(ready,remaining=0,hook=null,width=640,height=310)=>{
   const words=[],boxes=[];

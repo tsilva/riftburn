@@ -44,10 +44,14 @@ function unpack(data,side,alphabet,tiles){
 
 module.exports=function workerLayouts(arenas){
  const side=arenas[0].tiles.length;
+ // Multiple rosters can share one battlefield. Store identical tile data once.
+ const geometry=new Map();
  const packed=arenas.map(({tiles:rows,track,sheet,...layout})=>{
   if(rows.length!==side||rows.some(row=>row.length!==side))throw Error('Invalid map dimensions');
-  return {...layout,data:pack(rows)}
+  const data=pack(rows);
+  if(!geometry.has(data))geometry.set(data,geometry.size);
+  return {...layout,data:geometry.get(data)}
  });
- return '('+JSON.stringify(packed)+').map(({data,...layout})=>({...layout,get tiles(){return ('+
-  unpack.toString()+')(data,'+side+','+JSON.stringify(alphabet)+','+JSON.stringify(tiles)+')}}))'
+ return '((maps)=>('+JSON.stringify(packed)+').map(({data,...layout})=>({...layout,get tiles(){return ('+
+  unpack.toString()+')(maps[data],'+side+','+JSON.stringify(alphabet)+','+JSON.stringify(tiles)+')}})))('+JSON.stringify([...geometry.keys()])+')'
 };

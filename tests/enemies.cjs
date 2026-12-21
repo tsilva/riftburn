@@ -25,16 +25,15 @@ require('./simulation.cjs')(`
  const before=ravager.y;
  bot(ravager,.05);assert(before-ravager.y<.14);
  face(bastion,5);
- bot(bastion,.01);assert.equal(bastion.salvo,1);
- const first=bastion.cool;assert(bastion.air&&bastion.z>ground(bastion.x,bastion.y));
- for(let i=2;i<=3;i++){
-  const before=bastion.y;bastion.cool=0;bot(bastion,.01);
-  assert(bastion.y<before);assert.equal(bastion.salvo,i%3)
- }
- assert.equal(bastion.ammo[1],45);assert(bastion.cool>first+.25);
+ bot(bastion,.01);assert.equal(zones.length,1);
+ assert(bastion.air&&bastion.z>ground(bastion.x,bastion.y));
+ assert.equal(zones[0].kind,'thurible');assert.equal(zones[0].y,pilot.y);
+ const beforeBomb=bastion.y;bot(bastion,.01);
+ assert(bastion.y<beforeBomb&&zones.length===1);
+ assert.equal(bastion.ammo[1],47);assert(bastion.cool>1.5);
  assert.equal(bastion.target,pilot);
  face(veil,3);bot(veil,.05);
- assert(veil.y>y);assert.equal(veil.strafe,-1);assert(veil.cool>first);
+ assert(veil.y>y);assert.equal(veil.strafe,-1);assert(veil.cool>.25);
  for(const p of [ravager,bastion,veil]){
   p.armor=0;p.rush=1;p.salvo=2;
   spawn(p,starts[1]);assert.equal(p.rush,0);assert.equal(p.salvo,0);
@@ -51,7 +50,7 @@ require('./simulation.cjs')(`
  assert.equal(new Set(roster.p.filter(row=>!row[1]).map(row=>row[2])).size,4);
  assert(arena.receive('one',roster));
  for(const p of players)assert.equal(p.armor,p.peer?25:botRoles[p.id].armor);
- console.log('Bot rush, flying volley, retreat, respawn and arena roles passed')
+ console.log('Bot rush, flying bomb, retreat, respawn and arena roles passed')
 `);
 
 require('./simulation.cjs')(`
@@ -136,6 +135,11 @@ require('./simulation.cjs')(`
   assert(aloft(hunter)&&hunter.z>10&&dist(hunter,me)<3);
   assert(sight(hunter,me));hunter.ammo[1]=0;hunter.cool=0;
   me.immune=0;hunter.react=0;bot(hunter,.01);
+  if(id===2){
+   assert.equal(hunter.strike.kind,'bellows');
+   assert.equal(hunter.ammo[1],capacities[1]);
+   for(let i=0;i<13;i++)bot(hunter,.05)
+  }
   assert.equal(hunter.ammo[1],capacities[1]-1);
   me.peer='pilot';const state=JSON.parse(JSON.stringify(arena.snapshot()));
   const row=state.p.find(r=>r[0]===hunter.slot);
@@ -278,7 +282,7 @@ require('./simulation.cjs')(`
   spawn(beast,{x:d.x,y:d.y});beast.ammo[1]=1;tick(.01);
   assert.equal(d.t,0);assert.equal(beast.owned,2);assert.equal(beast.ammo[1],1)
  }
- console.log('Ravager closes for claws, respects cooldown and elevation, and leaves guns for shooters')
+ console.log('Penitent closes for a haymaker, respects cooldown and elevation, and leaves guns for shooters')
 `);
 
 require('./simulation.cjs')(`
@@ -399,7 +403,7 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
- for(const id of [bastionId,skeletonId,veilId]){
+ for(const id of [skeletonId,veilId]){
   for(const dodge of [false,true]){
    startMatch();clock=5;room={ready:true};arena.roster('pilot',[]);
    const enemy=players[1];players=[me,enemy];enemy.id=id;
@@ -441,7 +445,7 @@ require('./simulation.cjs')(`
  assert.equal(orbs.length,1);
  for(let i=0;i<30;i++)tick(1/90);
  assert(!orbs.length);assert.equal(me.hp,100);assert.equal(me.armor,25);
- console.log('Dodgeable Cantor waves and Bastion and Skeleton bolts passed')
+ console.log('Dodgeable Cantor waves and Judge firebolts passed')
 `);
 
 require('./simulation.cjs')(`
@@ -723,13 +727,14 @@ require('./simulation.cjs')(`
   Object.assign(foe,{think:1,react:0,cool:0,immune:0,target:me});
   assert(sight(foe,me))
  }
- ready(impId,1.7);
+ ready(impId,1.5);
  const hp=me.hp;
  bot(foe,.01);
  const approach=foe.threat;
  assert(approach>0&&approach<.5);
  bot(foe,.15);assert(foe.threat>approach);assert.equal(me.hp,hp);
- bot(foe,.12);assert(me.hp<hp);assert.equal(foe.threat,0);
+ bot(foe,.12);assert(foe.strike.age>0&&me.hp===hp);
+ bot(foe,.09);assert(me.hp<hp);assert.equal(foe.threat,0);
  bot(foe,.01);assert.equal(foe.threat,0);
  ready(ravagerId,3);
  bot(foe,.05);const rush=foe.threat;
@@ -1166,7 +1171,7 @@ require('./simulation.cjs')(`
   const height=me.z;
   for(let f=0;f<900&&me.armor===25;f++)tick(1/45);
   assert(me.armor<25&&me.z===height);
-  assert(players.some(p=>p!==me&&p.id===impId&&!p.air&&abs(p.z-height)<.56&&dist(p,me)<1))
+  assert(players.some(p=>p!==me&&p.id===impId&&(!p.air||p.strike?.kind==='skitter')&&abs(p.z-height)<.56&&dist(p,me)<1))
  }
  console.log('Tiered jumps clear every legal ledge and swarm patrols reach all three upper decks')
 `);
@@ -1181,11 +1186,12 @@ require('./simulation.cjs')(`
    if(z<=1.08)continue;
    clock=4;spawn(me,{x,y});me.z=z;me.immune=0;
    trackPost(me,0);trackPost(me,4);
-   spawn(hunter,spawnPoint(hunter,bastionId,1));orbs=[];
-   for(let i=0;i<140&&!orbs.length;i++){
+   spawn(hunter,spawnPoint(hunter,bastionId,1));orbs=[];zones=[];
+   const attacking=()=>orbs.length||zones.length||hunter.strike;
+   for(let i=0;i<140&&!attacking();i++){
     clock+=.05;hunter.cool-=.05;bot(hunter,.05)
    }
-   assert(orbs.length&&hunter.target===me&&sight(hunter,me),layouts[id].name+' missed perch '+x+','+y);
+   assert(attacking()&&hunter.target===me&&sight(hunter,me),layouts[id].name+' missed perch '+x+','+y);
    assert(dist(hunter,me)>=botRoles[bastionId].minRange);
    checked++
   }
@@ -1267,4 +1273,125 @@ require('./simulation.cjs')(`
   me.x+=3;trackPost(me,.5);trackPost(me,.5);assert(!camping(me))
  }
  console.log('Ground, deck and roof pressure scales with height, time and movement')
+`);
+
+require('./simulation.cjs')(`
+ function duel(id,tier,d,special=false,online=false){
+  room=null;startMatch(id);
+  if(online){room={ready:true};arena.roster('pilot',[])}
+  clock=5;
+  const x=id===1?8.5:20.5,y=id===1&&tier===4?3.5:2.5;
+  const p=players[1];players=[me,p];p.id=byDifficulty[tier-1];
+  spawn(p,{x,y});spawn(me,{x:x+d,y});
+  Object.assign(p,{react:0,cool:0,immune:0,target:me,think:2,specialAt:special?1:0});
+  me.immune=0;me.angle=Math.PI;
+  for(const drop of drops)drop.t=10;
+  bot(p,.01);
+  return p
+ }
+ function run(n){for(let i=0;i<n;i++)tick(.01)}
+ const health=()=>me.hp+me.armor;
+ for(const dodge of [false,true]){
+  const fist=duel(0,2,.95);
+  assert.equal(fist.strike.kind,'penitent');
+  run(32);assert.equal(health(),125);
+  if(dodge)me.x+=.6;
+  run(13);assert.equal(health()===125,dodge);
+  const bull=duel(1,2,3);
+  assert.equal(bull.strike.kind,'tusk');
+  const start=bull.x;run(44);assert.equal(bull.x,start);
+  if(dodge)me.y+=1.2;
+  run(90);assert.equal(health()===125,dodge);
+  if(dodge){
+   assert(bull.stagger>clock&&bull.x>start+5&&free(bull.x,bull.y));
+   assert.equal(bull.y,2.5);assert(!bull.strike&&me.speedUntil>clock&&bull.exposed>clock)
+  }
+  duel(2,2,3);run(84);
+  assert.equal(zones[0].kind,'piston');assert.equal(health(),125);
+  if(dodge)jump(me);
+  run(42);assert.equal(health()===125,dodge);
+  const remaining=health();run(30);assert.equal(health(),remaining);
+  for(const id of [0,1,2]){
+   const p=duel(id,1,[1.45,2.7,.8][id]);
+   assert.equal(p.strike.kind,['wick','skitter','clamp'][id]);
+   const x=p.x;run(16);assert.equal(p.x,x);assert.equal(health(),125);
+   if(dodge){
+    if(id===1)me.y+=1.15;
+    else me.x+=.95
+   }
+   run(23);
+   if(id===1)assert(p.air&&p.vz>0);
+   if(id===0)assert(p.x>x);
+   if(id===2)assert.equal(p.x,x);
+   run(58);assert.equal(health()===125,dodge)
+  }
+  duel(0,4,4);
+  assert(zones[0].age<0);run(55);assert.equal(health(),125);
+  if(dodge)me.x+=1.6;
+  run(42);assert.equal(health()===125,dodge);
+  const impact=health();run(46);assert.equal(health()===impact,dodge);
+  duel(1,4,4);assert.equal(orbs.length,2);
+  run(25);assert(orbs[0].y<2.8&&orbs[1].y>4.2);
+  if(dodge)me.y-=1.3;
+  run(42);assert.equal(health()===125,dodge);
+  const ship=duel(2,4,4),base=ship.z,initial=me.x;
+  run(31);assert(ship.z>base+.4);assert.equal(health(),125);
+  if(dodge)me.x+=2;
+  run(50);assert.equal(health()===125,dodge);
+  if(!dodge)assert(me.x>initial+1&&ship.z<base+.25)
+ }
+ console.log('Charger and swarm commitments, wall stun, jump, burning pool, wing convergence and exhaust knockback passed');
+
+ const judge=duel(0,5,4);
+ assert.equal(orbs[0].shape,'high-judge');run(52);assert.equal(judge.ammo[1],44);
+ const ice=duel(1,5,3);
+ assert.equal(orbs.length,5);assert(orbs.every(o=>o.shape==='whiteout'&&o.pierce===orbs[0].pierce));
+ const second={...me,peer:'second',slot:2,x:me.x+1.2,cmd:null,ammo:[...me.ammo],ready:[...me.ready]};
+ players.push(second);ice.cool=5;run(61);
+ assert(health()<125);assert.equal(health(),second.hp+second.armor);
+ const cannon=duel(2,5,4);assert.equal(cannon.strike.kind,'rotary');
+ run(51);assert(!orbs.length);run(83);assert.equal(cannon.ammo[1],39);
+ for(const id of [0,1,2]){
+  const caster=duel(id,5,4,true);
+  run(53);assert(zones.length>0&&zones.every(o=>o.age<0));
+  const first=zones[0],x=me.x;
+  if(id===1){
+   assert(zones.length>4&&zones.every((o,i)=>!i||o.x>zones[i-1].x&&o.age<zones[i-1].age));
+   assert(zones.every(o=>o.x<15),'Ice stops at the wall');
+   me.y+=1.1;run(70);assert.equal(health(),125)
+  }else{
+   me.x+=1.7;run(19);
+   assert.equal(first.x,x);assert.equal(zones[1].x,me.x);
+   run(id===0?41:72);
+   assert.equal(zones.length,id===0?3:4);
+   assert.equal(health(),125);run(38);assert(health()<125)
+  }
+  const broken=duel(id,5,4,true);
+  look=.35/dist(me,broken);counterHit(broken,1,me);look=0;assert(broken.broken&&!broken.strike);
+  run(50);assert(!zones.length)
+ }
+ console.log('Golden burst, piercing shard fan, rotary spin, sequential runes, ice front and marked artillery passed');
+
+ for(let id=0;id<3;id++)for(const [tier,d,special] of [
+  [1,[1.45,2.7,.8][id]],[2,[.94,3,3][id]],[4,4],[5,4],[5,4,true]
+ ]){
+  const p=duel(id,tier,d,special,true);
+  if(special||tier===2&&id===2)run(60);
+  const snapshot=JSON.parse(JSON.stringify(arena.snapshot()));
+  const field=['strikes','zones','shapes'].find(k=>snapshot[k].length);
+  assert(field);
+  for(const key of ['strikes','zones','shapes'])if(snapshot[key].length){
+   const bad=snapshot[key][0].slice();bad[1]=999;
+   assert(!arena.receive('pilot',{...snapshot,[key]:[bad]}))
+  }
+  assert(arena.receive('pilot',snapshot));
+  assert.equal(players[1].strike?.kind,p.strike?.kind);
+  assert.equal(zones.length,snapshot.zones.length);
+  for(const [index,kind,wing] of snapshot.shapes){
+   assert.equal(orbs[index].shape,shotKinds[kind]);assert.equal(orbs[index].wing,wing)
+  }
+  assert(arena.receive('pilot',{...snapshot,strikes:undefined,zones:undefined,shapes:undefined}));
+  assert(!players[1].strike&&!zones.length&&orbs.every(o=>!o.shape))
+ }
+ console.log('Online attack poses, floor hazards, projectile shapes and legacy snapshots passed')
 `);

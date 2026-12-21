@@ -23,7 +23,6 @@ const score = read('src/soundtrack.js').replace('export ', '')
   .replace("import {trackBytes,unpackTrack} from './track-cache.js';", () => read('src/track-cache.js').replaceAll('export ', ''));
 assert(!score.includes('import('));
 const code = read('src/game.js')
-  .replace("import {createOfflineRecap} from './offline-recap.js';",()=>read('src/offline-recap.js').replace('export ',''))
   .replace("import roster from '../image-assets/avatars/roster.json';", 'const roster={characters:[]};')
   .replace("const index=offline?null:import('./media.js');","const index=null;")
   .replace("const media=async name=>(await import('./media.js')).media(name);",()=> 'const embedded='+JSON.stringify(media)+';const media=async name=>({default:embedded[name]});')
@@ -32,6 +31,8 @@ const code = read('src/game.js')
   .replace('__ARENAS__',()=>JSON.stringify(arenas))
   .replace("import('./avatars/originals.webp?inline')", 'null')
   .replace("import('./suits-play.webp?inline')", 'null')
+  .replace("import('./bronze-hud.webp?inline')", () =>
+    'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/bronze-hud.webp','base64') + '"})')
   .replace("import('./landmarks.webp?inline')", () =>
     'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/landmarks.webp','base64') + '"})')
   .replace("import('./launch.webp?inline')", () =>
@@ -76,6 +77,7 @@ const code = read('src/game.js')
     .replace("export {matchPanel} from './match-panel.js';", () => read('src/match-panel.js'))
     .replace("export {lightScale,bakeLights,weaponLights} from './lighting.js';", () => read('src/lighting.js'))
     .replace("export {relicFrames,king,animateChamber,plumeFrames} from './relics.js';", () => read('src/relics.js'))
+    .replace("export {createRecapView} from './recap-view.js';", () => read('src/recap-view.js'))
     .replace("export {createRoundSummary} from './round-summary.js';", () => read('src/round-summary.js'))
     .replace("export {createBlood} from './blood.js';", () => read('src/blood.js'))
     .replace("export {drawCable} from './grapple-view.js';", () => read('src/grapple-view.js'))
@@ -85,12 +87,12 @@ const code = read('src/game.js')
       .replace("import {drawControlPrompt} from './control-prompt.js';", ''))
     .replace("export {badgeAnchor,badgeBoxes,badgeLoadout} from './badges.js';", () => read('src/badges.js'))
     .replace("export {launchArt} from './launch-art.js';", () => read('src/launch-art.js'))
-    .replaceAll('export ', '')+'\nreturn {plumeFrames,matchPanel,lightScale,bakeLights,weaponLights,king,animateChamber,relicFrames,createRoundSummary,createBlood,createCathedral,createEnvironment,createLava,launchArt,drawCable,createEnemyLighting,combatHints,drawCombatHud,drawMeters,highlightEnemy,bloodSplash,badgeAnchor,badgeBoxes,badgeLoadout}})())')
+    .replaceAll('export ', '')+'\nreturn {plumeFrames,matchPanel,lightScale,bakeLights,weaponLights,king,animateChamber,relicFrames,createRecapView,createRoundSummary,createBlood,createCathedral,createEnvironment,createLava,launchArt,drawCable,createEnemyLighting,combatHints,drawCombatHud,drawMeters,highlightEnemy,bloodSplash,badgeAnchor,badgeBoxes,badgeLoadout}})())')
   .replace("import {renderScale,depthLookup} from './render-scale.js';", () => read('src/render-scale.js').replaceAll('export ', ''))
   .replace("import {offerMonitoring} from './monitoring.js';", '')
   .replace(/^if \(import\.meta\.env\.PROD\) offerMonitoring.*$/m, '')
   .replace(/const coverArt=[\s\S]*?\.catch\(\(\)=>\{\}\);/, () => 'cover.src="data:image/webp;base64,' + cover + '";')
-  .replace("import menuSound from './menu.json';", () => '/* ' + read('public/Freedoom.txt') + '*/\nconst menuSound=' + JSON.stringify(menuSound) + ';');
+  .replace("import('./menu.json')", () => '/* ' + read('public/Freedoom.txt') + '*/\nPromise.resolve({default:' + JSON.stringify(menuSound) + '})');
 assert(code.includes('const offline=true;') && !code.includes('import('));
 new Script(code);
 const page = read('index.html')

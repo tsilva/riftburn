@@ -106,7 +106,7 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
    g.translate(-125*knock,hitY+(armor?-78+76*follow:0)+(charger?-44*strike-111*follow:0)-65*knock);
    g.rotate(pitch-1.28*knock+(charger?.54*follow:0))
   }
-  g.globalAlpha=split?1-rise(.505,.57):1-recoil*recoil;
+  g.globalAlpha=alternate||cut?1-rise(.505,.57):1-recoil*recoil;
   if(split&&landed){
    // Clip in the blade's coordinate system, then undo the rotation only
    // for the artwork. Both halves start in register along the same edge.
@@ -128,10 +128,10 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
    g.scale(size,size);
    if(cut&&!alternate&&landed){
     // The shoulder stays pinned while the severed head tumbles away.
-    drawPart(cy+8,120-cy);
-    g.fillStyle=ink.dark;g.fillRect(-12,8,24,5);
-    g.translate(-13-54*follow,-10-51*follow+32*recoil*recoil);
-    g.rotate(-.35-recoil*2.7);drawPart(0,cy+8)
+    g.save();g.translate(-cx,-cy);art.drawSevered(g,false,ink);g.restore();
+    g.translate(-9-31*follow,-6-23*follow+32*recoil*recoil);
+    g.rotate(-.35-recoil*2.7);
+    g.translate(-cx,-cy);art.drawSevered(g,true,ink)
    }else if(flying&&!alternate&&landed){
     // Break the hull on the floor and throw the sections back up.
     for(let i=0;i<4;i++){

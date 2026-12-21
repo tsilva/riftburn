@@ -260,6 +260,9 @@ html,body{overscroll-behavior:none}
 #pad [data-pad=jump]{right:calc(4% + 1.49 * var(--unit));bottom:calc(1.22 * var(--unit))}
 #pad [data-pad=swap]{bottom:calc(.58 * var(--unit));right:calc(4% + 2.8 * var(--unit))}
 #pad [data-pad=pause],#pad [data-pad=fullscreen],#pad [data-pad=map]{left:calc(50% - min(24vh,15vw));top:var(--gap);transform:translateX(-100%);width:clamp(42px,10vh,54px);border-radius:8px}
+/* Keep pause accessible without covering the standings or countdown. */
+#screen[data-recap] ~ #pad button:not([data-pad=pause]){display:none}
+#screen[data-recap] ~ #pad [data-pad=pause]{left:auto;right:var(--gap);transform:none}
 #pad [data-pad=fullscreen]{left:calc(50% + min(24vh,15vw));transform:none}
 #pad [hidden],#pad [data-pad=fullscreen][aria-pressed=true] svg:first-child,
 #pad [data-pad=fullscreen][aria-pressed=false] svg:last-child{display:none}
@@ -382,7 +385,11 @@ html,body{overscroll-behavior:none}
   #invite .arena-label{display:none}
   #invite h2{margin:0}
 }
-#screen[data-crt="1"] + .scanlines {
+/* The transparent bronze strip scales as one unit, including its type. */
+#status{position:absolute;inset:auto 0 0;margin:auto;pointer-events:none;
+  width:100%;height:auto;max-height:19%;object-fit:contain;object-position:bottom;image-rendering:auto}
+#status[hidden],#screen[data-recap] ~ #status{display:none}
+#screen[data-crt="1"] ~ .scanlines {
   position:absolute;inset:0;pointer-events:none;
   background:repeating-linear-gradient(transparent 0 2px,#0b060e30 2px 3px)
 }

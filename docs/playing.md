@@ -14,7 +14,7 @@ The dashboard checks for updates every five seconds while visible. **Public play
 
 **Human activity** shows the last **24 hours** in hourly intervals or **7 days** in six-hour intervals. Hover, touch or use the arrow keys to inspect an interval in local time. The line shows the highest simultaneous public player count and the bars count new sessions. Rejoining starts another session. History updates once a minute. Shaded gaps mark time before recording began.
 
-Enemies appear only when the live arena is ready. During connection retries and the five-second map countdown, the arena shows the scenery without fighters or minimap markers.
+Enemies appear only when the live arena is ready. During connection retries, fighters and minimap markers stay hidden.
 
 Each public arena follows its own clock. Two-minute rounds cycle through **The Crucible**, **Frost Vault** and **Cinder Spire**, with five seconds between maps. You can join partway through a round or during the countdown, even if you are the first person back.
 
@@ -70,9 +70,9 @@ If the arena service is unavailable after four connection attempts, choose **Try
 
 ## Personal records and match summary
 
-During the five-second countdown, the winner takes the horned king’s form. The winner’s armor color lights the backdrop behind the bowed skull. A chain link cracks and the next skyline appears. A draw leaves the throne empty.
+Between maps, the results screen shows the winner or draw, the final standings and a preview of the next arena. Find **YOU** to check your frags and deaths. With more than 12 pilots, read down the left column first, then the right. The five-second countdown follows the arena clock in both public and private matches.
 
-Finish a round to see your place, frags, deaths and longest streak before the next map starts. The recap highlights your best multikill, airborne frags and revenges. If you join during the countdown, your first recap comes after you play a round.
+Finish a round to see your longest streak, best multikill, airborne frags and revenges. If you join during the countdown, you see the standings and preview right away. Your personal highlights start with the next round.
 
 **New Best** marks a higher frag total or a longer streak on that map. Ties keep your previous record. Pause during a match to check your map bests. Public arenas, private arenas and each starting offline bot difficulty have separate records.
 
@@ -96,11 +96,11 @@ In a fresh public round, every monster starts in the map’s tier 1 swarm. The [
 
 | Tier | The Crucible | Frost Vault | Cinder Spire | Attack | Normal unlock | Base chance | Last 10 seconds |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Wick | Skitter | Clamp | Melee | Start | 45% | 30% |
-| 2 | Penitent | Tusk | Piston | Melee rush | 8 seconds | 28% | 26% |
+| 1 | Wick | Skitter | Clamp | Bite, leap or jaw snap | Start | 45% | 30% |
+| 2 | Penitent | Tusk | Piston | Haymaker, charge or shockwave | 8 seconds | 28% | 26% |
 | 3 | Cantor | Mirror | Welder | Sound wave, laser or torch sweep within 4 m | 20 seconds | 16% | 23% |
-| 4 | Thurible | Manta | Bellows | Three-bolt volley | 40 seconds | 8% | 14% |
-| 5 | High Judge | Whiteout | Foreman | Four-bolt burst or rocket | 60 seconds | 3% | 7% |
+| 4 | Thurible | Manta | Bellows | Bomb, paired blades or exhaust | 40 seconds | 8% | 14% |
+| 5 | High Judge | Whiteout | Foreman | Firebolts, shards or rotary fire plus a special attack | 60 seconds | 3% | 7% |
 
 From 1:00 remaining to 0:10, each new enemy is gradually more likely to be a shooter. Swarm enemies return in 1.25 seconds at the start and 0.75 seconds at the end. Other bots take 2.65 to 1.65 seconds.
 
@@ -118,14 +118,26 @@ The timer resets on every new map. If you join an online round in progress, the 
 
 In solo and online play, enemies go after a visible player whose spawn shield is down before fighting another enemy. Break line of sight and you may see a feud play out. Chargers fight swarms and hunters. Skirmishers fight gunships. These rivalries go both ways on every map. All other pairs leave each other alone, and enemies can never hurt their own species, even with rocket splash.
 
-- **Swarm (1)** attacks up close. Skitter moves sideways on approach. Your first shot stuns a fresh swarm enemy for 1.6 seconds. A second starter pistol hit kills it. Even a point-blank shotgun blast counts as one shot.
-- **Charger (2)** charges, slashes at arm’s length and circles while it recovers. When it flashes and **Rush** appears, you have about 0.3 seconds to sidestep. Both melee enemies leave guns and ammo alone.
+- **Swarm (1)** attacks up close. Your first shot stuns a fresh swarm enemy for 1.6 seconds. A second starter pistol hit kills it. Even a point-blank shotgun blast counts as one shot.
+  - **Wick** catches fire and lunges in for a bite. Back up as it ignites.
+  - **Skitter** zigzags, crouches and leaps claws first. Sidestep when it crouches.
+  - **Clamp** opens its metal jaws, then snaps them shut. Step back before the crunch.
+- **Charger (2)** hits hard and leaves a short opening to fight back. Swarms and chargers leave guns and ammo alone.
+  - **Penitent** rushes into reach and draws back a glowing fist. Back out of arm’s reach to avoid the wide swing.
+  - **Tusk** lowers its horns. Step outside the red lines. If it hits a wall, it stuns itself for just over a second, long enough for a Glory Kill.
+  - **Piston** raises both arms and pounds the floor. Jump as the orange ring reaches you.
 - **Skirmisher (3)** closes to within four meters and sidesteps after firing. Each map has a different attack.
   - **Cantor** plays a double note and sends expanding red rings toward you. Strafe as soon as the first ring appears. The whole area inside that ring can hit you once. The smaller rings are echoes.
   - **Mirror** holds still and aims a dotted purple line. Step sideways while the purple circle shrinks. After 0.7 seconds, the laser fires along the original line.
   - **Welder** hisses and spits sparks for half a second, then sweeps a blue-white flame across a 60-degree arc. Jump as the flame reaches you, back out of range or take cover. The longer you stay in the flame, the more damage you take. Attack when the nozzle turns orange and vents steam.
-- **Gunship (4)** locks onto a player and flies over walls to follow them. It backs off if you move underneath it. It cannot shoot within 2.4 tiles or from more than about 18 degrees above you. Thurible fires three orange fireballs straight at you. Manta fires violet orbs from alternating wings, then down the middle. Bellows sweeps turquoise plasma from left to right. All three volleys travel at seven meters per second and stop on impact without exploding.
-- **Hunter (5)** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Sidestep its four-shot bursts. Its bolts match the gunship’s color and fly at nine meters per second. It can also pick up rockets and aim ahead of you, so change direction when it fires one.
+- **Gunship (4)** follows you over walls. Fly or run underneath to make it back off before its next attack.
+  - **Thurible** lobs a burning incense bomb. Leave the orange circle before impact and stay clear of the flames for about 2.5 seconds.
+  - **Manta** launches a crystal blade from each wing. They curve together where you were standing. Move through the gap toward Manta before they meet.
+  - **Bellows** rises, dives and blasts a cone of hot exhaust that knocks you back. Move sideways during the dive and keep away from ledges.
+- **Hunter (5)** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Hunters can also pick up rockets and aim ahead of you, so change direction when they fire one.
+  - **High Judge** fires four golden bolts in quick succession. During **Judgment**, keep moving through all three gold marks. Each erupts into a pillar of fire.
+  - **Whiteout** fires a fan of five ice shards that can pass through other fighters. Slip between the shards. Step sideways when **Glacial Rupture** sends a line of ice spikes across the floor.
+  - **Foreman** spins up a rotary cannon. Get behind cover before it fires. When **Artillery Barrage** starts, keep moving out of the four red mortar circles.
 
 Swarm patrols climb the upper decks even when they lose sight of you. Watch the ledges. Swarm enemies can jump up 0.72 m, chargers 1.44 m, skirmishers 2.16 m and hunters 3.6 m. They need a clear takeoff and landing. Gunships can fly over cover.
 
@@ -237,7 +249,7 @@ Each pickup respawns in a new location after 6 to 10 seconds with one pilot. The
 
 The **slot 4 coil** strikes every opponent in view within five meters. Keep the center of each target on screen with a clear line of sight. You don’t need to put the crosshair on them. Each shot costs one round and deals 70 damage per target before armor.
 
-The **slot 5 rifle** has no distance limit. Its bolts pierce fighters until they hit terrain. **Slot 6** rockets explode on impact or after flying 16 meters. The blast can reach another 2.65 meters.
+The **slot 5 rifle** has no distance limit. Its bolts pierce fighters until they hit terrain. **Slot 6** rockets explode on impact or after flying 16 meters. Aim at the floor between enemies to catch several in one blast. The orange shockwave expands to show the 2.65-meter damage radius. Damage drops with distance from the explosion, and solid cover blocks it.
 
 The **slot 3 shotgun** deals up to 79 damage inside 2.6 meters when all ten pellets connect. Its close-range bonus fades to a base of 63 damage at four meters. Use the shotgun for one tough target and the coil for a crowd. Two close-range blasts can defeat a player with 100 health and 25 armor once the shield ends. Crowded rooms can require another blast. Gravebell fires two overlapping fans on every map.
 
@@ -271,17 +283,17 @@ The **slot 5 rifle** fires on release. Tap the mouse button, **J** or the touch 
 
 Higher slots hit harder.
 
-Read the steel panel by color. Ammo is gold, health is red, armor is cyan and frags are ivory. The pilot in the center of your HUD wears your helmet and armor color. Look for the same face on High Scores. Your pilot grins after a frag, flinches when hit and shows more wounds as health falls. Health packs heal the portrait too. Watch for sweat at low health, glowing eyes on revenge and a grin during a streak.
+The bronze HUD shows ammo in gold on the left and frags in ivory on the right. The red health and cyan armor bars flank your portrait. The highlighted number in the row below your ammo shows your equipped weapon slot, from 0 to 6. The pilot in the center of your HUD wears your helmet and armor color. Look for the same face on High Scores. Your pilot grins after a frag, flinches when hit and shows more wounds as health falls. Health packs heal the portrait too. Watch for sweat at low health, glowing eyes on revenge and a grin during a streak.
 
-Shots can leave marks on walls. Look for scattered brass, broken armor, ice chips and rocket burns. These effects are local to your view and reset between rounds. Blood color follows the creature. For example, the Penitent bleeds crimson, the Manta sprays violet and the Bellows leaks turquoise coolant. Wounds, spray and stains share the same colors. Pilots bleed red. Bloodstains last for the rest of the round. When you slice or cleave a monster in half, both pieces tumble to the floor and stay there until the round ends. A separate pool spreads beneath each piece as it lands. On bridges, the stain stays on the deck where the kill happened. Online, you see stains from kills that happen while you’re connected.
+Shots can leave marks on walls. Look for scattered brass, broken armor, ice chips and rocket burns. These effects are local to your view and reset between rounds. Blood color follows the creature. For example, the Penitent bleeds crimson, the Manta sprays violet and the Bellows leaks turquoise coolant. Wounds, spray and stains share the same colors. Pilots bleed red. Bloodstains last for the rest of the round. When you slice or cleave a monster in half, both pieces tumble to the floor and stay there until the round ends. A separate pool spreads beneath each piece as it lands. When you decapitate a skirmisher, the body falls and the head rolls away. Blood pools under the fallen body and wherever the head comes to rest. Both stay there for the rest of the round. An uppercut sends the monster tumbling through the air. It crashes down and stays where it lands as a pool spreads beneath it. On bridges, the stain stays on the deck where the kill happened. Online, you see stains from kills that happen while you’re connected.
 
 ## Movement and kill rewards
 
 Red marks beside your portrait warn you when enemies have you lined up or you’ve stayed in one spot too long. If you hold still, monsters and AI pilots within 12 meters give you priority when they can see you. The higher you stand, the sooner that happens. You get **3.6 seconds at ground level**, **2.8 seconds on a typical first deck** and **2 seconds on the highest roofs**. Fast strafing in the same area builds attention at half speed. Your damage and Heat rules stay the same.
 
-**Hold high ground for one more second** and the gunship can break off its chase to hunt you. It favors the player who’s furthest past their perch’s time limit and flies around cover to line up a volley. If there’s no gunship, one can arrive through a portal as soon as a regular monster slot is available, even before the usual unlock. Watch for the 0.7-second warning. Taking down a gunship stops camping from calling another for 12 seconds.
+**Hold high ground for one more second** and the gunship can break off its chase to hunt you. It favors the player who’s furthest past their perch’s time limit and flies around cover to line up an attack. If there’s no gunship, one can arrive through a portal as soon as a regular monster slot is available, even before the usual unlock. Watch for the 0.7-second warning. Taking down a gunship stops camping from calling another for 12 seconds.
 
-**Move more than 2.5 meters** from your spot or land on a floor over a meter higher or lower to lose that priority. Turning and hopping in place won’t help. Shoot from the ledge, then grapple to another angle before the volley lands.
+**Move more than 2.5 meters** from your spot or land on a floor over a meter higher or lower to lose that priority. Turning and hopping in place won’t help. Shoot from the ledge, then grapple to another angle before the attack lands.
 
 Turn off **Options → Tooltips** from the main or pause menu to hide gameplay hints. The aiming brackets, target highlights and status messages stay visible.
 
@@ -304,7 +316,7 @@ The same movement and kill bonuses work offline, in public arenas and in private
 
 If you still have only your starting weapons, finish a charger with **Ghostlight** to earn **Gravebell** or finish a skirmisher with it to earn **Spite & Malice**. The gun follows your Auto Equip setting. Picking up another gun first ends this opportunity until your next life.
 
-In offline play, interrupt a **skirmisher** with your starter pistol when its charge prompt appears. Aim low at a **gunship** to ground it. Break a **hunter’s** weak point to strip its armor and stop regeneration, dodges, rockets and rapid bursts. Aim for the gold diamond with a bullet or piercing bolt.
+In offline play, interrupt a **skirmisher** with your starter pistol when its charge prompt appears. Aim low at a **gunship** to ground it. Break a **hunter’s** weak point to strip its armor and stop regeneration, dodges, rockets, bursts and special attacks. Hazards already on the floor stay active. Aim for the gold diamond with a bullet or piercing bolt.
 
 ### Grappling
 
@@ -318,7 +330,7 @@ The **Grapple** hint shows **R** or a mouse icon with the wheel highlighted. On 
 
 Keep moving to run through a landing. Let go of movement to settle on a narrow platform, or pull back to brake. **Press Space or tap the up arrow during the pull onto a platform or within 0.22 seconds of landing** to jump with your approach speed. You keep your double jump and the remaining recharge drops to 0.38 seconds, so you can grapple again in midair.
 
-The upright grapple icon between armor and frags turns gray while the four-part meter fills with amber. When the hook and meter turn gold, you can grapple again. A grapple takes 2.5 seconds to recharge. The icon and meter stay visible between rounds.
+The upright grapple icon between armor and frags turns gray while the four-part meter fills with amber. When the hook and meter turn gold, you can grapple again. A grapple takes 2.5 seconds to recharge.
 
 ### Heat
 

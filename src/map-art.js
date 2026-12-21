@@ -28,6 +28,7 @@ const brows=[
 
 function enemyFrame(actor,tier,clock,phase){
  if(actor.lifetime!=null)return 14+fallFrame(actor.lifetime-actor.t);
+ if(actor.strike)return actor.strike.age<0?10:11;
  if(actor.torch)return actor.torch.phase==='prime'?10:actor.torch.phase==='burn'?11:12;
  if(actor.hurt>0||actor.stagger>clock)return 13;
  if(actor.hurt<0&&actor.hurt>-.06&&actor.burst<=0)return 9;
@@ -90,23 +91,53 @@ const torsos=[
  [[80,74],[82,67],[80,71],[80,54],[81,64]]
 ];
 
+// Trace the Cantor's cowl, the Mirror's hood and the Welder's mask.
+// The last edge runs across the neck, clear of the gear on either side.
+const heads=[
+ [[66,54],[65,46],[70,35],[75,20],[81,25],[84,36],[79,48],[74,54]],
+ [[68,34],[65,31],[66,23],[72,17],[80,21],[87,30],[84,40]],
+ [[75,48],[75,39],[81,24],[100,24],[106,38],[104,50],[94,51]]
+];
+
 export function mapSprites(id,monsters,gear,surface){
  const enemy=enemyViews(monsters,id);
  const hurt=tier=>enemy({x:0,y:0,angle:0,hurt:1},{x:1,y:0},tier);
+ function drawSevered(g,head,ink){
+  const {sheet,x,y,width:w,height:h}=hurt(3);
+  const outline=heads[id], [l,top]=outline[0],[r,bottom]=outline.at(-1);
+  g.save();
+  g.beginPath();
+  if(!head)g.rect(0,0,w,h);
+  g.moveTo(l,top);
+  for(const [u,v] of outline)g.lineTo(u,v);
+  g.closePath();g.clip('evenodd');
+  g.drawImage(sheet,x,y,w,h,0,0,w,h);
+  for(let u=l;u<r;u++){
+   const v=Math.round(top+(bottom-top)*(u-l)/(r-l));
+   g.fillStyle=u%3?ink.dark:ink.body;
+   g.fillRect(u,v,1,(head?-1:1)*(2+u%4))
+  }
+  g.restore()
+ }
  // Cut the exact close-up pose once. Tight bounds keep the resting edge
  // on the floor, without retaining a full atlas cell for each piece.
- function half(tier,angle,side,ink){
+ function half({tier,angle,side,ink,kind}){
   const {sheet,x,y,width:w,height:h}=hurt(tier);
   const [cx,cy]=torsos[id][tier-1],nx=-Math.sin(angle),ny=Math.cos(angle);
   const frame=surface(w,h);
-  frame.drawImage(sheet,x,y,w,h,0,0,w,h);
+  if(kind==='half')frame.drawImage(sheet,x,y,w,h,0,0,w,h);
+  else drawSevered(frame,kind==='head',ink);
   const data=frame.getImageData(0,0,w,h),pixels=new Uint32Array(data.data.buffer);
   let left=w,right=-1,top=h,bottom=-1;
   for(let v=0;v<h;v++)for(let u=0;u<w;u++){
-   const i=u+v*w,d=(u+.5-cx)*nx+(v+.5-cy)*ny;
-   if((pixels[i]>>>24)<36||(d<0?-1:1)!==side){pixels[i]=0;continue}
-   const edge=Math.abs(d);
-   if(edge<2+(u+v*7)%3)pixels[i]=0xff000000+(edge<1?ink.wet:ink.pool);
+   const i=u+v*w;
+   if((pixels[i]>>>24)<36){pixels[i]=0;continue}
+   if(kind==='half'){
+    const d=(u+.5-cx)*nx+(v+.5-cy)*ny;
+    if((d<0?-1:1)!==side){pixels[i]=0;continue}
+    const edge=Math.abs(d);
+    if(edge<2+(u+v*7)%3)pixels[i]=0xff000000+(edge<1?ink.wet:ink.pool)
+   }
    left=Math.min(left,u);right=Math.max(right,u);
    top=Math.min(top,v);bottom=Math.max(bottom,v)
   }
@@ -114,5 +145,5 @@ export function mapSprites(id,monsters,gear,surface){
   crop.putImageData(data,-left,-top);
   return crop.canvas
  }
- return {id,enemy,hurt,half,torsos:torsos[id],...sharedGear(gear,surface)}
+ return {id,enemy,hurt,half,drawSevered,torsos:torsos[id],...sharedGear(gear,surface)}
 }

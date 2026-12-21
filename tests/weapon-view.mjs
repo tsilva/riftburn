@@ -311,6 +311,30 @@ test('timed magazines and legacy reloads animate on every map',()=>{
  }
 });
 
+test('the raised starting pistol exposes its bracer and keeps its scale during recoil',()=>{
+ testMap(0);
+ const bronze={},draw=createWeaponView((width,height)=>({
+  canvas:{width,height},drawImage(){},getImageData(){return {data:[]}},putImageData(){}
+ }),{},bronze);
+ const player={gun:1,ammo:[0,48],mag:[0,12],burst:-1};
+ const frames=[];
+ const g=new Proxy({drawImage(image,...args){
+  if(image===bronze&&args[0]===700)frames.push(args.slice(4))
+ }},{get:(target,key)=>target[key]??(()=>{})});
+ const render=()=>draw(g,player,suit,158,0,320,313,1,()=>{});
+ const idle=render();
+ player.burst=.055;
+ const kick=render();
+ assert(kick.y<idle.y);
+ assert.equal(frames.length,2);
+ const [x,y,width,height]=frames[0];
+ assert.equal(x+width/2,0);
+ assert.deepEqual(frames[1].slice(2),[width,height]);
+ const portraitTop=360-640*201/2111;
+ assert(idle.y+1.32*y<portraitTop-30);
+ assert(idle.y+1.32*(y+height)>=portraitTop)
+});
+
 test('larger guns stay below the reticle through recoil and reload',()=>{
  const draw=createWeaponView(()=>({
   canvas:{},drawImage(){},getImageData(){return {data:[]}},putImageData(){}

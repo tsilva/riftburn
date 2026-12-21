@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import simulate from './simulation.cjs';
 import {createRoundSummary} from '../src/round-summary.js';
-import {createOfflineRecap} from '../src/offline-recap.js';
+import {createRecapView} from '../src/recap-view.js';
 
+const arenas=JSON.parse(readFileSync('src/arenas.json','utf8'));
 const check=body=>simulate(`
  ${createRoundSummary}
  const saved=new Map();
@@ -43,6 +44,35 @@ test('a seated player gets one recap from the final accepted snapshot, even afte
  state.left=0;state.nextIn=5;accept();
  assert.equal(recap.result.peak,0);assert.equal(recap.result.newFrags,false);
  assert.equal(writes,1)
+`));
+
+test('a late private join follows the server countdown and only records the next round',()=>check(`
+ const fire='#ff3212';
+ // The Worker simulation strips the browser's media keys.
+ const sheets=${JSON.stringify(arenas.map(a=>a.sheet))};
+ layouts.forEach((layout,i)=>layout.sheet=sheets[i]);
+ startMatch(2);room={code:'PRIVATE',privateMatch:true};
+ arena.roster('self',[['other',{suit:2,nickname:'VIPER'}]]);
+ const state=JSON.parse(JSON.stringify(arena.snapshot()));
+ const requested=[];
+ recapArt=async sheet=>requested.push(sheet);
+ state.left=0;state.nextIn=3;state.w=-1;
+ for(const count of [3,2,1]){
+  state.nextIn=count;
+  assert(arena.receive('self',state));
+  assert.equal(nextIn,count);assert.equal(roundOutcome(),'DRAW');
+  assert.equal(recap.result,null);assert.equal(writes,0)
+ }
+ assert.deepEqual(requested,[sheets[2],sheets[0]]);
+ resetArena(0);
+ const next=JSON.parse(JSON.stringify(arena.snapshot()));
+ next.r++; // The fixture uses the same simulation to send and receive.
+ assert(arena.receive('self',next));assert.equal(nextIn,0);
+ assert.deepEqual(requested,[sheets[2],sheets[0],sheets[0],sheets[1]]);
+ next.p[0][3][7]=1;next.left=0;next.nextIn=5;next.w=next.p[0][0];
+ assert(arena.receive('self',next));
+ assert.equal(recap.result.outcome,'VICTORY');
+ assert.deepEqual([...saved.keys()],['riftburn.best.private.0'])
 `));
 
 test('offline wins include the final frag and reset the streak on a new map',()=>check(`
@@ -97,11 +127,10 @@ test('offline countdown waits for a ready arena, advances once and stops on exit
 `));
 
 test('every ordered pair reuses the two arena illustrations across countdown ticks',()=>{
- const arenas=JSON.parse(readFileSync('src/arenas.json','utf8'));
  const images=new Map(arenas.map(({sheet})=>[sheet,readFileSync('src/'+sheet+'-gate.webp')]));
  const noop=()=>{},layers=[],labels=[];
  const g={save:noop,restore:noop,translate:noop,drawImage:noop};
- const draw=createOfflineRecap({
+ const draw=createRecapView({
   surface:()=>({fillRect:noop,createLinearGradient:()=>({addColorStop:noop}),drawImage:image=>layers.push(image)}),
   recapArt:{peek:sheet=>images.get(sheet)},rect:noop,heavy:noop,gradient:noop,txt:text=>labels.push(text)
  });
@@ -111,5 +140,30 @@ test('every ordered pair reuses the two arena illustrations across countdown tic
   assert.equal(layers.length,2);
   assert.equal(layers[0],images.get(from.sheet));assert.equal(layers[1],images.get(to.sheet));
   assert.ok(labels.includes(from.name)&&labels.includes(to.name))
+ }
+});
+
+test('public and private standings fit both columns even before gateway art arrives',()=>{
+ const noop=()=>{},calls=[];
+ const g={save:noop,restore:noop,translate:noop,drawImage:noop};
+ const draw=createRecapView({
+  surface:()=>({fillRect:noop,createLinearGradient:()=>({addColorStop:noop})}),
+  recapArt:{peek:noop},rect:noop,gradient:noop,txt:noop,heavy:(...args)=>calls.push(args)
+ });
+ const [from,to]=arenas;
+ for(const n of [12,13,20,31,32]){
+  const rows=Array.from({length:n},(_,i)=>({name:'PLAYER'+i,kills:n-i,deaths:i,self:false}));
+  calls.length=0;
+  draw(g,640,360,from,to,{outcome:'DRAW'},rows,3);
+  const positions=new Set(),columns=new Set();
+  for(const [i,row] of rows.entries()){
+   const [[name,x,y],[kills],[deaths]]=calls.slice(i*3,i*3+3);
+   assert.deepEqual([name,kills,deaths],[row.name,row.kills,row.deaths]);
+   assert.ok(y>=110&&y+7<276);
+   positions.add(x+','+y);columns.add(x)
+  }
+  assert.equal(positions.size,n);
+  assert.equal(columns.size,n>12?2:1);
+  assert.deepEqual(calls.slice(n*3).map(call=>call[0]),[3])
  }
 });

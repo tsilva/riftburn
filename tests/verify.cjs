@@ -52,6 +52,7 @@ require('./simulation.cjs')(`
 `);
 
 // Exercise the menu grid and pointer mapping without a browser canvas.
+const panelSource=require('node:fs').readFileSync('src/match-panel.js','utf8');
 const source=require('node:fs').readFileSync('src/game.js','utf8');
 {
  const assert=require('node:assert/strict');
@@ -183,30 +184,26 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
- ${source.slice(source.indexOf('function statusLayout('),source.indexOf('function paintStatus('))}
- for(let width=549;width<=900;width++){
-  const layout=statusLayout(width);
-  assert(Object.values(layout).every(Number.isInteger));
-  const {origin,divider,ammo,health,armor,hook,frags,ammoSpan,healthSpan}=layout;
-  assert.equal(origin+320,round(width/2));
-  // Fit a two-digit streak caption and three-digit health without crossing dividers.
-  assert(origin+ammo>=52&&origin+frags+37<=width);
-  assert(armor-32>346&&armor+32<426);
-  assert(hook-24>426&&hook+24<506&&frags-37>506);
-  assert.equal(ammo,round((divider-origin)/2));
-  assert.equal(frags,round((506+width-origin)/2));
-  assert(ammo+52<divider&&divider<health-32&&health+34<228);
-  assert(ammo+ammoSpan<divider&&health-healthSpan>divider&&health+healthSpan<228)
-  // The selected ammo stays below the reload bar and clear of two-digit counts.
-  for(const [width,height] of [[187,193],[202,154],[136,198]]){
-   const p={gun:0},collectibles={ammo:[{width,height}]};
-   const g={drawImage(icon,x,y,w,h){
-    assert(x+origin>=4&&x+w<=ammo-24);
-    assert(y>=6&&y+h<=34);
-    assert(max(w,h)>=27)
-   }};
-   ${source.slice(source.indexOf('  const icon=collectibles.ammo[p.gun]'),source.indexOf('  if(magazine!=null)heavy'))}
-  }
+ // The status canvas scales all sprite and label coordinates together.
+ // Verify actual draw calls in the native 2111 x 201 atlas space.
+ startMatch();
+ {
+  const calls=[],keys=[],values=[];
+  function statusPlate(g,hp,armor){assert.equal(hp,1);assert.equal(armor,1)}
+  function statusCounter(...args){values.push(args)}
+  const collectibles={ammo:Array(6).fill({width:187,height:193})};
+  const g={drawImage(icon,x,y,w,h){assert(x>141&&x+w<212&&y>=63&&y+h<=109)}};
+  const txt=(label,x,y)=>{if(y===127)keys.push([label,x]);else calls.push(label)};
+  const heavy=label=>calls.push(label),bevel=()=>{},rect=()=>{},dim='',bone='',tierColors=[];
+  ${panelSource.slice(panelSource.indexOf('function paintStatus('),panelSource.indexOf('function statusPlate('))}
+  Object.assign(me,{hp:150,armor:200,kills:-128});streak=100;
+  paintStatus(g,me,150,streak,collectibles.ammo);
+  assert.deepEqual(keys,slots.map((_,j)=>[j,172+38*j]));
+  assert.deepEqual(calls,['/36']);
+  assert.deepEqual(values.map(v=>v.slice(1,3)),[[12,null],[150,'HEALTH'],[200,'ARMOR'],[-128,'100 STREAK']]);
+  me.mag[1]=0;paintStatus(g,me,150,streak,collectibles.ammo);
+  me.gun=fang;paintStatus(g,me,150,streak,collectibles.ammo);
+  assert.deepEqual(calls,['/36','RELOAD','MELEE'])
  }
  const rect=(x,y,w,h,color)=>{
   assert(x>=0&&y>=0&&x+w<=29&&y+h<=30&&color);
@@ -214,23 +211,20 @@ require('./simulation.cjs')(`
  };
  let pixels;
  function sprite(w,h,paint){pixels=[];paint();return pixels}
- ${source.slice(source.indexOf('const grapnel='),source.indexOf('// Scores need only the faces'))}
+ ${panelSource.slice(panelSource.indexOf('const grapnel='),panelSource.indexOf('function paintStatus('))}
+ const panel={grapnel};
  assert.equal(grapnel[0].length,grapnel[1].length);
  assert(grapnel[1].includes('#ffdc73')&&!grapnel[0].includes('#ffdc73'));
  startMatch();room={ready:true};nextIn=4;
  const h=310,icons=[],gauges=[],glow=()=>{};
- const g={drawImage(icon,x,y){
-  assert.equal(x+14,statusLayout(640).hook);
-  assert(y>0&&y+30<34);
+ const g={drawImage(icon,x,y,w,h){
+  assert.equal(x+w/2,1771);
+  assert(y>=63&&y+h<=110);
   icons.push(icon)
  }};
- const scenery={drawMeters(_ctx,p,t,delay,danger,showHeat,x){
-  assert.equal(x,statusLayout(640).hook);
-  gauges.push(showHeat)
- }};
- function drawStatus(h,p,showHeat){
-  const hook=statusLayout(640).hook;
-  ${source.slice(source.indexOf(' if(showHeat||arenaWaiting()'),source.indexOf(' g.restore()',source.indexOf(' if(showHeat||arenaWaiting()')))}
+ const scenery={drawMeters(_ctx,p,t,delay,danger,showHeat){gauges.push(showHeat)}};
+ function drawStatus(p,showHeat){
+  ${source.slice(source.indexOf(' if(showHeat||arenaWaiting()'),source.indexOf(' g=previous;',source.indexOf(' if(showHeat||arenaWaiting()')))}
  }
  function status(){
   ${source.slice(source.indexOf(' const p=me,showHeat='),source.indexOf(' // Keep the grab clear'))}
@@ -238,7 +232,7 @@ require('./simulation.cjs')(`
  me.dead=true;me.hookReady=clock+1;status();
  room.ready=false;me.hookReady=undefined;status();
  nextIn=0;room.ready=true;me.dead=false;status();
- drawStatus(310,me,false);
+ drawStatus(me,false);
  assert.deepEqual(icons,[grapnel[0],grapnel[1],grapnel[1],grapnel[1]]);
  assert.deepEqual(gauges,[false,false,true,false]);
  console.log('HUD counters, meters and grapnel stay aligned and survive arena transitions')
@@ -336,11 +330,14 @@ require('./simulation.cjs')(`
  function sprite(w,h,draw){draw();return {w,h}}
  function glow(){}
  function circ(){}
- const currentArt={rocket:'rocket',flashes:[]};
+ const currentArt={rocket:'rocket',flashes:[]},items={nozzle:'exhaust'};
  let viewTime=0;
  function images(gun){
   const shots=[];
-  projectOrb({gun,x:1,y:2,z:3,vx:7,vy:0,vz:0},(p,z,size,img)=>shots.push(img),1,0);
+  projectOrb({gun,x:1,y:2,z:3,vx:7,vy:0,vz:0},(p,z,size,img,extra)=>{
+   if(!shots.length)assert.equal(!!extra.rocket,gun===2);
+   shots.push(img)
+  });
   return shots
  }
  for(const map of [0,1,2,0]){
@@ -353,9 +350,34 @@ require('./simulation.cjs')(`
   assert.equal(shots[0],frames[1]);
   assert.equal(shots.length,5);
   assert(shots.slice(1).every(img=>img===trail));
-  assert.equal(images(2)[0],'rocket')
+  assert.deepEqual(images(2),['rocket',...Array(4).fill('exhaust')])
  }
  console.log('Animated enemy bolts and trails follow the chamber across rotations')
+ const rocketNose={},rocketMotor={},aspect=354/150;
+ const camera=lens(640,310,0);
+ const view=(vx,vy,vz)=>rocketView({vx,vy,vz},1,0,camera,5,0,0,aspect);
+ for(const sign of [-1,1]){
+  const end=view(sign*10,0,0);
+  assert.equal(end.end,sign<0?rocketNose:rocketMotor);
+  assert.equal(end.blend,1);assert.equal(end.width,1);
+  const vertical=view(0,0,sign*10);
+  assert.equal(vertical.angle,-sign*Math.PI/2);
+  assert.equal(vertical.height,aspect);
+  const cross=view(0,sign*10,0);
+  assert.equal(cos(cross.angle),sign);assert.equal(cross.width,aspect);
+  assert.equal(cross.blend,0)
+ }
+ // Compare with two points on a moving rocket, off-center and at steep pitch.
+ for(const pitch of [-6,-.5,0,.5,6]){
+  const lensView=lens(640,310,pitch),{c,s}=lensView;
+  const f=5*c+s,r=2,h=5*s-c,shot={vx:-3,vy:4,vz:5};
+  const pose=rocketView(shot,0,1,lensView,f,r,h,aspect);
+  const a=lensView.project(f,r,h),b=lensView.project(f+.04,r+.03,h+.05);
+  assert(abs(wrap(pose.angle-atan2(b.Y-a.Y,b.X-a.X)))<1e-8);
+  const incoming=rocketView({vx:r,vy:-f,vz:-h},0,1,lensView,f,r,h,aspect);
+  assert.equal(incoming.end,rocketNose);assert.equal(incoming.blend,1)
+ }
+ console.log('Rocket nose, motor and rotated bounds follow the projected flight path')
 `);
 
 const lightingSource=require('node:fs').readFileSync('src/lighting.js','utf8').replaceAll('export ','')+
@@ -392,13 +414,49 @@ require('./simulation.cjs')(`
  const combat=()=>lightCombat(me,terrainLight.heights);
  const rocket={x:me.x,y:me.y,z:me.z+.54,gun:2,owner:me};
  orbs=[rocket];assert(combat().some(Boolean));
- orbs=[];assert(combat().some(Boolean));
- clock+=.2;assert(!combat().some(Boolean));
+ orbs=[];assert(!combat().some(Boolean),'Removing a projectile is not a detonation');
+ rocketImpact(rocket);assert(combat().some(Boolean));
+ advanceRocketBursts(.2);assert(!combat().some(Boolean));
  me.burst=.09;me.gun=3;
  const beam=combat().find(Boolean);
  assert(beam>>20>(beam&1023));
  me.burst=0;assert(!combat().some(Boolean));
  console.log('Directional shade, contact bands, colored spill, bounded weapon lights and impact fade passed')
+`);
+
+require('./simulation.cjs')(`
+ ${source.slice(source.indexOf('function projectRocketBurst('),source.indexOf('function projectZone('))}
+ startMatch();
+ const items={fireball:{},nozzle:{}};
+ const origin={x:4.4,y:3.75,z:.54};
+ for(const compact of [false,true])for(const age of [.03,.12,.32]){
+  let core=false,edge=0;
+  const project=(p,z,size,img)=>{
+   if(img===items.fireball&&dist(p,origin)===0&&z===origin.z&&size>0)core=true
+  };
+  const segment=(last,x,y,z,tint)=>{
+   const point={x,y,z};
+   if(tint==='#ff650b'){
+    assert(z<origin.z);
+    if(last)edge=max(edge,dist(origin,point));
+    point.z=origin.z
+   }
+   assert(sight(origin,point,0),'The blast stops at cover');
+   assert(hypot(dist(origin,point),point.z-origin.z)<=rocketRadius+1e-8);
+   return point
+  };
+  projectRocketBurst({...origin,age},segment,project,compact);
+  assert(core&&edge>0);
+  assert(age<.12?edge<rocketRadius:abs(edge-2.65)<1e-8)
+ }
+ const floorHit={...origin,z:ground(origin.x,origin.y),age:.12};
+ let visible=false;
+ projectRocketBurst(floorHit,(last,x,y,z,tint)=>{
+  if(tint==='#ff650b'&&last&&z>floorHit.z)visible=true;
+  return {x,y,z}
+ },()=>{},false);
+ assert(visible,'A floor impact rounded to ground level still has a visible ring');
+ console.log('Full and reduced explosions expand to the splash boundary and respect walls')
 `);
 
 // Tag the four corners and a gold chevron to check the sheet's orientation
@@ -618,7 +676,7 @@ require('./simulation.cjs')(`
     const {f,mid,c,s}=lens(W,H-50,pitch);
     let visible=0;
     for(let i=0;i<pixels.length;i++)if(pixels[i]!==bare[i]){
-     const down=((floor(i/fw)+.5)*(H-50)/fh-mid)/f;
+     const down=((floor(i/fw)+.5)*H/fh-mid)/f;
      assert(abs(depth[i]*(c+down*s)-1.5)<.001);
      const height=.55+depth[i]*(s-down*c);
      assert(height>=0&&height<=1.44);
@@ -650,7 +708,7 @@ require('./simulation.cjs')(`
   const {f,mid,c,s}=lens(W,H-50,pitch);
   let visible=0;
   for(let i=0;i<pixels.length;i++){
-   const right=((i%fw+.5)*W/fw-W/2)/f,down=((floor(i/fw)+.5)*(H-50)/fh-mid)/f;
+   const right=((i%fw+.5)*W/fw-W/2)/f,down=((floor(i/fw)+.5)*H/fh-mid)/f;
    const forward=c+down*s;
    const x=me.x+depth[i]*(cos(me.angle)*forward-sin(me.angle)*right);
    const y=me.y+depth[i]*(sin(me.angle)*forward+cos(me.angle)*right);

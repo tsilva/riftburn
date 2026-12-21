@@ -50,6 +50,7 @@ with full transfer. Never fall back to an older workflow without a purge.
 
 ## Menu and match assets
 
+The menu fetches its confirmation sample on first audible cursor movement or selection. The offline build embeds it.
 The menu preloads one WebP cover. The preload and game use the same
 800 CSS pixel breakpoint. The game starts with the opening layout and a
 small index of the rotation. Opening the player setup dialog prepares the weapon
@@ -62,8 +63,13 @@ The first snapshot selects an enemy sheet and, when needed, a page of
 eight layouts. Both transfers start together. The client waits for a
 fresh snapshot before applying the new layout. It decodes the enemy
 sheet while preparing textures, lighting, the minimap and cells.
-Geometry variants share sprites. During the countdown it prepares the
-next map without switching the active level or equipped artwork.
+Geometry variants share sprites. The first accepted snapshot of a round
+also starts loading the current and upcoming arena illustrations. Each
+sheet has one reusable gateway image. The results screen blends the two
+images at runtime and draws scores and the server countdown separately.
+Play and map rotation continue even if an illustration fails to load.
+During the countdown the client prepares the next map without switching
+the active level or equipped artwork.
 Only two maps retain prepared scenes. The Worker unpacks tiles on demand.
 A cold join displays a loading screen until the scene is ready.
 The offline download embeds the rotation and prepares its opening map
@@ -138,8 +144,8 @@ release large strings when art pages leave the cache. The production build inclu
 MP3's SHA-256 digest. The game stores compressed audio in Cache Storage
 under one key per track and verifies the bytes before reuse across releases.
 It keeps up to six recordings after successful storage writes.
-A separate cache holds up to 16 WebP data URLs for avatar pages and enemy
-sheets. The media index includes the SHA-256 of each original data URL.
+A separate cache holds up to 16 WebP data URLs for avatar pages, enemy
+sheets and gateway illustrations. The media index includes the SHA-256 of each original data URL.
 Check the digest before reuse, even across releases. This saves repeat
 downloads and potential R2 reads.
 It never executes code from that cache. Changing a song replaces only its

@@ -42,11 +42,11 @@ const {characters}=JSON.parse(await readFile('image-assets/avatars/roster.json')
 const players=['originals'];
 for(let i=0;i<characters.length/8;i++)for(const type of ['preview','portraits','faces'])players.push(type+'-'+i);
 const tracks=[...new Set(arenas.map(a=>a.track)),'iron-vespers'];
-const sheets=[...new Set(arenas.map(a=>a.sheet+'-art'))];
+const sheets=[...new Set(arenas.flatMap(a=>[a.sheet+'-art',a.sheet+'-gate']))];
 const layouts=[];
 for(let i=1;i<arenas.length;i+=8)layouts.push('virtual_riftburn-layouts-'+i);
-const shared=['pilots','suits-play','kings-arsenal','collectibles','portals','launch','landmarks'];
-const lazy=['stats','media',...shared,...players,...sheets,...tracks,...layouts,'weapon-view','match-audio','power-effects','environments','prod'];
+const shared=['pilots','suits-play','kings-arsenal','collectibles','portals','launch','landmarks','bronze-hud'];
+const lazy=['stats','media','menu',...shared,...players,...sheets,...tracks,...layouts,'weapon-view','match-audio','power-effects','environments','prod'];
 const assetCount=5+lazy.length;
 for (const n of [assetCount,0]){
  const receipt=await publishSiteAssets(pub,project,digest,fake,async()=>'fixture',{mode:'storage'});
@@ -84,6 +84,11 @@ for(const name of lazy){
  checkModule(name,chunk);
  assert(!tags.some(tag=>tag.includes(chunk.url)),name+' must stay lazy');
  assert((code+addresses).includes(chunk.key.split('/').pop()));
+ if(name==='menu'){
+  const {menu}=JSON.parse(await readFile('src/menu.json','utf8'));
+  assert(!code.includes(menu[4]));
+  assert((await readFile(join(pub,chunk.key),'utf8')).includes(menu[4]))
+ }
  if(shared.includes(name)||players.includes(name)){
   const dir=players.includes(name)?'src/avatars/':'src/';
   const image=await readFile(dir+name+'.webp','base64');
@@ -91,12 +96,12 @@ for(const name of lazy){
   assert((await readFile(join(pub,chunk.key),'utf8')).includes(data));
   if(players.includes(name)&&name!=='originals')assert(addresses.includes(sha256Of(data)),'Missing avatar digest for '+name);
  }
- if(name.endsWith('-art')){
+ if(sheets.includes(name)){
   const sheet=await readFile(join(pub,chunk.key),'utf8');
-  const image=await readFile('src/'+name.slice(0,-4)+'-enemies.webp');
+  const image=await readFile('src/'+name.replace(/-art$/,'-enemies')+'.webp');
   const data='data:image/webp;base64,'+image.toString('base64');
   assert(sheet.includes(data));
-  assert(addresses.includes(sha256Of(data)),'Missing enemy digest for '+name);
+  assert(addresses.includes(sha256Of(data)),'Missing arena art digest for '+name);
   assert.equal(sheet.split('data:image/webp;base64,').length,2)
  }
  if(tracks.includes(name)){
