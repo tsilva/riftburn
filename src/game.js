@@ -2292,7 +2292,7 @@ function spawnAngle(pos){
  return atan2(N/2-pos.y,N/2-pos.x)
 }
 function resetCombat(p){
- Object.assign(p,{heat:0,lastHeat:0,lastKill:-Infinity,frenzyUntil:0,blast:false,
+ Object.assign(p,{heat:0,frenzyUntil:0,blast:false,
    hookDown:false,hookRequest:false,hookEnd:0,pendingHook:0,grappleExit:null,
    cable:null,hook:null,hookReady:0,fixedHook:false,wallUsed:false,glide:0,carryUntil:0,speedUntil:0,cut:0,freeze:0})
 }
@@ -2344,7 +2344,6 @@ const frenzy=(p=me)=>p?.frenzyUntil>clock;
 const executable=q=>!human(q)&&!q.dead&&q.immune<=0&&q.stagger>clock;
 function gainHeat(n,p=me){
  if(!human(p)||p.dead||frenzy(p))return;
- p.lastHeat=clock;
  p.heat=min(100,p.heat+n);
  if(p.heat===100){
   p.frenzyUntil=clock+6;p.blast=true;
@@ -2519,7 +2518,6 @@ function wallKick(p){
 }
 function perfectDodge(q,p){
  q.exposed=clock+1.25;p.speedUntil=clock+1;
- gainHeat(10,p);
  if(solo(p)){alertFight('PERFECT DODGE');sound('pick')}
 }
 function quickFang(){
@@ -2531,7 +2529,7 @@ function quickFang(){
  }
  quickStrike(me)
 }
-const gloryRange=6,glorySpeed=28,gloryImpact=.38,gloryDuration=.62;
+const gloryRange=7,glorySpeed=28,gloryImpact=.38,gloryDuration=.62;
 // Prefer the stunned monster closest to the crosshair. Only E can start a
 // lunge, and only the simulation decides which target it can reach.
 function finishTarget(p){
@@ -2681,6 +2679,7 @@ function rewardKill(p,q,gun,aerial,execution){
   const ammo=k==null?'':replenish(p,k,Math.ceil(refills[k]/2));
   if(execution){
    if(solo(p))learnedMoves.add('execute');
+   gainHeat(25,p);
    p.hp=min(p.spawnHealth,p.hp+25);
    p.cut=clock+(gloryDuration-gloryImpact);color='#ff5832'
   }else color='#ffd46d';
@@ -2691,8 +2690,6 @@ function rewardKill(p,q,gun,aerial,execution){
  if(color&&solo(p))for(let i=0;i<10;i++){
   particles.push({x:q.x+rand()-.5,y:q.y+rand()-.5,z:q.z+.25+rand(),c:color,t:.35,size:.055,reward:true})
  }
- gainHeat(10+(aerial?15:0)+(execution?15:0)+(clock-p.lastKill<=3?20:0),p);
- p.lastKill=clock;
  if(solo(p)&&opts.shake&&(gun===2||gun===3||gun===0))p.freeze=.04;
  return upgrade
 }
@@ -3397,12 +3394,13 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
   if(local)counterHit(q,gun,shot);
   if(gun!==fang&&shot.air&&mobile(p))value*=1.25;
   if(q.exposed>clock)value*=1.6;
-  // Another pilot hitting the same target must not steal or reset a combo.
-  const hits=q.previousHit??=new WeakMap(),previous=hits.get(p);
-  if(previous&&previous.life===p.deaths&&previous.gun!==gun&&clock-previous.time<1.1){
-   gainHeat(10,p);if(local)alertFight('WEAPON COMBO')
+  // The weapon combo is a solo callout only.
+  if(local){
+   const previous=q.previousHit;
+   if(previous&&previous.life===p.deaths&&previous.gun!==gun&&clock-previous.time<1.1)alertFight('WEAPON COMBO');
+   q.previousHit={life:p.deaths,gun,time:clock}
   }
-  hits.set(p,{life:p.deaths,gun,time:clock});q.regen=clock+2;
+  q.regen=clock+2;
  }
  if(lethal&&p!==q)value=q.hp+q.armor;
  // Limit sudden damage from a bot
@@ -3833,10 +3831,8 @@ function tick(dt){
   if(p.mag[k]===0&&p.ready[k]<=clock)fillMagazine(p,k)
  }
  if(human(p)&&!room?.privateMatch)trackPost(p,dt);
- if(human(p)&&!frenzy(p)){
-  if(p.heat===100){p.heat=0;p.blast=false}
-  else if(clock-p.lastHeat>3)p.heat=max(0,p.heat-7*dt)
- }
+ // Partial charge survives quiet stretches between executions.
+ if(human(p)&&p.heat===100&&!frenzy(p)){p.heat=0;p.blast=false}
  if(p.shove){
   // Integrate a fading impulse through normal wall and ledge collision.
   const s=p.shove,step=min(dt,s.t),push=75*step*(s.t-step/2);

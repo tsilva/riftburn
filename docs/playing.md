@@ -272,13 +272,13 @@ Combat hints show the key or touch button first, then the action. **OR** means e
 
 The **Glory Kill** prompt returns whenever you can land one. Other hints disappear once you perform the move. Respawning and changing maps keep that progress. Leaving and rejoining starts a new session. Target glows and the Heat meter stay visible even after you know the controls.
 
-The same movement and kill bonuses work offline, in public arenas and in private duels. Online, the server checks movement and awards each pilot their own Heat and supplies. Private matches have no monsters, so glory kills, loot and charger dodges are available only in matches with monsters.
+The same movement and kill bonuses work offline, in public arenas and in private duels. Online, the server checks movement and awards each pilot their own Heat and supplies. Private matches have no monsters, so you can’t perform Glory Kills, build Heat, collect monster loot or dodge chargers there.
 
 - Keep moving through a gun kill to recover up to **5 health**. An airborne shot that kills while you’re moving restores up to **9 health** instead and instantly recharges an enemy grapple. Kills do not refill a terrain grapple. Airborne gun hits while moving deal **25% more damage**. For delayed hits, your movement at impact counts.
 - With **Ghostlight** or **Spite & Malice**, each moving kill returns a round directly to the magazine. You can keep firing through the last round if it kills. Overdrive already supplies unlimited ammo.
 - Press **E** or tap **Melee** within arm’s reach to slash and return to your gun. A melee kill refills your most depleted owned gun.
 - Every monster gives you **one stun per life**. Swarm enemies stun on the first hit. Tougher monsters stun at 25% health or less. A hit that would kill a monster before its first stun leaves it at 1 health instead. It freezes and pulses orange for **1.6 seconds**. Stop firing to take the Glory Kill or keep attacking for a normal kill.
-- For a **Glory Kill**, face a stunned monster within **6 meters** on the same level with a clear path to it. When white brackets close around it, press **E** or tap **Melee**. You rush in and grab it, keeping your charged blast. Firing the equipped blade always swings it normally. Players cannot be executed.
+- For a **Glory Kill**, face a stunned monster within **7 meters** on the same level with a clear path to it. When white brackets close around it, press **E** or tap **Melee**. You rush in and grab it, keeping your charged blast. Firing the equipped blade always swings it normally. Players cannot be executed.
 - Each monster type cycles through three finishers. The first time, land a right cross on a swarm enemy, drive the blade up under a charger’s jaw, decapitate a skirmisher, slam a gunship into the floor or crack open a hunter’s chest armor and stab through it. The next two kills of that type mix in a launching uppercut and a diagonal blade cut before the cycle repeats.
 - You’re invulnerable for the 0.62-second execution. Each Glory Kill restores up to 25 health and drops ammo for your current gun or a medkit. Turn off **Shake** to disable the rush’s speed lines and field-of-view change.
 - Finish an enemy at close range with a **shotgun** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
@@ -307,7 +307,7 @@ The grapple icon to the right of your portrait turns gray while the four-part me
 
 Heat fills the border around your portrait from the bottom up. Your expression changes as you charge. At full Heat your eyes glow and the border drains over the six seconds of Riftburn.
 
-A kill adds 10 heat. An airborne kill adds another 15, a glory kill adds 15 and a chain kill adds 20. A perfect dodge or landing hits with two weapons on the same enemy within 1.1 seconds adds 10. Heat drains after three quiet seconds.
+**Only Glory Kills build Heat.** Each one fills a quarter of the meter. You keep partial charge between fights until you die or the round ends. The fourth Glory Kill starts Riftburn. When its six seconds end, the meter resets. Glory Kills during Riftburn preserve your blast but don’t extend the timer.
 
 **Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement by 14% and **Quickdraw** at 75 speeds up weapon swaps. At 100, **Riftburn** gives six seconds of faster fire and one **Chainbreaker Blast**.
 

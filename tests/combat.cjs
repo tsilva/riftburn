@@ -11,7 +11,7 @@ simulate(`
  damage(q,me,power[1]);quickFang();assert(me.finish&&!q.dead);
  for(let i=0;i<20;i++)tick(.02);
  assert(q.dead&&q.executed);assert.equal(me.hp,45);assert.equal(me.gun,1);
- assert.equal(me.ammo[1],12);assert(me.finish.landed);assert.equal(me.heat,35);
+ assert.equal(me.ammo[1],12);assert(me.finish.landed);assert.equal(me.heat,25);
  for(let i=0;i<13;i++)tick(.02);assert(!me.finish);clock++;reset(ravagerId);q.armor=0;
  damage(q,me,80);assert(executable(q));quickFang();for(let i=0;i<32;i++)tick(.02);assert(q.dead);assert.equal(me.hp,70);
  clock++;reset(veilId,3);q.charging=clock+.5;me.gun=1;damage(q,me,14);
@@ -65,12 +65,12 @@ simulate(`
 simulate(`
  startMatch(0);clock=4;drops=[];
  const q=players[1];players=[me,q];q.id=ravagerId;
- spawn(me,{x:1.5,y:2.5});spawn(q,{x:7.51,y:2.5});
+ spawn(me,{x:1.5,y:3.5});spawn(q,{x:8.51,y:3.5});
  me.immune=me.angle=q.immune=q.armor=0;
  me.owned|=1<<5;me.gun=5;me.ammo[5]=3;me.ammo[1]=0;
  q.windup=.3;damage(q,me,80);
- assert(!q.windup&&!finishTarget(me),'Six meters is the limit');
- q.x=7.5;
+ assert(!q.windup&&!finishTarget(me),'Seven meters is the limit');
+ q.x=8.5;
  const pose=q.anim;tick(.01);assert.equal(q.anim,pose);
  clock=q.stagger-.001;quickFang();assert(me.finish);
  for(let i=0;i<20;i++)tick(.02);
@@ -86,7 +86,7 @@ simulate(`
  me.angle=0;enemyDrops=[];damage(q,me,14);quickFang();for(let i=0;i<20;i++)tick(.02);
  assert(q.executed&&me.hp===100);
  assert.deepEqual(enemyDrops.map(d=>d.k),['h'],'Even at full supplies a glory kill leaves a pack');
- console.log('Six-meter glory kill, late input, matching ammo and guaranteed full-supply loot passed')
+ console.log('Seven-meter glory kill, late input, matching ammo and guaranteed full-supply loot passed')
 `);
 
 simulate(`
@@ -109,12 +109,17 @@ simulate(`
   clock+=.24;advanceFinish(me,.02);assert(!me.finish);
   return move
  }
- assert.equal(execute(impId),'signature');
- const interrupted=execute(impId,true);
+ assert.equal(execute(impId),'signature');assert.equal(me.heat,25);
+ const interrupted=execute(impId,true);assert.equal(me.heat,25);
+ clock+=8;tick(.02);assert.equal(me.heat,25,'Partial charge survives quiet periods');
  assert.equal(execute(ravagerId),'signature');
  const second=execute(impId);assert.equal(second,interrupted);
  assert.deepEqual([second,execute(impId)].sort(),['cleave','uppercut']);
+ assert(frenzy()&&me.blast&&me.heat===100);
+ const end=me.frenzyUntil;
  assert.equal(execute(impId),'signature');
+ assert.equal(me.frenzyUntil,end);assert(me.blast);
+ clock=end;tick(.02);assert(!frenzy()&&!me.blast&&!me.heat);
  console.log('Glory kills cycle per monster, with distinct impacts and no skipped moves on interruption')
 `);
 
@@ -122,7 +127,7 @@ simulate(`
  startMatch();room={ready:true};arena.roster('host',[['peer',{suit:1}]]);
  const p=players.find(q=>q.peer==='peer'),q=players.find(q=>!human(q));clock=4;
  players=[me,p,q];q.id=ravagerId;
- spawn(me,{x:1.5,y:1.5});spawn(p,{x:3.5,y:2.5});spawn(q,{x:7.3,y:2.5});
+ spawn(me,{x:1.5,y:1.5});spawn(p,{x:1.5,y:3.5});spawn(q,{x:8.5,y:3.5});
  q.immune=q.armor=p.immune=p.angle=0;damage(q,p,80);p.hp=35;
  const before=arena.snapshot();
  arena.input('peer',[0,0,0,0,0,1|quickBit,0,0]);
@@ -149,7 +154,7 @@ simulate(`
  const count=bloodCount();assert(count>30);
  assert(arena.receive('peer',after));assert.equal(bloodCount(),count);
  assert.equal(me.finish.move,'signature');
- assert.equal(finishQueue[q.id].length,2);
+ assert.equal(finishQueue[q.id].length,2);assert.equal(me.heat,25);
  assert(arena.receive('peer',{...after,finishes:undefined,executions:undefined,meleeLocks:undefined,campers:undefined}));
  console.log('Arena lunge honors the press direction, validates cues and emits one execution burst')
 `);
@@ -162,7 +167,7 @@ simulate(`
  trackPost(me,0);
  for(let i=0;i<47;i++){me.x=i%2?3.5:5;trackPost(me,.05)}
  assert(!camping(me));me.air=true;me.z+=2;trackPost(me,.1);assert(camping(me));
- assert(underPressure(me));gainHeat(12);assert.equal(me.heat,62);
+ assert(underPressure(me));assert.equal(me.heat,50);
  damage(q,me,40);assert.equal(q.hp,60);
  me.x=6.1;trackPost(me,.01);assert(!camping(me)&&learnedMoves.has('move'));
  damage(q,me,40);assert.equal(q.hp,20);
@@ -248,9 +253,8 @@ simulate(`
  clock+=.12;equip(me,3);assert(Math.abs(me.cool-.49)<1e-8);
  me.gun=1;me.heat=0;clock=2;Object.assign(q,{id:ravagerId,immune:0,hp:100,armor:0});
  damage(q,me,14);clock+=.2;me.gun=0;damage(q,me,45);
- assert.equal(me.heat,10);
- clock+=3.5;tick(.01);assert(me.heat<10);
- console.log('Switching preserves per-weapon recovery and combos earn heat')
+ assert.equal(me.heat,0);
+ console.log('Switching preserves per-weapon recovery and combos grant no Heat')
 `);
 simulate(`
  // An unobstructed lane with a wall beyond every short-range weapon.
@@ -449,16 +453,17 @@ simulate(`
   q.hp=14;p.mag[1]=1;p.cool=0;
   input(0,1);tick(.01);
   assert(q.dead);assert.equal(p.hp,54);assert.equal(p.mag[1],1);assert.equal(p.ammo[1],7);
-  assert.equal(p.hookReady,0);assert.equal(p.heat,25);assert.equal(q.heat,0);
+  assert.equal(p.hookReady,0);assert.equal(p.heat,0);assert.equal(q.heat,0);
   assert.equal(p.owned,2);assert.equal(enemyDrops.length,0);
   const state=JSON.parse(JSON.stringify(arena.snapshot()));
-  assert(arena.receive('one',state));assert.equal(me.hp,54);assert.equal(me.heat,25);
+  assert(arena.receive('one',state));assert.equal(me.hp,54);assert.equal(me.heat,0);
   assert.equal(loaded(me,1),1);assert(!me.hookReady);
-  const entry=state.combat[0];
+  // The server omits idle pilots with no Heat or active effects.
+  const entry=state.combat.find(row=>row[0]===p.slot)??[p.slot,0,0,0,-1,0,0,0,0,0,0];
   for(const [index,value] of [[0,99],[1,101],[2,clock+7],[3,8],[4,p.slot],[4,q.slot],[6,clock+3]]){
    const invalid=entry.slice();invalid[index]=value;
    assert(!arena.receive('one',{...state,combat:[invalid]}));
-   assert.equal(me.heat,25)
+   assert.equal(me.heat,0)
   }
   assert(!arena.receive('one',{...state,combat:[entry,entry]}));
   hook(true);assert(arena.controls()[5]&hookBit);
@@ -481,14 +486,21 @@ simulate(`
  assert(executable(monster));assert.equal(arena.snapshot().openings.length,1);
  p.angle=0;quickStrike(p);clock+=.4;advanceFinish(p,.02);
  clock+=.24;advanceFinish(p,.02);assert(!p.finish);
- assert.equal(p.hp,60);assert.equal(p.ammo[1],17);assert.equal(p.heat,35);
+ assert.equal(p.hp,60);assert.equal(p.ammo[1],17);assert.equal(p.heat,25);
  reset(me,ravagerId);damage(me,p,80);assert(!executable(me)&&!me.stagger);
  damage(p,me,10);assert.equal(p.hp,50);
  damage(me,p,45,false,{gun:fang});
- assert.equal(p.hp,50);assert.equal(p.heat,75);
+ assert.equal(p.hp,50);assert.equal(p.heat,25);
  reset(monster,impId);damage(monster,p,14,false,{gun:0});damage(monster,p,80,false,{gun:0});
- assert.equal(p.armor,15);assert.equal(p.heat,100);
- reset(monster,impId);damage(monster,p,14,false,{gun:0});damage(monster,p,80,false,{gun:0});
+ assert.equal(p.armor,15);assert.equal(p.heat,25);
+ // Ordinary chain kills, melee and weapon swaps leave the first quarter intact.
+ for(const expected of [50,75,100]){
+  clock+=1;reset(monster,impId);damage(monster,p,14);
+  quickStrike(p);assert(p.finish);assert.equal(p.heat,expected-25);
+  clock+=.4;advanceFinish(p,.02);assert.equal(p.heat,expected);
+  assert.equal(p.blast,expected===100);
+  clock+=.24;advanceFinish(p,.02)
+ }
  assert(frenzy(p)&&p.blast&&!frenzy(me));
  const state=JSON.parse(JSON.stringify(arena.snapshot()));
  assert(arena.receive('peer',state));assert(frenzy()&&me.blast&&me.heat===100);
@@ -498,7 +510,7 @@ simulate(`
  reset(rival,veilId);damage(rival,me,200,false,{gun:2,owner:me,life:me.deaths-1,air:true});
  assert.equal(me.hp,40);assert.equal(me.heat,0);
  me.immune=0;damage(me,me,500);assert.equal(me.heat,0);
- console.log('Per-pilot armor, melee supplies, monster executions, combo Heat and stale projectile isolation passed')
+ console.log('Per-pilot armor, melee supplies, monster executions, Glory Kill Heat and stale projectile isolation passed')
 `);
 
 simulate(`
@@ -517,7 +529,7 @@ simulate(`
  spawn(p,{x:4.5,y:1.5});q.id=ravagerId;spawn(q,{x:3.5,y:1.5});
  p.immune=0;q.rush=1.6;q.rushLine={x:q.x,y:q.y,angle:Math.PI/2,near:true,pilot:p};
  bot(q,.01);
- assert(p.speedUntil>clock&&q.exposed>clock&&p.heat===10&&!me.heat);
+ assert(p.speedUntil>clock&&q.exposed>clock&&p.heat===0&&!me.heat);
  const dodge=JSON.parse(JSON.stringify(arena.snapshot()));
  assert(arena.receive('peer',kicked));assert(me.wallUsed&&!jump(me));
  assert(arena.receive('peer',peak));assert.equal(me.z,14);
@@ -975,7 +987,7 @@ simulate(`
  startMatch();clock=3;drops=[];
  const q=players[1];players=[me,q];
  function reset(distance=1){
-  spawn(me,{x:1.5,y:2.5});q.id=impId;spawn(q,{x:1.5+distance,y:2.5});
+  spawn(me,{x:1.5,y:3.5});q.id=impId;spawn(q,{x:1.5+distance,y:3.5});
   me.angle=me.cool=me.immune=me.armor=0;me.hp=40;enemyDrops=[];clock++
  }
  reset();assert(!finishTarget(me));quickFang();
@@ -987,14 +999,14 @@ simulate(`
  assert(q.dead&&!q.executed&&!me.cut&&me.hp===40);
  reset();damage(q,me,14);me.angle=Math.PI;gainHeat(100);quickFang();
  assert(q.dead&&me.slam&&!q.executed&&!me.cut&&!me.finish);
- reset(6.01);damage(q,me,14);quickFang();
+ reset(7.01);damage(q,me,14);quickFang();
  assert(!me.finish&&!q.dead&&executable(q));
  reset();q.z=.66;damage(q,me,14);assert(!finishTarget(me));
  q.z=0;q.immune=1;assert(!finishTarget(me));
  reset();me.gun=0;me.ammo[0]=6;shoot(me,0);
  assert(q.hp===1&&executable(q),'All pellets count as one opening shot');
  reset();damage(q,me,999,true);assert(executable(q)&&q.hp===1);
- reset(6);damage(q,me,14);me.frostUntil=clock+1;quickFang();
+ reset(7);damage(q,me,14);me.frostUntil=clock+1;quickFang();
  assert(me.finish&&!q.dead);
  const rival={peer:'other',x:me.x,y:me.y,z:0,angle:0,gun:0};
  assert(!finishTarget(rival),'Two pilots cannot grab the same monster');
