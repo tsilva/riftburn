@@ -130,7 +130,7 @@ require('./simulation.cjs')(`
  assert.equal(opts.sens,defaults.sens+1);assert.equal(showMap,false);
  console.log('Options and minimap survive reloads, respect offline difficulty and tolerate unavailable storage')
 `);
-const combatOverlay=source.slice(source.indexOf(' if(showHeat){'),source.indexOf(' if(showMap&&!arenaWaiting())'));
+const combatOverlay=source.slice(source.lastIndexOf(' if(showHeat){'),source.indexOf(' if(showMap&&!arenaWaiting())'));
 require('./simulation.cjs')(`
  const offline=true,localStorage={getItem:key=>key==='riftburn.tooltips'?'0':null,setItem:(key,value)=>{
   assert.equal(key,'riftburn.tooltips');assert.equal(value,'1')
@@ -177,6 +177,30 @@ require('./simulation.cjs')(`
   }
  }
  console.log('Whole-pixel menus, pointer mapping and gameplay resolution passed')
+`);
+
+require('./simulation.cjs')(`
+ ${source.slice(source.indexOf('function statusLayout('),source.indexOf('function statusCounter('))}
+ for(let width=549;width<=900;width++){
+  const layout=statusLayout(width);
+  assert(Object.values(layout).every(Number.isInteger));
+  const {origin,divider,ammo,health,ammoSpan,healthSpan}=layout;
+  assert.equal(origin+320,round(width/2));
+  // Fit a two-digit streak caption and three-digit health without crossing dividers.
+  assert(origin+ammo>=51&&origin+640-ammo+51<=width);
+  assert(ammo+51<divider&&divider<health-28&&health+28<228);
+  assert(ammo+ammoSpan<divider&&health-healthSpan>divider&&health+healthSpan<228)
+ }
+ const rect=(x,y,w,h,color)=>{
+  assert(x>=0&&y>=0&&x+w<=33&&y+h<=26&&color);
+  pixels.push(color)
+ };
+ let pixels;
+ function sprite(w,h,paint){pixels=[];paint();return pixels}
+ ${source.slice(source.indexOf('const grapnel='),source.indexOf('// Scores need only the faces'))}
+ assert.equal(grapnel[0].length,grapnel[1].length);
+ assert(grapnel[1].includes('#74f5ff')&&!grapnel[0].includes('#74f5ff'));
+ console.log('HUD counters, meters and grapnel stay aligned on odd and narrow displays')
 `);
 
 require('./simulation.cjs')(`

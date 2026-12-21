@@ -298,7 +298,7 @@ Grapple hints show **Hold R** or a mouse icon with the wheel highlighted, follow
 
 Keep moving to run through a landing. Let go of movement to settle on a narrow platform, or pull back to brake. **Press Space or tap the up arrow during the pull onto a platform or within 0.22 seconds of landing** to jump with your approach speed. You keep your double jump and the remaining recharge drops to 0.38 seconds, so you can grapple again in midair.
 
-The hook meter to the right of your portrait fills from amber to cyan. A full cyan bar means the hook is ready. Ordinary grapples and boosts take 2.5 seconds to recharge.
+The grapple icon to the right of your portrait turns gray while the four-part meter fills with amber. When the hook and meter turn cyan, you can grapple again. Ordinary grapples and boosts take 2.5 seconds to recharge.
 
 ### Heat
 

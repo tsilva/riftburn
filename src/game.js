@@ -4249,7 +4249,7 @@ function deathView(m,w,h,age){
  g.globalAlpha=1
 }
 function reticle(w,h,marked){
- g.save();g.translate(w/2,h*.51);if(marked)g.rotate(Math.PI/4);
+ g.save();g.translate(round(w/2),round(h*.51));if(marked)g.rotate(Math.PI/4);
  for(let i=0;i<4;i++){g.rotate(Math.PI/2);rect(-1,-10,3,7,'#100714cc');rect(0,-9,1,5,marked||'#fff4d8')}
  rect(0,0,1,1,'#ffefbb');g.restore()
 }
@@ -4889,11 +4889,48 @@ function statusPlate(w){
 }
 const bar=sprite(640,50,()=>{
  statusPlate(640);
- for(const x of [126,228,412,514]){
+ for(const x of [228,412]){
   rect(x-1,9,1,32,'#100c10');rect(x,9,1,32,'#49373a')
  }
  bevel(296,3,48,44,'#c68b50','#341e18','#724127')
 },7);
+// The grapnel's two hooked blades flank a central spike. Bake each palette
+// once at HUD resolution so the only moving part is the recharge gauge.
+const grapnel=[false,true].map(ready=>sprite(33,26,()=>{
+ const [white,edge,steel,shade]=ready?['#ecffff','#74f5ff','#21adca','#305075']:['#e3d3b9','#a39a91','#716777','#473e50'];
+ const colors={'#':'#0b0812',W:white,C:edge,S:steel,s:shade,G:'#ffde83',o:'#ec8126',b:'#90391b'};
+ const rows=[
+  '.............................###',
+  '...........#########.......##WC#',
+  '.........##WWWWWWCCC##...##WCC#',
+  '.......##WCCCSSSSSSSCC###WCCC#',
+  '......#WCCSss####ssSSCCWWCCS#',
+  '.....#WCSs###....##sSCWWCCS#',
+  '....#WCS##.........#sWWCCSS#',
+  '...#WCS#..##......##WWCSsCSS#',
+  '...#WC####C#.....#WWCSs#sCCS#',
+  '..#WCCCCCS#.....#WWCSs#.#sCCS#',
+  '..#WCCSSs#.....#WWCSs#...#SCS#',
+  '..#WCSSs#.....#WWCSs#....#SCS#',
+  '.#WCSs##.###.#WWCSs#.....#SCS#',
+  '.#Cs##..#GGG#WCCSs#......#SCS#',
+  '.###....#GoGG#SSs#.......#SCS#',
+  '.......##boooG#s#....##.#sCCs#',
+  '......#WC#bboGG#....#W###CCS#',
+  '.....#WsSC#bboo#...#WCCSCCSs#',
+  '.....#C##SC####...#WCCCCCSs#',
+  '...###WS#s#.......#WCCSSss#',
+  '..#WCs#CS#.......#WCSss###',
+  '.#Ws#CS##........#Cs###',
+  '#WC##s#..........###',
+  '#s##CS#',
+  '#SCCs#',
+  '.####'
+ ];
+ rows.forEach((row,y)=>[...row].forEach((key,x)=>{
+  if(key!=='.')rect(x,y,1,1,colors[key])
+ }))
+}));
 // Scores need only the faces. Load the directional suits on match entry.
 let pilotRow,pilotLoad,suitArt;
 async function playerImage(source){
@@ -5047,7 +5084,7 @@ function drawMedal(center,top,age){
  const size=W<600?1.5:2,stack=medal.aerial&&medal.title!==aerialTitle;
  const label=stack?aerialTitle:medal.revenge&&medal.title!=='REVENGE'?'REVENGE  /  '+streak+' STREAK':streak+' STREAK';
  const half=max(round(medal.title.length*(6.5*size+1)/2)+15,stack?96:label.length*3.5+5);
- g.save();g.translate(center,top);
+ g.save();g.translate(round(center),top);
  g.globalAlpha=clamp(((medal.aerial?3.2:1.6)-age)*4);
  rect(-half,0,half*2,36,medal.aerial?'#180a2df2':'#230910e8');
  rect(-half,0,half*2,1,medal.aerial?'#db93ff':fire);
@@ -5101,31 +5138,40 @@ function drawDrop(p,h){
 }
 // Health, ammunition and score typically persist for many frames. Draw
 // the moving portrait and recovery indicator over this strip each frame.
-let statusStrip,statusKey;
-function statusCounter(x,n,label,color,caption='#d4c3ae'){
+let statusStrip,statusKey,statusGeometry;
+// Keep the portrait, weapon grid and hook at native size. Narrow screens
+// give up the spare space around the four counters, never glyph columns.
+function statusLayout(width){
+ const origin=round(width/2)-320;
+ const inset=max(0,320-floor(width/2)),divider=126+round(inset*2/3);
+ const ammo=round((inset+divider)/2),health=round((divider+228)/2);
+ return {origin,divider,ammo,health,ammoSpan:ammo-inset-12,healthSpan:228-health-13}
+}
+function statusCounter(x,n,label,color,caption='#f2dfc4'){
  txt(n,x+1,11,3,black,'center',1);
  txt(n,x,9,3,gradient(9,21,'#fff7da',color,color),'center',1);
  txt(label,x,35,1,caption,'center',0,label.length>14?1:2)
 }
-function paintStatus(p){
+function paintStatus(p,{origin,divider,ammo,health}){
  if(W>640)statusPlate(W);
- g.save();g.translate(W/2,0);g.scale(min(1,W/640),1);g.translate(-320,0);
+ g.save();g.translate(origin,0);
  g.drawImage(bar,0,0);
- if(p.gun===fang)statusCounter(63,'MELEE',weaponNames[fang],gold);
+ for(const x of [divider,640-divider]){
+  rect(x-1,9,1,32,'#100c10');rect(x,9,1,32,'#49373a')
+ }
+ if(p.gun===fang)statusCounter(ammo,'MELEE',weaponNames[fang],gold);
  else{
   const magazine=p.mag?.[p.gun],busy=reloading(p);
   // Keep the ammo icon in the counter row, clear of the weapon name.
   const icon=collectibles.ammo[p.gun],scale=min(21/icon.width,18/icon.height);
   const w=round(icon.width*scale),h=round(icon.height*scale);
-  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
-  g.drawImage(icon,round(26-w/2),round(19-h/2),w,h);
-  g.imageSmoothingEnabled=false;
-  if(magazine!=null)txt(boosted(p)?'INF':'/'+(p.ammo[p.gun]-magazine),101,14,1.5,'#e5cbaa','center',1);
-  statusCounter(63,magazine??p.ammo[p.gun],busy?'RELOAD':weaponNames[p.gun],busy?'#ff633b':gold)
+  g.drawImage(icon,round(ammo-37-w/2),round(19-h/2),w,h);
+  if(magazine!=null)txt(boosted(p)?'INF':'/'+(p.ammo[p.gun]-magazine),ammo+38,14,1.5,'#f2dfc4','center',1);
+  statusCounter(ammo,magazine??p.ammo[p.gun],busy?'RELOAD':weaponNames[p.gun],busy?'#ff633b':gold)
  }
- statusCounter(177,p.hp,'HEALTH','#ff5438');
- statusCounter(463,p.armor,'ARMOR','#51e4fc');
- statusCounter(577,p.kills,streak>=2?'FRAGS / '+streak+' STREAK':'FRAGS',bone,streak>=2?gold:undefined);
+ statusCounter(health,p.hp,'HEALTH','#ff5438');
+ statusCounter(640-health,p.armor,'ARMOR','#51e4fc');
+ statusCounter(640-ammo,p.kills,streak>=2?'FRAGS / '+streak+' STREAK':'FRAGS',bone,streak>=2?gold:undefined);
  for(let j=0;j<slots.length;j++){
   const x=j?258+((j-1)%3)*13:241,y=j===0?19:j<=3?10:27;
   const k=slots[j];if(k===p.gun)bevel(x-6,y-2,12,15,'#ffc462','#862f14','#40130d');
@@ -5140,22 +5186,27 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
   if(statusStrip?.canvas.width!==W)statusStrip=surface(W,50);
   const previous=g;
   g=statusStrip;g.imageSmoothingEnabled=false;
-  paintStatus(p);
+  statusGeometry=statusLayout(W);
+  paintStatus(p,statusGeometry);
   g=previous;statusKey=key
  }
  g.drawImage(statusStrip.canvas,0,h);
- g.save();g.translate(W/2,h);g.scale(min(1,W/640),1);g.translate(-320,0);
+ const {origin,ammo,health,ammoSpan,healthSpan}=statusGeometry;
+ g.save();g.translate(origin,h);
  if(!p.dead&&reloading(p)){
-  rect(12,5,102,3,'#451719');
-  rect(12,5,round(102*clamp(1-p.cool/reloadTime(p))),3,gold)
+  rect(ammo-ammoSpan,5,2*ammoSpan,3,'#451719');
+  rect(ammo-ammoSpan,5,round(2*ammoSpan*clamp(1-p.cool/reloadTime(p))),3,gold)
  }
  if(secondWindActive()&&!p.dead&&p.recovery<recoveryTarget){
-  rect(139,5,76,3,'#451719');
-  rect(139,5,floor(76*p.recovery/recoveryTarget),3,'#ff815e')
+  rect(health-healthSpan,5,2*healthSpan,3,'#451719');
+  rect(health-healthSpan,5,floor(2*healthSpan*p.recovery/recoveryTarget),3,'#ff815e')
  }
  portrait(p);
  const showHeat=p.heat!=null&&!p.dead&&!arenaWaiting();
- if(showHeat)scenery.drawMeters({rect,glow},p,clock,hookDelay,room?p.danger:underPressure(p));
+ if(showHeat){
+  scenery.drawMeters({rect,glow},p,clock,hookDelay,room?p.danger:underPressure(p));
+  g.drawImage(grapnel[+(p.hookReady<=clock)],362,5)
+ }
  g.restore();
  const title=layouts[mapId].name,upcoming=layouts[nextMap()].name;
  const seconds=room?secondsLeft:floor(clock);

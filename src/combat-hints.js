@@ -89,22 +89,13 @@ export function drawMeters({rect,glow},p,clock,delay,danger){
   }
   if(danger)for(let i=0;i<5;i++)bar(30-i,20+i*2,2,10-i*2,pulse>.5?'#ff592c':'#bc2917')
  }
- // A steel hook above an inset spool, in the old map-number slot.
+ // Inset charge gauge below the grapnel.
  const fraction=Math.max(0,Math.min(1,1-(p.hookReady-clock)/delay));
- const steel=fraction>=1?'#aafaff':'#8c8282';
- for(const side of [-1,1]){
-  const x=378;
-  for(let i=0;i<6;i++)rect(x+side*(4+i)-1,13+i,3,3,steel);
-  rect(x+side*9-1,18,3,6,steel);
-  rect(x+side*7-1,22,3,4,steel);
-  rect(x+side*5-1,21,3,3,steel)
- }
- rect(377,10,3,17,steel);rect(376,9,5,4,steel);
- rect(375,23,7,5,'#9b431e');rect(375,24,7,2,'#ffca60');
- rect(359,32,39,7,'#090911');rect(360,33,37,5,'#36323b');
+ rect(358,31,41,9,'#694438');rect(359,32,39,7,'#090911');rect(360,33,37,5,'#36323b');
  const fill=Math.round(37*fraction);
  rect(360,33,fill,5,fraction>=1?'#25b7c8':'#d77323');
  rect(360,33,fill,2,fraction>=1?'#9dffff':'#ffd18d')
+ for(const x of [369,378,387])rect(x,33,1,5,'#100d19a8')
 }
 
 export function drawCombatHud({rect,txt},p,w,h,clock,ready,hint,held=false){
