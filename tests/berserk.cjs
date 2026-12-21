@@ -108,6 +108,13 @@ simulate(`
  Object.assign(me,{x:powerDrop.x,y:powerDrop.y,z:ground(powerDrop.x,powerDrop.y)});
  claimPower(me);callAnnouncer();callAnnouncer();
  assert.deepEqual(played,['DROP INBOUND','BERSERK']);
+ assert(showPowerStatus());
+ for(const kind of powerKinds){
+  powerDrop=null;callAnnouncer();
+  powerDrop={kind,holder:{peer:'pilot:1:2'},life:powers[kind].life,until:clock+powers[kind].life};
+  assert(!showPowerStatus());callAnnouncer();assert.equal(lastDropCall,null)
+ }
+ assert.deepEqual(played,['DROP INBOUND','BERSERK'],'No global calls for rival pickups');
  opts.voice=0;powerDrop=null;callAnnouncer();powerDrop={kind:'BERSERK',until:26};callAnnouncer();
  assert.equal(played.length,2);
  console.log('Berserk calls play once, take priority over medals and respect voice settings')
@@ -307,6 +314,7 @@ simulate(`
  room={ready:true};arena.roster('self',[['other',{suit:1,nickname:'RUBY'}]]);
  const state=JSON.parse(JSON.stringify(arena.snapshot()));
  const other=players.find(p=>p.peer==='other');
+ ${source.slice(source.indexOf('function showPowerStatus('),source.indexOf('function callAnnouncer('))}
  for(const kind of powerKinds){
   const effect={holder:me.slot,until:state.t+powers[kind].life};
   const frame=kind==='BERSERK'?{...state,berserk:{...effect,endsAt:effect.until,until:state.t+10}}:
@@ -328,7 +336,10 @@ simulate(`
   assert(arena.receive('self',frame));assert(powerDrop.pickup&&powerDrop.pickup!==cue);
   const field=kind==='BERSERK'?'berserk':'power';
   assert(arena.receive('self',{...frame,[field]:{...frame[field],holder:other.slot}}));
-  assert(!powerDrop.pickup)
+  assert(!powerDrop.pickup&&!showPowerStatus());
+  assert(holdsPower(players.find(p=>p.slot===other.slot)));
+  clock=powerDrop.until;
+  assert(!holdsPower(powerDrop.holder))
  }
  console.log('Six local pickups survive repeated snapshots, skip reconnects and exclude rival claims')
 `);

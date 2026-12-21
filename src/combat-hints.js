@@ -154,21 +154,25 @@ export function highlightEnemy(g,glow,sprite,img,x,y,w,h,time,blast,stunned,focu
 
 // Fixed trajectories keep the center clear at the moment of impact.
 export function bloodSplash(g,w,h,t){
+ const pixel=Math.max(2,Math.round(h/96));
  g.save();g.globalAlpha=Math.min(.94,Math.max(0,(1-t)*2));
  for(let i=0;i<36;i++){
   const a=i*2.4,r=.24+.23*Math.sin(i*7)**2+t*(.24+.19*Math.cos(i));
-  const x=Math.round(w*(.5+r*Math.cos(a))),y=Math.round(h*(.5+r*Math.sin(a)+.11*t*t));
-  const size=Math.max(2,Math.round(h*(.008+i%5*.004)));
-  // Thin tails point back to contact. Heavier drops run down the lens.
-  g.fillStyle=i%3?'#79000f':'#bd0616';
-  for(let j=0;j<5;j++){
-   const d=j*size*.8,s=size*(1-j*.19);
-   g.fillRect(x-d*Math.cos(a),y-d*Math.sin(a),s,s)
+  const dx=Math.cos(a),dy=Math.sin(a);
+  const x=Math.round(w*(.5+r*dx)/pixel)*pixel,y=Math.round(h*(.5+r*dy+.11*t*t)/pixel)*pixel;
+  const size=1+i%3,run=size+Math.round(t*t*size*(i%4+3));
+  // Chunky splats, detached flecks and one-cell drips share the spray grid.
+  g.fillStyle='#590016';
+  g.fillRect(x,y+pixel,size*pixel,size*pixel);
+  g.fillRect(x,y,pixel,run*pixel);
+  g.fillStyle=i%3?'#930011':'#d5131c';
+  g.fillRect(x,y,size*pixel,size*pixel);
+  for(const j of [1,2,4,7]){
+   g.fillRect(x-Math.round(j*dx)*pixel,y-Math.round(j*dy)*pixel,pixel,pixel)
   }
-  const run=size*(1+t*t*(i%4+3));
-  g.fillRect(x+size*.22,y,size*.48,run);
-  g.fillRect(x+size*.13,y+run-1,size*.66,size*.7);
-  g.fillStyle='#fe4633';g.fillRect(x+1,y+1,size*.6,2)
+  if(size>1){
+   g.fillStyle='#fe4633';g.fillRect(x,y,pixel,pixel)
+  }
  }
  g.restore()
 }

@@ -10,30 +10,37 @@ const faces=[
 
 // A cone along the blow, with a second fan of shorter back-spray.
 // Sample each trajectory by time so dropped frames cannot scatter it again.
-function impactSpray(g,y,t,bearing,metal){
- g.save();g.translate(0,y);
- g.globalAlpha=1-motionRise(t,.14,.24);
+function impactSpray(g,w,h,hitY,t,bearing,metal){
+ // Rasterize after the camera transforms. Each cell has integer screen
+ // bounds, even during the jolt or at a fractional display scale.
+ const pixel=Math.max(2,Math.round(h/96)),scale=h/(310*pixel);
+ const cx=w/(2*pixel),cy=h/(2*pixel)+hitY*scale;
+ g.save();g.globalAlpha=1-motionRise(t,.14,.24);
  for(let i=0;i<64;i++){
   const shard=i%7===0,back=i%3===0;
   const angle=bearing+(back?Math.PI:0)+Math.sin(i*37)*(back?1.56:.78);
   const speed=(back?360:620)+i*17%760;
   const vx=Math.cos(angle)*speed,vy=Math.sin(angle)*speed-185;
   const fly=t+.022+(i%6)*.007;
-  const x=vx*fly,dy=vy*fly+1950*fly*fly;
-  const length=(shard?13:7+i%5*9)*(1-2*t);
-  const r=shard?5:1+i%4;
-  g.save();
-  const a=shard?angle+t*(i%2?25:-19):Math.atan2(vy+3900*fly,vx);
-  const c=Math.cos(a),s=Math.sin(a);
-  g.transform(c,s,-s,c,x,dy);
+  const x=Math.round(cx+vx*fly*scale)*pixel;
+  const y=Math.round(cy+(vy*fly+1950*fly*fly)*scale)*pixel;
+  const size=shard?3:1+i%3;
+  const steps=Math.round((shard?3:3+i%9)*(1-2*t));
+  const a=Math.atan2(vy+3900*fly,vx),dx=Math.cos(a),dy=Math.sin(a);
+  // Stair-step the tail and break off a few single pixels at its tip.
   g.fillStyle=metal?'#462324':'#530518';
-  g.beginPath();g.moveTo(-length*1.35,0);g.lineTo(-2,-r-1);
-  g.lineTo(r,-r);g.lineTo(r+2,r);g.lineTo(-5,r+1);g.fill();
-  g.fillStyle=metal?'#ff8b21':shard?'#ffca91':i%2?'#ee2519':'#ab0017';
-  g.fillRect(-length*.47,-r,length*.47+r,r*1.5);
-  g.fillStyle=shard||metal?'#fff5b4':'#ff5337';
-  g.fillRect(0,-r,r,1.5);
-  g.restore()
+  for(let j=steps;j>0;j--){
+   if(j===steps-1&&steps>5)continue;
+   const side=j<steps/2?size:1;
+   g.fillRect(x-Math.round(dx*j)*pixel,y-Math.round(dy*j)*pixel,side*pixel,side*pixel)
+  }
+  g.fillRect(x,y+pixel,size*pixel,size*pixel);
+  g.fillStyle=metal?'#ff8b21':i%2?'#ee2519':'#ab0017';
+  g.fillRect(x,y,size*pixel,size*pixel);
+  if(size>1){
+   g.fillStyle=shard||metal?'#fff5b4':'#ff5337';
+   g.fillRect(x,y,pixel,pixel)
+  }
  }
  g.restore()
 }
@@ -242,6 +249,6 @@ export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow,move){
   }
   g.restore()
  }
- if(landed)impactSpray(g,alternate?contact:hitY+(cut?28:0)-jawOffset,age-.38,bearing,flying)
- g.restore()
+ g.restore();
+ if(landed)impactSpray(g,w,h,alternate?contact:hitY+(cut?28:0)-jawOffset,age-.38,bearing,flying)
 }

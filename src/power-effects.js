@@ -19,6 +19,44 @@ export function createPowerEffects(surface,powers){
   marks[kind]=m.canvas
  }
 
+ // Build a hollow rim from the current pilot pose, including its weapon.
+ // Reuse it until the pose, drop or projected stroke width changes.
+ const rim=surface(216,152);
+ let lastImage,lastKind,lastStroke;
+ function aura(g,img,kind,x,y,w,h,t){
+  const color=powers[kind].color,ghost=kind==='PHANTOM';
+  const stroke=min(12,max(ghost?2:4,Math.round(155/h)));
+  if(img!==lastImage||kind!==lastKind||stroke!==lastStroke){
+   lastImage=img;lastKind=kind;lastStroke=stroke;
+   rim.clearRect(0,0,216,152);
+   for(let i=0;i<8;i++){
+    const a=i*tau/8;
+    rim.drawImage(img,12+Math.round(stroke*cos(a)),12+Math.round(stroke*sin(a)),192,128)
+   }
+   rim.globalCompositeOperation='destination-out';
+   rim.drawImage(img,12,12,192,128);
+   rim.globalCompositeOperation='source-in';
+   rim.fillStyle=color;rim.fillRect(0,0,216,152);
+   rim.globalCompositeOperation='source-over'
+  }
+  // Draw inside the same depth clip as the pilot. Leave the torso clear
+  // for hit flashes, armor colors and the refracted view through Phantom.
+  const pulse=.5+.5*sin(t*6),px=max(1,Math.round(h/44));
+  const padX=w/16,padY=h*12/128;
+  g.save();g.filter='none';g.imageSmoothingEnabled=true;
+  g.globalAlpha=ghost?.46+.2*pulse:.9+.1*pulse;
+  g.shadowColor=color;g.shadowBlur=min(24,max(3,h*(.09+.05*pulse)));
+  g.drawImage(rim.canvas,x-w/2-padX,y-h/2-padY,w+2*padX,h+2*padY);
+  g.fillStyle=color;g.shadowBlur=px*2;
+  for(let i=0;i<(ghost?6:14);i++){
+   const u=(t*.84+i*.381966)%1;
+   const side=(i%2?1:-1)*(.26+.08*sin(i*7+t*4)+.07*u);
+   g.globalAlpha=(ghost?.6:1)*sin(PI*u);
+   g.fillRect(Math.round(x+h*side),Math.round(y+h*(.48-u)),px,px*(1+i%3))
+  }
+  g.restore()
+ }
+
  // Sample the scene already drawn behind this fighter. Keep the distortion
  // inside the animated suit silhouette and the caller's wall clip.
  const mask=surface(96,128);
@@ -105,5 +143,5 @@ export function createPowerEffects(surface,powers){
    tone.connect(gain);tone.start(start);tone.stop(start+.035)
   }
  }
- return {marks,cloak,overlay,windup}
+ return {marks,aura,cloak,overlay,windup}
 }

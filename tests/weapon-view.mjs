@@ -1034,6 +1034,41 @@ test('drop overlays animate distinct shapes, balance canvas state and mask the a
 });
 
 const powers=['BERSERK','OVERDRIVE','VAMPIRE','PHANTOM','HASTE','FROSTBITE'];
+test('pilot auras trace each pose in the power color without painting over the suit',async()=>{
+ const {createPowerEffects}=await import('../src/power-effects.js');
+ const palette=Object.fromEntries(powers.map((kind,i)=>[kind,{color:'#ab12c'+i}]));
+ const passes=[],rims=[],sparks=[];
+ let depth=0;
+ const surface=(width,height)=>({
+  canvas:{width,height},clearRect(){},
+  drawImage(img){passes.push([this.globalCompositeOperation,img])},
+  fillRect(){if(this.globalCompositeOperation==='source-in')rims.push(this.fillStyle)}
+ });
+ const art=createPowerEffects(surface,palette);
+ const g={
+  save(){depth++},restore(){depth--},
+  drawImage(mask,...bounds){
+   assert.notEqual(mask,pose);assert(bounds.every(Number.isFinite));
+   assert.equal(this.filter,'none');assert.equal(this.shadowColor,rims.at(-1));
+   assert(this.shadowBlur>0&&this.globalAlpha>0&&this.globalAlpha<=1)
+  },
+  fillRect(...box){assert(box.every(Number.isInteger));sparks.push([this.fillStyle,...box])}
+ };
+ const pose={};
+ for(const kind of powers){
+  const draw=(img,t)=>art.aura(g,img,kind,320,155,90,60,t);
+  passes.length=sparks.length=0;
+  draw(pose,0);
+  assert.equal(rims.at(-1),palette[kind].color);
+  assert.deepEqual(passes.at(-1),['destination-out',pose]);
+  const count=passes.length,first=sparks.splice(0);
+  draw(pose,.25);assert.equal(passes.length,count);
+  assert(sparks.length>0&&sparks.every(([color])=>color===palette[kind].color));
+  assert.notDeepEqual(first,sparks);
+  draw({},.5);assert(passes.length>count);
+  assert.equal(depth,0)
+ }
+});
 test('collectibles have distinct transparent atlas cells and matching color rims',()=>{
  const bytes=readFileSync('src/collectibles.webp');
  assert.equal(bytes.toString('ascii',8,16),'WEBPVP8X');
@@ -1212,8 +1247,13 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
     translate(x,y){assert(Number.isFinite(x+y));poses.push([x,y])},
     transform(a,b,c,d,x,y){
      assert([a,b,c,d,x,y].every(Number.isFinite));
-     if(a>1)jolt=true;
-     if(b)debris.push([x,y])
+     if(a>1)jolt=true
+    },
+    fillRect(...box){
+     if(!['#530518','#462324','#ff8b21','#ee2519','#ab0017','#ff5337'].includes(this.fillStyle))return;
+     assert(box.every(v=>Number.isInteger(v)&&v%3===0),'Impact spray stays on the pixel grid');
+     assert(box[2]>0&&box[3]>0);
+     debris.push(box)
     },
     drawImage(image,...args){
      assert(args.every(Number.isFinite));

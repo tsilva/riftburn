@@ -4660,7 +4660,7 @@ function renderView(m,look,quality,warmCells){
   const blast=charged&&inBlast(m,q);
   if(blast)close=true;
   const pose=renderPose(q);
-  project(pose,pose.z+height*.5+hover,height,sprite,{q,blast,aspect:q.peer?modelAspect:undefined,shadow:true,light:holdsPower(q)&&!phantom(q)?powers[powerDrop.kind].color+'6b':null})
+  project(pose,pose.z+height*.5+hover,height,sprite,{q,blast,aspect:q.peer?modelAspect:undefined,shadow:true})
  }
  if(powerDrop?.x!=null){
   const d=powerDrop;
@@ -4754,7 +4754,8 @@ function renderView(m,look,quality,warmCells){
   continue
  }
  const stunned=q?.stagger>clock;
- const aura=pickup?s*.72:blast||stunned?min(26,max(5,s*.16)):holdsPower(q)&&!phantom(q)?min(32,max(4,s*.2)):0;
+ const powerKind=holdsPower(q)?powerDrop.kind:null;
+ const aura=pickup?s*.72:powerKind?min(32,max(4,s*.2)):blast||stunned?min(26,max(5,s*.16)):0;
  let wide=s*(aspect||(img?img.width/img.height:1)),l=max(0,floor(X-wide*.5-aura)),r=min(w,Math.ceil(X+wide*.5+aura));
  if(l>=r)continue;
  if(color){
@@ -4797,9 +4798,11 @@ function renderView(m,look,quality,warmCells){
   img=model(suitArt,visibleSuit(actor),angle,pose.anim??0,pose.air,shot,paint,gun,left?-1:1,actor,pose)
  }
  if(clip)g.clip();
- if(phantom(q)){
+ if(powerKind==='PHANTOM'){
   if(blast)glow(X,Y,s*.74,'#ffb518ce');
-  powerArt.cloak(g,img,X,Y,wide,s,viewTime);g.restore();continue
+  powerArt.cloak(g,img,X,Y,wide,s,viewTime);
+  powerArt.aura(g,img,powerKind,X,Y,wide,s,viewTime);
+  g.restore();continue
  }
  if(flip||img.flip){g.translate(2*X,0);g.scale(-1,1)}
  if(rift!=null){drawRift(img,X,Y,s,baseY,rift);g.restore();continue}
@@ -4811,12 +4814,6 @@ function renderView(m,look,quality,warmCells){
   if(s<img.height){g.imageSmoothingEnabled=true;g.imageSmoothingQuality='medium'}
  }else if(blast||stunned){
   g.filter=scenery.highlightEnemy(g,glow,drawSprite,img,X,Y,wide,s,viewTime,blast,stunned,q===focus);
- }else if(aura){
-  const tint=powers[powerDrop.kind].color;
-  glow(X,Y,s*.76,tint+'ed');
-  g.shadowColor=tint;g.shadowBlur=aura;
-  drawSprite(img,X,Y,wide,s);
-  g.shadowColor='#fff1a1';g.shadowBlur=min(8,max(2,s*.035))
  }
  if(!blast&&!stunned){
   if(chilled(q))g.filter='grayscale(1) sepia(1) hue-rotate(155deg) saturate(4)';
@@ -4826,6 +4823,7 @@ function renderView(m,look,quality,warmCells){
  let brow;
  if(q&&!q.peer)brow=drawEnemy(g,img,layout.theme,q,viewTime,X,Y,wide,s,glow);
  else drawSprite(img,X,Y,wide,s);
+ if(powerKind)powerArt.aura(g,img,powerKind,X,Y,wide,s,viewTime);
  if(q&&!room){
   // Damage accumulates on the visible sprite, inside the wall mask.
   const wear=q.hp/q.spawnHealth;
@@ -5316,15 +5314,14 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
  }
  else if(!p.dead&&p.armor>=armorCap&&drops.some(d=>d.k==='a'&&d.t<=0&&inReach(p,d)))heavy('ARMOR FULL',W/2,33,2,'#55dfed','center');
  const guard=spawnGuard(p),shielded=p.immune>0&&!p.dead;
- if(powerDrop&&!arenaWaiting()){
+ if(showPowerStatus()){
   const remaining=powerDrop.until-clock;
   const waiting=!powerDrop.holder&&powerDrop.x==null;
   const mine=holdsPower(p),{kind}=powerDrop,{color}=powers[kind];
   const name=mine&&kind==='PHANTOM'&&!cloaked(p)?'REVEALED':kind;
   const label=waiting?kind+' IN '+max(1,Math.ceil(remaining-1e-8))+'S':
-   mine?name+'  /  '+max(1,Math.ceil(remaining))+'S':
-   powerDrop.holder?powerDrop.holder.name+' / '+kind:kind+' DROP';
-  if(mine||waiting||remaining>(powerDrop.holder?powerDrop.life:orbLife)-2){
+   mine?name+'  /  '+max(1,Math.ceil(remaining))+'S':kind+' DROP';
+  if(mine||waiting||remaining>orbLife-2){
    const y=h-(shielded||guard?56:30);
    // Leave the hands visible through the catch, then fade in the timer.
    g.save();
@@ -5558,9 +5555,13 @@ function audioInit(){
 const soundBank=new Map();
 const voices=new Map();
 let speaking,lastDropCall,dropVoice;
+// Other pilots signal possession through their aura alone.
+function showPowerStatus(){
+ return powerDrop&&!arenaWaiting()&&(!powerDrop.holder||holdsPower(me))
+}
 function callAnnouncer(){
  // Compare stages, not object identity. Each network snapshot rebuilds them.
- const call=powerDrop&&!arenaWaiting()&&powerDrop.x==null?(powerDrop.holder?powerDrop.kind:'DROP INBOUND'):null;
+ const call=showPowerStatus()&&powerDrop.x==null?(powerDrop.holder?powerDrop.kind:'DROP INBOUND'):null;
  const fresh=call&&lastDropCall!==call&&powerDrop.until-clock>(powerDrop.holder?powerDrop.life:dropWarning)-.4;
  lastDropCall=call;
  if(fresh&&call!=='BERSERK'&&call!=='DROP INBOUND'){

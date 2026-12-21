@@ -140,6 +140,8 @@ Killing a gunship can also drop **Haste**. Killing a hunter can drop **Overdrive
 
 The announcer calls “Drop inbound in three seconds!” When it lands, follow the colored diamond and distance on your screen. A side arrow tells you which way to turn, even with the minimap hidden. The distance is a straight line in meters, counting one map tile as one meter. The marker disappears when the orb expires or someone takes it. Run into the floating orb to claim it. Only pilots can collect it. The orb disappears after 20 seconds if nobody takes it. In solo play, the orb favors a visible spot four to nine meters away. In private matches with two or three pilots, it favors a spot within eleven meters of at least two living pilots and at least four meters from everyone alive. If no such spot is available, the arena uses the usual random placement.
 
+Look for the aura around a pilot to identify their power. Human and AI pilots glow red for Berserk, orange for Overdrive, purple for Vampire, teal for Phantom, gold for Haste and ice blue for Frostbite. Only the collector gets a pickup callout and timer.
+
 In solo and multiplayer, your hands react once when you collect a power. Berserk crushes the orb, Overdrive taps the weapon twice, and Vampire draws energy into your palm. Phantom makes your hands fade and return, Haste leaves gold trails, and Frostbite coats the weapon in ice before it shatters. With dual pistols, both weapons move together or in sequence. Firing interrupts the gesture immediately. Turn off **Shake** to skip these gestures.
 
 The arena draws scheduled drops from six powers in random order. Each scheduled online drop brings a different power. Long offline matches cycle through all six before reshuffling. Your timer shows how long your power lasts. You lose it on death.
@@ -149,13 +151,13 @@ The arena draws scheduled drops from six powers in random order. Each scheduled 
 | Berserk | 12 s | Red double heartbeat | Blocks all damage. One hit kills a pilot or stuns a fresh monster. |
 | Overdrive | 12 s | Orange ammo belts | Gives every gun you own infinite reserve ammo, 4× faster reloads and 50% faster fire between reloads. |
 | Vampire | 12 s | Purple trails flowing inward | Heals you for 40% of damage dealt to others, including armor damage, up to your starting health. Excess damage beyond a kill does not count. |
-| Phantom | 10 s | Teal ripples | Bots lose your trail. Firing reveals you to bots for 0.8 seconds. Melee stays silent. Other players see a moving blur with no name or map marker. They can still hit you. |
+| Phantom | 10 s | Teal ripples | Bots lose your trail. Firing reveals you to bots for 0.8 seconds. Melee stays silent. Other players see a moving blur with a faint teal rim and no name or map marker. They can still hit you. |
 | Haste | 10 s | Gold speed lines | Doubles movement speed and allows another air dash as soon as the previous dash ends. |
 | Frostbite | 12 s | Ice-blue crystals | Hits slow bots and other players by 80% for two seconds. Further hits restart the timer. |
 
 During Overdrive the ammo counter shows **INF** next to your magazine. Even empty guns work again. Your saved ammo and any pickups remain when the effect ends.
 
-When you hear “Berserk!”, the player who grabbed the orb glows red. If it’s you, the edges of your view pulse red like a heartbeat, your avatar’s eyes turn white and a timer shows how long you have left. For 12 seconds, you take no damage. Your hits bypass spawn shields and full hunter armor. A monster that hasn’t stunned yet drops to 1 health and stuns. A second hit kills it. This applies to melee strikes, area attacks and rocket splash damage. Rockets and piercing bolts fired during Berserk keep their power until impact.
+When you pick up Berserk, the edges of your view pulse red like a heartbeat, your avatar’s eyes turn white and a timer shows how long you have left. For 12 seconds, you take no damage. Your hits bypass spawn shields and full hunter armor. A monster that hasn’t stunned yet drops to 1 health and stuns. A second hit kills it. This applies to melee strikes, area attacks and rocket splash damage. Rockets and piercing bolts fired during Berserk keep their power until impact.
 
 ## Streaks and revenge
 
@@ -279,7 +281,7 @@ The same movement and kill bonuses work offline, in public arenas and in private
 - Press **E** or tap **Melee** within arm’s reach to slash and return to your gun. A melee kill refills your most depleted owned gun.
 - Every monster gives you **one stun per life**. Swarm enemies stun on the first hit. Tougher monsters stun at 25% health or less. A hit that would kill a monster before its first stun leaves it at 1 health instead. It freezes and pulses orange for **1.6 seconds**. Stop firing to take the Glory Kill or keep attacking for a normal kill.
 - For a **Glory Kill**, face a stunned monster within **7 meters** on the same level with a clear path to it. When white brackets close around it, press **E** or tap **Melee**. You rush in and grab it, keeping your charged blast. Firing the equipped blade can trigger a charged pound but never a Glory Kill. Players cannot be executed.
-- Each monster type cycles through three finishers. The first time, land a right cross on a swarm enemy, drive the blade up under a charger’s jaw, decapitate a skirmisher, slam a gunship into the floor or crack open a hunter’s chest armor and stab through it. The next two kills of that type mix in a launching uppercut and a diagonal blade cut before the cycle repeats. Turn off **Shake** in Options to disable the camera jolt on impact.
+- Each monster type cycles through three finishers. The first time, land a right cross on a swarm enemy, drive the blade up under a charger’s jaw, decapitate a skirmisher, slam a gunship into the floor or crack open a hunter’s chest armor and stab through it. The next two kills of that type mix in a launching uppercut and a diagonal blade cut before the cycle repeats. Pixelated blood sprays along the strike and splatters the edges of your view. Turn off **Shake** in Options to disable the camera jolt on impact.
 - You’re invulnerable for the 0.62-second execution. Each Glory Kill restores up to 25 health and drops ammo for your current gun or a medkit. Turn off **Shake** to disable the rush’s speed lines and field-of-view change.
 - Finish an enemy at close range with a **shotgun** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
 - After a double jump, press **Space** or tap the **up arrow** again next to a wall to kick up and away. You get one wall kick per flight. Jump again just after a fast landing to carry speed.

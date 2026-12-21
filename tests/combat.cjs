@@ -705,7 +705,12 @@ simulate(`
  const stunFilter=t=>highlight(false,true,false,t);
  assert.notEqual(stunFilter(.125),stunFilter(.375));
  assert.equal(stunFilter(.125),stunFilter(.625));
- marks.length=0;bloodSplash(g,640,310,.4);assert(marks.length>30&&marks.every(r=>r.every(Number.isFinite)));
+ for(const [w,h] of [[640,310],[551,363],[1280,620]]){
+  const pixel=Math.max(2,Math.round(h/96));
+  marks.length=0;bloodSplash(g,w,h,.4);
+  assert(marks.length>30&&marks.every(r=>r.every(v=>Number.isInteger(v)&&v%pixel===0)));
+  assert(marks.some(([x,y,a,b])=>a===pixel&&b>2*pixel),'Blood drips are one cell wide')
+ }
  const {combatHints,drawCombatHud}=require('../src/combat-hints.js');
  for(const touch of [false,true]){
   const learned=new Set(),hint=combatHints(learned),p={heat:100,blast:true,frenzyUntil:6,hookReady:2.5};
