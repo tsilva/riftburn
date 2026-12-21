@@ -19,6 +19,7 @@ export function mediaPacks(){
   add(sheet+'-gate','src/'+sheet+'-gate.webp');
   add(sheet+'-art','src/'+sheet+'-enemies.webp');
   add(sheet+'-closeups','src/'+sheet+'-closeups.webp');
+  add(sheet+'-combat','src/'+sheet+'-combat.webp');
   add(track,'src/'+track+'.mp3','audio/mpeg')
  }
  // Append after the arena songs to preserve their numbered cache slots.

@@ -8,8 +8,9 @@ const pcm=Buffer.from(data,'base64');
 const assert=require('node:assert/strict');
 const countdown=require('../src/countdown.json');
 const milestones=[40,30,20,10,9,8,7,6,5,4,3,2,1].map(n=>'TIME '+n);
-assert.deepEqual(Object.keys(countdown),milestones);
-assert.equal(new Set(Object.values(countdown)).size,milestones.length);
+const endings=["TIME'S UP!",'MATCH OVER!','ROUND COMPLETE!','CEASE FIRE!'];
+assert.deepEqual(Object.keys(countdown),[...milestones,...endings]);
+assert.equal(new Set(Object.values(countdown)).size,milestones.length+endings.length);
 simulate(`
  const calls=${JSON.stringify(milestones)},events=[],bus={},ac={state:'running',currentTime:1,
   createGain:()=>({gain:{},connect(){}}),
@@ -33,6 +34,42 @@ simulate(`
  }
  assert.deepEqual(events,['TIME 20','TIME 8','TIME 6','TIME 4','TIME 1']);
  console.log('Timed calls follow the online clock once per second, skip stale updates and respect mute')
+`);
+simulate(`
+ const endings=${JSON.stringify(endings)},events=[],bus={},ac={state:'running',currentTime:1,
+  createGain:()=>({gain:{},connect(){}}),
+  createBufferSource:()=>({connect(){},start(){events.push(this)},stop(){this.stopped=true}})};
+ ${source.slice(source.indexOf('const voices=new Map()'),source.indexOf('function loadSamples('))}
+ ${source.slice(source.indexOf('let track=()=>'),source.indexOf('const sparks=Array.from'))}
+ countdownAudio=Promise.resolve();
+ for(const title of [...endings,'TIME 1'])voices.set(title,{title,duration:1});
+ startMatch();room={ready:true};
+ arena.roster('self',[['other',{suit:1,nickname:'FOX'}]]);
+ const state=JSON.parse(JSON.stringify(arena.snapshot()));
+ function receive(left,nextIn){
+  assert(arena.receive('self',{...state,left,nextIn}));
+  callAnnouncer()
+ }
+ receive(0,5);assert.equal(events.length,0);
+ const results=[];
+ for(let i=0;i<12;i++){
+  state.r++;receive(1,0);
+  assert.equal(events.at(-1).buffer.title,'TIME 1');
+  receive(0,5);receive(0,5);receive(0,4);
+  assert.equal(events.length,2*(i+1));
+  const last=events.at(-1);
+  assert(!last.stopped);
+  assert.notEqual(last.buffer.title,results.at(-1));
+  results.push(last.buffer.title);
+  if(results.length%4===0)assert.deepEqual(new Set(results.slice(-4)),new Set(endings));
+  last.onended()
+ }
+ const count=events.length;
+ state.r++;receive(2,0);opts.voice=0;receive(0,5);opts.voice=1;receive(0,4);
+ state.r++;receive(2,0);document.hidden=true;receive(0,5);document.hidden=false;receive(0,4);
+ state.r++;receive(2,0);receive(0,3);
+ assert.equal(events.length,count);
+ console.log('Round endings shuffle once per result and skip late joins, muted or missed calls')
 `);
 assert.equal(origin,'RIFTBURN_RAILGUN');
 assert.equal(pcm.length,Math.round(rate*tail));

@@ -48,8 +48,8 @@ function resize(){
  W=w;H=h;
  screenEl.width=w*detail;screenEl.height=h*detail;
  ctx.scale(detail,detail);
- // Keep depth tests, cloak sampling and the adaptive scenery pass on
- // the original grid. Only composite at display resolution after actors.
+ // Keep depth tests and adaptive scenery on the original grid. Composite
+ // before the sorted sprites so nearby actors can use the full screen.
  if(detail===1)scene=ctx;
  else{
   const layer=document.createElement('canvas');
@@ -5490,7 +5490,8 @@ function renderView(m,look,quality,warmCells){
  }else g.putImageData(frame,0,0);
  // Keep the architecture and status overlay, but never draw stale actors,
  // pickups or shots during a connection retry or the between-map countdown.
- if(arenaWaiting()){presentScene();hud(h);return}
+ presentScene();
+ if(arenaWaiting()){hud(h);return}
  const list=[],labels=[],fighters=[];
  const meleeReady=!m.dead&&!m.finish&&!m.pound&&(!room||canSlash)&&!(m.ready?.[fang]>clock||m.meleeLocked);
  const focus=meleeReady&&finishTarget(m);
@@ -5779,9 +5780,13 @@ function renderView(m,look,quality,warmCells){
  if(pillar)g.globalAlpha=clamp(d-.65);
  if(powerKind==='PHANTOM'){
   if(blast)glow(X,Y,s*.74,'#ffb518ce');
-  powerArt.cloak(g,img,X,Y,wide,s,viewTime);
+  powerArt.cloak(g,img,X,Y,wide,s,viewTime,screenEl.width/W);
   powerArt.aura(g,img,powerKind,X,Y,wide,s,viewTime);
   g.restore();continue
+ }
+ if(img.sheet){
+  g.imageSmoothingEnabled=true;
+  img=currentArt.combatFrame(img,s*screenEl.width/W)
  }
  if(img.flip){g.translate(2*X,0);g.scale(-1,1)}
  if(rift!=null){drawRift(img,X,Y,s,baseY,rift);g.restore();continue}
@@ -5869,7 +5874,6 @@ function renderView(m,look,quality,warmCells){
  }
  if(labels.length)drawBadges(labels,w,h);
  g.restore();
- presentScene();
  g.save();
  let pickupAge,ready;
  if(!m.dead){
@@ -6424,6 +6428,21 @@ function audioInit(){
 const soundBank=new Map();
 const voices=new Map();
 let speaking,lastDropCall,dropVoice;
+const closingCalls=["TIME'S UP!",'MATCH OVER!','ROUND COMPLETE!','CEASE FIRE!'];
+let remainingCalls=[],lastClosingCall;
+function canAnnounce(){
+ return ac?.state==='running'&&opts.voice&&opts.sound&&!document.hidden
+}
+function finishCountdown(){
+ if(!room?.ready||mode!=='play'||nextIn!==breakSeconds||!canAnnounce())return;
+ // Draw without replacement and avoid repeating across the shuffle boundary.
+ if(!remainingCalls.length)remainingCalls=closingCalls.filter(title=>voices.has(title));
+ if(!remainingCalls.length)return;
+ const options=remainingCalls.filter(title=>title!==lastClosingCall);
+ lastClosingCall=choice(options.length?options:remainingCalls);
+ remainingCalls.splice(remainingCalls.indexOf(lastClosingCall),1);
+ speak([lastClosingCall],.36,{})
+}
 function timeCall(){
  if(!room?.ready||nextIn||secondsLeft<=0){
   if(speaking?.timed)speaking.stop();
@@ -6444,6 +6463,7 @@ function showPowerStatus(){
 }
 function callAnnouncer(){
  const timed=timeCall();
+ if(nextIn)return;
  // Compare stages, not object identity. Each network snapshot rebuilds them.
  const call=showPowerStatus()&&powerDrop.x==null?(powerDrop.holder?powerDrop.kind:'DROP INBOUND'):null;
  const fresh=call&&lastDropCall!==call&&powerDrop.until-clock>(powerDrop.holder?powerDrop.life:dropWarning)-.4;
@@ -6457,7 +6477,7 @@ function callAnnouncer(){
  }
  const award=medal&&!medal.called&&clock-medal.time<=.4;
  if(medal)medal.called=true;
- if(!ac||ac.state!=='running'||!opts.voice||!opts.sound||document.hidden)return;
+ if(!canAnnounce())return;
  if(timed&&voices.has(timed)){
   return speak([timed],.3+.006*max(0,10-secondsLeft),{timed:true})
  }
@@ -6616,6 +6636,7 @@ roundEvent=event=>{
   if(completed)track('play_again',{mode:'arena'});
   completed=false
  }else{
+  finishCountdown();
   track('match_complete',{mode:'arena'});
   completed=true
  }
@@ -6835,6 +6856,7 @@ const loadRoster=rosterLoader((id,...parts)=>{
  // Keep the optional close-ups with their roster, even if a different
  // arena becomes active during the download. Never block match entry.
  playerImage(media(sheet+'-closeups')).then(image=>{art.closeups=image}).catch(()=>{});
+ playerImage(media(sheet+'-combat')).then(image=>{art.combat=image}).catch(()=>{});
  return art
 },surface,
  async id=>({enemies:(await media(layouts[id].sheet+'-art')).default}));

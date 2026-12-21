@@ -151,5 +151,13 @@ export function mapSprites(id,monsters,gear,surface){
   crop.putImageData(data,-left,-top);
   return crop.canvas
  }
- return {id,enemy,hurt,half,drawSevered,torsos:torsos[id],...sharedGear(gear,surface)}
+ // Keep all light, weak point and motion coordinates in logical tile units.
+ // The denser atlas omits the fall sequence and packs 12 tiles per row.
+ function combatFrame(img,pixels){
+  if(!art.combat||pixels<=cellHeight||img.frame>=14)return img;
+  const tile=(img.tier-1)*38+(img.column?10+(img.column-1)*7:0)+img.pose;
+  return {...img,sheet:art.combat,density:2,x:tile%12*320,y:Math.floor(tile/12)*256}
+ }
+ const art={id,enemy,combatFrame,hurt,half,drawSevered,torsos:torsos[id],...sharedGear(gear,surface)};
+ return art
 }

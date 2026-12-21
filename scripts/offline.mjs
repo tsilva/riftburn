@@ -13,6 +13,7 @@ for(const {sheet,track} of arenas){
   media[sheet+'-gate']??='data:image/webp;base64,'+readFileSync('src/'+sheet+'-gate.webp','base64');
   media[sheet+'-art']??='data:image/webp;base64,'+readFileSync('src/'+sheet+'-enemies.webp','base64');
   media[sheet+'-closeups']??='data:image/webp;base64,'+readFileSync('src/'+sheet+'-closeups.webp','base64');
+  media[sheet+'-combat']??='data:image/webp;base64,'+readFileSync('src/'+sheet+'-combat.webp','base64');
   media[track]??='data:audio/mpeg;base64,'+readFileSync('src/'+track+'.mp3','base64')
 }
 const art = read('src/match-art.js').replaceAll('export ', '')

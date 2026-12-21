@@ -66,7 +66,9 @@ Each of the next four human players reduces the total number of fighters by one,
 
 In public and private matches, the announcer calls 40, 30 and 20 seconds left, then counts down from 10 to 1. The final countdown takes priority over spoken awards. You can still see the award banners. Turn off **Announcer** in **Options** to silence the voice.
 
-When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
+At zero, the announcer calls “Time’s up!”, “Match over!”, “Round complete!” or “Cease fire!” Your game shuffles the four lines and plays each once before repeating any.
+
+The pilot with the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
 
 If the arena service is unavailable after four connection attempts, choose **Try Again** to retry or **Main Menu** to go back.
 
@@ -412,7 +414,7 @@ Walls, rooftops and steps cast pixelated shadows. Torches, ice, furnaces and lif
 
 Scenery resolution adapts automatically to keep movement smooth. On slower devices, busy fights can also reduce weather particles, projectile trails and glow. The game restores scenery detail when frame times improve.
 
-Your hands and weapons render separately from the scenery, with up to three times the detail along each axis on larger or high-density screens. Glory Kills use the same glove proportions as reloads and higher-resolution poses for all 15 monsters. Changes in scenery detail leave players, names, sights and the HUD unaffected.
+Your hands, weapons and nearby monsters render separately from the scenery, with up to three times the detail along each axis on larger or high-density screens. All 15 monsters switch to higher-resolution movement and attack poses as they get close. Glory Kills use dedicated close-ups and the same glove proportions as reloads. Changes in scenery detail leave players, names, sights and the HUD unaffected.
 
 ## Development
 

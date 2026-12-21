@@ -63,10 +63,10 @@ The first snapshot selects an enemy sheet and, when needed, a page of
 eight layouts. Both transfers start together. The client waits for a
 fresh snapshot before applying the new layout. It decodes the enemy
 sheet while preparing textures, lighting, the minimap and cells.
-Once the roster is ready, the client requests that arena's Glory Kill
-close-ups in the background. The decoded image stays with the roster.
-The renderer can use the regular hurt poses while the image loads or
-if the request fails. The offline game embeds all three close-up sheets.
+Once the roster is ready, the client requests that arena's detailed combat
+poses and Glory Kill close-ups in the background. Each image stays with
+its roster. The renderer uses the regular poses while either image loads
+or if its request fails. The offline game embeds both sheets for every arena.
 Frost Vault and Cinder Spire load their texture generators from
 `rotation-art.js` when preparing the first of those maps.
 Geometry variants share sprites. The first accepted snapshot of a round
