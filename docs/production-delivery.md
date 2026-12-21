@@ -63,10 +63,7 @@ The first snapshot selects an enemy sheet and, when needed, a page of
 eight layouts. Both transfers start together. The client waits for a
 fresh snapshot before applying the new layout. It decodes the enemy
 sheet while preparing textures, lighting, the minimap and cells.
-Once the roster is ready, the client requests that arena's Glory Kill
-close-ups in the background. The decoded image stays with the roster.
-The renderer can use the regular hurt poses while the image loads or
-if the request fails. The offline game embeds all three close-up sheets.
+Glory Kills reuse each monster's front hurt frame from that sheet.
 Frost Vault and Cinder Spire load their texture generators from
 `rotation-art.js` when preparing the first of those maps.
 Geometry variants share sprites. The first accepted snapshot of a round
@@ -91,10 +88,14 @@ The offline race has no time limit and omits the countdown clips.
 The Crucible and Cinder Spire share one lava texture bake. It yields between
 row groups when work exceeds 5 ms. During the first load, the renderer
 draws level, upward and downward views offscreen at 30% of each canvas
-dimension. If two or more passes exceed 16.7 ms, play starts at that scale.
-Otherwise scenery starts at 40% on coarse pointers and two-thirds elsewhere.
-The multiplayer client also prepares the current weapon tint and monster
-poses before displaying the scene.
+dimension. It estimates scenery cost from the median of those three passes
+and the pixel count at each candidate resolution. It chooses the highest
+scale within an 8 ms scenery budget, starting at 40% on coarse pointers
+and two-thirds elsewhere, with a 30% floor during warmup. A final offscreen
+pass prepares the selected buffers. The multiplayer client also prepares
+the score panel, current weapon tint, a pilot pose when another pilot is
+present and the opening monster poses. It yields between batches of monster
+poses when the work exceeds 4 ms.
 
 Above 20% scale, three consecutive frames taking over 33.3 ms each lower
 scenery resolution immediately. On touch screens, three costly frames in a

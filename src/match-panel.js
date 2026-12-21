@@ -71,7 +71,6 @@ function paintStatus(g,p,capacity,streak,ammo){
 }
 function statusPlate(g,hp,armor){
  g.clearRect(0,0,2111,201);
- statusFrame??=makeStatusFrame();
  g.drawImage(statusFrame,0,0);
  // Both gauges empty toward the portrait. Crop instead of compressing
  // the segments, so the illuminated divisions never shift.
@@ -112,7 +111,8 @@ function makeStatusFrame(){
  g.closePath();g.clip();g.drawImage(bronze,0,0);
  return g.canvas
 }
-let statusFrame;
+// Build the hundreds of narrow bevel strips during match preparation.
+const statusFrame=bronze&&makeStatusFrame();
 const digitPaint={
  ammo:['#79350e','#fff4ba','#ffdb71','#ffb125','#d57812'],
  health:['#74050c','#ffaca1','#ff4034','#ff1012','#c30710'],

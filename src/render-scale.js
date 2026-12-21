@@ -5,10 +5,11 @@ export function renderScale(touch=false){
  let level=touch?4:2,count=0,slow=0,fast=0,headroom=0,starting=true,stalls=0;
  return {
   get value(){return sizes[level]},
-  // A single cold pass can include compilation. If most passes already
-  // miss 60 Hz at 30%, keep that size and let fast frames restore detail.
+  // The three probes trace scenery at 30%. Use their median to ignore
+  // one compilation stall. Reserve half the frame for actors and UI.
   warmup(times){
-   if(times.filter(ms=>ms>1000/60).length>=2)level=Math.max(level,sizes.indexOf(.3))
+   const median=[...times].sort((a,b)=>a-b)[1];
+   while(sizes[level]>.3&&median*(sizes[level]/.3)**2>8)level++
   },
   sample(work,interval){
    const highRefresh=interval>0&&interval<13;

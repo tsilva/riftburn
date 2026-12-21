@@ -545,10 +545,57 @@ function mechanism(g,gun,width,height,tip,age,charge,time,fire){
  }
  g.restore()
 }
-// Continue the leather below the second band, even on a high grab.
+// The gun hides the lower sleeve behind the status bar.
 function bracer(g,bronze,span,wrist,length){
  g.drawImage(bronze,720,260,102,45,-span*.43,wrist+span*.49,span*.86,length);
  g.drawImage(bronze,700,201,142,144,-span/2,wrist-8,span,span*.86)
+}
+// A raised elbow comes toward the camera. Widen the sleeve below the
+// wrist, then turn the upper arm back in under the fold of the elbow.
+function makeSleeve(surface,bronze){
+ const g=surface(420,1230);
+ g.scale(1.5,1.5);g.translate(100,20);g.save();
+ g.beginPath();g.moveTo(-39,46);
+ g.bezierCurveTo(-46,119,-91,153,-76,269);
+ g.quadraticCurveTo(-90,300,-64,326);
+ g.lineTo(-98,800);g.lineTo(175,800);
+ g.lineTo(104,302);g.quadraticCurveTo(97,273,66,253);
+ g.bezierCurveTo(77,163,49,123,39,46);
+ g.closePath();g.clip();
+ // The upper sleeve disappears under the elbow. Lay each fold across
+ // the previous one so the stitching wraps around the arm.
+ g.save();g.translate(0,272);g.rotate(-.08);
+ g.drawImage(bronze,720,260,102,45,-176,117,344,450);
+ g.drawImage(bronze,720,260,102,45,-115,-56,256,208);
+ g.drawImage(bronze,707,304,128,34,-125,117,266,52);
+ g.fillStyle='#160c10aa';g.fillRect(-180,-60,360,640);g.restore();
+ for(const [y,slope,r,h] of [[310,-.18,104,97],[277,-.32,100,103],[213,-.16,96,137],[114,.2,69,92]]){
+  g.save();g.translate(0,y);g.rotate(slope);
+  const fold=g.createLinearGradient(0,-18,0,23);
+  fold.addColorStop(0,'#100508');fold.addColorStop(.45,'#190712bf');fold.addColorStop(1,'#18060800');
+  g.fillStyle=fold;g.fillRect(-r,-20,2*r,44);
+  g.beginPath();g.moveTo(-r,-h);g.lineTo(r,-h);g.lineTo(r,0);
+  g.quadraticCurveTo(0,-26,-r,0);g.clip();
+  g.drawImage(bronze,720,260,102,45,-r,-h,r*2,h);
+  const seam=g.createLinearGradient(0,-38,0,0);
+  seam.addColorStop(0,'#23030800');seam.addColorStop(.62,'#fe935224');seam.addColorStop(1,'#0e0409ef');
+  g.fillStyle=seam;g.fillRect(-r,-38,2*r,38);
+  g.lineWidth=2;g.strokeStyle='#1f0506bd';g.stroke();
+  g.setLineDash([4,5]);g.strokeStyle='#ffc38c88';g.lineWidth=1.5;
+  g.beginPath();g.moveTo(-r,-5);g.quadraticCurveTo(0,-31,r,-5);g.stroke();
+  if(y===213)g.drawImage(bronze,707,304,128,34,-r,-36,2*r,35);
+  g.restore()
+ }
+ // Round the volume into shadow on the inside of the elbow.
+ const shade=g.createLinearGradient(-84,0,77,0);
+ shade.addColorStop(0,'#100514cd');shade.addColorStop(.38,'#ffb46906');
+ shade.addColorStop(.65,'#37081033');shade.addColorStop(1,'#0b0209ec');
+ g.fillStyle=shade;g.fillRect(-99,49,278,752);
+ g.fillStyle='#160809a6';g.beginPath();g.moveTo(-58,92);
+ g.quadraticCurveTo(0,59,58,100);g.lineTo(58,58);g.lineTo(-58,58);g.fill();
+ g.restore();
+ g.drawImage(bronze,700,201,142,144,-52,-18,104,104);
+ return g.canvas
 }
 function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,charge,time,bronze){
  const {fire}=weapon,dual=gun===5,scatter=gun===0;
@@ -790,12 +837,15 @@ export function createWeaponView(surface,collectibles,bronze){
   if(grappling)muzzle.glove=paint(weapon.reload[player.cable.age<player.cable.cast*.78?0:5]);
   return muzzle
  }
- const sleeve=bronze&&((g,span)=>bracer(g,bronze,span,0,360));
+ let leather;
+ function prepareSleeve(){return leather??=makeSleeve(surface,bronze)}
+ const sleeve=bronze&&((g,span)=>g.drawImage(prepareSleeve(),-span,-span*.2,span*2.8,span*8.2));
  drawWeapon.execute=(g,art,palette,tier,w,h,age,finish,shake,glow,ink)=>{
   drawExecution(g,art,painter(equipment[6],palette),tier,w,h,age,finish,shake,glow,ink,sleeve)
  };
  drawWeapon.prepare=(gun,palette)=>{
   const weapon=equipment[gun],paint=painter(weapon,palette);
+  if(bronze)prepareSleeve();
   paint(weapon.hand);
   if(gun===5)paint(weapon.leftHand);
   if(gun===1||weapon.blade)paint(weapon.reload[0])

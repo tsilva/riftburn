@@ -147,6 +147,7 @@ test('the bronze frame is reused while health and armor drain on the same baseli
  };
  const panel=matchPanel({bronze,surface,sprite:noop,rect:noop,bevel:noop,heavy:noop,gradient:noop,
   armorCap:200,slots:[6],txt:(text,x,y)=>{if(typeof text==='string')labels.push([text,y])}});
+ assert.equal(builds,1,'Prepare the bronze frame before the first HUD draw');
  const g={clearRect:noop,drawImage(image,...args){
   if(image===bronze)fills.push(args);
   else assert.equal(image,frame)

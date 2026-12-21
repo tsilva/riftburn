@@ -5986,7 +5986,7 @@ function loadPilots(){
 // at 20 Hz, so compare displayed values rather than player references.
 let scorePanel,scoreKey;
 const scoreColumnWidth=103,scoreInset=12;
-function leaderboard(order){
+function leaderboard(order,prepareOnly=false){
  const perColumn=16,width=scoreColumnWidth,columns=Math.ceil(order.length/perColumn);
  const top=13,rows=min(order.length,perColumn),bottom=top+4+rows*15;
  if(!columns)return bottom;
@@ -6001,6 +6001,7 @@ function leaderboard(order){
   paintStandings(order,perColumn,width,columns);
   g=previous;scoreKey=key
  }
+ if(prepareOnly)return;
  const left=W-scoreInset-columns*width;
  g.drawImage(scorePanel.canvas,left,top);
  const [first,second]=order;
@@ -6526,7 +6527,7 @@ function movementSounds(){
 function loadVoices(calls){
  // Decode once, off the combat path. Visual awards work without audio.
  for(const [title,encoded] of Object.entries(calls)){
-  const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(encoded):Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
   ac.decodeAudioData(bytes.buffer).then(clip=>voices.set(title,clip)).catch(()=>{})
  }
 }
@@ -6847,13 +6848,7 @@ loading.addEventListener('keydown',event=>event.stopPropagation());
 // The live arena can change during preparation. Work only on the requested
 // level, yield between batches and publish cells last as the ready flag.
 const yieldPaint=()=>new Promise(resolve=>setTimeout(resolve,0));
-const loadRoster=rosterLoader((id,...parts)=>{
- const {theme,sheet}=layouts[id],art=mapSprites(theme,...parts);
- // Keep the optional close-ups with their roster, even if a different
- // arena becomes active during the download. Never block match entry.
- playerImage(media(sheet+'-closeups')).then(image=>{art.closeups=image}).catch(()=>{});
- return art
-},surface,
+const loadRoster=rosterLoader((id,...parts)=>mapSprites(layouts[id].theme,...parts),surface,
  async id=>({enemies:(await media(layouts[id].sheet+'-art')).default}));
 requestLayout=id=>{
  const layout=layouts[id];
@@ -6905,6 +6900,21 @@ async function prepareView(level,cells,sprites){
    times.push(performance.now()-began)
   }
   resolution.warmup(times);
+  // Allocate the chosen buffers and prime the level view before play.
+  await yieldPaint();
+  if(activeLevel!==level)return;
+  renderView(room?.ready?me:camera,0,resolution.value,cells);
+  // Warm the first armor tint and pose without fetching hidden avatars.
+  // The actual view still resolves custom heads only after depth clipping.
+  if(room?.ready&&suitArt){
+   await yieldPaint();
+   if(activeLevel!==level)return;
+   const peer=players.find(p=>p!==me&&p.peer&&!p.dead);
+   if(peer){
+    const theta=peer.angle-atan2(me.y-peer.y,me.x-peer.x);
+    model(suitArt,(peer.suit??peer.id)%4,theta,peer.anim??0,peer.air,-1,palette(peer),heldWeapon(peer),1,peer)
+   }
+  }
   viewPrepared=true
  }
  // The first atlas readback and armor tint can cost more than a frame.
@@ -6912,13 +6922,22 @@ async function prepareView(level,cells,sprites){
  // for a speculative countdown load.
  await yieldPaint();
  if(activeLevel!==level)return;
- if(room?.ready)drawWeapon.prepare(visibleGun(me),palette(me));
+ if(room?.ready){
+  leaderboard(standings(),true);
+  drawWeapon.prepare(visibleGun(me),palette(me))
+ }
  await yieldPaint();
  if(activeLevel!==level)return;
  const theme=layouts[level.id].theme;
  if(room?.ready){
+  let began=performance.now();
   for(const p of players)if(!p.peer&&!p.dead){
-   drawEnemy.prepare(sprites.enemy(p,me,botRoles[p.id].tier,clock),theme)
+   drawEnemy.prepare(sprites.enemy(p,me,botRoles[p.id].tier,clock),theme);
+   if(performance.now()-began>4){
+    await yieldPaint();
+    if(activeLevel!==level||!room?.ready)return;
+    began=performance.now()
+   }
   }
  }else if(offline){
   // The solo roster is rolled only after loading.

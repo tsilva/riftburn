@@ -412,9 +412,9 @@ Turn on **CRT Scanlines** in **Options** for a subtle striped display. It starts
 
 Walls, rooftops and steps cast pixelated shadows. Torches, ice, furnaces and lift pads tint nearby surfaces. Shots and explosions briefly light the scenery. Up to six nearby weapon lights can appear at once.
 
-Scenery resolution adapts automatically to keep movement smooth. On slower devices, busy fights can also reduce weather particles, projectile trails and glow. The game restores scenery detail when frame times improve.
+The game measures rendering time while loading the first arena and adjusts scenery resolution throughout the match. On slower devices, busy fights can also reduce weather particles, projectile trails and glow. The game restores scenery detail when frame times improve.
 
-Your hands and weapons render separately from the scenery, with up to three times the detail along each axis on larger or high-density screens. Glory Kills use the same glove proportions as reloads and higher-resolution poses for all 15 monsters. Changes in scenery detail leave players, names, sights and the HUD unaffected.
+Your hands and weapons render separately from the scenery, with up to three times the detail along each axis on larger or high-density screens. Glory Kills keep the same pixelated monster artwork as regular play and the same glove proportions as reloads. Changes in scenery detail leave players, names, sights and the HUD unaffected.
 
 ## Development
 

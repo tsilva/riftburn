@@ -103,13 +103,9 @@ const heads=[
 
 export function mapSprites(id,monsters,gear,surface){
  const enemy=enemyViews(monsters,id);
- // Close-ups keep the world frame's registration at four times the density.
- // Debris on the floor always uses the ordinary sheet.
- const hurt=(tier,closeups)=>closeups?
-  {sheet:closeups,x:(tier-1)*cellWidth*4,y:0,width:cellWidth*4,height:cellHeight*4}:
-  enemy({x:0,y:0,angle:0,hurt:1},{x:1,y:0},tier);
- function drawSevered(g,head,ink,tile=hurt(3)){
-  const {sheet,x,y,width:w,height:h}=tile;
+ const hurt=tier=>enemy({x:0,y:0,angle:0,hurt:1},{x:1,y:0},tier);
+ function drawSevered(g,head,ink){
+  const {sheet,x,y,width:w,height:h}=hurt(3);
   const outline=heads[id], [l,top]=outline[0],[r,bottom]=outline.at(-1);
   g.save();
   g.beginPath();

@@ -73,12 +73,13 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
  const size=split?(swarm?2.85:flying?2:2.45)*(.68+.32*grab)*(1+.12*pull-.21*follow):
   (swarm?3.1:flying?2.2:2.9)*(1+.19*pull)*(.68+.32*grab)*(1-(alternate?.22*follow:.55*knock));
  const width=w*310/h;
- const tile=art.hurt(tier,art.closeups),density=tile.width/160;
+ const tile=art.hurt(tier);
  // All strike anchors and clips stay in the original 160 x 128 space.
- const drawPart=(x=0,width=160)=>g.drawImage(tile.sheet,tile.x+x*density,tile.y,
-  width*density,tile.height,x-cx,-cy,width,128);
+ const drawPart=(x=0,width=160)=>g.drawImage(tile.sheet,tile.x+x,tile.y,
+  width,tile.height,x-cx,-cy,width,128);
  g.save();g.translate(w/2,h/2);g.scale(h/310,h/310);
- g.imageSmoothingEnabled=true;
+ // Match the world's nearest-neighbor pixels, including every broken piece.
+ g.imageSmoothingEnabled=false;
  const shade=motionRamp(age,.025,.18,.43,.59);
  g.fillStyle='rgba(12,4,14,'+(.66*shade)+')';
  g.fillRect(-width/2,-155,width,310);
@@ -130,10 +131,10 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
    g.scale(size,size);
    if(cut&&!alternate&&landed){
     // The shoulder stays pinned while the severed head tumbles away.
-    g.save();g.translate(-cx,-cy);art.drawSevered(g,false,ink,tile);g.restore();
+    g.save();g.translate(-cx,-cy);art.drawSevered(g,false,ink);g.restore();
     g.translate(-9-31*follow,-6-23*follow+32*recoil*recoil);
     g.rotate(-.35-recoil*2.7);
-    g.translate(-cx,-cy);art.drawSevered(g,true,ink,tile)
+    g.translate(-cx,-cy);art.drawSevered(g,true,ink)
    }else if(flying&&!alternate&&landed){
     // Break the hull on the floor and throw the sections back up.
     for(let i=0;i<4;i++){
@@ -149,26 +150,30 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
  // Match the free hand used for bracing and reloads in the 310-unit
  // view. Only the striking fist comes closer during the backswing.
  const fist=108;
- // Extend the edge of the arm below the view so high grabs stay attached.
+ // Pivot around the cuff so the wrist can turn without shearing the sleeve.
  function arm(image,x,y,width,angle,mirror=false,gauntlet=false){
   const height=width*image.height/image.width;
-  g.save();g.translate(x,y);if(mirror)g.scale(-1,1);
+  g.save();g.imageSmoothingEnabled=true;g.translate(x,y);if(mirror)g.scale(-1,1);
   g.rotate(angle);
   const left=-width*.63,top=-height*.26;
-  // Continue the sleeve with the same leather as the held weapons.
-  // Stretching the last few sprite rows turns the gold rim into stripes.
   const wrist=top+height-12*width/image.width;
-  const center=left+width*(gauntlet?.27:.78);
-  const span=gauntlet?width*.5:height*.35;
-  g.save();g.translate(center,wrist);g.transform(1,0,gauntlet?-.43:.28,1,0,0);
+  const center=left+width*(gauntlet?.30:.78);
+  const span=gauntlet?width*.56:height*.35;
+  g.save();g.translate(center,wrist);g.rotate(gauntlet?.36:-.27);
   if(sleeve)sleeve(g,span);
   else g.drawImage(image,0,image.height-12,image.width,5,left-center,0,width,360);
   g.restore();
+  if(gauntlet&&sleeve){
+   // Cut the flat bottom corners of the sprite along the curved cuff.
+   g.beginPath();g.moveTo(left,top);g.lineTo(left+width,top);
+   g.lineTo(left+width,wrist+span*.32);g.lineTo(center+span*.49,wrist+span*.32);
+   g.quadraticCurveTo(center,wrist-span*.16,left,wrist-span*.03);g.clip()
+  }
   g.drawImage(image,left,top,width,height);g.restore()
  }
  function grip(side,x,y,closed){
   arm(paint(art.reload[closed?5:0]),side*(x+(1-grab)*125+release*138),
-   y+(1-grab)*235+release*240,closed?fist:114,.22+.18*pull,side>0,true)
+   y+(1-grab)*235+release*240,closed?fist:114,.16+.08*pull,side>0,true)
  }
  if(age>.08&&release<1){
   const gripX=swarm?92-24*pull:charger?48:flying?97:cut?89:78;
@@ -182,9 +187,10 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
   if(upper){
    // Haul the target down with the right hand and drive the left fist
    // up through the chin, following it into the air before recovering.
-   const x=-130+49*wind+74*drive+25*follow-174*release;
-   const y=contact+130+48*wind-178*drive-96*follow+316*release;
-   arm(paint(art.reload[5]),x,y+(1-grab)*235,fist+16*wind-21*drive,-.17-.32*drive,false,true)
+   const lift=rise(.24,.38);
+   const x=-132+27*wind+98*lift+30*Math.sin(Math.PI*lift)+25*follow-174*release;
+   const y=contact+106+23*wind-129*lift-96*follow+316*release;
+   arm(paint(art.reload[5]),x,y+(1-grab)*235,fist+16*wind-21*lift,.15-.27*lift,false,true)
   }else if(split){
    // Travel from the backswing through the center, then clear the gap.
    // The edge sits left of the wrist in both axe poses.
@@ -193,10 +199,10 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
    const y=travel*Math.sin(angle)+20+(1-grab)*290+245*release;
    arm(paint(art.cuts[slice?2:1]),x,y,184,angle*.55+.32*(wind-drive)-.2*follow)
   }else if(swarm){
-   const wind=rise(.16,.27),punch=rise(.285,.38);
+   const wind=rise(.15,.24),punch=rise(.24,.38);
    const x=126+63*wind-186*punch-49*knock+175*release;
-   const y=hitY+85+48*wind-(128+jawOffset)*punch+(1-grab)*235+246*release;
-   arm(paint(art.reload[5]),x,y,fist+20*wind-16*punch,.15+.58*punch,true,true)
+   const y=hitY+71+28*wind-(94+jawOffset)*punch-24*Math.sin(Math.PI*punch)+(1-grab)*235+246*release;
+   arm(paint(art.reload[5]),x,y,fist+20*wind-16*punch,.08+.41*punch,true,true)
   }else if(flying)grip(1,gripX,gripY,age>.216&&age<.48);
   else if(armor&&age<.29){
    const punch=motionRamp(age,.145,.243,.252,.29);
@@ -222,8 +228,8 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
    g.beginPath();g.moveTo(-17,-18);g.lineTo(22,-12);g.lineTo(28,10);
    g.lineTo(-8,21);g.lineTo(-22,5);g.closePath();
    g.fillStyle='#ffae48';g.fill();g.clip();
-   g.drawImage(tile.sheet,tile.x+(cx-5+side*7)*density,tile.y+(cy+9+i*6)*density,
-    12*density,10*density,-19,-16,48,40);
+   g.drawImage(tile.sheet,tile.x+(cx-5+side*7),tile.y+(cy+9+i*6),
+    12,10,-19,-16,48,40);
    g.restore()
   }
   g.restore()

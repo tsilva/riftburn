@@ -551,12 +551,14 @@ require('./simulation.cjs')(`
 // Repaint on a visible change, including identity, order or local highlight.
 require('./simulation.cjs')(`
  ${source.slice(source.indexOf('let scorePanel,scoreKey;'),source.indexOf('function paintStandings('))}
- let paints=0,W=640,g={drawImage(){}};
+ let paints=0,draws=0,W=640,g={drawImage(){draws++}};
  const surface=(width,height)=>({canvas:{width,height},clearRect(){}});
  function paintStandings(){paints++}
  room={ready:true};
  let order=Array.from({length:20},(_,slot)=>({slot,peer:'p'+slot,name:'P'+slot,kills:0}));
- me=order[1];leaderboard(order);
+ me=order[1];leaderboard(order,true);
+ assert.equal(paints,1);assert.equal(draws,0);
+ leaderboard(order);assert.equal(draws,1);
  assert.equal(scorePanel.canvas.width,206);
  order=order.map(q=>({...q}));me=order[1];leaderboard(order);
  assert.equal(paints,1);

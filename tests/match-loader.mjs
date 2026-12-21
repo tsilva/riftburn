@@ -84,12 +84,16 @@ test('cold frames start at reduced detail and settle using measured work',async(
  }
 });
 
-test('slow warmup starts at the tested scale and a single cold outlier is ignored',async()=>{
+test('warmup budgets for the projected scenery pixel count and ignores one cold outlier',async()=>{
  const {renderScale}=await import('../src/render-scale.js');
  for(const touch of [false,true]){
   const scale=renderScale(touch);
-  scale.warmup([85,5,8]);
+  scale.warmup([85,1,1.5]);
   assert.equal(scale.value,touch?.4:2/3);
+  scale.warmup([3,91,2]);
+  assert.equal(scale.value,.4);
+  scale.warmup([8,5,4]);
+  assert.equal(scale.value,.3);
   scale.warmup([24,9,21]);
   assert.equal(scale.value,.3);
   for(let i=0;i<12;i++)scale.sample(4,16);

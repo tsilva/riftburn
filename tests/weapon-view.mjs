@@ -1316,58 +1316,32 @@ test('grappling reuses the tinted open hand and fist without rendering a third h
  }
 });
 
-test('close-ups and fallback sprites use the same cuts, anchors and armor fragments',()=>{
- for(const [map,name] of ['crucible','frost','cinder'].entries()){
-  const data=readFileSync('src/'+name+'-closeups.webp');
-  assert.equal(data.toString('ascii',8,16),'WEBPVP8X');
-  assert(data[20]&16);
-  const sheet={width:1+data.readUIntLE(24,3),height:1+data.readUIntLE(27,3)};
-  assert.deepEqual(sheet,{width:5*640,height:512});
-  const art=testMap(map),world=art.hurt(1).sheet,ink=createBlood(1,()=>0).palette(map);
-  const draw=createWeaponView((width,height)=>({
-   canvas:{width,height},drawImage(){},getImageData(){return {data:[]}},putImageData(){}
-  }));
-  for(let tier=1;tier<=5;tier++){
-   const base=art.hurt(tier);
-   function render(closeups,move,age){
-    art.closeups=closeups;
-    const calls=[],density=closeups?4:1;
-    const left=closeups?(tier-1)*640:base.x,top=closeups?0:base.y;
-    const g=new Proxy({
-     drawImage(source,x,y,w,h,...dest){
-      if(source!==sheet&&source!==world)return;
-      assert.equal(source,closeups??world);
-      assert.equal(this.imageSmoothingEnabled,true);
-      calls.push([(x-left)/density,(y-top)/density,w/density,h/density,...dest])
-     }
-    },{get:(target,key)=>target[key]??(()=>{})});
-    draw.execute(g,art,suit,tier,640,310,age,{move,landed:age>=.38,angle:.34},true,()=>{},ink);
-    assert(calls.length);
-    assert.equal(art.hurt(tier),base,'Floor pieces retain the world frame');
-    return calls
-   }
-   for(const move of ['signature','uppercut','slice','cleave'])for(const age of [.2,.4,.5]){
-    assert.deepEqual(render(sheet,move,age),render(undefined,move,age))
-   }
-  }
- }
-});
-
 test('all map variants use a frontal two-hand execution with tier-specific impacts',()=>{
  for(let map=0;map<3;map++){
   const art=testMap(map),bronze={};
-  const draw=createWeaponView((width,height)=>({
-   canvas:{width,height},drawImage(src){this.canvas.src=src},
+  let leather;
+  const draw=createWeaponView((width,height)=>new Proxy({
+   canvas:{width,height},drawImage(src,...args){
+    if(src===bronze){
+     if(leather)assert.equal(this.canvas,leather,'Reuse the same sleeve across all poses');
+     leather=this.canvas;
+     assert(args.every(Number.isFinite))
+    }else this.canvas.src=src
+   },
+   createLinearGradient(){return {addColorStop(){}}},
    getImageData(){return {data:[]}},putImageData(){}
-  }),{},bronze);
+  },{get:(target,key)=>target[key]??(()=>{})}),{},bronze);
   const blood=createBlood(1,()=>0);
   function render(tier,age,move='signature',landed=age>=.38,shake=true,angle=move==='slice'?.34:-1){
    const ink=blood.palette(arenas[map].theme);
    const rotations=[];
    const layers=[],poses=[],tiles=[],debris=[];let depth=0,rings=0,strokes=0,glows=0;
    let jolt=false,sleeves=0;
+   const smoothing=[];
    const g=new Proxy({
-    save(){depth++},restore(){depth--;assert(depth>=0)},
+    imageSmoothingEnabled:true,
+    save(){smoothing.push(this.imageSmoothingEnabled);depth++},
+    restore(){this.imageSmoothingEnabled=smoothing.pop();depth--;assert(depth>=0)},
     translate(x,y){assert(Number.isFinite(x+y));poses.push([x,y])},
     transform(a,b,c,d,x,y){
      assert([a,b,c,d,x,y].every(Number.isFinite));
@@ -1381,24 +1355,30 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
     },
     drawImage(image,...args){
      assert(args.every(Number.isFinite));
-     if(image===bronze){
-      if(args[0]===700){
-       sleeves++;
-       assert(args[6]>=50&&args[6]<=70);
-      }
+     if(image===leather){
+      sleeves++;
+      assert.equal(this.imageSmoothingEnabled,true);
+      const span=-args[0];
+      assert(span>=50&&span<=72);
+      assert(Math.abs(args[2]/args[3]-leather.width/leather.height)<1e-6,'Preserve sleeve proportions');
      }else if(image.src){
       layers.push(image.src);
       assert.equal(this.imageSmoothingEnabled,true);
       const width=args[2];
       if(art.reload.includes(image.src))assert(width>=100&&width<=130,'Keep fists near the gameplay glove size');
       else assert(width<=205,'Keep blade hands in proportion');
-     }else tiles.push(args)
+     }else{
+      assert.equal(image,art.hurt(tier).sheet);
+      assert.equal(this.imageSmoothingEnabled,false,'Keep monster pixels sharp during Glory Kills');
+      tiles.push(args)
+     }
     },
     rotate(a){assert(Number.isFinite(a));rotations.push(a)},
     ellipse(){rings++},stroke(){strokes++}
    },{get:(target,key)=>target[key]??(()=>{})});
    draw.execute(g,art,suit,tier,640,310,age,{landed,move,angle},shake,()=>glows++,ink);
    assert.equal(depth,0);
+   assert.equal(g.imageSmoothingEnabled,true);
    assert.equal(sleeves,layers.length);
    return {layers,poses,tiles,rings,strokes,glows,debris,jolt,rotations}
   }
@@ -1414,7 +1394,9 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
    if(tier===1){
     assert.equal(hit.tiles.length,1);
     assert.deepEqual(hit.tiles[0].slice(2,4),[160,128]);
-    assert(render(tier,.27).poses.some(([x])=>x>180));
+    assert(render(tier,.24).poses.some(([x])=>x>180));
+    assert.notDeepEqual(render(tier,.24).poses,render(tier,.27).poses);
+    assert.deepEqual(render(tier,.38).poses,render(tier,.43).poses);
     assert(render(tier,.5).poses.some(([x])=>x< -100))
    }
    if(tier===5)assert.equal(hit.tiles.length,7);
