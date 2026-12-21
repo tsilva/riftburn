@@ -1,8 +1,8 @@
 // Tiers own the odds and network IDs. Adding a variant never adds another
 // ticket to the draw. Keep these lists in progression / keyboard order.
 export const enemyTiers=[
- {tier:1,id:4,base:'imp',      unlock:0, weight:45,late:30,packSize:5,joinChance:1},
- {tier:2,id:1,base:'ravager',  unlock:8, weight:28,late:26,packSize:3,joinChance:.4},
+ {tier:1,id:4,base:'imp',      unlock:0, weight:45,late:30,packSize:2,joinChance:1},
+ {tier:2,id:1,base:'ravager',  unlock:8, weight:28,late:26,packSize:2,joinChance:.4},
  {tier:3,id:3,base:'veil',     unlock:20,weight:16,late:23,packSize:2,joinChance:.1},
  {tier:4,id:2,base:'bastion',  unlock:40,weight:8, late:14,unique:true},
  {tier:5,id:0,base:'skeleton', unlock:60,weight:3, late:7, unique:true}
@@ -11,11 +11,11 @@ export const enemyTiers=[
 export const weaponTiers=[
  {tier:0,id:6,base:'fang',   source:'always', weight:0},
  {tier:1,id:1,base:'pulse',  source:'starter',weight:0},
- {tier:2,id:5,base:'reapers',source:'cache',  weight:45},
- {tier:3,id:0,base:'scatter',source:'cache',  weight:28},
- {tier:4,id:4,base:'arc',    source:'cache',  weight:16},
- {tier:5,id:3,base:'railgun',source:'cache',  weight:8},
- {tier:6,id:2,base:'nova',   source:'cache',  weight:3}
+ {tier:2,id:5,base:'reapers',source:'cache',  weight:45,unlock:0, frags:0},
+ {tier:3,id:0,base:'scatter',source:'cache',  weight:28,unlock:10,frags:3},
+ {tier:4,id:4,base:'arc',    source:'cache',  weight:16,unlock:25,frags:7},
+ {tier:5,id:3,base:'railgun',source:'cache',  weight:8, unlock:45,frags:11},
+ {tier:6,id:2,base:'nova',   source:'cache',  weight:3, unlock:70,frags:15}
 ];
 
 // Enemy delivery describes the bot's attack, even when it uses a player

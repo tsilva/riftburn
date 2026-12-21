@@ -184,7 +184,7 @@ export function createEnvironment(ice,draw){
  }
  function caution(y){
   rect(0,y,64,10,'#16161a');
-  for(let x=-8;x<64;x+=16)poly('#ffb233',x,y+9,x+6,y+1,x+14,y+1,x+8,y+9);
+  for(let x=-8;x<64;x+=16)poly('#d69135',x,y+9,x+6,y+1,x+14,y+1,x+8,y+9);
   rect(0,y+9,64,1,'#070d15')
  }
  function millTile(k){
@@ -193,23 +193,25 @@ export function createEnvironment(ice,draw){
    rect(0,0,64,64,'#df380a');
    for(let i=0;i<120;i++){
     const x=pick(72)-7,y=pick(64),l=3+pick(19);
-    poly(['#ff9416','#ffdb5b','#ffffae','#ac1a04'][pick(4)],x,y,x+l,y-3,x+l-4,y,x+2,y+2)
+    poly(['#ff8515','#ffad31','#ffc454','#b82b08'][pick(4)],x,y,x+l,y-3,x+l-4,y,x+2,y+2)
    }
    return
   }
   bevel(0,0,64,128,rim,grey,iron);
   if(k==='f'||k==='d'){
-   bevel(0,0,64,64,rim,grey,iron);
+   // Broader, darker grate openings keep the stair trim and crane stripe visible.
+   bevel(0,0,64,64,'#69717a','#3e4550','#20232c');
    if(k==='d'){
-    rect(5,5,54,54,'#18121b');
-    for(let j=7;j<58;j+=5){
-     rect(6,j,52,2,'#c4491b');rect(6,j+2,52,1,'#896757')
+    rect(5,5,54,54,'#221d26');
+    for(let j=7;j<58;j+=9){
+     rect(6,j,52,4,'#883d24');rect(6,j,52,1,'#b95626');
+     bevel(6,j+4,52,5,'#625252','#3c343b','#201a24')
     }
-    for(let j=4;j<64;j+=14)bevel(j,4,4,55,rim,grey,iron)
+    for(let j=6;j<60;j+=16)bevel(j,4,4,56,'#696a70',grey,'#22232d')
    }else{
-    for(let j=5;j<60;j+=6)for(let i=5;i<60;i+=8){
-     const x=i+(j%12===5?0:4);
-     line(x,j+2,x+3,j-1,'#11161d',2);line(x,j+1,x+3,j-2,'#71777d')
+    for(let j=7;j<60;j+=9)for(let i=4;i<55;i+=10){
+     const x=i+(j%18===7?0:5);
+     line(x,j+2,x+3,j-1,'#252c37',2);line(x,j+1,x+3,j-2,'#59616b')
     }
    }
    for(const x of [3,60])for(const y of [3,60])stud(x,y);
@@ -217,7 +219,7 @@ export function createEnvironment(ice,draw){
   }
   for(let j=4;j<128;j+=40){
    bevel(3,j,58,38,'#a17154','#613d35','#190f18');
-   for(let i=0;i<27;i++)rect(4+pick(55),j+3,1+pick(3),pick(29),'#210e0925');
+   for(let i=0;i<27;i++)rect(4+pick(55),j+3,1+pick(3),pick(29),'#210e0918');
    for(const x of [6,57])for(const y of [j+3,j+34])stud(x,y)
   }
   if(k==='P'){
@@ -233,14 +235,15 @@ export function createEnvironment(ice,draw){
    for(let i=6;i<60;i+=8)bevel(i,17,5,94,'#ce703d','#913b21','#2c1719');
    bevel(4,38,56,48,'#ec9c57','#af4d24','#47170d');
    txt('07',32,46,3,'#ffe7b0','center',2);
-   txt('CINDER',32,72,1,'#ffdea2','center',1);
-   caution(104)
+   txt('CINDER',32,72,1,'#ffdea2','center',1)
   }else if(k==='W'||k==='T'){
    bevel(2,10,60,108,rim,iron,'#05080f');
-   rect(8,17,48,94,gradient(20,90,'#931513','#ff7100','#fffdaa','#db1500'));
-   for(let i=16;i<112;i+=10)bevel(6,i,52,6,'#a07155','#322934',iron);
+   // Keep the glow inside the renderer's emissive range even after grain.
+   const stack=k==='T',y=stack?16:28,h=stack?88:72;
+   rect(8,y,48,h,gradient(y,h,'#c52010','#e3590d',stack?'#ffcd50':'#f38326','#c52b0e'));
+   for(let i=y;i<y+h;i+=16)bevel(6,i,52,8,'#875d49','#382f37',iron);
    for(let x=6;x<64;x+=16)bevel(x,12,5,102,'#6c6860',grey,iron);
-   if(k==='T'){caution(12);caution(100)}
+   if(stack){caution(12);caution(100)}
   }else{
    for(let j=0;j<2;j++)for(const s of [-1,1]){
     line(32+29*s,10+j*53,32-29*s,63+j*53,iron,10);
@@ -298,7 +301,7 @@ export function createEnvironment(ice,draw){
    const y=143+pick(56);
    rect(x,y,76,110,'#562e3a');
    for(let i=0;i<6;i++)rect(x+pick(66),y-pick(46),3+pick(8),65,'#562e3a');
-   for(let i=0;i<24;i++)rect(x+pick(52),y+pick(42),3,2,'#ffb04e')
+   for(let i=0;i<24;i++)rect(x+pick(52),y+pick(42),3,2,'#b36648')
   }
   for(let base=-68;base<1536;base+=192){
    const y=89+pick(41);
@@ -322,13 +325,13 @@ export function createEnvironment(ice,draw){
     const u=base+i*61,h=159+pick(42);
     rect(u,h,62,100,'#191722');rect(u,h-4,62,2,'#191722');
     for(let j=0;j<60;j+=7)rect(u+j,h-4,1,6,'#191722');
-    for(let j=0;j<8;j++)rect(u+pick(42),h+pick(31)+4,8,2,'#ec7338')
+    for(let j=0;j<8;j++)rect(u+pick(42),h+pick(31)+4,8,2,'#a04f32')
    }
   }
  }
  const tex={};
- for(const k of '#PWBTfd~')tex[k]=paint(64,128,()=>ice?iceTile(k):millTile(k),ice?13:20);
- return {tex,horizon:paint(1536,256,ice?polarSky:factorySky,8)}
+ for(const k of '#PWBTfd~')tex[k]=paint(64,128,()=>ice?iceTile(k):millTile(k),ice?13:10);
+ return {tex,horizon:paint(1536,256,ice?polarSky:factorySky,ice?8:5)}
 }
 
 // A seamless height field for the lava sea. Bake warped ridges once, then

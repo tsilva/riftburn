@@ -104,11 +104,13 @@ In a fresh public round, every monster starts in the map’s tier 1 swarm. The [
 
 From 1:00 remaining to 0:10, each new enemy is gradually more likely to be a shooter. Swarm enemies return in 1.25 seconds at the start and 0.75 seconds at the end. Other bots take 2.65 to 1.65 seconds.
 
-Look ahead at the start of a round. The swarm lines up in front of you, with separate groups for different players. Later, new swarms favor the direction the nearest player is facing. Watch the side where the first portal opens. Up to four more swarm enemies can follow from that direction over the next four seconds if there’s room. Chargers sometimes arrive in groups of two or three. Skirmishers rarely pair up. Gunships and hunters choose their own entry points.
+Look ahead for the first pair of swarm enemies. The rest spread out along side routes. When two opponents or incoming portals are already close, new arrivals favor cover farther away. Up to one more swarm enemy can follow the first portal from the same direction within four seconds. Chargers sometimes pair up and skirmishers rarely do. Gunships and hunters arrive independently.
+
+If you lose contact, an idle swarm enemy can patrol toward a nearby sightline. After 2.5 seconds of quiet, a distant, unhurt swarm enemy out of sight of every pilot can return through a nearby portal. You still get the usual warning. This move adds no enemies and awards no frags.
 
 Players respawn after 1.65 seconds in solo play and online rooms with up to 13 pilots. From 14 pilots onward, the wait gets shorter, reaching 0.7 seconds at 28 pilots. You can still take damage with the online arena menu open. If you die, the countdown runs while the menu is open. Once it ends, you respawn as soon as you resume play, with your full spawn shield.
 
-At the start of a round, pilots take separated positions before anyone uses a nearby spot in plain sight. After a death, safe respawns with a short walk to an available weapon get priority. Look for an upgrade as you leave cover.
+At the start of a round, pilots take separated positions before anyone uses a nearby spot in plain sight. After a death, safe respawns favor a short walk to dual pistols or a shotgun and avoid placing you right next to a heavier weapon.
 
 Watch for **fiery floor portals**. Listen for a rising electronic shimmer. Two quick pulses at the start mean the portal opened behind you. Stereo sound tells you which side it’s on. During the last 0.7 seconds of a bot’s respawn, a ring opens and the enemy rises through it. It can’t attack or take damage until the ring closes. If someone stands on the opening, the portal reopens elsewhere with a fresh warning. Bots filling empty seats mid-round arrive the same way. Only cyan portals teleport you.
 
@@ -214,7 +216,7 @@ With stereo audio, turn toward the louder ear to face the source. Movement, gunf
 
 - **The Crucible** has a cathedral above a crypt. Look for the chained king north of the altar. Follow the red carpet up the west staircase, turn right on the landing and fire down from the pulpit. To flank the altar, take the firelit steps on either side and follow the tunnel around the stone pier beneath the Sky Lift. The minimap shows the bend when you descend. In the north, cross the narrow choir bridge, slip underneath it or cut through the open windows. In the east, drop from the broken balcony and follow the gold-edged passage to the southeast portal.
 - **Frost Vault** splits around a frozen ravine. A violet shard encased in fractured ice marks its eastern side. Cross the narrow Ice Knife from the western ridge, or drop into the channel and go north under the bridge. Beneath the ice shelf, turn west for the hidden staircase behind the ridge, north to reach the outer caves or east to climb into the crystal chamber. Watch for shots through the two openings beside the hidden stairs. Jump onto the suspended prisms in the east for a second route above the cave floor.
-- **Cinder Spire** climbs clockwise around twin furnace stacks. The forge hammer rises above the Crown. From the western loading dock, head north to the freight depot, east to the gantry and south to the Crown. All three flights connect on foot. For a shortcut, follow the striped crane arm from the depot, then jump and air dash east across the gap. The Crown starts with a **Black Halo**. Drop off its striped western lip to reach the Sky Lift or turn south into the maintenance passage back to the dock.
+- **Cinder Spire** climbs clockwise around twin furnace stacks. The forge hammer rises above the Crown. From the western loading dock, head north to the freight depot, east to the gantry and south to the Crown. All three flights connect on foot. For a shortcut, follow the striped crane arm from the depot, then jump and air dash east across the gap. The first **Black Halo** appears on the Crown when slot 4 unlocks. Drop off its striped western lip to reach the Sky Lift or turn south into the maintenance passage back to the dock.
 
 On all three maps the minimap highlights the lower routes when you duck under a crossing. A solid deck protects you from shots through the floor, but the openings at either end leave you exposed.
 
@@ -241,11 +243,20 @@ The crosshair flashes blue on armor hits, red on flesh and gold on kills.
 
 Press **E** or tap **Melee** for a quick slash in any mode. Press **0** to draw your melee weapon at any time. Face an opponent at arm’s length and press fire to slash. Each swing deals 45 damage before armor to the nearest opponent in front of you. Hold fire to keep swinging. Melee attacks never need ammo.
 
-Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. Look for the same details on pickups and in other players’ hands, such as Black Halo’s broken ring and Hellmouth’s iron jaws. At the start of each map, the four central pickups always include **Spite & Malice**, **Gravebell** and **Black Halo**. The six outer pickups include at least one **Kingslayer** or **Hellmouth**. Head to the center for close combat or take the longer route for a ranged weapon.
+Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. A fresh map has six **Spite & Malice** pickups. Each new stage adds one guaranteed pickup, even if nobody has collected the earlier guns.
+
+| Weapon | First location | Time into round | Offline shortcut |
+| --- | --- | ---: | ---: |
+| Gravebell | Center | 10 seconds | 3 frags |
+| Black Halo | Center | 25 seconds | 7 frags |
+| Kingslayer | Outer wings | 45 seconds | 11 frags |
+| Hellmouth | Outer wings | 70 seconds | 15 frags |
+
+Online, everyone shares the round clock, including late arrivals. Offline, reaching the frag count unlocks that stage early. You still need to pick up the weapon. Dying resets your inventory. Only a new map resets the unlocks.
 
 In solo play, look ahead for **Spite & Malice** as the first swarm approaches. Opening weapons are spread across the map by walking distance, so a gun across a ravine or several flights above you counts as a longer trip.
 
-Each pickup respawns in a new location after 6 to 10 seconds with one pilot. The odds below apply to these respawns. New weapons equip immediately by default. Turn off **Options → Auto Equip** to keep aiming with your current weapon while collecting a new one. Duplicates refill ammo. If all guns are empty, the first usable pickup still equips a gun.
+Each pickup respawns in a new location after 6 to 10 seconds with one pilot. The odds below apply once every weapon is available. Until then, only unlocked guns can appear, with the same relative odds. New weapons equip immediately by default. Turn off **Options → Auto Equip** to keep aiming with your current weapon while collecting a new one. Duplicates refill ammo. If all guns are empty, the first usable pickup still equips a gun.
 
 The **slot 4 coil** strikes every opponent in view within five meters. Keep the center of each target on screen with a clear line of sight. You don’t need to put the crosshair on them. Each shot costs one round and deals 70 damage per target before armor.
 
@@ -269,7 +280,7 @@ Supply times assume one pilot. Each additional pilot shortens the wait for new g
 
 **Enemy drops.** When you kill a bot, look for a small medkit or ammo pack bouncing above the body. Any player can collect it once by passing within 1.15 tiles at roughly the same height with clear sight. Bots leave it alone. It blinks for the last two seconds and disappears after ten. Medkits restore up to 20 health. Ammo packs hold half the usual amount, rounded up.
 
-Chargers also drop **Gravebell** and skirmishers drop **Spite & Malice**. If another power is pending, on the ground or active, or there’s no suitable orb location, a gunship leaves **Kingslayer** and a hunter leaves **Hellmouth**. If the killer has full ammo for the usual reward, another weapon can drop instead. These guns follow Auto Equip and can be claimed by any pilot. A starter pistol upgrade goes straight into your hands or inventory and replaces the dropped weapon.
+Weapon rewards follow the same unlocks as map pickups. If the usual gun is locked, you get the strongest unlocked tier instead. Chargers normally drop **Gravebell** and skirmishers drop **Spite & Malice**. If another power is pending, on the ground or active, or there’s no suitable orb location, a gunship leaves **Kingslayer** and a hunter leaves **Hellmouth**. If the killer has full ammo for the usual reward, another weapon can drop instead. These guns follow Auto Equip and can be claimed by any pilot. A starter pistol upgrade goes straight into your hands or inventory and replaces the dropped weapon.
 
 **Glory kills always leave a pack.** If the gun you were holding when you pressed Melee needs ammo, the pack matches that gun. Otherwise you get a medkit, even at full health. You can pick it up after its first bounce.
 
@@ -285,7 +296,13 @@ Higher slots hit harder.
 
 The bronze HUD shows ammo in gold on the left and frags in ivory on the right. The red health and cyan armor bars flank your portrait. The highlighted number in the row below your ammo shows your equipped weapon slot, from 0 to 6. The pilot in the center of your HUD wears your helmet and armor color. Look for the same face on High Scores. Your pilot grins after a frag, flinches when hit and shows more wounds as health falls. Health packs heal the portrait too. Watch for sweat at low health, glowing eyes on revenge and a grin during a streak.
 
-Shots can leave marks on walls. Look for scattered brass, broken armor, ice chips and rocket burns. These effects are local to your view and reset between rounds. Blood color follows the creature. For example, the Penitent bleeds crimson, the Manta sprays violet and the Bellows leaks turquoise coolant. Wounds, spray and stains share the same colors. Pilots bleed red. Bloodstains last for the rest of the round. When you slice or cleave a monster in half, both pieces tumble to the floor and stay there until the round ends. A separate pool spreads beneath each piece as it lands. When you decapitate a skirmisher, the body falls and the head rolls away. Blood pools under the fallen body and wherever the head comes to rest. Both stay there for the rest of the round. An uppercut sends the monster tumbling through the air. It crashes down and stays where it lands as a pool spreads beneath it. On bridges, the stain stays on the deck where the kill happened. Online, you see stains from kills that happen while you’re connected.
+Shots can leave marks on walls. Look for scattered brass, broken armor, ice chips and rocket burns. These effects are local to your view and reset between rounds.
+
+Each arena uses one blood color for monsters and pilots. The Crucible uses crimson, Frost Vault uses ice blue and Cinder Spire uses green coolant. Kills near a wall can splatter it. A pool spreads beneath each body or piece where it comes to rest. On bridges, the blood stays on the deck where it lands. Floor and wall stains last until the round ends. Online, you see stains from kills that happen while you’re connected.
+
+A punch sends a swarm monster tumbling sideways. A stab under the jaw tips a charger backward. A hunter drops to its knees after a chest stab, then collapses. An uppercut launches the monster into the air before it crashes down. Intact bodies stay where they land for the rest of the round.
+
+Slices and cleaves send two halves tumbling apart. A decapitated skirmisher’s head rolls away as the body falls. A slammed gunship breaks into four pieces. These separated parts fade away ten seconds after the strike, leaving the blood behind.
 
 ## Movement and kill rewards
 
@@ -314,7 +331,7 @@ The same movement and kill bonuses work offline, in public arenas and in private
 - After a double jump, press **Space** or tap the **up arrow** again next to a wall to kick up and away. You get one wall kick per flight. Jump again just after a fast landing to carry speed.
 - Sidestep a **charger** rush for a speed boost and a chance to deal extra damage.
 
-If you still have only your starting weapons, finish a charger with **Ghostlight** to earn **Gravebell** or finish a skirmisher with it to earn **Spite & Malice**. The gun follows your Auto Equip setting. Picking up another gun first ends this opportunity until your next life.
+If you still have only your starting weapons, finish a charger with **Ghostlight** to earn **Gravebell** (**Spite & Malice** before the shotgun unlocks) or finish a skirmisher with it to earn **Spite & Malice**. The gun follows your Auto Equip setting. Picking up another gun first ends this opportunity until your next life.
 
 In offline play, interrupt a **skirmisher** with your starter pistol when its charge prompt appears. Aim low at a **gunship** to ground it. Break a **hunter’s** weak point to strip its armor and stop regeneration, dodges, rockets, bursts and special attacks. Hazards already on the floor stay active. Aim for the gold diamond with a bullet or piercing bolt.
 

@@ -121,17 +121,17 @@ export function mapSprites(id,monsters,gear,surface){
  }
  // Cut the exact close-up pose once. Tight bounds keep the resting edge
  // on the floor, without retaining a full atlas cell for each piece.
- function half({tier,angle,side,ink,kind}){
+ function half({tier,angle,side,ink,kind,piece}){
   const {sheet,x,y,width:w,height:h}=hurt(tier);
   const [cx,cy]=torsos[id][tier-1],nx=-Math.sin(angle),ny=Math.cos(angle);
   const frame=surface(w,h);
-  if(kind==='half')frame.drawImage(sheet,x,y,w,h,0,0,w,h);
-  else drawSevered(frame,kind==='head',ink);
+  if(kind==='head'||kind==='body')drawSevered(frame,kind==='head',ink);
+  else frame.drawImage(sheet,x,y,w,h,0,0,w,h);
   const data=frame.getImageData(0,0,w,h),pixels=new Uint32Array(data.data.buffer);
   let left=w,right=-1,top=h,bottom=-1;
   for(let v=0;v<h;v++)for(let u=0;u<w;u++){
    const i=u+v*w;
-   if((pixels[i]>>>24)<36){pixels[i]=0;continue}
+   if((pixels[i]>>>24)<36||kind==='wreck'&&Math.floor(u/40)!==piece){pixels[i]=0;continue}
    if(kind==='half'){
     const d=(u+.5-cx)*nx+(v+.5-cy)*ny;
     if((d<0?-1:1)!==side){pixels[i]=0;continue}

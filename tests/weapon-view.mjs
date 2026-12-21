@@ -311,7 +311,7 @@ test('timed magazines and legacy reloads animate on every map',()=>{
  }
 });
 
-test('the raised starting pistol exposes its bracer and keeps its scale during recoil',()=>{
+test('the starting pistol rests low with part of its bracer visible and keeps its scale during recoil',()=>{
  testMap(0);
  const bronze={},draw=createWeaponView((width,height)=>({
   canvas:{width,height},drawImage(){},getImageData(){return {data:[]}},putImageData(){}
@@ -331,8 +331,32 @@ test('the raised starting pistol exposes its bracer and keeps its scale during r
  assert.equal(x+width/2,0);
  assert.deepEqual(frames[1].slice(2),[width,height]);
  const portraitTop=360-640*201/2111;
- assert(idle.y+1.32*y<portraitTop-30);
+ const visible=portraitTop-(idle.y+1.32*y);
+ assert(visible>16&&visible<24);
  assert(idle.y+1.32*(y+height)>=portraitTop)
+});
+
+test('both forearms reach behind the HUD throughout alternating pistol recoil',()=>{
+ testMap(0);
+ const bronze={},draw=createWeaponView((width,height)=>({
+  canvas:{width,height},drawImage(){},getImageData(){return {data:[]}},putImageData(){}
+ }),{},bronze);
+ let y,angle,count=0;
+ const g=new Proxy({
+  translate(x,dy){y=dy},
+  rotate(a){angle=a},
+  drawImage(image,sx,sy,sw,sh,x,top,width,height){
+   if(image!==bronze||sx!==720)return;
+   const edge=y+Math.cos(angle)*(top+height)-Math.abs(Math.sin(angle))*width/2;
+   assert(313+1.32*edge>=360-640*201/2111*.42);
+   count++
+  }
+ },{get:(target,key)=>target[key]??(()=>{})});
+ for(const rounds of [2,1])for(let tick=0;tick<=20;tick++){
+  const player={gun:5,ammo:Array(6).fill(rounds),burst:.06-tick/60};
+  draw(g,player,suit,158,0,320,313,1,()=>{})
+ }
+ assert.equal(count,84)
 });
 
 test('larger guns stay below the reticle through recoil and reload',()=>{
@@ -352,7 +376,9 @@ test('larger guns stay below the reticle through recoil and reload',()=>{
     assert(tip.y>=aim+12,`map ${map}, gun ${gun}, tick ${tick}`);
     if(tick===108){
      // Halo fires from the center of its ring, below the top of the sprite.
-     assert(tip.y<aim+(gun===4?56:42));
+     const gap=tip.y-aim;
+     const [low,high]=gun===4?[51,56]:gun===5?[43,48]:[32,38];
+     assert(gap>low&&gap<high,`gun ${gun}, resting gap ${gap}`);
      if(gun!==5)assert.equal(tip.x,320)
     }
    }
@@ -1027,6 +1053,37 @@ test('players face their target, flinch, recover and collapse across all 16 aim 
  }
 });
 
+test('fire warnings keep their radius and elevated cues as the fuse closes',async()=>{
+ const {createPowerEffects}=await import('../src/power-effects.js');
+ const palette=Object.fromEntries(powers.map(kind=>[kind,{color:'#abcdef'}]));
+ const art=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),palette);
+ const rule={radius:1.28,delay:.86,duration:2.45,height:1};
+ function frame(kind,age,compact){
+  const radii=[],sprites=[];
+  function segment(last,x,y,z){
+   if(last)radii.push(Math.hypot(x-3,y-4));
+   return {x,y,z}
+  }
+  const project=(point,z,h,img,options)=>sprites.push({point,z,h,img,...options});
+  art.projectFire({kind,x:3,y:4,z:0,age},rule,segment,project,compact,1);
+  return {radii,sprites}
+ }
+ for(const compact of [false,true]){
+  for(const remaining of [.8,.2]){
+   const {radii,sprites}=frame('thurible',-rule.delay*remaining,compact);
+   assert(Math.abs(Math.max(...radii)-rule.radius)<1e-8);
+   assert(Math.abs(Math.min(...radii)-rule.radius*remaining)<1e-8);
+   assert(sprites.some(s=>s.img&&s.z>.4),'the fuse stays visible above the floor');
+  }
+  const pool=frame('thurible',.6,compact).sprites;
+  assert(pool.some(s=>s.img===art.cinder(1)));
+  assert(pool.some(s=>s.img===art.cinder(1,1)));
+  assert.notEqual(art.cinder(1),art.cinder(1.1));
+  assert(!pool.some(s=>s.pillar));
+  assert(frame('high-judge',.1,compact).sprites.some(s=>s.pillar&&s.h===rule.height));
+ }
+});
+
 test('drop overlays animate distinct shapes, balance canvas state and mask the arena for Phantom',async()=>{
  const {createPowerEffects}=await import('../src/power-effects.js');
  const kinds=['OVERDRIVE','PHANTOM','VAMPIRE','HASTE','FROSTBITE'];
@@ -1267,7 +1324,7 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
   }));
   const blood=createBlood(1,()=>0);
   function render(tier,age,move='signature',landed=age>=.38,shake=true,angle=move==='slice'?.34:-1){
-   const ink=blood.palette(arenas[map].enemies[tier-1]);
+   const ink=blood.palette(arenas[map].theme);
    const rotations=[];
    const layers=[],poses=[],tiles=[],debris=[];let depth=0,rings=0,strokes=0,glows=0;
    let jolt=false;

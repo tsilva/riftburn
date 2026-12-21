@@ -83,7 +83,7 @@ export function animateChamber({tex,horizon},theme){
   }else if(theme===2){
    const p=tiles.P=tex.P.slice();
    for(let x=2;x<62;x++){
-    const bottom=49+Math.round((x<22||x>=43?phase:-phase)*18);
+    const bottom=49+Math.round((x<22||x>=43?phase:-phase)*11);
     for(let y=30;y<94;y++){
      const at=y*64+x;
      if(y<bottom)p[at]=tex.P[at]&0xfffefefe;
@@ -94,7 +94,7 @@ export function animateChamber({tex,horizon},theme){
   }
   if(theme!==1){
    const lava=tiles['~']=tex['~'].slice();
-   for(let n=0;n<12;n++){
+   for(let n=0;n<(theme===2?6:12);n++){
     const x=4+n*23%56,y=4+n*37%56,r=(i+n)%8;
     if(r>4)continue;
     for(let j=0;j<16;j++){

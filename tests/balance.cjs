@@ -1,6 +1,78 @@
 const simulate=require('./simulation.cjs');
 
 simulate(`
+ for(let map=0;map<3;map++){
+  startMatch(map);
+  const [pilot,a,b]=players;
+  players=[pilot,a,b];pilot.immune=0;
+  const remote=starts.filter(s=>dist(s,pilot)>14&&!sight(s,pilot));
+  spawn(a,remote[0]);spawn(b,remote[1]);
+  clock=1;patrolQuietLane();
+  const scouts=[a,b].filter(p=>p.path.length);
+  assert.equal(scouts.length,1);
+  const scout=scouts[0];
+  assert(!scout.target&&sight(scout.path.at(-1),pilot));
+  // Neither damaged nor grappled monsters can be pulled away for a new rift.
+  clock=4;a.hp--;pilot.hook=b;patrolQuietLane();
+  assert(!a.dead&&!b.dead);
+  pilot.hook=null;b.kills=3;
+  patrolQuietLane();
+  assert(!a.dead&&b.dead===riftTime&&b.rift.id===impId);
+  assert(starts.includes(b.rift.point));
+  assert(dist(b.rift.point,pilot)>=5&&dist(b.rift.point,pilot)<=10);
+  assert.equal(b.kills,3);assert.equal(b.deaths,0);assert.equal(pilot.kills,0);
+  a.hp=a.spawnHealth;clock+=.5;patrolQuietLane();assert(!a.dead);
+  for(let f=0;f<22;f++)tick(1/30);
+  assert(!b.dead&&b.kills===3&&b.hp===b.spawnHealth);
+  assert.equal(players.length,3)
+ }
+ console.log('Quiet lanes get one patrol, then a warned return without a frag or extra enemy')
+`);
+
+simulate(`
+ const availableTiers=()=>[...new Set(caches.filter(d=>!d.t).map(d=>rank(d.gun)))].sort();
+ const stages=[[3,10,3],[4,25,7],[5,45,11],[6,70,15]];
+ for(let map=0;map<3;map++){
+  for(const online of [false,true]){
+   room=null;startMatch(map);
+   if(online){room={};arena.roster('host',[]);resetArena(map)}
+   assert.deepEqual(availableTiers(),[2]);
+   assert.equal(caches.filter(d=>!d.t).length,6);
+   const bot=players.find(p=>!human(p));
+   bot.id=ravagerId;bot.immune=0;
+   damage(bot,me,500);damage(bot,me,500);
+   assert.equal(me.gun,slots[2]);
+   me.ammo[slots[2]]=capacities[slots[2]];
+   dropFromEnemy(me,bot,{gear:true,supplies:false});
+   assert.equal(enemyDrops.pop().gun,slots[2]);
+   powerDrop={kind:'HASTE'};bot.id=skeletonId;
+   const tiers=[2];
+   for(const [tier,time,kills] of stages){
+    if(online){secondsLeft=roundSeconds-time+1;me.kills=20;clock=100}
+    else me.kills=kills-1;
+    advanceWeapons();assert.deepEqual(availableTiers(),tiers);
+    dropFromEnemy(me,bot,{gear:true,supplies:false});
+    assert(rank(enemyDrops.pop().gun)<tier);
+    for(let i=0;i<100;i++)assert(rank(rollGun())<tier);
+    if(online)secondsLeft--;else me.kills++;
+    advanceWeapons();tiers.push(tier);
+    assert.deepEqual(availableTiers(),tiers);
+    assert.equal(caches.find(d=>rank(d.gun)===tier).outer,tier>=5);
+    spawn(me);me.kills--;advanceWeapons();
+    assert.deepEqual(availableTiers(),tiers)
+   }
+  }
+  resetArena(map,45);assert.deepEqual(availableTiers(),[2,3,4,5]);
+  resetArena(map);assert.deepEqual(availableTiers(),[2]);
+  room=null;startMatch(map);clock=9.99;tick(.02);
+  assert.deepEqual(availableTiers(),[2,3]);
+  const shotgun=caches[1];shotgun.t=.01;const before={...shotgun};
+  tick(.02);assert(dist(shotgun,before)>2.5&&rank(shotgun.gun)<=3)
+ }
+ console.log('Round time, offline frags, enemy gear, cache returns and late joins respect weapon progression')
+`);
+
+simulate(`
  for(let id=0;id<3;id++){
   room=null;startMatch(id);
   const early=players.slice(1,4).map(bot=>route(bot,me).length);
@@ -25,15 +97,17 @@ simulate(`
    assert(players.every(q=>q===p||dist(p,q)>=4||!sight(p,q)));
    for(const d of caches)assert.equal(walkCosts(p)[navIndex(d)],min(16,route(p,d).length))
   }
-  let total=0;
+  let total=0,ready=0;
   for(let trial=0;trial<32;trial++){
    seed=51000+trial;resetLoot();
    for(const p of players){
     const cost=walkCosts(p);
     total+=min(...caches.map(d=>cost[navIndex(d)]))
+    ready+=min(...caches.filter(d=>!d.t).map(d=>cost[navIndex(d)]))
    }
   }
   assert(total/(32*players.length)<7);
+  assert(ready/(32*players.length)<10);
   // Respawning with the pistol should favor a ready upgrade over an
   // equally safe start next to a weapon that is still on cooldown.
   players=[players[0]];
@@ -44,6 +118,11 @@ simulate(`
   assert.equal(spawnPoint(players[0],players[0].id,1),starts[0]);
   Object.assign(caches[0],nearby,{t:0});
   assert.equal(spawnPoint(players[0],players[0].id,1),starts[1]);
+  // Avoid a heavy weapon within four steps, even if its start wins a tie.
+  starts.reverse();
+  const heavy=locations.find(d=>walkCosts(starts[0])[navIndex(d)]<=4&&walkCosts(starts[1])[navIndex(d)]>4);
+  Object.assign(caches[0],heavy,{gun:slots[6]});
+  assert.equal(spawnPoint(players[0],players[0].id,1),starts[1]);
   starts=all
  }
  console.log('Opening sightlines, upgrade distances, swarm routes and covered resupply passed')
@@ -52,7 +131,7 @@ simulate(`
 simulate(`
  for(const [id,tier] of [[ravagerId,3],[veilId,2]]){
   for(const auto of [0,1]){
-   opts.autoEquip=auto;startMatch();
+   opts.autoEquip=auto;startMatch();clock=10;advanceWeapons();
    const q=players[1],gun=slots[tier];players=[me,q];
    spawn(me,{x:3.5,y:1.5});q.id=id;spawn(q,{x:5.5,y:1.5});
    q.immune=me.cool=0;q.armor=0;damage(q,me,99);
@@ -66,7 +145,7 @@ simulate(`
    shoot(me,0);assert.equal(me.gun,gun);assert.equal(me.ammo[1],0)
   }
  }
- startMatch();room={};arena.roster('host',[]);
+ startMatch();room={};arena.roster('host',[]);secondsLeft=110;advanceWeapons();
  const q=players.find(p=>!human(p));q.id=ravagerId;q.immune=0;
  damage(q,me,300);damage(q,me,300);assert(available(me,slots[3]));
  assert(!enemyDrops.some(d=>d.k==='w'));

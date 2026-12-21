@@ -623,12 +623,6 @@ const items={
  plume:sprite(32,32,()=>{
   glow(16,16,16,'#176cffa8');glow(16,16,10,'#41e8ffa0')
  }),
- cinder:sprite(40,52,()=>{
-  glow(20,30,20,'#ff4400ec');
-  poly('#eb3308',8,44,4,25,13,31,16,6,24,24,32,15,34,36,26,47);
-  poly('#ff9f09',12,44,9,32,17,36,18,16,25,32,29,26,28,41,23,48);
-  poly('#fff8ac',16,45,20,30,26,40,22,47)
- }),
  iceShard:sprite(36,64,()=>{
   glow(18,36,18,'#0086ffbf');
   poly('#2273ff',4,51,22,2,31,47,19,62);
@@ -714,8 +708,11 @@ const byDifficulty=enemyTiers.map(t=>t.id);
 const [impId,ravagerId,veilId,bastionId,skeletonId]=byDifficulty,impTag=-2;
 const slots=weaponTiers.map(t=>t.id),[fang,...ranks]=slots,rank=k=>slots.indexOf(k);
 const cacheTiers=weaponTiers.filter(t=>t.source==='cache');
-const cacheWeight=cacheTiers.reduce((sum,t)=>sum+t.weight,0);
-const longRangeWeight=cacheTiers.filter(t=>t.tier>=5).reduce((sum,t)=>sum+t.weight,0);
+const cacheWeights=[];
+for(const t of cacheTiers)cacheWeights.push((cacheWeights.at(-1)??0)+t.weight);
+// The first shotgun and coil appear in the court, the rifle and launcher in the wings.
+const debutCache=[1,2,4,5];
+let unlockedTier=2;
 let showRoster,botRoles,arsenal,weaponNames,weaponSounds,weaponRange,power,cooldown,capacities,packs,refills;
 // Show the outgoing gun's flash even though the next slot is already active.
 const visibleGun=p=>p.burst>0&&p.lastGun!=null?p.lastGun:p.gun;
@@ -828,9 +825,17 @@ function activateMap(id,crowded=false){
  showRoster?.(id)
 }
 activateMap(0);
-function rollGun(n=rand()*cacheWeight){
- for(const tier of cacheTiers)if((n-=tier.weight)<0)return tier.id;
- return cacheTiers.at(-1).id
+function advanceWeapons(){
+ // Only advance. A suicide can't relock a weapon or replay its debut.
+ while(unlockedTier<slots.length-1){
+  const next=weaponTiers[unlockedTier+1];
+  if(roundElapsed()<next.unlock&&(room||me.kills<next.frags))break;
+  caches[debutCache[next.tier-3]].t=0;
+  unlockedTier=next.tier
+ }
+}
+function rollGun(n=rand()*cacheWeights[unlockedTier-2]){
+ for(const tier of cacheTiers)if((n-=tier.weight)<0||tier.tier===unlockedTier)return tier.id
 }
 function relocate(d,opening){
  const region=locations.filter(p=>!travel[floor(p.x)+floor(p.y)*N]&&
@@ -964,6 +969,7 @@ function resetLoot(){
  powerDrop=null;remainingPowers=[];nextDrop=dropTime(floor(clock/dropPeriod));
  enemyDrops=[];
  for(const d of drops)d.t=0;
+ unlockedTier=2;
  for(const d of caches){d.x=0;d.y=0}
  // Place the tier-four cache first so the others respect its spacing.
  if(layouts[mapId].theme===2)Object.assign(caches[2],{x:23.5,y:20.5});
@@ -974,12 +980,12 @@ function resetLoot(){
   return {cost,nearest:min(16,nearest),weight:occupied.has(navIndex(p))?4:1}
  });
  for(const d of caches)if(!d.x)relocate(d,opening);
- // Positions still vary. Only the opening loadout has guaranteed variety.
- const court=caches.filter(d=>!d.outer),wings=caches.filter(d=>d.outer);
- for(let i=0;i<3;i++)court[i].gun=slots[i+2];
- if(!wings.some(d=>rank(d.gun)>=5)){
-  choice(wings).gun=rollGun(cacheWeight-longRangeWeight+rand()*longRangeWeight)
+ // Reserve four sites so new tiers appear even if nobody takes an earlier gun.
+ for(const [i,index] of debutCache.entries()){
+  const {id,unlock}=weaponTiers[i+3];
+  Object.assign(caches[index],{gun:id,t:unlock})
  }
+ advanceWeapons()
 }
 const outOfAmmo=p=>p.gun===fang&&!boosted(p)&&!p.ammo.some(n=>n>0);
 const needsAmmo=(p,k)=>(p.owned&(1<<k))&&p.ammo[k]<capacities[k];
@@ -1058,8 +1064,8 @@ function dropFromEnemy(p,q,{gear=false,supplies=true,glory}={}){
    return
   }
  }
- const primary=slots[role.unique?role.tier+1:q.id===ravagerId?3:2];
- const gun=[primary,slots[4],slots[3],slots[2]].find(k=>p.ammo[k]<capacities[k])??primary;
+ const primary=slots[min(unlockedTier,role.unique?role.tier+1:q.id===ravagerId?3:2)];
+ const gun=[primary,slots[4],slots[3],slots[2]].find(k=>rank(k)<=unlockedTier&&p.ammo[k]<capacities[k])??primary;
  leave({k:'w',gun})
 }
 function takeWeapon(p,k){
@@ -2336,7 +2342,7 @@ function predict(dt){
  }
  for(const h of particles){h.t-=dt;h.x+=h.vx*dt;h.y+=h.vy*dt;h.z+=h.vz*dt}
  particles=particles.filter(h=>h.t>0);corpses=corpses.filter(h=>(h.t-=dt)>0);
- bloodArt?.advance(dt,activeLevel,uppercutCrash);
+ bloodArt?.advance(dt,activeLevel,finishLanding);
  advanceFlinch(dt);
  ouch=max(0,ouch-dt);kick=max(0,kick-3.8*dt);hit-=dt;noteTime-=dt;swap=max(0,swap-dt);flash=max(0,flash-dt)
 }
@@ -2373,7 +2379,7 @@ function rollBot(except=null,roll=rand()){
  return impId
 }
 const introduced=new Set();
-let lastShot=null,investigator=null,nextSearch=0,nextAirCheck=0,nextGunship=0;
+let lastShot=null,investigator=null,nextSearch=0,nextPatrol=0,nextAirCheck=0,nextGunship=0;
 let alertText='',alertUntil=0,matchPoint=false;
 function alertFight(text){
  alertText=text;alertUntil=clock+1.8
@@ -2401,7 +2407,7 @@ function reinforcement(p){
 const packsByEnemy=new Map();
 function rollRoster(){
  packsByEnemy.clear();
- introduced.clear();lastShot=investigator=null;nextAirCheck=nextGunship=nextSearch=alertUntil=0;alertText='';matchPoint=false;
+ introduced.clear();lastShot=investigator=null;nextAirCheck=nextGunship=nextSearch=nextPatrol=alertUntil=0;alertText='';matchPoint=false;
  const bots=players.filter(p=>!human(p));
  // A new round starts with no elite slots reserved by the old lineup.
  for(const p of bots){p.id=null;p.dead=0;p.rift=null}
@@ -2412,11 +2418,22 @@ const crowned=p=>!human(p)&&p.id===skeletonId;
 function fighterLabel(p){
  return human(p)?p.name:botRoles[p.id].label??p.name
 }
+// Count fights within pistol range, including portals already committed to
+// this area. A wall between two nearby fights should keep them independent.
+function contacts(pilot,except){
+ let count=0;
+ for(const q of players){
+  if(q===pilot||q===except)continue;
+  const point=q.dead?q.rift?.point:q;
+  if(point&&dist(pilot,point)<=12&&(q.dead||!cloaked(q)&&sight(pilot,q)))count++;
+ }
+ return count
+}
 // Keep a short run of reinforcements on the same side of the nearest player.
 // Always measure from the first portal so a pack can't wrap around the player.
 function packPoint(pack){
  const {point,pilot}=pack;
- if(pilot.dead||!players.includes(pilot)||dist(pilot,point)<3)return;
+ if(pilot.dead||!players.includes(pilot)||dist(pilot,point)<3||contacts(pilot)>=2)return;
  const angle=atan2(point.y-pilot.y,point.x-pilot.x);
  let best=Infinity,pos;
  for(const candidate of starts){
@@ -2430,11 +2447,13 @@ function packPoint(pack){
  }
  return pos
 }
-function spawnPoint(p,id,population){
+function spawnPoint(p,id,population,quietPilot){
  let pos;
  // Score each start once. Equal scores keep map order.
  const rivals=players.filter(q=>q!==p&&!q.dead);
  const reserved=new Set(players.filter(q=>q!==p&&q.rift).map(q=>q.rift.point));
+ const load=new Map();
+ if(!human(p))for(const q of rivals)if(human(q))load.set(q,contacts(q,p));
  const usePerimeter=activeLevel.crowded&&population>=perimeterAt;
  const perch=id===bastionId&&!human(p)&&perchedPilot();
  let best=-Infinity;
@@ -2448,27 +2467,36 @@ function spawnPoint(p,id,population){
    if(d-6<risk)risk=min(risk,d-(sight(q,candidate)?6:0))
   }
   if(!human(p)&&nearest<.7)continue;
+  if(quietPilot&&(pilot!==quietPilot||nearest<3||playerDistance<5||playerDistance>10))continue;
   // Favor the outer four lanes by one full risk score, but never boost
   // a start within three tiles of a rival. Keep all starts as fallbacks.
   const perimeter=usePerimeter&&nearest>=3&&max(abs(candidate.x-N/2),abs(candidate.y-N/2))>=14;
-  // Favor the side the nearest player can defend when starting a new swarm.
-  const nearby=id===impId&&nearest>=3&&playerDistance>=5&&playerDistance<=10;
-  const swarm=nearby?14+8*cos(atan2(candidate.y-pilot.y,candidate.x-pilot.x)-pilot.angle)
-   +(mobile(pilot)&&sight(pilot,candidate)?8:0):0;
+  // Favor the nearest pilot's view until two opponents are in the area.
+  const count=load.get(pilot),busy=count>=2;
+  // Independent chargers and skirmishers keep their distance from a pending portal.
+  const nearby=pilot&&!human(p)&&!busy&&!botRoles[id].unique&&(id===impId||!count||!reserved.size)&&
+   nearest>=3&&playerDistance>=5&&playerDistance<=10;
+  const entry=nearby?14+8*cos(atan2(candidate.y-pilot.y,candidate.x-pilot.x)-pilot.angle)
+   +(sight(pilot,candidate)?16:0)-max(0,walkCosts(pilot,true)[navIndex(candidate)]-12):0;
   // Give stationary pilots a visible portal on a flank. The normal rift
   // warning and minimum separation still leave time to change position.
-  const flank=!human(p)&&id!==impId&&nearest>=2&&playerDistance>=4&&playerDistance<=9&&
+  const flank=!human(p)&&!busy&&id!==impId&&nearest>=2&&playerDistance>=4&&playerDistance<=9&&
    pinned(pilot)&&pilot.immune<=0&&sight(pilot,candidate)
    ?24-abs(playerDistance-5)*2-6*abs(cos(atan2(candidate.y-pilot.y,candidate.x-pilot.x)-pilot.angle)):0;
   // Independent arrivals should also spread away from pending portals.
   if(!human(p))for(const point of reserved)risk=min(risk,dist(point,candidate)-6);
   // Keep small private fights within reach, with cover from every opponent.
   const duel=room?.privateMatch&&population<=3&&nearest>=6&&nearest<=11&&risk>=6;
-  // When several starts are safe, favor one with a short route back to a gun.
+  // Favor ordinary upgrades after death. Avoid handing out a heavy gun
+  // within a few steps when another safe start is available.
   let supply=0;
   if(human(p)&&risk>=6){
    const cost=walkCosts(candidate);
-   for(const d of caches)if(!d.t&&d.x)supply=max(supply,(10-cost[navIndex(d)])*.25)
+   for(const d of caches)if(!d.t&&d.x){
+    const steps=cost[navIndex(d)];
+    if(rank(d.gun)<=3)supply=max(supply,(10-steps)*.25);
+    else if(steps<=4){supply=-2;break}
+   }
   }
   const isolation=rivals.length?max(0,nearest-10)*.3:0;
   // Launch the gunship from an open lane near its quarry, not inside
@@ -2476,7 +2504,10 @@ function spawnPoint(p,id,population){
   const approach=perch&&nearest>=2&&dist(perch,candidate)>=4&&
    headroom(candidate.x,candidate.y,ground(candidate.x,candidate.y))>=6.6
    ?50-2*abs(dist(perch,candidate)-6):0;
-  const score=risk-isolation+(perimeter?10:0)+swarm+flank+approach+(duel?12:0)+supply;
+  // Stage the next arrival one corner away instead of sending it across the map.
+  const reserve=busy&&nearest>=3&&playerDistance>=9&&!sight(pilot,candidate)
+   ?10-abs(walkCosts(pilot,true)[navIndex(candidate)]-16):0;
+  const score=risk-isolation+reserve+(perimeter?10:0)+entry+flank+approach+(duel?12:0)+supply;
   if(!pos||score>best){best=score;pos=candidate}
  }
  return pos
@@ -2518,6 +2549,7 @@ function spawn(p,start,population=populationSize()){
  p.airJumped=p.boost=false;p.lift=0;p.killedBy=null;
  const pos=start??p.rift?.point??spawnPoint(p,p.id,population);
  p.anchor={x:pos.x,y:pos.y,time:clock};p.movingUntil=p.repath=0;p.landing=null;
+ p.lastContact=clock;
  p.rift=null;
  const imp=p.id===impId,player=human(p);
  const ammo=[0,capacities[1],0,0,0,0];
@@ -2883,7 +2915,7 @@ function rewardKill(p,q,gun,aerial,execution){
  // A starter-pistol finisher earns a first upgrade. Finding a gun on the
  // map still gets it sooner, and the same kill cannot stockpile refills.
  if(!human(q)&&gun===1&&p.owned===(1<<1)&&(q.id===ravagerId||q.id===veilId)){
-  upgrade=takeWeapon(p,slots[q.id===ravagerId?3:2]);
+  upgrade=takeWeapon(p,slots[min(unlockedTier,q.id===ravagerId?3:2)]);
   if(upgrade&&solo(p)){notify(upgrade);sound('power')}
  }
  if(gun===fang){
@@ -2906,8 +2938,8 @@ function rewardKill(p,q,gun,aerial,execution){
  if(solo(p)&&opts.shake&&(gun===2||gun===3||gun===0))p.freeze=.04;
  return upgrade
 }
-// Line up the opening swarm ahead of each player. Only the opening
-// can use plain floor tiles. Later portals need networked start indices.
+// Put a pair ahead of each player and spread reserves across side routes.
+// Only the opening can use plain floor tiles. Later portals need networked start indices.
 function spawnSwarm(){
  const bots=players.filter(p=>!human(p));
  if(!bots.length)return;
@@ -2923,15 +2955,18 @@ function spawnSwarm(){
    const x=pilot.x+3*c-.95*s,y=pilot.y+3*s+.95*c;
    if(free(x,y)&&sight(pilot,{x,y})){spawn(p,{x,y});placed.push(p);continue}
   }
-  const depth=5+floor(i/pilots.length)*1.25;
-  const goal={x:pilot.x+c*depth,y:pilot.y+s*depth};
+  const wave=floor(i/pilots.length),reserve=wave>=2;
+  const depth=5+wave*1.25;
+  const angle=pilot.angle+(reserve?(wave%2?1:-1)*(1+wave*.22):0);
+  const goal={x:pilot.x+cos(angle)*depth,y:pilot.y+sin(angle)*depth};
   const approach=walkCosts(pilot,true);
   let best=Infinity,pos;
   for(const q of spots){
    // A monster right below a bridge can be half a map away on foot.
    const detour=max(0,approach[navIndex(q)]-depth-3);
    const offAxis=(q.x-pilot.x)*c+(q.y-pilot.y)*s<dist(q,pilot)*cos(Math.PI/7);
-   const d=dist(q,goal)+detour*.6+(offAxis?18:0);
+   const exposed=reserve&&pilots.some(t=>dist(q,t)<=12&&sight(t,q));
+   const d=dist(q,goal)+detour*1.5+(reserve?(exposed?18:0):(offAxis?18:0)+(sight(pilot,q)?0:9));
    if(d>=best||pilots.some(t=>dist(q,t)<5)||placed.some(t=>dist(q,t)<1.5))continue;
    best=d;pos=q
   }
@@ -3148,8 +3183,11 @@ function callGunship(){
   if(!seat||dist(q,pilot)>dist(seat,pilot))seat=q
  }
  if(!seat)return;
+ recallMonster(seat,bastionId)
+}
+function recallMonster(seat,id,point){
  seat.dead=riftTime;seat.hp=0;seat.target=null;seat.threat=0;
- warnOfSpawn(seat,bastionId)
+ warnOfSpawn(seat,id,point)
 }
 const underPressure=p=>camping(p)||pinned(p)&&p.immune<=0&&players.some(q=>!q.dead&&q.target===p);
 function follow(p,dt,speed){
@@ -3359,6 +3397,40 @@ function chooseTarget(p,priority,visible){
   best=q;cost=score;foundPlayer=player
  }
  return best
+}
+// Send one idle swarm patrol to the edge of a quiet lane. Stop the route at
+// the first sightline, leaving targeting, cover and shields to the normal AI.
+function patrolQuietLane(){
+ nextPatrol=clock+.5;
+ if(room?.privateMatch||!players.some(p=>!human(p)&&p.id===impId&&!p.dead))return;
+ let pilot;
+ for(const p of players){
+  if(!human(p)||aiPilot(p)||p.dead)continue;
+  if(p.paused||cloaked(p)||p.immune>0||contacts(p))p.lastContact=clock;
+  else if(!pilot||p.lastContact<pilot.lastContact)pilot=p
+ }
+ if(!pilot)return;
+ const cost=walkCosts(pilot,true);
+ let scout,best=Infinity,reserve;
+ for(const p of players){
+  if(human(p)||p.id!==impId||p.dead||p.target||p.air||p.strike||p.stagger>clock)continue;
+  const steps=cost[navIndex(p)];
+  if(steps<best){scout=p;best=steps}
+  // A pilot can outrun every patrol. Only recall a distant, untouched
+  // wanderer nobody can see, with the same warning as a normal arrival.
+  if(clock-pilot.lastContact>=2.5&&p.hp===p.spawnHealth&&
+     !players.some(q=>!q.dead&&(q.hook===p||q.target===p||human(q)&&(dist(p,q)<12||sight(p,q)))))reserve=p
+ }
+ if(reserve){
+  const point=spawnPoint(reserve,impId,populationSize(),pilot);
+  if(point){recallMonster(reserve,impId,point);pilot.lastContact=clock;return}
+ }
+ if(!scout)return;
+ const path=route(scout,landingPoint(pilot),1);
+ const corner=path.findIndex(q=>dist(q,pilot)<=10&&sight(q,pilot));
+ if(corner<0)return;
+ scout.path=path.slice(0,corner+1);
+ nextSearch=nextPatrol=clock+1
 }
 // One idle Imp can investigate a recent shot. Bound path searches across
 // the whole match and never update the destination from a hidden player.
@@ -3806,18 +3878,17 @@ function bot(p,dt){
 function spray(x,y,z,c,n,power,blood=false){
  for(let i=0;i<n;i++)particles.push({x,y,z,c,blood,vx:(rand()-.5)*power,vy:(rand()-.5)*power,vz:rand()*power*.8,t:.15+rand()*.35,size:.015+rand()*.04})
 }
-function bloodFor(q){
- return bloodArt?.palette(human(q)?null:botRoles[q.id].key)
+function bloodFor(){
+ return bloodArt?.palette(layouts[mapId].theme)
 }
 function hitSpray(q,count){
- const ink=bloodFor(q);
+ const ink=bloodFor();
  spray(q.x,q.y,q.z+.52,ink?.body,count,1.9,ink)
 }
 function killSpray(q,pilot){
- const ink=bloodFor(q),finish=pilot?.finish;
+ const ink=bloodFor(),finish=pilot?.finish;
  // Only the executing client knows which move landed.
- const decap=finish?.move==='signature'&&q.id===veilId;
- if(q.executed&&finish?.target===q&&(decap||finish.move==='slice'||finish.move==='cleave'||finish.move==='uppercut')){
+ if(q.executed&&finish?.target===q&&finish.move){
   const age=max(0,(finish.age??gloryImpact)-gloryImpact);
   bloodArt?.finish(q,activeLevel,ink,pilot,botRoles[q.id].tier,age,headroom)
  }else bloodArt?.stain(q,activeLevel,ink);
@@ -3835,13 +3906,14 @@ function rocketImpact({x,y,z,vx,vy,vz},at=quant(clock)){
  bloodArt?.debris({x,y,z},activeLevel,'blast');
  if(vx||vy)bloodArt?.shot({x,y,z:z-.54},activeLevel,activeLevel.art,atan2(vy,vx),vz/hypot(vx,vy),2,1.1)
 }
-function uppercutCrash(p){
- sound('thump',1.45,p,me,.72);
- sound('fracture',.8,p,me,.85);
- if(opts.shake&&!me.dead&&dist(me,p)<4)land=max(land,.065);
+function finishLanding(p){
+ const heavy=p.motion==='uppercut'||p.motion==='chest'||p.kind==='wreck';
+ sound('thump',heavy?1.45:.83,p,me,heavy?.72:1.04);
+ if(heavy)sound('fracture',.8,p,me,.85);
+ if(heavy&&opts.shake&&!me.dead&&dist(me,p)<4)land=max(land,.065);
  // A low radial splash. Keep the delayed impact out of the match RNG.
  const {x,y,z,ink}=p;
- for(let i=0;i<24;i++){
+ for(let i=0;i<(heavy?24:12);i++){
   const a=i*2.4,speed=1.1+i%6*.37;
   particles.push({x,y,z:z+.06,c:i%3?ink.body:ink.bright,blood:ink,
    vx:cos(a)*speed,vy:sin(a)*speed,vz:.48+i%5*.28,t:.16+i%7*.023,size:.025+i%4*.012})
@@ -4381,8 +4453,9 @@ function riftSound(point,listener){
  if(listener.dead||mode!=='play'||document.hidden)return;
  sound('rift',.9,{...point,z:ground(point.x,point.y)},listener)
 }
-function warnOfSpawn(p,id){
- openRift(p,id);
+function warnOfSpawn(p,id,point){
+ if(point)p.rift={point,id};
+ else openRift(p,id);
  if(!room)riftSound(p.rift.point,me)
 }
 function tick(dt){
@@ -4391,7 +4464,15 @@ function tick(dt){
  advanceFlinch(dt);
  updatePowerDrop();
  while(enemyDrops.length&&enemyDrops[0].until<=clock)enemyDrops.shift();
- for(let d of drops){if(d.t>0&&(d.t-=dt)<=0&&d.k==='w')relocate(d)}
+ advanceWeapons();
+ for(const d of drops){
+  if(d.t<=0)continue;
+  if(d.k==='w'&&rank(d.gun)>unlockedTier){
+   d.t=weaponTiers[rank(d.gun)].unlock-roundElapsed();
+   continue
+  }
+  if((d.t-=dt)<=0&&d.k==='w')relocate(d)
+ }
  for(let p of players){
  if(winner)return;
  fadeArc(p,dt);
@@ -4441,6 +4522,7 @@ function tick(dt){
  }
  }
  if(!winner&&clock>=nextAirCheck)callGunship();
+ if(!winner&&clock>=nextPatrol)patrolQuietLane();
  if(rails.length)advanceRails(dt);
  if(zones.length)advanceZones(dt);
  for(let o of orbs){
@@ -4493,7 +4575,7 @@ function tick(dt){
  }
  h.x+=h.vx*dt;h.y+=h.vy*dt;h.z+=h.vz*dt;h.vz-=dt*6}
  particles=particles.filter(h=>h.t>0&&!blocksShot(h.x,h.y,h.z));corpses=corpses.filter(h=>(h.t-=dt)>0);
- bloodArt?.advance(dt,activeLevel,uppercutCrash);feed=feed.filter(h=>(h.t-=dt)>0);
+ bloodArt?.advance(dt,activeLevel,finishLanding);feed=feed.filter(h=>(h.t-=dt)>0);
 }
 
 let frame,depth,pixels,rises,slopes,fw,fh,viewId=0;
@@ -4808,9 +4890,7 @@ function projectRocketBurst(o,segment,project,compact){
 }
 function projectZone(o,segment,project,compact){
  const {kind,age,x,y,z}=o,rule=hazards[kind],n=compact?16:32;
- const frost=kind==='whiteout',holy=kind==='high-judge',bomb=kind==='thurible',wave=kind==='piston';
- const tint=frost?'#47dbff':holy?'#ffde47':bomb?'#ff7b13':'#ff3928';
- if(wave){
+ if(kind==='piston'){
   const r=age*5;
   floorArc(o,r,0,TAU,'#ff5100',.18,segment,n,.118);
   floorArc(o,r+.045,0,TAU,'#fff487',.054,segment,n,.19);
@@ -4818,50 +4898,31 @@ function projectZone(o,segment,project,compact){
   return
  }
  const r=rule.radius;
- if(age<0){
-  const u=clamp(1+age/rule.delay);
-  floorArc(o,r,0,TAU,tint,.048,segment,frost?10:n);
-  if(!frost){
-   floorArc(o,r*(1-u),0,TAU,'#fff3b1',.032,segment,n);
-   // The floor is below the camera at point blank. Float a broken halo
-   // along the same boundary so the player inside it can still see the fuse.
-   for(let i=0;i<12;i++)floorArc(o,r,(i+u*.36)*TAU/12,.34,tint,.013,segment,3,.34+.14*u)
-  }
-  // Raised ticks stay in peripheral vision when the mark is underfoot.
-  for(let i=0;i<(frost?3:8);i++){
-   const a=i*TAU/(frost?3:8),dx=cos(a)*r,dy=sin(a)*r;
-   const tip=segment(null,x+dx,y+dy,z+.04);
-   segment(tip,x+dx,y+dy,z+.34+.14*u,tint,.018,.85);
-   if(holy)segment(tip,x+cos(a+TAU*3/8)*r,y+sin(a+TAU*3/8)*r,z+.04,'#fff396',.031,.94)
-  }
-  if(bomb||kind==='foreman'){
-   const at=v=>({x:o.fromX+(x-o.fromX)*v,y:o.fromY+(y-o.fromY)*v,
-    z:o.fromZ+(z-o.fromZ)*v+4*v*(1-v)*(bomb?1.14:3.4)});
-   for(let i=0;i<5;i++){
-    const q=at(max(0,u-.023*i));
-    project(q,q.z,i?.24-i*.03:.42,i?items.nozzle:bomb?items.cinder:currentArt.rocket,{jet:true})
+ if(kind==='whiteout'){
+  if(age<0){
+   const u=clamp(1+age/rule.delay);
+   floorArc(o,r,0,TAU,'#47dbff',.048,segment,10);
+   for(let i=0;i<3;i++){
+    const a=i*TAU/3,X=x+cos(a)*r,Y=y+sin(a)*r;
+    segment(segment(null,X,Y,z+.04),X,Y,z+.34+.14*u,'#47dbff',.018,.85)
+   }
+  }else{
+   const height=clamp(age*15)*clamp((rule.duration-age)*6);
+   for(let i=-1;i<=1;i++){
+    const h=height*(i?.84:1.55);
+    project({x:x+i*.24,y:y-i*.18},z+h*.46,h,items.iceShard)
    }
   }
   return
  }
- const fade=clamp((rule.duration-age)*6),height=clamp(age*15)*fade;
- if(frost){
-  for(let i=-1;i<=1;i++){
-   const h=height*(i?.84:1.55);
-   project({x:x+i*.24,y:y-i*.18},z+h*.46,h,items.iceShard)
-  }
- }else{
-  floorArc(o,r,0,TAU,tint,.07,segment,n);
-  if(holy){
-   for(let i=0;i<8;i++){
-    const a=TAU*i/8+age*7,X=x+.47*cos(a),Y=y+.47*sin(a);
-    segment(segment(null,X,Y,z),X,Y,z+height*3.4,i%2?tint:'#ffffcb',.21,.88)
-   }
-  }
-  const count=compact?8:16;
-  for(let i=0;i<count;i++){
-   const a=2.4*i,b=r*sqrt(i/count),h=(.8+.24*sin(viewTime*23+i))*fade*(bomb&&age>.22?.54:1.6);
-   project({x:x+cos(a)*b,y:y+sin(a)*b},z+h*.4,h,items.cinder,{jet:true})
+ powerArt.projectFire(o,rule,segment,project,compact,viewTime);
+ if(age<0&&kind!=='high-judge'){
+  const bomb=kind==='thurible',u=clamp(1+age/rule.delay);
+  for(let i=0;i<5;i++){
+   const v=max(0,u-.023*i);
+   const q={x:o.fromX+(x-o.fromX)*v,y:o.fromY+(y-o.fromY)*v,
+    z:o.fromZ+(z-o.fromZ)*v+4*v*(1-v)*(bomb?1.14:3.4)};
+   project(q,q.z,i?.24-i*.03:.42,i?items.nozzle:bomb?powerArt.cinder(viewTime):currentArt.rocket,{jet:true})
   }
  }
 }
@@ -4904,7 +4965,7 @@ function projectStrike(p,segment,project,compact){
   if(age<0)floorArc(p,.72-.23*u,0,TAU,'#ff9522',.055,segment,20)
  }else if(kind==='wick'){
   for(let i=0;i<6;i++)project(at(-.12+.18*cos(i),.25*sin(i)),z+.46+.2*sin(i*3+viewTime*15),
-   (.35+.38*u)*(1-.48*v),items.cinder,{jet:true})
+   (.35+.38*u)*(1-.48*v),powerArt.cinder(viewTime,i),{jet:true})
  }else if(kind==='clamp'||kind==='skitter'){
   for(const side of [-1,1]){
    if(kind==='clamp'){
@@ -4919,7 +4980,7 @@ function projectStrike(p,segment,project,compact){
   }else for(let i=0;i<(compact?20:46);i++){
    const d=.32+5.4*((i*.618+viewTime*2.7)%1),point=at(d,d*.51*sin(2.4*i));
    const h=z+.38-.085*d;
-   if(!blocksShot(point.x,point.y,h))project(point,h,.4+d*.17,i%3?items.cinder:items.nozzle,{jet:true})
+   if(!blocksShot(point.x,point.y,h))project(point,h,.4+d*.17,i%3?powerArt.cinder(viewTime,i):items.nozzle,{jet:true})
   }
  }else if(kind==='rotary'){
   for(let i=0;i<5;i++){
@@ -5073,7 +5134,7 @@ function damageCue(w,h,{age,angle,power}){
  const dy=-cos(angle),x=w/2,y=h*.51;
  const fade=clamp((age-.046)/.264),rear=clamp((dy-.65)/.35);
  g.save();g.globalAlpha=(1-fade*fade*(3-2*fade))*min(1,power);
- bloodArt.hit(g,w,H,angle);
+ bloodArt.hit(g,w,H,angle,bloodFor());
  g.translate(x,y);g.rotate(angle);g.scale(h/310,h/310);
  g.translate(0,22*rear*rear*(3-2*rear));
  poly('#360505',-10,-33,0,-46,10,-33);
@@ -5085,11 +5146,20 @@ function deathFade(age,start,end){
  const t=clamp((age-start)/(end-start));
  return t*t*(3-2*t)
 }
+function statusHeight(){
+ return min(W*201/2111,H*.19)
+}
+function clipArms(){
+ // End the arms inside the solid band, leaving the floor visible below it.
+ g.save();g.beginPath();g.rect(0,0,W,H-statusHeight()*.42);g.clip()
+}
 function deathView(m,w,h,age){
  const size=h/310;
  if(age<.75){
+  clipArms();
   drawWeapon(g,m,palette(m),h*.51,0,w/2,h+round(size*3),size,glow,m.flinch.gun,
    {now:viewTime,round:roundId,w,h});
+  g.restore();
   const cross=1-deathFade(age,0,.105);
   if(cross){
    g.globalAlpha=cross;
@@ -5156,6 +5226,8 @@ function renderView(m,look,quality,warmCells){
  const {cycle,horizon,relic}=layout.art;
  const tick=floor(clock*8),beat=quality<.4?tick-(tick%2):tick;
  const wallMarks=stains?.walls.size?stains.walls:null;
+ const wallBlood=stains?.wallBlood.size?stains.wallBlood:null;
+ const bloodTints=wallBlood&&stains.palette(layout.theme).wall;
  const tex=cycle?cycle.frames[beat&7]:layout.art.tex;
  if(cycle&&!warmCells){
   cycle.update(beat);
@@ -5242,7 +5314,9 @@ function renderView(m,look,quality,warmCells){
    ray.lt=((ray.lt&0x3feffbfe)>>>1)+(d>13?0x0380bc2a:0x0430fc3c)
   }
   ray.col=tex[kind];
-  ray.damage=wallMarks&&cell.solid?wallMarks.get(cell.tileIndex*4+2*side+Number(facing<0)):null;
+  const faceKey=cell.tileIndex*4+2*side+Number(facing<0);
+  ray.damage=wallMarks&&cell.solid?wallMarks.get(faceKey):null;
+  ray.blood=wallBlood&&cell.solid?wallBlood.get(faceKey):null;
   if(cycle&&!ice&&(kind==='T'||kind==='W'))ray.v*=cycle.pulse[(beat+bx+by)&7];
  }
  // Keep the common masonry path small. Most pixels never sample a
@@ -5260,6 +5334,7 @@ function renderView(m,look,quality,warmCells){
   const at=(row<<6)+ray.u;
   let c=ray.col[at];
   if(ray.damage)c=ray.damage[at]||c;
+  if(ray.blood)c=bloodTints[(ray.blood[at>>2]>>((at&3)*2))&3]||c;
   if(cell.emissive&&(ice?((c>>8)&255)>210:(c&255)>178&&((c>>16)&255)<94))return c;
   if(ray.fade){
    const gray=(((c&255)+2*((c>>8)&255)+((c>>16)&255))>>2)*0x010101;
@@ -5504,6 +5579,8 @@ function renderView(m,look,quality,warmCells){
  const point=camera.project(forward,right,z-eye);
  if(!point)return;
  const {X,Y,d}=point,s=extra.fragment?min(h*.046,f*size/d):extra.jet?min(h*.38,f*size/d):f*size/d;
+ // Let the player see through the center of Judgment at point blank.
+ if(extra.pillar&&d<.65)return;
  if(extra.rocket){
   const rocket=rocketView(p,cs,sn,camera,forward,right,z-eye,img.width/img.height);
   const rx=s*rocket.width/2,ry=s*rocket.height/2;
@@ -5564,8 +5641,7 @@ function renderView(m,look,quality,warmCells){
   if(p.age<=.125)continue;
   const size=heights[p.tier];
   const center=p.z+p.lift+size/2;
-  // Carry the fist's rotation through one tumble. The painted collapse
-  // starts just before contact and ends on the monster's prone frame.
+  // Switch from the spinning hurt frame to the painted fall sequence.
   if(p.t===p.lifetime){
    const img=currentArt.hurt(p.tier);
    const turn=p.spin;
@@ -5582,14 +5658,15 @@ function renderView(m,look,quality,warmCells){
   const img=part.img??=currentArt.half(part);
   const u=part.progress,head=part.kind==='head',unit=heights[part.tier]/128*(head?1.15:1);
   const flip=part.kind==='half'&&img.width>img.height*1.25;
-  const turn=head?part.spin:part.side*u*(flip?Math.PI:Math.PI/2);
+  const turn=head?part.spin:part.kind==='wreck'?(part.piece-1.5)*u*2.7:part.side*u*(flip?Math.PI:Math.PI/2);
   const squash=head?1:part.kind==='body'?1-.54*u-.15*sin(Math.PI*u):1-.34*clamp((u-.72)/.28);
   const c=abs(cos(turn)),s=abs(sin(turn));
   const width=img.width*c+img.height*s,height=(img.width*s+img.height*c)*squash;
   // Roll on the rounded outline, not the transparent corners of the sprite.
   const extent=head?Math.hypot(img.width*s,img.height*c):height;
+  const alpha=clamp((part.age-.125)/.065)*clamp(10-part.age);
   project(part,part.z+part.lift+extent*unit/2,height*unit,img,
-   {shadow:true,aspect:width/height,half:{turn,squash,height,alpha:clamp((part.age-.125)/.065)}})
+   {shadow:true,aspect:width/height,half:{turn,squash,height,alpha}})
  }
  for(const p of corpses){
   // Keep the living scale throughout the collapse. Airborne bodies
@@ -5619,12 +5696,12 @@ function renderView(m,look,quality,warmCells){
   if(dist(m,field)>.48)project(field,ground(field.x,field.y)+height/2,height,
     fieldArt[tier].frames[launchFrame],{light:lifts[tier].color+'44',aspect:altar?.72:undefined})
  }
- function segment(last,x,y,z,tint,width,alpha){
+ function segment(last,x,y,z,tint,width,alpha,core='#fff5ff'){
   const point=camera.project((x-m.x)*cs+(y-m.y)*sn,(y-m.y)*cs-(x-m.x)*sn,z-eye);
   if(last&&point){
    const {X,Y,d}=point,px=floor((X+last.X)/2),py=floor((Y+last.Y)/2);
    if(px>=0&&px<w&&py>=0&&py<h&&depthAt(px,py)>=d){
-    list.push({X,Y,d,s:f*width/d,stroke:{last,tint,alpha}})
+    list.push({X,Y,d,s:f*width/d,stroke:{last,tint,alpha,core}})
    }
   }
   return point
@@ -5707,13 +5784,13 @@ function renderView(m,look,quality,warmCells){
  for(let p of particles)project(p,p.z,p.size,null,{color:p.c,fragment:true,blood:p.blood});
  list.sort((a,b)=>a.landmark?-1:b.landmark?1:b.d-a.d);
  g.save();g.beginPath();g.rect(0,0,w,H);g.clip();
- for(let {X,Y,s,d,img,q,corpse,half,light,pickup,spark,landmark,shadow,color,blood,aspect,baseY,rail,stroke,rocket,rift,blast} of list){
+ for(let {X,Y,s,d,img,q,corpse,half,light,pickup,spark,landmark,pillar,shadow,color,blood,aspect,baseY,rail,stroke,rocket,rift,blast} of list){
  if(stroke){
-  const {last,tint,alpha}=stroke,size=clamp(s,.7,5);
+  const {last,tint,alpha,core}=stroke,size=clamp(s,.7,5);
   g.globalAlpha=alpha;
   if(quality>=.4)line(X,Y,last.X,last.Y,tint+'44',size*5);
   line(X,Y,last.X,last.Y,tint,size*2.35);
-  line(X,Y,last.X,last.Y,'#fff5ff',size*.68);
+  line(X,Y,last.X,last.Y,core,size*.68);
   g.globalAlpha=1;
   continue
  }
@@ -5776,6 +5853,7 @@ function renderView(m,look,quality,warmCells){
  }
  if(clip)g.clip();
  if(landmark)g.globalAlpha=landmark;
+ if(pillar)g.globalAlpha=clamp(d-.65);
  if(powerKind==='PHANTOM'){
   if(blast)glow(X,Y,s*.74,'#ffb518ce');
   powerArt.cloak(g,img,X,Y,wide,s,viewTime);
@@ -5824,7 +5902,7 @@ function renderView(m,look,quality,warmCells){
  if(q&&!room){
   // Damage accumulates on the visible sprite, inside the wall mask.
   const wear=q.hp/q.spawnHealth;
-  if(wear<.72)bloodArt.wounds(g,X,Y,s,wear,bloodFor(q));
+  if(wear<.72)bloodArt.wounds(g,X,Y,s,wear,bloodFor());
   if(crowned(q)&&brow){
    // The canvas mirror also reflects the illustrated weak point.
    const [u,v]=brow;
@@ -5873,10 +5951,11 @@ function renderView(m,look,quality,warmCells){
  const bottom=h+round(size*3);
  if(heatBonus(m)>=25&&kick>.16)glow(w/2,h*.83,62*size,frenzy()?'#fd3429bc':'#ff922764');
  const recoil=round((visibleGun(m)===3?21:10)*size*kick)*(opts.shake?1:0);
+ clipArms();
  if(finish){
   // Wait for the authoritative hit before playing the dismemberment.
   const pose=finish.landed?max(age,gloryImpact):min(age,gloryImpact-.015);
-  const ink=bloodFor(victim);
+  const ink=bloodFor();
   drawWeapon.execute(g,currentArt,palette(m),botRoles[victim.id].tier,w,h,pose,finish,opts.shake,glow,ink);
   if(finish.landed)scenery.bloodSplash(g,w,h,clamp((pose-gloryImpact)/(gloryDuration-gloryImpact)),ink)
  }
@@ -5896,12 +5975,13 @@ function renderView(m,look,quality,warmCells){
   scenery.drawCable(g,w,h,target,m.cable,glow,muzzle.glove)
  }
  }
+ g.restore();
  if(flash>0){g.globalAlpha=flash;rect(0,0,w,H,'#ffcf50');g.globalAlpha=1}
  if(ouch>0){
   if(m.flinch)damageCue(w,h,m.flinch);
   else{
    // Older arenas send health changes without a direction.
-   g.globalAlpha=ouch*1.6;bloodArt.hit(g,w,H);g.globalAlpha=1
+   g.globalAlpha=ouch*1.6;bloodArt.hit(g,w,H,undefined,bloodFor());g.globalAlpha=1
   }
  }
  if(holdsPower(m)&&!empowered(m)){
@@ -6112,7 +6192,7 @@ function drawStatus(p,showHeat){
   rect(827,117,120,5,'#451719');
   rect(827,117,floor(120*p.recovery/recoveryTarget),5,'#ff815e')
  }
- panel.portrait(g,p,clock,medal,pain,smirk,streak,yawHit);
+ panel.portrait(g,p,clock,medal,pain,smirk,streak,yawHit,bloodFor());
  if(showHeat||arenaWaiting()||!activeLevel.cells){
   scenery.drawMeters({rect,glow},p,clock,hookDelay,room?p.danger:underPressure(p),showHeat);
   g.drawImage(panel.grapnel[+((p.hookReady??0)<=clock)],1748,63,46,47)
@@ -6189,7 +6269,7 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
  }
  else if(!p.dead&&p.armor>=armorCap&&drops.some(d=>d.k==='a'&&d.t<=0&&inReach(p,d)))heavy('ARMOR FULL',center,45,2,'#55dfed','center');
  const guard=spawnGuard(p),shielded=p.immune>0&&!p.dead;
- const aboveHud=H-Math.ceil(min(W*201/2111,H*.19));
+ const aboveHud=H-Math.ceil(statusHeight());
  if(showPowerStatus()){
   const remaining=powerDrop.until-clock;
   const waiting=!powerDrop.holder&&powerDrop.x==null;

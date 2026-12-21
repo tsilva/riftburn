@@ -100,7 +100,7 @@ function statusCounter(x,n,label,kind){
  }
 }
 const eyeLines=[13,12,16,16],lipLines=[27,25,30,30];
-function portrait(g,p,clock,medal,pain,smirk,streak,yawHit){
+function portrait(g,p,clock,medal,pain,smirk,streak,yawHit,ink){
  const rage=!p.dead&&frenzy(p),heat=p.heat||0;
  const revenge=medal?.revenge&&clock-medal.time<1.6;
  const escape=p.hp<=20&&pain<=0&&smirk<=0;
@@ -155,7 +155,7 @@ function portrait(g,p,clock,medal,pain,smirk,streak,yawHit){
   }
  }
  // Rebuild wounds from health so healing never leaves marks in the cache.
- bloodArt.portrait(g,p.hp);
+ bloodArt.portrait(g,p.hp,ink);
  g.restore()
 }
 // The server owns the five-second countdown. Interpolate within each

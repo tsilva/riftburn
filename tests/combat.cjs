@@ -26,11 +26,11 @@ simulate(`
  const shades=new Set();
  for(let map=0;map<3;map++){
   startMatch(map);
-  assert.equal(bloodFor(me).bright,'#ff1b19');
-  assert.equal(bloodFor({id:impId,peer:'pilot'}),bloodFor(me));
+  const chamber=bloodArt.palette(layouts[map].theme);
+  assert.equal(bloodFor(),chamber);
   for(const id of byDifficulty){
-   const q={...players[1],id},ink=bloodFor(q);
-   assert.equal(ink,bloodArt.palette(layouts[map].enemies[botRoles[id].tier-1]));
+   const q={...players[1],id},ink=bloodFor();
+   assert.equal(ink,chamber);
    shades.add(ink.bright);
    particles=[];bloodArt.clear();
    hitSpray(q,1);killSpray(q);
@@ -44,12 +44,12 @@ simulate(`
    assert.deepEqual(colors,new Set([ink.rim,ink.bright,ink.body,ink.glint]))
   }
  }
- assert.equal(shades.size,15);
- const marks=createBlood(8,x=>x>=1?2:0),ink=marks.palette('bellows');
+ assert.equal(shades.size,3);
+ const marks=createBlood(8,x=>x>=1?2:0),ink=marks.palette(2);
  const level={art:{theme:2},spans:[],cells:Array(64).fill({solid:true,base:0,top:2})};
  marks.stain({x:.5,y:.5,z:0},level,ink);
- assert.equal(ink.pool,0x656305);
- assert(marks.walls.get(4).includes(0xff656305));
+ assert(marks.wallBlood.get(4).some(Boolean));
+ assert.equal(ink.wall[1],0xff000000+ink.pool);
  console.log('Chamber-specific fluids match wounds, spray, floor pools and wall stains')
 `);
 
@@ -69,7 +69,7 @@ simulate(`
   clock+=.37;advanceFinish(me,.01);assert.equal(bloodArt.halves.length,0);
   clock+=.02;advanceFinish(me,.02);assert(q.executed);
   if(move==='signature'||move==='uppercut'){assert(!bloodArt.halves.length);continue}
-  const halves=bloodArt.halves,ink=bloodFor(q);
+  const halves=bloodArt.halves,ink=bloodFor();
   assert.equal(halves.length,2);assert(!corpses.length);
   assert(halves.every(h=>h.angle===me.finish.angle&&h.ink===ink&&!h.radius));
   const [upper,lower]=halves;
@@ -86,11 +86,12 @@ simulate(`
    const pixel=patch[(floor(h.x*16)&7)+8*(floor(h.y*16)&7)];
    assert([ink.pool,ink.wet].includes(pixel))
   }
-  const revision=bloodArt.revision,positions=halves.map(h=>[h.x,h.y,h.z]);
-  predict(15);assert.equal(bloodArt.revision,revision);
-  assert.deepEqual(bloodArt.halves.map(h=>[h.x,h.y,h.z]),positions)
+  const revision=bloodArt.revision,paint=bloodArt.tiles.map(p=>p?.slice());
+  predict(8);assert.equal(halves.length,2);
+  predict(1);assert.equal(halves.length,0);assert.equal(bloodArt.revision,revision);
+  assert.deepEqual(bloodArt.tiles.map(p=>p?.slice()),paint)
  }
- console.log('Both cut planes leave two falling halves and separate growing pools until the round resets')
+ console.log('Both cut planes leave two growing pools after the halves fade')
 `);
 
 simulate(`
@@ -108,7 +109,7 @@ simulate(`
   quickStrike(me);assert.equal(me.finish.move,'signature');
   clock+=.39;advanceFinish(me,.02);
   assert(q.executed&&!corpses.length);
-  const [head,body]=bloodArt.halves,ink=bloodFor(q);
+  const [head,body]=bloodArt.halves,ink=bloodFor();
   assert.deepEqual(bloodArt.halves.map(h=>h.kind),['head','body']);
   tick(.25);assert(head.lift>0&&!body.lift&&body.progress>0&&body.progress<1);
   tick(.45);assert.equal(body.progress,1);assert(body.radius&&!head.radius);
@@ -125,11 +126,56 @@ simulate(`
    const pixel=patch[(floor(part.x*16)&7)+8*(floor(part.y*16)&7)];
    assert([ink.pool,ink.wet].includes(pixel))
   }
-  const settled=bloodArt.halves.map(part=>({...part})),revision=bloodArt.revision;
+  const revision=bloodArt.revision;
   predict(15);assert.equal(bloodArt.revision,revision);
-  assert.deepEqual(bloodArt.halves,settled)
+  assert.equal(bloodArt.halves.length,0)
  }
  console.log('Skirmisher heads roll to a stop and both pieces keep separate pools on every map')
+`);
+
+simulate(`
+ ${bloodSource}
+ bloodArt=createBlood(D,surfaceZ);
+ for(const map of [0,1,2])for(const id of [impId,ravagerId,bastionId,skeletonId]){
+  startMatch(map);clock=4;
+  assert(!bloodArt.launched.length&&!bloodArt.halves.length);
+  const q=players[1];players=[me,q];
+  const {x,y}=locations.find(({x,y})=>[0,.5,1,1.5,2,2.5].every(dx=>[-1.5,-1,0,1,1.5].every(dy=>
+    !wall(x+dx,y+dy)&&surfaceZ(x+dx,y+dy)===ground(x,y)&&headroom(x+dx,y+dy,ground(x,y))===Infinity)));
+  spawn(me,{x,y});me.angle=me.immune=0;
+  q.id=id;spawn(q,{x:x+.9,y});q.immune=0;q.stagger=clock+1;
+  lastFinishMove=null;finishRoll=()=>0;quickStrike(me);
+  assert.equal(me.finish.move,'signature');
+  clock+=.39;advanceFinish(me,.02);
+  assert(q.executed&&!corpses.length);
+  const wreck=id===bastionId,parts=wreck?bloodArt.halves:bloodArt.launched;
+  assert.equal(parts.length,wreck?4:1);
+  const [body]=parts,ink=bloodFor();
+  tick(.3);
+  assert(parts.every(p=>!p.radius&&p.ink===ink));
+  if(id===impId)assert(body.spin<0&&body.y<y&&body.lift>0);
+  if(id===ravagerId)assert(body.spin>0&&body.y>y&&body.lift>0);
+  if(id===skeletonId)assert(!body.lift&&body.t>0&&body.t<body.lifetime);
+  if(wreck){
+   assert.deepEqual(parts.map(p=>p.piece),[0,1,2,3]);
+   assert(body.y<y&&parts[3].y>y&&body.lift<parts[1].lift)
+  }
+  predict(.39);
+  assert.equal(body.radius>0,id!==skeletonId);
+  predict(1.4);
+  for(const p of parts){
+   assert.equal(p.radius,p.poolSize);assert.equal(p.lift,0);
+   if(!wreck)assert.equal(p.t,0);
+   const patch=bloodArt.tiles[indexAt(p.x,p.y)];
+   const pixel=patch[(floor(p.x*16)&7)+8*(floor(p.y*16)&7)];
+   assert([ink.pool,ink.wet].includes(pixel))
+  }
+  const revision=bloodArt.revision,position={...body};
+  predict(15);assert.equal(bloodArt.revision,revision);
+  if(wreck)assert(!parts.length);
+  else assert.deepEqual(parts,[position])
+ }
+ console.log('Cross, jaw stab, hull slam and chest stab each leave their own grounded poses and pools')
 `);
 
 simulate(`
@@ -151,7 +197,7 @@ simulate(`
   clock+=.02;advanceFinish(me,.02);
   assert(q.executed&&!corpses.length&&!bloodArt.halves.length);
   assert.equal(bloodArt.launched.length,1);
-  const [body]=bloodArt.launched,ink=bloodFor(q),before=impacts;
+  const [body]=bloodArt.launched,ink=bloodFor(),before=impacts;
   tick(.25);const rising=body.lift;
   tick(.32);assert(body.lift>rising&&body.lift>1);
   predict(.35);assert(body.lift<rising&&!body.radius&&body.spin>0);
@@ -182,7 +228,7 @@ simulate(`
    if(wall(x,y)||surfaceZ(x,y,activeLevel,z)!==z)continue;
    bloodArt.clear();
    const pilot={x:x-.85,y,finish:{move:'uppercut'}};
-   bloodArt.finish({x,y,z,slot:1},activeLevel,bloodArt.palette('wick'),pilot,1,0,headroom);
+   bloodArt.finish({x,y,z,slot:1},activeLevel,bloodArt.palette(0),pilot,1,0,headroom);
    const [body]=bloodArt.launched;
    while(!body.radius&&body.age<2){
     bloodArt.advance(.02,activeLevel);
@@ -322,7 +368,8 @@ simulate(`
 `);
 
 simulate(`
- startMatch(0);clock=4;drops=[];
+ // Run after the shotgun unlock so the charger doesn't also drop dual pistols.
+ startMatch(0);clock=10;drops=[];
  const q=players[1];players=[me,q];q.id=ravagerId;
  spawn(me,{x:1.5,y:3.5});spawn(q,{x:8.51,y:3.5});
  me.immune=me.angle=q.immune=q.armor=0;
@@ -461,7 +508,7 @@ simulate(`
 `);
 
 simulate(`
- startMatch();clock=4;
+ startMatch();clock=4;drops=[]; // Keep random weapon pickups off the landing tile.
  const [,front,rear,guard]=players;players=[me,front,rear,guard];
  const place=(p,x,y=1.5)=>{
   if(p!==me)p.id=ravagerId;

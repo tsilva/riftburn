@@ -23,7 +23,7 @@ Choose **Join Public Arena** and pick a public nickname, character and armor col
 - **Desktop** Move with WASD, aim with the mouse and left-click to fire. Press Space to jump and again in midair to reach rooftops. Hold Shift to sprint and scroll to switch weapons.
 - **Touch** Move with the left stick. Drag the target button to aim. Tap the up arrow to jump, then tap again in midair for extra height. Use the paired arrows to switch weapons.
 
-All three maps share [the same seven weapons](docs/playing.md#finding-weapons). Each has [its own enemies](docs/playing.md#enemy-tiers). You start with **Ghostlight** and 48 rounds. One hit kills a tier 1 enemy. Press **E** or tap **Melee** for a quick slash. Follow the gun icons on the minimap to upgrade.
+All three maps share [the same seven weapons](docs/playing.md#finding-weapons). Each has [its own enemies](docs/playing.md#enemy-tiers). You start with **Ghostlight** and 48 rounds. One hit stuns a swarm enemy. Shoot again to finish it, or move close and press **E** or tap **Melee**. Follow the gun icons on the minimap for dual pistols. Stronger weapons unlock as the round progresses.
 
 Find **Kingslayer**, the violet slot 5 rifle, and hold fire to charge it. Ride the violet Sky Lift, then tap **Shift** with **A** or **D** to dash sideways. Release at full charge for double damage. Line up three gold diamonds for a chance at [Triple Kill and Death From Above](docs/playing.md#streaks-and-revenge).
 

@@ -106,7 +106,7 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
    g.translate(-125*knock,hitY+(armor?-78+76*follow:0)+(charger?-44*strike-111*follow:0)-65*knock);
    g.rotate(pitch-1.28*knock+(charger?.54*follow:0))
   }
-  g.globalAlpha=alternate||cut?1-rise(.505,.57):1-recoil*recoil;
+  g.globalAlpha=1-rise(.505,.57);
   if(split&&landed){
    // Clip in the blade's coordinate system, then undo the rotation only
    // for the artwork. Both halves start in register along the same edge.

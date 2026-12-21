@@ -595,9 +595,13 @@ require('./simulation.cjs')(`
  function checkOpening(count){
   const [pilot,...bots]=players;
   assert.equal(bots.length,count);
-  for(const p of bots){
+  assert.equal(contacts(pilot),2);
+  for(const [i,p] of bots.entries()){
    assert.equal(p.id,impId);
-   assert(abs(wrap(atan2(p.y-pilot.y,p.x-pilot.x)-pilot.angle))<Math.PI/7);
+   if(i<2){
+    assert(sight(pilot,p));
+    assert(abs(wrap(atan2(p.y-pilot.y,p.x-pilot.x)-pilot.angle))<Math.PI/7)
+   }else assert(dist(pilot,p)>12||!sight(pilot,p));
    assert(free(p.x,p.y)&&!travel[floor(p.x)+floor(p.y)*N]);
    assert(players.every(q=>q===p||dist(p,q)>=1.5));
    if(room)assert(dist(pilot,p)>=5&&starts.every(s=>dist(s,p)>1.5))
@@ -616,11 +620,12 @@ require('./simulation.cjs')(`
   const angle=q=>atan2(q.y-pilot.y,q.x-pilot.x);
   for(const point of points){
    assert(starts.includes(point)&&dist(point,pilot)>=5);
-   assert(abs(wrap(angle(point)-angle(points[0])))<=Math.PI/5)
   }
+  assert(abs(wrap(angle(points[1])-angle(points[0])))<=Math.PI/5);
+  assert(!sight(pilot,points[2])&&dist(pilot,points[2])>=9);
   assert(arena.snapshot().rifts.every(([,index])=>index>=0))
  }
- console.log('Solo and arena swarms open ahead of the player and reserve distinct portals on one side')
+ console.log('Solo and arena swarms open in pairs and stage further arrivals behind cover')
 `);
 
 require('./simulation.cjs')(`
@@ -644,8 +649,14 @@ require('./simulation.cjs')(`
   a.rift=b.rift=null;openRift(a,impId);spawn(a);
   clock=1;openRift(b,impId);
   assert(dist(a,b.rift.point)>=1.5&&dist(a,b.rift.point)<=9);
+  // An independent portal can still be nearby when this is the quietest lane.
+  const pair=packsByEnemy.get(impId);assert.equal(pair.size,2);
+  b.rift=null;openRift(b,impId);
+  const single=packsByEnemy.get(impId);
+  assert.notEqual(single,pair);assert.equal(single.size,1);
   clock=5;b.rift=null;openRift(b,impId);
-  assert(dist(a,b.rift.point)>9)
+  assert.notEqual(packsByEnemy.get(impId),single);
+  assert.equal(packsByEnemy.get(impId).size,1)
  }
  console.log('Reinforcement grouping declines with tier and expires after a short run')
 `);

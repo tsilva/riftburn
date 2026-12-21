@@ -11,7 +11,7 @@ simulate(`
  assert.deepEqual(slots.map(id=>arsenal[id].band),
   ['melee','long','medium','short','short','long','long']);
  assert.deepEqual(weaponRange,[6,12,16,Infinity,5,9,1.35]);
- assert.equal(cacheWeight,100);
+ assert.deepEqual(cacheWeights,[45,73,89,97,100]);
  for(const [kind,catalog] of [['enemies',enemies],['weapons',weapons]]){
   // Validate even variants that no map has selected yet.
   for(const [key,{tier}] of Object.entries(catalog)){
@@ -48,6 +48,7 @@ simulate(`
  assert.equal(role.weight,8);assert.equal(role.late,14);
  assert.equal(weaponNames[gun],'SNOWBLAST');assert.equal(weaponRange[gun],7);
  assert.equal(power[gun],60);assert.equal(refills[gun],4);
+ clock=25;advanceWeapons();
  assert.equal(rollGun(45),gun);assert.equal(rollGun(72.99),gun);
  assert.equal(rollGun(73),slots[4]);
  clock=60;
@@ -102,6 +103,7 @@ simulate(`
   }
   assert(players.slice(1).every(p=>combatName(p)===enemyKeys[map][0].toUpperCase()));
   const counts=slots.map(()=>0);
+  clock=70;advanceWeapons();
   for(let i=0;i<100;i++)counts[rank(rollGun(i+.5))]++;
   assert.deepEqual(counts,[0,0,45,28,16,8,3]);
   for(const [time,expected] of [[60,[45,28,16,8,3]],[110,[30,26,23,14,7]]]){

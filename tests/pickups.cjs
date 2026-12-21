@@ -6,6 +6,7 @@ require('./simulation.cjs')(`
   assert.deepEqual(p.ammo,[0,48,0,0,0,0])
  };
  players.forEach(fresh);
+ clock=70;advanceWeapons();
  const counts=[0,0,0,0,0,0];
  for(let n=0;n<100;n++)counts[rank(rollGun(n+.5))-1]++;
  assert.deepEqual(counts,[0,45,28,16,8,3]);
@@ -46,7 +47,7 @@ require('./simulation.cjs')(`
   resetLoot();assert.equal(caches.length,10);
   const court=caches.filter(d=>!d.outer),wings=caches.filter(d=>d.outer);
   for(const tier of [2,3,4])assert(court.some(d=>rank(d.gun)===tier));
-  assert(wings.some(d=>rank(d.gun)>=5));
+  for(const tier of [5,6])assert(wings.some(d=>rank(d.gun)===tier&&!d.t));
   assert.equal(caches.filter(d=>max(abs(d.x-N/2),abs(d.y-N/2))>=10).length,6);
   for(const d of caches){
    assert(free(d.x,d.y));assert(!steps[indexAt(d.x,d.y)]);
@@ -355,6 +356,7 @@ require('./simulation.cjs')(`
  for(const online of [false,true])for(let m=0;m<layouts.length;m++){
   room=null;startMatch(m);
   if(online){room={ready:true};arena.roster('host',[])}
+  clock=70;secondsLeft=50;advanceWeapons();
   const q=players.find(p=>!human(p));
   const site=locations.find(d=>!travel[navIndex(d)]&&dist(me,d)>3);
   const kill=id=>{

@@ -94,6 +94,32 @@ test('impact textures belong to one face, evict at 48 and clear with floor debri
  marks.clear();assert.equal(marks.walls.size,0);assert(!marks.tiles.some(Boolean))
 });
 
+test('split bodies fade independently of floor and wall blood, including after wall damage eviction',()=>{
+ const width=32,art={theme:1};
+ const level={art,cells:Array(width*width).fill({solid:true,base:0,top:2}),spans:[]};
+ const marks=createBlood(width,x=>x>=6?2:0),ink=marks.palette(1);
+ const victim={x:5.1,y:4.5,z:0,slot:1},pilot={x:4,y:4.5,finish:{move:'slice',angle:0}};
+ marks.stain({...victim,x:2},level,ink);
+ assert(!marks.wallBlood.size);
+ marks.finish(victim,level,ink,pilot,2,0);
+ const key=(6+4*width/2)*4;
+ assert(marks.wallBlood.get(key)?.some(Boolean));
+ assert(!marks.wallBlood.has(key+1));
+ // The landing adds low splashes, closer to the floor than the blade strike.
+ const bottom=()=>Math.max(...Array.from(marks.wallBlood.values(),pixels=>pixels.findLastIndex(Boolean)>>4));
+ const strike=bottom();
+ marks.advance(2,level);
+ assert(bottom()>strike);
+ const walls=Array.from(marks.wallBlood,([face,pixels])=>[face,pixels.slice()]);
+ const floor=marks.tiles.map(p=>p?.slice());
+ marks.advance(7.5,level);assert.equal(marks.halves.length,2);
+ marks.advance(.5,level);assert.equal(marks.halves.length,0);
+ assert.deepEqual(marks.tiles.map(p=>p?.slice()),floor);
+ for(let i=0;i<60;i++)marks.mark(level,art,i%12+.5,1.05+Math.floor(i/12),1,0,.1,2);
+ assert.deepEqual([...marks.wallBlood],walls);
+ marks.clear();assert(!marks.wallBlood.size&&!marks.tiles.some(Boolean))
+});
+
 test('the coronation follows the countdown, uses winner colors and never crowns a draw',()=>{
  const noop=()=>{},portraits=[],lights=[],g={save:noop,restore:noop,translate:noop,scale:noop,beginPath:noop,rect:noop,clip:noop,drawImage:noop};
  const panel=matchPanel({sprite:noop,rect:noop,bevel:noop,glow:(...args)=>lights.push(args),pilotRow:()=>true,human:()=>true,

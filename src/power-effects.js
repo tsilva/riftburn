@@ -180,5 +180,97 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
   }
   if(hot)project({x:p.x+dx*range,y:p.y+dy*range},p.z+.54+slope*range,.64*fade,prism)
  }
- return {marks,aura,cloak,overlay,windup,projectWave,projectLaser}
+ // Bake a short loop at sprite resolution. Hot gas travels up through
+ // slower swirls, breaking into separate tongues and escaping sparks.
+ const fire=[],judgment=[],embers=[];
+ const sparks=['#ff8419','#ffda45','#ff3921'].map(color=>{
+  const g=surface(11,15);
+  g.fillStyle=color+'38';g.fillRect(2,4,7,9);g.fillRect(1,6,9,5);
+  g.fillStyle=color+'88';g.fillRect(3,5,5,7);g.fillRect(4,2,3,11);
+  g.fillStyle=color;g.fillRect(4,6,3,6);g.fillRect(5,3,2,4);g.fillRect(3,1,1,2);
+  g.fillStyle='#fffbca';g.fillRect(5,7,1,4);g.fillRect(4,9,1,2);
+  return g.canvas
+ });
+ const coal=['#ab240e44','#b42d10aa','#b82912','#ec3c10','#ff6819','#ff9d24','#ffd463','#fff5b4'];
+ const gold=['#ce570e44','#c35313aa','#db6211','#ff941b','#ffb82d','#ffdc56','#fff297','#fffde3'];
+ for(let frame=0;frame<12;frame++){
+  const t=frame*tau/12,flame=surface(32,40),pillar=surface(32,40),bed=surface(32,12);
+  for(let y=0;y<40;y++)for(let x=0;x<32;x++){
+   const h=(37-y)/36,u=(x-15.5)/15;
+   const drift=u+.19*h*sin(8*h-2*t)+.09*sin(13*h-t+3*u);
+   const roll=sin(12*drift+4*h+t)*.12+cos(19*drift-8*h+2*t)*.09;
+   const lick=sin(23*h-3*t+5*u)*.08+sin(32*drift-11*h+t)*.055;
+   const heat=1.05-h-drift*drift*(1.3+h)+roll+lick+min(0,h)*19;
+   const k=min(7,Math.floor(heat*8));
+   if(k<0)continue;
+   flame.fillStyle=coal[k];flame.fillRect(x,y,1,1);
+   pillar.fillStyle=gold[k];pillar.fillRect(x,y,1,1)
+  }
+  // A low bed of coals fills the gaps as the incense fire settles.
+  for(let y=0;y<12;y++)for(let x=0;x<32;x++){
+   const k=4-((x-16)/8)**2-((y-7)/3)**2+sin(x*4+y*7+t)+cos(2*x+y-t)+sin(x*.6+t);
+   if(k<0)continue;
+   bed.fillStyle=coal[Math.floor(k)];bed.fillRect(x,y,1,1)
+  }
+  fire.push(flame.canvas);judgment.push(pillar.canvas);embers.push(bed.canvas)
+ }
+ const fireFrame=(time,index)=>(Math.floor(time*18)+index*5)%fire.length;
+ function cinder(time,index=0,holy=false){
+  return (holy?judgment:fire)[fireFrame(time,index)]
+ }
+ function projectFire(o,rule,segment,project,compact,time){
+  const {kind,x,y,z,age}=o,holy=kind==='high-judge',bomb=kind==='thurible';
+  const r=rule.radius,tint=holy?'#ffcd32':bomb?'#ff7014':'#ff3521';
+  const warning=age<0,fuse=warning?clamp(1+age/rule.delay):1;
+  const count=compact?16:32;
+  // Keep the outside edge on the damage radius. A second seam burns
+  // inward during the countdown, leaving the center open for aiming.
+  let edge,inner;
+  for(let i=0;i<=count;i++){
+   const a=tau*i/count,dx=r*cos(a),dy=r*sin(a);
+   const heat=.5+.5*sin(i*7-time*16);
+   edge=segment(edge,x+dx,y+dy,z+.04,tint,.018+.014*heat,.9,'#ffdd77');
+   if(warning){
+    if(i<count&&i%(count/16)===0){
+     const height=.36+.14*fuse+.072*sin(a*7+time*8);
+     project({x:x+dx,y:y+dy},z+height,.1+.07*fuse+.033*cos(a*5-time*12),sparks[holy?1:bomb?0:2],{jet:true})
+    }
+    inner=segment(inner,x+dx*(1-fuse),y+dy*(1-fuse),z+.04,'#ffde82',.014,.86,'#fff2bb');
+    if(holy&&i%(count/8)===0&&i<count){
+     const start=segment(null,x+dx,y+dy,z+.04);
+     segment(start,x+r*cos(a+3*tau/8),y+r*sin(a+3*tau/8),z+.04,tint,.012,.76,'#ffdd77')
+    }
+   }
+  }
+  // The floor can be below the view. Lift embers to eye level along
+  // the perimeter so someone standing inside still sees the warning.
+  for(let i=0;i<count;i++){
+   const u=(time*1.65+i*.618)%1,a=tau*i/count+.07*sin(i*7)+.035*sin(i+u*5);
+   const h=.05+u*(warning?.42+.28*fuse:holy?2.8:.94);
+   project({x:x+r*cos(a),y:y+r*sin(a)},z+h,.012+.025*sin(PI*u),null,
+    {color:i%3?tint:'#ffeb9c',aspect:.62,fragment:true})
+  }
+  if(warning)return;
+  const fade=clamp((rule.duration-age)*6);
+  const burst=1-clamp(age/.32);
+  const size=bomb?.62+.92*burst:holy?1.22:1.04+.72*burst;
+  for(let i=0;i<count/2;i++){
+   const a=2.4*i,b=r*Math.sqrt(i/(count/2));
+   const point={x:x+cos(a)*b,y:y+sin(a)*b};
+   if(bomb){
+    const bed=embers[fireFrame(time,i)];
+    project({x:x+.8*cos(a)*b,y:y+.8*sin(a)*b},z+.05,.32*fade,bed,{jet:true,aspect:compact?3.6:3})
+   }
+   const h=size*(.87+.16*sin(time*13+i*5)+.12*cos(i*7))*fade;
+   project(point,z+h*.42,h,cinder(time,i,holy),{jet:true,aspect:bomb?1.06:.8})
+  }
+  if(holy){
+   const h=rule.height*clamp(age*15)*fade;
+   for(let i=0;i<5;i++){
+    const a=tau*i/5+age*4;
+    project({x:x+.29*cos(a),y:y+.29*sin(a)},z+h*.43,h,cinder(time,i,true),{aspect:.28,pillar:true})
+   }
+  }
+ }
+ return {marks,aura,cloak,overlay,windup,projectWave,projectLaser,projectFire,cinder}
 }

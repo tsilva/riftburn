@@ -215,7 +215,10 @@ require('./simulation.cjs')(`
    if(!dist(me,pt))continue;
    assert(route(me,pt).length&&route(pt,me).length,layout.name+' tile '+x+','+y)
   }
-  for(const d of drops)assert(free(d.x,d.y)&&d.t===0);
+  for(const d of drops){
+   assert(free(d.x,d.y));
+   assert.equal(d.t,d.k==='w'?weaponTiers[rank(d.gun)].unlock:0)
+  }
   assert(caches.every(d=>locations.some(p=>dist(p,d)===0)));
   snapshots.push(JSON.parse(JSON.stringify(arena.snapshot())))
  }
@@ -228,6 +231,7 @@ require('./simulation.cjs')(`
   particles=[{}];corpses=[{}];land=1;
   assert(arena.receive('two',snap));
   assert.equal(mapId,snap.m);assert.equal(me.name,'PILOT');
+  assert.deepEqual(caches.filter(d=>!d.t).map(d=>rank(d.gun)),[2,2,2,2,2,2]);
   assert.equal(cameraZ,ground(me.x,me.y));
   assert(!particles.length&&!corpses.length&&!land)
  }
@@ -1132,7 +1136,7 @@ require('./simulation.cjs')(`
   assert.equal(upper.z,top);assert(!sight(me,upper));
   if(id===2){
    const crown=caches.find(d=>d.x===x&&d.y===y);
-   assert(crown&&rank(crown.gun)===4);
+   assert(crown&&rank(crown.gun)===4&&crown.t===25);
    assert(!inReach(me,crown));assert(inReach(upper,crown))
   }
   for(const z of [low-.1,top-.1]){
