@@ -2519,7 +2519,6 @@ function pull(p,dt){
  c.age+=dt;
  if(c.age<c.cast)return;
  if(c.age>c.cast+c.reel+.18){p.hook=null;return}
- if(c.age-dt<c.cast&&p===me)sound('pick',.3);
  p.air=p.boost=true;p.lift=0;
  const d=dist(q,p),rise=q.z-p.z-(q.tow ? .42 : 0);
  if(!q.fixed&&d<1.1){p.hook=null;return}
@@ -5556,6 +5555,7 @@ function music(){
  if(!ac)return;
  const audible=!pad.blocked&&!document.hidden&&ac.state==='running';
  const active=audible&&mode==='play'&&(!room||room.ready);
+ spatialAudio?.reel(active&&!winner&&!nextIn&&!me.dead&&me.hook?me.cable:null,opts.sound,bus);
  const charge=active&&opts.sound&&me.gun===3&&!me.dead?railStrength(me):0;
  if(charge&&!chargingTone){
   const tone=ac.createOscillator(),gain=ac.createGain();
@@ -6380,6 +6380,7 @@ addEventListener('blur',()=>{release();pause();music()});
 addEventListener('pagehide',()=>{
  if(loading.open)loading.close();
  if(room){disconnect();menu()}
+ spatialAudio?.reel(null);
  if(ac)updateScore(ac,ac.destination,0)
 });
 pad=touchControls(document.getElementById('stage'),{

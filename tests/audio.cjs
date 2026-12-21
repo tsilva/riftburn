@@ -36,11 +36,14 @@ const mixer=`
   },
   createBufferSource(){
    const event={peak:0,pan:0};events.push(event);
-   return {connect(){},start(){event.started=true;event.buffer=this.buffer}}
+   return {playbackRate:{value:1},connect(){},
+    start(t,offset){Object.assign(event,{started:true,buffer:this.buffer,offset,speed:this.playbackRate.value,loop:this.loop})},
+    stop(t){event.stop=t}}
   },
   createGain(){
    const event=events.at(-1);
-   return {gain:{setValueAtTime(){},linearRampToValueAtTime(v){event.peak=max(event.peak,v)}},
+   return {gain:{setValueAtTime(){},linearRampToValueAtTime(v){event.peak=max(event.peak,v)},
+    setTargetAtTime(v){event.level=v}},
     connect(output){event.output=output}}
   },
   createStereoPanner(){
@@ -248,8 +251,57 @@ simulate(`
  console.log('Portal cues follow openings, relocations and new seats without snapshot repeats')
 `);
 
+simulate(mixer+`
+ ${source.slice(end,source.indexOf('let track=()=>'))}
+ function updateScore(){}
+ function browsing(){return false}
+ pad={blocked:false,reset(){},sync(){}};
+ loadEffects({bakeSpatialSounds,calls:{},samples:{},forgeShot});
+ for(const name of ['jump','pick','land'])soundBank.set(name,{level:1,tail:1,buffer:{duration:1}});
+ startMatch();players=[me];spawn(me,{x:18.5,y:2.5});me.angle=look=0;clock=2;
+ clickHook();events.length=0;
+ const step=()=>{
+  clock+=1/90;ac.currentTime+=1/90;
+  drive(me,1/90,0,0,false);gravity(me,1/90);music()
+ };
+ for(let i=0;i<32&&me.cable.age+1/90<me.cable.cast;i++)step();
+ assert.equal(events.length,0);
+ step();
+ assert.equal(events.length,1);
+ const reel=events.at(-1),data=reel.buffer.getChannelData(0);
+ assert(reel.loop&&reel.speed===1&&reel.level>0&&reel.output===bus&&reel.offset<.02);
+ assert(data.every(v=>Number.isFinite(v)&&abs(v)<=1));
+ // Check the spacing across the loop boundary as well as within each turn.
+ const period=reel.buffer.sampleRate/30;
+ assert.equal(data.length%period,0);
+ for(let i=0;i<data.length;i+=period){
+  assert(data.subarray(i,i+12).some(v=>abs(v)>.4));
+  assert(data.subarray(i+period/2,i+period).every(v=>abs(v)<.25));
+ }
+ for(let i=0;i<120&&me.hook;i++){me.cable={...me.cable};step()}
+ assert(!me.hook&&reel.stop>ac.currentTime&&reel.level===0);
+ assert.equal(events.filter(e=>e.buffer===reel.buffer).length,1);
+
+ // Join a pull in progress, then let go while the cable data still exists.
+ me.hook={fixed:true};me.cable={cast:.25,age:.45,reel:.5};
+ events.length=0;opts.sound=0;music();assert.equal(events.length,0);
+ opts.sound=2;music();const short=events[0];
+ assert(short.loop&&short.speed===1&&short.buffer===reel.buffer);
+ assert(abs(short.offset-.2)<.001);
+ hook(false);music();assert(short.stop&&short.level===0);
+ // A much longer recoil uses the same loop and never restarts between turns.
+ me.hook={fixed:true};me.cable={cast:.25,age:1.55,reel:5};music();
+ const long=events[1];
+ assert(long.loop&&long.speed===1&&long.buffer===short.buffer);
+ assert(abs(long.offset-1.3%long.buffer.duration)<.001);
+ for(let i=0;i<30;i++){ac.currentTime+=.1;me.cable.age+=.1;music()}
+ assert(!long.stop);document.hidden=true;music();
+ assert.equal(events.length,2);assert(events[1].stop);
+ console.log('Grapple reel loops at a fixed rate across pull lengths, snapshots, release, mute and visibility')
+`);
+
 for(const blocked of [false,true])simulate(`
- let ac,bus,muffled,from='home',last,click,created=0,resumes=0,gesture=false;
+ let ac,bus,muffled,spatialAudio,from='home',last,click,created=0,resumes=0,gesture=false;
  const soundBank=new Map(),menuSound={};
  function loadSamples(){}
  function makeCursorSound(){}

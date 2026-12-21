@@ -1,6 +1,47 @@
 // Synthesized once alongside the other match effects, after the menu.
 export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
  const {round,floor,sin,min,max,hypot}=Math,TAU=Math.PI*2;
+ // Loop whole teeth at 30 clicks per second. The spool tone also completes
+ // an integer number of cycles per tooth, so the seam keeps the same beat.
+ function makeReelSound(){
+  const rate=22050,period=rate/30,buffer=ac.createBuffer(1,period*12,rate);
+  const out=buffer.getChannelData(0);
+  let seed=37,air=0;
+  for(let i=0;i<out.length;i++){
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+   const noise=seed/2147483648-1;
+   air+=(noise-air)*.36;
+   const t=(i%period)/rate,bounce=t-.006;
+   const click=(.65*(noise-air)+.38*sin(TAU*2870*t))*Math.exp(-460*t);
+   const ring=(.31*sin(TAU*1420*t)+.21*sin(TAU*3690*t))*Math.exp(-190*t);
+   const catchSound=bounce<0?0:(.24*noise+.23*sin(TAU*810*bounce))*Math.exp(-310*bounce);
+   const whir=.13*air+.022*sin(TAU*360*t);
+   out[i]=Math.tanh(whir+click+ring+catchSound)
+  }
+  return buffer
+ }
+ const spool=makeReelSound();
+ let winding;
+ function reel(cable,volume,bus){
+  const elapsed=cable?cable.age-cable.cast:-1;
+  if(!volume||elapsed<0){
+   if(winding){
+    const now=ac.currentTime;
+    winding.level.setTargetAtTime(0,now,.004);
+    winding.source.stop(now+.02);winding=null
+   }
+   return
+  }
+  // Snapshots replace the cable object. Keep one continuous source until release.
+  if(winding)return;
+  const source=ac.createBufferSource(),gain=ac.createGain();
+  source.buffer=spool;source.loop=true;
+  gain.gain.value=0;
+  gain.gain.setTargetAtTime(volume*.14,ac.currentTime,.002);
+  source.connect(gain);gain.connect(bus);
+  source.start(ac.currentTime,elapsed%spool.duration);
+  winding={source,level:gain.gain}
+ }
  // Rising transporter hum with short, overlapping chimes. Repeat the
  // opening pulse from behind so the warning also works in mono.
  function makeRiftSound(context,rear){
@@ -142,5 +183,5 @@ export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
  for(let id=0;id<mapCount;id++)for(let tier=1;tier<movementProfiles.length;tier++){
   soundBank.set('move'+id+'-'+tier,makeMovementSound(ac,tier,id))
  }
- return {update,reset,mix}
+ return {update,reset,mix,reel}
 }

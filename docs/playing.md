@@ -285,7 +285,7 @@ In offline play, interrupt a **skirmisher** with your starter pistol when its ch
 
 ### Grappling
 
-Aim with your mouse or trackpad and **hold R** through the pull. Release **R** to coast. You can also **middle-click** once to grapple and again to let go. On touch, hold **Hook**. Small wheel movements around a middle-click are ignored to prevent accidental weapon swaps.
+Aim with your mouse or trackpad and **hold R** through the pull. The reel clicks steadily until the pull ends. Release **R** to coast. You can also **middle-click** once to grapple and again to let go. On touch, hold **Hook**. Small wheel movements around a middle-click are ignored to prevent accidental weapon swaps.
 
 - **Cyan brackets** mark a reachable surface within 20 meters or an enemy within 14 meters. Enemies take priority. Aim at or just above an edge to land on top automatically.
 - **Gold brackets** mean the hook can pull you toward the surface but the climb is blocked.
