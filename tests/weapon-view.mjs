@@ -171,7 +171,8 @@ test('first-person weapon poses follow map, suit, hand, shot and recovery',()=>{
   canvas:{width,height},drawImage(image){source=image},putImageData(){},
   getImageData(){reads++;return {data:new Uint8ClampedArray(0)}}
  }));
- const g=new Proxy({},{get:()=>()=>{}});
+ const rings=[];
+ const g=new Proxy({},{get:(_,key)=>key==='ellipse'?(x,y,r)=>rings.push(r):()=>{}});
  const player={ammo:Array(6).fill(2)};
  const render=(burst,swap=0,colors=suit)=>{
   player.burst=burst;flashes=0;
@@ -194,13 +195,18 @@ test('first-person weapon poses follow map, suit, hand, shot and recovery',()=>{
    assert.deepEqual(render(-2),rest);
    assert.equal(reads,before+(tier===0||tier===2?2:1));
    if(tier===0){
+    rings.length=0;
     const slash=render(-.025);
     assert(slash.x<rest.x);
     assert.equal(flashes,1);
+    assert.equal(rings.length,0);
     player.slam=true;
     const raised=render(.095),slam=render(-.025);
     assert(slam.y>raised.y&&slam.x<raised.x);
     assert.notDeepEqual(slam,slash);
+    const impact=rings.at(-1);
+    render(-.11);
+    assert(impact>0&&rings.at(-1)>impact,'Only the charged strike sends out a growing fire ring');
     assert.deepEqual(render(-2),rest);
     player.slam=false
    }

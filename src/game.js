@@ -993,11 +993,11 @@ function enemyReward(p,roll=rand(),guaranteed=false){
  let target=(pick-health)*total/ammo;
  for(const [i,weight] of weights.entries())if((target-=weight)<0)return {k:'i',gun:ranks[i]}
 }
-function dropFromEnemy(p,q,{gear=false,supplies=true}={}){
+function dropFromEnemy(p,q,{gear=false,supplies=true,glory}={}){
  if(!human(p)||human(q)||p.dead)return;
  // Winning a long fight should pay for some of the resources it cost.
  const role=botRoles[q.id];
- const reward=supplies&&enemyReward(p,rand(),role?.unique);
+ const reward=glory||supplies&&enemyReward(p,rand(),role?.unique);
  if(!reward&&!gear)return;
  // A flying Bastion may die over a wall. Use a nearby walkable floor,
  // never the inside of a column or a tile that launches the collector.
@@ -1012,7 +1012,8 @@ function dropFromEnemy(p,q,{gear=false,supplies=true}={}){
   if(enemyDrops.length>=enemyDropLimit)enemyDrops.shift();
   enemyDrops.push({...item,x,y,z,t:0,until:clock+enemyDropLife})
  }
- if(reward)leave(reward);
+ // Let the pack bounce into view before the lunging pilot can collect it.
+ if(reward)leave(glory?{...reward,collectAt:clock+.45}:reward);
  if(!gear)return;
  // Only one power can be in play. Keep the existing warning, orb or
  // holder intact and award a heavy weapon when that slot is occupied.
@@ -2575,6 +2576,7 @@ function quickFang(){
  }
  quickStrike(me)
 }
+const gloryRange=6,glorySpeed=28;
 // Prefer the stunned monster closest to the crosshair. Only E can start a
 // lunge, and only the simulation decides which target it can reach.
 function finishTarget(p){
@@ -2582,7 +2584,7 @@ function finishTarget(p){
  for(const q of players){
   if(!(q.stagger>clock)||!executable(q)||abs(q.z-p.z)>.65)continue;
   const d=dist(p,q),angle=abs(wrap(atan2(q.y-p.y,q.x-p.x)-p.angle));
-  if(d>4||angle>Math.PI/4||angle+d*.08>=score||!sight(p,q))continue;
+  if(d>gloryRange||angle>Math.PI/4||angle+d*.08>=score||!sight(p,q))continue;
   if(d>weaponRange[fang]&&!clearPull(p,q.x,q.y,q.z))continue;
   best=q;score=angle+d*.08
  }
@@ -2594,7 +2596,7 @@ function advanceFinish(p,dt){
   p.finish=null;return
  }
  // Sweep the normal player collider in short steps, including on slow frames.
- const step=min(24*dt,max(0,d-.86)),n=Math.ceil(step/.12);
+ const step=min(glorySpeed*dt,max(0,d-.86)),n=Math.ceil(step/.12);
  if(n){
   const dx=(q.x-p.x)*step/(n*d),dy=(q.y-p.y)*step/(n*d);
   for(let i=0;i<n;i++)move(p,dx,dy)
@@ -2608,7 +2610,9 @@ function quickStrike(p,target){
  target??=finishTarget(p);
  if(target&&dist(p,target)>weaponRange[fang]){
   resetTrigger(p);
-  p.finish={target,until:clock+.21};
+  p.finish={target,until:clock+.25};
+  // Honor a press on the last frame of the stun through the approach.
+  target.stagger=max(target.stagger,p.finish.until+.01);
   p.hook=p.cable=p.grappleExit=null;
   p.vx=p.vy=0;
   if(p.dash)p.dash.t=0;
@@ -2617,7 +2621,7 @@ function quickStrike(p,target){
  }
  const gun=p.gun,cool=p.cool;
  resetTrigger(p);p.gun=fang;p.cool=0;if(p===me)swap=0;
- shoot(p,p.angle,0,target);
+ shoot(p,p.angle,0,{finisher:target,quickGun:gun});
  if(gun!==fang){
   p.gun=gun;p.lastGun=fang;p.cool=max(cool,.18)
  }
@@ -2674,7 +2678,7 @@ function rewardKill(p,q,gun,aerial,execution){
    p.safeUntil=clock+.38;p.cut=clock+.27;if(solo(p))flash=.21;
    sound('gib',1,q);sound('slash',1,q);color='#ff5832'
   }else color='#ffd46d';
-  if(solo(p))notify([execution?'EXECUTION':weaponNames[fang],ammo].filter(Boolean).join(' / '))
+  if(solo(p))notify([execution?'GLORY KILL':weaponNames[fang],ammo].filter(Boolean).join(' / '))
  }else if(gun===0&&dist(p,q)<2.6){
   p.armor=min(armorCap,p.armor+15);color='#55eaff';if(solo(p))notify(weaponNames[0]+' / ARMOR')
  }
@@ -3460,12 +3464,15 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
   if(!p.dead)earnedFrag(q,clock,aerial,pierced);
   smirk=1.35;notify(fragNotice(q));sound('frag');hit=.3;
  }
+ // Choose before the instant melee refill, using the gun behind the quick slash.
+ const equipped=shot.quickGun??p.gun;
+ const glory=execution&&(equipped!==fang&&needsAmmo(p,equipped)?{k:'i',gun:equipped}:{k:'h'});
  const upgrade=eligible&&rewardKill(p,q,shot.pulse?-1:gun,aerial,execution);
  if(showFrag(p,q)){feed.unshift(fragEvent(p,q,3.1));if(feed.length>3)feed.pop()}
  q.executed=execution;
  if(!room)killSpray(q);
  const gear=eligible&&!upgrade&&!human(q)&&q.id!==impId;
- dropFromEnemy(p,q,{gear,supplies:gun!==fang});
+ dropFromEnemy(p,q,{gear,supplies:gun!==fang,glory});
  leaveRemains(q,10);sound(p.gun===2?'gib':'fall',1,q);
  if(!room&&p.kills>=limit){winner=p;menu('end');sound('begin')}
  }
@@ -3494,7 +3501,7 @@ function equip(p,k){
  const delay=p.heat>=75 ? .055 : .105;
  resetTrigger(p);p.gun=k;p.cool=p.ready?max(delay,p.ready[k]-clock):delay;
  // A weapon picked up at the victim's feet must not erase the slash.
- if(p.cut>clock){p.lastGun=fang;return}
+ if(p.cut>clock||p.slam&&p.burst>-.17){p.lastGun=fang;return}
  p.burst=-1;p.lastGun=null;
  if(p===me){swap=delay;sound('change')}
 }
@@ -3585,7 +3592,7 @@ function slamEffect(p,listener){
    vz:spark?2.7:1,t:spark?.36:.28,size:spark?.058:.105,c:spark?'#ff4612':i%2?'#ff9429':'#fff496'})
  }
 }
-function shoot(p,a,charge=0,finisher=null){
+function shoot(p,a,charge=0,quick){
  const k=p.gun;
  if(p.dead||p.cool>0||winner||melee(p)||reloading(p))return;
  if(k!==fang&&supply(p,k)<=0){
@@ -3604,19 +3611,20 @@ function shoot(p,a,charge=0,finisher=null){
  shotSound(p,me,left);
  if(p===me){kick=arsenal[k].recoil;if([0,2,3].includes(k))sound('thump')}
  if(k===fang){
+  const {finisher,quickGun}=quick??{};
   const target=finisher||meleeTarget(p,a);
   const victims=!finisher&&p.blast&&frenzy(p)?players.filter(q=>inBlast(p,q)):null;
   if(victims?.length){
    p.blast=false;p.slam=true;
    if(solo(p)){learnedMoves.add('blast');slamEffect(p,p)}
    for(const q of victims){
-    damage(q,p,q===target?180:95,empowered(p),{gun:fang,air:p.air,pulse:q!==target});
+    damage(q,p,q===target?180:95,empowered(p),{gun:fang,quickGun,air:p.air,pulse:q!==target});
     if(!q.dead){
      const angle=atan2(q.y-p.y,q.x-p.x);
      q.shove={x:cos(angle),y:sin(angle),t:.22}
     }
    }
-  }else if(target)damage(target,p,power[k]);
+  }else if(target)damage(target,p,power[k],empowered(p),{gun:fang,quickGun,air:p.air});
   return
  }
  if(!room&&p===me){
@@ -3733,6 +3741,7 @@ function fireGun(p,a,k,charge){
  }
 }
 function inReach(p,d){
+ if(d.collectAt>clock)return false;
  const armor=d.k==='a';
  const distance=dist(d,p);
  if(d.until)return human(p)&&distance<1.15&&abs(p.z-(d.z??ground(d.x,d.y)))<.55&&sight(p,d);
@@ -4743,7 +4752,7 @@ function world(){
   glow(X,Y,s*1.1,pickup+'a0');
   if(s<img.height){g.imageSmoothingEnabled=true;g.imageSmoothingQuality='medium'}
  }else if(blast||stunned){
-  scenery.highlightEnemy(g,glow,drawSprite,img,X,Y,wide,s,viewTime,blast,stunned,q===focus);
+  g.filter=scenery.highlightEnemy(g,glow,drawSprite,img,X,Y,wide,s,viewTime,blast,stunned,q===focus);
  }else if(aura){
   const tint=powers[powerDrop.kind].color;
   glow(X,Y,s*.76,tint+'ed');
@@ -4751,10 +4760,11 @@ function world(){
   drawSprite(img,X,Y,wide,s);
   g.shadowColor='#fff1a1';g.shadowBlur=min(8,max(2,s*.035))
  }
- if(blast||stunned)g.filter='brightness(123%) saturate(135%)';
- else if(chilled(q))g.filter='grayscale(1) sepia(1) hue-rotate(155deg) saturate(4)';
- else if(q?.windup>0)g.filter='brightness(180%) saturate(180%)';
- else if(q&&q.hurt>(q.peer?0:.07))g.filter='brightness(180%)';
+ if(!blast&&!stunned){
+  if(chilled(q))g.filter='grayscale(1) sepia(1) hue-rotate(155deg) saturate(4)';
+  else if(q?.windup>0)g.filter='brightness(180%) saturate(180%)';
+  else if(q&&q.hurt>(q.peer?0:.07))g.filter='brightness(180%)';
+ }
  if(q&&!q.peer)drawEnemy(g,img,layout.theme,q,viewTime,X,Y,wide,s,glow);
  else drawSprite(img,X,Y,wide,s);
  if(q&&!room){
@@ -4786,7 +4796,7 @@ function world(){
  if(X>=0&&X<w&&Y>=0&&Y<h&&center>=d){
   if(light&&(quality>=.4||q||s>=16))glow(X,Y-s*.1,min(s*1.1,h*.54),light);
   if(q&&(!room||q.stagger>clock||q.exposed>clock)){
-   const label=stunned?'':q.charging>clock?weaponNames[1]:q.exposed>clock?'EXPOSED':'';
+   const label=stunned?'STUNNED':q.charging>clock?weaponNames[1]:q.exposed>clock?'EXPOSED':'';
    if(label)heavy(label,X,max(1,Y-s*.6-10),1,gold,'center');
    if(q.hp<q.spawnHealth){
     rect(X-16,Y-s*.53,32,2,black);

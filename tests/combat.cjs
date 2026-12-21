@@ -61,6 +61,33 @@ simulate(`
 `);
 
 simulate(`
+ startMatch(0);clock=4;drops=[];
+ const q=players[1];players=[me,q];q.id=ravagerId;
+ spawn(me,{x:1.5,y:2.5});spawn(q,{x:7.51,y:2.5});
+ me.immune=me.angle=q.immune=q.armor=0;
+ me.owned|=1<<5;me.gun=5;me.ammo[5]=3;me.ammo[1]=0;
+ q.windup=.3;damage(q,me,80);
+ assert(!q.windup&&!finishTarget(me),'Six meters is the limit');
+ q.x=7.5;
+ const pose=q.anim;tick(.01);assert.equal(q.anim,pose);
+ clock=q.stagger-.001;quickFang();assert(me.finish);
+ for(let i=0;i<10;i++)tick(.02);
+ assert(q.executed&&q.dead&&me.cut>clock&&!me.finish,'A last-frame press completes the dash');
+ const pack=enemyDrops.find(d=>d.k==='i');
+ assert.equal(pack.gun,5,'Drop matches the equipped gun, even when another gun needs more ammo');
+ assert.equal(me.ammo[1],12,'Keep the normal melee refill');
+ assert(!inReach(me,pack),'Let the pack bounce before collecting it');
+ me.x=q.x;
+ for(let i=0;i<24;i++)tick(.02);
+ assert(!enemyDrops.includes(pack));assert.equal(me.ammo[5],11);
+ spawn(me,{x:1.5,y:2.5});q.id=impId;spawn(q,{x:2.5,y:2.5});
+ me.angle=0;enemyDrops=[];quickFang();
+ assert(q.executed&&me.hp===100);
+ assert.deepEqual(enemyDrops.map(d=>d.k),['h'],'Even at full supplies a glory kill leaves a pack');
+ console.log('Six-meter glory kill, late input, matching ammo and guaranteed full-supply loot passed')
+`);
+
+simulate(`
  startMatch();room={ready:true};arena.roster('host',[['peer',{suit:1}]]);
  const p=players.find(q=>q.peer==='peer'),q=players.find(q=>!human(q));clock=4;
  players=[me,p,q];q.id=ravagerId;
@@ -72,11 +99,13 @@ simulate(`
  assert(p.finish&&arena.snapshot().meleeLocks.includes(p.slot));
  for(let i=0;i<8;i++)tick(.02);
  assert(q.dead&&p.hp===60&&p.cut>clock);
+ assert(enemyDrops.some(d=>d.k==='h'&&dist(d,q)<.01));
  const after=arena.snapshot();assert.deepEqual(after.executions,[q.slot]);
  assert(arena.receive('peer',before));
  assert(!arena.receive('peer',{...after,executions:[p.slot]}));
  assert(!arena.receive('peer',{...after,executions:[q.slot,q.slot]}));
  assert(arena.receive('peer',after));assert(me.meleeLocked&&learnedMoves.has('execute'));
+ assert(enemyDrops.some(d=>d.k==='h'),'The arena sends the guaranteed medkit');
  const bloodCount=()=>particles.filter(b=>b.c==='#ff1b19').length;
  const count=bloodCount();assert(count>30);
  assert(arena.receive('peer',after));assert.equal(bloodCount(),count);
@@ -543,12 +572,15 @@ simulate(`
  const {highlightEnemy,bloodSplash}=require('../src/environments.js');
  const shades=[],marks=[],glows=[];
  const g={save(){},restore(){},fillRect(...r){marks.push(r)}};
- function highlight(blast,stunned,focus){
-  highlightEnemy(g,(x,y,r,c)=>glows.push(c),()=>shades.push(g.shadowColor),{},160,90,52,60,1,blast,stunned,focus)
+ function highlight(blast,stunned,focus,time=1){
+  return highlightEnemy(g,(x,y,r,c)=>glows.push(c),()=>shades.push(g.shadowColor),{},160,90,52,60,time,blast,stunned,focus)
  }
  highlight(true,false,false);assert.equal(shades[0],'#ffb518');assert(!marks.length);
- highlight(false,true,false);assert.equal(shades[2],'#36f5ff');assert(!marks.length);
- highlight(true,true,true);assert.equal(shades.at(-1),'#f4ffff');assert(marks.length&&glows.includes('#ffb208f5'));
+ highlight(false,true,false);assert.equal(shades[2],'#ff590b');assert(!marks.length);
+ highlight(true,true,true);assert.equal(shades.at(-1),'#ff9b27');assert(marks.length&&glows.includes('#ffb208f5'));
+ const stunFilter=t=>highlight(false,true,false,t);
+ assert.notEqual(stunFilter(.125),stunFilter(.375));
+ assert.equal(stunFilter(.125),stunFilter(.625));
  marks.length=0;bloodSplash(g,640,310,.4);assert(marks.length>30&&marks.every(r=>r.every(Number.isFinite)));
  const {combatHints,drawCombatHud}=require('../src/combat-hints.js');
  for(const touch of [false,true]){
@@ -561,7 +593,7 @@ simulate(`
   drawCombatHud({rect(){},txt(s){words.push(s)}},p,550,310,0,false,action);
   assert.deepEqual(words,[action[3],melee,action[1],action[2]]);
   p.blast=false;
-  assert.equal(hint(p,1,touch,false,false,true,5)[1],'EXECUTE +HP');
+  assert.equal(hint(p,1,touch,false,false,true,5)[1],'GLORY KILL');
   const ledge={fixed:true,ledge:true};
   const hook=touch?[{key:'HOOK',hold:true}]:[{key:'R',hold:true},{icon:'middle'}];
   const prompt=[hook,'GRAPPLE TO LEDGE'];
@@ -570,7 +602,7 @@ simulate(`
    const both=hint({...p,blast},1.5,touch,ledge,false,!blast,5.8);
    const lines=[],boxes=[];
    drawCombatHud({rect(...box){boxes.push(box)},txt(s,x,y){lines.push([s,y])}},p,550,310,3,ledge,both);
-   assert.deepEqual(lines.map(([text])=>text),[...(blast?words:[melee,'EXECUTE +HP']),...labels,prompt[1]]);
+   assert.deepEqual(lines.map(([text])=>text),[...(blast?words:[melee,'GLORY KILL']),...labels,prompt[1]]);
    const [,y,width]=boxes.filter(box=>box[4]==='#10050cf2').at(-1);
    assert(width<230);
    const caps=boxes.filter(box=>box[1]===y+2&&box[3]===15);
@@ -601,8 +633,8 @@ simulate(`
   assert(!hint(p,151,touch,{fixed:true}),'No ledge prompt on a flat floor');
   hint({...p,slam:true,cut:2},152,touch);
   assert(!hint({...p,blast:true},152.2,touch,ledge,false,false,6),'A used blast keeps the glow only');
-  assert(!hint(p,152.4,touch,ledge,false,true,0),'Execution control stays learned');
-  assert.equal(combatHints()({...p,blast:true},0,touch,false,false,true,6)[1],'EXECUTE +HP');
+  assert.deepEqual(hint(p,152.4,touch,ledge,false,true,0),[[{key:melee}],'GLORY KILL']);
+  assert.equal(combatHints()({...p,blast:true},0,touch,false,false,true,6)[1],'GLORY KILL');
   p.air=p.airJumped=true;
   assert.equal(hint(p,153,touch,false,true)[1],'WALL KICK');
   p.wallUsed=true;assert(!hint(p,154,touch,false,true));

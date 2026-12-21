@@ -24,7 +24,8 @@ export function combatHints(learned=new Set()){
   else if(p.hook&&!p.hook.fixed)learned.add('enemy');
   if(p.slam)learned.add('blast');
   if(p.cut>0)learned.add('execute');
-  const attack=finish?(!learned.has('execute')&&[melee,'EXECUTE +HP']):
+  // This is a timed opportunity, so keep signaling it after the first kill.
+  const attack=finish?[melee,'GLORY KILL']:
    p.blast&&blastSeconds>0&&!learned.has('blast')&&[melee,'EXPLOSIVE MELEE',Math.ceil(blastSeconds)+'S',
    close?'CHAINBREAKER / IN RANGE':'CHAINBREAKER / GET CLOSER'];
   if(ready?.ledge&&!learned.has('ledge')){
@@ -127,27 +128,31 @@ export function drawCombatHud({rect,txt},p,w,h,clock,ready,hint,held=false){
  if(hint.prompt)drawControlPrompt({rect,txt},x,top+22,hint.prompt)
 }
 
-// Called inside the sprite's depth clip. The gold blast halo remains visible
-// behind a stunned target's cyan edge. White chevrons mark the selected slash.
+// Sync the body and rim at two pulses per second, even when focus changes.
 export function highlightEnemy(g,glow,sprite,img,x,y,w,h,time,blast,stunned,focus){
- const pulse=.5+.5*Math.sin(time*(focus?15:8));
- const tint=stunned?'#36f5ff':'#ffb518';
- const radius=Math.min(18,Math.max(4,h*.1));
+ const pulse=.5+.5*Math.sin(time*(stunned?4*Math.PI:8));
+ const tint=stunned?'#ff590b':'#ffb518';
+ const radius=Math.min(18,Math.max(4,h*.1))*(stunned?.65+.7*pulse:1);
  g.save();
- glow(x,y,h*(.66+.08*pulse),(blast?'#ff8b0a':tint)+'c9');
+ if(stunned)g.globalAlpha=.55+.45*pulse;
+ glow(x,y,h*(.66+.08*pulse),(stunned?tint:'#ff8b0a')+'c9');
  if(blast&&stunned)glow(x,y+h*.32,h*.44,'#ffb208f5');
  g.shadowColor=tint;g.shadowBlur=radius;
  sprite(img,x,y,w,h);
- g.shadowColor=focus?'#f4ffff':tint;g.shadowBlur=radius*.33;
+ g.shadowColor=stunned?'#ff9b27':tint;g.shadowBlur=radius*.33;
  sprite(img,x,y,w,h);
  g.restore();
- if(!focus)return;
- const step=Math.min(4,Math.max(2,Math.round(h/42)));
- for(const sign of [-1,1])for(let i=-3;i<=3;i++){
-  const u=x+sign*(w*.27+step*(Math.abs(i)+2-pulse*2));
-  g.fillStyle='#06323c';g.fillRect(u-1,y+i*step-1,step*2+2,step+2);
-  g.fillStyle='#e2ffff';g.fillRect(u,y+i*step,step*2,step)
+ if(focus){
+  // White chevrons mark the selected slash inside the wall mask.
+  const step=Math.min(4,Math.max(2,Math.round(h/42)));
+  for(const sign of [-1,1])for(let i=-3;i<=3;i++){
+   const u=x+sign*(w*.27+step*(Math.abs(i)+2-pulse*2));
+   g.fillStyle='#3b1006';g.fillRect(u-1,y+i*step-1,step*2+2,step+2);
+   g.fillStyle='#fff7e2';g.fillRect(u,y+i*step,step*2,step)
+  }
  }
+ return stunned?'sepia(100%) saturate(550%) hue-rotate(-24deg) brightness('+Math.round(115+90*pulse)+'%)':
+  'brightness(123%) saturate(135%)'
 }
 
 // Fixed trajectories keep the center clear while the execution slash passes.

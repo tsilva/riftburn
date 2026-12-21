@@ -286,6 +286,46 @@ function impactGrip(g,image,x,y,w,angle){
  const edge=1/viewScale-Math.cos(angle)*h*.5+Math.max(0,Math.sin(angle)*w*.48);
  angledGrip(g,image,x,Math.max(y,edge),w,angle)
 }
+// Follow the overhead stroke into the floor, then split the fire out to both
+// sides. All distances are in weapon space, independent of camera shake.
+function slamFire(g,frame,glow){
+ const strike=motionRise(frame,0,3),fade=1-motionRise(frame,4,10);
+ const x=104-164*strike,y=-48-114*(1-strike);
+ g.save();
+ g.globalAlpha=fade;
+ glow(x,y,104,'#ff4400db');
+ for(const [width,color] of [[36,'#ff32008c'],[19,'#ff7200'],[8,'#ffe546'],[3,'#fffada']]){
+  g.fillStyle=color;
+  g.beginPath();
+  g.moveTo(143,-245);
+  g.quadraticCurveTo(x-width,-176,x-width*.35,y);
+  g.quadraticCurveTo(x+width,-139,143,-245);
+  g.fill()
+ }
+ if(frame>=3){
+  const age=frame-3,r=36+age*(47-3*age),center=x+age*8;
+  // A low ellipse puts the shock front in perspective. Each jet curls
+  // outward while its white core burns down into a trail of sparks.
+  for(const [width,color] of [[14,'#ff380096'],[6,'#ff8b0e'],[2,'#fff6a6']]){
+   g.strokeStyle=color;g.lineWidth=width*fade;
+   g.beginPath();g.ellipse(center,y,r,r*.18,0,0,2*Math.PI);g.stroke()
+  }
+  for(const side of [-1,1])for(let i=0;i<12;i++){
+   const u=center+side*r*(1-i*.075),v=y+Math.sin(i*2.4)*r*.15;
+   const h=(21+((i*37+side*7+9)%53))*fade;
+   const drift=side*(8+age*3+9*Math.sin(i+frame))*fade;
+   for(const [size,color] of [[1,'#ff4000ca'],[.7,'#ff9b0a'],[.37,'#fff585']]){
+    const w=10*size;
+    g.fillStyle=color;g.beginPath();g.moveTo(u-w,v);
+    g.quadraticCurveTo(u-w+drift*.25,v-h*size*.46,u+drift*size,v-h*size);
+    g.quadraticCurveTo(u+w+drift*.25,v-h*size*.38,u+w,v);
+    g.fill()
+   }
+  }
+  weaponSparks(g,x,y,age,52,29,'#ffbc38')
+ }
+ g.restore()
+}
 function drawCut(g,cuts,frame,paint,fire,glow,carry,slam=false){
  if(slam&&frame>=0&&frame<10){
   // Drive the raised chain down the center, then recoil into the usual grip.
@@ -296,8 +336,7 @@ function drawCut(g,cuts,frame,paint,fire,glow,carry,slam=false){
   g.save();g.translate(x,y);
   g.rotate(.8-.69*drop+.07*bounce);
   g.drawImage(hand,-w*.64,-h,w,h);g.restore();
-  glow(x,y-h*.78,82,'#ff6300a8');
-  if(frame>=2)weaponSparks(g,6,-52,frame-2,34,19,'#ffab25');
+  slamFire(g,frame,glow);
   return {x,y:y-h*.78}
  }
  const pose=[1,1,1,2,2,2,3,3,3,3,4,4,4,4,0,0][frame]??0;

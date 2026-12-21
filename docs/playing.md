@@ -242,7 +242,9 @@ Supply times assume one pilot. Each additional pilot shortens the wait for new g
 
 Chargers also drop **Gravebell** and skirmishers drop **Spite & Malice**. If another power is pending, on the ground or active, or there’s no suitable orb location, a gunship leaves **Kingslayer** and a hunter leaves **Hellmouth**. If the killer has full ammo for the usual reward, another weapon can drop instead. These guns follow Auto Equip and can be claimed by any pilot. A starter pistol upgrade goes straight into your hands or inventory and replaces the dropped weapon.
 
-The extra medkit or ammo pack depends on the killer’s supplies. Full health and full guns give no pack. Gunships and hunters always leave a useful pack if you need health or ammo and survive the kill. Melee kills give their own supplies instead.
+**Glory kills always leave a pack.** If the gun you were holding before the slash needs ammo, the pack matches that gun. Otherwise you get a medkit, even at full health. You can pick it up after its first bounce.
+
+For ranged kills, the extra medkit or ammo pack depends on the killer’s supplies. Full health and full guns give no pack. Gunships and hunters always leave a useful pack if you need health or ammo and survive the kill.
 
 For other monsters, at 20 health or less with full ammo, the chance of a medkit is 55%. With full health and all guns empty, the chance of a pistol cell is 52%. When you need both, the combined chance tops out at 65%. Ammo favors depleted guns you own, with extra weight for the one in your hands. Killing another player never produces a drop.
 
@@ -266,15 +268,16 @@ Turn off **Options → Tooltips** from the main or pause menu to hide gameplay h
 
 Combat hints show the key or touch button first, then the action. **OR** means either control works. **Hold** applies only to the button beside it.
 
-Each hint disappears once you perform the move. Respawning and changing maps keep that progress. Leaving and rejoining starts a new session. Target glows and the Heat meter stay visible even after you know the controls.
+The **Glory Kill** prompt returns whenever you can land one. Other hints disappear once you perform the move. Respawning and changing maps keep that progress. Leaving and rejoining starts a new session. Target glows and the Heat meter stay visible even after you know the controls.
 
-The same movement and kill bonuses work offline, in public arenas and in private duels. Online, the server checks movement and awards each pilot their own Heat and supplies. Private matches have no monsters, so monster executions, loot and charger dodges are available only in matches with monsters.
+The same movement and kill bonuses work offline, in public arenas and in private duels. Online, the server checks movement and awards each pilot their own Heat and supplies. Private matches have no monsters, so glory kills, loot and charger dodges are available only in matches with monsters.
 
 - Keep moving through a gun kill to recover up to **5 health**. An airborne shot that kills while you’re moving restores up to **9 health** instead and instantly recharges an enemy grapple. Kills do not refill a terrain grapple. Airborne gun hits while moving deal **25% more damage**. For delayed hits, your movement at impact counts.
 - With **Ghostlight** or **Spite & Malice**, each moving kill returns a round directly to the magazine. You can keep firing through the last round if it kills. Overdrive already supplies unlimited ammo.
 - Press **E** or tap **Melee** within arm’s reach to slash and return to your gun. A melee kill refills your most depleted owned gun.
-- **Cyan glow** means a monster is stunned. Monsters stagger once for 1.6 seconds when they fall to a quarter of their starting health or less. Face one within 4 meters on your level. When white arrows point to it, press **E** or tap **Melee** to rush in and execute it. This takes priority over a charged blast and saves the blast for your next swing. Walls block the rush. Other players cannot be executed.
-- Executions restore up to 25 health and block monster damage for 0.38 seconds. You can also execute a swarm enemy at arm’s length. Look for a larger burst of blood and a slash across your view when you land an execution.
+- **Stunned** monsters freeze in place and pulse orange for 1.6 seconds. This happens once when their health falls to a quarter or less.
+- **Glory kill** a stunned monster by facing it within **6 meters** on the same level. When the white arrows appear, press **E** or tap **Melee**. You rush in and automatically land a killing slash, saving any charged blast for your next swing. Walls block the rush. Other players are immune to glory kills.
+- Each glory kill restores up to 25 health, blocks monster damage for 0.38 seconds and leaves a health or ammo pack. You can also glory kill a swarm enemy at arm’s length without stunning it first.
 - Finish an enemy at close range with a **shotgun** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
 - After a double jump, press **Space** or tap the **up arrow** again next to a wall to kick up and away. You get one wall kick per flight. Jump again just after a fast landing to carry speed.
 - Sidestep a **charger** rush for a speed boost and a chance to deal extra damage.
@@ -301,11 +304,11 @@ The hook meter to the right of your portrait fills from amber to cyan. A full cy
 
 Heat fills the border around your portrait from the bottom up. Your expression changes as you charge. At full Heat your eyes glow and the border drains over the six seconds of Riftburn.
 
-A kill adds 10 heat. An airborne kill adds another 15, an execution adds 15 and a chain kill adds 20. A perfect dodge or landing hits with two weapons on the same enemy within 1.1 seconds adds 10. Heat drains after three quiet seconds.
+A kill adds 10 heat. An airborne kill adds another 15, a glory kill adds 15 and a chain kill adds 20. A perfect dodge or landing hits with two weapons on the same enemy within 1.1 seconds adds 10. Heat drains after three quiet seconds.
 
 **Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement by 14% and **Quickdraw** at 75 speeds up weapon swaps. At 100, **Riftburn** gives six seconds of faster fire and one **Chainbreaker Blast**.
 
-Get close to a group. **Gold glow** marks enemies in blast range. Press **E** or tap **Melee** to slam Chainbreaker down. If white arrows pick out a stunned monster, aim away from it to use the blast first. The shockwave hits in every direction and pushes survivors back. Face an enemy within arm’s reach for 180 base damage. Other enemies within 3.6 meters take 95 base damage. Walls block the blast. If you swing with nobody in range, you keep the charge until the countdown ends.
+Get close to a group. **Gold glow** marks enemies in blast range. Press **E** or tap **Melee** to swing Chainbreaker overhead. A fiery arc follows the blade and a ring of flames spreads from the impact. If white arrows pick out a stunned monster, aim away from it to use the blast first. The shockwave hits in every direction and pushes survivors back. Face an enemy within arm’s reach for 180 base damage. Other enemies within 3.6 meters take 95 base damage. Walls block the blast. If you swing with nobody in range, you keep the charge until the countdown ends.
 
 Turn off Shake to disable the brief pause on heavy solo kills.
 
@@ -319,7 +322,7 @@ node scripts/offline.mjs
 
 Open `offline/Riftburn.html` in a browser and select **Play** to race seven bots to **20 frags**. Use **Options → Bot Skill** to choose the difficulty and **Next Map** after a match to advance. The file includes all three maps, title art, sound effects and music. You can copy it to another computer and play without an internet connection or a server.
 
-All seven bots start as one-hit swarm enemies. Once the leader reaches five frags, some enemies return as chargers. At eight frags, tougher settings also bring back skirmishers. Three bots always return as swarm enemies, so you can still chain quick kills and recover health with executions. Watch for an incoming gunship on Normal or a hunter on Hard once the leader reaches seven frags.
+All seven bots start as one-hit swarm enemies. Once the leader reaches five frags, some enemies return as chargers. At eight frags, tougher settings also bring back skirmishers. Three bots always return as swarm enemies, so you can still chain quick kills and recover health with glory kills. Watch for an incoming gunship on Normal or a hunter on Hard once the leader reaches seven frags.
 
 ## Controls
 
