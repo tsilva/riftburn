@@ -21,6 +21,113 @@ simulate(`
  console.log('Pixel wounds, hit spray and persistent kill stains passed')
 `);
 simulate(`
+ ${bloodSource}
+ bloodArt=createBlood(D,surfaceZ);
+ const shades=new Set();
+ for(let map=0;map<3;map++){
+  startMatch(map);
+  assert.equal(bloodFor(me).bright,'#ff1b19');
+  assert.equal(bloodFor({id:impId,peer:'pilot'}),bloodFor(me));
+  for(const id of byDifficulty){
+   const q={...players[1],id},ink=bloodFor(q);
+   assert.equal(ink,bloodArt.palette(layouts[map].enemies[botRoles[id].tier-1]));
+   shades.add(ink.bright);
+   particles=[];bloodArt.clear();
+   hitSpray(q,1);killSpray(q);
+   assert.equal(particles[0].c,ink.body);
+   assert.equal(particles[1].c,ink.dark);
+   assert.equal(particles.at(-1).c,ink.bright);
+   assert(particles.every(p=>p.blood===ink));
+   assert(bloodArt.tiles.some(patch=>patch?.includes(ink.pool)));
+   const colors=new Set(),g={fillRect(){colors.add(this.fillStyle)}};
+   bloodArt.wounds(g,0,0,80,.2,ink);bloodArt.drop(g,0,0,6,ink.body,ink);
+   assert.deepEqual(colors,new Set([ink.rim,ink.bright,ink.body,ink.glint]))
+  }
+ }
+ assert.equal(shades.size,15);
+ const marks=createBlood(8,x=>x>=1?2:0),ink=marks.palette('bellows');
+ const level={art:{theme:2},spans:[],cells:Array(64).fill({solid:true,base:0,top:2})};
+ marks.stain({x:.5,y:.5,z:0},level,ink);
+ assert.equal(ink.pool,0x656305);
+ assert(marks.walls.get(4).includes(0xff656305));
+ console.log('Chamber-specific fluids match wounds, spray, floor pools and wall stains')
+`);
+
+simulate(`
+ ${bloodSource}
+ bloodArt=createBlood(D,surfaceZ);
+ for(const move of ['slice','cleave','signature','uppercut']){
+  startMatch(1);clock=4;
+  assert.equal(bloodArt.halves.length,0);
+  const q=players[1];players=[me,q];
+  const {x,y}=locations.find(({x,y})=>[0,.5,1,1.5,2].every(dx=>[-1,0,1].every(dy=>
+    !wall(x+dx,y+dy)&&surfaceZ(x+dx,y+dy)===ground(x,y))));
+  spawn(me,{x,y});me.angle=me.immune=0;
+  q.id=impId;spawn(q,{x:x+.9,y});q.immune=0;q.stagger=clock+1;
+  lastFinishMove=null;finishRoll=()=>(finishMoves.indexOf(move)+.5)/4;
+  quickStrike(me);assert.equal(me.finish.move,move);
+  clock+=.37;advanceFinish(me,.01);assert.equal(bloodArt.halves.length,0);
+  clock+=.02;advanceFinish(me,.02);assert(q.executed);
+  if(move==='signature'||move==='uppercut'){assert(!bloodArt.halves.length);continue}
+  const halves=bloodArt.halves,ink=bloodFor(q);
+  assert.equal(halves.length,2);assert(!corpses.length);
+  assert(halves.every(h=>h.angle===me.finish.angle&&h.ink===ink&&!h.radius));
+  const [upper,lower]=halves;
+  tick(.1);assert(upper.lift>upper.height&&lower.lift>lower.height);
+  assert(dist(upper,lower)>0);
+  tick(.34);assert(lower.radius>0&&!upper.radius);
+  const small=lower.radius;
+  tick(.28);assert(upper.radius>0&&lower.radius>small);
+  tick(.7);
+  assert(dist(upper,lower)>1);
+  for(const h of halves){
+   assert.equal(h.lift,0);assert.equal(h.radius,7);
+   const patch=bloodArt.tiles[indexAt(h.x,h.y)];
+   const pixel=patch[(floor(h.x*16)&7)+8*(floor(h.y*16)&7)];
+   assert([ink.pool,ink.wet].includes(pixel))
+  }
+  const revision=bloodArt.revision,positions=halves.map(h=>[h.x,h.y,h.z]);
+  predict(15);assert.equal(bloodArt.revision,revision);
+  assert.deepEqual(bloodArt.halves.map(h=>[h.x,h.y,h.z]),positions)
+ }
+ console.log('Both cut planes leave two falling halves and separate growing pools until the round resets')
+`);
+
+simulate(`
+ startMatch();finishSeed=42;
+ const before=seed,moves=['signature','slice','uppercut','cleave'];
+ for(const last of [undefined,...moves]){
+  lastFinishMove=last;
+  const seen=new Set();
+  for(let i=0;i<64;i++){
+   me.finish={target:players[1],start:i};
+   prepareFinish(me);
+   seen.add(me.finish.move)
+  }
+  assert.deepEqual(seen,new Set(moves.filter(move=>move!==last)))
+ }
+ assert.equal(seed,before);
+ console.log('Every eligible finisher can roll without repeating the previous move or changing match randomness')
+`);
+
+simulate(`
+ startMatch();const target=players[1],before=seed;
+ function swing(angle,start){
+  const p={x:target.x-1,y:target.y,angle,finish:{target,start}};
+  prepareFinish(p);
+  return p.finish.angle
+ }
+ for(const roll of [.375,.875]){
+  finishRoll=()=>roll;
+  const left=swing(-.6,3),right=swing(.6,3);
+  assert(left>right);assert.equal(swing(-.6,3),left);
+  assert.notEqual(swing(0,3),swing(0,4))
+ }
+ assert.equal(seed,before);
+ console.log('Blade angle follows approach and timing without advancing match randomness')
+`);
+
+simulate(`
  startMatch();
  const [,q]=players;players=[me,q];
  const reset=(id,dx=.9)=>{
@@ -149,24 +256,32 @@ simulate(`
   assert(q.executed&&me.finish.landed);
   assert.equal(me.finish.move,move);
   if(move==='uppercut')assert(cues.some(([name,pitch])=>name==='fracture'&&pitch===1.26));
+  if(move==='slice')assert(cues.some(([name,pitch])=>name==='slash'&&pitch===1.42));
+  if(move==='slice'||move==='cleave')assert(Number.isFinite(me.finish.angle));
   if(move==='cleave')assert(cues.some(([name,pitch])=>name==='slash'&&pitch===1.18));
   clock+=.24;advanceFinish(me,.02);assert(!me.finish);
   return move
  }
- assert.equal(execute(impId),'signature');assert.equal(me.heat,25);
- const interrupted=execute(impId,true);assert.equal(me.heat,25);
+ // A slice can come first. The same roll after a cancelled grab still
+ // excludes the last landed move, including on a different monster.
+ finishRoll=()=>.375;
+ assert.equal(execute(impId),'slice');assert.equal(me.heat,25);
+ assert.equal(execute(impId,true),'uppercut');assert.equal(me.heat,25);
+ assert.equal(lastFinishMove,'slice');
  clock+=8;tick(.02);assert.equal(me.heat,25,'Partial charge survives quiet periods');
- assert.equal(execute(ravagerId),'signature');
- const second=execute(impId);assert.equal(second,interrupted);
- assert.deepEqual([second,execute(impId)].sort(),['cleave','uppercut']);
+ assert.equal(execute(ravagerId),'uppercut');
+ finishRoll=()=>.99;
+ assert.equal(execute(impId),'cleave');
+ assert.equal(execute(impId),'uppercut');
  assert(frenzy()&&me.blast&&me.heat===100);
  const end=me.frenzyUntil;
+ finishRoll=()=>0;
  assert.equal(execute(impId),'signature');
  assert.equal(me.frenzyUntil,end);assert(me.blast);
  clock=end;tick(.02);assert(!frenzy()&&me.blast&&me.heat===100);
  assert.equal(heatBonus(me),0,'Storing a blast must not extend combat bonuses');
  execute(impId);assert(me.blast&&me.heat===100&&me.frenzyUntil===end);
- console.log('Glory kills cycle per monster, with distinct impacts and no skipped moves on interruption')
+ console.log('Random glory kills exclude the last confirmed move across monsters and interruptions')
 `);
 
 simulate(`
@@ -187,10 +302,12 @@ simulate(`
  ${bloodSource}
  bloodArt=createBlood(D,surfaceZ);
  assert(arena.receive('peer',before));
+ let rolls=0;finishRoll=()=>{rolls++;return .375};
  assert(arena.receive('peer',rushing));assert(me.finish&&!me.finish.landed);
+ const angle=me.finish.angle;assert(Number.isFinite(angle));
  const row=rushing.finishes[0];
- assert.equal(me.finish.move,'signature');
- assert(arena.receive('peer',rushing));assert.equal(me.finish.move,'signature');
+ assert.equal(me.finish.move,'slice');assert.equal(me.finish.angle,angle);
+ assert(arena.receive('peer',rushing));assert.equal(me.finish.move,'slice');assert.equal(me.finish.angle,angle);
  for(const finishes of [[row,row],[[q.slot,p.slot,4,0]],[[p.slot,q.slot,4,1]],[[p.slot,q.slot,5,0]]]){
   assert(!arena.receive('peer',{...rushing,finishes}))
  }
@@ -203,8 +320,11 @@ simulate(`
  assert(bloodArt.tiles[indexAt(q.x,q.y)]&&!corpses.length);
  assert(arena.receive('peer',after));assert.equal(bloodCount(),count);
  assert.equal(bloodArt.revision,revision,'Repeated snapshots do not repaint a kill');
- assert.equal(me.finish.move,'signature');
- assert.equal(finishQueue[q.id].length,2);assert.equal(me.heat,25);
+ assert.equal(me.finish.move,'slice');assert.equal(me.finish.angle,angle);
+ assert.equal(rolls,1);assert.equal(lastFinishMove,'slice');assert.equal(me.heat,25);
+ assert.equal(bloodArt.halves.length,2,'Duplicate snapshots cannot duplicate remains');
+ predict(1.5);
+ assert(bloodArt.halves.every(h=>h.angle===angle&&h.radius===7&&h.lift===0));
  assert(arena.receive('peer',{...after,finishes:undefined,executions:undefined,meleeLocks:undefined,campers:undefined}));
  console.log('Arena lunge honors the press direction, validates cues and emits one execution burst')
 `);
@@ -718,7 +838,8 @@ simulate(`
 
 {
  const assert=require('node:assert/strict');
- const {highlightEnemy,bloodSplash}=require('../src/environments.js');
+ const {highlightEnemy,bloodSplash,createBlood}=require('../src/environments.js');
+ const ink=createBlood(1,()=>0).palette('manta');
  const shades=[],marks=[],glows=[];
  const g={save(){},restore(){},fillRect(...r){marks.push(r)}};
  function highlight(blast,stunned,focus,time=1){
@@ -732,7 +853,7 @@ simulate(`
  assert.equal(stunFilter(.125),stunFilter(.625));
  for(const [w,h] of [[640,310],[551,363],[1280,620]]){
   const pixel=Math.max(2,Math.round(h/96));
-  marks.length=0;bloodSplash(g,w,h,.4);
+  marks.length=0;bloodSplash(g,w,h,.4,ink);assert.equal(g.fillStyle,ink.glint);
   assert(marks.length>30&&marks.every(r=>r.every(v=>Number.isInteger(v)&&v%pixel===0)));
   assert(marks.some(([x,y,a,b])=>a===pixel&&b>2*pixel),'Blood drips are one cell wide')
  }

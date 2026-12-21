@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBlood} from '../src/blood.js';
-import {animateChamber,relicFrames,plumeFrames} from '../src/relics.js';
+import {animateChamber,king,relicFrames,plumeFrames} from '../src/relics.js';
 import {matchPanel} from '../src/match-panel.js';
 
-test('all chambers have eight landmark and weather frames, isolated animated tiles and reversible skies',()=>{
+test('all chambers have eight weather frames, isolated animated tiles and reversible skies',()=>{
  const draw={};
  for(const k of ['rect','poly','bevel','line','glow','circ','stud'])draw[k]=()=>{};
  const sprite=(w,h,paint)=>{paint();return {w,h}};
@@ -12,7 +12,6 @@ test('all chambers have eight landmark and weather frames, isolated animated til
   const tex=Object.fromEntries([...'BP~'].map(k=>[k,Uint32Array.from({length:8192},(_,i)=>i)]));
   const horizon=new Uint32Array(1536*256),art={tex,horizon};
   const cycle=animateChamber(art,theme);
-  assert.equal(relicFrames(theme,draw,sprite).length,8);
   assert.equal(plumeFrames(theme,draw,sprite).length,8);
   if(theme!==1){
    const k=theme?'P':'B';
@@ -23,6 +22,50 @@ test('all chambers have eight landmark and weather frames, isolated animated til
   cycle.update(0);const first=horizon.slice();
   cycle.update(83);cycle.update(0);assert.deepEqual(horizon,first)
  }
+});
+
+test('the landmark atlas keeps each chamber within its cell and the ram strikes the anvil',()=>{
+ const sheet={width:448,height:128};
+ function surface(width,height){
+  const canvas={width,height,parts:[],lights:[]};
+  return {canvas,fillRect(){},createRadialGradient(...args){
+   canvas.lights.push(args);return {addColorStop(){}}
+  },drawImage(source,...coords){
+   assert.equal(source,sheet);
+   canvas.parts.push(coords)
+  }}
+ }
+ for(const [theme,left,width] of [[0,0,192],[1,192,128],[2,320,128]]){
+  const frames=relicFrames(theme,sheet,surface);
+  assert.equal(frames.length,8);
+  for(const frame of frames){
+   assert.equal(frame.width,width);assert.equal(frame.height,128);
+   assert(frame.parts.length>0);
+   for(const [x,y,w,h,u,v,a,b] of frame.parts){
+    assert(x>=left&&x+w<=left+width&&y>=0&&y+h<=128);
+    assert(u>=0&&v>=0&&a>0&&b>0&&u+a<=width&&v+b<=128)
+   }
+  }
+  if(theme===0){
+   assert.equal(new Set(frames).size,1);
+   assert.deepEqual(frames[0].lights,[])
+  }
+  if(theme===1)assert.notDeepEqual(frames[0].lights,frames[2].lights);
+  if(theme===2){
+   const bottoms=frames.map(frame=>{
+    const piston=frame.parts.find(([x,y])=>x===355&&y===29);
+    const head=frame.parts.find(([x,y])=>x===355&&y===37);
+    assert.equal(piston[5]+piston[7],head[5]);
+    return head[5]+head[7]
+   });
+   assert.equal(Math.max(...bottoms),96);
+   assert(Math.min(...bottoms)<80)
+  }
+ }
+ const portrait=surface(58,40);
+ king(sheet)(portrait);
+ assert.equal(portrait.fillStyle,undefined);
+ assert.deepEqual(portrait.canvas.parts,[[48,0,85,59,-29,-20,58,40]])
 });
 
 test('torch spill does not accumulate or drift when revisiting an animation frame',()=>{
@@ -52,12 +95,13 @@ test('impact textures belong to one face, evict at 48 and clear with floor debri
 });
 
 test('the coronation follows the countdown, uses winner colors and never crowns a draw',()=>{
- const noop=()=>{},eyes=[],g={save:noop,restore:noop,translate:noop,scale:noop,beginPath:noop,rect:noop,clip:noop,drawImage:noop};
- const panel=matchPanel({sprite:noop,rect:noop,bevel:noop,glow:noop,pilotRow:()=>true,human:()=>true,
-  palette:()=>['#000000','#12aabc'],king:(_r,_x,_y,eye)=>eyes.push(eye),breakSeconds:5});
+ const noop=()=>{},portraits=[],lights=[],g={save:noop,restore:noop,translate:noop,scale:noop,beginPath:noop,rect:noop,clip:noop,drawImage:noop};
+ const panel=matchPanel({sprite:noop,rect:noop,bevel:noop,glow:(...args)=>lights.push(args),pilotRow:()=>true,human:()=>true,
+  palette:()=>['#000000','#12aabc'],king:(...args)=>portraits.push(args),breakSeconds:5});
  const recap={result:{}};
  const paint=(time,left,winner)=>panel.throne(g,320,310,640,false,time,recap,0,0,left,winner,null,{});
- paint(0,5,{});assert.deepEqual(eyes,[]);
- paint(1.1,4,{});paint(3.1,2,{});assert.deepEqual(eyes,['#12aabc','#12aabc']);
- paint(3.5,2,null);assert.equal(eyes.length,2)
+ paint(0,5,{});assert.deepEqual(portraits,[]);
+ paint(1.1,4,{});paint(3.1,2,{});assert.deepEqual(portraits,[[g],[g]]);
+ assert.deepEqual(lights,[[0,1,29,'#12aabc82'],[0,1,29,'#12aabc82']]);
+ paint(3.5,2,null);assert.equal(portraits.length,2)
 });

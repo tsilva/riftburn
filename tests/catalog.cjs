@@ -4,7 +4,7 @@ simulate(`
  assert.deepEqual(byDifficulty,[4,1,3,2,0]);
  assert.deepEqual(slots,[6,1,5,0,4,3,2]);
  assert.deepEqual(byDifficulty.map(id=>botRoles[id].delivery),
-  ['melee','melee','hitscan','projectile','projectile']);
+  ['melee','melee','wave','projectile','projectile']);
  assert.deepEqual(byDifficulty.filter(id=>botRoles[id].movement==='flying'),[bastionId]);
  assert.deepEqual(slots.map(id=>arsenal[id].delivery),
   ['melee','hitscan','hitscan','hitscan','area','projectile','projectile']);
@@ -22,7 +22,7 @@ simulate(`
     assert(['basic','reactive','tactical','adaptive'].includes(entry.intelligence));
     assert.equal(entry.delivery==='melee',!entry.loadout.length);
     assert(entry.loadout.every(slot=>arsenal[slots[slot]]));
-    assert.equal(entry.delivery==='projectile',entry.boltSpeed>0)
+    assert.equal(['wave','projectile'].includes(entry.delivery),entry.boltSpeed>0)
    }else{
     assert(entry.power>0&&entry.cooldown>0&&entry.sound);
     if(tier)assert(entry.capacity>=entry.pack&&entry.refill>0&&entry.ammoDelay>2)
@@ -93,7 +93,10 @@ simulate(`
   assert.deepEqual(byDifficulty.map(id=>botRoles[id].key),enemyKeys[map]);
   assert.deepEqual(slots.map(id=>arsenal[id].name),names);
   assert.deepEqual(arsenal,base.arsenal);
-  for(const [entries,defaults] of [[botRoles,base.botRoles],[arsenal,base.arsenal]]){
+  const expected=base.botRoles.slice();
+  expected[veilId]={...expected[veilId],delivery:['wave','laser','torch'][map]};
+  if(map===0)expected[veilId].boltSpeed=5.5;
+  for(const [entries,defaults] of [[botRoles,expected],[arsenal,base.arsenal]]){
    const stats=({key,name,label,...stats})=>stats;
    assert.deepEqual(entries.map(stats),defaults.map(stats))
   }

@@ -139,6 +139,24 @@ simulate(mixer+`
  for(let id=0;id<layouts.length;id++){
   startMatch(id);
   const bot=players[1];
+  events.length=0;
+  const shooter={id:veilId,x:me.x+1,y:me.y,z:me.z,slot:1,gun:1};
+  shotSound(shooter,me);
+  if(id===2){
+   assert.equal(events.length,0);
+   players=[me,shooter];
+   for(const phase of ['prime','burn','burn','vent']){
+    shooter.torch={phase};clock+=.2;
+    const count=events.length;
+    movementSounds();movementSounds();
+    assert.equal(events.length,count+1);
+    assert.equal(events.at(-1).buffer,soundBank.get('torch-'+phase).buffer)
+   }
+  }else assert.equal(events.at(-1).buffer,soundBank.get(id?'laser':'wave').buffer);
+  for(const {buffer} of events){
+   const samples=buffer.getChannelData(0);
+   assert(samples.every(v=>Number.isFinite(v)&&abs(v)<=1)&&samples.some(v=>abs(v)>.1))
+  }
   for(const [enemyId,role] of botRoles.entries()){
    Object.assign(me,{x:9.5,y:9.5,z:0,angle:-Math.PI/2});
    Object.assign(bot,{id:enemyId,x:14,y:9.5,z:0,air:role.movement==='flying'});

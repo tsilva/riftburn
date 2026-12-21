@@ -28,6 +28,7 @@ const brows=[
 
 function enemyFrame(actor,tier,clock,phase){
  if(actor.lifetime!=null)return 14+fallFrame(actor.lifetime-actor.t);
+ if(actor.torch)return actor.torch.phase==='prime'?10:actor.torch.phase==='burn'?11:12;
  if(actor.hurt>0||actor.stagger>clock)return 13;
  if(actor.hurt<0&&actor.hurt>-.06&&actor.burst<=0)return 9;
  if(actor.windup>0||actor.charging>clock)return 10;
@@ -81,6 +82,37 @@ function sharedGear(gear,surface){
  sheets.set(gear,art);
  return art
 }
+// Center a split on the mass of the torso or hull, including crouched
+// swarms whose heads sit well above the center of their bodies.
+const torsos=[
+ [[80,85],[80,63],[76,66],[77,68],[80,61]],
+ [[80,84],[80,66],[78,60],[76,55],[79,62]],
+ [[80,74],[82,67],[80,71],[80,54],[81,64]]
+];
+
 export function mapSprites(id,monsters,gear,surface){
- return {id,enemy:enemyViews(monsters,id),...sharedGear(gear,surface)}
+ const enemy=enemyViews(monsters,id);
+ const hurt=tier=>enemy({x:0,y:0,angle:0,hurt:1},{x:1,y:0},tier);
+ // Cut the exact close-up pose once. Tight bounds keep the resting edge
+ // on the floor, without retaining a full atlas cell for each piece.
+ function half(tier,angle,side,ink){
+  const {sheet,x,y,width:w,height:h}=hurt(tier);
+  const [cx,cy]=torsos[id][tier-1],nx=-Math.sin(angle),ny=Math.cos(angle);
+  const frame=surface(w,h);
+  frame.drawImage(sheet,x,y,w,h,0,0,w,h);
+  const data=frame.getImageData(0,0,w,h),pixels=new Uint32Array(data.data.buffer);
+  let left=w,right=-1,top=h,bottom=-1;
+  for(let v=0;v<h;v++)for(let u=0;u<w;u++){
+   const i=u+v*w,d=(u+.5-cx)*nx+(v+.5-cy)*ny;
+   if((pixels[i]>>>24)<36||(d<0?-1:1)!==side){pixels[i]=0;continue}
+   const edge=Math.abs(d);
+   if(edge<2+(u+v*7)%3)pixels[i]=0xff000000+(edge<1?ink.wet:ink.pool);
+   left=Math.min(left,u);right=Math.max(right,u);
+   top=Math.min(top,v);bottom=Math.max(bottom,v)
+  }
+  const crop=surface(right-left+1,bottom-top+1);
+  crop.putImageData(data,-left,-top);
+  return crop.canvas
+ }
+ return {id,enemy,hurt,half,torsos:torsos[id],...sharedGear(gear,surface)}
 }

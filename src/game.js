@@ -1,5 +1,6 @@
 import {validName,allowedName} from './nicknames.js';
 import {loadLayout} from 'virtual:riftburn-maps';
+import {createOfflineRecap} from './offline-recap.js';
 import {pageCache} from './page-cache.js';
 import {renderScale,depthLookup} from './render-scale.js';
 import {enemyTiers,weaponTiers,combatRoster,collection} from './combat-catalog.js';
@@ -7,8 +8,6 @@ import {touchControls} from './touch.js';
 import {drawControlPrompt} from './control-prompt.js';
 import {connectRoom,readHighScores,inviteCode} from './room.js';
 import {tintedSprites} from './tinted-sprites.js';
-import {pickupFrames,equipArt,collectibleArt} from './armory.js';
-import {mapSprites} from './map-art.js';
 import {rosterLoader} from './match-art.js';
 import {matchLoader} from './match-loader.js';
 import {offerMonitoring} from './monitoring.js';
@@ -460,7 +459,7 @@ function stud(x,y){rect(x-1,y-1,3,3,'#140f12');rect(x-1,y-1,2,2,'#766962');rect(
 // Build the first map only when a player heads into a match. Keep the
 // original texture seed independent of menu animations and other sprites.
 const cathedralSeed=seed;
-let scenery,combatHint;
+let scenery,combatHint,landmarks;
 function environment(theme){
  const previous=g,previousSeed=seed;
  seed=theme===0?cathedralSeed:theme===1?81729:43176;
@@ -472,7 +471,7 @@ function environment(theme){
   const art=theme===0?scenery.createCathedral(draw):scenery.createEnvironment(theme===1,draw);
   art.theme=theme;
   art.cycle=scenery.animateChamber(art,theme);
-  art.relic=scenery.relicFrames(theme,draw,sprite);
+  art.relic=scenery.relicFrames(theme,landmarks,surface);
   art.plumes=scenery.plumeFrames(theme,draw,sprite);
   return art
  }finally{g=previous;seed=previousSeed}
@@ -525,6 +524,7 @@ function lighting(level){
 
 const violet=[.79,.28,1],amber=[1,.52,.16],cyan=[.17,.82,1],ember=[1,.29,.06],emerald=[.14,1,.36];
 const boltLights=[amber,violet,cyan];
+const waveLight=[1,.07,.12];
 let previousOrbs=[],blastLights=[],lastScene,lastRound,lastClock;
 function lightCombat(m,heights){
  const blast=ember,boltLight=boltLights[layouts[mapId].theme];
@@ -555,15 +555,24 @@ function lightCombat(m,heights){
   else add(p,blast,230*(p.until-clock)/.18)
  }
  for(const p of players){
+  if(p.torch&&!p.dead){
+   const {phase,range,slope}=p.torch,d=range*.7;
+   add(p,phase==='vent'?ember:cyan,phase==='burn'?190:85,p.z+.45);
+   if(d)add({x:p.x+d*cos(p.angle),y:p.y+d*sin(p.angle),z:p.z+.54+d*slope},cyan,155);
+   continue
+  }
+  if(p.laser&&!p.dead)add(p,violet,65+135*clamp(1-(p.laser.at-clock)/skirmisherCharge),p.z+.54);
   if(!(p.burst>0)||p.dead||melee(p))continue;
   const gun=visibleGun(p);
   if(gun===fang)continue;
+  if(p.laser)continue;
+  if(!human(p)&&botRoles[p.id].delivery==='wave'){add(p,waveLight,135,p.z+.54);continue}
   const bolt=gun===1&&!human(p)&&botRoles[p.id].delivery==='projectile';
   const color=bolt?boltLight:gun===3?violet:gun===4?emerald:gun===2?blast:gun===1?cyan:amber;
   const pose=renderPose(p);
   add(pose,color,182*min(1,p.burst/(gun===5?.06:.095)),pose.z+.54)
  }
- for(const o of orbs)add(o,o.gun===1?boltLight:blast,o.gun===1?86:165);
+ for(const o of orbs)add(o,o.wave?waveLight:o.gun===1?boltLight:blast,o.gun===1?86:165);
  for(const r of rails){
   const head=min(r.age*railSpeed,r.range),fade=1-(r.age-head/railSpeed)/railTail;
   if(fade<=0)continue;
@@ -582,6 +591,21 @@ const black='#0d0911',steel='#817c7a',iron='#3c3740';
 const colors=[['#c46e1c','#ffdc78','#782917','#ff3300'],['#e42b1b','#ff9763','#891322','#ffff68'],['#119aab','#6ffdfc','#154169','#48ffee'],['#9742d1','#f491ff','#531c7b','#ffcf22'],['#80be29','#c0ff64','#28723e','#ffff86']];
 let currentArt;
 const items={
+ jet:sprite(32,32,()=>{
+  glow(16,16,16,'#126affaf');glow(16,16,11,'#32daffdd');
+  glow(16,16,7,'#cfffffff');circ(16,16,3,'#ffffff')
+ }),
+ nozzle:sprite(32,32,()=>{
+  glow(16,16,16,'#ff4400');circ(16,16,5,'#ff6a0a');circ(16,16,3,'#ffda45')
+ }),
+ steam:sprite(32,32,()=>{
+  glow(16,17,15,'#cbe6ff77');glow(11,12,10,'#f1ffff55');glow(21,15,9,'#defaff44')
+ }),
+ prism:sprite(64,64,()=>{
+  glow(32,32,32,'#942aff');glow(32,32,19,'#eb86ff');
+  poly('#d796ff',1,32,27,28,32,4,37,28,63,32,37,36,32,60,27,36);
+  poly('#ffffff',20,32,32,21,44,32,32,43)
+ }),
  rail:sprite(64,64,()=>{
   glow(32,32,32,'#9b37ff');glow(32,32,21,'#f77aff');
   circ(32,32,10,'#da9bff');circ(32,32,7,'#ffffff');
@@ -638,6 +662,9 @@ const showingSlash=p=>!!p.pound||p.lastGun===fang&&p.burst>-.17;
 const heldWeapon=p=>showingSlash(p)?fang:visibleGun(p);
 const flashTime=k=>k===5?.06:.095;
 function shotSound(p,listener,remaining=p.mag?.[5]??p.ammo?.[5],k=visibleGun(p)){
+ const attack=!human(p)&&botRoles[p.id]?.delivery;
+ if(attack==='torch')return; // Spatial audio follows the entire sweep.
+ if(attack==='wave'||attack==='laser')return sound(attack,.58,p,listener);
  const pitch=k===5&&remaining%2?1.189:1;
  sound(melee(p)?'hit':weaponSounds[k],p===listener?1:.36,p,listener,pitch)
 }
@@ -1461,6 +1488,13 @@ const arena={
     rushing:players.filter(p=>p.windup>0).map(p=>p.slot),
     // Keep attack cues out of the fixed-width player rows used by older clients.
     threats:players.filter(p=>!human(p)&&!p.dead&&p.threat>0).map(p=>[p.slot,Math.ceil(p.threat*255)]),
+    lasers:players.filter(p=>p.laser&&!p.dead&&clock<p.laser.at+laserFade).map(p=>{
+     const {dx,dy,slope,range,at}=p.laser;
+     return [p.slot,quant(dx),quant(dy),quant(slope),quant(range),quant(at-clock)]
+    }),
+    // The packed facing is the current sweep direction, including for late joins.
+    torches:players.filter(p=>p.torch&&!p.dead).map(({slot,torch:t})=>
+     [slot,quant(clock-t.at),quant(t.slope),quant(t.range)]),
     split:nextIn?players.filter(p=>human(p)&&!aiPilot(p)).map(p=>[p.slot,p.humanFrags||0,p.botFrags||0]):undefined,
     // Older clients reject the whole frame if a holder has over ten seconds left.
     berserk:powerDrop?.kind!=='BERSERK'?undefined:powerDrop.holder?
@@ -1506,6 +1540,7 @@ const arena={
     // Retain the old rocket rows. Send bolt indices and actual lightning
     // victims separately so clients never have to guess who was struck.
     bolts:orbs.flatMap((o,i)=>o.gun===1?[i]:[]),
+    waves:orbs.flatMap((o,i)=>o.wave?[i]:[]),
     arcs:players.filter(p=>p.arc?.targets.length).map(p=>[p.slot,quant(p.arc.t),...p.arc.targets.map(q=>q.slot)]),
     // Optional so a page from the previous release can stay connected.
     cuts:players.filter(p=>p.peer&&p.lastGun===fang&&p.burst>-.17).map(p=>p.slot),
@@ -1812,10 +1847,33 @@ const arena={
    reserved.add(index);
    p.rift={point,id,remaining:p.dead}
   }
-  const bolts=s.bolts??[],arcs=s.arcs??[];
+  const bolts=s.bolts??[],arcs=s.arcs??[],waves=s.waves??[],lasers=s.lasers??[];
+  const skirmisher=level.roster.botRoles[veilId],torches=s.torches??[];
+  if(!Array.isArray(torches)||torches.length>arenaMinimum)return false;
+  for(const row of torches){
+   if(!finiteList(row,4))return false;
+   const [slot,age,slope,range]=row,p=bySlot(slot);
+   if(!p||p.peer||p.dead||p.id!==veilId||p.torch||skirmisher.delivery!=='torch'||
+      age< -torchPrime||age>torchBurn+torchVent||abs(slope)>40||
+      range<0||range*hypot(1,slope)>skirmisher.range+.025)return false;
+   p.torch={at:s.t-age,slope,range,phase:torchPhase(age)}
+  }
   if(!Array.isArray(bolts)||bolts.length>s.o.length||
      !bolts.every(i=>Number.isInteger(i)&&i>=0&&i<s.o.length)||
+     !Array.isArray(waves)||waves.length>bolts.length||new Set(waves).size!==waves.length||
+     !waves.every(i=>bolts.includes(i)&&skirmisher.delivery==='wave'&&
+      abs(hypot(...s.o[i].slice(4,7))-skirmisher.boltSpeed)<.002&&
+      s.o[i][7]>=0&&s.o[i][7]<=skirmisher.range/skirmisher.boltSpeed+.001)||
+     !Array.isArray(lasers)||lasers.length>arenaMinimum||
      !Array.isArray(arcs)||arcs.length>next.length)return false;
+  for(const row of lasers){
+   if(!finiteList(row,6))return false;
+   const [slot,dx,dy,slope,range,left]=row,p=bySlot(slot);
+   if(!p||p.peer||p.dead||p.id!==veilId||p.laser||skirmisher.delivery!=='laser'||
+      abs(hypot(dx,dy)-1)>.002||abs(slope)>40||range<0||range*hypot(1,slope)>skirmisher.range+.025||
+      left>skirmisherCharge||left< -laserFade)return false;
+   p.laser={dx,dy,slope,range,at:s.t+left}
+  }
   for(const row of arcs){
    if(!Array.isArray(row)||row.length<3||row.length>next.length+1||!finiteList(row,row.length))return false;
    const [slot,t,...ids]=row,p=bySlot(slot),targets=ids.map(bySlot);
@@ -1927,8 +1985,9 @@ const arena={
   }
   // A new snapshot replaces the finish object, even during the impact hold.
   if(local.finish){
-   local.finish.move=!first&&me.finish?.start===local.finish.start?
-    me.finish.move:finishMove(local.finish)
+   prepareFinish(local,first?null:me.finish);
+   // A reconnect can first observe the landed pose without an impact cue.
+   if(local.finish.landed)lastFinishMove=local.finish.move
   }
   const previous=new Array(32);
   for(const q of players)previous[q.slot]=q;
@@ -1959,7 +2018,7 @@ const arena={
    if(p.stagger>s.t&&!(old.stagger>clock))monsterSound(p,local,true);
    if(!old.dead&&p.dead&&(!p.rift||p.deaths>old.deaths)){
     leaveRemains(p,8);
-    killSpray(p);
+    killSpray(p,local);
     if(p.peer)sound('fall',.42,p,local);
     else monsterSound(p,local,false)
    }
@@ -2043,7 +2102,7 @@ const arena={
        !(outOfAmmo(old)&&p.ammo.some(n=>n>0)))p.gun=old.gun
     }
     if(old.dead&&!p.dead){smirk=pain=ouch=0;cameraZ=p.z;look=0;sound('respawn')}
-   }else if(p.hp<old.hp){spray(p.x,p.y,p.z+.52,'#e32812',5,1.9,true)}
+   }else if(p.hp<old.hp)hitSpray(p,5)
   }
   if(first){
    cameraZ=local.z;look=land=smirk=pain=ouch=kick=hit=walk=swap=flash=0;
@@ -2095,7 +2154,7 @@ const arena={
     else d.t=1; // Hide additional pickups until the server sends them.
   }
   const previousShots=orbs;
-  orbs=s.o.map(([i,x,y,z,vx,vy,vz,t],j)=>({gun:bolts.includes(j)?1:2,owner:bySlot(i),x,y,z,vx,vy,vz,t})).filter(o=>o.owner);
+  orbs=s.o.map(([i,x,y,z,vx,vy,vz,t],j)=>({gun:bolts.includes(j)?1:2,wave:waves.includes(j),owner:bySlot(i),x,y,z,vx,vy,vz,t})).filter(o=>o.owner);
   // Snapshots omit particles. Match each bolt by shooter and expiry time
   // (rounded to milliseconds), so a later shot cannot hide an earlier hit.
   if(!first&&!wait&&!ended&&elapsed>0&&elapsed<=.25){
@@ -2155,6 +2214,7 @@ function predict(dt){
  }
  for(const h of particles){h.t-=dt;h.x+=h.vx*dt;h.y+=h.vy*dt;h.z+=h.vz*dt}
  particles=particles.filter(h=>h.t>0);corpses=corpses.filter(h=>(h.t-=dt)>0);
+ bloodArt?.advance(dt,activeLevel);
  advanceFlinch(dt);
  ouch=max(0,ouch-dt);kick=max(0,kick-3.8*dt);hit-=dt;noteTime-=dt;swap=max(0,swap-dt);flash=max(0,flash-dt)
 }
@@ -2325,7 +2385,7 @@ function resetCombat(p){
 }
 function spawn(p,start,population=populationSize()){
  p.slam=p.executed=p.hunting=false;p.shove=p.finish=p.pound=p.post=p.lane=null;
- p.frostUntil=0;p.airFrag=p.arc=p.discharge=p.marker=null;
+ p.frostUntil=0;p.airFrag=p.arc=p.discharge=p.marker=p.laser=p.torch=null;
  Object.assign(p,{stagger:0,fired:false,rushLine:null,grounded:0,exposed:0,broken:false,charging:0,previousHit:null,regen:0});
  if(human(p))resetCombat(p);
  resetTrigger(p);
@@ -2563,25 +2623,40 @@ function monsterSound(q,listener,stun){
  sound((stun?'stun':'death')+layouts[mapId].theme+'-'+botRoles[q.id].tier,
   stun?.62:1,close?null:q,listener)
 }
-// Play each monster's signature first, then both alternates in varying
-// order. Only confirmed hits advance the rotation. Keep presentation out
-// of the arena protocol and the simulation's random stream.
-const finishQueue=[];
-function finishMove({target,start}){
- const queue=finishQueue[target.id]??=[];
- if(!queue.length){
-  queue.push('signature');
-  if(floor(start*100)%2)queue.push('uppercut','cleave');
-  else queue.push('cleave','uppercut')
+// Keep cosmetic choices separate from match randomness. Remember the last
+// confirmed move across enemy types, even when the next grab is interrupted.
+const finishMoves=['signature','slice','uppercut','cleave'];
+let lastFinishMove,finishSeed=Date.now();
+function finishRoll(){
+ finishSeed=(Math.imul(finishSeed,1664525)+1013904223)>>>0;
+ return finishSeed/4294967296
+}
+function prepareFinish(p,previous){
+ const f=p.finish,{target,start}=f;
+ if(previous?.start===start&&previous.target.slot===target.slot){
+  f.move=previous.move;f.angle=previous.angle;
+  return
  }
- return queue[0]
+ const options=finishMoves.filter(move=>move!==lastFinishMove);
+ f.move=options[floor(finishRoll()*options.length)];
+ // Bias the swing toward the approach. Vary even head-on strikes without
+ // using the match RNG, and hold the cut plane through network corrections.
+ if(f.move==='slice'||f.move==='cleave'){
+  const offset=wrap(atan2(target.y-p.y,target.x-p.x)-p.angle);
+  const tilt=.32*sin(start*7.31+target.slot*2.4)+.55*offset;
+  f.angle=f.move==='slice'?clamp(tilt,-.6,.6):clamp(-1+.48*tilt,-1.34,-.68)
+ }
 }
 function finishImpact({target:q,move}){
- finishQueue[q.id]?.shift();
  sound('crush',1,null,me,move==='cleave'?1.18:q.id===bastionId?.72:.92);
  if(move==='uppercut'){
   sound('thump',1.55,null,me,.72);
   sound('fracture',.95,null,me,1.26);
+  return
+ }
+ if(move==='slice'){
+  sound('slash',1.35,null,me,1.42);
+  sound('fracture',.78,null,me,1.08);
   return
  }
  if(move==='cleave'){
@@ -2620,7 +2695,7 @@ function advanceFinish(p,dt){
  if(!q.dead||!q.executed){p.finish=null;return}
  f.landed=true;
  p.ready[fang]=f.start+gloryDuration;
- if(solo(p))finishImpact(f)
+ if(solo(p)){lastFinishMove=f.move;finishImpact(f)}
 }
 function quickStrike(p){
  if(p.dead||p.finish||p.pound||p.ready[fang]>clock)return;
@@ -2634,7 +2709,7 @@ function quickStrike(p){
   p.vx=p.vy=0;p.slam=false;p.immune=0;
   if(p.dash)p.dash.t=0;
   if(solo(p)){
-   p.finish.move=finishMove(p.finish);
+   prepareFinish(p);
    sound('jump',.8,null,me,1.35)
   }
   return
@@ -2648,6 +2723,7 @@ function quickStrike(p){
 }
 function counterHit(q,gun,shot){
  if(q.id===veilId&&gun===1&&q.charging>clock){
+  q.laser=q.torch=null;
   q.charging=q.threat=0;q.cool=1.3;q.exposed=clock+.8;alertFight('SHOT CANCELLED');sound('pick')
  }
  if(gun===2||gun===4||gun===fang)return;
@@ -2746,9 +2822,16 @@ function startMatch(id=0){
  for(let slot=1;slot<=7;slot++)players.push({name:'BOT',slot,kills:0,deaths:0});
  rollRoster();
  spawnSwarm();
- resetLoot();play();sound('begin')
+ resetLoot();play();sound('begin');
+ // Warm just these two scenes. Missing recap artwork cannot block play.
+ if(recapArt)for(const stage of [layouts[id],layouts[nextMap()]])recapArt(stage.sheet).catch(()=>{})
 }
-let pad;
+let pad,recapArt,recapTime=0;
+function advanceRecap(elapsed,level){
+ if(mode!=='menu'||page!=='end'||document.hidden)return;
+ recapTime=max(0,recapTime-elapsed);
+ if(!recapTime&&level.cells)startMatch(level.id)
+}
 function cancelTrigger(){
  if(me){resetTrigger(me);if(room)cancelFire=true}
  held=false
@@ -2757,12 +2840,19 @@ function release(){hook(false);pad?.reset();keys={};mouse=dashPressed=fangPresse
 function capture(){if(pad?.enabled)return;try{screenEl.requestPointerLock()?.catch(()=>{})}catch{}}
 function play(lock=true){
  release();mode='play';pad?.sync();screenEl.style.cursor=lock?'none':'default';
- if(lock)capture();
+ if(lock&&!document.pointerLockElement)capture();
  screenEl.setAttribute('aria-label',pad?.enabled?'In match. Drag to aim. Tap pause for the menu.':'In match. Escape pauses. Hold Tab for scores.')
 }
 function menu(p='home'){
- mode='menu';page=p;sel=0;release();pad?.sync();screenEl.style.cursor='default';if(document.pointerLockElement)document.exitPointerLock();
- const label=p==='end'&&recap?.result?recap.result.description:p==='unavailable'?unavailableReason:p;
+ mode='menu';page=p;sel=0;release();pad?.sync();
+ // Keep mouse capture across automatic transitions. A timer cannot request it again.
+ if(p==='end'){
+  recapTime=breakSeconds;
+  screenEl.setAttribute('aria-label',recap?.result?.description??'Round over');
+  return
+ }
+ screenEl.style.cursor='default';if(document.pointerLockElement)document.exitPointerLock();
+ const label=p==='unavailable'?unavailableReason:p;
  screenEl.setAttribute('aria-label','Riftburn '+label+(pad?.enabled?'. Tap to select.':'. Arrow keys select. Enter confirms.'))
 }
 function pause(){if(mode==='play')menu('pause')}
@@ -3163,9 +3253,44 @@ function gunshipFire(p,t,approach){
  fireAtTarget(p,t,gap,atan2(t.y-p.y,t.x-p.x),approach)
 }
 
+const skirmisherCharge=.7,laserFade=.18;
+const torchPrime=.5,torchBurn=1.2,torchVent=.85,torchArc=TAU/6;
+const torchPhase=age=>age<0?'prime':age<torchBurn?'burn':'vent';
+const torchRadius=d=>.065+.055*d;
+function sweepTorch(p){
+ const t=p.torch,age=clock-t.at;
+ if(age>=torchBurn+torchVent||p.stagger>clock||p.shove||age<0&&cloaked(p.target)){
+  p.torch=null;p.charging=0;p.cool=.3;p.think=0;p.strafe*=-1;
+  return
+ }
+ t.phase=torchPhase(age);
+ if(age<0){warnAttack(p,-age);return}
+ if(age>=torchBurn){t.range=0;return}
+ if(p.charging){
+  p.charging=0;p.immune=0;p.ammo[p.gun]--;
+  p.burst=flashTime(p.gun);p.cool=torchBurn+torchVent
+ }
+ // Keep the original elevation and bearing. The jet never follows a jump.
+ p.angle=wrap(t.aim+torchArc*(age/torchBurn-.5));
+ const dx=cos(p.angle),dy=sin(p.angle);
+ t.range=railRange(p,dx,dy,t.slope,botRoles[p.id].range);
+ // Apply heat at a fixed cadence, independent of render and simulation rates.
+ if(age<t.next)return;
+ t.next+=.1;
+ for(const q of players){
+  if(q===p||q.dead||!hostile(p,q))continue;
+  const x=q.x-p.x,y=q.y-p.y,d=x*dx+y*dy;
+  if(d<0||d>t.range||hypot(dist(p,q),q.z-p.z)>botRoles[p.id].range)continue;
+  const r=torchRadius(d),height=p.z+.54+t.slope*d;
+  if(abs(x*dy-y*dx)<=r+playerRadius&&q.z<=height+r&&q.z+1.08>=height-r&&sight(p,q)){
+   damage(q,p,6)
+  }
+ }
+}
 function fireAtTarget(p,t,d,a,approach=0){
  const skill=challenge[difficulty()],role=botRoles[p.id];
- const needsCharge=!room&&p.id===veilId&&p.fired;
+ const laser=role.delivery==='laser';
+ const needsCharge=laser||role.delivery==='torch'||!room&&p.id===veilId&&p.fired;
  const gap=hypot(d,t.z-p.z)-role.range;
  if(gap>0&&approach>0&&!needsCharge)warnAttack(p,gap/approach);
  if(role.movement==='flying'&&d>role.range)return;
@@ -3179,13 +3304,25 @@ function fireAtTarget(p,t,d,a,approach=0){
   if(!needsCharge)warnAttack(p,0);
   return
  }
+ if(role.delivery==='torch'){
+  p.charging=clock+torchPrime;
+  p.torch={at:p.charging,phase:'prime',aim:a,slope:(t.z-p.z)/max(.1,d),range:0,next:0};
+  p.angle=wrap(a-torchArc*.5);
+  return
+ }
+ if(laser){
+  // Commit to one ray. Stepping out of it never redirects the shot.
+  const dx=cos(a),dy=sin(a),slope=(t.z-p.z)/max(.1,d);
+  p.laser={dx,dy,slope,range:railRange(p,dx,dy,slope,role.range),at:clock+skirmisherCharge};
+  p.charging=p.laser.at;
+  return
+ }
  if(needsCharge){
-  if(!p.charging)p.charging=clock+.7;
+  if(!p.charging)p.charging=clock+skirmisherCharge;
   if(p.charging>clock){warnAttack(p,p.charging-clock);return}
-  p.charging=0;p.charged=true
  }
  const spread=human(t)?skill.spread*(pinned(t)?.5:1):[.48,.29,.16][difficulty()];
- const err=(rand()-.5)*spread/role.accuracy;
+ const err=role.delivery==='wave'?0:(rand()-.5)*spread/role.accuracy;
  // Lead with Nova only. Regular bolts keep the bearing at launch.
  if(king&&p.gun===secondary){
   const lead=min(.65,d/10);
@@ -3194,7 +3331,13 @@ function fireAtTarget(p,t,d,a,approach=0){
  // Bellows sweeps left to right. Manta fires from alternating wings.
  if(role.key==='bellows')a+=(p.salvo-1)*.045;
  if(role.key==='manta')a+=[-.035,.035,0][p.salvo];
- shoot(p,a+err);p.fired=true;p.charged=false;
+ return fireEnemyShot(p,t,a+err)
+}
+function fireEnemyShot(p,t,a){
+ const skill=challenge[difficulty()],king=p.id===skeletonId&&!p.broken;
+ const primary=slots[botRoles[p.id].loadout[0]];
+ p.charging=0;p.charged=!room&&p.id===veilId&&p.fired;
+ shoot(p,a);p.fired=true;p.charged=false;
  if(king&&p.gun===primary){
   p.salvo=(p.salvo+1)%4;
   p.cool=p.ammo[p.gun]?(p.salvo ? .115 : .44)+skill.pause*.6:.8;
@@ -3206,12 +3349,23 @@ function fireAtTarget(p,t,d,a,approach=0){
   return
  }
  p.cool+=[.23,.1,.02][difficulty()]*([1,5].includes(p.gun)?.35:1);
- if(human(t))p.cool+=skill.pause;
+ if(t&&human(t))p.cool+=skill.pause;
  if(p.id===veilId){p.cool+=.19;p.strafe*=-1}
 }
 
 function bot(p,dt){
  p.threat=0;
+ if(p.torch)return sweepTorch(p);
+ if(p.laser){
+  const l=p.laser;
+  if(p.charging&&(p.stagger>clock||p.shove||cloaked(p.target))){
+   p.laser=null;p.charging=0
+  }else if(p.charging){
+   if(clock<l.at){warnAttack(p,l.at-clock);return}
+   return fireEnemyShot(p,p.target,p.angle)
+  }else if(clock<l.at+laserFade)return;
+  else p.laser=null
+ }
  if(cloaked(p.target)){
   p.target=p.rushLine=null;p.path=[];
   p.think=p.charging=p.windup=p.salvo=p.rush=0
@@ -3329,14 +3483,17 @@ function bot(p,dt){
   if(p.windup)p.threat=1-p.windup/.3;
   else if(abs(p.z-t.z)<.56&&t.immune<=0)warnAttack(p,(d-role.range)/max(.01,f*speed))
  }else if(p.id===veilId){
-  // Stay just inside instant-shot range and sidestep after firing.
+  // Stay just inside attack range and sidestep after firing.
   f=clamp((d-(role.range-.75))*.75,-.96,.88);
   u=p.strafe*(d<5 ? .35 : .74)
  }
  p.angle=a;dx=f*cos(a)-u*sin(a);dy=f*sin(a)+u*cos(a);
  if(p.id===ravagerId){
   if(p.react<=0){swipe(p,t);if(p.cool>0)p.rushLine=null}
- }else fireAtTarget(p,t,d,a,f*speed)
+ }else{
+  fireAtTarget(p,t,d,a,f*speed);
+  if(p.laser||p.torch)return
+ }
  }else if(follow(p,dt,speed))return;
  let x=p.x,y=p.y;move(p,dx*dt*speed,dy*dt*speed);
  const moved=dist({x,y},p);
@@ -3347,15 +3504,27 @@ function bot(p,dt){
 function spray(x,y,z,c,n,power,blood=false){
  for(let i=0;i<n;i++)particles.push({x,y,z,c,blood,vx:(rand()-.5)*power,vy:(rand()-.5)*power,vz:rand()*power*.8,t:.15+rand()*.35,size:.015+rand()*.04})
 }
-function killSpray(q){
- bloodArt?.stain(q,activeLevel);
+function bloodFor(q){
+ return bloodArt?.palette(human(q)?null:botRoles[q.id].key)
+}
+function hitSpray(q,count){
+ const ink=bloodFor(q);
+ spray(q.x,q.y,q.z+.52,ink?.body,count,1.9,ink)
+}
+function killSpray(q,pilot){
+ const ink=bloodFor(q),finish=pilot?.finish;
+ // Only the executing client has the chosen move and its cut plane.
+ if(q.executed&&finish?.target===q&&(finish.move==='slice'||finish.move==='cleave')){
+  bloodArt?.split(q,activeLevel,ink,pilot,botRoles[q.id].tier,max(0,(finish.age??gloryImpact)-gloryImpact))
+ }else bloodArt?.stain(q,activeLevel,ink);
  const n=q.executed?30:11;
  // Broad dark drops behind the fine, bright spray. Keep this client-side.
- spray(q.x,q.y,q.z+.42,'#820615',n,3.8,true);
+ spray(q.x,q.y,q.z+.42,ink?.dark,n,3.8,ink);
  for(const bit of particles.slice(-n))bit.size*=2;
- spray(q.x,q.y,q.z+.57,'#ff1b19',n*2,q.executed?7:4.5,true)
+ spray(q.x,q.y,q.z+.57,ink?.bright,n*2,q.executed?7:4.5,ink)
 }
-function boltImpact({x,y,z}){
+function boltImpact({x,y,z,wave}){
+ if(wave)return spray(x,y,z,'#ff3344',8,2);
  const {edge,body}=boltPalettes[layouts[mapId].theme];
  spray(x,y,z,edge,4,1.6);
  spray(x,y,z,body,2,1.6)
@@ -3424,7 +3593,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  // against a player, including blasts that land after the bot has respawned.
  if(!human(p)&&human(q)){
   const skill=challenge[difficulty()];
-  value=min(skill.cap,value*skill.damage*(p.charged?1.9:1))*(mobile(q)?.8:1)
+  value=min(skill.cap,value*skill.damage*(shot.charged?1.9:1))*(mobile(q)?.8:1)
  }
  if(!lethal&&p!==q)value*=1-spawnGuard(q);
  const absorb=crowned(q) ? .6 : .42;
@@ -3454,11 +3623,12 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  }
  if(stun){
   if(q.immune>0)q.immune=0;
-  q.stagger=clock+1.6;q.rushLine=null;q.windup=q.charging=q.rush=q.threat=0;
+  q.stagger=clock+1.6;q.torch=q.laser=q.rushLine=null;q.windup=q.charging=q.rush=q.threat=0;
   if(!room)monsterSound(q,me,true)
  }
  const count=local?min(16,4+floor(v/10)):5;
- spray(q.x,q.y,q.z+.52,save?'#71cfff':'#e32812',count,1.9,!save);
+ if(save)spray(q.x,q.y,q.z+.52,'#71cfff',count,1.9);
+ else hitSpray(q,count);
  if(local)for(const bit of particles.slice(-count)){
   const force=min(5,v*.045)/max(.2,dist(p,q));
   bit.vx+=(q.x-p.x)*force;bit.vy+=(q.y-p.y)*force
@@ -3498,7 +3668,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  const upgrade=eligible&&rewardKill(p,q,shot.pulse?-1:gun,aerial,execution);
  if(showFrag(p,q)){feed.unshift(fragEvent(p,q,3.1));if(feed.length>3)feed.pop()}
  q.executed=execution;
- if(!room)killSpray(q);
+ if(!room)killSpray(q,p);
  const gear=eligible&&!upgrade&&!human(q)&&q.id!==impId;
  dropFromEnemy(p,q,{gear,supplies:gun!==fang,glory});
  leaveRemains(q,10);
@@ -3543,14 +3713,15 @@ function fadeArc(p,dt){
 // Precompute only the static wall impact. Fighters can still walk into or
 // out of the rail's path after the trigger is pulled.
 const railSpeed=48,railTail=.28;
-function railRange(p,dx,dy,slope){
+function railRange(p,dx,dy,slope,rangeLimit=weaponRange[3]){
  const z=p.z+.54;
- const reach=weaponRange[3]/hypot(1,slope);
+ const reach=rangeLimit/hypot(1,slope);
  let range=0;
- for(let d=.04;d<2*N&&d<=reach;d+=.04){
+ while(range<min(reach,2*N)){
+  const d=min(range+.04,reach);
   const x=p.x+dx*d,y=p.y+dy*d,h=z+slope*d;
   if(blocksShot(x,y,h)||activeLevel.spans.length&&
-     !sight({x:x-.04*dx,y:y-.04*dy,z:h-.04*slope},{x,y,z:h},0))break;
+     !sight({x:p.x+range*dx,y:p.y+range*dy,z:z+range*slope},{x,y,z:h},0))break;
   range=d
  }
  return range
@@ -3695,8 +3866,22 @@ function shoot(p,a,charge=0,quick){
 }
 function launchOrb(p,gun,a,slope,speed,range){
  const horizontal=speed/hypot(1,slope);
- orbs.push({gun,x:p.x,y:p.y,z:p.z+.54,vx:cos(a)*horizontal,vy:sin(a)*horizontal,vz:horizontal*slope,
-  owner:p,sourceId:p.id,life:p.deaths,air:p.air,lethal:empowered(p),t:range/speed})
+ const o={gun,x:p.x,y:p.y,z:p.z+.54,vx:cos(a)*horizontal,vy:sin(a)*horizontal,vz:horizontal*slope,
+  owner:p,sourceId:p.id,life:p.deaths,air:p.air,lethal:empowered(p),t:range/speed};
+ orbs.push(o);
+ return o
+}
+// The leading rim bounds a single expanding pressure front. Its echoes
+// trail behind it and cannot deal additional damage.
+function waveRadius(o){
+ const {range,boltSpeed}=botRoles[veilId];
+ return .13+.46*clamp(1-o.t*boltSpeed/range)
+}
+function waveTouches(o,q){
+ const x=q.x-o.x,y=q.y-o.y,z=q.z+.54-o.z;
+ const along=(x*o.vx+y*o.vy+z*o.vz)/botRoles[veilId].boltSpeed;
+ if(abs(along)>.26||x*x+y*y+z*z-along*along>(waveRadius(o)+.23)**2)return false;
+ return sight(o,{x:q.x,y:q.y,z:q.z+.54},0)
 }
 // Ten pellets, one damage budget. Project the pattern onto the horizontal
 // aim plane used by the raycaster. Keep a single random sample per pellet.
@@ -3722,11 +3907,29 @@ function lens(w,h,slope,shake=0,zoom=1){
 }
 function fireGun(p,a,k,charge){
  const role=human(p)?null:botRoles[p.id];
+ if(role?.delivery==='torch')return;
  const range=role?.range??weaponRange[k];
  const pitch=p===me?look:p.pitch||0;
- if(role?.delivery==='projectile'&&k===1){
+ if(role?.delivery==='laser'&&k===1){
+  const l=p.laser;
+  if(!l)return;
+  const muzzle={x:p.x,y:p.y,z:p.z+.54};
+  let target;
+  for(const q of players){
+   if(q===p||q.dead||q.immune>0||cloaked(q)||!hostile(p,q))continue;
+   const d=railDistance(muzzle,l.dx,l.dy,l.slope,q);
+   if(d<=l.range&&hypot(dist(p,q),q.z-p.z)<=range&&sight(p,q)){
+    target=q;l.range=d
+   }
+  }
+  if(target)damage(target,p,power[k]*.78);
+  return
+ }
+ if((role?.delivery==='projectile'||role?.delivery==='wave')&&k===1){
   const slope=p.target?(p.target.z-p.z)/max(.1,dist(p,p.target)):0;
-  launchOrb(p,k,a,slope,role.boltSpeed,range);return
+  const shot=launchOrb(p,k,a,slope,role.boltSpeed,range);
+  if(role.delivery==='wave'){shot.wave=true;shot.charged=p.charged}
+  return
  }
  // Use the unshaken view at fire time. Legacy peers use the standard 640x360 canvas.
  let view,cs,sn;
@@ -3901,7 +4104,8 @@ function tick(dt){
  // Test the swept segment too. A fast vertical shot can cross an entire slab in one tick.
  const blocked=blocksShot(o.x,o.y,o.z)||activeLevel.spans.length&&
   !sight({x:o.x-step*o.vx,y:o.y-step*o.vy,z:o.z-step*o.vz},o,0);
- const target=!blocked&&players.find(q=>!q.dead&&q!==o.owner&&dist(o,q)<.42&&abs(o.z-q.z-.54)<.58&&hostile(o.owner,q,o.sourceId));
+ const target=!blocked&&players.find(q=>!q.dead&&q!==o.owner&&hostile(o.owner,q,o.sourceId)&&
+  (o.wave?waveTouches(o,q):dist(o,q)<.42&&abs(o.z-q.z-.54)<.58));
  if(blocked||target||o.t<=0){
  if(blocked){o.x-=step*o.vx;o.y-=step*o.vy;o.z-=step*o.vz}
  if(o.gun===1){
@@ -3931,7 +4135,8 @@ function tick(dt){
   h.x+=(me.x-h.x)*k;h.y+=(me.y-h.y)*k;h.z+=(me.z+.45-h.z)*k;continue
  }
  h.x+=h.vx*dt;h.y+=h.vy*dt;h.z+=h.vz*dt;h.vz-=dt*6}
- particles=particles.filter(h=>h.t>0&&!blocksShot(h.x,h.y,h.z));corpses=corpses.filter(h=>(h.t-=dt)>0);feed=feed.filter(h=>(h.t-=dt)>0);
+ particles=particles.filter(h=>h.t>0&&!blocksShot(h.x,h.y,h.z));corpses=corpses.filter(h=>(h.t-=dt)>0);
+ bloodArt?.advance(dt,activeLevel);feed=feed.filter(h=>(h.t-=dt)>0);
 }
 
 let frame,depth,pixels,rises,slopes,fw,fh,viewId=0;
@@ -3943,10 +4148,10 @@ let reduced,depthAt,displayWidth,displayHeight;
 let bearingKeys,skyRows,cachedPitch,cachedMid,cachedF;
 const backdrop={};
 // Art follows activation, never speculative preparation of the next map.
-let drawEnemy,model,modelAspect,createPilotMotion;
+let drawEnemy,model,modelAspect,createPilotMotion,mapSprites;
 // Feet stay on the projected floor. Body collision and weapon traces are unchanged.
 const actorHeights=[1.1,.78*1.14,1.02*1.08,1.04*1.1,.91*1.17,1.1*1.08];
-let pickupSprites,plates,fieldArt,portals;
+let pickupSprites,plates,fieldArt,portals,equipArt,pickupFrames;
 function showArt(art){
  if(currentArt===art)return;
  const sameGear=currentArt?.hands===art.hands;
@@ -4196,6 +4401,89 @@ function traceProfile(ray,m,eye,dx,dy,cells,highest){
 function profileCell(cells,idx){
  if(idx<D*D)return cells[idx];
  return idx<2*D*D?cells[idx-D*D].lower:cells[idx-2*D*D].soffit
+}
+// Draw in the plane normal to travel, so a side view shows the spacing
+// between pulses and a head-on view shows the full width of the attack.
+function attackRing(x,y,z,dx,dy,dz,radius,steps,stroke){
+ const flat=hypot(dx,dy),u=flat?dx/flat:1,v=flat?dy/flat:0;
+ let last;
+ for(let i=0;i<=steps;i++){
+  const a=TAU*i/steps,right=cos(a)*radius,up=sin(a)*radius;
+  last=stroke(last,x-v*right-u*dz*up,y+u*right-v*dz*up,z+flat*up)
+ }
+}
+function projectWave(o,segment,compact){
+ const speed=botRoles[veilId].boltSpeed,dx=o.vx/speed,dy=o.vy/speed,dz=o.vz/speed;
+ const radius=waveRadius(o);
+ for(let i=0;i<(compact?2:3);i++){
+  const back=i*.24;
+  if(back>botRoles[veilId].range-o.t*speed)break;
+  attackRing(o.x-dx*back,o.y-dy*back,o.z-dz*back,dx,dy,dz,radius*(1-.23*i),compact?20:36,
+   (last,x,y,z)=>segment(last,x,y,z,'#ff182e',i?.012:.024,1-i*.32))
+ }
+}
+function projectTorch(p,segment,project,compact){
+ const {at,phase,slope,range}=p.torch,age=clock-at;
+ const dx=cos(p.angle),dy=sin(p.angle),z=p.z+.54;
+ // Start on the painted nozzle, then converge on the damaging axis.
+ const muzzle={x:p.x+.35*dx+.15*dy,y:p.y+.35*dy-.15*dx};
+ if(phase==='prime'){
+  const heat=clamp(1+age/torchPrime);
+  project(muzzle,z-.14,.24+.4*heat,items.jet);
+  for(let i=0;i<9;i++){
+   const t=(viewTime*4+i*.38)%1,a=i*2.4,r=t*(.1+.23*heat);
+   const x=muzzle.x+r*cos(a),y=muzzle.y+r*sin(a),h=z-.14+r*(i%3)-t*t*.29;
+   const tail=segment(null,x-.04*cos(a),y-.04*sin(a),h-.05*(1-t),null,0,0);
+   segment(tail,x,y,h,'#ffb233',.009,1-t*t)
+  }
+  return
+ }
+ if(phase==='vent'){
+  const t=(age-torchBurn)/torchVent;
+  project(muzzle,z-.16,.44*(1-t),items.nozzle);
+  for(let i=0;i<7;i++){
+   const rise=t*1.6-i*.12;
+   if(rise<0||rise>1)continue;
+   const drift=rise*.14*sin(i*7+rise*4);
+   project({x:muzzle.x+drift,y:muzzle.y+rise*.08},z-.13+rise*.72,
+    (.16+rise*.34)*(1-t*t),items.steam)
+  }
+  return
+ }
+ if(!range)return;
+ const steps=Math.ceil(range*hypot(1,slope)/(compact?.13:.075));
+ let last;
+ for(let i=0;i<=steps;i++){
+  const d=range*i/steps,r=torchRadius(d),base=clamp(1-d/.85);
+  const pulse=8*d-viewTime*36;
+  const x=p.x+dx*d+base*(muzzle.x-p.x),y=p.y+dy*d+base*(muzzle.y-p.y);
+  const h=z+slope*d-.14*base;
+  project({x,y},h,r*(2.4+.55*sin(pulse)),items.jet,{jet:true});
+  last=segment(last,x,y,h,'#5aefff',r*.52,.96);
+  // Taper individual tongues outward with the gas flow.
+  if(i%3===0&&d+.32<range){
+   const side=r*sin(pulse)*.82,rise=r*(.28+.65*cos(pulse));
+   segment(last,x+.32*dx+dy*side,y+.32*dy-dx*side,h+.32*slope+rise,'#208aff',r*.16,.67)
+  }
+ }
+}
+function projectLaser(p,segment,project){
+ const {dx,dy,slope,range,at}=p.laser,left=at-clock;
+ const hot=left<=0,charge=clamp(1-left/skirmisherCharge),fade=hot?clamp(1+left/laserFade):1;
+ const unit=1/hypot(1,slope),tint='#ac38ff';
+ const x=p.x+dx*.08*unit,y=p.y+dy*.08*unit,z=p.z+.54+slope*.08*unit;
+ project({x,y},z,(hot?1.12*fade:.24+.46*charge),items.prism);
+ if(!hot)attackRing(x,y,z,dx*unit,dy*unit,slope*unit,.36-.26*charge,32,
+  (last,x,y,z)=>segment(last,x,y,z,tint,.009+.01*charge,.7+.3*charge));
+ // A narrow dotted sight becomes a continuous white-hot shaft on release.
+ const steps=max(1,Math.ceil(range/(unit*.09)));
+ let last;
+ for(let i=0;i<=steps;i++){
+  const t=range*i/steps;
+  last=segment(hot||i%3?last:null,p.x+dx*t,p.y+dy*t,p.z+.54+slope*t,tint,
+   hot?.047*fade:.006,hot?fade:.38+.42*charge)
+ }
+ if(hot)project({x:p.x+dx*range,y:p.y+dy*range},p.z+.54+slope*range,.64*fade,items.prism)
 }
 function projectOrb(o,project,cs,sn,compact=false){
  if(o.gun===1){
@@ -4685,7 +4973,7 @@ function renderView(m,look,quality,warmCells){
  const x=p.x-m.x,y=p.y-m.y,forward=x*cs+y*sn,right=y*cs-x*sn;
  const point=camera.project(forward,right,z-eye);
  if(!point)return;
- const {X,Y,d}=point,s=extra.fragment?min(h*.046,f*size/d):f*size/d;
+ const {X,Y,d}=point,s=extra.fragment?min(h*.046,f*size/d):extra.jet?min(h*.38,f*size/d):f*size/d;
  if(X+s<0||X-s>=w||Y+s<0||Y-s>=h)return;
  const base=extra.shadow&&camera.project(forward,right,surfaceZ(p.x,p.y,activeLevel,p.z??ground(p.x,p.y))-eye);
  list.push({X,Y,s,d,img,baseY:base?base.Y:Y,...extra})
@@ -4693,9 +4981,13 @@ function renderView(m,look,quality,warmCells){
  // Position the landmark beyond the central lift, above the playing lanes.
  // Draw it before the fighters even when a pilot jumps behind it.
  if(relic){
-  const pos=ice?{x:22.5,y:17.5}:mill?{x:23.5,y:20.5}:{x:16.05,y:12.5};
+  const pos=ice?{x:23.5,y:16.65}:mill?{x:23.5,y:20.5}:{x:18.5,y:12.5};
   const distance=dist(pos,m);
-  if(distance>2.5)project(pos,mill?7.44:ice?4.7:4.02,mill?4.8:4.2,relic[beat&7],{landmark:clamp(distance-2.5)})
+  // On wide phones the clock occupies more of the view above the lift.
+  // Fit the crown into the opening while retaining its world position.
+  const scale=ice||mill?1:clamp(2.06*h/w,.75,1);
+  if(distance>2.5)project(pos,mill?7.44:ice?4.1:.55+2.81*scale,mill?4.8:3.7*scale,
+   relic[tick&7],{landmark:clamp(distance-2.5)})
  }
  const heights=actorHeights;
  for(const q of players)if(q!==m){
@@ -4729,6 +5021,18 @@ function renderView(m,look,quality,warmCells){
   const d=powerDrop;
   project(d,ground(d.x,d.y)+.65+.09*sin(clock*3.6),.82+.035*sin(clock*5),collectibles.orbs[d.kind],{pickup:powers[d.kind].color,spark:2,shadow:true})
  }
+ // Hand the close-up back to the world over the same fade interval.
+ if(stains)for(const part of stains.halves){
+  if(part.age<=.125)continue;
+  const img=part.img??=currentArt.half(part.tier,part.angle,part.side,part.ink);
+  const u=part.progress,unit=heights[part.tier]/128;
+  const turn=part.side*u*(img.width>img.height*1.25?Math.PI:Math.PI/2);
+  const squash=1-.34*clamp((u-.72)/.28);
+  const c=abs(cos(turn)),s=abs(sin(turn));
+  const width=img.width*c+img.height*s,height=(img.width*s+img.height*c)*squash;
+  project(part,part.z+part.lift+height*unit/2,height*unit,img,
+   {shadow:true,aspect:width/height,half:{turn,squash,height,alpha:clamp((part.age-.125)/.065)}})
+ }
  for(const p of corpses){
   // Keep the living scale throughout the collapse. Airborne bodies
   // descend to the local floor independently of the pose timer.
@@ -4751,11 +5055,30 @@ function renderView(m,look,quality,warmCells){
   project(d,z+.22+pop+.035*sin(clock*3+d.x),d.until ? .27 : ammo ? .35 : .31,image,{pickup,shadow:true})
  }
  for(const [x,y,tier] of layout.fields){
-  const field=travel[x+y*N],height=1+tier*.28;
+  // Keep the central lift's three chevrons below the king's face.
+  const altar=layout.theme===0&&tier===3;
+  const field=travel[x+y*N],height=altar?1.46:1+tier*.28;
   if(dist(m,field)>.48)project(field,ground(field.x,field.y)+height/2,height,
-    fieldArt[tier].frames[launchFrame],{light:lifts[tier].color+'44'})
+    fieldArt[tier].frames[launchFrame],{light:lifts[tier].color+'44',aspect:altar?.72:undefined})
  }
- for(const o of orbs)projectOrb(o,project,cs,sn,quality<.4);
+ function segment(last,x,y,z,tint,width,alpha){
+  const point=camera.project((x-m.x)*cs+(y-m.y)*sn,(y-m.y)*cs-(x-m.x)*sn,z-eye);
+  if(last&&point){
+   const {X,Y,d}=point,px=floor((X+last.X)/2),py=floor((Y+last.Y)/2);
+   if(px>=0&&px<w&&py>=0&&py<h&&depthAt(px,py)>=d){
+    list.push({X,Y,d,s:f*width/d,stroke:{last,tint,alpha}})
+   }
+  }
+  return point
+ }
+ for(const p of players)if(!p.dead){
+  if(p.laser)projectLaser(p,segment,project);
+  if(p.torch)projectTorch(p,segment,project,quality<.4)
+ }
+ for(const o of orbs){
+  if(o.wave)projectWave(o,segment,quality<.4);
+  else projectOrb(o,project,cs,sn,quality<.4)
+ }
  for(const r of rails){
   // Clip the world beam to the same depth buffer as the other sprites.
   const travel=r.age*railSpeed,head=min(travel,r.range),length=railSpeed*railTail;
@@ -4815,7 +5138,16 @@ function renderView(m,look,quality,warmCells){
  for(let p of particles)project(p,p.z,p.size,null,{color:p.c,fragment:true,blood:p.blood});
  list.sort((a,b)=>a.landmark?-1:b.landmark?1:b.d-a.d);
  g.save();g.beginPath();g.rect(0,0,w,h);g.clip();
- for(let {X,Y,s,d,img,q,corpse,light,pickup,spark,landmark,shadow,color,blood,aspect,baseY,rail,flip,rift,blast} of list){
+ for(let {X,Y,s,d,img,q,corpse,half,light,pickup,spark,landmark,shadow,color,blood,aspect,baseY,rail,stroke,flip,rift,blast} of list){
+ if(stroke){
+  const {last,tint,alpha}=stroke,size=clamp(s,.7,5);
+  g.globalAlpha=alpha;
+  if(quality>=.4)line(X,Y,last.X,last.Y,tint+'44',size*5);
+  line(X,Y,last.X,last.Y,tint,size*2.35);
+  line(X,Y,last.X,last.Y,'#fff5ff',size*.68);
+  g.globalAlpha=1;
+  continue
+ }
  if(rail){
   const {x,y,heat}=rail,size=clamp(s,1,4.5);
   g.globalAlpha=heat;
@@ -4832,7 +5164,7 @@ function renderView(m,look,quality,warmCells){
  if(l>=r)continue;
  if(color){
   if(X>=0&&X<w&&Y>=0&&Y<h&&depthAt(floor(X),floor(Y))>=d){
-   if(blood)bloodArt.drop(g,X,Y,s,color);
+   if(blood)bloodArt.drop(g,X,Y,s,color,blood);
    else rect(l,Y,r-l,max(1,s),color)
   }
   continue
@@ -4882,6 +5214,14 @@ function renderView(m,look,quality,warmCells){
  }
  if(flip||img.flip){g.translate(2*X,0);g.scale(-1,1)}
  if(rift!=null){drawRift(img,X,Y,s,baseY,rift);g.restore();continue}
+ if(half){
+  g.globalAlpha=half.alpha;
+  g.beginPath();g.ellipse(X,baseY,wide*.42,wide*.075,0,0,TAU);g.fillStyle='#10091496';g.fill();
+  const scale=s/half.height;
+  g.translate(X,Y);g.scale(scale,scale*half.squash);g.rotate(half.turn);
+  g.drawImage(img,-img.width/2,-img.height/2);
+  g.restore();continue
+ }
  if(shadow){g.beginPath();g.ellipse(X,baseY,wide*.45,wide*.1,0,0,TAU);g.fillStyle='#10091496';g.fill()}
  if(q&&q.immune>0)g.globalAlpha=.5+sin(clock*24)*.25;
  if(pickup){
@@ -4913,7 +5253,7 @@ function renderView(m,look,quality,warmCells){
  if(q&&!room){
   // Damage accumulates on the visible sprite, inside the wall mask.
   const wear=q.hp/q.spawnHealth;
-  if(wear<.72)bloodArt.wounds(g,X,Y,s,wear);
+  if(wear<.72)bloodArt.wounds(g,X,Y,s,wear,bloodFor(q));
   if(crowned(q)&&brow){
    // The canvas mirror also reflects the illustrated weak point.
    const [u,v]=brow;
@@ -4933,7 +5273,7 @@ function renderView(m,look,quality,warmCells){
  if(X>=0&&X<w&&Y>=0&&Y<h&&center>=d){
   if(light&&(quality>=.4||q||s>=16))glow(X,Y-s*.1,min(s*1.1,h*.54),light);
   if(q&&(!room||q.stagger>clock||q.exposed>clock)){
-   const label=stunned?'STUNNED':q.charging>clock?weaponNames[1]:q.exposed>clock?'EXPOSED':'';
+   const label=stunned?'STUNNED':q.charging>clock?weaponNames[1]+' TO CANCEL':q.exposed>clock?'EXPOSED':'';
    if(label)heavy(label,X,max(1,Y-s*.6-10),1,gold,'center');
    if(q.hp<q.spawnHealth){
     rect(X-16,Y-s*.53,32,2,black);
@@ -4965,8 +5305,9 @@ function renderView(m,look,quality,warmCells){
  if(finish){
   // Wait for the authoritative hit before playing the dismemberment.
   const pose=finish.landed?max(age,gloryImpact):min(age,gloryImpact-.015);
-  drawWeapon.execute(g,currentArt,palette(m),botRoles[victim.id].tier,w,h,pose,finish.landed,opts.shake,glow,finish.move);
-  if(finish.landed)scenery.bloodSplash(g,w,h,clamp((pose-gloryImpact)/(gloryDuration-gloryImpact)))
+  const ink=bloodFor(victim);
+  drawWeapon.execute(g,currentArt,palette(m),botRoles[victim.id].tier,w,h,pose,finish,opts.shake,glow,ink);
+  if(finish.landed)scenery.bloodSplash(g,w,h,clamp((pose-gloryImpact)/(gloryDuration-gloryImpact)),ink)
  }
  if(!finish||age<.09||finish.landed&&age>.515){
  const lower=finish?clamp(min(age/.09,(gloryDuration-age)/.105)):0;
@@ -5414,8 +5755,7 @@ function scores(y,order=standings(),center=W/2,height=H-77-y){
  });g.restore()
 }
 const tilePixels=2,mapPixels=N*tilePixels;
-// Keep the same silhouettes in the pause key and on the live map. A dark
-// outline separates the pixels from both ice and lava without a blocky box.
+// A dark outline separates minimap icons from both ice and lava.
 function mapIcon(rows,color,accent=bone){
  const ctx=surface(rows[0].length+2,rows.length+2);
  for(const outline of [true,false]){
@@ -5450,22 +5790,6 @@ const mapBots=colors.map(c=>mapEnemy(c[1],false)),mapHumans=humanColors.map(c=>m
 function stamp(icon,x,y,size=.75){
  const w=round(icon.width*size),h=round(icon.height*size);
  g.drawImage(icon,x-floor(w/2),y-floor(h/2),w,h)
-}
-function mapKey(){
- const entries=[[mapItems.h,'HEALTH'],[mapItems.a,'ARMOR'],[mapAmmo[1],'AMMO'],[mapGuns[1],'GUN'],
-  [mapItems.ramp,'RAMP'],[mapItems.portal,'PORTAL'],[mapBots[1],'ENEMY']];
- rect(89,294,462,52,'#11090eef');rect(89,294,462,1,'#975330');
- entries.forEach(([icon,label],i)=>{
-  const x=102+i*66;
-  stamp(icon,x,307,2);
-  txt(label,x+10,304,1,bone,'left',1)
- })
- for(let i=1;i<=3;i++){
-  const x=102+(i-1)*86;
-  stamp(mapLifts[i],x,331,2);txt(lifts[i].name,x+10,328,1,lifts[i].color,'left',1)
- }
- stamp(mapItems.berserk,358,331,2);txt('POWER',370,328,1,bone,'left',1);
- txt('STEER IN THE AIR',534,328,1,bone,'right',1)
 }
 function mapFloor(level,lower=false){
  const {id:mapId,map,terrain,steps}=level;
@@ -5774,7 +6098,6 @@ const names={
  home:offline?['PLAY','CONTROLS','OPTIONS']:['JOIN PUBLIC ARENA','START PRIVATE ARENA','CONTROLS','OPTIONS'],
  get pause(){return ['RESUME',...(room?.code?['INVITE FRIENDS']:[]),'CONTROLS','OPTIONS','END MATCH']},
  get unavailable(){return unavailableReason==='INVITE EXPIRED'?['MAIN MENU']:['TRY AGAIN','MAIN MENU']},
- end:offline?['NEXT MAP','MAIN MENU']:[],
  options:[...settings.map(([,label])=>label),'BACK'],
  controls:['BACK']
 };
@@ -6057,22 +6380,24 @@ const match=matchLoader(async()=>{
  const index=offline?null:import('./media.js');
  const audio=window.AudioContext?import('./match-audio.js'):null;
  const art=import('./power-effects.js');
+ const relics=playerImage(import('./landmarks.webp?inline'));
  const loot=playerImage(import('./collectibles.webp?inline'));
  const launch=playerImage(import('./launch.webp?inline'));
  const gates=playerImage(import('./portals.webp?inline')).then(portalPixels);
  const suits=offline?null:playerImage(import('./suits-play.webp?inline'));
  const angles=offline?null:playerSheet(import('./avatars/originals.webp?inline'),40);
- const [effects,body,turns,renderer,visuals,sheet,gatePixels,launchSheet,environmentArt]=await Promise.all([
-  audio,suits,angles,view,art,loot,gates,launch,import('./environments.js'),loadPilots(),loadRoster.arsenal(),index
+ const [effects,body,turns,renderer,visuals,sheet,gatePixels,launchSheet,environmentArt,relicSheet]=await Promise.all([
+  audio,suits,angles,view,art,loot,gates,launch,import('./environments.js'),relics,loadPilots(),loadRoster.arsenal(),index
  ]);
  scenery=environmentArt;
+ landmarks=relicSheet;
  ({lightScale,bakeLights}=scenery);
  lightSize=N*lightScale;
  combatLights=scenery.weaponLights(lightSize);
  bloodArt=scenery.createBlood(D,surfaceZ);
  const savedSeed=seed;
  panel=scenery.matchPanel({rect,glow,bevel,gradient,stud,skull,sprite,surface,txt,heavy,
-  palette,frenzy,empowered,human,pilotRow,bloodArt,king:scenery.king,colors,gold,bone,fire,breakSeconds});
+  palette,frenzy,empowered,human,pilotRow,bloodArt,king:scenery.king(landmarks),colors,gold,bone,fire,breakSeconds});
  seed=savedSeed;
  recap=scenery.createRoundSummary({rect,txt,heavy,trophy,gradient,dim,gold,bone,fire,milestones,breakSeconds});
  drawEnemy=scenery.createEnemyLighting(surface);
@@ -6081,9 +6406,10 @@ const match=matchLoader(async()=>{
  await yieldPaint();
  ({plates,fieldArt}=scenery.launchArt(launchSheet,surface,lifts));
  powerArt=visuals.createPowerEffects(surface,powers);
- collectibles=collectibleArt(surface,sheet,ammoColors,powers,supplyColors);
+ ({equipArt,pickupFrames}=renderer);
+ collectibles=renderer.collectibleArt(surface,sheet,ammoColors,powers,supplyColors);
  drawWeapon=renderer.createWeaponView(surface,collectibles);
- ({model,modelAspect,firingFrame,createPilotMotion}=renderer);
+ ({model,modelAspect,firingFrame,createPilotMotion,mapSprites}=renderer);
  if(body)suitArt={body:tintedSprites(body,surface,128,160,40),base:tintedSprites(body,surface,40),
   faces:(paint,i)=>headPage.peek(i>>3).faces(paint,i%8),
   turns:(paint,id)=>id<4?turns(paint,id):headPage.peek((id-4)>>3).turns(paint,(id-4)%8)};
@@ -6225,18 +6551,21 @@ joinForm.onsubmit=e=>{
   })
  })
 };
+if(offline)recapArt=pageCache(2,sheet=>playerImage(media(sheet+'-gate')));
+const drawOfflineRecap=offline?createOfflineRecap({surface,rect,txt,heavy,trophy,gradient,bone,gold,fire,recapArt}):null;
 function action(){
+ if(page==='end')return;
  audioInit();const s=names[page][sel];
- if(s!=='PLAY'&&s!=='NEXT MAP'&&page!=='options')sound('menu');
+ if(s!=='PLAY'&&page!=='options')sound('menu');
  if(s==='RESUME')play();
  else if(s==='JOIN PUBLIC ARENA')pad.inLandscape(()=>askName());
  else if(s==='START PRIVATE ARENA')pad.inLandscape(()=>askName('create'));
  else if(s==='INVITE FRIENDS')showInvite();
  else if(s==='TRY AGAIN')pad.inLandscape(()=>askName(invitation));
- else if(offline&&(s==='PLAY'||s==='NEXT MAP')){
+ else if(offline&&s==='PLAY'){
   pad.inLandscape(()=>{
-   if(pad.enabled&&s==='PLAY')pad.fullscreen(true);
-   startPrepared(()=>startMatch(s==='NEXT MAP'?nextMap():0))
+   if(pad.enabled)pad.fullscreen(true);
+   startPrepared(()=>startMatch())
   })
  }
  else if(s==='END MATCH'||s==='MAIN MENU'){const ranked=room&&!room.code;disconnect();menu();if(ranked)loadRecords()}
@@ -6446,7 +6775,18 @@ function drawMenu(){
  // showing the leaderboard or loading its character portraits.
  if(connectRoom&&!records&&page==='home'&&!joinDialog.open&&!loading.open)loadRecords();
  buttons=[];g=ctx;menuTransform=null;
- if(page==='pause'||page==='end'||((page==='options'||page==='controls')&&from==='pause')){world();rect(0,0,W,H,'#0e060ade')}
+ if(page==='end'){
+  const current=layouts[mapId],next=layouts[nextMap()],count=max(1,Math.ceil(recapTime));
+  const rows=standings().map(p=>({
+   name:p===me?'YOU':seatName(p)+' '+combatName(p),self:p===me,
+   color:p===me?gold:palette(p)[1],kills:p.kills,deaths:p.deaths
+  }));
+  drawOfflineRecap(g,W,H,current,next,recap.result,rows,count);
+  const label=recap.result.description+'. '+next.name+' in '+count+'. Escape returns to the menu.';
+  if(screenEl.getAttribute('aria-label')!==label)screenEl.setAttribute('aria-label',label);
+  return
+ }
+ if(page==='pause'||((page==='options'||page==='controls')&&from==='pause')){world();rect(0,0,W,H,'#0e060ade')}
  else art();
  if(!mobileHome.hidden)return;
  g.save();g.translate(OX,OY);
@@ -6467,20 +6807,12 @@ function drawMenu(){
  heavy(unavailableReason,320,79,3,gold,'center');
  txt(unavailableReason==='INVITE EXPIRED'?'ASK FOR A NEW LINK':'TRY AGAIN OR RETURN TO MENU',320,125,1,bone,'center',1,2);
  names.unavailable.forEach((s,i)=>row(i,214,172+i*43,212,s))
- }else if(page==='end'){
- throne(320,360,true);
- heavy(winner===me?'VICTORY':seatName(winner)+' WINS',320,42,4,gradient(42,28,bone,fire),'center');
- txt(layouts[mapId].name+'  /  NEXT  '+layouts[nextMap()].name,320,84,1,gold,'center',0,2);
- recap.drawStats(190,110);
- scores(110,standings(),494,212);
- names.end.forEach((s,i)=>row(i,83,236+i*36,209,s));
  }else if(page==='pause'){
  if(inviteDialog.open){g.restore();return}
  if(room)heavy(room.code?'PRIVATE ARENA':'ARENA MENU',320,85,4,bone,'center');
  else{
   heavy('PAUSED',320,66,4,bone,'center');
   txt(layouts[mapId].name,320,112,1,gold,'center',0,3);
-  mapKey()
  }
  names.pause.forEach((s,i)=>row(i,210,133+i*32,235,s));
  if(recap.best&&(recap.best.frags||recap.best.streak)&&(!room||room.ready)){
@@ -6545,6 +6877,7 @@ document.addEventListener('keydown',e=>{
  if(k==='Escape'||k==='KeyP'){back();return}
  if(k==='KeyC'&&mode==='play'&&!inviteBanner.hidden){copyInvite();return}
  if(mode==='menu'){
+ if(page==='end')return;
  if(k==='Enter'||k==='Space'){action();return}
  let dir=['ArrowUp','KeyW','ArrowLeft','KeyA'].includes(k)?-1:['ArrowDown','KeyS','ArrowRight','KeyD'].includes(k)?1:0;
  if(dir){
@@ -6636,7 +6969,12 @@ document.addEventListener('mouseup',e=>{
  if(e.button===1)wheelBlocked=e.timeStamp+250
 });
 screenEl.addEventListener('pointercancel',e=>{if(e.pointerType==='mouse'){mouse=false;cancelTrigger()}});
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)pause()});
+document.addEventListener('pointerlockchange',()=>{
+ if(document.pointerLockElement)return;
+ // Browsers can consume Escape themselves while the mouse is captured.
+ if(mode==='menu'&&page==='end'&&!document.hidden)back();
+ else pause()
+});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){
   if(loading.open)loading.close();
@@ -6708,7 +7046,13 @@ function loop(time){
  }
  movementSounds();
  music();
- if((nextIn&&room?.ready)||(offline&&page==='end'&&mode==='menu')){
+ if(offline&&mode==='menu'&&page==='end'){
+  const level=prepareMap(nextMap());
+  if(!level.cells&&!level.preparing){
+   prepareScene(level).catch(()=>{if(page==='end'&&mode==='menu'&&level.id===nextMap())menu()})
+  }
+  advanceRecap(min(.1,interval/1000),level)
+ }else if(nextIn&&room?.ready){
   const id=nextMap();
   if(!layouts[id].tiles)requestLayout(id);
   else prepareScene(prepareMap(id,!!layouts[id].pillars&&players.length>=perimeterAt))

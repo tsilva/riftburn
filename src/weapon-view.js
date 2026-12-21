@@ -1,6 +1,8 @@
 import {drawExecution} from './execution-view.js';
 export {model,modelAspect} from './models.js';
+export {mapSprites} from './map-art.js';
 export {createPilotMotion} from './pilot-motion.js';
+export {pickupFrames,equipArt,collectibleArt} from './armory.js';
 import {equipment,pumpTravel} from './armory.js';
 import {createAirMotion,airPose,airEffects} from './air-motion.js';
 import {motionRise,motionRamp,createPowerMotion} from './power-motion.js';
@@ -776,8 +778,8 @@ export function createWeaponView(surface,collectibles){
   if(grappling)muzzle.glove=paint(weapon.reload[player.cable.age<player.cable.cast*.78?0:5]);
   return muzzle
  }
- drawWeapon.execute=(g,art,palette,tier,w,h,age,landed,shake,glow,move)=>{
-  drawExecution(g,art,painter(equipment[6],palette),tier,w,h,age,landed,shake,glow,move)
+ drawWeapon.execute=(g,art,palette,tier,w,h,age,finish,shake,glow,ink)=>{
+  drawExecution(g,art,painter(equipment[6],palette),tier,w,h,age,finish,shake,glow,ink)
  };
  drawWeapon.prepare=(gun,palette)=>{
   const weapon=equipment[gun],paint=painter(weapon,palette);

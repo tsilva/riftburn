@@ -1,161 +1,72 @@
-// One half of the king's mask, from the bridge of the nose out to the horn.
-// Use the same pixels in the distant effigy and on the victory panel.
-const mask=[
- '.....g............b',
- 'g...yg...........bg',
- 'yg..yg....g......by',
- 'yg.byg...yg.....bgy',
- 'ywgggy..yg.....bggb',
- 'gyggyggygg...bbgygb',
- 'ggyygggggbbbggggbb',
- 'rygggyrgbgggggbb',
- 'gyygggggbgbbbb',
- 'wwyyyyyygbbb',
- 'ywwwwwyyggb',
- 'wywwyyyyygb',
- 'ybyyygyyygb',
- 'yygggbbbggb',
- 'ygbbbbbbgyb',
- 'ybeeeebbgyb',
- 'ybbwebbgyyb',
- 'bygbbgyyygb',
- 'bbgyyygbbb',
- 'byyyygbgyb',
- 'ywywwybgyb',
- 'ybybyybgyb',
- 'bbbbbbyggb',
- 'ygygyyygb',
- 'gyyygggb',
- 'bgggbbb'
-];
-export function king(rect,x,y,eye){
- const colors={b:'#1c101b',g:'#855038',y:'#e7a54f',w:'#fff1bc',r:'#ff4126',e:eye};
- for(let j=0;j<mask.length;j++)for(let i=0;i<mask[j].length;i++){
-  const color=colors[mask[j][i]];
-  if(color){rect(x+i,y+j,1,1,color);rect(x-i-1,y+j,1,1,color)}
- }
+// Crop the bowed head and cowl from the same still used above the altar.
+export function king(sheet){
+ return g=>g.drawImage(sheet,48,0,85,59,-29,-20,58,40)
 }
 
-// Eight small, shared cels per resident map. All line work and glow are
-// rasterized during preparation. Nothing here consumes simulation randomness.
-export function relicFrames(theme,{rect,poly,bevel,line,glow,circ,stud},sprite){
- const ink='#1c1020',brass='#a35732',gold='#ffd07b',steel='#646071';
- function chain(x,y,u,v){
-  line(x,y,u,v,ink,4);
-  const links=Math.ceil(Math.hypot(u-x,v-y)/4);
-  for(let i=0;i<links;i++){
-   const a=x+(u-x)*i/links,b=y+(v-y)*i/links;
-   rect(a-1,b-1,3,3,i%2?brass:steel);rect(a,b,1,2,ink);rect(a-1,b-1,2,1,gold)
+export function relicFrames(theme,sheet,surface){
+ // The king hangs motionless. Share a single canvas across the animation loop.
+ if(theme===0){
+  const g=surface(192,128);
+  g.imageSmoothingEnabled=false;
+  for(const x of [6,185]){
+   g.fillStyle='#1b101c';g.fillRect(x-4,2,9,119);
+   g.fillStyle='#663233';g.fillRect(x-2,3,4,116);
+   g.fillStyle='#c37c4a';g.fillRect(x-2,4,1,113);
+   for(const y of [0,11,45,79,107,116]){
+    g.fillStyle='#291929';g.fillRect(x-5,y,11,6);
+    g.fillStyle='#945235';g.fillRect(x-5,y,11,2);
+    g.fillStyle='#e9b360';g.fillRect(x-1,y+2,3,1)
+   }
   }
+  g.drawImage(sheet,0,0,192,128,0,0,192,128);
+  return Array(8).fill(g.canvas)
  }
- function altar(phase){
-  // The shackles hang from an iron crossbeam.
-  bevel(1,0,142,6,'#a46640','#382231',ink);
-  for(let x=5;x<144;x+=11)stud(x,2);
-  glow(72,40,52,'#ff6300b0');
-  for(const s of [-1,1]){
-   const at=n=>72+s*n;
-   chain(at(14),44,at(70),0);
-   chain(at(44),41,at(63),0);
-   // Shoulder, elbow, fettered wrist and dangling fingers.
-   line(at(5),41,at(23),46,ink,9);
-   line(at(5),40,at(23),45,'#ca8347',4);
-   line(at(4),39,at(23),44,gold,1);
-   line(at(23),46,at(35),62,ink,8);
-   line(at(23),45,at(35),61,'#df9750',4);
-   line(at(24),44,at(35),59,gold,1);
-   for(const i of [0,4]){
-    line(at(34+i),62,at(43+i),40,ink,4);
-    line(at(34+i),62,at(43+i),40,i?brass:gold,2)
-   }
-   for(let i=-2;i<3;i++)line(at(45+i*1.6),40,at(47+i*2),28+i*i,ink,2);
-   bevel(at(45)-7,38,14,7,gold,steel,ink);
-   for(let i=-1;i<2;i++)stud(at(45)+i*4,41);
-   for(let j=0;j<6;j++){
-    const y=45+j*5,w=16-j;
-    poly(ink,72,y,at(w),y-1,at(w+1),y+5,at(6),y+8,at(w-3),y+4,72,y+4);
-    line(72,y+1,at(w-2),y,gold,2);line(at(w-2),y,at(w-1),y+4,brass,2)
-   }
-   chain(at(15),69,at(47),92+phase*2);
-   // A small iron gibbet at the end of the secondary chain.
-   const x=at(48+phase*2);
-   poly(ink,at(47),90+phase*2,x-7,97,x+7,97);
-   for(let i=-6;i<=6;i+=3)rect(x+i,97,2,11,ink);
-   rect(x-7,106,16,3,ink);rect(x-6,106,12,1,brass)
+ // Bake animated cels once per resident chamber.
+ return Array.from({length:8},(_,i)=>{
+  const g=surface(128,128);
+  g.imageSmoothingEnabled=false;
+  function light(x,y,r,color){
+   const fill=g.createRadialGradient(x,y,0,x,y,r);
+   fill.addColorStop(0,color);fill.addColorStop(1,color.slice(0,7)+'00');
+   g.fillStyle=fill;g.fillRect(x-r,y-r,r*2,r*2)
   }
-  for(let i=0;i<10;i++)bevel(69,39+i*5,7,5,gold,brass,ink);
-  king(rect,72,13,'#ff4800');
-  for(const s of [-1,1])glow(72+s*4,29,6,'#ff2a00c0');
-  chain(49,44,86,75);chain(95,44,58,75)
- }
- function heart(beat){
-  glow(72,54,54,'#32daffb0');
-  for(const s of [-1,1]){
-   const at=n=>72+s*n;
-   poly('#061a45',72,0,at(32),34,at(29),76,72,111);
-   poly('#a8ffff',72,2,at(30),34,at(26),76,72,107);
-   poly('#2774b9',72,5,at(28),35,at(16),65,72,102);
-   poly('#102162',72,18,at(21),39,at(20),69,72,90);
-   poly('#5dd9f5',at(28),36,at(25),75,72,105,at(20),68);
-   line(at(21),38,at(29),35,'#ebffff',2);
-   for(let j=0;j<3;j++){
-    const x=at(36+j*10),y=27+j*11+beat*3;
-    poly('#9fffff',x,y,x+5,y+13,x,y+34,x-5,y+12);
-    poly('#2779bf',x,y+3,x+4,y+12,x,y+30)
+  function glint(x,y,r,color){
+   g.fillStyle=color;
+   g.fillRect(x-r,y,2*r+1,1);g.fillRect(x,y-r,1,2*r+1)
+  }
+  if(theme===1){
+   // A reflection sweeps up the amethyst and catches the outer ice.
+   g.drawImage(sheet,192,0,128,128,0,0,128,128);
+   g.globalCompositeOperation='lighter';
+   light(64,84-i*7,15,'#803bff78');
+   const [x,y]=[[54,73],[64,60],[76,43],[62,17]][i>>1];
+   glint(x,y,i%2?2:4,'#d7ffff');
+   g.globalCompositeOperation='source-over'
+  }else{
+   // In the third cell the ram occupies columns 35..92. Keep the
+   // guides and anvil fixed. Only the polished shaft changes length.
+   const travel=[10,4,0,-4,-7,-6,3,15][i];
+   const part=(x,y,w,h,top=y,height=h)=>g.drawImage(sheet,320+x,y,w,h,x,top,w,height);
+   part(0,0,128,29);
+   part(0,29,35,66);
+   part(93,29,35,66);
+   part(0,95,128,33);
+   part(35,29,58,8,29,8+travel);
+   part(35,37,58,44,37+travel);
+   light(64,95,30,travel>=10?'#ff720087':'#ff400044');
+   if(i===7||i<2){
+    const t=(i+1)%8;
+    for(const side of [-1,1])for(let n=0;n<11;n++){
+     const x=64+side*(20+n*2+t*(2+n%4));
+     const y=95-(n*7%11+2)*(t+1)+4*t*t;
+     g.fillStyle=n%2?'#ff7514':'#fff79a';
+     g.fillRect(x,y,2,1)
+    }
    }
-   const w=17+beat*2;
-   poly('#f83084',72,46,at(6),40,at(13),40,at(w),46,at(w),54,72,74+beat*3);
-   poly('#941f76',72,61,at(w),50,at(w),54,72,74+beat*3);
-   line(at(5),44,at(12),43,'#fff2fd',2);
-   line(at(11),46,at(6),53,'#bf126b');line(at(6),53,at(9),57,'#9b165c');
-   line(at(6),53,at(3),55,'#b92264');
-   poly('#94f6ff42',at(20),40,at(15),72,at(4),82,at(10),59);
-   line(at(20),68,72,89,'#6adaff')
+   for(let n=0;n<4;n++)glint(62+n%3,99+(i*4+n*7)%29,1,'#fff380')
   }
-  glow(72,53,22,'#ff3eaeaa');line(64,27,51,43,'#ffffff',2);line(89,62,81,73,'#ffffff')
- }
- function forge(i){
-  const y=[22,17,12,8,6,12,34,52][i];
-  glow(72,86,52,'#ff4600bd');
-  for(const x of [19,111]){
-   bevel(x,0,14,106,steel,'#342639',ink);
-   for(let j=0;j<100;j+=12)bevel(x-2,j,18,5,brass,'#503138',ink);
-   const cx=x+7;
-   for(let j=0;j<10;j++){
-    const a=(j+i/8)*Math.PI/5;
-    rect(cx+16*Math.cos(a)-3,52+16*Math.sin(a)-3,6,6,ink)
-   }
-   circ(cx,52,16,ink);circ(cx,52,13,brass);circ(cx,52,11,'#3b2830');circ(cx,52,5,ink);
-   for(let j=0;j<5;j++){
-    const a=(j+i/8)*Math.PI*.4;
-    stud(cx+9*Math.cos(a),52+9*Math.sin(a))
-   }
-  }
-  for(const x of [54,77]){
-   bevel(x,-2,13,y+10,'#fffad3',steel,ink);
-   rect(x+2,1,3,y+1,'#afa6a1');rect(x+9,1,3,y+1,'#292032')
-  }
-  bevel(16,0,112,9,brass,'#352932',ink);
-  for(let x=19;x<128;x+=9)stud(x,4);
-  bevel(39,y,66,28,'#ffb457','#563536',ink);
-  bevel(45,y+4,54,15,steel,ink,'#1d1422');
-  for(let x=45;x<94;x+=10)poly('#ffac31',x,y+16,x+6,y+6,x+11,y+6,x+5,y+16);
-  for(let j=0;j<20;j++)rect(41+j*3,y+20+j%4,2,1,j%2?'#a46247':'#2e1d24');
-  bevel(49,y+26,46,6,gold,'#ca3b13',ink);
-  bevel(34,84,76,11,gold,'#442736',ink);bevel(45,94,54,18,steel,'#322131',ink);
-  for(const s of [-1,1]){
-   const x=72+s*34;
-   rect(x-2,85,5,27,'#f9470c');rect(x,85,2,27,'#ffca4c');
-   for(let j=0;j<5;j++)rect(x,86+(i*4+j*9)%26,2,3,'#ffffb3');
-   if(i===7||i<2)for(let j=0;j<16;j++)rect(x+s*((j*13+i*5)%34),84-((j*7+i*3)%23),2,2,gold)
-  }
- }
- return Array.from({length:8},(_,i)=>sprite(144,112,()=>{
-  const phase=Math.sin(i*Math.PI/4);
-  if(!theme)altar(phase);
-  else if(theme===1)heart(phase);
-  else forge(i)
- }))
+  return g.canvas
+ })
 }
 
 // Shift the cloth hem, drive the foundry pistons and animate the molten

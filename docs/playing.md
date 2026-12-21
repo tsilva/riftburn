@@ -70,7 +70,7 @@ If the arena service is unavailable after four connection attempts, choose **Try
 
 ## Personal records and match summary
 
-During the five-second countdown, the winner takes the horned king’s form. The king’s eyes light up in the winner’s armor color, a chain link cracks and the next skyline appears. A draw leaves the throne empty.
+During the five-second countdown, the winner takes the horned king’s form. The winner’s armor color lights the backdrop behind the bowed skull. A chain link cracks and the next skyline appears. A draw leaves the throne empty.
 
 Finish a round to see your place, frags, deaths and longest streak before the next map starts. The recap highlights your best multikill, airborne frags and revenges. If you join during the countdown, your first recap comes after you play a round.
 
@@ -98,7 +98,7 @@ In a fresh public round, every monster starts in the map’s tier 1 swarm. The [
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Wick | Skitter | Clamp | Melee | Start | 45% | 30% |
 | 2 | Penitent | Tusk | Piston | Melee rush | 8 seconds | 28% | 26% |
-| 3 | Cantor | Mirror | Welder | Instant shot within 4 m | 20 seconds | 16% | 23% |
+| 3 | Cantor | Mirror | Welder | Sound wave, laser or torch sweep within 4 m | 20 seconds | 16% | 23% |
 | 4 | Thurible | Manta | Bellows | Three-bolt volley | 40 seconds | 8% | 14% |
 | 5 | High Judge | Whiteout | Foreman | Four-bolt burst or rocket | 60 seconds | 3% | 7% |
 
@@ -120,7 +120,10 @@ In solo and online play, enemies go after a visible player whose spawn shield is
 
 - **Swarm (1)** attacks up close. Skitter moves sideways on approach. Your first shot stuns a fresh swarm enemy for 1.6 seconds. A second starter pistol hit kills it. Even a point-blank shotgun blast counts as one shot.
 - **Charger (2)** charges, slashes at arm’s length and circles while it recovers. When it flashes and **Rush** appears, you have about 0.3 seconds to sidestep. Both melee enemies leave guns and ammo alone.
-- **Skirmisher (3)** closes to within four meters, fires an instant shot and sidesteps. Back away or break its line of sight before it fires.
+- **Skirmisher (3)** closes to within four meters and sidesteps after firing. Each map has a different attack.
+  - **Cantor** plays a double note and sends expanding red rings toward you. Strafe as soon as the first ring appears. The whole area inside that ring can hit you once. The smaller rings are echoes.
+  - **Mirror** holds still and aims a dotted purple line. Step sideways while the purple circle shrinks. After 0.7 seconds, the laser fires along the original line.
+  - **Welder** hisses and spits sparks for half a second, then sweeps a blue-white flame across a 60-degree arc. Jump as the flame reaches you, back out of range or take cover. The longer you stay in the flame, the more damage you take. Attack when the nozzle turns orange and vents steam.
 - **Gunship (4)** locks onto a player and flies over walls to follow them. It backs off if you move underneath it. It cannot shoot within 2.4 tiles or from more than about 18 degrees above you. Thurible fires three orange fireballs straight at you. Manta fires violet orbs from alternating wings, then down the middle. Bellows sweeps turquoise plasma from left to right. All three volleys travel at seven meters per second and stop on impact without exploding.
 - **Hunter (5)** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Sidestep its four-shot bursts. Its bolts match the gunship’s color and fly at nine meters per second. It can also pick up rockets and aim ahead of you, so change direction when it fires one.
 
@@ -191,14 +194,14 @@ Step into a glowing **gravity field** to jump in the direction you're moving. St
 
 The Sky Lift takes you above the walls. Look down to see the arena, aim and shoot as usual. Release movement to coast, steer with the movement keys or left stick, and push back to slow down. Sprint for the longest jumps.
 
-The white arrow on the minimap shows your position and facing. Supply icons dim beyond nine meters. Skulls mark opponents. Look for crosses to heal, shields for armor and colored ammo icons for guns you own that need a refill. In offline matches, pause to see the icon key.
+The white arrow on the minimap shows your position and facing. Supply icons dim beyond nine meters. Skulls mark opponents. Look for crosses to heal, shields for armor and colored ammo icons for guns you own that need a refill.
 
 Listen for movement outside your view. Other players wear heavy boots. Swarms make quick pairs of claw taps, chargers thud, skirmishers scuff, gunships hum in pulses and hunters clank as their armor settles. Each map gives these sounds a different texture.
 
 With stereo audio, turn toward the louder ear to face the source. Movement, gunfire and portal sounds get louder as you get closer. Walls muffle them. When several footsteps overlap on one side, they soften so you can still hear a portal or someone approaching from the other side.
 
 - **The Crucible** has a cathedral above a crypt. Look for the chained king north of the altar. Follow the red carpet up the west staircase, turn right on the landing and fire down from the pulpit. To flank the altar, take the firelit steps on either side and follow the tunnel around the stone pier beneath the Sky Lift. The minimap shows the bend when you descend. In the north, cross the narrow choir bridge, slip underneath it or cut through the open windows. In the east, drop from the broken balcony and follow the gold-edged passage to the southeast portal.
-- **Frost Vault** splits around a frozen ravine. The beating heart in the crystal marks its eastern side. Cross the narrow Ice Knife from the western ridge, or drop into the channel and go north under the bridge. Beneath the ice shelf, turn west for the hidden staircase behind the ridge, north to reach the outer caves or east to climb into the crystal chamber. Watch for shots through the two openings beside the hidden stairs. Jump onto the suspended prisms in the east for a second route above the cave floor.
+- **Frost Vault** splits around a frozen ravine. A violet shard encased in fractured ice marks its eastern side. Cross the narrow Ice Knife from the western ridge, or drop into the channel and go north under the bridge. Beneath the ice shelf, turn west for the hidden staircase behind the ridge, north to reach the outer caves or east to climb into the crystal chamber. Watch for shots through the two openings beside the hidden stairs. Jump onto the suspended prisms in the east for a second route above the cave floor.
 - **Cinder Spire** climbs clockwise around twin furnace stacks. The forge hammer rises above the Crown. From the western loading dock, head north to the freight depot, east to the gantry and south to the Crown. All three flights connect on foot. For a shortcut, follow the striped crane arm from the depot, then jump and air dash east across the gap. The Crown starts with a **Black Halo**. Drop off its striped western lip to reach the Sky Lift or turn south into the maintenance passage back to the dock.
 
 On all three maps the minimap highlights the lower routes when you duck under a crossing. A solid deck protects you from shots through the floor, but the openings at either end leave you exposed.
@@ -270,7 +273,7 @@ Higher slots hit harder.
 
 Read the steel panel by color. Ammo is gold, health is red, armor is cyan and frags are ivory. The pilot in the center of your HUD wears your helmet and armor color. Look for the same face on High Scores. Your pilot grins after a frag, flinches when hit and shows more wounds as health falls. Health packs heal the portrait too. Watch for sweat at low health, glowing eyes on revenge and a grin during a streak.
 
-Shots can leave marks on walls. Look for scattered brass, broken armor, ice chips and rocket burns. These effects are local to your view and reset between rounds. Hits and kills spray pixelated blood. Each kill leaves a bloodstain on the floor that lasts for the rest of the round, even after the body disappears. On bridges, the stain stays on the deck where the kill happened. Online, you see stains from kills that happen while you’re connected.
+Shots can leave marks on walls. Look for scattered brass, broken armor, ice chips and rocket burns. These effects are local to your view and reset between rounds. Blood color follows the creature. For example, the Penitent bleeds crimson, the Manta sprays violet and the Bellows leaks turquoise coolant. Wounds, spray and stains share the same colors. Pilots bleed red. Bloodstains last for the rest of the round. When you slice or cleave a monster in half, both pieces tumble to the floor and stay there until the round ends. A separate pool spreads beneath each piece as it lands. On bridges, the stain stays on the deck where the kill happened. Online, you see stains from kills that happen while you’re connected.
 
 ## Movement and kill rewards
 
@@ -293,7 +296,7 @@ The same movement and kill bonuses work offline, in public arenas and in private
 - Press **E** or tap **Melee** within arm’s reach to slash and return to your gun. A melee kill refills your most depleted owned gun.
 - Every monster gives you **one stun per life**. Swarm enemies stun on the first hit. Tougher monsters stun at 25% health or less. A hit that would kill a monster before its first stun leaves it at 1 health instead. It freezes and pulses orange for **1.6 seconds**. Stop firing to take the Glory Kill or keep attacking for a normal kill.
 - For a **Glory Kill**, face a stunned monster within **7 meters** on the same level with a clear path to it. When white brackets close around it, press **E** or tap **Melee**. You rush in and grab it, keeping your charged blast. Firing the equipped blade can trigger a charged pound but never a Glory Kill. Players cannot be executed.
-- Each monster type cycles through three finishers. The first time, land a right cross on a swarm enemy, drive the blade up under a charger’s jaw, decapitate a skirmisher, slam a gunship into the floor or crack open a hunter’s chest armor and stab through it. The next two kills of that type mix in a launching uppercut and a diagonal blade cut before the cycle repeats. Pixelated blood sprays along the strike and splatters the edges of your view. Turn off **Shake** in Options to disable the camera jolt on impact.
+- Each Glory Kill randomly picks a finisher and skips the one you just landed, even if you switch enemy types. Chainbreaker can slice the monster in half across the torso or cleave it at a steep angle. You can also launch it with an uppercut or perform a signature move based on the target. Punch a swarm enemy, stab under a charger’s jaw, decapitate a skirmisher, slam a gunship into the floor or crack open a hunter’s chest armor and stab through it. Your approach and timing change the angle of both cuts. Pixelated blood sprays along the strike and splatters the edges of your view. Turn off **Shake** in Options to disable the camera jolt on impact.
 - You’re invulnerable for the 0.62-second execution. Each Glory Kill restores up to 25 health and drops ammo for your current gun or a medkit. Turn off **Shake** to disable the rush’s speed lines and field-of-view change.
 - Finish an enemy at close range with a **shotgun** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
 - After a double jump, press **Space** or tap the **up arrow** again next to a wall to kick up and away. You get one wall kick per flight. Jump again just after a fast landing to carry speed.
@@ -337,7 +340,7 @@ With Node.js 24 or newer, run this from the repository root.
 node scripts/offline.mjs
 ```
 
-Open `offline/Riftburn.html` in a browser and select **Play** to race seven bots to **20 frags**. Use **Options → Bot Skill** to choose the difficulty and **Next Map** after a match to advance. The file includes all three maps, title art, sound effects and music. You can copy it to another computer and play without an internet connection or a server.
+Open `offline/Riftburn.html` in a browser and select **Play** to race seven bots to **20 frags**. Use **Options → Bot Skill** to choose the difficulty. After a win or loss, the results screen shows the upcoming arena. The next race starts automatically after five seconds. Press **Esc** during the countdown to return to the main menu. The file includes all three maps, title art, sound effects and music. You can copy it to another computer and play without an internet connection or a server.
 
 All seven bots start as swarm enemies. Shoot once to stun, then press **E** in range for a Glory Kill or fire again to finish them. Once the leader reaches five frags, some enemies return as chargers. At eight frags, tougher settings also bring back skirmishers. Three bots always return as swarm enemies, so you can still chain quick kills and recover health with glory kills. Watch for an incoming gunship on Normal or a hunter on Hard once the leader reaches seven frags.
 

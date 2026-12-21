@@ -121,6 +121,12 @@ function resolveTiers(tiers,catalog,choices={}){
   // redefine the spawn policy or select an unsupported attack controller.
   if(variant!==base)checkVariant(key,variant,base);
   const entry={...base,...variant};
+  // Skirmishers share the starter's damage budget and ammo slot.
+  if(rule.base==='veil'){
+   if(key==='cantor'){entry.delivery='wave';entry.boltSpeed=5.5}
+   if(key==='mirror')entry.delivery='laser'
+   if(key==='welder')entry.delivery='torch'
+  }
   if(!(entry.range>(entry.minRange??0)))throw Error('Invalid range for '+key);
   if(entry.capacity&&(!Number.isInteger(entry.magazine)||entry.magazine<1||entry.magazine>entry.capacity||
     !(entry.reload>entry.cooldown)))throw Error('Invalid magazine or reload for '+key);

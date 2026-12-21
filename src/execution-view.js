@@ -10,7 +10,7 @@ const faces=[
 
 // A cone along the blow, with a second fan of shorter back-spray.
 // Sample each trajectory by time so dropped frames cannot scatter it again.
-function impactSpray(g,w,h,hitY,t,bearing,metal){
+function impactSpray(g,w,h,hitY,t,bearing,ink){
  // Rasterize after the camera transforms. Each cell has integer screen
  // bounds, even during the jolt or at a fractional display scale.
  const pixel=Math.max(2,Math.round(h/96)),scale=h/(310*pixel);
@@ -28,17 +28,17 @@ function impactSpray(g,w,h,hitY,t,bearing,metal){
   const steps=Math.round((shard?3:3+i%9)*(1-2*t));
   const a=Math.atan2(vy+3900*fly,vx),dx=Math.cos(a),dy=Math.sin(a);
   // Stair-step the tail and break off a few single pixels at its tip.
-  g.fillStyle=metal?'#462324':'#530518';
+  g.fillStyle=ink.rim;
   for(let j=steps;j>0;j--){
    if(j===steps-1&&steps>5)continue;
    const side=j<steps/2?size:1;
    g.fillRect(x-Math.round(dx*j)*pixel,y-Math.round(dy*j)*pixel,side*pixel,side*pixel)
   }
   g.fillRect(x,y+pixel,size*pixel,size*pixel);
-  g.fillStyle=metal?'#ff8b21':i%2?'#ee2519':'#ab0017';
+  g.fillStyle=i%2?ink.bright:ink.body;
   g.fillRect(x,y,size*pixel,size*pixel);
   if(size>1){
-   g.fillStyle=shard||metal?'#fff5b4':'#ff5337';
+   g.fillStyle=shard?'#fff5b4':ink.glint;
    g.fillRect(x,y,pixel,pixel)
   }
  }
@@ -47,7 +47,7 @@ function impactSpray(g,w,h,hitY,t,bearing,metal){
 
 // Camera space is 310 units high. All the action shares one impact point,
 // so the grip follows the monster while it rises, twists or hits the floor.
-export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow,move){
+export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake,glow,ink){
  const rise=(a,b)=>motionRise(age,a,b);
  const rush=motionRamp(age,0,.05,.14,.23),grab=rise(.09,.225);
  const pull=rise(.19,.29),strike=rise(.275,.38),release=rise(.44,.595);
@@ -57,21 +57,23 @@ export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow,move){
  // then carry the whole body back along the punch instead of warping it.
  const follow=landed?1-(1-recoil)**2:0;
  const knock=swarm?follow:0;
- const [cx,cy]=faces[art.id][tier-1];
- const upper=move==='uppercut',cleave=move==='cleave',alternate=upper||cleave;
- const bearing=cleave?2.49:upper||charger?-1.35:flying?-.75:armor?-2.25:cut?2.86:3.46;
+ const upper=move==='uppercut',slice=move==='slice',split=slice||move==='cleave',alternate=upper||split;
+ const [cx,cy]=split?art.torsos[tier-1]:faces[art.id][tier-1];
+ const bearing=split?Math.PI+angle:upper||charger?-1.35:flying?-.75:armor?-2.25:cut?2.86:3.46;
  const jawOffset=swarm?[18,26,6][art.id]:0;
  // Wind up on the opposite side of the impact. Freeze both combatants
  // through contact, then let the blow carry the body and wrist together.
  const wind=rise(.17,.28),drive=rise(.285,.38);
  const contact=upper?-40:0;
- const targetY=contact-(armor?48:swarm?jawOffset:0)+
+ const targetY=split?-14*(wind-drive):contact-(armor?48:swarm?jawOffset:0)+
   (upper?46*wind-46*drive:-24*wind+24*drive);
  const hitY=flying?-58-30*pull+188*strike:armor?10:cut?-24:-32;
  const pitch=flying?-.22*pull+.44*strike:charger?.09*pull-.25*strike:cut?-.14*pull:0;
- const size=(swarm?4.6:flying?2.45:3.85)*(1+.19*pull)*(.68+.32*grab)*(1-(alternate?.22*follow:.55*knock));
+ // Pull back enough to keep both pieces in view as they separate.
+ const size=split?(swarm?3.5:flying?2.1:2.65)*(.68+.32*grab)*(1+.12*pull-.21*follow):
+  (swarm?4.6:flying?2.45:3.85)*(1+.19*pull)*(.68+.32*grab)*(1-(alternate?.22*follow:.55*knock));
  const width=w*310/h;
- const tile=art.enemy({x:0,y:0,angle:0,hurt:1},{x:1,y:0},tier);
+ const tile=art.hurt(tier);
  g.save();g.translate(w/2,h/2);g.scale(h/310,h/310);
  g.imageSmoothingEnabled=false;
  const shade=motionRamp(age,.025,.18,.43,.59);
@@ -95,27 +97,30 @@ export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow,move){
  if(age>=.16&&age<.57){
   const drawPart=(y,height)=>g.drawImage(tile.sheet,tile.x,tile.y+y,160,height,-cx,y-cy,160,height);
   g.save();
-  if(alternate){
-   g.translate(upper?55*follow:0,targetY-(upper?205*follow:0));
-   g.rotate(upper?-.18*(wind-drive)+.72*follow:.16*(wind-drive))
+  if(split){
+   g.translate(0,targetY+30*recoil*recoil)
+  }else if(upper){
+   g.translate(55*follow,targetY-205*follow);
+   g.rotate(-.18*(wind-drive)+.72*follow)
   }else{
    g.translate(-125*knock,hitY+(armor?-78+76*follow:0)+(charger?-44*strike-111*follow:0)-65*knock);
    g.rotate(pitch-1.28*knock+(charger?.54*follow:0))
   }
-  g.globalAlpha=1-recoil*recoil;
-  if(cleave&&landed){
-   // Cut along the path of the blade in camera space. The two halves
-   // separate normal to that edge after the brief impact hold.
+  g.globalAlpha=split?1-rise(.505,.57):1-recoil*recoil;
+  if(split&&landed){
+   // Clip in the blade's coordinate system, then undo the rotation only
+   // for the artwork. Both halves start in register along the same edge.
+   g.rotate(angle);
    for(const side of [-1,1]){
-    g.save();g.translate(0,contact-targetY);g.rotate(-.65);
-    g.translate(-65*follow,side*92*follow);g.rotate(side*.36*follow);
-    g.beginPath();g.rect(-650,side<0?-650:0,1300,650);g.clip();
-    g.save();g.rotate(.65);g.translate(0,targetY-contact);g.scale(size,size);
-    drawPart(0,128);g.restore();
-    // Paint torn edges along the center of the split.
-    for(let i=-9;i<=9;i++){
-     g.fillStyle=i%3?'#7a031a':'#d22019';
-     g.fillRect(i*8,0,8,side*(3+(i*i)%11))
+    g.save();
+    g.translate(-(slice?36-side*26:18)*follow,side*(6+65*follow));
+    g.rotate(side*(slice?.19:.36)*follow);
+    g.beginPath();g.rect(-400,side<0?-400:0,800,400);g.clip();
+    g.save();g.rotate(-angle);g.scale(size,size);drawPart(0,128);g.restore();
+    // Short, broken strips of exposed fluid stay on the cut faces.
+    for(let i=-6;i<6;i++){
+     g.fillStyle=i%3?ink.dark:ink.body;
+     g.fillRect(i*6,0,6,side*(3+(i*i)%8))
     }
     g.restore()
    }
@@ -124,7 +129,7 @@ export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow,move){
    if(cut&&!alternate&&landed){
     // The shoulder stays pinned while the severed head tumbles away.
     drawPart(cy+8,120-cy);
-    g.fillStyle='#750515';g.fillRect(-12,8,24,5);
+    g.fillStyle=ink.dark;g.fillRect(-12,8,24,5);
     g.translate(-13-54*follow,-10-51*follow+32*recoil*recoil);
     g.rotate(-.35-recoil*2.7);drawPart(0,cy+8)
    }else if(flying&&!alternate&&landed){
@@ -161,7 +166,7 @@ export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow,move){
   if(alternate){
    const reach=armor?82:flying?98:73;
    // Pull the bracing hand clear before the edge sweeps through.
-   const clear=cleave?rise(.295,.37):0;
+   const clear=split?rise(.295,.37):0;
    grip(upper?1:-1,reach+142*clear,targetY+(armor?58:flying?0:38)+97*clear,age>.207&&age<.45)
   }else grip(-1,gripX,gripY,age>.207&&age<.48);
   if(upper){
@@ -170,10 +175,13 @@ export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow,move){
    const x=-130+49*wind+74*drive+25*follow-174*release;
    const y=contact+130+48*wind-178*drive-96*follow+316*release;
    arm(paint(art.reload[5]),x,y+(1-grab)*235,195+36*wind-48*drive,-.17-.32*drive,false,true)
-  }else if(cleave){
-   const x=143+86*wind-177*drive-126*follow+108*release;
-   const y=5-86*wind+99*drive+87*follow+195*release;
-   arm(paint(art.cuts[1]),x,y+(1-grab)*290,244,.44+.29*wind-.65*drive-.21*follow)
+  }else if(split){
+   // Travel from the backswing through the center, then clear the gap.
+   // The edge sits left of the wrist in both axe poses.
+   const travel=158+92*wind-222*drive-195*follow;
+   const x=travel*Math.cos(angle)+51+85*release;
+   const y=travel*Math.sin(angle)+20+(1-grab)*290+245*release;
+   arm(paint(art.cuts[slice?2:1]),x,y,244,angle*.55+.32*(wind-drive)-.2*follow)
   }else if(swarm){
    const wind=rise(.16,.27),punch=rise(.285,.38);
    const x=126+63*wind-186*punch-49*knock+175*release;
@@ -211,18 +219,21 @@ export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow,move){
  }
  if(burst){
   const y=alternate?contact:hitY+(cut?28:0)-jawOffset;
-  glow(0,y,114*burst,'#ff5410ca');
+  const flash=split?1-rise(.415,.49):burst;
+  if(flash)glow(0,y,114*flash,ink.bright+'ca');
   g.save();g.translate(0,y);g.globalAlpha=burst;
   if(upper){
    g.strokeStyle='#ffdc84';g.lineWidth=6*burst;
    g.beginPath();g.ellipse(0,-45*follow,49+102*follow,19+32*follow,-.14,0,Math.PI*2);g.stroke()
-  }else if(cleave){
-   g.rotate(-.65);
+  }else if(split){
+   g.rotate(angle);
+   g.globalAlpha=flash;
    for(const side of [-1,1]){
-    g.fillStyle='#ff7313';g.fillRect(-182,side*(9+28*follow),364,3*burst)
+    g.fillStyle=ink.glint;g.fillRect(-182,side*(9+28*follow),364,3*burst)
    }
    g.fillStyle='#fff9cd';g.beginPath();g.moveTo(-269,0);g.lineTo(0,-8);
-   g.lineTo(235,0);g.lineTo(0,8);g.fill()
+   g.lineTo(235,0);g.lineTo(0,8);g.fill();
+   g.globalAlpha=burst
   }else if(swarm){
    g.rotate(.32);g.strokeStyle='#ffdc84';g.lineWidth=5*burst;
    g.beginPath();g.ellipse(-9,0,39+104*knock,51+89*knock,0,0,Math.PI*2);g.stroke()
@@ -250,5 +261,5 @@ export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow,move){
   g.restore()
  }
  g.restore();
- if(landed)impactSpray(g,w,h,alternate?contact:hitY+(cut?28:0)-jawOffset,age-.38,bearing,flying)
+ if(landed)impactSpray(g,w,h,alternate?contact:hitY+(cut?28:0)-jawOffset,age-.38,bearing,ink)
 }

@@ -412,9 +412,10 @@ require('./simulation.cjs')(`
     fireAtTarget(enemy,me,5,0);
     assert.equal(enemy.ammo[1],48);assert.equal(me.hp,100);
     me.x-=2;fireAtTarget(enemy,me,3,0);Math.random=random;
-    assert(me.hp<100&&!orbs.length);continue
+    assert.equal(me.hp,100);assert(orbs[0].wave)
+   }else{
+    fireAtTarget(enemy,me,5,0);Math.random=random
    }
-   fireAtTarget(enemy,me,5,0);Math.random=random;
    assert.equal(me.hp,100);assert.equal(orbs.length,1);
    const packet=JSON.parse(JSON.stringify(arena.snapshot()));
    const shot=orbs[0];enemy.cool=10;
@@ -427,7 +428,9 @@ require('./simulation.cjs')(`
    keys={};assert.equal(me.hp===100,dodge);
    assert.equal(shot.y,2.5);assert.equal(me.armor===25,dodge);
    assert(!arena.receive('pilot',{...packet,bolts:[1]}));
-   assert(arena.receive('pilot',packet));assert.equal(orbs[0].gun,1)
+   assert(!arena.receive('pilot',{...packet,waves:[1]}));
+   assert(arena.receive('pilot',packet));assert.equal(orbs[0].gun,1);
+   assert.equal(orbs[0].wave,id===veilId)
   }
  }
  // A missed bolt disappears at the wall without any splash damage.
@@ -438,7 +441,119 @@ require('./simulation.cjs')(`
  assert.equal(orbs.length,1);
  for(let i=0;i<30;i++)tick(1/90);
  assert(!orbs.length);assert.equal(me.hp,100);assert.equal(me.armor,25);
- console.log('Veil range gate and dodgeable Bastion and Skeleton bolts passed')
+ console.log('Dodgeable Cantor waves and Bastion and Skeleton bolts passed')
+`);
+
+require('./simulation.cjs')(`
+ function setup(map,online){
+  room=null;startMatch(map);
+  if(online){room={ready:true};arena.roster('pilot',[])}
+  clock=5;
+  const p=players[1],x=map===1?8.5:20.5,y=2.5;
+  players=[me,p];p.id=veilId;
+  spawn(p,{x,y});spawn(me,{x:x+3,y});
+  Object.assign(p,{react:0,cool:0,immune:0,target:me,think:2});
+  me.immune=0;
+  assert(sight(p,me));
+  return p
+ }
+ for(const online of [false,true])for(const dodge of [false,true]){
+  const p=setup(1,online);
+  bot(p,.01);assert(p.laser);assert.equal(p.ammo[1],48);
+  const snap=online&&arena.snapshot();
+  const x=p.x,y=p.y;
+  clock+=.6;bot(p,.01);
+  assert.equal(me.hp,100);assert(p.threat>0);
+  if(dodge)me.y++;
+  clock+=.11;bot(p,.01);
+  assert.equal(p.x,x);assert.equal(p.y,y);assert.equal(p.ammo[1],47);
+  assert.equal(me.hp===100,dodge);assert.equal(p.laser.range,dodge?4:3);
+  const hp=me.hp;
+  clock+=.2;bot(p,.01);assert(!p.laser);assert.equal(me.hp,hp);
+  if(online){
+   assert(!arena.receive('pilot',{...snap,lasers:[[p.slot,1,1,0,4,.7]]}));
+   assert(!arena.receive('pilot',{...snap,lasers:[[me.slot,1,0,0,4,.7]]}));
+   assert(arena.receive('pilot',snap));
+   assert.equal(players[1].laser.at,5.7);
+   assert(arena.receive('pilot',{...snap,lasers:undefined}));assert(!players[1].laser)
+  }
+ }
+ const mirror=setup(1,false);
+ bot(mirror,.01);damage(mirror,me,14);
+ assert(!mirror.laser);clock+=.8;bot(mirror,.01);
+ assert.equal(me.hp,100);assert.equal(mirror.ammo[1],48);
+ for(const map of [0,1]){
+  const p=setup(map,false),x=map?11.5:17.5,y=3.5;
+  Object.assign(p,{x,y});Object.assign(me,{x:x+1,y});
+  assert(sight(p,me));bot(p,.01);
+  if(map)assert(p.laser.range>1&&p.laser.range<1.51);
+  else assert(orbs[0].wave);
+  me.x=x+3;assert(!sight(p,me));
+  for(let i=0;i<80;i++)tick(.01);
+  assert(!orbs.length);assert.equal(me.hp+me.armor,125)
+ }
+ const cantor=setup(0,false);
+ cantor.fired=true;bot(cantor,.01);assert(!orbs.length);
+ clock+=.71;bot(cantor,.01);
+ const wave=orbs[0],radius=waveRadius(wave);
+ assert(wave.charged);assert(!cantor.charged);
+ for(let i=0;i<35;i++)tick(.01);
+ assert(waveRadius(wave)>radius);assert.equal(me.hp,100);
+ me.y+=.55;
+ for(let i=0;i<25;i++)tick(.01);
+ assert(!orbs.length);assert.equal(me.hp+me.armor,125-round(power[1]*.78*challenge[difficulty()].damage*1.9));
+ const welder=setup(2,false);
+ bot(welder,.01);assert.equal(welder.torch.phase,'prime');assert.equal(me.hp,100);
+ for(let i=0;i<110;i++){clock+=.01;bot(welder,.01)}
+ assert.equal(welder.torch.phase,'burn');assert(me.hp<100&&!orbs.length&&!welder.laser);
+ clock+=.61;bot(welder,.01);assert.equal(welder.torch.phase,'vent');
+ const hp=me.hp;
+ clock+=.86;bot(welder,.01);assert(!welder.torch);assert.equal(me.hp,hp);
+ for(const online of [false,true])for(const dodge of ['stand','jump','retreat','cover']){
+  const p=setup(2,online);
+  if(dodge==='cover'){
+   Object.assign(p,{x:22.5,y:4.5});Object.assign(me,{x:23.5,y:4.5});assert(sight(p,me))
+  }
+  bot(p,.01);
+  assert.equal(p.ammo[1],48);
+  const prime=online&&arena.snapshot();
+  let hits=0,health=125,burn,vent;
+  for(let i=0;i<270;i++){
+   if(i===35&&dodge==='retreat')me.x=p.x+4.4;
+   if(i===35&&dodge==='cover'){me.x=p.x+3;assert(!sight(p,me))}
+   if(i===79&&dodge==='jump')assert(jump(me));
+   tick(.01);
+   if(i===60)assert(p.angle<0);
+   if(i===110){
+    burn=online&&arena.snapshot();
+    assert.equal(p.torch.phase,'burn');
+    assert.equal(p.ammo[1],47);
+    if(dodge==='cover')assert(p.torch.range<1.51)
+   }
+   if(i===155)assert(p.angle>0);
+   if(i===180){vent=online&&arena.snapshot();assert.equal(p.torch.phase,'vent')}
+   if(me.hp+me.armor!==health){
+    assert.equal(p.torch.phase,'burn');
+    health=me.hp+me.armor;hits++
+   }
+  }
+  assert(!p.torch&&!orbs.length);assert.equal(p.ammo[1],47);
+  if(dodge==='stand')assert(hits>=2&&hits<=5);
+  else assert.equal(hits,0,dodge);
+  if(online&&dodge==='stand'){
+   for(const row of [[me.slot,0,0,4],[p.slot,-1,0,0],[p.slot,.4,0,5]]){
+    assert(!arena.receive('pilot',{...burn,torches:[row]}))
+   }
+   for(const [snap,phase] of [[prime,'prime'],[burn,'burn'],[vent,'vent']]){
+    assert(arena.receive('pilot',snap));assert.equal(players[1].torch.phase,phase)
+   }
+   assert(arena.receive('pilot',{...burn,torches:undefined}));assert(!players[1].torch)
+  }
+ }
+ const interrupted=setup(2,false);
+ bot(interrupted,.01);damage(interrupted,me,14);
+ assert(!interrupted.torch);assert(interrupted.cool>1);
+ console.log('Mirror lock, dodge, interrupt and snapshots, expanding charged wave and Welder sweep passed')
 `);
 
 require('./simulation.cjs')(`

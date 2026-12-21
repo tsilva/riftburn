@@ -124,16 +124,15 @@ function throne(g,center,h,W,solo,tNow,recap,roundId,mapId,nextIn,winner,champio
  if(!winner&&!champion)return;
  const y=solo?20:round(h/2)-125;
  const paint=winner?palette(winner):colors[0],accent=paint[1];
- // Wipe through the portrait in whole rows, then ignite the eyes.
+ // Keep the sockets dark. Only the backdrop takes the winner’s color.
  const k=clamp((age-.48)*2.1),height=round(40*k);
  g.save();g.translate(round(center),y);
  const strip=winner&&pilotRow&&human(winner)&&pilotRow(paint,winner.suit??winner.id,true);
  if(strip&&height<40)g.drawImage(strip,0,height,44,40-height,-22,height-20,44,40-height);
  if(height||!strip){
   g.save();g.beginPath();g.rect(-30,-20,60,strip?height:40);g.clip();
-  glow(0,1,29,paint[0]+'9a');
-  g.scale(1.37,1.37);king(rect,0,-13,age>1?accent:'#29111a');
-  if(age>1)for(const side of [-1,1])glow(side*4,2,5,accent+'df');
+  glow(0,1,29,accent+'82');
+  king(g);
   g.restore()
  }
  for(const side of [-1,1]){

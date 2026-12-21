@@ -10,6 +10,7 @@ assert.equal(Object.keys({...menuSound,...sounds}).length, 21);
 const arenas=JSON.parse(read('src/arenas.json'));
 const media={'iron-vespers':'data:audio/mpeg;base64,'+readFileSync('src/iron-vespers.mp3','base64')};
 for(const {sheet,track} of arenas){
+  media[sheet+'-gate']??='data:image/webp;base64,'+readFileSync('src/'+sheet+'-gate.webp','base64');
   media[sheet+'-art']??='data:image/webp;base64,'+readFileSync('src/'+sheet+'-enemies.webp','base64');
   media[track]??='data:audio/mpeg;base64,'+readFileSync('src/'+track+'.mp3','base64')
 }
@@ -22,6 +23,7 @@ const score = read('src/soundtrack.js').replace('export ', '')
   .replace("import {trackBytes,unpackTrack} from './track-cache.js';", () => read('src/track-cache.js').replaceAll('export ', ''));
 assert(!score.includes('import('));
 const code = read('src/game.js')
+  .replace("import {createOfflineRecap} from './offline-recap.js';",()=>read('src/offline-recap.js').replace('export ',''))
   .replace("import roster from '../image-assets/avatars/roster.json';", 'const roster={characters:[]};')
   .replace("const index=offline?null:import('./media.js');","const index=null;")
   .replace("const media=async name=>(await import('./media.js')).media(name);",()=> 'const embedded='+JSON.stringify(media)+';const media=async name=>({default:embedded[name]});')
@@ -30,6 +32,8 @@ const code = read('src/game.js')
   .replace('__ARENAS__',()=>JSON.stringify(arenas))
   .replace("import('./avatars/originals.webp?inline')", 'null')
   .replace("import('./suits-play.webp?inline')", 'null')
+  .replace("import('./landmarks.webp?inline')", () =>
+    'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/landmarks.webp','base64') + '"})')
   .replace("import('./launch.webp?inline')", () =>
     'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/launch.webp','base64') + '"})')
   .replace("import('./portals.webp?inline')", () =>
@@ -39,9 +43,6 @@ const code = read('src/game.js')
   .replace("import('./pilots.webp?inline')", () =>
     'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/pilots.webp','base64') + '"})')
   .replace("import {enemyTiers,weaponTiers,combatRoster,collection} from './combat-catalog.js';", () => read('src/combat-catalog.js').replaceAll('export ', ''))
-  .replace("import {mapSprites} from './map-art.js';", () => read('src/map-art.js')
-    .replace("import {actorFacings,actorFacing,strideFrame,fallFrame} from './actor-frames.js';", () => read('src/actor-frames.js'))
-    .replaceAll('export ', ''))
   .replace("import {validName,allowedName} from './nicknames.js';", () => read('src/nicknames.js').replaceAll('export ', ''))
   .replace("import('./stats.js')", 'void 0')
   .replace('const offline=false;', 'const offline=true;')
@@ -49,11 +50,13 @@ const code = read('src/game.js')
   .replace("import {connectRoom,readHighScores,inviteCode} from './room.js';", 'const connectRoom=null,readHighScores=null;')
   .replace("import {touchControls} from './touch.js';", () => read('src/touch.js').replaceAll('export ', ''))
   .replace("import {drawControlPrompt} from './control-prompt.js';", () => read('src/control-prompt.js').replaceAll('export ', ''))
-  .replace("import {pickupFrames,equipArt,collectibleArt} from './armory.js';", () => read('src/armory.js').replaceAll('export ', ''))
-  .replace("import('./weapon-view.js')", () => 'Promise.resolve((()=>{'+read('src/weapon-view.js')
+  .replace("import('./weapon-view.js')", () => 'Promise.resolve((()=>{'+read('src/actor-frames.js').replaceAll('export ','')+'\n'+read('src/weapon-view.js')
     .replace("import {drawExecution} from './execution-view.js';", () => read('src/execution-view.js')
       .replace("import {motionRise,motionRamp} from './power-motion.js';", ''))
     .replace("export {createPilotMotion} from './pilot-motion.js';", '')
+    .replace("export {mapSprites} from './map-art.js';", () => read('src/map-art.js')
+      .replace("import {actorFacings,actorFacing,strideFrame,fallFrame} from './actor-frames.js';", ''))
+    .replace("export {pickupFrames,equipArt,collectibleArt} from './armory.js';", () => read('src/armory.js'))
     .replace("export {model,modelAspect} from './models.js';", () => read('src/models.js')
       .replace("import {actorFacings,actorFacing,strideFrame,fallFrame} from './actor-frames.js';", '')
       .replace("import {equipment,sideWeapon,swing} from './armory.js';", '')
@@ -63,7 +66,7 @@ const code = read('src/game.js')
     .replace("import {motionRise,motionRamp,createPowerMotion} from './power-motion.js';", () => read('src/power-motion.js'))
     .replace("import {ammoHands,createSupplyMotion} from './supply-motion.js';", () => read('src/supply-motion.js')
       .replace("import {motionRise,motionRamp} from './power-motion.js';", ''))
-    .replaceAll('export ', '')+'\nreturn {createWeaponView,firingFrame,model,modelAspect}})())')
+    .replaceAll('export ', '')+'\nreturn {createWeaponView,firingFrame,model,modelAspect,mapSprites,pickupFrames,equipArt,collectibleArt}})())')
   .replace("import {matchLoader} from './match-loader.js';", () => read('src/match-loader.js').replace('export ', ''))
   .replace("import {rosterLoader} from './match-art.js';", () => art)
   .replace("import('./power-effects.js')", () => 'Promise.resolve({createPowerEffects:'+read('src/power-effects.js').replace('export ', '')+'})')

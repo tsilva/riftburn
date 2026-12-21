@@ -45,7 +45,7 @@ const tracks=[...new Set(arenas.map(a=>a.track)),'iron-vespers'];
 const sheets=[...new Set(arenas.map(a=>a.sheet+'-art'))];
 const layouts=[];
 for(let i=1;i<arenas.length;i+=8)layouts.push('virtual_riftburn-layouts-'+i);
-const shared=['pilots','suits-play','kings-arsenal','collectibles','portals','launch'];
+const shared=['pilots','suits-play','kings-arsenal','collectibles','portals','launch','landmarks'];
 const lazy=['stats','media',...shared,...players,...sheets,...tracks,...layouts,'weapon-view','match-audio','power-effects','environments','prod'];
 const assetCount=5+lazy.length;
 for (const n of [assetCount,0]){

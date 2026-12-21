@@ -30,7 +30,9 @@ Weapon tiers match keyboard slots. Tier 0 is always available, tier 1 is the sta
 | 5 | Kingslayer | Piercing rifle | Projectile | Until terrain | 8% |
 | 6 | Hellmouth | Rocket launcher | Projectile | 16 before splash | 3% |
 
-The catalog derives `band` from delivery and maximum range. Melee has its own band. Ranged attacks are short up to 6 m, medium above 6 through 10 m, and long above 10 m. Hitscan resolves immediately, area affects exposed targets in range, and projectiles travel over time. Enemy loadouts refer to weapon **tiers**. Veil fires the starter as hitscan, while Bastion and Skeleton fire traveling bolts. Skeleton can also use tier 6.
+The catalog derives `band` from delivery and maximum range. Melee has its own band. Ranged attacks are short up to 6 m, medium above 6 through 10 m, and long above 10 m. Hitscan resolves immediately, area affects exposed targets in range, and projectiles travel over time. Enemy loadouts refer to weapon **tiers**. Bastion and Skeleton fire traveling bolts. Skeleton can also use tier 6.
+
+All skirmishers use the starter slot and a four-meter range. Welder primes its `torch` for 0.5 seconds, sweeps 60 degrees in 1.2 seconds and vents for 0.85 seconds. The optional `torches` snapshot rows carry slot, age, slope and range. The packed facing supplies the current direction. Cantor fires a `wave` at 5.5 m/s. Its damaging front grows from 0.13 to 0.59 m in radius and stops on the first enemy or terrain hit. Mirror locks a `laser` ray for 0.7 seconds, then hits the nearest exposed opponent on that ray. The 0.18-second beam fade deals no further damage. Offline, Ghostlight can interrupt every Mirror charge and the charged follow-up shots of the other skirmishers.
 
 ## Assigning variants to a map
 
@@ -44,6 +46,8 @@ The scale test cycles through 256 synthetic maps with 1,280 variants and 512 cha
 Map and tier together identify an enemy variant for late joiners. Keep client and arena catalog revisions in sync. Supporting multiple variants of one tier at once would require a way to distinguish them in multiplayer snapshots.
 
 ## Multiplayer weapon effects
+
+The optional `waves` list identifies Cantor shots by index in the existing projectile rows. The optional `lasers` list carries the Mirror's slot, horizontal direction, slope, unobstructed distance and time to fire. Negative time indicates the fading beam. Both lists let players joining mid-attack see the same path as the arena simulation.
 
 The arena repeats each player's latest shot for up to 240 ms in the optional `discharges` list. Each row carries the player's slot, shot time, weapon ID and left-pistol flag. A newer shot replaces the previous one. Observers use the shot time to play the animation and positional sound once, even if they missed the muzzle flash or the shooter ran out of ammo and switched weapons. Joining mid-shot does not replay the sound. Older arenas still use the flash and cooldown timers.
 
@@ -66,7 +70,7 @@ Each enemy WebP contains 20 columns and 15 rows of 160 × 128 tiles. Each tier o
 | 48–58 | Back | Same order as front right |
 | 59 | Reserved | Empty |
 
-The [enemy renderer](../src/map-art.js) selects the nearest 22.5° view relative to the observer. It projects four intermediate views and mirrors seven angles for the left side. Avoid lettering and other details that must stay on one side. Set the hunter’s visible forehead positions in `brows` and the [light anchors](../src/enemy-light.js) in source tile pixels. The renderer moves those points with the artwork.
+The [enemy renderer](../src/map-art.js) selects the nearest 22.5° view relative to the observer. It projects four intermediate views and mirrors seven angles for the left side. Avoid lettering and other details that must stay on one side. Set the variant’s fluid colors by enemy key in [blood.js](../src/blood.js). Align the face anchors in [execution-view.js](../src/execution-view.js) and the torso anchors in [map-art.js](../src/map-art.js) with the front hurt frame. The close-up and the fallen pieces share the torso anchor and cut angle. Set the hunter’s visible forehead positions in `brows` and the [light anchors](../src/enemy-light.js) in source tile pixels. The renderer moves those points with the artwork.
 
 Each direction plays four painted steps and four [intermediate poses](../src/enemy-motion.js). Grounded monsters bend their knees and lift the swinging foot. Flying variants fold their wings, bank or drift. Online, the client interpolates stride phase between snapshots while using the latest monster position and aim. Each direction also has separate ready, recovery, windup, strike, recoil and hurt poses. Angled recoveries and recoil use the stance as a base, and the collapse starts by buckling from the hurt pose. The last fall stage holds until the remains expire.
 

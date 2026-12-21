@@ -171,12 +171,20 @@ export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
    if(p===me||p.dead||p.air&&tier!==4||hypot(p.x-me.x,p.y-me.y)>11){
     strides[p.slot]=null;continue
    }
-   const s=strides[p.slot];
+   let s=strides[p.slot];
    if(!s||s.time!==strideTime||s.peer!==p.peer||s.tier!==tier||s.deaths!==p.deaths){
-    strides[p.slot]={x:p.x,y:p.y,z:p.z,time:clock,peer:p.peer,tier,deaths:p.deaths,
+    s=strides[p.slot]={x:p.x,y:p.y,z:p.z,time:clock,peer:p.peer,tier,deaths:p.deaths,
      left:.18+.07*(p.slot%5),last:-1,alternate:false};
-    continue
    }
+   // Short overlapping bursts follow the listener's movement. An interrupted
+   // flame falls silent without leaving a looping source behind.
+   const phase=p.torch?.phase;
+   if(phase&&(phase!==s.torch||phase==='burn'&&clock>=s.hiss)){
+    sound('torch-'+phase,phase==='vent'?.57:.95,p,me);
+    s.hiss=clock+.16
+   }
+   s.torch=phase;
+   if(s.time===clock)continue; // Fresh stride, including a round clock reset.
    const moved=hypot(p.x-s.x,p.y-s.y,tier===4?p.z-s.z:0);
    s.x=p.x;s.y=p.y;s.z=p.z;s.time=clock;
    // Ignore idle sway, small corrections and discontinuous portal travel.
@@ -230,6 +238,41 @@ export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
   }
   return {buffer,level:.95,tail:buffer.duration,last:-1}
  }
+ // A reedy double note for the Cantor and a short falling chirp for the Mirror.
+ function skirmisherShot(wave){
+  const rate=22050,buffer=ac.createBuffer(1,round(rate*(wave?.42:.23)),rate);
+  const out=buffer.getChannelData(0);
+  let phase=0;
+  for(let i=0;i<out.length;i++){
+   const t=i/rate;
+   const hz=wave?415+6*sin(36*t):180+1630*Math.exp(-24*t);
+   phase+=TAU*hz/rate;
+   const envelope=wave?(.65+.35*sin(39*t))*Math.exp(-4*t):Math.exp(-14*t);
+   out[i]=min(1,t*(wave?80:650))*envelope*
+    (.64*sin(phase)+.23*sin(phase*(wave?2:1.027))+.12*sin(3*phase))
+  }
+  return {buffer,level:.9,tail:buffer.duration,last:-1}
+ }
+ soundBank.set('wave',skirmisherShot(true));
+ soundBank.set('laser',skirmisherShot(false));
+ function torchNoise(phase){
+  const rate=22050,burn=phase==='burn',prime=phase==='prime';
+  const buffer=ac.createBuffer(1,round(rate*(burn?.24:prime?.5:.65)),rate);
+  const out=buffer.getChannelData(0);
+  let seed=217,low=0,body=0;
+  for(let i=0;i<out.length;i++){
+   const t=i/rate;
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+   const noise=seed/2147483648-1;
+   low+=.38*(noise-low);body+=.055*(low-body);
+   const hiss=noise-low;
+   const jet=burn?.63*hiss+2.3*body+.19*sin(TAU*97*t+low):
+    prime?(.48+t)*hiss+.16*sin(TAU*(620+530*t)*t):1.2*(low-body)*Math.exp(-5*t);
+   out[i]=Math.tanh(jet)*min(1,t*55)
+  }
+  return {buffer,level:burn?1.18:.97,tail:buffer.duration,last:-1}
+ }
+ for(const phase of ['prime','burn','vent'])soundBank.set('torch-'+phase,torchNoise(phase));
  soundBank.set('crush',crush());
  soundBank.set('rift',makeRiftSound(ac,false));
  soundBank.set('riftRear',makeRiftSound(ac,true));

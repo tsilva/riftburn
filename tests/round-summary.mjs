@@ -1,6 +1,9 @@
 import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import simulate from './simulation.cjs';
 import {createRoundSummary} from '../src/round-summary.js';
+import {createOfflineRecap} from '../src/offline-recap.js';
 
 const check=body=>simulate(`
  ${createRoundSummary}
@@ -73,3 +76,40 @@ test('personal records survive reloads, respect ties and isolate modes and maps'
  recap.start('public',0);recap.frag(2,1);recap.finish(p,order,'LOSS');
  recap.start('public',0);assert.deepEqual(recap.best,{frags:6,streak:2})
 `));
+
+test('offline countdown waits for a ready arena, advances once and stops on exit',()=>check(`
+ for(let i=0;i<layouts.length;i++){
+  startMatch(i);menu('end');
+  const level={id:nextMap()};
+  assert.equal(recapTime,5);
+  document.hidden=true;advanceRecap(10,level);assert.equal(recapTime,5);
+  document.hidden=false;
+  for(let n=4;n>0;n--){advanceRecap(1,level);assert.equal(recapTime,n)}
+  advanceRecap(1,level);assert.equal(mode,'menu');
+  level.cells={};
+  advanceRecap(.01,level);
+  const pilot=me;
+  advanceRecap(6,level);assert.equal(me,pilot);
+  assert.equal(mapId,(i+1)%layouts.length);
+  assert.equal(mode,'play');assert.equal(recap.result,null);
+  menu('end');menu();advanceRecap(6,level);assert.equal(mode,'menu');assert.equal(me,pilot)
+ }
+`));
+
+test('every ordered pair reuses the two arena illustrations across countdown ticks',()=>{
+ const arenas=JSON.parse(readFileSync('src/arenas.json','utf8'));
+ const images=new Map(arenas.map(({sheet})=>[sheet,readFileSync('src/'+sheet+'-gate.webp')]));
+ const noop=()=>{},layers=[],labels=[];
+ const g={save:noop,restore:noop,translate:noop,drawImage:noop};
+ const draw=createOfflineRecap({
+  surface:()=>({fillRect:noop,createLinearGradient:()=>({addColorStop:noop}),drawImage:image=>layers.push(image)}),
+  recapArt:{peek:sheet=>images.get(sheet)},rect:noop,heavy:noop,gradient:noop,txt:text=>labels.push(text)
+ });
+ for(const from of arenas)for(const to of arenas){
+  layers.length=labels.length=0;
+  for(const count of [5,4])draw(g,640,360,from,to,{outcome:'VICTORY',highlights:[]},[],count);
+  assert.equal(layers.length,2);
+  assert.equal(layers[0],images.get(from.sheet));assert.equal(layers[1],images.get(to.sheet));
+  assert.ok(labels.includes(from.name)&&labels.includes(to.name))
+ }
+});

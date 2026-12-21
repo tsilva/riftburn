@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createWeaponView,tintArmor,firingFrame} from '../src/weapon-view.js';
+import {createBlood} from '../src/blood.js';
+import arenas from '../src/arenas.json' with {type:'json'};
 import {createAirMotion} from '../src/air-motion.js';
 
 import {model as playerModel,modelAspect,tintedSprites} from '../src/models.js';
@@ -1239,7 +1241,10 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
    canvas:{width,height},drawImage(src){this.canvas.src=src},
    getImageData(){return {data:[]}},putImageData(){}
   }));
-  function render(tier,age,move='signature',landed=age>=.38,shake=true){
+  const blood=createBlood(1,()=>0);
+  function render(tier,age,move='signature',landed=age>=.38,shake=true,angle=move==='slice'?.34:-1){
+   const ink=blood.palette(arenas[map].enemies[tier-1]);
+   const rotations=[];
    const layers=[],poses=[],tiles=[],debris=[];let depth=0,rings=0,strokes=0,glows=0;
    let jolt=false;
    const g=new Proxy({
@@ -1250,7 +1255,7 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
      if(a>1)jolt=true
     },
     fillRect(...box){
-     if(!['#530518','#462324','#ff8b21','#ee2519','#ab0017','#ff5337'].includes(this.fillStyle))return;
+     if(depth!==1||this.fillStyle!==ink.rim)return;
      assert(box.every(v=>Number.isInteger(v)&&v%3===0),'Impact spray stays on the pixel grid');
      assert(box[2]>0&&box[3]>0);
      debris.push(box)
@@ -1260,11 +1265,12 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
      if(image.src)layers.push(image.src);
      else tiles.push(args)
     },
+    rotate(a){assert(Number.isFinite(a));rotations.push(a)},
     ellipse(){rings++},stroke(){strokes++}
    },{get:(target,key)=>target[key]??(()=>{})});
-   draw.execute(g,art,suit,tier,640,310,age,landed,shake,()=>glows++,move);
+   draw.execute(g,art,suit,tier,640,310,age,{landed,move,angle},shake,()=>glows++,ink);
    assert.equal(depth,0);
-   return {layers,poses,tiles,rings,strokes,glows,debris,jolt}
+   return {layers,poses,tiles,rings,strokes,glows,debris,jolt,rotations}
   }
   const signatures=new Set();
   for(let tier=1;tier<=5;tier++){
@@ -1288,14 +1294,22 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
    assert.deepEqual(hit.poses,render(tier,.43).poses);
    assert(!render(tier,.61).layers.length);
    signatures.add(JSON.stringify(hit.poses));
-   for(const move of ['uppercut','cleave']){
+   for(const move of ['uppercut','cleave','slice']){
     const windup=render(tier,.28,move),impact=render(tier,.4,move);
     assert.deepEqual(impact.poses,render(tier,.43,move).poses);
     assert.notDeepEqual(impact.poses,windup.poses);
     assert.notDeepEqual(impact.poses,hit.poses);
     assert.notDeepEqual(impact.poses,render(tier,.5,move).poses);
     assert.equal(impact.layers.includes(art.cuts[1]),move==='cleave');
-    assert.equal(impact.tiles.length,move==='cleave'?2:1);
+    assert.equal(impact.layers.includes(art.cuts[2]),move==='slice');
+    assert.equal(impact.tiles.length,move==='uppercut'?1:2);
+    if(move==='slice'){
+     const reverse=render(tier,.4,move,true,true,-.42);
+     assert.equal(reverse.rotations.filter(a=>a===-.42).length,2,'Cut plane and flash');
+     assert.equal(reverse.rotations.filter(a=>a===.42).length,2,'Both sprites undo the tilt');
+     assert.notDeepEqual(reverse.poses,impact.poses);
+     assert.notDeepEqual(reverse.debris,impact.debris)
+    }
     assert.equal(impact.rings,move==='uppercut'?1:0);
     const pending=render(tier,.365,move,false);
     assert.equal(pending.debris.length,0);
