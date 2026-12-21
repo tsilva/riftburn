@@ -39,4 +39,4 @@ Other players can see your nickname, and it may appear in **High Scores**. Choos
 
 Each weapon has its own synthesized sound layers. The game also uses samples from [FreeDM 0.13.0](https://github.com/freedoom/freedoom/releases/tag/v0.13.0). The [Freedoom copyright and license](public/Freedoom.txt) travel with both builds.
 
-The game includes ten English announcer clips rendered offline with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) and processed with FFmpeg. Both builds play the finished clips locally.
+Both builds play ten English announcer clips locally. Online matches add 13 countdown calls. All clips were rendered offline with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) and processed with FFmpeg.

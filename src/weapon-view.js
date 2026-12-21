@@ -545,6 +545,11 @@ function mechanism(g,gun,width,height,tip,age,charge,time,fire){
  }
  g.restore()
 }
+// Continue the leather below the second band, even on a high grab.
+function bracer(g,bronze,span,wrist,length){
+ g.drawImage(bronze,720,260,102,45,-span*.43,wrist+span*.49,span*.86,length);
+ g.drawImage(bronze,700,201,142,144,-span/2,wrist-8,span,span*.86)
+}
 function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,charge,time,bronze){
  const {fire}=weapon,dual=gun===5,scatter=gun===0;
  const t=dual?(reload-(side===1?0:16))*1.65:reload;
@@ -587,13 +592,8 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
  g.save();g.translate(x,y);g.rotate(angle);
  // Extend the cuff below the HUD while the gun rises or tilts.
  const wrist=height-tip+action;
- if(bronze){
-  const span=36*carry.depth*heldScale;
-  // Continue the leather below the second band. Both forearms are
-  // visible down to the lower edge when the pistols spread apart.
-  g.drawImage(bronze,720,260,102,45,-span*.43,wrist+span*.49,span*.86,120);
-  g.drawImage(bronze,700,201,142,144,-span/2,wrist-8,span,span*.86)
- }else g.drawImage(hand,0,hand.height-6,hand.width,6,-width/2,wrist-1,width,85);
+ if(bronze)bracer(g,bronze,36*carry.depth*heldScale,wrist,120);
+ else g.drawImage(hand,0,hand.height-6,hand.width,6,-width/2,wrist-1,width,85);
  g.drawImage(hand,0,cut,hand.width,hand.height-cut,-width/2,seam,width,height-collar);
  const barrel=width*(1+slide*.055);
  if(gun===2&&age<6){
@@ -790,8 +790,9 @@ export function createWeaponView(surface,collectibles,bronze){
   if(grappling)muzzle.glove=paint(weapon.reload[player.cable.age<player.cable.cast*.78?0:5]);
   return muzzle
  }
+ const sleeve=bronze&&((g,span)=>bracer(g,bronze,span,0,360));
  drawWeapon.execute=(g,art,palette,tier,w,h,age,finish,shake,glow,ink)=>{
-  drawExecution(g,art,painter(equipment[6],palette),tier,w,h,age,finish,shake,glow,ink)
+  drawExecution(g,art,painter(equipment[6],palette),tier,w,h,age,finish,shake,glow,ink,sleeve)
  };
  drawWeapon.prepare=(gun,palette)=>{
   const weapon=equipment[gun],paint=painter(weapon,palette);

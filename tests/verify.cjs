@@ -160,7 +160,9 @@ require('./simulation.cjs')(`
 const resize=source.slice(source.indexOf('let g=ctx,'),source.indexOf('resize();addEventListener'));
 const point=source.slice(source.indexOf('function point(e)'),source.indexOf('function locate(e)'));
 require('./simulation.cjs')(`
- const ctx={};
+ const ctx={scale(x,y){assert.equal(x,y);this.detail=x}};
+ document.createElement=()=>({getContext(){return {canvas:this}}});
+ let devicePixelRatio=1;
  ${resize}
  ${point}
  for(const [width,height] of [[1387,773],[998,540],[880,585],[1024,768],[844,390]]){
@@ -170,6 +172,7 @@ require('./simulation.cjs')(`
    menuCanvas=menu;resize();
    assert.equal(ctx.imageSmoothingEnabled,false);
    if(menu){
+    assert.equal(scene,ctx);assert.equal(ctx.detail,1);
     assert(W>=640&&H>=360);
     assert(Number.isInteger(OX)&&Number.isInteger(OY));
     const [x,y]=point({clientX:(OX+120)*width/W,clientY:(OY+171)*height/H});
@@ -177,8 +180,21 @@ require('./simulation.cjs')(`
    }else{
     assert.equal(H,round(max(360,550/(width/height))));
     assert.equal(W,round(H*(width/height)))
+    assert.equal(scene.canvas.width,W);
+    assert.equal(scene.canvas.height,H);
+    assert.equal(screenEl.width,W*ctx.detail);
+    assert.equal(screenEl.height,H*ctx.detail);
+    assert.equal(scene.imageSmoothingEnabled,false);
    }
   }
+ }
+ menuCanvas=false;
+ screenEl.clientWidth=640;screenEl.clientHeight=360;
+ for(const density of [1,2,3,4,1]){
+  devicePixelRatio=density;resize();
+  assert.equal(ctx.detail,min(3,density));
+  assert.equal(scene===ctx,density===1);
+  assert.equal(W,640);assert.equal(H,360)
  }
  console.log('Whole-pixel menus, pointer mapping and gameplay resolution passed')
 `);
@@ -470,7 +486,7 @@ require('./simulation.cjs')(`
    assert(z<.1,'Only floor warnings belong outside the attack pose');
    marks++;return {x,y,z}
   },()=>assert.fail('Unexpected floating sprite during '+kind),false);
-  assert.equal(marks>0,kind==='tusk'||kind==='piston')
+  assert.equal(marks>0,kind==='piston')
  }
  console.log('Painted windups preserve the charge lane and slam warning without floating weapons')
 `);
@@ -601,7 +617,7 @@ require('./simulation.cjs')(`
  ${lightingSource}
  ${source.slice(source.indexOf('let frame,depth'),source.indexOf('// Art follows activation'))}
  ${source.slice(source.indexOf('const testColor='),source.indexOf('function drawBadges'))}
- ${source.slice(source.indexOf('let lavaSea,'),source.indexOf(' if(reduced){'))}
+ ${source.slice(source.indexOf('let lavaSea,'),source.indexOf(' g=scene;'))}
  }
  ${require('node:fs').readFileSync('src/blood.js','utf8').replace('export ','')}
  bloodArt=createBlood(D,surfaceZ);

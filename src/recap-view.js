@@ -2,8 +2,10 @@
 // destination, keeping names, scores and the clock out of the artwork.
 export function createRecapView({surface,rect,txt,heavy,trophy,gradient,bone,gold,fire,recapArt}){
  let backdrop;
- function compose(w,h,from,to){
-  const c=surface(w,h),center=Math.round(w*.75);
+ function compose(w,h,from,to,scale){
+  const c=surface(w*scale,h*scale),center=Math.round(w*.75);
+  if(scale>1)c.scale(scale,scale);
+  c.imageSmoothingQuality='high';
   const size=Math.max(h,Math.round(w*.56));
   const top=Math.round((h-size)*.35);
   const left=center-Math.round(size/2);
@@ -21,21 +23,24 @@ export function createRecapView({surface,rect,txt,heavy,trophy,gradient,bone,gol
   const shade=c.createLinearGradient(0,0,w*.5,0);
   shade.addColorStop(0,'#0e0609');shade.addColorStop(.64,'#0e0609ee');shade.addColorStop(1,'#0e060900');
   c.fillStyle=shade;c.fillRect(0,0,w,h);
-  const floor=c.createLinearGradient(0,h*.57,0,h*.85);
-  floor.addColorStop(0,'#06040a00');floor.addColorStop(1,'#06040aa8');
+  const floor=c.createLinearGradient(0,h/2+17,0,h/2+118);
+  floor.addColorStop(0,'#06040a00');floor.addColorStop(.52,'#06040a95');floor.addColorStop(1,'#06040ae0');
   c.fillStyle=floor;c.fillRect(0,0,w,h);
-  return {canvas:c.canvas,w,h,from,to}
+  return {canvas:c.canvas,w,h,from,to,scale}
  }
  function caption(x,y,label){
   const half=label.length*5+5;
   for(const s of [-1,1])rect(x+s*(half+13)-13,y+4,26,1,gold);
   txt(label,x,y,1.25,'#ffce75','center',1,2)
  }
- return function draw(g,w,h,current,next,result,rows,count){
+ function draw(g,w,h,current,next,result,rows,count){
+  // Composite once at the screen's backing resolution. Keep the score
+  // layout in logical pixels and copy the finished painting one to one.
+  const detail=g.canvas?g.canvas.width/w:1;
   const from=recapArt.peek(current.sheet),to=recapArt.peek(next.sheet);
-  if(!backdrop||backdrop.w!==w||backdrop.h!==h||backdrop.from!==from||backdrop.to!==to)
-   backdrop=compose(w,h,from,to);
-  g.drawImage(backdrop.canvas,0,0);
+  if(!backdrop||backdrop.w!==w||backdrop.h!==h||backdrop.scale!==detail||backdrop.from!==from||backdrop.to!==to)
+   backdrop=compose(w,h,from,to,detail);
+  g.drawImage(backdrop.canvas,0,0,w,h);
   g.save();
   // Keep the entire ranked list visible, including the last seat in a
   // 32-player private room. Read down the left column before the right.
@@ -95,4 +100,6 @@ export function createRecapView({surface,rect,txt,heavy,trophy,gradient,bone,gol
   heavy(count,gate,295,3.3,gradient(295,24,'#ffe781',gold),'center');
   g.restore()
  }
+ draw.release=()=>{backdrop=null};
+ return draw
 }

@@ -6,6 +6,34 @@ const samples=require('../src/sounds.json');
 const [origin,rate,level,tail,data]=samples.railgun;
 const pcm=Buffer.from(data,'base64');
 const assert=require('node:assert/strict');
+const countdown=require('../src/countdown.json');
+const milestones=[40,30,20,10,9,8,7,6,5,4,3,2,1].map(n=>'TIME '+n);
+assert.deepEqual(Object.keys(countdown),milestones);
+assert.equal(new Set(Object.values(countdown)).size,milestones.length);
+simulate(`
+ const calls=${JSON.stringify(milestones)},events=[],bus={},ac={state:'running',currentTime:1,
+  createGain:()=>({gain:{},connect(){}}),
+  createBufferSource:()=>({connect(){},start(){events.push(this.buffer.title)},stop(){}})};
+ ${source.slice(source.indexOf('const voices=new Map()'),source.indexOf('function loadSamples('))}
+ for(const title of [...calls,'REVENGE','DROP INBOUND'])voices.set(title,{title,duration:.7});
+ startMatch();secondsLeft=40;callAnnouncer();assert.equal(events.length,0);
+ room={ready:true};roundId=3;
+ for(secondsLeft=41;secondsLeft>=0;secondsLeft--){
+  if(secondsLeft===10)medal={title:'REVENGE',time:clock,pierced:3};
+  if(secondsLeft===5)powerDrop={kind:'BERSERK',until:clock+dropWarning};
+  callAnnouncer();callAnnouncer()
+ }
+ assert.deepEqual(events,calls);
+ nextIn=4;secondsLeft=3;callAnnouncer();assert.deepEqual(events,calls);
+ nextIn=0;roundId++;powerDrop=null;medal=null;events.length=0;
+ for(const left of [31,29,30,21,20,8,7,6,5,4,3,2,1]){
+  secondsLeft=left;opts.voice=left===7?0:1;opts.sound=left===5?0:1;
+  document.hidden=left===3;ac.state=left===2?'suspended':'running';
+  callAnnouncer()
+ }
+ assert.deepEqual(events,['TIME 20','TIME 8','TIME 6','TIME 4','TIME 1']);
+ console.log('Timed calls follow the online clock once per second, skip stale updates and respect mute')
+`);
 assert.equal(origin,'RIFTBURN_RAILGUN');
 assert.equal(pcm.length,Math.round(rate*tail));
 assert(level>0&&pcm.subarray(0,rate*.01).some(v=>Math.abs(v-128)>80));

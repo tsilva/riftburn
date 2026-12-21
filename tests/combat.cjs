@@ -763,11 +763,11 @@ simulate(`
  takeWeapon(shooter,4);shooter.cool=me.immune=me.armor=0;
  me.gun=4;me.angle=0;keys.KeyJ=true;
  // Same shot on a narrow canvas and a standard landscape canvas.
- screenEl.width=550;screenEl.height=550;
+ W=550;H=550;screenEl.width=screenEl.height=1100;
  const narrow=arena.controls();assert.deepEqual(narrow.slice(8),[550,500]);
  arena.input('other',narrow);remote(shooter,.01);
  assert.equal(me.hp,100);assert.equal(shooter.arc.targets.length,0);
- screenEl.width=640;screenEl.height=360;shooter.cool=0;
+ W=640;H=360;screenEl.width=1920;screenEl.height=1080;shooter.cool=0;
  arena.input('other',arena.controls());remote(shooter,.01);
  assert.equal(me.hp,30);assert(shooter.arc.targets.includes(me));
  console.log('Arena uses the coil shooter’s viewport and preserves legacy controls')

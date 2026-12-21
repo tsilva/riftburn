@@ -103,17 +103,21 @@ const heads=[
 
 export function mapSprites(id,monsters,gear,surface){
  const enemy=enemyViews(monsters,id);
- const hurt=tier=>enemy({x:0,y:0,angle:0,hurt:1},{x:1,y:0},tier);
- function drawSevered(g,head,ink){
-  const {sheet,x,y,width:w,height:h}=hurt(3);
+ // Close-ups keep the world frame's registration at four times the density.
+ // Debris on the floor always uses the ordinary sheet.
+ const hurt=(tier,closeups)=>closeups?
+  {sheet:closeups,x:(tier-1)*cellWidth*4,y:0,width:cellWidth*4,height:cellHeight*4}:
+  enemy({x:0,y:0,angle:0,hurt:1},{x:1,y:0},tier);
+ function drawSevered(g,head,ink,tile=hurt(3)){
+  const {sheet,x,y,width:w,height:h}=tile;
   const outline=heads[id], [l,top]=outline[0],[r,bottom]=outline.at(-1);
   g.save();
   g.beginPath();
-  if(!head)g.rect(0,0,w,h);
+  if(!head)g.rect(0,0,cellWidth,cellHeight);
   g.moveTo(l,top);
   for(const [u,v] of outline)g.lineTo(u,v);
   g.closePath();g.clip('evenodd');
-  g.drawImage(sheet,x,y,w,h,0,0,w,h);
+  g.drawImage(sheet,x,y,w,h,0,0,cellWidth,cellHeight);
   for(let u=l;u<r;u++){
    const v=Math.round(top+(bottom-top)*(u-l)/(r-l));
    g.fillStyle=u%3?ink.dark:ink.body;

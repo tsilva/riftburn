@@ -12,6 +12,7 @@ const media={'iron-vespers':'data:audio/mpeg;base64,'+readFileSync('src/iron-ves
 for(const {sheet,track} of arenas){
   media[sheet+'-gate']??='data:image/webp;base64,'+readFileSync('src/'+sheet+'-gate.webp','base64');
   media[sheet+'-art']??='data:image/webp;base64,'+readFileSync('src/'+sheet+'-enemies.webp','base64');
+  media[sheet+'-closeups']??='data:image/webp;base64,'+readFileSync('src/'+sheet+'-closeups.webp','base64');
   media[track]??='data:audio/mpeg;base64,'+readFileSync('src/'+track+'.mp3','base64')
 }
 const art = read('src/match-art.js').replaceAll('export ', '')
@@ -70,9 +71,11 @@ const code = read('src/game.js')
     .replaceAll('export ', '')+'\nreturn {createWeaponView,firingFrame,model,modelAspect,mapSprites,pickupFrames,equipArt,collectibleArt}})())')
   .replace("import {matchLoader} from './match-loader.js';", () => read('src/match-loader.js').replace('export ', ''))
   .replace("import {rosterLoader} from './match-art.js';", () => art)
+  .replace("import('./countdown.json')", 'Promise.resolve({default:{}})')
   .replace("import('./power-effects.js')", () => 'Promise.resolve({createPowerEffects:'+read('src/power-effects.js').replace('export ', '')+'})')
   .replace("import('./match-audio.js')", () => 'Promise.resolve({bakeSpatialSounds:'+read('src/spatial-audio.js').replace('export ', '')+',forgeShot:'+read('src/weapon-audio.js').replace('export ', '')+',calls:'+read('src/announcer.json')+',samples:'+JSON.stringify(sounds)+'})')
   .replace("import {tintedSprites} from './tinted-sprites.js';", () => read('src/tinted-sprites.js').replaceAll('export ', ''))
+  .replace("import('./rotation-art.js')", () => 'Promise.resolve((()=>{'+read('src/rotation-art.js').replaceAll('export ', '')+'\nreturn {createEnvironment}})())')
   .replace("import('./environments.js')", () => 'Promise.resolve((()=>{'+read('src/environments.js')
     .replace("export {attackArt} from './attack-art.js';", () => read('src/attack-art.js'))
     .replace("export {matchPanel} from './match-panel.js';", () => read('src/match-panel.js'))
@@ -88,7 +91,7 @@ const code = read('src/game.js')
       .replace("import {drawControlPrompt} from './control-prompt.js';", ''))
     .replace("export {badgeAnchor,badgeBoxes,badgeLoadout} from './badges.js';", () => read('src/badges.js'))
     .replace("export {launchArt} from './launch-art.js';", () => read('src/launch-art.js'))
-    .replaceAll('export ', '')+'\nreturn {attackArt,plumeFrames,matchPanel,lightScale,bakeLights,weaponLights,king,animateChamber,relicFrames,createRecapView,createRoundSummary,createBlood,createCathedral,createEnvironment,createLava,launchArt,drawCable,createEnemyLighting,combatHints,drawCombatHud,drawMeters,highlightEnemy,bloodSplash,badgeAnchor,badgeBoxes,badgeLoadout}})())')
+    .replaceAll('export ', '')+'\nreturn {attackArt,plumeFrames,matchPanel,lightScale,bakeLights,weaponLights,king,animateChamber,relicFrames,createRecapView,createRoundSummary,createBlood,createCathedral,createLava,launchArt,drawCable,createEnemyLighting,combatHints,drawCombatHud,drawMeters,highlightEnemy,bloodSplash,badgeAnchor,badgeBoxes,badgeLoadout}})())')
   .replace("import {renderScale,depthLookup} from './render-scale.js';", () => read('src/render-scale.js').replaceAll('export ', ''))
   .replace("import {offerMonitoring} from './monitoring.js';", '')
   .replace(/^if \(import\.meta\.env\.PROD\) offerMonitoring.*$/m, '')

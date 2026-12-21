@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 
 module.exports = checks => {
   vm.runInNewContext('Math.random = () => rng();\n' + simulation + checks, {
-    screenEl: {width: 640, height: 360, style: {}, setAttribute() {}}, document: {}, gold: 'gold',
+    W: 640, H: 360, screenEl: {width: 640, height: 360, style: {}, setAttribute() {}}, document: {}, gold: 'gold',
     sound() {}, assert, console
   }, {timeout: 30000});
 };

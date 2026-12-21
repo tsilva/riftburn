@@ -64,6 +64,8 @@ Watch for **JOINED** and **LEFT** messages as pilots come and go. An AI pilot us
 
 Each of the next four human players reduces the total number of fighters by one, down to eight. At eight people the monsters are gone, though AI pilots may still be finishing their visits. Monsters return as people leave. Older clients limit monster slots to the first eight seats.
 
+In public and private matches, the announcer calls 40, 30 and 20 seconds left, then counts down from 10 to 1. The final countdown takes priority over spoken awards. You can still see the award banners. Turn off **Announcer** in **Options** to silence the voice.
+
 When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
 
 If the arena service is unavailable after four connection attempts, choose **Try Again** to retry or **Main Menu** to go back.
@@ -126,7 +128,7 @@ In solo and online play, enemies go after a visible player whose spawn shield is
   - **Clamp** opens its metal jaws, then snaps them shut. Step back before the crunch.
 - **Charger (2)** hits hard and leaves a short opening to fight back. Swarms and chargers leave guns and ammo alone.
   - **Penitent** rushes into reach and draws back a glowing fist. Back out of arm’s reach to avoid the wide swing.
-  - **Tusk** lowers its horns. Step outside the red lines. If it hits a wall, it stuns itself for just over a second, long enough for a Glory Kill.
+  - **Tusk** lowers its horns. When the tips flare, sidestep beyond the glowing pink edges on the ice. The chevrons point along the charge. If Tusk hits a wall, it stuns itself for just over a second, long enough for a Glory Kill.
   - **Piston** raises both arms and pounds the floor. Jump as the orange ring reaches you.
 - **Skirmisher (3)** closes to within four meters and sidesteps after firing. Each map has a different attack.
   - **Cantor** plays a double note and sends expanding red rings toward you. Strafe as soon as the first ring appears. The whole area inside that ring can hit you once. The smaller rings are echoes.
@@ -408,7 +410,9 @@ Turn on **CRT Scanlines** in **Options** for a subtle striped display. It starts
 
 Walls, rooftops and steps cast pixelated shadows. Torches, ice, furnaces and lift pads tint nearby surfaces. Shots and explosions briefly light the scenery. Up to six nearby weapon lights can appear at once.
 
-Scenery resolution adapts automatically to keep movement smooth. On slower devices, busy fights can also reduce weather particles, projectile trails and glow. Players, weapon sights, names and the HUD stay at their original resolution. The game restores scenery detail when frame times improve.
+Scenery resolution adapts automatically to keep movement smooth. On slower devices, busy fights can also reduce weather particles, projectile trails and glow. The game restores scenery detail when frame times improve.
+
+Your hands and weapons render separately from the scenery, with up to three times the detail along each axis on larger or high-density screens. Glory Kills use the same glove proportions as reloads and higher-resolution poses for all 15 monsters. Changes in scenery detail leave players, names, sights and the HUD unaffected.
 
 ## Development
 

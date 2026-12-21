@@ -143,6 +143,18 @@ test('every ordered pair reuses the two arena illustrations across countdown tic
  }
 });
 
+test('recaps retain the canvas pixel density across resize and release the cached painting',()=>{
+ const sizes=[],noop=()=>{};
+ const g={canvas:{width:1280},save:noop,restore:noop,translate:noop,drawImage:(img,x,y,w,h)=>assert.deepEqual([x,y,w,h],[0,0,640,360])};
+ const draw=createRecapView({
+  surface:(w,h)=>{sizes.push([w,h]);return {scale:(x,y)=>assert.equal(x*640,w),fillRect:noop,createLinearGradient:()=>({addColorStop:noop})}},
+  recapArt:{peek:noop},rect:noop,gradient:noop,txt:noop,heavy:noop
+ });
+ const tick=()=>draw(g,640,360,arenas[0],arenas[1],{outcome:'DRAW'},[],3);
+ tick();tick();g.canvas.width=1920;tick();draw.release();tick();
+ assert.deepEqual(sizes,[[1280,720],[1920,1080],[1920,1080]])
+});
+
 test('public and private standings fit both columns even before gateway art arrives',()=>{
  const noop=()=>{},calls=[];
  const g={save:noop,restore:noop,translate:noop,drawImage:noop};

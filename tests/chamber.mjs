@@ -3,6 +3,24 @@ import assert from 'node:assert/strict';
 import {createBlood} from '../src/blood.js';
 import {animateChamber,king,relicFrames,plumeFrames} from '../src/relics.js';
 import {matchPanel} from '../src/match-panel.js';
+import {tuskLane} from '../src/rotation-art.js';
+
+test('Tusk paints the swept width only up to the first blocker on its own level',()=>{
+ const p={x:2,y:3,z:0,angle:0,strike:{age:-.48}};
+ const sample=()=>tuskLane(p,.48,7.04,x=>x<5);
+ const mark=sample();
+ assert(mark(3.75,3,0));
+ assert(mark(3.75,3.66,0));
+ assert.equal(mark(3.75,3.71,0),0);
+ assert.equal(mark(3.75,3,1),0);
+ assert.equal(mark(1.75,3,0),0);
+ assert.equal(mark(5.75,3,0),0);
+ p.strike.age=-.2;
+ assert.notEqual(sample()(3.75,3,0),mark(3.75,3,0));
+ p.angle=Math.PI/2;
+ const turned=tuskLane(p,.48,2,()=>true);
+ assert(turned(2,4.75,0));assert.equal(turned(2,5.75,0),0)
+});
 
 test('all chambers have eight weather frames, isolated animated tiles and reversible skies',()=>{
  const draw={};

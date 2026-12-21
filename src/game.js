@@ -33,15 +33,30 @@ let seed=5583;function rng(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;retur
 const rand=()=>Math.random();
 const choice=arr=>arr[floor(rand()*arr.length)];
 function surface(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true})}
-let g=ctx,W,H,OX,OY,menuTransform,menuCanvas=true,showingRecap=false;
+let g=ctx,scene=ctx,W,H,OX,OY,menuTransform,menuCanvas=true,showingRecap=false;
 function resize(){
  const a=max(1,screenEl.clientWidth)/max(1,screenEl.clientHeight);
  // Keep every one-pixel glyph stroke, including the cached score panel.
  const full=menuCanvas||showingRecap;
  const h=round(max(360,(full?640:550)/a));
  const w=max(full?640:0,round(h*a));
- if(W===w&&H===h)return;
- W=screenEl.width=w;H=screenEl.height=h;
+ // Three samples per axis preserve the 264px weapon art at a ~100px
+ // logical height. Bound the final pass on wide and high-density screens.
+ const detail=menuCanvas&&!showingRecap?1:max(1,min(3,Math.ceil(screenEl.clientHeight*devicePixelRatio/h),
+  floor(sqrt(2600000/(w*h)))));
+ if(W===w&&H===h&&screenEl.width===w*detail)return;
+ W=w;H=h;
+ screenEl.width=w*detail;screenEl.height=h*detail;
+ ctx.scale(detail,detail);
+ // Keep depth tests, cloak sampling and the adaptive scenery pass on
+ // the original grid. Only composite at display resolution after actors.
+ if(detail===1)scene=ctx;
+ else{
+  const layer=document.createElement('canvas');
+  layer.width=w;layer.height=h;
+  scene=layer.getContext('2d',{alpha:false});
+  scene.imageSmoothingEnabled=false;scene.lineJoin='round'
+ }
  OX=round((W-640)/2);OY=round((H-360)/2);
  menuTransform=null;
  ctx.imageSmoothingEnabled=false;ctx.lineJoin='round';
@@ -458,7 +473,7 @@ function stud(x,y){rect(x-1,y-1,3,3,'#140f12');rect(x-1,y-1,2,2,'#766962');rect(
 // original texture seed independent of menu animations and other sprites.
 const cathedralSeed=seed;
 let scenery,combatHint,landmarks;
-function environment(theme){
+function environment(theme,createEnvironment){
  const previous=g,previousSeed=seed;
  seed=theme===0?cathedralSeed:theme===1?81729:43176;
  function paint(w,h,draw,noise){
@@ -466,7 +481,7 @@ function environment(theme){
  }
  try{
   const draw={paint,rect,poly,gradient,line,bevel,glow,circ,stud,txt,rng,skull,rgb,clamp};
-  const art=theme===0?scenery.createCathedral(draw):scenery.createEnvironment(theme===1,draw);
+  const art=theme===0?scenery.createCathedral(draw):createEnvironment(theme===1,draw);
   art.theme=theme;
   art.cycle=scenery.animateChamber(art,theme);
   art.relic=scenery.relicFrames(theme,landmarks,surface);
@@ -1429,7 +1444,7 @@ const arena={
    if(hookAim){[data[3],data[4]]=hookAim;hookAim=null}
   }
   // Only the coil needs the shooter's viewport. Older arenas require eight fields.
-  if(canSendArcView&&me.gun===4)data.push(screenEl.width,screenEl.height-50);
+  if(canSendArcView&&me.gun===4)data.push(W,H-50);
   held=cancelFire=dashPressed=fangPressed=false;return data
  },
  input(peer,data){
@@ -4284,7 +4299,7 @@ function fireGun(p,a,k,charge){
  // Use the unshaken view at fire time. Legacy peers use the standard 640x360 canvas.
  let view,cs,sn;
  if(k===4){
-  view=p===me?lens(screenEl.width,screenEl.height-50,pitch):lens(p.cmd?.[8]??640,p.cmd?.[9]??310,pitch);
+  view=p===me?lens(W,H-50,pitch):lens(p.cmd?.[8]??640,p.cmd?.[9]??310,pitch);
   cs=cos(a);sn=sin(a)
  }
  // Keep level auto-aim for keyboard play. When aiming steeply, don't let
@@ -4867,16 +4882,9 @@ function projectStrike(p,segment,project,compact){
  const a=p.angle,dx=cos(a),dy=sin(a),z=p.z;
  const at=(d,b=0)=>({x:p.x+d*dx-b*dy,y:p.y+d*dy+b*dx});
  // The attack poses already include the claws, jaws, gauntlets and horns.
- // Only the charge lane, ground warnings and exhaust live outside the body.
+ // The floor renderer paints the windup. Exhaust follows the moving tusks.
  if(kind==='tusk'){
-  for(const side of [-1,1]){
-   if(age<0){
-    for(let i=0;i<14;i++){
-     const d=.32+i*.46,left=at(d,.48*side),right=at(d+.31,.48*side);
-     segment(segment(null,left.x,left.y,z+.065),right.x,right.y,z+.065,'#ff6041',.025,.94)
-    }
-   }else project(at(-.4,.31*side),z+.21,.58,items.steam,{jet:true})
-  }
+  if(age>=0)for(const side of [-1,1])project(at(-.4,.31*side),z+.21,.58,items.steam,{jet:true})
  }else if(kind==='piston'){
   if(age<0)floorArc(p,.72-.23*clamp(1+age/attacks.piston[0]),0,TAU,'#ff9522',.025,segment,20)
  }else if(kind==='bellows'&&age>=0){
@@ -4985,6 +4993,9 @@ function drawSprite(img,X,Y,wide,s){
 // Each start is centered on a flat tile. Sample the opening in that tile's
 // world coordinates so it shares the floor's perspective and occlusion.
 const floorRifts=Array(N*N).fill(null);
+function chargeClear(x,y,z){
+ return free(x,y)&&standingZ(x,y,activeLevel,playerRadius,z+.181)<=z+.181&&headroom(x,y,z)>=z
+}
 function riftSurface(p){
  const {point,remaining=p.dead}=p.rift,t=clamp(1-remaining/riftTime);
  const open=min(1,.15+t*4,(1-t)*6);
@@ -5046,7 +5057,9 @@ function statusHeight(){
 }
 function clipArms(){
  // End the arms behind the lowered health and armor bars.
- g.save();g.beginPath();g.rect(0,0,W,H-statusHeight()*.22);g.clip()
+ g.save();g.beginPath();g.rect(0,0,W,H-statusHeight()*.22);g.clip();
+ g.imageSmoothingEnabled=true;
+ g.imageSmoothingQuality='medium'
 }
 function deathView(m,w,h,age){
  const size=h/310;
@@ -5118,6 +5131,14 @@ function renderView(m,look,quality,warmCells){
   floorRifts[floor(x)+floor(y)*N]=rift
  }
  const ice=layout.theme===1,mill=layout.theme===2;
+ let lanes;
+ if(ice&&!warmCells&&!arenaWaiting())for(const p of players){
+  if(p.dead||p.strike?.kind!=='tusk'||p.strike.age>=0)continue;
+  const [wind,duration]=attacks.tusk;
+  const slow=clamp((p.frostUntil??0)-clock+p.strike.age,0,duration);
+  (lanes??=[]).push(layout.art.tuskLane(p,wind,8*(duration-slow*(1-frostSpeed)),chargeClear));
+  dynamic=true
+ }
  const {cycle,horizon,relic}=layout.art;
  const tick=floor(clock*8),beat=quality<.4?tick-(tick%2):tick;
  const wallMarks=stains?.walls.size?stains.walls:null;
@@ -5208,7 +5229,9 @@ function renderView(m,look,quality,warmCells){
    // Fade long walls toward the local skylight in two distinct bands.
    ray.lt=((ray.lt&0x3feffbfe)>>>1)+(d>13?0x0380bc2a:0x0430fc3c)
   }
-  ray.col=tex[kind];
+  // Alternate adjacent foundry bays without changing collision or map IDs.
+  const bay=mill&&kind==='B'?(bx+by*3)&3:0;
+  ray.col=bay===2?tex.valve:bay?tex.vent:tex[kind];
   const faceKey=cell.tileIndex*4+2*side+Number(facing<0);
   ray.damage=wallMarks&&cell.solid?wallMarks.get(faceKey):null;
   ray.blood=wallBlood&&cell.solid?wallBlood.get(faceKey):null;
@@ -5257,6 +5280,10 @@ function renderView(m,look,quality,warmCells){
  function floorPixel(cell,idx,t,ax,ay){
   const {kind,top,plateArt}=cell;
   const x=m.x+t*ax,y=m.y+t*ay,rift=floorRifts[cell.tileIndex];
+  if(lanes&&!cell.ceiling)for(let i=0;i<lanes.length;i++){
+   const pixel=lanes[i](x,y,top);
+   if(pixel)return pixel
+  }
   if(rift&&!cell.ceiling&&top===terrain[idx%(D*D)]){
    const pixel=riftPixel(rift,x,y);
    if(pixel)return pixel
@@ -5456,13 +5483,14 @@ function renderView(m,look,quality,warmCells){
   else Object.assign(backdrop,{frame,beat,level:activeLevel,blood:stains?.revision,x:m.x,y:m.y,eye,angle:a,pitch:look,mid,f});
  }
  if(warmCells)return;
+ g=scene;
  if(reduced){
   if(!cached)reduced.putImageData(frame,0,0);
   g.drawImage(reduced.canvas,0,0,w,H)
  }else g.putImageData(frame,0,0);
  // Keep the architecture and status overlay, but never draw stale actors,
  // pickups or shots during a connection retry or the between-map countdown.
- if(arenaWaiting()){hud(h);return}
+ if(arenaWaiting()){presentScene();hud(h);return}
  const list=[],labels=[],fighters=[];
  const meleeReady=!m.dead&&!m.finish&&!m.pound&&(!room||canSlash)&&!(m.ready?.[fang]>clock||m.meleeLocked);
  const focus=meleeReady&&finishTarget(m);
@@ -5840,6 +5868,9 @@ function renderView(m,look,quality,warmCells){
   if(anchor)labels.push({anchor,q,marked:identity(q)===revengeTarget})
  }
  if(labels.length)drawBadges(labels,w,h);
+ g.restore();
+ presentScene();
+ g.save();
  let pickupAge,ready;
  if(!m.dead){
  const size=h/310;
@@ -5906,6 +5937,10 @@ function renderView(m,look,quality,warmCells){
  deathView(m,w,h,fall)
  }
  g.restore();hud(h,pickupAge,ready,meleeReady,focus,close);return !cached
+}
+function presentScene(){
+ g=ctx;
+ if(scene!==ctx)ctx.drawImage(scene.canvas,0,0,W,H)
 }
 // Scores need only the faces. Load the directional suits on match entry.
 let pilotRow,pilotLoad,suitArt;
@@ -6389,11 +6424,26 @@ function audioInit(){
 const soundBank=new Map();
 const voices=new Map();
 let speaking,lastDropCall,dropVoice;
+function timeCall(){
+ if(!room?.ready||nextIn||secondsLeft<=0){
+  if(speaking?.timed)speaking.stop();
+  return
+ }
+ if(room.timedRound!==roundId){
+  room.timedRound=roundId;room.lastSecond=Infinity
+ }
+ // Only the accepted server clock can trigger a call. A skipped second
+ // stays silent, even on reconnect or when an inactive tab wakes up.
+ if(secondsLeft>=room.lastSecond)return;
+ room.lastSecond=secondsLeft;
+ if(secondsLeft<=10||[20,30,40].includes(secondsLeft))return 'TIME '+secondsLeft
+}
 // Other pilots signal possession through their aura alone.
 function showPowerStatus(){
  return powerDrop&&!arenaWaiting()&&(!powerDrop.holder||holdsPower(me))
 }
 function callAnnouncer(){
+ const timed=timeCall();
  // Compare stages, not object identity. Each network snapshot rebuilds them.
  const call=showPowerStatus()&&powerDrop.x==null?(powerDrop.holder?powerDrop.kind:'DROP INBOUND'):null;
  const fresh=call&&lastDropCall!==call&&powerDrop.until-clock>(powerDrop.holder?powerDrop.life:dropWarning)-.4;
@@ -6403,25 +6453,34 @@ function callAnnouncer(){
    if(call==='OVERDRIVE')powerArt.windup(ac,bus,opts.sound);
    else sound('power',.8,null,me,call==='HASTE'?1.5:call==='VAMPIRE'?.7:1)
   }
-  return
+  if(!timed)return
  }
  const award=medal&&!medal.called&&clock-medal.time<=.4;
  if(medal)medal.called=true;
+ if(!ac||ac.state!=='running'||!opts.voice||!opts.sound||document.hidden)return;
+ if(timed&&voices.has(timed)){
+  return speak([timed],.3+.006*max(0,10-secondsLeft),{timed:true})
+ }
+ // Leave the short gaps between numbers clear. If the optional audio
+ // failed to load, retain the usual award and drop announcements.
+ if(speaking?.timed||room?.ready&&secondsLeft<=10&&voices.has('TIME '+secondsLeft))return;
  const signature=award&&medal.pierced>=3;
  if(!signature&&(speaking?.signature||!fresh&&(!award||dropVoice)))return;
- if(!ac||ac.state!=='running'||!opts.voice||!opts.sound||document.hidden)return;
  const drop=fresh&&!signature;
  const words=[drop?call:medal.title];
  if(!drop&&medal.aerial&&medal.title!==aerialTitle)words.push(aerialTitle);
+ // Let successive impacts of one bolt upgrade the call before it starts.
+ const pendingBolt=!drop&&medal.pierced>0&&medal.pierced<3;
+ speak(words,drop ? .26 : .24+min(4,chain)*.025,{signature,drop,pendingBolt})
+}
+function speak(words,level,{timed,signature,drop,pendingBolt}){
  const buffers=words.map(word=>voices.get(word)).filter(Boolean);
  if(!buffers.length)return;
  speaking?.stop();
  const gain=ac.createGain(),sources=[];
- gain.gain.value=opts.sound*(drop ? .26 : .24+min(4,chain)*.025);gain.connect(bus);
- // Let successive impacts of one bolt upgrade the call before it starts.
- const pendingBolt=!drop&&medal.pierced>0&&medal.pierced<3;
+ gain.gain.value=opts.sound*level;gain.connect(bus);
  let when=ac.currentTime+(pendingBolt ? .16 : 0);
- const phrase=speaking={signature,stop(){for(const src of sources)src.stop()}};
+ const phrase=speaking={signature,timed,stop(){for(const src of sources)src.stop()}};
  dropVoice=drop;
  for(const buffer of buffers){
   const src=ac.createBufferSource();
@@ -6448,12 +6507,15 @@ function movementSounds(){
  }
  spatialAudio.update(players,me,botRoles,layouts[mapId].theme,activeLevel,roundId,clock)
 }
-function loadEffects({bakeSpatialSounds,calls,samples,forgeShot}){
+function loadVoices(calls){
  // Decode once, off the combat path. Visual awards work without audio.
  for(const [title,encoded] of Object.entries(calls)){
   const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
   ac.decodeAudioData(bytes.buffer).then(clip=>voices.set(title,clip)).catch(()=>{})
  }
+}
+function loadEffects({bakeSpatialSounds,calls,samples,forgeShot}){
+ loadVoices(calls);
  loadSamples(samples);
  spatialAudio=bakeSpatialSounds(ac,soundBank,3,sound);
  soundBank.set('shatter',soundBank.get('blast'));
@@ -6545,9 +6607,11 @@ function music(){
  if(browsing())updateScore(ac,ac.destination,audible?opts.music*.4:0,'iron-vespers');
  else updateScore(ac,ac.destination,active&&activeLevel.cells?opts.music:0,layouts[mapId].track)
 }
-let track=()=>{},completed=false;
+let track=()=>{},completed=false,countdownAudio;
 roundEvent=event=>{
  if(event==='start'){
+  if(ac)countdownAudio??=import('./countdown.json').then(({default:calls})=>loadVoices(calls))
+   .catch(()=>{countdownAudio=null});
   track('match_start',{mode:'arena'});
   if(completed)track('play_again',{mode:'arena'});
   completed=false
@@ -6766,7 +6830,13 @@ loading.addEventListener('keydown',event=>event.stopPropagation());
 // The live arena can change during preparation. Work only on the requested
 // level, yield between batches and publish cells last as the ready flag.
 const yieldPaint=()=>new Promise(resolve=>setTimeout(resolve,0));
-const loadRoster=rosterLoader((id,...parts)=>mapSprites(layouts[id].theme,...parts),surface,
+const loadRoster=rosterLoader((id,...parts)=>{
+ const {theme,sheet}=layouts[id],art=mapSprites(theme,...parts);
+ // Keep the optional close-ups with their roster, even if a different
+ // arena becomes active during the download. Never block match entry.
+ playerImage(media(sheet+'-closeups')).then(image=>{art.closeups=image}).catch(()=>{});
+ return art
+},surface,
  async id=>({enemies:(await media(layouts[id].sheet+'-art')).default}));
 requestLayout=id=>{
  const layout=layouts[id];
@@ -6843,8 +6913,9 @@ async function prepareScenery(level){
  const {id}=level,layout=layouts[id];
  await yieldPaint();
  if(!layout.art){
+  const rotation=layout.theme?await import('./rotation-art.js'):null;
   if(!residentMaps.has(id))return;
-  layout.art=environment(layout.theme);
+  layout.art=environment(layout.theme,rotation?.createEnvironment);
   const vents=layout.art.vents=[];
   for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
    if(level.map[y][x]==='~'&&(x+y)%3===0)vents.push({x:x+.5,y:y+.5})
@@ -7547,9 +7618,10 @@ function loop(time){
   if(!layouts[id].tiles)requestLayout(id);
   else prepareScene(prepareMap(id,!!layouts[id].pillars&&players.length>=perimeterAt))
  }
- const intermission=!!(room?.ready&&nextIn);
+ const intermission=!!(room?.ready&&nextIn)||(offline&&mode==='menu'&&page==='end');
  if(showingRecap!==intermission){
   showingRecap=intermission;
+  if(!intermission)drawRecap?.release();
   screenEl.toggleAttribute('data-recap',intermission);
   resize()
  }

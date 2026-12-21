@@ -88,7 +88,12 @@ export function animateChamber({tex,horizon},theme){
      const at=y*64+x;
      if(y<bottom)p[at]=tex.P[at]&0xfffefefe;
      else if(y<bottom+8)p[at]=tex.P[(y-bottom+18)*64+x];
-     else p[at]=0xff111021
+     else{
+      // Expose a narrower polished shaft as the piston retracts.
+      const u=(x-1)%21;
+      p[at]=u>=5&&u<15?tex.P[at+u-5]:
+       u===4||u===15?0xff293a80:y%9===0?0xff282334:0xff171322
+     }
     }
    }
   }

@@ -63,10 +63,18 @@ The first snapshot selects an enemy sheet and, when needed, a page of
 eight layouts. Both transfers start together. The client waits for a
 fresh snapshot before applying the new layout. It decodes the enemy
 sheet while preparing textures, lighting, the minimap and cells.
+Once the roster is ready, the client requests that arena's Glory Kill
+close-ups in the background. The decoded image stays with the roster.
+The renderer can use the regular hurt poses while the image loads or
+if the request fails. The offline game embeds all three close-up sheets.
+Frost Vault and Cinder Spire load their texture generators from
+`rotation-art.js` when preparing the first of those maps.
 Geometry variants share sprites. The first accepted snapshot of a round
 also starts loading the current and upcoming arena illustrations. Each
-sheet has one reusable gateway image. The results screen blends the two
-images at runtime and draws scores and the server countdown separately.
+sheet has one reusable 1024 × 1024 gateway image. The results screen blends
+the two images at the canvas backing resolution, up to three pixels per
+logical pixel on each axis. It draws scores and the countdown separately
+and releases the composite at the end of the break.
 Play and map rotation continue even if an illustration fails to load.
 During the countdown the client prepares the next map without switching
 the active level or equipped artwork.
@@ -74,6 +82,11 @@ Only two maps retain prepared scenes. The Worker unpacks tiles on demand.
 A cold join displays a loading screen until the scene is ready.
 The offline download embeds the rotation and prepares its opening map
 before play.
+
+On the first active online round, the client loads the countdown clips
+separately from shared match audio. Each call follows the accepted seconds
+remaining in the current round. Late snapshots skip missed numbers.
+The offline race has no time limit and omits the countdown clips.
 
 The Crucible and Cinder Spire share one lava texture bake. It yields between
 row groups when work exceeds 5 ms. During the first load, the renderer

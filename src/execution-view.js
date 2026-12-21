@@ -47,7 +47,7 @@ function impactSpray(g,w,h,hitY,t,bearing,ink){
 
 // Camera space is 310 units high. All the action shares one impact point,
 // so the grip follows the monster while it rises, twists or hits the floor.
-export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake,glow,ink){
+export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake,glow,ink,sleeve){
  const rise=(a,b)=>motionRise(age,a,b);
  const rush=motionRamp(age,0,.05,.14,.23),grab=rise(.09,.225);
  const pull=rise(.19,.29),strike=rise(.275,.38),release=rise(.44,.595);
@@ -70,12 +70,15 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
  const hitY=flying?-58-30*pull+188*strike:armor?10:cut?-24:-32;
  const pitch=flying?-.22*pull+.44*strike:charger?.09*pull-.25*strike:cut?-.14*pull:0;
  // Pull back enough to keep both pieces in view as they separate.
- const size=split?(swarm?3.5:flying?2.1:2.65)*(.68+.32*grab)*(1+.12*pull-.21*follow):
-  (swarm?4.6:flying?2.45:3.85)*(1+.19*pull)*(.68+.32*grab)*(1-(alternate?.22*follow:.55*knock));
+ const size=split?(swarm?2.85:flying?2:2.45)*(.68+.32*grab)*(1+.12*pull-.21*follow):
+  (swarm?3.1:flying?2.2:2.9)*(1+.19*pull)*(.68+.32*grab)*(1-(alternate?.22*follow:.55*knock));
  const width=w*310/h;
- const tile=art.hurt(tier);
+ const tile=art.hurt(tier,art.closeups),density=tile.width/160;
+ // All strike anchors and clips stay in the original 160 x 128 space.
+ const drawPart=(x=0,width=160)=>g.drawImage(tile.sheet,tile.x+x*density,tile.y,
+  width*density,tile.height,x-cx,-cy,width,128);
  g.save();g.translate(w/2,h/2);g.scale(h/310,h/310);
- g.imageSmoothingEnabled=false;
+ g.imageSmoothingEnabled=true;
  const shade=motionRamp(age,.025,.18,.43,.59);
  g.fillStyle='rgba(12,4,14,'+(.66*shade)+')';
  g.fillRect(-width/2,-155,width,310);
@@ -95,7 +98,6 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
  }
  // The world sprite hands off to the close-up as the dash reaches it.
  if(age>=.16&&age<.57){
-  const drawPart=(y,height)=>g.drawImage(tile.sheet,tile.x,tile.y+y,160,height,-cx,y-cy,160,height);
   g.save();
   if(split){
    g.translate(0,targetY+30*recoil*recoil)
@@ -116,7 +118,7 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
     g.translate(-(slice?36-side*26:18)*follow,side*(6+65*follow));
     g.rotate(side*(slice?.19:.36)*follow);
     g.beginPath();g.rect(-400,side<0?-400:0,800,400);g.clip();
-    g.save();g.rotate(-angle);g.scale(size,size);drawPart(0,128);g.restore();
+    g.save();g.rotate(-angle);g.scale(size,size);drawPart();g.restore();
     // Short, broken strips of exposed fluid stay on the cut faces.
     for(let i=-6;i<6;i++){
      g.fillStyle=i%3?ink.dark:ink.body;
@@ -128,37 +130,45 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
    g.scale(size,size);
    if(cut&&!alternate&&landed){
     // The shoulder stays pinned while the severed head tumbles away.
-    g.save();g.translate(-cx,-cy);art.drawSevered(g,false,ink);g.restore();
+    g.save();g.translate(-cx,-cy);art.drawSevered(g,false,ink,tile);g.restore();
     g.translate(-9-31*follow,-6-23*follow+32*recoil*recoil);
     g.rotate(-.35-recoil*2.7);
-    g.translate(-cx,-cy);art.drawSevered(g,true,ink)
+    g.translate(-cx,-cy);art.drawSevered(g,true,ink,tile)
    }else if(flying&&!alternate&&landed){
     // Break the hull on the floor and throw the sections back up.
     for(let i=0;i<4;i++){
      g.save();g.translate((i-1.5)*37*follow,-(34+i%2*34)*follow+41*recoil*recoil);
      g.rotate((i-1.5)*follow*.72);
-     g.drawImage(tile.sheet,tile.x+i*40,tile.y,40,128,i*40-cx,-cy,40,128);
+     drawPart(i*40,40);
      g.restore()
     }
-   }else drawPart(0,128)
+   }else drawPart()
   }
   g.restore()
  }
+ // Match the free hand used for bracing and reloads in the 310-unit
+ // view. Only the striking fist comes closer during the backswing.
+ const fist=108;
  // Extend the edge of the arm below the view so high grabs stay attached.
  function arm(image,x,y,width,angle,mirror=false,gauntlet=false){
   const height=width*image.height/image.width;
   g.save();g.translate(x,y);if(mirror)g.scale(-1,1);
   g.rotate(angle);
   const left=-width*.63,top=-height*.26;
-  // The last four rows of most atlas cells are transparent padding.
-  const wrist=top+height-6;
-  g.save();g.translate(left,wrist);g.transform(1,0,gauntlet?-.43:.28,1,0,0);
-  g.drawImage(image,0,image.height-10,image.width,5,0,0,width,245);g.restore();
+  // Continue the sleeve with the same leather as the held weapons.
+  // Stretching the last few sprite rows turns the gold rim into stripes.
+  const wrist=top+height-12*width/image.width;
+  const center=left+width*(gauntlet?.27:.78);
+  const span=gauntlet?width*.5:height*.35;
+  g.save();g.translate(center,wrist);g.transform(1,0,gauntlet?-.43:.28,1,0,0);
+  if(sleeve)sleeve(g,span);
+  else g.drawImage(image,0,image.height-12,image.width,5,left-center,0,width,360);
+  g.restore();
   g.drawImage(image,left,top,width,height);g.restore()
  }
  function grip(side,x,y,closed){
   arm(paint(art.reload[closed?5:0]),side*(x+(1-grab)*125+release*138),
-   y+(1-grab)*235+release*240,closed?178:187,.22+.18*pull,side>0,true)
+   y+(1-grab)*235+release*240,closed?fist:114,.22+.18*pull,side>0,true)
  }
  if(age>.08&&release<1){
   const gripX=swarm?92-24*pull:charger?48:flying?97:cut?89:78;
@@ -174,23 +184,23 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
    // up through the chin, following it into the air before recovering.
    const x=-130+49*wind+74*drive+25*follow-174*release;
    const y=contact+130+48*wind-178*drive-96*follow+316*release;
-   arm(paint(art.reload[5]),x,y+(1-grab)*235,195+36*wind-48*drive,-.17-.32*drive,false,true)
+   arm(paint(art.reload[5]),x,y+(1-grab)*235,fist+16*wind-21*drive,-.17-.32*drive,false,true)
   }else if(split){
    // Travel from the backswing through the center, then clear the gap.
    // The edge sits left of the wrist in both axe poses.
    const travel=158+92*wind-222*drive-195*follow;
-   const x=travel*Math.cos(angle)+51+85*release;
+   const x=travel*Math.cos(angle)+38+85*release;
    const y=travel*Math.sin(angle)+20+(1-grab)*290+245*release;
-   arm(paint(art.cuts[slice?2:1]),x,y,244,angle*.55+.32*(wind-drive)-.2*follow)
+   arm(paint(art.cuts[slice?2:1]),x,y,184,angle*.55+.32*(wind-drive)-.2*follow)
   }else if(swarm){
    const wind=rise(.16,.27),punch=rise(.285,.38);
    const x=126+63*wind-186*punch-49*knock+175*release;
    const y=hitY+85+48*wind-(128+jawOffset)*punch+(1-grab)*235+246*release;
-   arm(paint(art.reload[5]),x,y,193+48*wind-41*punch,.15+.58*punch,true,true)
+   arm(paint(art.reload[5]),x,y,fist+20*wind-16*punch,.15+.58*punch,true,true)
   }else if(flying)grip(1,gripX,gripY,age>.216&&age<.48);
   else if(armor&&age<.29){
    const punch=motionRamp(age,.145,.243,.252,.29);
-   arm(paint(art.reload[5]),142-129*punch,224-214*punch,193,.47,true,true)
+   arm(paint(art.reload[5]),142-129*punch,224-214*punch,fist,.47,true,true)
   }else{
    // Brace the charger under the jaw, sweep across the skirmisher's
    // neck, or plunge through the gap left by the armor punch.
@@ -198,7 +208,7 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
    const x=charger?102-81*swing-42*follow:cut?240-296*swing-141*follow:128-99*swing+85*follow;
    const y=charger?184-226*swing-145*follow:cut?-76+73*swing+50*follow:188-165*swing+62*follow;
    const angle=charger?.3*swing:cut?.84-.83*swing:1.04-.64*swing;
-   arm(paint(art.cuts[cut?2:0]),x+108*release,y+265*release+(1-grab)*330,cut?269:188,angle)
+   arm(paint(art.cuts[cut?2:0]),x+108*release,y+265*release+(1-grab)*330,cut?202:134,angle)
   }
  }
  if(armor&&!alternate&&age>=.24&&age<.52){
@@ -212,7 +222,8 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
    g.beginPath();g.moveTo(-17,-18);g.lineTo(22,-12);g.lineTo(28,10);
    g.lineTo(-8,21);g.lineTo(-22,5);g.closePath();
    g.fillStyle='#ffae48';g.fill();g.clip();
-   g.drawImage(tile.sheet,tile.x+cx-5+side*7,tile.y+cy+9+i*6,12,10,-19,-16,48,40);
+   g.drawImage(tile.sheet,tile.x+(cx-5+side*7)*density,tile.y+(cy+9+i*6)*density,
+    12*density,10*density,-19,-16,48,40);
    g.restore()
   }
   g.restore()

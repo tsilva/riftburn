@@ -184,7 +184,17 @@ export function createEnemyLighting(surface){
    for(const [u,v] of glints){
     const px=left+w*u/img.width,py=top+h*v/img.height,reach=r*h/img.height;
     glow(px,py,reach*1.6,tint+'99');
-    glow(px,py,reach*.65,tint+'d0')
+    glow(px,py,reach*.65,tint+'d0');
+    if(strike.kind==='tusk'&&strike.age<0){
+     // A narrow ice glint builds on each visible horn before the rush.
+     const r=Math.max(1,Math.round(reach*power));
+     g.fillStyle='#cef7ff';
+     for(let i=-2;i<=2;i++){
+      const length=Math.max(1,Math.round(r*(1-Math.abs(i)*.42)));
+      g.fillRect(Math.round(px)-length,Math.round(py)+i,length*2,1)
+     }
+     g.fillRect(Math.round(px),Math.round(py)-r,1,2*r)
+    }
    }
   }
   g.restore();
