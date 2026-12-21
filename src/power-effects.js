@@ -60,12 +60,12 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
  // Sample the scene already drawn behind this fighter. Keep the distortion
  // inside the animated suit silhouette and the caller's wall clip.
  const mask=surface(96,128);
- function cloak(g,img,x,y,w,h,t,scale=1){
+ function cloak(g,img,x,y,w,h,t){
   x-=w/2;y-=h/2;
   mask.clearRect(0,0,96,128);
   for(let i=0;i<32;i++){
    const shift=sin(i*.51+t*6)*.035+cos(i*.22-t*4)*.025;
-   mask.drawImage(g.canvas,(x+w*shift)*scale,(y+h*i/32)*scale,w*scale,h*scale/32,0,i*4,96,4)
+   mask.drawImage(g.canvas,x+w*shift,y+h*i/32,w,h/32,0,i*4,96,4)
   }
   mask.globalCompositeOperation='destination-in';
   mask.drawImage(img,0,0,96,128);

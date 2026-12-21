@@ -80,18 +80,17 @@ const strikeLights=[
 const rotaryMuzzle=[[[40,91],[65,97],[139,65]],[[43,75],[74,79],[120,73]]];
 
 export function createEnemyLighting(surface){
- // Keep independent caches so a nearby monster cannot flush distant poses.
- // Each density retains at most 5 MiB of shaded RGBA tiles.
- const caches=new WeakMap();
- const scratch={source:new Uint32Array(320*256),body:new Float32Array(321),
-  waist:new Float32Array(321),sole:new Float32Array(321)};
+ // Cache at native resolution, independent of distance and mirror direction.
+ // Only shade visible sprites. Bound storage to 5 MiB of RGBA for one arena.
+ let sheet;
+ const cache=new Map();
+ const scratch={source:new Uint32Array(160*128),body:new Float32Array(161),
+  waist:new Float32Array(161),sole:new Float32Array(161)};
  // Reuse the projection buffer while lighting the source artwork.
  const luma=new Uint8ClampedArray(scratch.source.buffer);
  function shade(img,id){
-  const {x,y,sheet,density=1}=img;
-  const w=img.width*density,h=img.height*density;
-  let cache=caches.get(sheet);
-  if(!cache)caches.set(sheet,cache=new Map());
+  const {x,y,width:w,height:h}=img;
+  if(img.sheet!==sheet){cache.clear();sheet=img.sheet}
   const {tier,column,pose,view,frame}=img;
   const key=(tier*9+view)*19+frame;
   if(cache.has(key))return cache.get(key);
@@ -106,7 +105,7 @@ export function createEnemyLighting(surface){
    // Restore fine relief in the softer WebP keys. Limit the contrast
    // boost to opaque interiors to avoid halos on horns, fur and chains.
    const detail=luma[k]&&luma[k-1]&&luma[k+1]&&luma[k-w]&&luma[k+w]?
-    Math.max(-14*density,Math.min(14*density,(4*luma[k]-luma[k-1]-luma[k+1]-luma[k-w]-luma[k+w])*.1*density)):0;
+    Math.max(-14,Math.min(14,(4*luma[k]-luma[k-1]-luma[k+1]-luma[k-w]-luma[k+w])*.1)):0;
    const high=Math.max(0,.76-v)*Math.min(1,1.3-u);
    // A warm or icy rim along the lit edge, baked once per facing.
    const rim=a[i+3]>175&&(!luma[k-w]||!luma[k-1]);
@@ -133,7 +132,7 @@ export function createEnemyLighting(surface){
   }
   const result={canvas:c.canvas,points,brow,glints,muzzle};
   c.putImageData(pixels,0,0);
-  if(cache.size>=64/(density*density))cache.delete(cache.keys().next().value);
+  if(cache.size>=64)cache.delete(cache.keys().next().value);
   cache.set(key,result);
   return result
  }
@@ -155,19 +154,15 @@ export function createEnemyLighting(surface){
    const px=Math.round(left+w*u/img.width),py=Math.round(top+h*v/img.height);
    const a=Math.max(1.45,size*r/img.height*(light?.65:1)),reach=a*(1+warning*.64);
    g.globalCompositeOperation='lighter';
-   // A solid pixel makes distant eyes readable. As the face fills the
-   // view, let the painted eyes show through the warning glow instead.
-   const near=Math.min(1,Math.max(0,(size-58)/70));
-   g.globalAlpha=Math.min(1,pulse*strength+warning*.4)*(1-near*.48);
+   g.globalAlpha=Math.min(1,pulse*strength+warning*.4);
    glow(px,py,reach*3.65,color.glow+'58');
    glow(px,py,reach*1.98,color.glow+'b3');
    if(warning){
     g.globalAlpha=warning*strength;
     glow(px,py,reach*1.55,color.core+'a0')
    }
-   if(near===1)return;
    const core=a*(1+warning*.45);
-   g.globalCompositeOperation='source-over';g.globalAlpha=1-near;
+   g.globalCompositeOperation='source-over';g.globalAlpha=1;
    g.fillStyle=color.core;
    g.fillRect(px-Math.floor(core*stretch/2),py-Math.floor(core/2),
     Math.max(1,Math.round(core*stretch)),Math.max(1,Math.round(core)))

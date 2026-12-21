@@ -48,8 +48,8 @@ function resize(){
  W=w;H=h;
  screenEl.width=w*detail;screenEl.height=h*detail;
  ctx.scale(detail,detail);
- // Keep depth tests and adaptive scenery on the original grid. Composite
- // before the sorted sprites so nearby actors can use the full screen.
+ // Keep depth tests, cloak sampling and the adaptive scenery pass on
+ // the original grid. Only composite at display resolution after actors.
  if(detail===1)scene=ctx;
  else{
   const layer=document.createElement('canvas');
@@ -5490,8 +5490,7 @@ function renderView(m,look,quality,warmCells){
  }else g.putImageData(frame,0,0);
  // Keep the architecture and status overlay, but never draw stale actors,
  // pickups or shots during a connection retry or the between-map countdown.
- presentScene();
- if(arenaWaiting()){hud(h);return}
+ if(arenaWaiting()){presentScene();hud(h);return}
  const list=[],labels=[],fighters=[];
  const meleeReady=!m.dead&&!m.finish&&!m.pound&&(!room||canSlash)&&!(m.ready?.[fang]>clock||m.meleeLocked);
  const focus=meleeReady&&finishTarget(m);
@@ -5780,13 +5779,9 @@ function renderView(m,look,quality,warmCells){
  if(pillar)g.globalAlpha=clamp(d-.65);
  if(powerKind==='PHANTOM'){
   if(blast)glow(X,Y,s*.74,'#ffb518ce');
-  powerArt.cloak(g,img,X,Y,wide,s,viewTime,screenEl.width/W);
+  powerArt.cloak(g,img,X,Y,wide,s,viewTime);
   powerArt.aura(g,img,powerKind,X,Y,wide,s,viewTime);
   g.restore();continue
- }
- if(img.sheet){
-  g.imageSmoothingEnabled=true;
-  img=currentArt.combatFrame(img,s*screenEl.width/W)
  }
  if(img.flip){g.translate(2*X,0);g.scale(-1,1)}
  if(rift!=null){drawRift(img,X,Y,s,baseY,rift);g.restore();continue}
@@ -5874,6 +5869,7 @@ function renderView(m,look,quality,warmCells){
  }
  if(labels.length)drawBadges(labels,w,h);
  g.restore();
+ presentScene();
  g.save();
  let pickupAge,ready;
  if(!m.dead){
@@ -6856,7 +6852,6 @@ const loadRoster=rosterLoader((id,...parts)=>{
  // Keep the optional close-ups with their roster, even if a different
  // arena becomes active during the download. Never block match entry.
  playerImage(media(sheet+'-closeups')).then(image=>{art.closeups=image}).catch(()=>{});
- playerImage(media(sheet+'-combat')).then(image=>{art.combat=image}).catch(()=>{});
  return art
 },surface,
  async id=>({enemies:(await media(layouts[id].sheet+'-art')).default}));

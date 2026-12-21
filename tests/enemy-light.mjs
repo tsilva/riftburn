@@ -55,51 +55,6 @@ test('native shading reuses a tile across mirrored views and sizes, never across
  }
 });
 
-test('close combat uses every dense pose without shifting motion, lights or weak points',()=>{
- const draw=createEnemyLighting(surface);
- const g={drawImage(){},save(){},restore(){},fillRect(){}};
- for(const id of [0,1,2]){
-  const art=mapSprites(id,{}, {},surface);
-  const actor={x:0,y:0,slot:1,angle:0,anim:0,burst:-1,immune:0};
-  const viewer={x:1,y:0},first=art.enemy(actor,viewer,1);
-  assert.equal(art.combatFrame(first,500),first);
-  art.combat={width:3840,height:4096};
-  const regular=draw.prepare(first,id);
-  const tiles=new Set();
-  for(let tier=1;tier<=5;tier++){
-   for(let turn=0;turn<16;turn++){
-    const pose={...actor,angle:turn*Math.PI/8};
-    for(const state of [{anim:0},{anim:1},{anim:2},{anim:3},{burst:tier>=4?-.12:-.2},
-     {hurt:-.03},{windup:.1},{burst:.095},{burst:tier>=4?-.02:-.08},{hurt:.1}]){
-     const img=art.enemy({...pose,...state},viewer,tier);
-     assert.equal(art.combatFrame(img,128),img);
-     const hd=art.combatFrame(img,129);
-     assert.equal(hd.sheet,art.combat);
-     assert.equal(hd.flip,img.flip);
-     assert.equal(hd.x%320+hd.y%256,0);
-     tiles.add(hd.x/320+12*hd.y/256)
-    }
-    const fall=art.enemy({...pose,lifetime:8,t:8},viewer,tier);
-    assert.equal(art.combatFrame(fall,500),fall)
-   }
-  }
-  assert.deepEqual([...tiles].sort((a,b)=>a-b),Array.from({length:190},(_,i)=>i));
-  function anchors(img){
-   const lights=[];
-   const brow=draw(g,img,id,actor,1,200,160,400,320,(...args)=>lights.push(args));
-   return {brow,lights}
-  }
-  for(const angle of [0,Math.PI/8,Math.PI/4,-Math.PI/2]){
-   const img=art.enemy({...actor,angle,anim:.5},viewer,5);
-   const hd=art.combatFrame(img,320),canvas=draw.prepare(hd,id);
-   assert.deepEqual([canvas.width,canvas.height],[320,256]);
-   assert.deepEqual(anchors(hd),anchors(img));
-   assert.equal(draw.prepare(hd,id),canvas)
-  }
-  assert.equal(draw.prepare(first,id),regular)
- }
-});
-
 test('each monster renders eight steps, six combat poses and five fall stages in all sixteen directions',()=>{
  // Give each source tile an asymmetric texture. Compare the resulting
  // pixels so duplicate poses cannot pass by using different cache keys.

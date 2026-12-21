@@ -1114,15 +1114,7 @@ test('drop overlays animate distinct shapes, balance canvas state and mask the a
  const images=ops.filter(([op])=>op==='drawImage').map(([,image])=>image);
  assert(images.slice(0,-2).every(source=>source===g.canvas));
  assert.equal(images.at(-2),suit);
- assert.notEqual(images.at(-1),suit);assert.equal(depth,0);
- const samples=ops.filter(([op])=>op==='drawImage');
- ops=[];art.cloak(g,suit,120,100,45,75,.25,3);
- const dense=ops.filter(([op])=>op==='drawImage');
- for(let i=0;i<32;i++){
-  assert.deepEqual(dense[i].slice(2,6),samples[i].slice(2,6).map(n=>n*3));
-  assert.deepEqual(dense[i].slice(6),samples[i].slice(6))
- }
- assert.deepEqual(dense.slice(-2),samples.slice(-2))
+ assert.notEqual(images.at(-1),suit);assert.equal(depth,0)
 });
 
 const powers=['BERSERK','OVERDRIVE','VAMPIRE','PHANTOM','HASTE','FROSTBITE'];

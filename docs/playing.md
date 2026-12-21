@@ -414,7 +414,7 @@ Walls, rooftops and steps cast pixelated shadows. Torches, ice, furnaces and lif
 
 Scenery resolution adapts automatically to keep movement smooth. On slower devices, busy fights can also reduce weather particles, projectile trails and glow. The game restores scenery detail when frame times improve.
 
-Your hands, weapons and nearby monsters render separately from the scenery, with up to three times the detail along each axis on larger or high-density screens. All 15 monsters switch to higher-resolution movement and attack poses as they get close. Glory Kills use dedicated close-ups and the same glove proportions as reloads. Changes in scenery detail leave players, names, sights and the HUD unaffected.
+Your hands and weapons render separately from the scenery, with up to three times the detail along each axis on larger or high-density screens. Glory Kills use the same glove proportions as reloads and higher-resolution poses for all 15 monsters. Changes in scenery detail leave players, names, sights and the HUD unaffected.
 
 ## Development
 
