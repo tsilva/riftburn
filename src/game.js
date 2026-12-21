@@ -625,7 +625,8 @@ function lightCombat(m,heights){
   if(gun===fang)continue;
   const bolt=gun===1&&!human(p)&&botRoles[p.id].delivery==='projectile';
   const color=bolt?boltLight:gun===3?violet:gun===4?emerald:gun===2?blast:gun===1?cyan:amber;
-  add(p,color,130*min(1,p.burst/(gun===5?.06:.095)),p.z+.54)
+  const pose=renderPose(p);
+  add(pose,color,130*min(1,p.burst/(gun===5?.06:.095)),pose.z+.54)
  }
  for(const o of orbs)add(o,o.gun===1?boltLight:blast,o.gun===1?86:165);
  for(const r of rails){
@@ -2104,6 +2105,7 @@ const arena={
    else if(elapsed<.8)event.pickup=pickupCue(event.kind,local.gun,elapsed)
   }
   const elapsed=s.t-clock;
+  room?.motion?.receive(next,local,s.t,first||ended||!!wait);
   local.synced=true;me=local;players=next;roundId=s.r;clock=s.t;powerDrop=event;
   enemyDrops=rewards.map(([x,y,gun,t])=>({x,y,k:gun===-1?'h':'i',gun,t:0,until:clock+t}));
   for(const i of weapons)enemyDrops[i].k='w';
@@ -2145,6 +2147,8 @@ const arena={
   return true
  }
 };
+// Keep targeting, hits and power ownership on the accepted player objects.
+const renderPose=p=>room?.motion?.pose(p)??p;
 function arenaWaiting(){
  return !!room&&(!room.ready||nextIn>0)
 }
@@ -3975,7 +3979,7 @@ function railDischarge(r,ox,muzzle,tipX,tipY,scale){
 function drawLightning(camera,m,cs,sn,eye,ox,muzzle,size){
  function endpoint(p){
   if(p===m)return {X:ox,Y:muzzle};
-  const point=camera.arcPoint(m,p,cs,sn,eye);
+  const point=camera.arcPoint(m,renderPose(p),cs,sn,eye);
   if(point&&depthAt(floor(point.X),floor(point.Y))+.08>=point.d)return point
  }
  for(const p of players){
@@ -4267,6 +4271,7 @@ function world(){
   }
   return false
  }
+ room?.motion?.frame();
  return renderView(m,look,resolution.value)
 }
 function renderView(m,look,quality,warmCells){
@@ -4612,7 +4617,8 @@ function renderView(m,look,quality,warmCells){
   const sprite=q.peer?null:currentArt.enemy(q,m,tier,clock);
   const blast=charged&&inBlast(m,q);
   if(blast)close=true;
-  project(q,q.z+height*.5+hover,height,sprite,{q,blast,aspect:q.peer?modelAspect:undefined,shadow:true,light:holdsPower(q)&&!phantom(q)?powers[powerDrop.kind].color+'6b':null})
+  const pose=renderPose(q);
+  project(pose,pose.z+height*.5+hover,height,sprite,{q,blast,aspect:q.peer?modelAspect:undefined,shadow:true,light:holdsPower(q)&&!phantom(q)?powers[powerDrop.kind].color+'6b':null})
  }
  if(powerDrop?.x!=null){
   const d=powerDrop;
@@ -4741,9 +4747,10 @@ function renderView(m,look,quality,warmCells){
  if(q?.peer||corpse){
   const actor=corpse??q,paint=palette(actor),gun=heldWeapon(actor);
   const shot=corpse||q.immune>0||q.lastGun!=null&&q.burst<=0&&!showingSlash(q)?-1:firingFrame(gun,q.burst);
-  const angle=actor.angle-atan2(m.y-actor.y,m.x-actor.x);
+  const pose=corpse??renderPose(q);
+  const angle=pose.angle-atan2(m.y-pose.y,m.x-pose.x);
   const left=q?.discharge?.left??(q?.mag?.[5]??q?.ammo[5])%2;
-  img=model(suitArt,visibleSuit(actor),angle,actor.anim??0,actor.air,shot,paint,gun,left?-1:1,actor)
+  img=model(suitArt,visibleSuit(actor),angle,pose.anim??0,pose.air,shot,paint,gun,left?-1:1,actor,pose)
  }
  if(clip)g.clip();
  if(phantom(q)){
@@ -4847,7 +4854,7 @@ function renderView(m,look,quality,warmCells){
  if(discharge)railDischarge(discharge.r,muzzle.x,muzzle.y,discharge.X,discharge.Y,size);
  if(!swap)chargeDisplay(m,muzzle.x,bottom,size,muzzle.y);
  if(m.hook&&m.cable){
-  const {x,y,z}=m.hook.pin||m.hook,dx=x-m.x,dy=y-m.y;
+  const {x,y,z}=m.hook.pin||renderPose(m.hook),dx=x-m.x,dy=y-m.y;
   const target=camera.project(dx*cs+dy*sn,dy*cs-dx*sn,z+(m.hook.fixed?0:.54)-eye);
   scenery.drawCable(g,w,h,target,m.cable,glow,muzzle.glove)
  }
@@ -5436,9 +5443,9 @@ function automap(){
   }else stamp(d.k==='w'?mapGuns[rank(d.gun)-1]:mapItems[d.k],x,y)
  }
  for(const q of players)if(q!==me&&!q.dead&&!phantom(q)){
-  const x=floor(q.x*scale),y=floor(q.y*scale);
+  const pose=renderPose(q),x=floor(pose.x*scale),y=floor(pose.y*scale);
   stamp(q.peer?mapHumans[q.color??q.slot]:mapBots[q.id],x,y);
-  if(abs(q.z-me.z)>.48)rect(x-1,y+(q.z>me.z?-4:4),3,1,bone)
+  if(abs(pose.z-me.z)>.48)rect(x-1,y+(pose.z>me.z?-4:4),3,1,bone)
  }
  if(powerDrop?.x!=null){
   const x=floor(powerDrop.x*scale),y=floor(powerDrop.y*scale),pulse=clock%1;

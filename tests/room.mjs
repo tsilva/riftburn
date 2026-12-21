@@ -496,6 +496,68 @@ function controlsLink(controls,extra={}){
   return {link,sent};
 }
 
+test('remote humans and AI share smooth motion at 60 and 120 Hz without moving hit targets',t=>{
+  const {link}=controlsLink(()=>[]);
+  t.after(()=>link.leave());
+  const {motion}=link;
+  const local={slot:0,peer:'player'},monster={slot:1,peer:''};
+  for(const fps of [60,120]){
+    let pilots;
+    for(let i=0;i<=fps;i++){
+      const time=i/fps;
+      if(i%(fps/20)===0){
+        pilots=['human','pilot:1'].map((peer,k)=>Object.freeze({
+          slot:k+2,peer,x:5*time,y:10-time,z:2*time,angle:Math.atan2(Math.sin(3+time),Math.cos(3+time)),
+          anim:10*time,vx:5,vy:-1,air:false
+        }));
+        motion.receive([local,monster,...pilots],local,time,i===0,time)
+      }
+      motion.frame(time);
+      assert.equal(motion.pose(local),local);
+      assert.equal(motion.pose(monster),monster);
+      const shown=Math.max(0,time-.06);
+      for(const player of pilots){
+        const pose=motion.pose(player);
+        assert.ok(Math.abs(pose.x-5*shown)<1e-8);
+        assert.ok(Math.abs(pose.y-(10-shown))<1e-8);
+        assert.ok(Math.abs(pose.z-2*shown)<1e-8);
+        assert.ok(Math.abs(Math.cos(pose.angle-3-shown)-1)<1e-8);
+        assert.ok(Math.abs(pose.anim-10*shown)<1e-8)
+      }
+    }
+  }
+});
+
+test('remote poses hold on stalls and snap across lives, portals and seat changes',t=>{
+  const {link}=controlsLink(()=>[]);
+  t.after(()=>link.leave());
+  const {motion}=link;
+  function update(time,x,changes={},reset=false,now=time){
+    const p={slot:1,peer:'pilot:1',deaths:0,x,y:5,z:0,angle:0,anim:x,vx:5,vy:0,...changes};
+    motion.receive([p],null,time,reset,now);
+    motion.frame(now);
+    return p
+  }
+  update(0,0);
+  const p=update(.05,.25);
+  motion.frame(.09);
+  assert.ok(Math.abs(motion.pose(p).x-.15)<1e-8);
+  const late=update(.1,.5,{},false,.106);
+  assert.ok(motion.pose(late).x>.15&&motion.pose(late).x<.25);
+  motion.frame(.4);
+  assert.equal(motion.pose(late).x,.5);
+  assert.equal(motion.pose(late).anim,.5);
+  const snap=(time,x,...args)=>assert.equal(motion.pose(update(time,x,...args)).x,x);
+  snap(.45,.75);
+  snap(.5,25);
+  snap(.55,24,{deaths:1});
+  const dead=update(.6,23,{deaths:1,dead:1});
+  assert.equal(motion.pose(dead),dead);
+  snap(.65,22,{deaths:1});
+  snap(.7,21,{peer:'human',deaths:1});
+  snap(.75,20,{peer:'human',deaths:1},true)
+});
+
 test('all action edges and held-fire aim use the current 50 ms sample',t=>{
   const state=[0,0,0,0,0,1,0,0];
   const {link,sent}=controlsLink(()=>state.slice());

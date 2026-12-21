@@ -870,6 +870,11 @@ test('pickups and projected players use the same weapon art and alternate the du
  assert.equal(walk(0).width/walk(0).height,modelAspect);
  assert.equal(walk(0),walk(4));
  assert.deepEqual([0,1,2,3].map(i=>walk(i).tile),[60,5,65,10]);
+ // A newer idle packet must not stop a stride still playing on screen.
+ const running={vx:5,vy:0},idle={vx:0,vy:0};
+ assert.equal(model(2,0,1.2,false,-1,suit,1,1,idle,running),walk(1));
+ assert.equal(model(2,0,1.2,false,-1,suit,1,1,running,idle).tile,0);
+ assert.equal(model(2,0,1.2,false,-1,suit,1,1,{hurt:.1},running).tile,30);
  assert.equal(walk(0,true).tile,15);
  assert.equal(model(2,0,0,false,1,suit).tile,20);
  for(const gun of [1,5,0,4,3,2]){

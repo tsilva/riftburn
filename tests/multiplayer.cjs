@@ -26,6 +26,42 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
+ ${require('node:fs').readFileSync('src/pilot-motion.js','utf8').replace('export ','')}
+ startMatch();
+ let now=0;
+ const performance={now:()=>now},motion=createPilotMotion();
+ room={ready:true,motion};
+ arena.roster('self',[['other',{suit:1}],['pilot:1',{suit:2}]]);
+ const packet=JSON.parse(JSON.stringify(arena.snapshot()));
+ const pilots=packet.p.filter(row=>row[1]&&row[1]!=='self');
+ for(const row of pilots){
+  row[3][packed.indexOf('anim')]=.8;
+  row[3][packed.indexOf('vx')]=5
+ }
+ assert(arena.receive('self',packet));
+ now=50;packet.t+=.05;
+ for(const row of pilots){
+  row[3][0]+=.1;
+  row[3][packed.indexOf('anim')]=1.3
+ }
+ assert(arena.receive('self',packet));
+ now=85;motion.frame();
+ assert.equal(renderPose(me),me);
+ for(const p of players){
+  if(!p.peer){assert.equal(renderPose(p),p);continue}
+  if(p===me)continue;
+  assert(abs(renderPose(p).x-(p.x-.05))<1e-8);
+  assert(abs(renderPose(p).anim-1.05)<1e-8);
+  assert.equal(p.anim,1.3)
+ }
+ packet.r++;
+ assert(arena.receive('self',packet));
+ motion.frame();
+ for(const p of players)assert.equal(renderPose(p).x,p.x);
+ console.log('Accepted snapshots smooth both kinds of pilot without altering game state')
+`);
+
+require('./simulation.cjs')(`
  const rolls=new Set();
  assert(nicknames.length>5000);
  for(let i=0;i<nicknames.length;i++){

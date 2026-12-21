@@ -24,6 +24,8 @@ Sometimes you’re the only pilot in a public arena. You can still fight monster
 
 AI pilots compete with the same weapons, movement and pickups as you. They wear player armor and use nicknames. Add `?showPilots=1` to the game URL to prefix names on both scoreboards with **H** for human or **AI** for computer-controlled. This affects only your view. Anyone can use the flag.
 
+Online, the game draws other players and AI pilots about 60 milliseconds behind the latest arena timeline to smooth movement, turns and running strides between updates. Your own movement responds immediately. During a network stall, pilots hold their last known position until updates resume.
+
 **High Scores** on the title screen shows the five best rounds across all public arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. Only frags count. On a tie, the existing record keeps its place. Players who tie in the same round appear in roster order. Only human players can post High Scores. Nicknames are shared, so anyone using the same name can improve its record.
 
 Pilots wear colored armor. The badge above each visible player shows their avatar, nickname and current weapon, even when they face away. The stripe matches their leaderboard color. Your gloves and forearm plates match your suit. Your hands sway as you walk and swing farther when you sprint. Dual pistols move in alternating steps.

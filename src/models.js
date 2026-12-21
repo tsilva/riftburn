@@ -29,7 +29,7 @@ const suitPoses=[
  [[84,25,91,25,97,25,88,24,79,24],      [80,55,95,54,102,54,105,54,80,55]]  // rise
 ];
 const runRows=[12,1,13,2];
-function suitRow(actor,step,air,shot,blade){
+function suitRow(actor,step,air,shot,blade,motion){
  if(actor?.lifetime!=null){
   const age=actor.lifetime-actor.t;
   return age<.2?6:age<.35?8:age<.5?9:age<.7?10:11
@@ -40,7 +40,7 @@ function suitRow(actor,step,air,shot,blade){
  }
  if(air)return 3;
  if(blade&&swing(shot)>.55)return 5;
- if(actor?Math.hypot(actor.vx,actor.vy)>.15:step!==0)return runRows[Math.floor(step)&3];
+ if(motion?Math.hypot(motion.vx,motion.vy)>.15:step!==0)return runRows[Math.floor(step)&3];
  return shot>=0&&shot<4?4:0
 }
 
@@ -73,11 +73,11 @@ function drawHead(g,armor,suit,palette,row,column){
  g.drawImage(strip,frame*40,0,40,40,-13,-13,26,26)
 }
 
-export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor){
+export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor,motion=actor){
  const turn=Math.round(theta*8/Math.PI)&15;
  const view=Math.round(theta*4/Math.PI)&7,column=Math.min(view,8-view);
  const dual=gun===5,{grip,bore,reach,fire,blade}=equipment[gun];
- const row=suitRow(actor,step,air,shot,blade),fallen=actor?.lifetime!=null;
+ const row=suitRow(actor,step,air,shot,blade,motion),fallen=actor?.lifetime!=null;
  const lateral=row===14&&(column===0||column===4);
  // Positive theta points toward screen left, the atlas points right.
  const flip=lateral?(actor.hitAngle>0)!==(column===4):view>0&&view<4;
