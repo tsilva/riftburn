@@ -220,7 +220,7 @@ function pilotListen(p,b){
 function pilotIntervene(p,b,seen,target){
   b.waitUntil=0;
   if(clock>=b.watchEnd)b.pair=null;
-  if(!target||melee(target)||seen.length<2||p.hurt>0||p.incoming?.at>clock-.5||b.push>0||
+  if(!target||camping(target)||melee(target)||seen.length<2||p.hurt>0||p.incoming?.at>clock-.5||b.push>0||
     dist(p,target)<3||b.commitUntil>clock)return target;
   const firing=(a,q)=>(a.peer?a.discharge?.at>clock-.5&&a.discharge.gun!==fang:a.burst>0)&&
     abs(wrap(atan2(q.y-a.y,q.x-a.x)-a.angle))<.32;
@@ -275,7 +275,7 @@ function pilotTarget(p,b){
     // distant swarm, but respond to melee enemies already within reach.
     const wounded=q.hp<35?(b.style.persona==='opportunist'?5:1):0;
     const revenge=b.rival&&q.peer===b.rival.peer?b.style.rivalry:0;
-    const score=d+angle*2-(b.target===q?2:0)-wounded-revenge-(q.peer?2:d<1.6?3:0);
+    const score=d+angle*2-(b.target===q?2:0)-wounded-revenge-(q.peer?2:d<1.6?3:0)-(camping(q)&&d<=12?12:0);
     if(score<cost){target=q;cost=score}
   }
   if(target)b.listenUntil=0;

@@ -775,6 +775,9 @@ require('./simulation.cjs')(`
  place(me,0,-4);
  assert.equal(pilotTarget(p,rematch),me);
  assert.equal(pilotTarget(p,pilotLife(p,camper)),other);
+ trackPost(me,0);trackPost(me,4);
+ assert.equal(pilotTarget(p,pilotLife(p,camper)),me);
+ me.post=null;
  const expired=pilotLife(p,avenger),departed=pilotLife(p,avenger);
  players=[p,other];pilotTarget(p,departed);assert(!departed.rival);
  players.push(me);
@@ -1038,6 +1041,7 @@ require('./simulation.cjs')(`
    assert(count>previous);previous=count
   }
   seed=230;opts.skill=1;startMatch(m);clock=4;
+  nextGunship=clock+21; // Isolate walking routes so a gunship cannot score the first hit.
   const [x,y]=[[11.5,18.5],[20.5,17.5],[25.5,20.5]][m];
   spawn(me,{x,y});me.immune=0;
   const height=me.z;
@@ -1046,4 +1050,102 @@ require('./simulation.cjs')(`
   assert(players.some(p=>p!==me&&p.id===impId&&!p.air&&abs(p.z-height)<.56&&dist(p,me)<1))
  }
  console.log('Tiered jumps clear every legal ledge and swarm patrols reach all three upper decks')
+`);
+
+require('./simulation.cjs')(`
+ for(const id of layouts.keys()){
+  startMatch(id);
+  const hunter=players[1];players=[me,hunter];hunter.id=bastionId;
+  let checked=0;
+  for(let x=.5;x<N;x++)for(let y=.5;y<N;y++){
+   const z=surfaceZ(x,y);
+   if(z<=1.08)continue;
+   clock=4;spawn(me,{x,y});me.z=z;me.immune=0;
+   trackPost(me,0);trackPost(me,4);
+   spawn(hunter,spawnPoint(hunter,bastionId,1));orbs=[];
+   for(let i=0;i<140&&!orbs.length;i++){
+    clock+=.05;hunter.cool-=.05;bot(hunter,.05)
+   }
+   assert(orbs.length&&hunter.target===me&&sight(hunter,me),layouts[id].name+' missed perch '+x+','+y);
+   assert(dist(hunter,me)>=botRoles[bastionId].minRange);
+   checked++
+  }
+  console.log(layouts[id].name,'gunship reached a firing angle on',checked,'high tiles')
+ }
+`);
+
+require('./simulation.cjs')(`
+ for(const online of [false,true]){
+  room=null;startMatch();clock=4;
+  if(online){room={ready:true};arena.roster('host',[])}
+  const seat=players[1];players=[me,seat];seat.id=impId;
+  const perch=locations.find(q=>ground(q.x,q.y)>1.08);
+  spawn(me,perch);me.immune=0;
+  spawn(seat,starts.find(q=>dist(me,q)>12));
+  me.angle=atan2(me.y-seat.y,me.x-seat.x);
+  trackPost(me,0);trackPost(me,campDelay(me.z)+.9);callGunship();
+  assert(camping(me)&&!seat.rift);
+  trackPost(me,.2);assert.equal(reinforcement(seat),bastionId);
+  assert.equal(reinforcement({slot:arenaMinimum}),impId);
+  assert.equal(rollBot(null,.99),impId,'Ordinary roll stays locked');
+  powerDrop={kind:'PHANTOM',holder:me,until:20};
+  callGunship();assert(!seat.rift);powerDrop=null;
+  callGunship();assert.equal(seat.rift.id,bastionId);
+  assert.equal(seat.dead,riftTime);assert.equal(seat.deaths,0);assert(!canCallGunship());
+  assert(dist(seat.rift.point,me)>=4);
+  const portal=online&&arena.snapshot();
+  tick(riftTime);assert(!seat.dead&&seat.id===bastionId);
+  assert(!canCallGunship());bot(seat,.05);assert.equal(seat.target,me);
+  const arrived=online&&arena.snapshot();
+  seat.immune=0;damage(seat,me,999);assert(seat.dead);
+  assert(!canCallGunship());clock+=12;assert(canCallGunship());
+  if(online){
+   assert(arena.receive('host',portal));assert(arena.receive('host',arrived));
+   assert.equal(players[1].id,bastionId)
+  }
+ }
+ console.log('Early gunships respect grace, Phantom, portals, cooldown, seats and arena snapshots')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();room={ready:true};arena.roster('host',[['second',{suit:1}]]);
+ const other=players.find(p=>p.peer==='second'),flyer=players.find(p=>!human(p));
+ players=[me,other,flyer];flyer.id=bastionId;
+ spawn(flyer,{x:2.5,y:2.5});spawn(other,{x:4.5,y:2.5});spawn(me,{x:7.5,y:2.5});
+ me.immune=other.immune=0;
+ trackPost(me,0);trackPost(me,4);
+ assert.equal(chooseTarget(flyer,q=>dist(flyer,q),true),me);
+ flyer.target=other;flyBastion(flyer,.01);assert.equal(flyer.target,me);
+ me.z=1.44;trackPost(me,.01);trackPost(me,4);flyer.think=0;
+ flyBastion(flyer,.01);assert(flyer.hunting&&flyer.target===me);
+ me.z=0;trackPost(me,.01);flyer.think=0;
+ flyBastion(flyer,.01);assert(!flyer.hunting&&flyer.target===other);
+ room.privateMatch=true;assert(!canCallGunship());
+ console.log('Visible campers draw hostile fire and high campers break a gunship lock until they relocate')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();room={ready:true};arena.roster('host',[['second',{suit:1}]]);
+ const other=players.find(p=>p.peer==='second');
+ for(const [z,delay] of [[0,3.6],[1.44,2.8],[2.16,2.4],[5.76,2]]){
+  spawn(me,{x:2.5,y:2.5});me.immune=0;me.z=z;
+  trackPost(me,0);trackPost(me,delay-.05);assert(!camping(me));
+  trackPost(me,.1);assert(camping(me)&&!perchedPilot());
+  trackPost(me,1);assert.equal(perchedPilot(),z?me:undefined)
+ }
+ spawn(other,{x:4.5,y:2.5});other.immune=0;other.z=1.44;
+ trackPost(me,.8);trackPost(other,0);trackPost(other,3.9);
+ assert.equal(perchedPilot(),me,'Higher perch takes priority at similar exposure');
+ trackPost(other,1);assert.equal(perchedPilot(),other,'Longer stay outweighs extra height');
+ other.x+=3;trackPost(other,.05);
+ me.x+=3;me.air=true;me.z=8;trackPost(me,.05);
+ assert(!perchedPilot()&&!me.post);
+ me.z=3;me.air=false;trackPost(me,0);
+ me.movingUntil=clock+4;trackPost(me,3.5);
+ assert(!camping(me),'Active strafing buys time');
+ me.movingUntil=0;trackPost(me,1.3);assert.equal(perchedPilot(),me);
+ for(let i=0;i<10;i++){
+  me.x+=3;trackPost(me,.5);trackPost(me,.5);assert(!camping(me))
+ }
+ console.log('Ground, deck and roof pressure scales with height, time and movement')
 `);

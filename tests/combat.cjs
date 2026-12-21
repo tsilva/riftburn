@@ -92,19 +92,19 @@ simulate(`
  trackPost(me,0);
  for(let i=0;i<47;i++){me.x=i%2?3.5:5;trackPost(me,.05)}
  assert(!camping(me));me.air=true;me.z+=2;trackPost(me,.1);assert(camping(me));
- assert(underPressure(me));gainHeat(12);assert.equal(me.heat,50);
- damage(q,me,40);assert.equal(q.hp,80);
+ assert(underPressure(me));gainHeat(12);assert.equal(me.heat,62);
+ damage(q,me,40);assert.equal(q.hp,60);
  me.x=6.1;trackPost(me,.01);assert(!camping(me)&&learnedMoves.has('move'));
- damage(q,me,40);assert.equal(q.hp,40);
+ damage(q,me,40);assert.equal(q.hp,20);
  spawn(me,{x:3.5,y:2.5});me.immune=0;trackPost(me,0);
  trackPost(me,3);assert(!camping(me));trackPost(me,.7);assert(camping(me));
- me.heat=60;tick(.02);assert(me.heat<60);
+ me.heat=60;tick(.02);assert.equal(me.heat,60);
  room={ready:true};arena.roster('host',[['peer',{suit:1}]]);
  const p=players.find(q=>q.peer==='peer');spawn(p,{x:3.5,y:2.5});
  p.immune=p.armor=0;trackPost(p,0);trackPost(p,4);damage(p,me,10);
- assert.equal(p.hp,87);assert(arena.snapshot().campers.includes(p.slot));
+ assert.equal(p.hp,90);assert(arena.snapshot().campers.includes(p.slot));
  spawn(p,{x:3.5,y:2.5});assert(!camping(p));
- console.log('Perch pressure resists shuffling and hopping, clears on relocation and applies in arenas')
+ console.log('Camping survives shuffling, clears on relocation and never changes damage or Heat')
 `);
 
 simulate(`
@@ -166,6 +166,9 @@ simulate(`
  assert.equal(arena.controls()[5],1|quickBit);assert.equal(arena.controls()[5],1);
  assert(arena.receive('second',{...state,cuts:undefined}));quickFang();
  assert.equal(arena.controls()[5],1);
+ assert.deepEqual(notice,[[{key:'0'}],'EQUIP '+weaponNames[fang]]);
+ pad={enabled:true};quickFang();
+ assert.deepEqual(notice,[[{icon:'swap'}],'EQUIP '+weaponNames[fang]]);
  console.log('Server quick melee, recovery, impact markers and legacy controls passed')
 `);
 simulate(`
@@ -551,30 +554,43 @@ simulate(`
  for(const touch of [false,true]){
   const learned=new Set(),hint=combatHints(learned),p={heat:100,blast:true,frenzyUntil:6,hookReady:2.5};
   const action=hint(p,0,touch,true,true,false,5.8);
-  assert.deepEqual(action,[touch?'TAP MELEE':'PRESS E','EXPLOSIVE MELEE','6S','CHAINBREAKER / GET CLOSE TO ENEMIES']);
+  const melee=touch?'MELEE':'E';
+  assert.deepEqual(action,[[{key:melee}],'EXPLOSIVE MELEE','6S','CHAINBREAKER / GET CLOSER']);
   assert.equal(hint(p,.5,touch,null,false,false,5.5,true)[3],'CHAINBREAKER / IN RANGE');
   const words=[];
   drawCombatHud({rect(){},txt(s){words.push(s)}},p,550,310,0,false,action);
-  assert.deepEqual(words,[action[3],...action.slice(0,3)]);
+  assert.deepEqual(words,[action[3],melee,action[1],action[2]]);
   p.blast=false;
   assert.equal(hint(p,1,touch,false,false,true,5)[1],'EXECUTE +HP');
   const ledge={fixed:true,ledge:true};
-  const prompt=[touch?'HOLD HOOK':'PRESS MIDDLE MOUSE BUTTON','GRAPPLE TO LEDGE'];
+  const hook=touch?[{key:'HOOK',hold:true}]:[{key:'R',hold:true},{icon:'middle'}];
+  const prompt=[hook,'GRAPPLE TO LEDGE'];
+  const labels=touch?['HOLD','HOOK']:['HOLD','R','OR'];
   for(const blast of [false,true]){
    const both=hint({...p,blast},1.5,touch,ledge,false,!blast,5.8);
-   const lines=[];
-   drawCombatHud({rect(){},txt(s,x,y){lines.push([s,y])}},p,550,310,3,ledge,both);
-   assert.deepEqual(lines.map(([text])=>text),[...(blast?words:[action[0],'EXECUTE +HP']),...prompt]);
+   const lines=[],boxes=[];
+   drawCombatHud({rect(...box){boxes.push(box)},txt(s,x,y){lines.push([s,y])}},p,550,310,3,ledge,both);
+   assert.deepEqual(lines.map(([text])=>text),[...(blast?words:[melee,'EXECUTE +HP']),...labels,prompt[1]]);
+   const [,y,width]=boxes.filter(box=>box[4]==='#10050cf2').at(-1);
+   assert(width<230);
+   const caps=boxes.filter(box=>box[1]===y+2&&box[3]===15);
+   assert.equal(caps.length,touch?1:2);
+   const wheel=boxes.find(box=>box[4]==='#ffb549');
+   if(touch)assert(!wheel);
+   else assert(wheel&&wheel[0]>caps[1][0]&&wheel[0]+wheel[2]<caps[1][0]+caps[1][2],'Highlighted wheel inside mouse cap');
    assert(lines.at(-1)[1]-lines[0][1]>=19);
   }
   assert.deepEqual(hint(p,2,touch,ledge),prompt);
   assert(!hint(p,2.1,touch,false));
   p.hook={fixed:true};assert(!hint(p,3,touch,false));
   p.cable={age:.4,cast:.24};
-  assert.deepEqual(hint(p,3.2,touch,false),[touch?'TAP UP':'SPACE','JUMP ON LANDING']);
+  const jump=touch?[{icon:'jump'}]:[{key:'SPACE'}];
+  assert.deepEqual(hint(p,3.2,touch,false),[jump,'JUMP ON LANDING']);
   p.cable.jump=true;assert(!hint(p,3.3,touch,false));p.hook=null;
   assert.deepEqual(hint(p,19,touch,ledge,false,false,0),prompt);
-  assert.equal(hint(p,20,touch,{})[1],'GRAPPLE TO ENEMY');
+  assert.deepEqual(hint(p,20,touch,{}),[hook,'GRAPPLE TO ENEMY']);
+  assert.deepEqual(combatHints()(p,20,touch,{fixed:true,tow:true}),[hook,'PULL TO SURFACE']);
+  assert.deepEqual(combatHints()(p,20,touch,{fixed:true,launch:true}),[hook,'BOOST FORWARD']);
   for(const time of [20.1,22.6,34,120]){
    assert.deepEqual(hint(p,time,touch,ledge,false,false,0),prompt);
   }
@@ -591,11 +607,12 @@ simulate(`
   assert.equal(hint(p,153,touch,false,true)[1],'WALL KICK');
   p.wallUsed=true;assert(!hint(p,154,touch,false,true));
   const warn=()=>hint({heat:0},155,touch,null,false,false,0,false,true);
-  assert(warn());learned.add('move');assert(!warn());
+  assert.deepEqual(warn(),[[{key:touch?'STICK':'WASD'}],'MOVE / TARGETED']);
+  learned.add('move');assert(!warn());
   const air=combatHints();
-  assert.equal(air({air:true},1,touch)[1],'DOUBLE JUMP');
+  assert.deepEqual(air({air:true},1,touch),[jump,'DOUBLE JUMP']);
   assert.equal(air({air:true,airJumped:true},6,touch)[1],'KICK OFF A WALL');
-  assert.equal(air({air:true,airJumped:true},11,touch)[1],'AIR DASH');
+  assert.deepEqual(air({air:true,airJumped:true},11,touch),[[{key:touch?'DASH':'SHIFT'}],'AIR DASH']);
   assert.equal(air({air:true,airJumped:true},11.1,touch,false,true)[1],'WALL KICK');
  }
  console.log('Context prompts prioritize timed attacks, follow input type and retire learned moves')
@@ -839,6 +856,8 @@ simulate(`
   const addEventListener=document.addEventListener=screenEl.addEventListener;
   pad={blocked:false,reset(){},sync(){}};
   document.pointerLockElement=screenEl;
+  const loading={},inviteDialog={},joinDialog={},mobileHome={hidden:true};
+  ${source.slice(source.indexOf("document.addEventListener('keydown'"),source.indexOf("document.addEventListener('mousemove'"))}
   ${source.slice(source.indexOf("let wheelDelta="),source.indexOf("screenEl.addEventListener('pointercancel'"))}
   ${client.slice(client.indexOf('function needsUpdate'),client.indexOf('// The primary socket owns'))}
   startMatch(0);players=[me];spawn(me,{x:3.5,y:2.5});me.angle=look=0;
@@ -860,6 +879,14 @@ simulate(`
   assert(!needsUpdate(sample,sample,450)&&needsUpdate(sample,sample,500));
   clock+=.4;assert(arena.controls()[5]&hookBit);
   send(1);assert(!me.hook&&!(arena.controls()[5]&hookBit));
-  console.log('Middle click, cancellation, simultaneous fire and stationary grapple heartbeat passed')
+  mouse=false;clock=me.hookReady+.1;canAnchor=canTow=true;
+  handlers.keydown({code:'KeyR'});
+  assert(me.hook?.fixed&&hookHeld&&!clickUntil&&(arena.controls()[5]&hookBit));
+  const target=me.hook;
+  for(let n=0;n<45;n++){clock+=1/90;drive(me,1/90,0,0,false);gravity(me,1/90)}
+  assert(me.air&&dist(me,target)<hypot(target.x-3.5,target.y-2.5));
+  handlers.keyup({code:'KeyR'});
+  assert(!hookHeld&&!me.hook&&!(arena.controls()[5]&hookBit));
+  console.log('Middle click, hold R, cancellation, simultaneous fire and stationary grapple heartbeat passed')
  `)
 }

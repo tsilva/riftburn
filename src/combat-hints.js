@@ -1,9 +1,22 @@
+import {drawControlPrompt} from './control-prompt.js';
+
+// Each move takes one or more alternative inputs. Only the button itself
+// goes inside the cap, so "hold" applies to R, never to the wheel click.
+const keyboard={
+ jump:[{key:'SPACE'}],melee:[{key:'E'}],dash:[{key:'SHIFT'}],move:[{key:'WASD'}],
+ hook:[{key:'R',hold:true},{icon:'middle'}]
+};
+const touchscreen={
+ jump:[{icon:'jump'}],melee:[{key:'MELEE'}],dash:[{key:'DASH'}],move:[{key:'STICK'}],
+ hook:[{key:'HOOK',hold:true}]
+};
+
 // Track demonstrated actions for this play session independently of hint timers.
 export function combatHints(learned=new Set()){
  const shown=new Map();
  let current,until=0,next=0;
  return function hint(p,now,touch,ready,wall,finish,blastSeconds,close=false,camped=false){
-  const jump=touch?'TAP UP':'SPACE',melee=touch?'TAP MELEE':'PRESS E';
+  const {jump,melee,dash,move,hook}=touch?touchscreen:keyboard;
   if(p.airJumped)learned.add('jump');
   if(p.dash)learned.add('dash');
   if(p.wallUsed)learned.add('wall');
@@ -13,9 +26,9 @@ export function combatHints(learned=new Set()){
   if(p.cut>0)learned.add('execute');
   const attack=finish?(!learned.has('execute')&&[melee,'EXECUTE +HP']):
    p.blast&&blastSeconds>0&&!learned.has('blast')&&[melee,'EXPLOSIVE MELEE',Math.ceil(blastSeconds)+'S',
-   close?'CHAINBREAKER / IN RANGE':'CHAINBREAKER / GET CLOSE TO ENEMIES'];
+   close?'CHAINBREAKER / IN RANGE':'CHAINBREAKER / GET CLOSER'];
   if(ready?.ledge&&!learned.has('ledge')){
-   const prompt=[touch?'HOLD HOOK':'PRESS MIDDLE MOUSE BUTTON','GRAPPLE TO LEDGE'];
+   const prompt=[hook,'GRAPPLE TO LEDGE'];
    return attack?{attack,prompt}:prompt
   }
   if(attack)return attack;
@@ -28,7 +41,7 @@ export function combatHints(learned=new Set()){
    }
    return
   }
-  if(camped&&!learned.has('move'))return [touch?'RUN':'MOVE','LEAVE THIS SPOT FOR FULL DAMAGE'];
+  if(camped&&!learned.has('move'))return [move,'MOVE / TARGETED'];
   // A recently shown lesson should not starve other moves on the next jump.
   const teach=type=>!learned.has(type)&&
    ((current===type&&now<until)||now>=(shown.get(type)??0));
@@ -47,8 +60,8 @@ export function combatHints(learned=new Set()){
   if(type==='wall')return [jump,'WALL KICK'];
   if(type==='approach')return [jump,'KICK OFF A WALL'];
   if(type==='jump')return [jump,'DOUBLE JUMP'];
-  if(type==='dash')return [touch?'TAP DASH':'SHIFT','AIR DASH'];
-  return [touch?'HOLD HOOK':'MIDDLE CLICK',
+  if(type==='dash')return [dash,'AIR DASH'];
+  return [hook,
    type==='boost'?'BOOST FORWARD':type==='pull'?'PULL TO SURFACE':'GRAPPLE TO ENEMY']
  }
 }
@@ -110,24 +123,8 @@ export function drawCombatHud({rect,txt},p,w,h,clock,ready,hint,held=false){
  }
  if(!hint)return;
  const top=Math.round(h*.65);
- drawPrompt(hint.attack||hint,top);
- if(hint.prompt)drawPrompt(hint.prompt,top+22);
- function drawPrompt([key,action,timer,title],top){
-  const accent=timer?'#ffda5c':cyan;
-  const cap=key.length*7+10,width=cap+action.length*7+(timer?38:14);
-  const left=x-Math.round(width/2);
-  if(title){
-   const span=Math.max(width,title.length*7+14);
-   rect(x-Math.round(span/2),top-16,span,16,'#37100af2');
-   txt(title,x,top-12,1,accent,'center',1);
-   rect(left,top+19,Math.ceil(width*(p.frenzyUntil-clock)/6),2,'#ff7625')
-  }
-  rect(left,top,width,19,'#10050cf2');
-  rect(left+2,top+2,cap,15,accent);
-  txt(key,left+2+cap/2,top+6,1,'#160d13','center',1);
-  txt(action,left+cap+8,top+6,1,'#fff4de','left',1);
-  if(timer)txt(timer,left+width-6,top+6,1,accent,'right',1)
- }
+ drawControlPrompt({rect,txt},x,top,hint.attack||hint,(p.frenzyUntil-clock)/6);
+ if(hint.prompt)drawControlPrompt({rect,txt},x,top+22,hint.prompt)
 }
 
 // Called inside the sprite's depth clip. The gold blast halo remains visible

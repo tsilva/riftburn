@@ -70,7 +70,7 @@ const source=require('node:fs').readFileSync('src/game.js','utf8');
 }
 const menus=source.slice(source.indexOf('const settings='),source.indexOf('// Native touch'));
 const settings=source.slice(source.indexOf('function change(delta)'),source.indexOf('const joinDialog='));
-const actions=source.slice(source.indexOf('function action()'),source.indexOf('function badge('));
+const actions=source.slice(source.indexOf('function action()'),source.indexOf('function art()'));
 require('./simulation.cjs')(`
  const offline=false;
  let from='home',asked=0;

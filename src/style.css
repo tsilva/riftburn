@@ -317,8 +317,7 @@ html,body{overscroll-behavior:none}
 .invite-address button:is(:hover,:focus-visible){filter:brightness(1.2)}
 .invite-address button:active{transform:translateY(2px)}
 .invite-address kbd{
-  font:bold 16px/1 monospace;padding:2px 5px;color:#271006;background:#ffdc81;
-  border:1px solid #fff3c9;box-shadow:0 3px #a84313
+  font:bold 16px/1 monospace;padding:3px 6px;color:#160d13;background:#7efaff
 }
 #pad:not([hidden]) ~ #invite-banner kbd{display:none}
 /* Leave the stick and combat buttons exposed on landscape phones. */

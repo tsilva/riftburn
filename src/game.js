@@ -5,6 +5,7 @@ import {lightScale,bakeLights,weaponLights} from './lighting.js';
 import {renderScale,depthLookup} from './render-scale.js';
 import {enemyTiers,weaponTiers,combatRoster,collection} from './combat-catalog.js';
 import {touchControls} from './touch.js';
+import {drawControlPrompt} from './control-prompt.js';
 import {connectRoom,readHighScores,inviteCode} from './room.js';
 import {tintedSprites} from './tinted-sprites.js';
 import {pickupFrames,equipArt,collectibleArt} from './armory.js';
@@ -1986,7 +1987,7 @@ const arena={
    if(old.armor>0&&!p.armor&&p.hp<old.hp){
     spray(p.x,p.y,p.z+.6,'#72deff',16,4);sound('fracture',.7,p,local)
    }
-   if(!old.dead&&p.dead){
+   if(!old.dead&&p.dead&&(!p.rift||p.deaths>old.deaths)){
     leaveRemains(p,8);
     killSpray(p);sound('fall',.42,p,local)
    }
@@ -2207,13 +2208,14 @@ function rollBot(except=null,roll=rand()){
  return impId
 }
 const introduced=new Set();
-let lastShot=null,investigator=null,nextSearch=0;
+let lastShot=null,investigator=null,nextSearch=0,nextAirCheck=0,nextGunship=0;
 let alertText='',alertUntil=0,matchPoint=false;
 function alertFight(text){
  alertText=text;alertUntil=clock+1.8
 }
 function reinforcement(p){
  if(p.slot>=(room?arenaMinimum:5))return impId;
+ if(canCallGunship()&&perchedPilot())return bastionId;
  if(room)return rollBot(p);
  const skill=difficulty(),lead=max(...players.map(q=>q.kills));
  const introducedOrIncoming=id=>introduced.has(id)||players.some(q=>q.rift?.id===id);
@@ -2234,7 +2236,7 @@ function reinforcement(p){
 const packsByEnemy=new Map();
 function rollRoster(){
  packsByEnemy.clear();
- introduced.clear();lastShot=investigator=null;nextSearch=alertUntil=0;alertText='';matchPoint=false;
+ introduced.clear();lastShot=investigator=null;nextAirCheck=nextGunship=nextSearch=alertUntil=0;alertText='';matchPoint=false;
  const bots=players.filter(p=>!human(p));
  // A new round starts with no elite slots reserved by the old lineup.
  for(const p of bots){p.id=null;p.dead=0;p.rift=null}
@@ -2269,6 +2271,7 @@ function spawnPoint(p,id,population){
  const rivals=players.filter(q=>q!==p&&!q.dead);
  const reserved=new Set(players.filter(q=>q!==p&&q.rift).map(q=>q.rift.point));
  const usePerimeter=activeLevel.crowded&&population>=perimeterAt;
+ const perch=id===bastionId&&!human(p)&&perchedPilot();
  let best=-Infinity;
  for(const candidate of starts){
   if(reserved.has(candidate))continue;
@@ -2303,7 +2306,12 @@ function spawnPoint(p,id,population){
    for(const d of caches)if(!d.t&&d.x)supply=max(supply,(10-cost[navIndex(d)])*.25)
   }
   const isolation=rivals.length?max(0,nearest-10)*.3:0;
-  const score=risk-isolation+(perimeter?10:0)+swarm+flank+(duel?12:0)+supply;
+  // Launch the gunship from an open lane near its quarry, not inside
+  // a tunnel, on a lift, or on top of a different player.
+  const approach=perch&&nearest>=2&&dist(perch,candidate)>=4&&
+   headroom(candidate.x,candidate.y,ground(candidate.x,candidate.y))>=6.6
+   ?50-2*abs(dist(perch,candidate)-6):0;
+  const score=risk-isolation+(perimeter?10:0)+swarm+flank+approach+(duel?12:0)+supply;
   if(!pos||score>best){best=score;pos=candidate}
  }
  return pos
@@ -2333,7 +2341,7 @@ function resetCombat(p){
    cable:null,hook:null,hookReady:0,fixedHook:false,wallUsed:false,glide:0,carryUntil:0,speedUntil:0,safeUntil:0,cut:0,freeze:0})
 }
 function spawn(p,start,population=populationSize()){
- p.slam=p.executed=false;p.shove=p.finish=p.post=null;
+ p.slam=p.executed=p.hunting=false;p.shove=p.finish=p.post=p.lane=null;
  p.frostUntil=0;p.airFrag=p.arc=p.discharge=p.marker=null;
  Object.assign(p,{stagger:0,fired:false,rushLine:null,grounded:0,exposed:0,broken:false,charging:0,previousHit:null,regen:0});
  if(human(p))resetCombat(p);
@@ -2379,7 +2387,7 @@ const solo=p=>!room&&p===me&&!!p;
 const frenzy=(p=me)=>p?.frenzyUntil>clock;
 const executable=q=>!human(q)&&!q.dead&&q.immune<=0&&(q.id===impId&&q.hp<=power[1]||q.stagger>clock);
 function gainHeat(n,p=me){
- if(!human(p)||p.dead||frenzy(p)||camping(p))return;
+ if(!human(p)||p.dead||frenzy(p))return;
  p.lastHeat=clock;
  p.heat=min(100,p.heat+n);
  if(p.heat===100){
@@ -2484,7 +2492,10 @@ function hookBoost(p,angle,pitch){
 }
 function grapple(p,pitch){
  const q=hookTarget(p,pitch);
- if(!q){if(p===me&&!p.hook&&p.hookReady<=clock)notify('AIM AT ENEMY OR LEDGE');return}
+ if(!q){
+  if(p===me&&!p.hook&&p.hookReady<=clock)notify([[{key:pad?.enabled?'DRAG':'MOUSE'}],'AIM AT ENEMY OR LEDGE']);
+  return
+ }
  p.fixedHook=!!q.fixed;
  p.grappleExit=null;
  p.hookReady=clock+hookDelay;
@@ -2558,7 +2569,11 @@ function perfectDodge(q,p){
 }
 function quickFang(){
  if(!me||me.dead||me.finish||winner||arenaWaiting())return;
- if(room){if(canSlash)fangPressed=true;else notify('USE '+weaponNames[fang]+' / SLOT 0');return}
+ if(room){
+  if(canSlash)fangPressed=true;
+  else notify([[pad?.enabled?{icon:'swap'}:{key:'0'}],'EQUIP '+weaponNames[fang]]);
+  return
+ }
  quickStrike(me)
 }
 // Prefer the stunned monster closest to the crosshair. Only E can start a
@@ -2849,18 +2864,55 @@ function route(a,b,tier=0){
  return path.reverse()
 }
 const pinned=p=>human(p)&&clock-p.anchor?.time>1.6;
-const mobile=p=>p.movingUntil>clock&&!pinned(p)&&!camping(p);
-// Require a real change of position. Looking around, hopping in place or
-// shuffling on a roof cannot restart the grace period.
+const mobile=p=>p.movingUntil>clock&&!pinned(p);
+// Only a landing sets the perch height. A jump in place neither raises
+// the threat nor clears it. Strafing near the same spot buys some time.
 function trackPost(p,dt){
  const b=p.post;
  if(!b||dist(p,b)>2.5||!p.air&&abs(p.z-b.z)>1){
   if(solo(p)&&camping(p))learnedMoves.add('move');
-  p.post={x:p.x,y:p.y,z:p.z,time:0};return
+  p.post=p.air?null:{x:p.x,y:p.y,z:p.z,time:0};return
  }
- b.time+=dt
+ b.time+=dt*(mobile(p)?.5:1)
 }
-const camping=p=>p.post?.time>=(p.post?.z>1.08?2.4:3.6)&&p.immune<=0;
+// Ground, first deck and high roofs get 3.6, 2.8 and 2 seconds respectively.
+const campDelay=z=>3.6-1.6*clamp(z/2.88);
+const camping=p=>!!p.post&&p.post.time>=campDelay(p.post.z)&&!p.dead&&p.immune<=0&&!cloaked(p);
+function perchedPilot(){
+ // Give the pilot another second to respond to the warning. Prefer
+ // whichever perch is furthest past its own threshold.
+ let target,overdue=0;
+ for(const p of players){
+  if(!human(p)||aiPilot(p)||p.paused||!camping(p)||p.post.z<=1.08)continue;
+  const held=p.post.time-campDelay(p.post.z);
+  if(held>=1&&held>overdue){target=p;overdue=held}
+ }
+ return target
+}
+function canCallGunship(){
+ return !room?.privateMatch&&clock>=nextGunship&&
+  !players.some(q=>!human(q)&&incomingType(q)===bastionId)
+}
+function callGunship(){
+ nextAirCheck=clock+.4;
+ if(!canCallGunship())return;
+ const pilot=perchedPilot();
+ if(!pilot)return;
+ // Prefer a natural respawn. If nobody is dying, an untouched swarm
+ // creature outside everyone's view can yield its seat without a frag.
+ let seat;
+ for(const q of players){
+  if(human(q)||q.slot>=(room?arenaMinimum:5))continue;
+  if(q.dead&&!q.rift)return;
+  if(q.dead||q.id!==impId||q.hp!==q.spawnHealth||q.immune>0||q.stagger>clock)continue;
+  if(players.some(p=>human(p)&&!p.dead&&(p.hook===q||dist(p,q)<3||
+    cos(p.angle)*(q.x-p.x)+sin(p.angle)*(q.y-p.y)>0&&sight(p,q))))continue;
+  if(!seat||dist(q,pilot)>dist(seat,pilot))seat=q
+ }
+ if(!seat)return;
+ seat.dead=riftTime;seat.hp=0;seat.target=null;seat.threat=0;
+ warnOfSpawn(seat,bastionId)
+}
 const underPressure=p=>camping(p)||pinned(p)&&p.immune<=0&&players.some(q=>!q.dead&&q.target===p);
 function follow(p,dt,speed){
  while(p.path.length&&dist(p.path[0],p)<.17)p.path.shift();
@@ -2912,7 +2964,9 @@ function chooseTarget(p,priority,visible){
   if(q===p||q.dead||cloaked(q)||!hostile(p,q)||visible&&q.immune>0)continue;
   const player=human(q);
   if(foundPlayer&&!player)continue;
-  const score=priority(q)-(camping(q)?6:0);
+  // Focus nearby campers before pursuing a moving rival. Visibility,
+  // spawn protection and Phantom still restrict target selection.
+  const score=priority(q)-(camping(q)&&dist(p,q)<=12?20:0);
   if(foundPlayer===player&&score>=cost)continue;
   if(visible&&!sight(p,q))continue;
   best=q;cost=score;foundPlayer=player
@@ -2990,17 +3044,38 @@ function clearApproach(p,t,d){
  }
  return true
 }
+// Aim for a firing lane instead of hovering directly over a roof camper.
+// Check the approach side first, then alternate left and right around cover.
+function firingLane(p,t){
+ const bearing=atan2(p.y-t.y,p.x-t.x);
+ for(const radius of [3.8,6.8])for(let i=0;i<16;i++){
+  const a=bearing+(i%2?i+1:-i)*Math.PI/16;
+  const x=t.x+radius*cos(a),y=t.y+radius*sin(a);
+  if(x<1.25||y<1.25||x>N-1.25||y>N-1.25)continue;
+  const floorZ=standingZ(x,y),z=max(floorZ+.36,t.z+.34);
+  if(z>t.z+radius*.3||z>headroom(x,y,z))continue;
+  const spot={x,y,z};
+  if(sight(spot,t))return spot
+ }
+}
 function flyBastion(p,dt){
- const {minRange,range}=botRoles[p.id];
+ const {minRange}=botRoles[p.id];
  // Follow a player over cover unless another player comes into view.
  if(p.target?.dead||p.think<=0){
   p.think=.2;
   const cost=q=>dist(p,q);
-  const locked=p.target&&!p.target.dead&&human(p.target)?p.target:null;
-  let target=locked;
-  if(!locked||locked.immune>0||!sight(p,locked)){
+  const perch=perchedPilot();
+  const locked=!p.hunting&&p.target&&!p.target.dead&&human(p.target)?p.target:null;
+  p.hunting=!!perch;
+  if(!perch)p.lane=null;
+  else if(p.target!==perch||!p.lane||dist(perch,p.lane)<3||dist(perch,p.lane)>7||
+    !sight(p.lane,perch)||p.lane.z-perch.z>dist(perch,p.lane)*.3)p.lane=firingLane(p,perch);
+  let target=perch;
+  if(!target){
    const seen=chooseTarget(p,cost,true);
-   target=seen&&human(seen)?seen:locked||chooseTarget(p,cost,false)
+   if(seen&&camping(seen))target=seen;
+   else if(locked&&locked.immune<=0&&sight(p,locked))target=locked;
+   else target=seen&&human(seen)?seen:locked||chooseTarget(p,cost,false)
   }
   if(p.target!==target){
    p.target=target;p.salvo=0;p.react=.18+challenge[difficulty()].reaction
@@ -3013,9 +3088,21 @@ function flyBastion(p,dt){
  p.angle=a;
  const speed=chilled(p)?frostSpeed:1;
  const approach=(5.8+difficulty()*.65)*speed,stride=dt*approach;
+ const lane=p.lane;
+ if(lane){
+  const gap=dist(p,lane),step=min(1,stride/max(gap,.001));
+  const x=p.x+(lane.x-p.x)*step,y=p.y+(lane.y-p.y)*step,climb=7*dt*speed;
+  const groundZ=standingZ(x,y,activeLevel,playerRadius,p.z);
+  const height=gap<.25?lane.z:max(6.6,lane.z);
+  const z=min(p.z+clamp(height-p.z,-climb,climb),headroom(p.x,p.y,p.z));
+  if(z>=groundZ&&headroom(x,y,p.z)>=height){p.x=x;p.y=y}
+  p.z=max(z,standingZ(p.x,p.y,activeLevel,playerRadius,p.z));
+  if(gap<.5)gunshipFire(p,t,0);
+  return
+ }
  // Close even while firing. Don't stop on a ledge above the target.
  // A player can stand on a roof. Descend there once the surface is visible.
- const roof=!free(t.x,t.y)||t.z>=6;
+ const roof=p.hunting||!free(t.x,t.y)||t.z>=6;
  const clear=roof?d<4&&sight(p,t):clearApproach(p,t,d);
  const aligned=clear&&abs(p.z-t.z)<1.2&&sight(p,t);
  const step=aligned?clamp(d-(minRange+.45),-stride,stride):min(d,stride);
@@ -3043,12 +3130,15 @@ function flyBastion(p,dt){
  const z=clamp(p.z+clamp(goal-p.z,-climb,climb),-1.44,min(13.8,headroom(p.x,p.y,p.z)));
  if(allowed&&(z>=6||open&&floorZ<=z&&z<=headroom(x,y,p.z))){p.x=x;p.y=y}
  p.z=max(z,standingZ(p.x,p.y,activeLevel,playerRadius,p.z));
- const gap=dist(p,t);
+ gunshipFire(p,t,step>0?approach:0)
+}
+function gunshipFire(p,t,approach){
+ const {minRange,range}=botRoles[p.id],gap=dist(p,t);
  if(gap<minRange||p.z-t.z>gap*.32){
   p.react=max(p.react,.35);p.salvo=0;return
  }
  if(gap>range+.3*approach||t.z-p.z>gap*.75||t.immune>0||!sight(p,t))return;
- fireAtTarget(p,t,gap,atan2(t.y-p.y,t.x-p.x),step>0?approach:0)
+ fireAtTarget(p,t,gap,atan2(t.y-p.y,t.x-p.x),approach)
 }
 
 function fireAtTarget(p,t,d,a,approach=0){
@@ -3247,6 +3337,7 @@ function boltImpact({x,y,z}){
  spray(x,y,z,edge,4,1.6);
  spray(x,y,z,body,2,1.6)
 }
+// Notices are either status text or a control prompt with an action.
 function notify(s){notice=s;noteTime=1.5}
 function leaveRemains(p,t){
  corpses.push({x:p.x,y:p.y,z:surfaceZ(p.x,p.y,activeLevel,p.z),startZ:p.z,lifetime:t,angle:p.angle,id:p.id,suit:p.suit,peer:p.peer,slot:p.slot,color:p.color,gun:p.gun,hitAngle:p.hitAngle,broken:p.broken,t})
@@ -3292,8 +3383,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  const gun=shot.gun??p.gun,execution=eligible&&gun===fang&&!shot.pulse&&executable(q);
  if(eligible){
   if(local)counterHit(q,gun,shot);
-  if(gun!==fang&&camping(p)&&dist(p,q)>5)value*=.5;
-  else if(gun!==fang&&shot.air&&mobile(p))value*=1.25;
+  if(gun!==fang&&shot.air&&mobile(p))value*=1.25;
   if(q.exposed>clock)value*=1.6;
   // Another pilot hitting the same target must not steal or reset a combo.
   const hits=q.previousHit??=new WeakMap(),previous=hits.get(p);
@@ -3303,7 +3393,6 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
   hits.set(p,{life:p.deaths,gun,time:clock});q.regen=clock+2;
   if(execution)value=q.hp+q.armor
  }
- if(!lethal&&p!==q&&camping(q))value*=1.3;
  if(lethal&&p!==q)value=q.hp+q.armor;
  // Limit sudden damage from a bot
  // against a player, including blasts that land after the bot has respawned.
@@ -3365,6 +3454,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  if(!room&&!matchPoint&&p.kills===limit-1){
   matchPoint=true;alertFight('MATCH POINT / '+seatName(p))
  }
+ if(!human(q)&&q.id===bastionId)nextGunship=clock+12;
  q.killedBy=p===q?null:p;
  if(q===me){deathBy=p===q?weaponNames[2]+' BLAST':combatName(p);lostLife(p===q?null:p)}
  if(p===me&&q!==me){
@@ -3719,10 +3809,9 @@ function tick(dt){
  if(p.mag)for(const k of ranks){
   if(p.mag[k]===0&&p.ready[k]<=clock)fillMagazine(p,k)
  }
- if(human(p))trackPost(p,dt);
+ if(human(p)&&!room?.privateMatch)trackPost(p,dt);
  if(human(p)&&!frenzy(p)){
   if(p.heat===100){p.heat=0;p.blast=false}
-  else if(camping(p))p.heat=max(0,p.heat-18*dt);
   else if(clock-p.lastHeat>3)p.heat=max(0,p.heat-7*dt)
  }
  if(p.shove){
@@ -3747,6 +3836,7 @@ function tick(dt){
   if(inReach(p,d)&&takeSupply(p,d))enemyDrops.splice(i,1)
  }
  }
+ if(!winner&&clock>=nextAirCheck)callGunship();
  if(rails.length)advanceRails(dt);
  for(let o of orbs){
  const step=min(dt,o.t);
@@ -5099,6 +5189,8 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
  }
  if(medal&&!p.dead&&clock-medal.time<(medal.aerial?3.2:1.6)){
   drawMedal(center,31,clock-medal.time)
+ }else if(noteTime>0&&!p.dead&&Array.isArray(notice)){
+  drawControlPrompt({rect,txt},W/2,30,notice)
  }else if(noteTime>0&&!p.dead){
   const size=pad.enabled&&notice.length>11?1:2;
   const half=Math.ceil(notice.length*(6.5*size+1)/2)+6;
@@ -5153,8 +5245,9 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
   if(screenEl.getAttribute('aria-label')!==status)screenEl.setAttribute('aria-label',status);
   if(!room.ready){
    rect(0,h/2-27,W,53,'#0a0409ed');heavy(label,W/2,h/2-17,2,gold,'center');
-   const hint=pad.enabled?'TAP PAUSE FOR MENU':'ESC FOR MENU';
-   txt(label==='ALL ARENAS FULL'?'AUTO RETRY / '+hint:hint,W/2,h/2+7,1,bone,'center',1,2)
+   const inputs=pad.enabled?[{icon:'pause'}]:[{key:'ESC'},{key:'P'}];
+   drawControlPrompt({rect,txt},W/2,round(h/2)+1,[inputs,'MENU']);
+   if(label==='ALL ARENAS FULL')txt('AUTO RETRY',W/2+76,h/2+7,1,gold,'left',1,2)
   }else if(nextIn){
    const result=winner===me?'VICTORY':winner?seatName(winner)+' WINS':champion?champion+' WINS':'DRAW';
    rect(0,h/2-38,W,76,'#0a0409e8');
@@ -5923,10 +6016,6 @@ function back(){
  if(mode==='play'){pause();return}
  if(page==='pause')play();else if(page==='controls'||page==='options')menu(from);else if(page==='end'||page==='unavailable'){disconnect();menu()}
 }
-function badge(x,y,w,label){
- bevel(x,y,w,14,'#bd8b61','#211215','#673826');
- txt(label,x+w/2,y+3,1,bone,'center',0,1)
-}
 function art(){
  rect(0,0,W,H,'#160507');
  if(cover.naturalWidth){
@@ -6069,8 +6158,8 @@ function drawHomePanel(){
   txt('DEATHMATCH',170,88,2,'#ffb453','center',0,3);
   names.home.forEach((s,i)=>row(i,offline?42:24,offline?136+i*44:124+i*40,offline?248:274,s));
   if(offline)txt('FIRST TO '+limit+' FRAGS.',43,294,1,bone,'left',1);
-  badge(42,321,15,'<');badge(60,321,15,'>');txt('SELECT',82,325,1,dim,'left',0,1.5);
-  badge(140,321,40,'ENTER');txt('CONFIRM',187,325,1,dim,'left',0,1.5);
+  drawControlPrompt({rect,txt},85,319,[[{key:'< >'}],'SELECT']);
+  drawControlPrompt({rect,txt},194,319,[[{key:'ENTER'}],'CONFIRM']);
   homePanel={layer:g,selection:sel,buttons};
   g=previous
  }
@@ -6127,7 +6216,7 @@ function drawMenu(){
  ]:[['MOVE','W A S D'],['LOOK','MOUSE / ARROWS'],['CENTER VIEW','Q'],['FIRE','CLICK / J'],['JUMP / DOUBLE','SPACE ONCE / TWICE'],['SPRINT','SHIFT'],['WEAPON','0-6 / WHEEL'],['SCORES','HOLD TAB'],['MAP','M'],['PAUSE','ESC / P'],['FULLSCREEN','F']];
  rows.splice(6,0,['AIR DASH',pad.enabled?'DASH IN AIR':'TAP SHIFT IN AIR']);
  rows.push(['QUICK MELEE',pad.enabled?'MELEE':'E']);
- rows.push(['GRAPPLE',pad.enabled?'HOLD HOOK':'MIDDLE CLICK / R']);
+ rows.push(['GRAPPLE',pad.enabled?'HOLD HOOK':'HOLD R / MIDDLE CLICK']);
  rows.splice(4,0,['SLOT 5','HOLD TO CHARGE']);
  rows.forEach(([a,b],i)=>{txt(a,40,78+i*12,1,dim,'left',1,2);txt(b,308,78+i*12,1,bone,'right',1,2)});
  txt('WALL KICK / DOUBLE JUMP THEN JUMP BY A WALL',40,259,1,gold);
@@ -6205,7 +6294,13 @@ document.addEventListener('mousemove',e=>{
 });
 function tapMenu(e){
  let r=locate(e);
- if(!pad.enabled&&!r&&page==='home'){let [x,y]=point(e);if(y>=318&&y<=338){if(x>=140&&x<235)action();else if(x>=42&&x<130)moveCursor((sel+(x<60?names.home.length-1:1))%names.home.length)}}
+ if(!pad.enabled&&!r&&page==='home'){
+  const [x,y]=point(e);
+  if(y>=318&&y<=338){
+   if(x>=140&&x<248)action();
+   else if(x>=42&&x<130)moveCursor((sel+(x<60?names.home.length-1:1))%names.home.length)
+  }
+ }
  if(r){
  e.preventDefault();sel=r.i;
  if(page==='options'&&sel<settings.length&&point(e)[0]>=206&&point(e)[0]<259){change(-1);audioInit();sound('menu')}else action()

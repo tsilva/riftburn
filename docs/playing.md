@@ -80,9 +80,9 @@ Private arenas are for human players only. With two or three players, respawns f
 
 Watch for glowing eyes and flames in The Crucible, pink crystals in Frost Vault and turquoise sensors in Cinder Spire. These lights brighten as an enemy closes in for a bite, winds up a rush or gets ready to fire. A brighter light can also mean the enemy is attacking another fighter.
 
-In a fresh public round, every monster starts in the map’s tier 1 swarm. The [offline race](#play-offline) also uses score milestones to bring in tougher enemies earlier. Online, monsters fight only at close range for the first 20 seconds. Up to four extra seats are reserved for swarm enemies in arenas with fewer than five players. The other bot seats use these chances once all tiers unlock.
+In a fresh public round, every monster starts in the map’s tier 1 swarm. The [offline race](#play-offline) also uses score milestones to bring in tougher enemies earlier. Online, monsters fight at close range for the first 20 seconds unless a player [holds high ground](#movement-and-kill-rewards) long enough to attract a gunship. Up to four extra seats are reserved for swarm enemies in arenas with fewer than five players. The other bot seats use these chances once all tiers unlock.
 
-| Tier | The Crucible | Frost Vault | Cinder Spire | Attack | Eligible after | Base chance | Last 10 seconds |
+| Tier | The Crucible | Frost Vault | Cinder Spire | Attack | Normal unlock | Base chance | Last 10 seconds |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Wick | Skitter | Clamp | Melee | Start | 45% | 30% |
 | 2 | Penitent | Tusk | Piston | Melee rush | 8 seconds | 28% | 26% |
@@ -100,7 +100,7 @@ At the start of a round, pilots take separated positions before anyone uses a ne
 
 Watch for **fiery floor portals**. Listen for a rising electronic shimmer. Two quick pulses at the start mean the portal opened behind you. Stereo sound tells you which side it’s on. During the last 0.7 seconds of a bot’s respawn, a ring opens and the enemy rises through it. It can’t attack or take damage until the ring closes. If someone stands on the opening, the portal reopens elsewhere with a fresh warning. Bots filling empty seats mid-round arrive the same way. Only cyan portals teleport you.
 
-The game picks from eligible types when a bot joins or its portal opens. A living bot keeps its type. Its score carries over to its next life. Each arena allows one living gunship and one living hunter. Locked or occupied types share their chances proportionally among the remaining types.
+The game picks from eligible types when a bot joins or its portal opens. If no respawn is pending, a gunship hunting a camper can take the place of an unhurt swarm enemy out of everyone’s sight. The swap awards no frag and preserves the bot’s score. Each arena allows one living gunship and one living hunter. Locked or occupied types share their chances proportionally among the remaining types.
 
 The timer resets on every new map. If you join an online round in progress, the arena keeps its current tier and looks for a spawn point away from opponents and their lines of sight.
 
@@ -256,11 +256,15 @@ The pilot in the center of your HUD wears your helmet and armor color. Look for 
 
 ## Movement and kill rewards
 
-Red marks beside your portrait warn you when enemies have you lined up or you’ve stayed in one spot too long. Enemies favor nearby flanks and focus on stationary players. Take a shot from the ledge, then jump or grapple to another angle.
+Red marks beside your portrait warn you when enemies have you lined up or you’ve stayed in one spot too long. If you hold still, monsters and AI pilots within 12 meters give you priority when they can see you. The higher you stand, the sooner that happens. You get **3.6 seconds at ground level**, **2.8 seconds on a typical first deck** and **2 seconds on the highest roofs**. Fast strafing in the same area builds attention at half speed. Your damage and Heat rules stay the same.
 
-**Change positions within 2.4 seconds on high ground or 3.6 seconds elsewhere.** After that, shots beyond 5 meters deal half damage, incoming hits are 30% stronger before damage caps, and Heat stops building and drains at 18 points per second. An active Riftburn still lasts six seconds. Move more than 2.5 meters from your spot or land on a floor over a meter higher or lower to clear the penalty. Turning, hopping in place and shuffling on a small perch won’t clear it.
+**Hold high ground for one more second** and the gunship can break off its chase to hunt you. It favors the player who’s furthest past their perch’s time limit and flies around cover to line up a volley. If there’s no gunship, one can arrive through a portal as soon as a regular monster slot is available, even before the usual unlock. Watch for the 0.7-second warning. Taking down a gunship stops camping from calling another for 12 seconds.
 
-Combat hints retire individually when you perform the move. Respawning and changing maps keep that progress. Leaving and rejoining starts a new session. Target glows and the Heat meter stay visible even after you know the controls.
+**Move more than 2.5 meters** from your spot or land on a floor over a meter higher or lower to lose that priority. Turning and hopping in place won’t help. Shoot from the ledge, then grapple to another angle before the volley lands.
+
+Combat hints show the key or touch button first, then the action. **OR** means either control works. **Hold** applies only to the button beside it.
+
+Each hint disappears once you perform the move. Respawning and changing maps keep that progress. Leaving and rejoining starts a new session. Target glows and the Heat meter stay visible even after you know the controls.
 
 The same movement and kill bonuses work offline, in public arenas and in private duels. Online, the server checks movement and awards each pilot their own Heat and supplies. Private matches have no monsters, so monster executions, loot and charger dodges are available only in matches with monsters.
 
@@ -279,13 +283,13 @@ In offline play, interrupt a **skirmisher** with your starter pistol when its ch
 
 ### Grappling
 
-**Middle-click once** to move where you aim. You can also hold **R** or the touch **Hook** button through the pull. A second click or releasing the held control lets you coast. Small wheel movements around a middle-click are ignored to prevent accidental weapon swaps.
+Aim with your mouse or trackpad and **hold R** through the pull. Release **R** to coast. You can also **middle-click** once to grapple and again to let go. On touch, hold **Hook**. Small wheel movements around a middle-click are ignored to prevent accidental weapon swaps.
 
 - **Cyan brackets** mark a reachable surface within 20 meters or an enemy within 14 meters. Enemies take priority. Aim at or just above an edge to land on top automatically.
 - **Gold brackets** mean the hook can pull you toward the surface but the climb is blocked.
 - **Purple ticks** mean you’ll boost forward. Aim into open space, beyond reach or at your feet. Look up for extra height.
 
-When the hook is ready and you aim at a reachable ledge, **Press Middle Mouse Button** appears (**Hold Hook** on touch). The tip stops after your first ledge grapple of the session.
+Grapple hints show **Hold R** or a mouse icon with the wheel highlighted, followed by the action. On touch they show **Hold Hook**. The **Grapple to ledge** tip stops after your first ledge grapple of the session.
 
 Keep moving to run through a landing. Let go of movement to settle on a narrow platform, or pull back to brake. **Press Space or tap the up arrow during the pull onto a platform or within 0.22 seconds of landing** to jump with your approach speed. You keep your double jump and the remaining recharge drops to 0.38 seconds, so you can grapple again in midair.
 
