@@ -42,7 +42,7 @@ const legJoints=[
  [[80,63,84,104,77,59,63],[83,62,84,112,78,62,64],[84,65,84,104,78,64,61]],
  [[79,63,84,100,79,54,61],[82,63,84,107,79,54,63],[80,62,84,100,81,53,60]]
 ];
-function drawStride(g,armor,paint,{row,push=false},column){
+function drawStride(g,armor,paint,{row,push=false},column,legsOnly=false){
  const tile=armor.body(paint,row*5+column);
  function crop(x,y,w,h){g.drawImage(tile,x,y,w,h,x,y,w,h)}
  g.save();
@@ -76,7 +76,7 @@ function drawStride(g,armor,paint,{row,push=false},column){
   leg(split-10,bx,by,push?-.48:-.22,push?toeBend:.59,true);
   leg(split+10,fx,fy,push?-.14:.42,push?.83:-.08,false)
  }
- crop(0,0,160,65);
+ if(!legsOnly)crop(0,0,160,65);
  g.restore()
 }
 function suitPose(actor,step,air,shot,blade,motion){
@@ -94,10 +94,63 @@ function suitPose(actor,step,air,shot,blade,motion){
  return shot>=0&&shot<4?4:0
 }
 
+// Mirror nine views around the front/back axis. For the intermediate
+// 22.5-degree steps, project the painted front, rear or quarter view onto
+// rounded armor. The near side opens up while the far side recedes.
+const facingColumns=[0,0,1,1,2,3,3,4,4];
+function shell(width,size,radius,depth,step,scale=1,center=0){
+ const yaw=step*Math.PI/8,cs=Math.cos(yaw)*scale,sn=Math.sin(yaw);
+ const project=x=>Math.round(x*cs+sn*(depth*Math.sqrt(Math.max(0,1-(x/radius)**2))-center));
+ // Compute the shared pixel edges once. Coalesce equal-width strips to
+ // keep the draw count low and omit surfaces hidden around the far side.
+ const strips=[];
+ let left=project(-size/2);
+ for(let i=0;i<width;i+=4){
+  const right=project(((i+4)/width-.5)*size);
+  if(right<=left)continue;
+  const last=strips.at(-1),w=right-left;
+  if(last&&last.x+last.sw===i&&last.dw*4===last.sw*w){
+   last.sw+=4;last.dw+=w
+  }else strips.push({x:i,sw:4,left,dw:w});
+  left=right
+ }
+ return {project,draw(g,image,start,sh,height){
+  for(const s of strips)g.drawImage(image,start+s.x,0,s.sw,sh,s.left,0,s.dw,height)
+ }}
+}
+const facings=facingColumns.map((column,view)=>{
+ const step=view-2*column;
+ if(!step)return null;
+ const side=column===1||column===3;
+ // Place the axis inside the suit so the soles stay close to the pivot.
+ // Quarter-view head strips face left, opposite the painted armor.
+ return {body:shell(160,160,50,side?16:20,step,side?.9:1,side?5:10),
+  head:shell(40,26,13,11,side?-step:step)}
+});
+function drawTurn(g,armor,paint,row,column,run,turn){
+ const tile=armor.body(paint,row*5+column);
+ // On the ground the feet turn around the hips, independently of the
+ // chest. The quarter view shows both knees during a long stride.
+ if(!run)return turn.body.draw(g,tile,0,128,128);
+ const axial=column===0||column===4;
+ const legs=column<2?1:3;
+ g.save();
+ g.translate(turn.body.project(0)*.5,0);
+ g.scale(axial?.75:1.125,1);
+ if(run.pass)drawStride(g,armor,paint,run,legs,true);
+ else g.drawImage(armor.body(paint,run.row*5+legs),0,61,160,67,-80,61,160,67);
+ g.restore();
+ // The belt overlaps the thighs. Round its lower edge to follow the hips.
+ g.save();g.beginPath();g.rect(-80,0,160,59);
+ g.moveTo(20,57);g.ellipse(0,57,20,7,0,0,Math.PI*2);g.clip();
+ turn.body.draw(g,tile,0,65,65);
+ g.restore()
+}
+
 // Front and profile come from the original strips. The other views share
 // one strip per avatar, including the four original pilots.
 const turnFrames=[null,0,null,1,2];
-function drawHead(g,armor,suit,palette,row,column){
+function drawHead(g,armor,suit,palette,row,column,turn){
  let strip,frame=turnFrames[column];
  if(frame!=null)strip=armor.turns(palette,suit);
  else if(suit<4){
@@ -120,41 +173,50 @@ function drawHead(g,armor,suit,palette,row,column){
  else if(side&&leanedBack)g.rotate(-.4);
  // All head sheets face left while the unmirrored body faces right.
  if(side)g.scale(-1,1);
- g.drawImage(strip,frame*40,0,40,40,-13,-13,26,26)
+ if(turn){
+  g.translate(0,-13);
+  turn.head.draw(g,strip,frame*40,40,26)
+ }else g.drawImage(strip,frame*40,0,40,40,-13,-13,26,26)
 }
 
 export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor,motion=actor){
  const turn=Math.round(theta*8/Math.PI)&15;
- const view=Math.round(theta*4/Math.PI)&7,column=Math.min(view,8-view);
+ const view=Math.min(turn,16-turn),column=facingColumns[view],between=facings[view];
  const dual=gun===5,{grip,bore,reach,fire,blade}=equipment[gun];
  const pose=suitPose(actor,step,air,shot,blade,motion),fallen=actor?.lifetime!=null;
  const run=runFrames[pose-suitPoses.length];
  const row=column===4&&run?.back?run.back:run?.row??pose;
- const lateral=row===14&&(column===0||column===4);
+ const lateral=row===14&&(view===0||view===8);
  // Positive theta points toward screen left, the atlas points right.
- const flip=lateral?(actor.hitAngle>0)!==(column===4):view>0&&view<4;
- const key=[equipment[gun].theme,suit,palette[0],turn,column,flip,pose,fallen,gun,shot,dual&&shot>=0?hand:0].join('/');
+ const flip=lateral?(actor.hitAngle>0)!==(column===4):turn>0&&turn<8;
+ const key=[equipment[gun].theme,suit,palette[0],turn,flip,pose,fallen,gun,shot,dual&&shot>=0?hand:0].join('/');
  if(cache.has(key))return cache.get(key);
  const c=document.createElement('canvas');
  c.width=poseWidth;c.height=poseHeight;
  const g=c.getContext('2d'),layers=[];
  g.imageSmoothingEnabled=false;
  const [heads,grips]=suitPoses[row],dir=flip?-1:1;
+ // Anchors are x,y pairs spaced 45 degrees apart in the painted sheet.
+ const lo=Math.floor(view/2)*2,hi=Math.ceil(view/2)*2;
+ const anchor=(points,axis)=>Math.round((points[lo+axis]+points[hi+axis])/2);
  // Move helmet, body and weapon together halfway toward the passing pose.
  const rise=run?.pass?-1:0;
- const lean=run?.pass?dir*Math.round((suitPoses[run.pass][0][column*2]-heads[column*2])/2):0;
+ const lean=run?.pass?dir*Math.round((anchor(suitPoses[run.pass][0],0)-anchor(heads,0))/2):0;
  layers.push({x:poseWidth/2+lean,y:rise,z:0,draw(){
   g.scale(dir,1);
-  if(run?.pass)drawStride(g,armor,palette,run,column);
+  if(between)drawTurn(g,armor,palette,row,column,run,between);
+  else if(run?.pass)drawStride(g,armor,palette,run,column);
   else g.drawImage(armor.body(palette,row*5+column),-80,0);
   if(!heads)return;
-  g.translate(heads[column*2]-80,heads[column*2+1]);
-  drawHead(g,armor,suit,palette,row,column)
+  g.translate(anchor(heads,0)-80,anchor(heads,1));
+  drawHead(g,armor,suit,palette,row,column,between)
  }});
  // Keep the weapon's 16 aim angles, including depth ordering behind the
  // shoulders, while its grip follows the hand painted into this frame.
  const angle=turn*Math.PI/8,cs=Math.cos(angle),sn=Math.sin(angle);
- const originX=poseWidth/2+lean+dir*(grips[column*2]-80),originY=grips[column*2+1]-5+rise;
+ const handX=grips[column*2]-80;
+ const originX=poseWidth/2+lean+dir*(between?between.body.project(handX):handX);
+ const originY=grips[column*2+1]-5+rise;
  const openHands=row===6||row===14;
  const round=Math.round,ink='#0c0912',iron='#413948',steel='#867987',silver='#d2c4b8',white='#fff3c9';
  const project=([x,y,z])=>[round(originX+x*cs-z*sn),round(originY+y+.105*(x*sn+z*cs)),x*sn+(z+24)*cs];

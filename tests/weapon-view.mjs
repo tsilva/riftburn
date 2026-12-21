@@ -822,7 +822,8 @@ function playerCanvas(t){
    rotate(angle){this.angle=angle},
    drawImage(image,x,y,...crop){
     if(Number.isInteger(image.index)){
-     canvas.face=[image.index,x,y];
+     canvas.face??=[image.index,x,y];
+     (canvas.headParts??=[]).push([image.index,x,y,...crop]);
      canvas.headScale=this.scaleX;
      if(image.turn)canvas.turnPaint=image.paint;
      return
@@ -843,25 +844,39 @@ function playerCanvas(t){
  return {model,surface}
 }
 
-test('all avatars turn their heads with the eight body views',t=>{
+test('all avatars have 16 distinct armor and helmet views independent of the weapon',t=>{
  const {model}=playerCanvas(t);
  testMap(0);
  const extra=JSON.parse(readFileSync('image-assets/avatars/roster.json')).characters;
  for(let id=0;id<4+extra.length;id++){
-  for(let view=0;view<8;view++){
-   const pose=model(id,view*Math.PI/4,0,false,-1,suit);
-   const column=[0,1,2,3,4,3,2,1][view];
+  const bodies=new Set(),helmets=new Set();
+  const draw=turn=>model(id,turn*Math.PI/8,0,false,-1,suit);
+  for(let view=0;view<16;view++){
+   const pose=draw(view);
+   const column=[0,0,1,1,2,3,3,4,4][Math.min(view,16-view)];
+   assert.equal(draw(view-.499),pose);
+   assert.equal(draw(view+.499),pose);
+   assert.equal(draw(view-16),pose);
+   assert.notEqual(draw(view+.501),pose);
    assert.equal(pose.tile,column);
-   assert.equal(pose.flip,view>0&&view<4);
-   if(column===0||column===2){
-    const profile=column===2;
-    assert.deepEqual(pose.face,id<4?[-1,(id+(profile?4:0))*40,0]:[id-4,profile?40:0,0])
-   }else{
-    assert.deepEqual(pose.face,[id,{1:0,3:40,4:80}[column],0]);
-    assert.equal(pose.turnPaint,suit)
+   assert.equal(pose.flip,view>0&&view<8);
+   bodies.add(JSON.stringify([pose.flip,pose.bodyParts]));
+   helmets.add(JSON.stringify([pose.flip,pose.headParts]));
+   assert.equal(pose.bodyParts.length>1,!!(view%2));
+   assert.equal(pose.headParts.length>1,!!(view%2));
+   const base=column===0||column===2,profile=column===2;
+   const [strip,start]=base?(id<4?[-1,(id+(profile?4:0))*40]:[id-4,profile?40:0])
+    :[id,{1:0,3:40,4:80}[column]];
+   if(!base)assert.equal(pose.turnPaint,suit);
+   for(const [index,x,y,width] of pose.headParts){
+    assert.equal(index,strip);
+    assert.equal(y,0);
+    assert.ok(x>=start&&width>0&&x+width<=start+40)
    }
    if(column>0&&column<4)assert.equal(pose.headScale,-1)
   }
+  assert.equal(bodies.size,16);
+  assert.equal(helmets.size,16)
  }
 });
 
@@ -869,16 +884,17 @@ test('human and AI pilots run through eight poses per cycle in every direction',
  const {model}=playerCanvas(t);
  testMap(1);
  for(const [id,peer] of [[1,'human'],[12,'pilot:1']]){
-  for(let view=0;view<8;view++){
+  for(let view=0;view<16;view++){
    const actor={peer,vx:4.65,vy:0};
-   const draw=(step,air=false)=>model(id,view*Math.PI/4,step,air,-1,suit,1,1,actor);
+   const draw=(step,air=false)=>model(id,view*Math.PI/8,step,air,-1,suit,1,1,actor);
    const frames=Array.from({length:8},(_,i)=>draw(i/2));
    assert.equal(new Set(frames).size,8);
    assert.equal(new Set(frames.map(c=>JSON.stringify(c.bodyParts))).size,8);
    for(const [i,frame] of frames.entries()){
     assert.equal(draw(4+i/2),frame);
     assert.equal(draw(i/2+.499),frame);
-    assert.equal(frame.bodyParts.length,i%2===0?1:view%4===0?3:5);
+    if(view%2)assert.ok(frame.bodyParts.length>5);
+    else assert.equal(frame.bodyParts.length,i%2===0?1:view%8===0?3:5);
     assert.deepEqual(frame.face,frames[0].face)
    }
    assert.equal(draw(.5,true),draw(1.5,true));
