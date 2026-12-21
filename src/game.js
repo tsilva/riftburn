@@ -4267,11 +4267,15 @@ function world(){
   }
   return false
  }
- const layout=layouts[mapId],{lighting:{floor:floorLight,walls,horizon:shadowLine,heights:surfaceHeights,torches},cells}=activeLevel;
- const flashes=lightCombat(m,surfaceHeights);
- let dynamic=combatLights.active;
+ return renderView(m,look,resolution.value)
+}
+function renderView(m,look,quality,warmCells){
+ const w=W,h=H-50,cells=warmCells??activeLevel.cells;
+ const layout=layouts[mapId],{floor:floorLight,walls,horizon:shadowLine,heights:surfaceHeights,torches}=activeLevel.lighting;
+ const flashes=warmCells?combatLights.paint(surfaceHeights):lightCombat(m,surfaceHeights);
+ let dynamic=!!warmCells||combatLights.active;
  floorRifts.fill(null);
- if(!arenaWaiting())for(const p of players)if(p.rift){
+ if(!warmCells&&!arenaWaiting())for(const p of players)if(p.rift){
   dynamic=true;
   const rift=riftSurface(p),{x,y}=rift.point;
   floorRifts[floor(x)+floor(y)*N]=rift
@@ -4281,13 +4285,13 @@ function world(){
  const pool=tex['~'],flow=ice?0:64*floor(clock*(mill?6:11));
  const camera=lens(w,h,look,opts.shake?kick*9:0);
  const {f,mid,c,s}=camera;
- const quality=resolution.value,rw=round(w*quality),rh=round(h*quality);
+ const rw=round(w*quality),rh=round(h*quality);
  const dx=w/rw,dy=h/rh;
  const bins=Math.ceil(f/dx),stride=2*bins+1;
  if(fw!==rw||fh!==rh||displayWidth!==w||displayHeight!==h){
   fw=rw;fh=rh;displayWidth=w;displayHeight=h;
   reduced=quality===1?null:surface(rw,rh);
-  frame=g.createImageData(rw,rh);depth=new Float32Array(rw*rh);
+  frame=ctx.createImageData(rw,rh);depth=new Float32Array(rw*rh);
   depthAt=depthLookup(depth,rw,rh,w,h);
   pixels=new Uint32Array(frame.data.buffer);
   bearingKeys=new Uint16Array(rw*rh);skyRows=new Uint8Array(rw*rh);cachedPitch=null;
@@ -4296,7 +4300,7 @@ function world(){
  const fall=opts.shake&&m.dead&&m.flinch?m.flinch.age:.75;
  const buf=pixels,a=m.angle,cs=cos(a),sn=sin(a),
  velocity=walkSpeed(m),bob=sin(walk*2)*velocity*.0026,
- eye=cameraZ+.55-(m.dead?.33*deathFade(fall,.14,.66):0)+bob-(opts.shake?land:0);
+ eye=warmCells?m.z+.55:cameraZ+.55-(m.dead?.33*deathFade(fall,.14,.66):0)+bob-(opts.shake?land:0);
  const stamp=++viewId,floorArt=tex.f,grateArt=tex.d;
  function background(ray,rise,elevation,ax,ay,at){
   if(eye>2&&rise<0){
@@ -4453,9 +4457,10 @@ function world(){
   const reuse=cachedPitch===look&&cachedMid===mid;
   if(!reuse)skyRows.fill(0);
   cachedPitch=look;cachedMid=mid;
+  if(!s)levelView();else tiltedView();
   // With a level camera the bearing is constant down each column.
   // Walk the profile once and shade a whole visible span at a time.
-  if(!s){
+  function levelView(){
    for(let y=0;y<rh;y++){
     rises[y]=-((y+.5)*dy-mid);
     slopes[y]=rises[y]/f
@@ -4497,7 +4502,8 @@ function world(){
      }
     }
    }
-  }else{
+  }
+  function tiltedView(){
    // Divide bearings into four 90-degree sectors. Quantize only the
    // smaller horizontal component, so the poles never stretch a column.
    // Yaw, walking, recoil-free firing and head bob do not affect the
@@ -4560,6 +4566,7 @@ function world(){
   if(dynamic)backdrop.frame=backdrop.level=null;
   else Object.assign(backdrop,{frame,level:activeLevel,x:m.x,y:m.y,eye,angle:a,pitch:look,mid});
  }
+ if(warmCells)return;
  if(reduced){
   if(!cached)reduced.putImageData(frame,0,0);
   g.drawImage(reduced.canvas,0,0,w,h)
@@ -5882,8 +5889,48 @@ async function bakeScene(level){
  const [sprites]=await Promise.all([loadRoster(id),prepareScenery(level)]);
  if(!residentMaps.has(id))return;
  layout.sprites=sprites;
- if(activeLevel===level)showArt(layout.sprites);
- level.cells=renderCells(level)
+ const cells=renderCells(level);
+ if(activeLevel===level){
+  showArt(sprites);
+  await prepareView(level,cells,sprites)
+ }
+ level.cells=cells
+}
+// Run both projection loops at low resolution during the first load.
+// Looking up and down exercises the sky and floor before the first turn.
+let viewPrepared=false;
+async function prepareView(level,cells,sprites){
+ if(!viewPrepared){
+  const start=level.starts[0],times=[];
+  const camera={...start,z:ground(start.x,start.y),angle:spawnAngle(start),vx:0,vy:0};
+  for(const pitch of [0,.25,-.25]){
+   await yieldPaint();
+   if(activeLevel!==level)return;
+   const began=performance.now();
+   renderView(camera,pitch,.3,cells);
+   times.push(performance.now()-began)
+  }
+  resolution.warmup(times);
+  viewPrepared=true
+ }
+ // The first atlas readback and armor tint can cost more than a frame.
+ // Use the latest snapshot after each yield. Never evict the live map's art
+ // for a speculative countdown load.
+ await yieldPaint();
+ if(activeLevel!==level)return;
+ if(room?.ready)drawWeapon.prepare(visibleGun(me),palette(me));
+ await yieldPaint();
+ if(activeLevel!==level)return;
+ const theme=layouts[level.id].theme;
+ if(room?.ready){
+  for(const p of players)if(!p.peer&&!p.dead){
+   drawEnemy.prepare(sprites.enemy(p,me,botRoles[p.id].tier,clock),theme)
+  }
+ }else if(offline){
+  // The solo roster is rolled only after loading.
+  const actor={x:0,y:0,angle:0,anim:0,burst:-1,immune:0};
+  drawEnemy.prepare(sprites.enemy(actor,{x:1,y:0},1),theme)
+ }
 }
 async function prepareScenery(level){
  const {id}=level,layout=layouts[id];

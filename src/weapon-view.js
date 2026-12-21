@@ -631,17 +631,11 @@ export function createWeaponView(surface,collectibles){
  const advanceArrival=createArrivalMotion(),advancePickup=createPowerMotion(surface);
  const advanceSupply=createSupplyMotion(collectibles);
  const advance=createStride(),advanceFlight=createAirMotion(),advanceSwitch=createSwitchMotion();
- return function drawWeapon(g,player,palette,aimY,swap,x,bottom,scale,glow,gun=player.gun,motion,reloadTime,pickup){
-  scale*=viewScale;
-  const arrival=advanceArrival(player,gun,motion,swap);
-  const change=advanceSwitch(player,gun,arrival?null:motion);
-  if(change)gun=change.gun;
- const weapon=equipment[gun],{burst,ammo}=player;
- const grappling=!!(player.hook&&player.cable&&!player.dead);
+ function painter(weapon,palette){
   if(color!==palette[0]){
    color=palette[0];tinted=new WeakMap()
   }
-  function paint(source){
+  return function paint(source){
    if(tinted.has(source))return tinted.get(source);
    const {width,height}=source,art=surface(width,height);
    art.drawImage(source,0,0);
@@ -651,6 +645,15 @@ export function createWeaponView(surface,collectibles){
    tinted.set(source,art.canvas);
    return art.canvas
   }
+ }
+ function drawWeapon(g,player,palette,aimY,swap,x,bottom,scale,glow,gun=player.gun,motion,reloadTime,pickup){
+  scale*=viewScale;
+  const arrival=advanceArrival(player,gun,motion,swap);
+  const change=advanceSwitch(player,gun,arrival?null:motion);
+  if(change)gun=change.gun;
+ const weapon=equipment[gun],{burst,ammo}=player;
+ const grappling=!!(player.hook&&player.cable&&!player.dead);
+  const paint=painter(weapon,palette);
   if(active!==weapon.hand){active=weapon.hand;firing=false}
   const age=shotAge(gun,burst);
   const loading=!player.dead&&gun===player.gun&&player.mag?.[gun]===0;
@@ -763,4 +766,11 @@ export function createWeaponView(surface,collectibles){
   if(grappling)muzzle.glove=paint(weapon.reload[player.cable.age<player.cable.cast*.78?0:5]);
   return muzzle
  }
+ drawWeapon.prepare=(gun,palette)=>{
+  const weapon=equipment[gun],paint=painter(weapon,palette);
+  paint(weapon.hand);
+  if(gun===5)paint(weapon.leftHand);
+  if(gun===1||weapon.blade)paint(weapon.reload[0])
+ };
+ return drawWeapon
 }

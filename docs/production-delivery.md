@@ -70,9 +70,16 @@ The offline download embeds the rotation and prepares its opening map
 before play.
 
 The Crucible and Cinder Spire share one lava texture bake. It yields between
-row groups when work exceeds 5 ms. Scenery starts at 40% of each
-canvas dimension on coarse pointers and two-thirds elsewhere. On touch
-screens, three costly frames in a group of twelve lower the resolution.
+row groups when work exceeds 5 ms. During the first load, the renderer
+draws level, upward and downward views offscreen at 30% of each canvas
+dimension. If two or more passes exceed 16.7 ms, play starts at that scale.
+Otherwise scenery starts at 40% on coarse pointers and two-thirds elsewhere.
+The multiplayer client also prepares the current weapon tint and monster
+poses before displaying the scene.
+
+Above 20% scale, three consecutive frames taking over 33.3 ms each lower
+scenery resolution immediately. On touch screens, three costly frames in a
+group of twelve also lower the resolution.
 The 10.5 ms work target leaves room for composition and network events.
 The renderer can step down to 30%, 25% and 20% if the fight stays busy.
 If at least five frames in a twelve-frame window still exceed 12 ms of

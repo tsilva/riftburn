@@ -496,7 +496,16 @@ require('./simulation.cjs')(`
  for(let id=0;id<layouts.length;id++){
   startMatch(id);
   activeLevel.lighting=lighting(activeLevel);
-  activeLevel.cells=renderCells(activeLevel);
+  const cells=renderCells(activeLevel);
+  const initial=[look,walk,cameraZ,clock,seed,me.angle,me.x,me.y];
+  for(const pitch of [0,.25,-.25]){
+   renderView(me,pitch,.3,cells);
+   assert.equal(backdrop.frame,null);
+   assert.equal(activeLevel.cells,undefined);
+   assert.equal(cachedPitch,pitch);
+   assert.deepEqual([look,walk,cameraZ,clock,seed,me.angle,me.x,me.y],initial)
+  }
+  activeLevel.cells=cells;
   const views=[
    [[17.1,17.2,-.72,1.4],[19.1,9.3,0,.4],[19.1,9.3,1.44,.2],
     [3.5,14,0,0],[12.25,11.5,.18,-1.5],[29.5,22.5,0,-1.4]],

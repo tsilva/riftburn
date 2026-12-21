@@ -2,9 +2,14 @@
 // before raising it again to avoid bouncing between two resolutions.
 export function renderScale(touch=false){
  const sizes=[1,.8,2/3,.55,.4,.3,.25,.2,.15];
- let level=touch?4:2,count=0,slow=0,fast=0,headroom=0,starting=true;
+ let level=touch?4:2,count=0,slow=0,fast=0,headroom=0,starting=true,stalls=0;
  return {
   get value(){return sizes[level]},
+  // A single cold pass can include compilation. If most passes already
+  // miss 60 Hz at 30%, keep that size and let fast frames restore detail.
+  warmup(times){
+   if(times.filter(ms=>ms>1000/60).length>=2)level=Math.max(level,sizes.indexOf(.3))
+  },
   sample(work,interval){
    const highRefresh=interval>0&&interval<13;
    // Leave time for composition, input and 20 Hz server snapshots. A slow
@@ -17,16 +22,20 @@ export function renderScale(touch=false){
    const spare=sizes[level]===.15?7:touch?6:level===4?9:highRefresh?5.5:7;
    if(work<spare&&interval>0&&interval<19)fast++;
    count++;
-   const overloaded=slow>=(emergency?5:touch?3:5);
-   if(count<12&&!(touch&&!emergency&&overloaded))return;
+   // Three consecutive frames over two refreshes at 60 Hz already cost
+   // 100 ms. Don't wait for the rest of the window to reduce the load.
+   stalls=work>1000/30?stalls+1:0;
+   const urgent=stalls>=3&&sizes[level]>.2;
+   const overloaded=urgent||slow>=(emergency?5:touch?3:5);
+   if(count<12&&!urgent&&!(touch&&!emergency&&overloaded))return;
    if(overloaded&&level<sizes.length-1){
-    level++;starting=false;headroom=0
+    level++;starting=false;headroom=stalls=0
    }else{
     const clear=fast>=10&&slow<=1;
     headroom=clear?headroom+1:0;
     const recover=starting||(!touch&&level===4)?1:10;
     if(level&&headroom>=recover){
-     level--;headroom=0
+     level--;headroom=stalls=0
     }
     starting=starting&&level>0&&clear
    }

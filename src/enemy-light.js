@@ -115,5 +115,6 @@ export function createEnemyLighting(surface){
   if(!id&&tier===1&&!column&&pose<4)point(x,y-25,7,1,.65);
   g.restore()
  }
+ draw.prepare=shade;
  return draw
 }

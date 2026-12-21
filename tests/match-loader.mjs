@@ -84,6 +84,37 @@ test('cold frames start at reduced detail and settle using measured work',async(
  }
 });
 
+test('slow warmup starts at the tested scale and a single cold outlier is ignored',async()=>{
+ const {renderScale}=await import('../src/render-scale.js');
+ for(const touch of [false,true]){
+  const scale=renderScale(touch);
+  scale.warmup([85,5,8]);
+  assert.equal(scale.value,touch?.4:2/3);
+  scale.warmup([24,9,21]);
+  assert.equal(scale.value,.3);
+  for(let i=0;i<12;i++)scale.sample(4,16);
+  assert.equal(scale.value,.4)
+ }
+});
+
+test('severe consecutive render stalls trigger an early step even across sample windows',async()=>{
+ const {renderScale}=await import('../src/render-scale.js');
+ const scale=renderScale();
+ const run=(n,ms)=>{for(let i=0;i<n;i++)scale.sample(ms,50)};
+ run(2,45);run(8,3);run(2,45);
+ assert.equal(scale.value,2/3);
+ run(1,45);
+ assert.equal(scale.value,.55);
+ run(3,45);
+ assert.equal(scale.value,.4);
+ run(9,45);
+ assert.equal(scale.value,.2);
+ run(11,45);
+ assert.equal(scale.value,.2);
+ run(1,45);
+ assert.equal(scale.value,.15)
+});
+
 test('scene scale ignores outliers and recovers after sustained headroom',async()=>{
  const {renderScale}=await import('../src/render-scale.js');
  const scale=renderScale();

@@ -36,6 +36,25 @@ test('all chambers reuse the same hands, profiles, reloads and rocket',()=>{
  }
 });
 
+test('opening weapon and glove tints are reused on the first frame and follow the player color',()=>{
+ testMap(0);
+ let reads=0;
+ const draw=createWeaponView((width,height)=>({
+  canvas:{width,height},drawImage(){},putImageData(){},
+  getImageData(){reads++;return {data:new Uint8ClampedArray(width*height*4)}}
+ }),{});
+ const g=new Proxy({},{get:()=>()=>{}});
+ const player={gun:1,ammo:[0,20],burst:-1,immune:1};
+ for(const color of ['#bf2200','#1594ee']){
+  const paint=[color,'#ffffff','#333333'];
+  const before=reads;
+  draw.prepare(1,paint);
+  assert.equal(reads,before+2);
+  draw(g,player,paint,158,0,320,313,1,()=>{});
+  assert.equal(reads,before+2)
+ }
+});
+
 test('each map ships transparent sprites for all poses, gear and projectiles',()=>{
  for(const [id,name] of ['crucible','frost','cinder'].entries()){
   const {enemy}=testMap(id),mobs=[];

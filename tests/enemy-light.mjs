@@ -46,6 +46,8 @@ test('native shading reuses a tile across mirrored views and sizes, never across
   for(const angle of [-Math.PI/4,Math.PI/4]){
    const actor={slot:3,x:0,y:0,angle,anim:1,burst:-1,immune:0};
    const image=art.enemy(actor,{x:1,y:0},1);
+   draw.prepare(image,id);
+   assert.equal(shaded,id+1);
    for(const scale of [.2,1,2])draw(g,image,id,actor,1,80,64,160*scale,128*scale,()=>{})
   }
   assert.equal(shaded,id+1)
