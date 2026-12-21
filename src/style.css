@@ -260,6 +260,8 @@ html,body{overscroll-behavior:none}
 #pad [data-pad=jump]{right:calc(4% + 1.49 * var(--unit));bottom:calc(1.22 * var(--unit))}
 #pad [data-pad=swap]{bottom:calc(.58 * var(--unit));right:calc(4% + 2.8 * var(--unit))}
 #pad [data-pad=pause],#pad [data-pad=fullscreen],#pad [data-pad=map]{left:calc(50% - min(24vh,15vw));top:var(--gap);transform:translateX(-100%);width:clamp(42px,10vh,54px);border-radius:8px}
+/* Preserve the results lettering when the backing canvas is downscaled. */
+#screen[data-recap]{image-rendering:auto}
 /* Keep pause accessible without covering the standings or countdown. */
 #screen[data-recap] ~ #pad button:not([data-pad=pause]){display:none}
 #screen[data-recap] ~ #pad [data-pad=pause]{left:auto;right:var(--gap);transform:none}

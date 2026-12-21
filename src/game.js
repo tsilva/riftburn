@@ -6989,7 +6989,7 @@ const match=matchLoader(async()=>{
  seed=savedSeed;
  recap=scenery.createRoundSummary();
  recapArt=pageCache(2,sheet=>playerImage(media(sheet+'-gate')));
- drawRecap=scenery.createRecapView({surface,rect,txt,heavy,trophy,gradient,bone,gold,fire,recapArt});
+ drawRecap=scenery.createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire,recapArt});
  drawEnemy=scenery.createEnemyLighting(surface);
  combatHint=scenery.combatHints(learnedMoves);
  portals=gatePixels;

@@ -126,56 +126,83 @@ test('offline countdown waits for a ready arena, advances once and stops on exit
  }
 `));
 
+const noop=()=>{};
+function recapContext(detail=1){
+ return {
+  canvas:{width:640*detail},save:noop,restore:noop,translate:noop,drawImage:noop,
+  scale(x,y){assert.equal(x,1/(this.canvas.width/640));assert.equal(x,y)}
+ }
+}
+
 test('every ordered pair reuses the two arena illustrations across countdown ticks',()=>{
  const images=new Map(arenas.map(({sheet})=>[sheet,readFileSync('src/'+sheet+'-gate.webp')]));
- const noop=()=>{},layers=[],labels=[];
- const g={save:noop,restore:noop,translate:noop,drawImage:noop};
+ const layers=[],labels=[],titles=[];
+ const g=recapContext();
  const draw=createRecapView({
   surface:()=>({fillRect:noop,createLinearGradient:()=>({addColorStop:noop}),drawImage:image=>layers.push(image)}),
-  recapArt:{peek:sheet=>images.get(sheet)},rect:noop,heavy:noop,gradient:noop,txt:text=>labels.push(text)
+  recapArt:{peek:sheet=>images.get(sheet)},txt:text=>labels.push(text),
+  gradient:()=>({}),rect:(x,y,w,h,paint)=>{
+   if(typeof paint==='object')titles.push([x,y,w,h])
+  }
  });
  for(const from of arenas)for(const to of arenas){
   layers.length=labels.length=0;
-  for(const count of [5,4])draw(g,640,360,from,to,{outcome:'VICTORY',highlights:[]},[],count);
+  for(const count of [5,4]){
+   titles.length=0;
+   draw(g,640,360,from,to,{outcome:'VICTORY',highlights:[],peak:0,place:'1 / 8'},[],count);
+   assert.ok(titles.some(([x,y])=>x<220&&y<90));
+   assert.ok(titles.some(([x,y])=>x>320&&y>250&&y<290));
+   assert.ok(titles.some(([x,y])=>x>450&&y>290));
+   assert.ok(titles.flat().every(Number.isInteger))
+  }
   assert.equal(layers.length,2);
   assert.equal(layers[0],images.get(from.sheet));assert.equal(layers[1],images.get(to.sheet));
-  assert.ok(labels.includes(from.name)&&labels.includes(to.name))
+  assert.ok(labels.includes(from.name)&&labels.includes('UP NEXT'))
  }
 });
 
 test('recaps retain the canvas pixel density across resize and release the cached painting',()=>{
- const sizes=[],noop=()=>{};
- const g={canvas:{width:1280},save:noop,restore:noop,translate:noop,drawImage:(img,x,y,w,h)=>assert.deepEqual([x,y,w,h],[0,0,640,360])};
+ const sizes=[];
+ const g={...recapContext(2),drawImage:(img,x,y,w,h)=>assert.deepEqual([x,y,w,h],[0,0,640,360])};
  const draw=createRecapView({
   surface:(w,h)=>{sizes.push([w,h]);return {scale:(x,y)=>assert.equal(x*640,w),fillRect:noop,createLinearGradient:()=>({addColorStop:noop})}},
-  recapArt:{peek:noop},rect:noop,gradient:noop,txt:noop,heavy:noop
+  recapArt:{peek:noop},rect:noop,gradient:noop,txt:noop
  });
  const tick=()=>draw(g,640,360,arenas[0],arenas[1],{outcome:'DRAW'},[],3);
  tick();tick();g.canvas.width=1920;tick();draw.release();tick();
  assert.deepEqual(sizes,[[1280,720],[1920,1080],[1920,1080]])
 });
 
-test('public and private standings fit both columns even before gateway art arrives',()=>{
- const noop=()=>{},calls=[];
- const g={save:noop,restore:noop,translate:noop,drawImage:noop};
- const draw=createRecapView({
-  surface:()=>({fillRect:noop,createLinearGradient:()=>({addColorStop:noop})}),
-  recapArt:{peek:noop},rect:noop,gradient:noop,txt:noop,heavy:(...args)=>calls.push(args)
- });
- const [from,to]=arenas;
- for(const n of [12,13,20,31,32]){
-  const rows=Array.from({length:n},(_,i)=>({name:'PLAYER'+i,kills:n-i,deaths:i,self:false}));
-  calls.length=0;
-  draw(g,640,360,from,to,{outcome:'DRAW'},rows,3);
-  const positions=new Set(),columns=new Set();
-  for(const [i,row] of rows.entries()){
-   const [[name,x,y],[kills],[deaths]]=calls.slice(i*3,i*3+3);
-   assert.deepEqual([name,kills,deaths],[row.name,row.kills,row.deaths]);
-   assert.ok(y>=110&&y+7<276);
-   positions.add(x+','+y);columns.add(x)
+test('standings keep whole pixels and separate columns at every canvas density',()=>{
+ for(const detail of [1,2,3]){
+  const calls=[],g=recapContext(detail);
+  const draw=createRecapView({
+   surface:()=>({scale:noop,fillRect:noop,createLinearGradient:()=>({addColorStop:noop})}),
+   recapArt:{peek:noop},rect:noop,gradient:noop,
+   txt(value,x,y,cell,color,align,bold,spacing){
+    const n=String(value).length,advance=cell*(5+spacing)+bold;
+    const width=advance*(n-1)+5*cell+bold;
+    assert.ok([x,y,cell,bold].every(Number.isInteger)&&cell>0);
+    assert.ok(Math.abs(advance-Math.round(advance))<1e-8);
+    if(x<320*detail&&y>=110*detail)calls.push([value,x,y,width])
+   }
+  });
+  for(const n of [8,12,13,20,31,32]){
+   const rows=Array.from({length:n},(_,i)=>({name:'PLAYER'+String(i).padStart(2,'0'),kills:130-i,deaths:i,self:i===2}));
+   calls.length=0;
+   draw(g,640,360,arenas[0],arenas[1],{outcome:'WWWW8888 WINS'},rows,3);
+   assert.equal(calls.length,n*3);
+   const positions=new Set(),columns=new Set();
+   for(const [i,row] of rows.entries()){
+    const [[name,x,y,width],[kills,kx,ky,kw],[deaths,dx,dy,dw]]=calls.slice(i*3,i*3+3);
+    assert.equal(y,ky);assert.equal(y,dy);
+    assert.ok(x+width<kx-kw/2&&kx+kw/2<dx-dw/2);
+    assert.deepEqual([name,kills,deaths],[row.name,row.kills,row.deaths]);
+    assert.ok(y+7*detail<276*detail);
+    positions.add(x+','+y);columns.add(x)
+   }
+   assert.equal(positions.size,n);
+   assert.equal(columns.size,n>12?2:1)
   }
-  assert.equal(positions.size,n);
-  assert.equal(columns.size,n>12?2:1);
-  assert.deepEqual(calls.slice(n*3).map(call=>call[0]),[3])
  }
 });
