@@ -33,6 +33,27 @@ simulate(`
  assert(jump(me));assert(me.vx>0);assert(!jump(me));
  console.log('Executions, stagger, counters, grapple, wall jump, dash cap, armor and frenzy passed')
 `);
+for(const online of [false,true])simulate(`
+ startMatch();clock=4;
+ if(${online}){room={ready:true};arena.roster('host',[['peer',{suit:0}]])}
+ const p=room?players.find(q=>q.peer==='peer'):me,q=players.find(q=>!human(q));
+ spawn(p,{x:3.5,y:1.5});p.angle=p.immune=0;
+ function target(){
+  q.id=impId;spawn(q,{x:4.5,y:1.5});q.immune=q.armor=0
+ }
+ target();gainHeat(100,p);const end=p.frenzyUntil;
+ quickStrike(p);for(let i=0;i<40;i++)tick(.02);
+ assert(p.slam&&!p.blast&&!p.heat&&frenzy(p));
+ target();damage(q,p,14);quickStrike(p);assert(p.finish);
+ clock+=.4;advanceFinish(p,.02);
+ assert(q.executed&&p.heat===25&&!p.blast&&frenzy(p));
+ clock+=.24;advanceFinish(p,.02);assert.equal(p.frenzyUntil,end);
+ if(room){
+  assert(arena.receive('peer',arena.snapshot()));
+  assert(me.heat===25&&frenzy()&&!me.blast)
+ }
+ clock=end;tick(.01);assert(!frenzy()&&me.heat===25);
+`);
 simulate(`
  for(const id of layouts.keys()){
   startMatch(id);clock=4;drops=[];

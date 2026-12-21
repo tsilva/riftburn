@@ -309,7 +309,7 @@ Heat fills the border around your portrait from the bottom up. Your expression c
 
 **Only Glory Kills build Heat.** Each one fills a quarter of the meter. You keep your charge between fights. Death and the end of the round reset it. You can store one blast at a time.
 
-**Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement by 14% and **Quickdraw** at 75 speeds up weapon swaps. At 100, you bank one **Chainbreaker Blast** and start **Riftburn**. The combat bonuses, including faster fire, last six seconds. The blast has no time limit. Once you spend it and Riftburn ends, Glory Kills start filling the meter again.
+**Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement by 14% and **Quickdraw** at 75 speeds up weapon swaps. At 100, you bank one **Chainbreaker Blast** and start **Riftburn**. The combat bonuses, including faster fire, last six seconds. The blast has no time limit. Once you spend the blast, your next Glory Kill fills the first quarter of the meter, even if Riftburn is still active.
 
 Get close to a group. **Gold glow** marks enemies in blast range. Press **E** or tap **Melee** to swing Chainbreaker overhead. A fiery arc follows the blade and a ring of flames spreads from the impact. If white arrows pick out a stunned monster, aim away from it to use the blast first. The shockwave hits in every direction and pushes survivors back. Face an enemy within arm’s reach for 180 base damage. Other enemies within 3.6 meters take 95 base damage. Walls block the blast. A missed swing keeps your charge.
 

@@ -2345,7 +2345,7 @@ const frenzy=(p=me)=>p?.frenzyUntil>clock;
 const heatBonus=p=>frenzy(p)?100:p.blast?0:p.heat;
 const executable=q=>!human(q)&&!q.dead&&q.immune<=0&&q.stagger>clock;
 function gainHeat(n,p=me){
- if(!human(p)||p.dead||p.blast||frenzy(p))return;
+ if(!human(p)||p.dead||p.blast)return;
  p.heat=min(100,p.heat+n);
  if(p.heat===100){
   p.frenzyUntil=clock+6;p.blast=true;
