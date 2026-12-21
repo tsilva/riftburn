@@ -2,11 +2,11 @@ import {drawControlPrompt} from './control-prompt.js';
 
 // Each move takes one or more alternative inputs.
 const keyboard={
- jump:[{key:'SPACE'}],melee:[{key:'E'}],dash:[{key:'SHIFT'}],move:[{key:'WASD'}],
+ jump:[{key:'SPACE'}],melee:[{key:'E'}],dash:[{key:'SHIFT'}],
  hook:[{key:'R'},{icon:'middle'}]
 };
 const touchscreen={
- jump:[{icon:'jump'}],melee:[{key:'MELEE'}],dash:[{key:'DASH'}],move:[{key:'STICK'}],
+ jump:[{icon:'jump'}],melee:[{key:'MELEE'}],dash:[{key:'DASH'}],
  hook:[{key:'HOOK'}]
 };
 
@@ -14,34 +14,24 @@ const touchscreen={
 export function combatHints(learned=new Set()){
  const shown=new Map();
  let current,until=0,next=0;
- return function hint(p,now,touch,ready,wall,finish,meleeReady,close=false,camped=false){
-  const {jump,melee,dash,move,hook}=touch?touchscreen:keyboard;
+ return function hint(p,now,touch,ready,wall,finish,meleeReady,close=false){
+  const {jump,melee,dash,hook}=touch?touchscreen:keyboard;
   if(p.airJumped)learned.add('jump');
   if(p.dash)learned.add('dash');
   if(p.wallUsed)learned.add('wall');
-  if(p.hook?.tow)learned.add('pull');
-  else if(p.hook&&!p.hook.fixed)learned.add('enemy');
+  if(p.hook)learned.add('grapple');
   if(p.slam)learned.add('blast');
   if(p.cut>0)learned.add('execute');
   // This is a timed opportunity, so keep signaling it after the first kill.
   const attack=finish?[melee,'GLORY KILL']:
    p.blast&&meleeReady&&!learned.has('blast')&&[melee,'GROUND POUND',
    close?'CHAINBREAKER / IN RANGE':'CHAINBREAKER / GET CLOSER'];
-  if(ready?.ledge&&!learned.has('ledge')){
-   const prompt=[hook,'GRAPPLE TO LEDGE'];
+  if(ready&&(!ready.fixed||ready.ledge||ready.tow)&&!learned.has('grapple')){
+   const prompt=[hook,'GRAPPLE'];
    return attack?{attack,prompt}:prompt
   }
   if(attack)return attack;
-  if(p.hook){
-   if(p.cable?.jump)learned.add('vault');
-   if(p.hook.fixed&&!p.hook.tow&&p.cable?.age>=p.cable?.cast&&!learned.has('vault')&&
-      (now<(shown.get('vault')??0)||!shown.has('vault'))){
-    if(!shown.has('vault'))shown.set('vault',now+1.5);
-    return [jump,'JUMP ON LANDING']
-   }
-   return
-  }
-  if(camped&&!learned.has('move'))return [move,'MOVE / TARGETED'];
+  if(p.hook)return;
   // A recently shown lesson should not starve other moves on the next jump.
   const teach=type=>!learned.has(type)&&
    ((current===type&&now<until)||now>=(shown.get(type)??0));
@@ -50,8 +40,7 @@ export function combatHints(learned=new Set()){
   else if(p.air&&!p.airJumped&&teach('jump'))type='jump';
   else if(p.airJumped&&!learned.has('wall')&&teach('approach'))type='approach';
   else if(p.air&&!p.dash&&teach('dash'))type='dash';
-  else if(ready)type=ready.tow?'pull':ready.fixed?null:'enemy';
-  if(!type||!teach(type))return;
+  if(!type)return;
   if(current!==type||now>=until){
    if(type!=='wall'&&now<next)return;
    current=type;until=now+2.4;next=now+4;
@@ -60,14 +49,12 @@ export function combatHints(learned=new Set()){
   if(type==='wall')return [jump,'WALL KICK'];
   if(type==='approach')return [jump,'KICK OFF A WALL'];
   if(type==='jump')return [jump,'DOUBLE JUMP'];
-  if(type==='dash')return [dash,'AIR DASH'];
-  return [hook,
-   type==='pull'?'PULL TO SURFACE':'GRAPPLE TO ENEMY']
+  return [dash,'AIR DASH']
  }
 }
 
 // Frame the 44 x 40 portrait from the bottom center up both sides.
-export function drawMeters({rect,glow},p,clock,delay,danger,showHeat=true){
+export function drawMeters({rect,glow},p,clock,delay,danger,showHeat,hook){
  const active=p.blast,heat=p.heat/100;
  const amount=Math.round(Math.max(0,Math.min(1,heat))*92);
  const color=active?'#fff092':heat>=.75?'#ff3e1a':heat>=.5?'#ff731d':'#ffc056';
@@ -89,11 +76,12 @@ export function drawMeters({rect,glow},p,clock,delay,danger,showHeat=true){
  }
  // Inset charge gauge below the grapnel.
  const fraction=Math.max(0,Math.min(1,1-((p.hookReady??0)-clock)/delay));
- rect(358,31,41,9,'#694438');rect(359,32,39,7,'#090911');rect(360,33,37,5,'#36323b');
- const fill=Math.round(37*fraction);
- rect(360,33,fill,5,fraction>=1?'#25b7c8':'#d77323');
- rect(360,33,fill,2,fraction>=1?'#9dffff':'#ffd18d')
- for(const x of [369,378,387])rect(x,33,1,5,'#100d19a8')
+ const x=hook-22,fill=Math.round(44*fraction);
+ rect(x-2,34,48,11,'#817974');rect(x-2,34,48,10,'#0e0b13');
+ rect(x,36,44,6,'#36323b');
+ rect(x,36,fill,6,fraction>=1?'#f9a526':'#d77323');
+ rect(x,36,fill,2,fraction>=1?'#fff5cc':'#ffd18d');
+ for(let i=1;i<4;i++)rect(x+11*i-1,36,1,6,'#100d19')
 }
 
 export function drawCombatHud({rect,txt},p,w,h,clock,ready,hint){

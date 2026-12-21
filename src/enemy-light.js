@@ -81,7 +81,9 @@ export function createEnemyLighting(surface){
    const detail=luma[k]&&luma[k-1]&&luma[k+1]&&luma[k-w]&&luma[k+w]?
     Math.max(-14,Math.min(14,(4*luma[k]-luma[k-1]-luma[k+1]-luma[k-w]-luma[k+w])*.1)):0;
    const high=Math.max(0,.76-v)*Math.min(1,1.3-u);
-   const light=(high*66-14)*4*l*(1-l);
+   // A warm or icy rim along the lit edge, baked once per facing.
+   const rim=a[i+3]>175&&(!luma[k-w]||!luma[k-1]);
+   const light=(high*66-14)*4*l*(1-l)+(rim?68:0);
    for(let j=0;j<3;j++)a[i+j]+=(a[i+j]-112)*.125+light*tint[j]+detail
   }
   const project=poseEnemy(img,id,a,scratch);
@@ -114,7 +116,7 @@ export function createEnemyLighting(surface){
   g.filter='none';
   function point(u,v,r=radius,stretch=aspect,strength=1){
    const px=Math.round(left+w*u/img.width),py=Math.round(top+h*v/img.height);
-   const a=Math.max(1.15,size*r/img.height),reach=a*(1+warning*.64);
+   const a=Math.max(1.45,size*r/img.height),reach=a*(1+warning*.64);
    g.globalCompositeOperation='lighter';
    g.globalAlpha=Math.min(1,pulse*strength+warning*.4);
    glow(px,py,reach*3.65,color.glow+'58');

@@ -18,7 +18,7 @@ Enemies appear only when the live arena is ready. During connection retries and 
 
 Each public arena follows its own clock. Two-minute rounds cycle through **The Crucible**, **Frost Vault** and **Cinder Spire**, with five seconds between maps. You can join partway through a round or during the countdown, even if you are the first person back.
 
-You keep your avatar and assigned color across respawns and maps. The leaderboard in the upper right ranks pilots by frags and highlights your nickname. Hold Tab to see deaths as well. Both tables include human and AI pilots. Only the pilots on the scoreboard can win an online round. Eliminating a monster still earns a frag. The kill feed shows eliminations involving a pilot. Frag messages identify monsters by type and pilots by nickname.
+You keep your avatar and assigned color across respawns and maps. The map name and clock sit at the top center. The leaderboard in the upper right ranks pilots by frags and highlights your row in gold. A crown replaces the marker for a sole leader with at least one frag. Hold Tab to see deaths as well. Both tables include human and AI pilots. Only the pilots on the scoreboard can win an online round. Eliminating a monster still earns a frag. The kill feed shows eliminations involving a pilot. Frag messages identify monsters by type and pilots by nickname.
 
 Sometimes you’re the only pilot in a public arena. You can still fight monsters and earn frags until another pilot joins.
 
@@ -67,6 +67,16 @@ Each of the next four human players reduces the total number of fighters by one,
 When the countdown hits zero, the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
 
 If the arena service is unavailable after four connection attempts, choose **Try Again** to retry or **Main Menu** to go back.
+
+## Personal records and match summary
+
+During the five-second countdown, the winner takes the horned king’s form. The king’s eyes light up in the winner’s armor color, a chain link cracks and the next skyline appears. A draw leaves the throne empty.
+
+Finish a round to see your place, frags, deaths and longest streak before the next map starts. The recap highlights your best multikill, airborne frags and revenges. If you join during the countdown, your first recap comes after you play a round.
+
+**New Best** marks a higher frag total or a longer streak on that map. Ties keep your previous record. Pause during a match to check your map bests. Public arenas, private arenas and each starting offline bot difficulty have separate records.
+
+Personal records stay in this browser and are shared across nicknames. They have no effect on the public High Scores board. With storage disabled, they last until you reload the page.
 
 ## Play with friends
 
@@ -181,17 +191,17 @@ Step into a glowing **gravity field** to jump in the direction you're moving. St
 
 The Sky Lift takes you above the walls. Look down to see the arena, aim and shoot as usual. Release movement to coast, steer with the movement keys or left stick, and push back to slow down. Sprint for the longest jumps.
 
-The white arrow on the minimap shows your position and facing. Skulls mark opponents. Look for crosses to heal, shields for armor and colored ammo icons for guns you own that need a refill. In offline matches, pause to see the icon key.
+The white arrow on the minimap shows your position and facing. Supply icons dim beyond nine meters. Skulls mark opponents. Look for crosses to heal, shields for armor and colored ammo icons for guns you own that need a refill. In offline matches, pause to see the icon key.
 
 Listen for movement outside your view. Other players wear heavy boots. Swarms make quick pairs of claw taps, chargers thud, skirmishers scuff, gunships hum in pulses and hunters clank as their armor settles. Each map gives these sounds a different texture.
 
 With stereo audio, turn toward the louder ear to face the source. Movement, gunfire and portal sounds get louder as you get closer. Walls muffle them. When several footsteps overlap on one side, they soften so you can still hear a portal or someone approaching from the other side.
 
-- **The Crucible** has a cathedral above a crypt. Follow the red carpet up the west staircase, turn right on the landing and fire down from the pulpit. To flank the altar, take the firelit steps on either side and follow the tunnel around the stone pier beneath the Sky Lift. The minimap shows the bend when you descend. In the north, cross the narrow choir bridge, slip underneath it or cut through the open windows. In the east, drop from the broken balcony and follow the gold-edged passage to the southeast portal.
-- **Frost Vault** splits around a frozen ravine. Cross the narrow Ice Knife from the western ridge, or drop into the channel and go north under the bridge. Beneath the ice shelf, turn west for the hidden staircase behind the ridge, north to reach the outer caves or east to climb into the crystal chamber. Watch for shots through the two openings beside the hidden stairs. Jump onto the suspended prisms in the east for a second route above the cave floor.
-- **Cinder Spire** climbs clockwise around twin furnace stacks. From the western loading dock, head north to the freight depot, east to the gantry and south to the Crown. All three flights connect on foot. For a shortcut, follow the striped crane arm from the depot, then jump and air dash east across the gap. The Crown starts with a **Black Halo**. Drop off its striped western lip to reach the Sky Lift or turn south into the maintenance passage back to the dock.
+- **The Crucible** has a cathedral above a crypt. Look for the chained king north of the altar. Follow the red carpet up the west staircase, turn right on the landing and fire down from the pulpit. To flank the altar, take the firelit steps on either side and follow the tunnel around the stone pier beneath the Sky Lift. The minimap shows the bend when you descend. In the north, cross the narrow choir bridge, slip underneath it or cut through the open windows. In the east, drop from the broken balcony and follow the gold-edged passage to the southeast portal.
+- **Frost Vault** splits around a frozen ravine. The beating heart in the crystal marks its eastern side. Cross the narrow Ice Knife from the western ridge, or drop into the channel and go north under the bridge. Beneath the ice shelf, turn west for the hidden staircase behind the ridge, north to reach the outer caves or east to climb into the crystal chamber. Watch for shots through the two openings beside the hidden stairs. Jump onto the suspended prisms in the east for a second route above the cave floor.
+- **Cinder Spire** climbs clockwise around twin furnace stacks. The forge hammer rises above the Crown. From the western loading dock, head north to the freight depot, east to the gantry and south to the Crown. All three flights connect on foot. For a shortcut, follow the striped crane arm from the depot, then jump and air dash east across the gap. The Crown starts with a **Black Halo**. Drop off its striped western lip to reach the Sky Lift or turn south into the maintenance passage back to the dock.
 
-On both maps the minimap highlights the lower routes when you duck under a crossing. A solid deck protects you from shots through the floor, but the openings at either end leave you exposed.
+On all three maps the minimap highlights the lower routes when you duck under a crossing. A solid deck protects you from shots through the floor, but the openings at either end leave you exposed.
 
 ## Finding weapons
 
@@ -258,7 +268,9 @@ The **slot 5 rifle** fires on release. Tap the mouse button, **J** or the touch 
 
 Higher slots hit harder.
 
-The pilot in the center of your HUD wears your helmet and armor color. Look for the same face on High Scores. Your pilot grins after a frag, flinches when hit and shows more wounds as health falls. Health packs heal the portrait too.
+Read the steel panel by color. Ammo is gold, health is red, armor is cyan and frags are ivory. The pilot in the center of your HUD wears your helmet and armor color. Look for the same face on High Scores. Your pilot grins after a frag, flinches when hit and shows more wounds as health falls. Health packs heal the portrait too. Watch for sweat at low health, glowing eyes on revenge and a grin during a streak.
+
+Shots can leave marks on walls. Look for scattered brass, broken armor, ice chips and rocket burns. These effects are local to your view and reset between rounds. Hits and kills spray pixelated blood. Each kill leaves a bloodstain on the floor that lasts for the rest of the round, even after the body disappears. On bridges, the stain stays on the deck where the kill happened. Online, you see stains from kills that happen while you’re connected.
 
 ## Movement and kill rewards
 
@@ -299,11 +311,11 @@ Aim and **press R**, **middle-click**, or **tap Hook** once. The hook pulls you 
 - **Gold brackets** mean the hook can pull you toward the surface but the climb is blocked.
 - **No brackets** means there’s no grapple target. A miss leaves your movement and recharge unchanged.
 
-Grapple hints show **R** or a mouse icon with the wheel highlighted, followed by the action. On touch they show **Hook**. The **Grapple to ledge** tip stops after your first ledge grapple of the session.
+The **Grapple** hint shows **R** or a mouse icon with the wheel highlighted. On touch it shows **Hook**. Your first successful grapple to any target hides the hint for the rest of the session. A miss shows no message.
 
 Keep moving to run through a landing. Let go of movement to settle on a narrow platform, or pull back to brake. **Press Space or tap the up arrow during the pull onto a platform or within 0.22 seconds of landing** to jump with your approach speed. You keep your double jump and the remaining recharge drops to 0.38 seconds, so you can grapple again in midair.
 
-The grapple icon to the right of your portrait turns gray while the four-part meter fills with amber. When the hook and meter turn cyan, you can grapple again. A grapple takes 2.5 seconds to recharge. The icon and meter stay visible between rounds.
+The upright grapple icon between armor and frags turns gray while the four-part meter fills with amber. When the hook and meter turn gold, you can grapple again. A grapple takes 2.5 seconds to recharge. The icon and meter stay visible between rounds.
 
 ### Heat
 
@@ -360,7 +372,7 @@ Rotating to portrait blocks input and freezes solo play. Online rounds continue 
 
 Each map has its own looping heavy metal track. The Crucible plays **Black Foundry**, Frost Vault plays **Whiteout**, and Cinder Spire plays **Slagstorm**. Music stays at the selected volume through firefights and respawns. Opening the pause menu silences the track until you resume.
 
-Your browser remembers all **Options** settings, including aim sensitivity, sound effects, music, screen shake, announcer, Auto Equip, Tooltips and offline Bot Skill. It also remembers whether you left the minimap visible. If local storage is blocked, changes last until you reload the game.
+Turn on **CRT Scanlines** in **Options** for a subtle striped display. It starts off. Your browser remembers all **Options** settings, including aim sensitivity, sound effects, music, screen shake, announcer, Auto Equip, Tooltips and offline Bot Skill. It also remembers whether you left the minimap visible. If local storage is blocked, changes last until you reload the game.
 
 Walls, rooftops and steps cast pixelated shadows. Torches, ice, furnaces and lift pads tint nearby surfaces. Shots and explosions briefly light the scenery. Up to six nearby weapon lights can appear at once.
 

@@ -113,7 +113,7 @@ require('./simulation.cjs')(`
  }
  const first=load(true);
  assert.deepEqual(opts,{...defaults,tooltips:0});
- const expected={skill:2,sens:0,sound:0,music:0,shake:0,voice:0,autoEquip:0,tooltips:1};
+ const expected={skill:2,sens:0,sound:0,music:0,shake:0,voice:0,autoEquip:0,tooltips:1,crt:1};
  for(const [i,[key]] of first.settings.entries()){
   sel=i;first.change(expected[key]-opts[key])
  }
@@ -183,30 +183,53 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
- ${source.slice(source.indexOf('function statusLayout('),source.indexOf('function statusCounter('))}
+ ${source.slice(source.indexOf('function statusLayout('),source.indexOf('function paintStatus('))}
  for(let width=549;width<=900;width++){
   const layout=statusLayout(width);
   assert(Object.values(layout).every(Number.isInteger));
-  const {origin,divider,ammo,health,ammoSpan,healthSpan}=layout;
+  const {origin,divider,ammo,health,armor,hook,frags,ammoSpan,healthSpan}=layout;
   assert.equal(origin+320,round(width/2));
   // Fit a two-digit streak caption and three-digit health without crossing dividers.
-  assert(origin+ammo>=51&&origin+640-ammo+51<=width);
-  assert(ammo+51<divider&&divider<health-28&&health+28<228);
+  assert(origin+ammo>=52&&origin+frags+37<=width);
+  assert(armor-32>346&&armor+32<426);
+  assert(hook-24>426&&hook+24<506&&frags-37>506);
+  assert.equal(ammo,round((divider-origin)/2));
+  assert.equal(frags,round((506+width-origin)/2));
+  assert(ammo+52<divider&&divider<health-32&&health+34<228);
   assert(ammo+ammoSpan<divider&&health-healthSpan>divider&&health+healthSpan<228)
+  // The selected ammo stays below the reload bar and clear of two-digit counts.
+  for(const [width,height] of [[187,193],[202,154],[136,198]]){
+   const p={gun:0},collectibles={ammo:[{width,height}]};
+   const g={drawImage(icon,x,y,w,h){
+    assert(x+origin>=4&&x+w<=ammo-24);
+    assert(y>=6&&y+h<=34);
+    assert(max(w,h)>=27)
+   }};
+   ${source.slice(source.indexOf('  const icon=collectibles.ammo[p.gun]'),source.indexOf('  if(magazine!=null)heavy'))}
+  }
  }
  const rect=(x,y,w,h,color)=>{
-  assert(x>=0&&y>=0&&x+w<=33&&y+h<=26&&color);
+  assert(x>=0&&y>=0&&x+w<=29&&y+h<=30&&color);
   pixels.push(color)
  };
  let pixels;
  function sprite(w,h,paint){pixels=[];paint();return pixels}
  ${source.slice(source.indexOf('const grapnel='),source.indexOf('// Scores need only the faces'))}
  assert.equal(grapnel[0].length,grapnel[1].length);
- assert(grapnel[1].includes('#74f5ff')&&!grapnel[0].includes('#74f5ff'));
+ assert(grapnel[1].includes('#ffdc73')&&!grapnel[0].includes('#ffdc73'));
  startMatch();room={ready:true};nextIn=4;
- const h=310,icons=[],gauges=[],g={drawImage(icon){icons.push(icon)}},glow=()=>{};
- const scenery={drawMeters(_ctx,p,t,delay,danger,showHeat){gauges.push(showHeat)}};
+ const h=310,icons=[],gauges=[],glow=()=>{};
+ const g={drawImage(icon,x,y){
+  assert.equal(x+14,statusLayout(640).hook);
+  assert(y>0&&y+30<34);
+  icons.push(icon)
+ }};
+ const scenery={drawMeters(_ctx,p,t,delay,danger,showHeat,x){
+  assert.equal(x,statusLayout(640).hook);
+  gauges.push(showHeat)
+ }};
  function drawStatus(h,p,showHeat){
+  const hook=statusLayout(640).hook;
   ${source.slice(source.indexOf(' if(showHeat||arenaWaiting()'),source.indexOf(' g.restore()',source.indexOf(' if(showHeat||arenaWaiting()')))}
  }
  function status(){
@@ -336,7 +359,8 @@ require('./simulation.cjs')(`
 `);
 
 const lightingSource=require('node:fs').readFileSync('src/lighting.js','utf8').replaceAll('export ','')+
- source.slice(source.indexOf('const lightSize='),source.indexOf('function sprite('));
+ 'const lightSize=N*lightScale,combatLights=weaponLights(lightSize);'+
+ source.slice(source.indexOf('const neutralLight='),source.indexOf('function sprite('));
 require('./simulation.cjs')(`
  ${lightingSource}
  const heights=new Float32Array(16*16);
@@ -453,7 +477,7 @@ require('./simulation.cjs')(`
  assert.equal(paints,5);
  leaderboard(order.slice(0,5));
  assert.equal(scorePanel.canvas.width,103);
- assert.equal(scorePanel.canvas.height,81)
+ assert.equal(scorePanel.canvas.height,75)
 `);
 
 require('./simulation.cjs')(`
@@ -505,6 +529,8 @@ require('./simulation.cjs')(`
  ${source.slice(source.indexOf('const testColor='),source.indexOf('function drawBadges'))}
  ${source.slice(source.indexOf('let lavaSea,'),source.indexOf(' if(reduced){'))}
  }
+ ${require('node:fs').readFileSync('src/blood.js','utf8').replace('export ','')}
+ bloodArt=createBlood(D,surfaceZ);
  lavaSea=()=>0xff553311;
  for(let i=0;i<24;i++){
   const start=(i%6)*128+floor(i/6)*184*768;
@@ -524,6 +550,34 @@ require('./simulation.cjs')(`
    assert.deepEqual([look,walk,cameraZ,clock,seed,me.angle,me.x,me.y],initial)
   }
   activeLevel.cells=cells;
+  assert(bloodArt.tiles.every(p=>!p),'A fresh match has no old blood');
+  const lane=id===1?11.5:3.5;
+  const site={x:lane+2,y:1.5,z:ground(lane+2,1.5)};
+  Object.assign(me,{x:lane,y:1.5,angle:0});cameraZ=site.z;
+  for(const pitch of [0,-.24]){
+   look=pitch;world();
+   const bare=pixels.slice(),distances=depth.slice(),beforeSeed=seed;
+   bloodArt.stain(site,activeLevel);
+   world();
+   assert.equal(seed,beforeSeed);
+   assert.deepEqual(depth,distances);
+   let count=0;
+   for(let i=0;i<bare.length;i++)if(pixels[i]!==bare[i]){
+    assert((pixels[i]&255)>(pixels[i]>>8&255),'Floor marks are red under arena lighting');
+    count++
+   }
+   assert(count>30,'The floor texture updates even with a stationary camera');
+   bloodArt.clear();world();assert.deepEqual(pixels,bare)
+  }
+  const spanIndex=activeLevel.spans.findIndex(Boolean);
+  if(spanIndex>=0){
+   const {top,low}=activeLevel.spans[spanIndex],x=(spanIndex%D+.5)/2,y=(floor(spanIndex/D)+.5)/2;
+   bloodArt.stain({x,y,z:low},activeLevel);
+   assert(bloodArt.tiles[spanIndex+D*D]&&!bloodArt.tiles[spanIndex]);
+   bloodArt.clear();bloodArt.stain({x,y,z:top+1},activeLevel);
+   assert(bloodArt.tiles[spanIndex]&&!bloodArt.tiles[spanIndex+D*D]);
+   bloodArt.clear()
+  }
   const views=[
    [[17.1,17.2,-.72,1.4],[19.1,9.3,0,.4],[19.1,9.3,1.44,.2],
     [3.5,14,0,0],[12.25,11.5,.18,-1.5],[29.5,22.5,0,-1.4]],
@@ -532,7 +586,7 @@ require('./simulation.cjs')(`
   ];
   for(const [x,y,z,angle] of views[id]){
    Object.assign(me,{x,y,z,angle});cameraZ=z;
-   for(const pitch of [0,.62,-.8]){
+   for(const pitch of [0,.62,-.8,6,-6]){
     look=pitch;world();
     assert(depth.every(d=>Number.isFinite(d)&&d>0));
     assert(pixels.every(p=>p>>>24===255))

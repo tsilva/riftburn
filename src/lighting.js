@@ -6,9 +6,9 @@ function packLight(r,g,b){
 }
 const palettes=[
  // Skylight, shade, fire / ice, spill from windows.
- [[161,136,119],[84,59,77],[152,48,8],[110,38,5]],
- [[134,153,167],[49,76,108],[12,102,154],[9,65,112]],
- [[159,141,121],[68,64,78],[170,59,6],[129,43,3]]
+ [[150,126,116],[63,43,65],[177,57,9],[136,35,8]],
+ [[134,153,167],[38,61,97],[11,115,171],[9,65,112]],
+ [[159,141,121],[55,48,68],[191,63,8],[129,43,3]]
 ];
 
 export function bakeLights(id,heights,sources){
@@ -24,7 +24,7 @@ export function bakeLights(id,heights,sources){
    for(let i=Math.max(0,Math.ceil(cx-r));i<=Math.min(size-1,cx+r);i++){
     const d=((i-cx)**2+(j-cy)**2)/(r*r);
     if(d>=1)continue;
-    const k=j*size+i,v=(1-d)**3*strength;
+    const k=j*size+i,v=Math.round((1-d)**3*strength*12)/12;
     red[k]+=v*rgb[0];green[k]+=v*rgb[1];blue[k]+=v*rgb[2]
    }
   }
@@ -42,7 +42,7 @@ export function bakeLights(id,heights,sources){
   const west=x&3,east=3-west,north=y&3,south=3-north;
   const contact=(x>=4&&heights[i-1]>z?east:0)+(x<size-4&&heights[i+1]>z?west:0)
     +(y>=4&&heights[i-side]>z?south:0)+(y<size-4&&heights[i+side]>z?north:0);
-  const ao=1-contact*.105;
+  const ao=1-contact*.127;
   const r=Math.min(210,red[k]),g=Math.min(180,green[k]),b=Math.min(190,blue[k]);
   floor[k]=packLight((lit[0]+r)*ao,(lit[1]+g)*ao,(lit[2]+b)*ao);
   walls[k]=packLight(sun[0]+r,sun[1]+g,sun[2]+b)

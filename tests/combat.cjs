@@ -1,4 +1,25 @@
 const simulate=require('./simulation.cjs');
+const bloodSource=require('node:fs').readFileSync('src/blood.js','utf8').replace('export ','');
+simulate(`
+ ${bloodSource}
+ bloodArt=createBlood(D,surfaceZ);
+ const marks=[],g={fillRect(...box){marks.push(box)}};
+ bloodArt.portrait(g,100);assert(!marks.length);
+ bloodArt.portrait(g,10);bloodArt.wounds(g,26.8,73.4,86.2,.3);
+ bloodArt.drop(g,31.2,15.7,7.2,'#e32812');bloodArt.hit(g,551,363,1.1);
+ assert(marks.length>100&&marks.every(([x,y,w,h])=>[x,y,w,h].every(Number.isInteger)&&w>0&&h>0));
+ startMatch();clock=4;
+ const q=players[1];players=[me,q];q.id=impId;
+ spawn(q,{x:4.5,y:1.5});q.immune=q.armor=0;
+ damage(q,me,14);
+ assert(particles.some(p=>p.blood)&&bloodArt.tiles.every(p=>!p));
+ damage(q,me,14);assert(q.dead&&!q.executed);
+ const mark=bloodArt.tiles[indexAt(q.x,q.y)];
+ assert(mark&&mark.some(Boolean));
+ predict(11);assert(!corpses.length&&bloodArt.tiles.includes(mark));
+ startMatch();assert(bloodArt.tiles.every(p=>!p));
+ console.log('Pixel wounds, hit spray and persistent kill stains passed')
+`);
 simulate(`
  startMatch();
  const [,q]=players;players=[me,q];
@@ -21,7 +42,7 @@ simulate(`
  reset(skeletonId,3);look=.12;damage(q,me,14);assert(q.broken);assert.equal(q.armor,0);
  reset(ravagerId,3);q.rushLine={x:q.x,y:q.y,angle:Math.PI,near:true};me.y++;
  bot(q,.01);assert(q.exposed>clock&&me.speedUntil>clock);
- reset(impId,3);hook(true);assert.equal(me.hook,q);
+ reset(impId,3);hook(true);assert.equal(me.hook,q);assert(learnedMoves.has('grapple'));
  for(let i=0;i<30;i++)drive(me,.01,0,0,false);
  hook(false);assert(me.vx>4&&!me.hook);
  airDash(me,1,0,0);damage(q,me,14);damage(q,me,14);assert(me.refunded&&!me.dash);
@@ -163,6 +184,8 @@ simulate(`
  assert(q.dead&&p.hp===60&&p.cut>clock);
  assert(enemyDrops.some(d=>d.k==='h'&&dist(d,q)<.01));
  const after=arena.snapshot();assert.deepEqual(after.executions,[q.slot]);
+ ${bloodSource}
+ bloodArt=createBlood(D,surfaceZ);
  assert(arena.receive('peer',before));
  assert(arena.receive('peer',rushing));assert(me.finish&&!me.finish.landed);
  const row=rushing.finishes[0];
@@ -176,8 +199,10 @@ simulate(`
  assert(arena.receive('peer',after));assert(me.finish.landed&&me.meleeLocked&&learnedMoves.has('execute'));
  assert(enemyDrops.some(d=>d.k==='h'),'The arena sends the guaranteed medkit');
  const bloodCount=()=>particles.filter(b=>b.c==='#ff1b19').length;
- const count=bloodCount();assert(count>30);
+ const count=bloodCount(),revision=bloodArt.revision;assert(count>30);
+ assert(bloodArt.tiles[indexAt(q.x,q.y)]&&!corpses.length);
  assert(arena.receive('peer',after));assert.equal(bloodCount(),count);
+ assert.equal(bloodArt.revision,revision,'Repeated snapshots do not repaint a kill');
  assert.equal(me.finish.move,'signature');
  assert.equal(finishQueue[q.id].length,2);assert.equal(me.heat,25);
  assert(arena.receive('peer',{...after,finishes:undefined,executions:undefined,meleeLocks:undefined,campers:undefined}));
@@ -194,7 +219,7 @@ simulate(`
  assert(!camping(me));me.air=true;me.z+=2;trackPost(me,.1);assert(camping(me));
  assert(underPressure(me));assert.equal(me.heat,50);
  damage(q,me,40);assert.equal(q.hp,60);
- me.x=6.1;trackPost(me,.01);assert(!camping(me)&&learnedMoves.has('move'));
+ me.x=6.1;trackPost(me,.01);assert(!camping(me));
  damage(q,me,40);assert.equal(q.hp,20);
  spawn(me,{x:3.5,y:2.5});me.immune=0;trackPost(me,0);
  trackPost(me,3);assert(!camping(me));trackPost(me,.7);assert(camping(me));
@@ -714,7 +739,7 @@ simulate(`
  const {combatHints,drawCombatHud}=require('../src/combat-hints.js');
  for(const touch of [false,true]){
   const learned=new Set(),hint=combatHints(learned),p={heat:100,blast:true,frenzyUntil:6,hookReady:2.5};
-  const action=hint(p,0,touch,true,true,false,true);
+  const action=hint(p,0,touch,null,true,false,true);
   const melee=touch?'MELEE':'E';
   assert.deepEqual(action,[[{key:melee}],'GROUND POUND','CHAINBREAKER / GET CLOSER']);
   assert.equal(hint(p,30,touch,null,false,false,true,true)[2],'CHAINBREAKER / IN RANGE');
@@ -725,7 +750,7 @@ simulate(`
   assert.equal(hint(p,1,touch,false,false,true,true)[1],'GLORY KILL');
   const ledge={fixed:true,ledge:true};
   const hook=touch?[{key:'HOOK'}]:[{key:'R'},{icon:'middle'}];
-  const prompt=[hook,'GRAPPLE TO LEDGE'];
+  const prompt=[hook,'GRAPPLE'];
   const labels=touch?['HOOK']:['R','OR'];
   for(const blast of [false,true]){
    const both=hint({...p,blast},1.5,touch,ledge,false,!blast,true);
@@ -741,24 +766,19 @@ simulate(`
    else assert(wheel&&wheel[0]>caps[1][0]&&wheel[0]+wheel[2]<caps[1][0]+caps[1][2],'Highlighted wheel inside mouse cap');
    assert(lines.at(-1)[1]-lines[0][1]>=19);
   }
-  assert.deepEqual(hint(p,2,touch,ledge),prompt);
-  assert(!hint(p,2.1,touch,false));
-  p.hook={fixed:true};assert(!hint(p,3,touch,false));
-  p.cable={age:.4,cast:.24};
-  const jump=touch?[{icon:'jump'}]:[{key:'SPACE'}];
-  assert.deepEqual(hint(p,3.2,touch,false),[jump,'JUMP ON LANDING']);
-  p.cable.jump=true;assert(!hint(p,3.3,touch,false));p.hook=null;
-  assert.deepEqual(hint(p,19,touch,ledge,false,false,false),prompt);
-  assert.deepEqual(hint(p,20,touch,{}),[hook,'GRAPPLE TO ENEMY']);
-  assert.deepEqual(combatHints()(p,20,touch,{fixed:true,tow:true}),[hook,'PULL TO SURFACE']);
-  for(const time of [20.1,22.6,34,120]){
-   assert.deepEqual(hint(p,time,touch,ledge,false,false,false),prompt);
+  const targets=[ledge,{fixed:true,tow:true},{}];
+  for(const target of targets)assert.deepEqual(hint(p,2,touch,target),prompt);
+  assert(!hint(p,2.1,touch,{fixed:true}),'No prompt on a flat floor');
+  assert(!hint({...p,camped:true},2.2,touch,null));
+  for(const first of [...targets,{fixed:true}]){
+   const lesson=combatHints();
+   assert(!lesson({...p,hook:first,cable:{age:.4,cast:.24}},3,touch,null));
+   for(const target of targets)assert(!lesson(p,120,touch,target));
   }
   assert.deepEqual(hint({...p,air:true},120.5,touch,ledge),prompt);
-  learned.add('ledge');
-  assert(!hint(p,121,touch,ledge,false,false,false));
-  assert(!hint(p,150,touch,ledge,false,false,false));
-  assert(!hint(p,151,touch,{fixed:true}),'No ledge prompt on a flat floor');
+  learned.add('grapple');
+  for(const target of targets)assert(!hint(p,151,touch,target));
+  const jump=touch?[{icon:'jump'}]:[{key:'SPACE'}];
   hint({...p,slam:true,cut:2},152,touch);
   assert(!hint({...p,blast:true},152.2,touch,ledge,false,false,true),'A used blast keeps the glow only');
   assert.deepEqual(hint(p,152.4,touch,ledge,false,true,false),[[{key:melee}],'GLORY KILL']);
@@ -766,9 +786,6 @@ simulate(`
   p.air=p.airJumped=true;
   assert.equal(hint(p,153,touch,false,true)[1],'WALL KICK');
   p.wallUsed=true;assert(!hint(p,154,touch,false,true));
-  const warn=()=>hint({heat:0},155,touch,null,false,false,false,false,true);
-  assert.deepEqual(warn(),[[{key:touch?'STICK':'WASD'}],'MOVE / TARGETED']);
-  learned.add('move');assert(!warn());
   const air=combatHints();
   assert.deepEqual(air({air:true},1,touch),[jump,'DOUBLE JUMP']);
   assert.equal(air({air:true,airJumped:true},6,touch)[1],'KICK OFF A WALL');
@@ -784,18 +801,19 @@ simulate(`
   spawn(me,{x:19.5,y:12.5});me.angle=-Math.PI/2;look=.32;
   assert(hookTarget(me,look).ledge)
  };
- spawn(me,{x:18.5,y:2.5});me.angle=0;look=5;clickHook();
- assert(!me.hook&&!me.air&&!learnedMoves.has('ledge'));
+ spawn(me,{x:18.5,y:2.5});me.angle=0;look=5;
+ const previousNotice=notice;
+ clickHook();assert.equal(notice,previousNotice);
+ assert(!me.hook&&!me.air&&!learnedMoves.has('grapple'));
+ aim();me.hookReady=clock+1;clickHook();assert(!learnedMoves.has('grapple'));
  spawn(me,{x:19.5,y:9.5});me.angle=0;look=1;clickHook();
- assert(me.hook.tow&&learnedMoves.has('pull')&&!learnedMoves.has('ledge'));
- aim();me.hookReady=clock+1;clickHook();assert(!learnedMoves.has('ledge'));
- me.hookReady=0;clickHook();assert(learnedMoves.has('ledge'));
- pause();play();aim();assert(learnedMoves.has('ledge'));
- startMatch(1);assert(learnedMoves.has('ledge'));
+ assert(me.hook.tow&&learnedMoves.has('grapple'));
+ pause();play();aim();assert(learnedMoves.has('grapple'));
+ startMatch(1);assert(learnedMoves.has('grapple'));
  disconnect();startMatch(0);players=[me];aim();
  assert.equal(learnedMoves.size,0);
  room={ready:true,leave(){}};canGrapple=canAnchor=canTow=true;
- clickHook();assert(learnedMoves.has('ledge'));
+ clickHook();assert(me.hook.ledge&&learnedMoves.has('grapple'));
  for(let i=0;i<10;i++)arena.controls();
  assert.equal(learnedMoves.size,1);
  disconnect();assert.equal(learnedMoves.size,0);
@@ -954,15 +972,15 @@ simulate(`
  const {drawCombatHud,drawMeters}=require('../src/combat-hints.js');
  const meters=(heat,hookReady,blast=false,frenzyUntil=0)=>{
   const bars=[],lights=[];
-  drawMeters({rect(...args){bars.push(args)},glow(...args){lights.push(args)}},{heat,hookReady,blast,frenzyUntil},0,2.5,false);
-  assert(bars.every(([x,y,w,h])=>x>=295&&x+w<=402&&y>=0&&y+h<=50));
+  drawMeters({rect(...args){bars.push(args)},glow(...args){lights.push(args)}},{heat,hookReady,blast,frenzyUntil},0,2.5,false,true,466);
+  assert(bars.every(([x,y,w,h])=>x>=295&&x+w<=490&&y>=0&&y+h<=50));
   return {bars,lights}
  };
  const partial=meters(50,1.25),full=meters(100,0,true);
  assert.deepEqual(full,meters(100,0,true,3),'A stored blast keeps the full border after Riftburn');
  assert.deepEqual(meters(0,0,false,3),meters(0,0),'Spending a blast empties the border immediately');
- assert(partial.bars.some(([x,y,w])=>x===360&&y===33&&w===19));
- assert(full.bars.some(([x,y,w])=>x===360&&y===33&&w===37));
+ assert(partial.bars.some(([x,y,w])=>x===444&&y===36&&w===22));
+ assert(full.bars.some(([x,y,w,h,c])=>x===444&&y===36&&w===44&&h===6&&c==='#f9a526'));
  assert(full.bars.some(([x,y,w])=>x===320&&y===2&&w===24));
  assert(!partial.lights.length&&full.lights.length===6);
  assert(!partial.bars.some(([x,y,w,h,c])=>y===2&&c==='#b3330b'));

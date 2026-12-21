@@ -1,3 +1,8 @@
+export {matchPanel} from './match-panel.js';
+export {lightScale,bakeLights,weaponLights} from './lighting.js';
+export {relicFrames,king,animateChamber,plumeFrames} from './relics.js';
+export {createRoundSummary} from './round-summary.js';
+export {createBlood} from './blood.js';
 export {drawCable} from './grapple-view.js';
 export {createEnemyLighting} from './enemy-light.js';
 export {combatHints,drawCombatHud,drawMeters,highlightEnemy,bloodSplash} from './combat-hints.js';
@@ -33,7 +38,11 @@ export function createCathedral({paint,rect,poly,gradient,line,bevel,glow,circ,s
   for(let x=4;x<64;x+=20){
   poly('#23191b',x,92,x,41,x+8,26,x+16,41,x+16,92);
   poly(gradient(33,57,'#660c08','#ff4200','#ffde54'),x+3,89,x+3,42,x+8,33,x+13,42,x+13,89);
-  rect(x+7,36,2,54,'#2a171c');for(let y of [50,70,83])rect(x+2,y,12,2,'#21151b')
+  for(let y=42;y<85;y+=14){
+   poly(y===56?'#ffeb87':'#bc1346',x+8,y-6,x+14,y+1,x+8,y+7,x+2,y+1);
+   line(x+2,y+1,x+8,y-6,'#411631',2);line(x+8,y-6,x+14,y+1,'#411631',2)
+  }
+  rect(x+7,36,2,54,'#2a171c');rect(x+4,56,8,2,'#2a171c')
   }
   bevel(0,91,64,6,'#a6947d','#574543','#23191e')
   }
@@ -62,7 +71,7 @@ export function createCathedral({paint,rect,poly,gradient,line,bevel,glow,circ,s
  rect(0,0,1536,256,gradient(25,190,'#230d25','#800d26','#ff310c','#ff921a','#ffd269'));
  for(let i=0;i<1850;i++){
   let x=rng()*1536,y=rng()*170,w=4+rng()*64;
-  poly(rng()<.5?'#370b2lightSize':'#ff521617',x,y,x+w,y-2,x+w*1.6,y-2,x+w*.4,y+2+rng()*6)
+  poly(rng()<.5?'#370b2c26':'#ff521617',x,y,x+w,y-2,x+w*1.6,y-2,x+w*.4,y+2+rng()*6)
  }
  for(let j of [192,920,1350]){glow(j,135,94,'#ff8b16');circ(j,135,29,'#ffe488');circ(j-3,130,26,'#460f22')}
  for(let j=0;j<3;j++){
@@ -135,6 +144,9 @@ export function createEnvironment(ice,draw){
     circ(33,38,7,shadow);
     poly(shadow,27,45,38,45,46,53,52,40,56,42,49,65,41,60,
      39,76,45,101,39,103,32,82,27,108,21,106,25,76,23,57,15,68,9,52,13,51,17,59);
+    poly('#28417c',25,38,27,31,38,31,41,38,38,44,35,39,29,39,28,44);
+    line(28,37,38,37,'#86cded');line(12,66,50,45,'#456299',3);
+    for(const s of [-1,1])poly('#2c4884',33+s*3,45,33+s*10,44,33+s*15,52,33+s*5,51);
     poly('#9cefff55',8,20,47,45,31,76,48,108,15,79,29,53);
     line(11,12,42,56,'#bdefffad');line(42,56,31,81,'#7effffbe')
    }

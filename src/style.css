@@ -382,3 +382,7 @@ html,body{overscroll-behavior:none}
   #invite .arena-label{display:none}
   #invite h2{margin:0}
 }
+#screen[data-crt="1"] + .scanlines {
+  position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(transparent 0 2px,#0b060e30 2px 3px)
+}
