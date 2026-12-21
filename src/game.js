@@ -1904,6 +1904,11 @@ const arena={
    }
    if(local.lift&&!me.lift){sound('jump');notify(lifts[local.lift].name)}
   }
+  // A new snapshot replaces the finish object, even during the impact hold.
+  if(local.finish){
+   local.finish.move=!first&&me.finish?.start===local.finish.start?
+    me.finish.move:finishMove(local.finish)
+  }
   const previous=new Array(32);
   for(const q of players)previous[q.slot]=q;
   for(const p of next){
@@ -1971,7 +1976,7 @@ const arena={
     if(p.finish&&!p.finish.landed&&p.finish.start!==old.finish?.start)sound('jump',.8,null,me,1.35);
     if(p.cut>s.t&&p.cut!==old.cut){
      learnedMoves.add('execute');notify('GLORY KILL');
-     if(p.finish)finishSound(p.finish.target);else sound('thump')
+     if(p.finish)finishImpact(p.finish);else sound('thump')
     }
     const struck=p.incoming&&p.incoming.at!==old.incoming?.at;
     if(p.deaths===old.deaths&&!!p.dead===!!old.dead)p.flinch=old.flinch;
@@ -2546,7 +2551,32 @@ function monsterSound(q,listener,stun){
  sound((stun?'stun':'death')+layouts[mapId].theme+'-'+botRoles[q.id].tier,
   stun?.62:1,close?null:q,listener)
 }
-function finishSound(q){
+// Play each monster's signature first, then both alternates in varying
+// order. Only confirmed hits advance the rotation. Keep presentation out
+// of the arena protocol and the simulation's random stream.
+const finishQueue=[];
+function finishMove({target,start}){
+ const queue=finishQueue[target.id]??=[];
+ if(!queue.length){
+  queue.push('signature');
+  if(floor(start*100)%2)queue.push('uppercut','cleave');
+  else queue.push('cleave','uppercut')
+ }
+ return queue[0]
+}
+function finishImpact({target:q,move}){
+ finishQueue[q.id]?.shift();
+ if(move==='uppercut'){
+  sound('thump',1.55,null,me,.72);
+  sound('fracture',.95,null,me,1.26);
+  return
+ }
+ if(move==='cleave'){
+  sound('slash',1.1,null,me,1.18);
+  sound('thump',1.25,null,me,.94);
+  sound('fracture',.58,null,me,.78);
+  return
+ }
  sound('thump',1.45,null,me,q.id===bastionId?.65:.85);
  if(q.id===impId||q.id===skeletonId)sound('fracture',.85,null,me,q.id===impId?.63:1);
  if(q.id!==impId&&q.id!==bastionId)sound('slash',.85,null,me,.9)
@@ -2577,7 +2607,7 @@ function advanceFinish(p,dt){
  if(!q.dead||!q.executed){p.finish=null;return}
  f.landed=true;
  p.ready[fang]=f.start+gloryDuration;
- if(solo(p))finishSound(q)
+ if(solo(p))finishImpact(f)
 }
 function quickStrike(p){
  if(p.dead||p.finish||p.ready[fang]>clock)return;
@@ -2590,7 +2620,10 @@ function quickStrike(p){
   p.hook=p.cable=p.grappleExit=p.shove=null;
   p.vx=p.vy=0;p.slam=false;p.immune=0;
   if(p.dash)p.dash.t=0;
-  if(solo(p))sound('jump',.8,null,me,1.35);
+  if(solo(p)){
+   p.finish.move=finishMove(p.finish);
+   sound('jump',.8,null,me,1.35)
+  }
   return
  }
  const gun=p.gun,cool=p.cool;
@@ -4831,7 +4864,7 @@ function renderView(m,look,quality,warmCells){
  if(finish){
   // Wait for the authoritative hit before playing the dismemberment.
   const pose=finish.landed?max(age,gloryImpact):min(age,gloryImpact-.015);
-  drawWeapon.execute(g,currentArt,palette(m),botRoles[victim.id].tier,w,h,pose,finish.landed,opts.shake,glow);
+  drawWeapon.execute(g,currentArt,palette(m),botRoles[victim.id].tier,w,h,pose,finish.landed,opts.shake,glow,finish.move);
   if(finish.landed)scenery.bloodSplash(g,w,h,clamp((pose-gloryImpact)/(gloryDuration-gloryImpact)))
  }
  if(!finish||age<.09||finish.landed&&age>.515){
@@ -5044,17 +5077,13 @@ function portrait(p){
 // Keep only the current panel. Online snapshots replace player objects
 // at 20 Hz, so compare displayed values rather than player references.
 let scorePanel,scoreKey;
-const showPilots=typeof location!=='undefined'&&new URLSearchParams(location.search).get('showPilots')==='1';
-const scoreColumnWidth=()=>showPilots&&room?124:103;
-function scoreName(p){
- return showPilots&&room&&p.peer?(aiPilot(p)?'AI ':'H ')+p.name:seatName(p)
-}
+const scoreColumnWidth=103;
 function leaderboard(order){
- const perColumn=16,width=scoreColumnWidth(),columns=Math.ceil(order.length/perColumn);
+ const perColumn=16,width=scoreColumnWidth,columns=Math.ceil(order.length/perColumn);
  const top=7,rows=min(order.length,perColumn),bottom=top+20+rows*13;
  if(!columns)return bottom;
  let key=room?'online':'limit'+limit;
- for(const q of order)key+='|'+scoreName(q)+':'+q.kills+':'+palette(q)[1]+(q===me?'*':'');
+ for(const q of order)key+='|'+seatName(q)+':'+q.kills+':'+palette(q)[1]+(q===me?'*':'');
  if(key!==scoreKey){
   const w=columns*width,h=16+rows*13;
   if(scorePanel?.canvas.width!==w||scorePanel.canvas.height!==h)scorePanel=surface(w,h);
@@ -5081,7 +5110,7 @@ function paintStandings(order,perColumn,width,columns){
    else if(i%2)rect(x+1,y,width-4,12,'#ffffff0d');
    rect(x+3,y+1,3,10,accent);
    if(q===me)poly('#fff3bc',x+8,y+2,x+13,y+6,x+8,y+10);
-   txt(scoreName(q),x+16,y+2,1,q===me?'#fff5cf':accent,'left',1);
+   txt(seatName(q),x+16,y+2,1,q===me?'#fff5cf':accent,'left',1);
    txt(room?q.kills:q.kills+'/'+limit,x+width-8,y+2,1,bone,'right',1)
   })
  }
@@ -5222,7 +5251,7 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
  const urgent=room&&seconds<=10;
  const accent=urgent?'#ff583e':layouts[mapId].theme===1?'#8fe6ff':gold;
  const order=standings();
- const center=order.length>16?min(W/2,W-2*scoreColumnWidth()-89):W/2;
+ const center=order.length>16?min(W/2,W-2*scoreColumnWidth-89):W/2;
  if(!room||room.ready){
   rect(center-78,7,156,21,'#10090deb');rect(center-78,7,156,1,accent);
   txt(title,center-26,14,1,bone,'center',1,2);
@@ -5303,7 +5332,7 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
  if(room){
   const label=room.status;
   const phase=nextIn?'Next map '+upcoming+' in '+nextIn:timer+' remaining';
-  const status=room.ready?title+'. '+phase+'. You are '+me.name+'. Armor '+me.armor+'. Frags. '+order.map(q=>scoreName(q)+' '+q.kills).join(', '):label;
+  const status=room.ready?title+'. '+phase+'. You are '+me.name+'. Armor '+me.armor+'. Frags. '+order.map(q=>seatName(q)+' '+q.kills).join(', '):label;
   if(screenEl.getAttribute('aria-label')!==status)screenEl.setAttribute('aria-label',status);
   if(!room.ready){
    rect(0,h/2-27,W,53,'#0a0409ed');heavy(label,W/2,h/2-17,2,gold,'center');
@@ -5324,7 +5353,7 @@ function scores(y,order=standings()){
  g.save();const scale=min(1,(page==='end'&&mode==='menu'?OY+238-y:H-77-y)/(order.length*28+22));g.translate(W/2,y);g.scale(scale,scale);g.translate(-W/2,-y);
  let x=W/2;txt('FIGHTER',x-115,y,1,dim,'left',1,2);txt('FRAGS',x+32,y,1,dim,'center',1,2);txt('DEATHS',x+96,y,1,dim,'center',1,2);
  order.forEach((p,i)=>{
- const name=human(p)?scoreName(p):seatName(p)+' '+combatName(p);
+ const name=seatName(p)+(human(p)?'':' '+combatName(p));
  let t=y+17+i*28;rect(x-127,t,254,26,p===me?'#771b17bf':'#100d10de');skull(x-110,t+14,.89,palette(p)[1]);heavy((p===me&&p.peer?'YOU ':'' )+name,x-90,t+6,(p.peer&&p===me)||name.length>6?1:2,palette(p)[1]);heavy(p.kills,x+32,t+6,2,bone,'center');heavy(p.deaths,x+96,t+6,2,dim,'center')
  });g.restore()
 }

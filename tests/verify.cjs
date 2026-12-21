@@ -55,18 +55,21 @@ require('./simulation.cjs')(`
 const source=require('node:fs').readFileSync('src/game.js','utf8');
 {
  const assert=require('node:assert/strict');
- const labels=new Function('location','URLSearchParams',`
-  const room={},seatName=p=>p.name;
-  ${source.slice(source.indexOf('const pilotId='),source.indexOf('const feuds='))}
-  ${source.slice(source.indexOf('const showPilots='),source.indexOf('function leaderboard('))}
-  return scoreName
- `);
  const rows=[{name:'ACE',peer:'one'},{name:'OWL',peer:'pilot:1'}];
- const normal=labels({search:''},URLSearchParams);
- const inspect=labels({search:'?showPilots=1'},URLSearchParams);
- assert.deepEqual(rows.map(inspect),['H ACE','AI OWL']);
- assert.deepEqual(rows.map(normal),['ACE','OWL']);
- assert.deepEqual(rows.map(labels({search:'?showPilots=0'},URLSearchParams)),['ACE','OWL'])
+ const labels=new Function('location','rows',`
+  const room={},me=null,human=p=>!!p.peer,dim='',gold='',bone='',W=640,H=360,page='',g={save(){},restore(){},translate(){},scale(){}};
+  const min=Math.min,palette=()=>[],rect=()=>{},skull=()=>{},names=[];
+  const txt=label=>names.push(label),heavy=txt;
+  ${source.slice(source.indexOf('const seatName='),source.indexOf('const standings='))}
+  ${source.slice(source.indexOf('let scorePanel,'),source.indexOf('function drawMedal('))}
+  ${source.slice(source.indexOf('function scores('),source.indexOf('const tilePixels='))}
+  paintStandings(rows,16,scoreColumnWidth,1);
+  scores(0,rows);
+  return names.filter(label=>typeof label==='string'&&/ACE|OWL/.test(label))
+ `);
+ for(const search of ['','?showPilots=1']){
+  assert.deepEqual(labels({search},rows),['ACE','OWL','ACE','OWL'])
+ }
 }
 const menus=source.slice(source.indexOf('const settings='),source.indexOf('// Native touch'));
 const settings=source.slice(source.indexOf('function change(delta)'),source.indexOf('const joinDialog='));

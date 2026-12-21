@@ -691,7 +691,7 @@ export function createWeaponView(surface,collectibles){
   const power=advancePickup(pickup,motion,blocked||player.air,gun);
   // Armor can be collected in midair. Give dashes and power-ups priority.
   const supply=advanceSupply(player.supplyPickup,motion,blocked||power||player.dash?.t>0,gun);
-  if(power||supply){
+  if(power||supply?.gesture){
    const draw=(layer,side,pose,weaponOnly)=>{
     const carry=carryPose(gun,side,stride,strength);
     applyBreathing(carry,gun,side,motion.now,idle,aim);
@@ -714,7 +714,7 @@ export function createWeaponView(surface,collectibles){
     return {side,live,x:side*viewScale*tip.x,y:3+viewScale*tip.y}
    };
    if(power)return power(g,x,bottom,scale/viewScale,weaponWeight[gun],draw);
-   return supply(g,x,bottom,scale/viewScale,weaponWeight[gun],draw,paint,weapon.reload,
+   return supply.gesture(g,x,bottom,scale/viewScale,weaponWeight[gun],draw,paint,weapon.reload,
     equipment[player.supplyPickup.item]?.fire)
   }
   let muzzle;
@@ -762,14 +762,15 @@ export function createWeaponView(surface,collectibles){
    g.restore();
    if(live)muzzle={x:x+side*scale*tip.x,y:bottom+scale*tip.y}
   }
+  if(supply?.pack)supply.pack(g,x,bottom,scale/viewScale);
   if(arrival)arrivalEffects(g,arrival,motion,true);
   // The left gauntlet releases the hook, then closes around the cable.
   // Reuse the two atlas poses and the same tint cache as the reload.
   if(grappling)muzzle.glove=paint(weapon.reload[player.cable.age<player.cable.cast*.78?0:5]);
   return muzzle
  }
- drawWeapon.execute=(g,art,palette,tier,w,h,age,landed,shake,glow)=>{
-  drawExecution(g,art,painter(equipment[6],palette),tier,w,h,age,landed,shake,glow)
+ drawWeapon.execute=(g,art,palette,tier,w,h,age,landed,shake,glow,move)=>{
+  drawExecution(g,art,painter(equipment[6],palette),tier,w,h,age,landed,shake,glow,move)
  };
  drawWeapon.prepare=(gun,palette)=>{
   const weapon=equipment[gun],paint=painter(weapon,palette);

@@ -90,6 +90,35 @@ simulate(`
 `);
 
 simulate(`
+ startMatch();clock=3;drops=[];
+ const q=players[1];players=[me,q];
+ spawn(me,{x:3.5,y:2.5});me.angle=0;me.immune=0;
+ const cues=[];
+ sound=(name,volume,source,listener,pitch)=>{if(!source)cues.push([name,pitch])};
+ function execute(id,cancel=false){
+  clock+=1;q.id=id;spawn(q,{x:4.4,y:2.5});
+  q.immune=0;q.stagger=clock+1;
+  quickStrike(me);const {move}=me.finish;
+  if(cancel)q.dead=1;
+  cues.length=0;clock+=.39;advanceFinish(me,.02);
+  if(cancel){assert(!me.finish);return move}
+  assert(q.executed&&me.finish.landed);
+  assert.equal(me.finish.move,move);
+  if(move==='uppercut')assert(cues.some(([name,pitch])=>name==='fracture'&&pitch===1.26));
+  if(move==='cleave')assert(cues.some(([name,pitch])=>name==='slash'&&pitch===1.18));
+  clock+=.24;advanceFinish(me,.02);assert(!me.finish);
+  return move
+ }
+ assert.equal(execute(impId),'signature');
+ const interrupted=execute(impId,true);
+ assert.equal(execute(ravagerId),'signature');
+ const second=execute(impId);assert.equal(second,interrupted);
+ assert.deepEqual([second,execute(impId)].sort(),['cleave','uppercut']);
+ assert.equal(execute(impId),'signature');
+ console.log('Glory kills cycle per monster, with distinct impacts and no skipped moves on interruption')
+`);
+
+simulate(`
  startMatch();room={ready:true};arena.roster('host',[['peer',{suit:1}]]);
  const p=players.find(q=>q.peer==='peer'),q=players.find(q=>!human(q));clock=4;
  players=[me,p,q];q.id=ravagerId;
@@ -107,6 +136,8 @@ simulate(`
  assert(arena.receive('peer',before));
  assert(arena.receive('peer',rushing));assert(me.finish&&!me.finish.landed);
  const row=rushing.finishes[0];
+ assert.equal(me.finish.move,'signature');
+ assert(arena.receive('peer',rushing));assert.equal(me.finish.move,'signature');
  for(const finishes of [[row,row],[[q.slot,p.slot,4,0]],[[p.slot,q.slot,4,1]],[[p.slot,q.slot,5,0]]]){
   assert(!arena.receive('peer',{...rushing,finishes}))
  }
@@ -117,6 +148,8 @@ simulate(`
  const bloodCount=()=>particles.filter(b=>b.c==='#ff1b19').length;
  const count=bloodCount();assert(count>30);
  assert(arena.receive('peer',after));assert.equal(bloodCount(),count);
+ assert.equal(me.finish.move,'signature');
+ assert.equal(finishQueue[q.id].length,2);
  assert(arena.receive('peer',{...after,finishes:undefined,executions:undefined,meleeLocks:undefined,campers:undefined}));
  console.log('Arena lunge honors the press direction, validates cues and emits one execution burst')
 `);

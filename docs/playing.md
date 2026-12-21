@@ -22,7 +22,7 @@ You keep your avatar and assigned color across respawns and maps. The leaderboar
 
 Sometimes you’re the only pilot in a public arena. You can still fight monsters and earn frags until another pilot joins.
 
-AI pilots compete with the same weapons, movement and pickups as you. They wear player armor and use nicknames. Add `?showPilots=1` to the game URL to prefix names on both scoreboards with **H** for human or **AI** for computer-controlled. This affects only your view. Anyone can use the flag.
+AI pilots compete with the same weapons, movement and pickups as you. Both scoreboards show each pilot by nickname.
 
 Online, the game draws other players and AI pilots about 60 milliseconds behind the latest arena timeline to smooth movement, turns and running strides between updates. Your own movement responds immediately. During a network stall, pilots hold their last known position until updates resume.
 
@@ -130,7 +130,7 @@ Second Wind restores up to 75 health in a full arena. It cannot exceed your star
 
 Health packs restore up to 40 health, capped at 100. They cannot replenish the extra spawn health. Packs return faster as the round progresses, from eight seconds down to five. Blue vests add 50 armor, up to 200, and return after 11 seconds at the start and nine near the end. You can run or jump over a vest to collect it. At full armor the vest stays available for others.
 
-In solo and multiplayer, your free hand pulls in a medkit, locks an armor plate onto your wrist or stows ammo for the gun shown on the pack. With dual pistols, you lower the left pistol to free that hand. Firing interrupts the motion immediately. Turn off **Shake** to skip these gestures.
+In solo and multiplayer, your free hand pulls in a medkit, locks an armor plate onto your wrist or stows ammo for the gun shown on the pack. Ammo for another weapon shows the pack and the amount collected while your weapon stays in position. With dual pistols, you lower the left pistol only when you need a free hand. Firing interrupts the motion immediately. Turn off **Shake** to skip these gestures.
 
 ## Power drops
 
@@ -279,7 +279,7 @@ The same movement and kill bonuses work offline, in public arenas and in private
 - Press **E** or tap **Melee** within arm’s reach to slash and return to your gun. A melee kill refills your most depleted owned gun.
 - Every monster gives you **one stun per life**. Swarm enemies stun on the first hit. Tougher monsters stun at 25% health or less. A hit that would kill a monster before its first stun leaves it at 1 health instead. It freezes and pulses orange for **1.6 seconds**. Stop firing to take the Glory Kill or keep attacking for a normal kill.
 - For a **Glory Kill**, face a stunned monster within **6 meters** on the same level with a clear path to it. When white brackets close around it, press **E** or tap **Melee**. You rush in and grab it, keeping your charged blast. Firing the equipped blade always swings it normally. Players cannot be executed.
-- Grab a swarm enemy and land a right cross, drive the blade up under a charger’s jaw, decapitate a skirmisher, slam a gunship into the floor or crack open a hunter’s chest armor and stab through it.
+- Each monster type cycles through three finishers. The first time, land a right cross on a swarm enemy, drive the blade up under a charger’s jaw, decapitate a skirmisher, slam a gunship into the floor or crack open a hunter’s chest armor and stab through it. The next two kills of that type mix in a launching uppercut and a diagonal blade cut before the cycle repeats.
 - You’re invulnerable for the 0.62-second execution. Each Glory Kill restores up to 25 health and drops ammo for your current gun or a medkit. Turn off **Shake** to disable the rush’s speed lines and field-of-view change.
 - Finish an enemy at close range with a **shotgun** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
 - After a double jump, press **Space** or tap the **up arrow** again next to a wall to kick up and away. You get one wall kick per flight. Jump again just after a fast landing to carry speed.

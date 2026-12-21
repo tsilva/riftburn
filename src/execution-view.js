@@ -10,7 +10,7 @@ const faces=[
 
 // Camera space is 310 units high. All the action shares one impact point,
 // so the grip follows the monster while it rises, twists or hits the floor.
-export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow){
+export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow,move){
  const rise=(a,b)=>motionRise(age,a,b);
  const rush=motionRamp(age,0,.05,.14,.23),grab=rise(.09,.225);
  const pull=rise(.19,.29),strike=rise(.275,.38),release=rise(.44,.595);
@@ -18,12 +18,20 @@ export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow){
  const swarm=tier===1,charger=tier===2,cut=tier===3,flying=tier===4,armor=tier===5;
  // Pull the swarm monster into a right cross. Hold contact for 60 ms,
  // then carry the whole body back along the punch instead of warping it.
- const knock=swarm&&landed?1-(1-recoil)**2:0;
+ const follow=landed?1-(1-recoil)**2:0;
+ const knock=swarm?follow:0;
  const [cx,cy]=faces[art.id][tier-1];
+ const upper=move==='uppercut',cleave=move==='cleave',alternate=upper||cleave;
  const jawOffset=swarm?[18,26,6][art.id]:0;
+ // Wind up on the opposite side of the impact. Freeze both combatants
+ // through contact, then let the blow carry the body and wrist together.
+ const wind=rise(.17,.28),drive=rise(.285,.38);
+ const contact=upper?-40:0;
+ const targetY=contact-(armor?48:swarm?jawOffset:0)+
+  (upper?46*wind-46*drive:-24*wind+24*drive);
  const hitY=flying?-58-30*pull+188*strike:armor?10:cut?-24:-32;
  const pitch=flying?-.22*pull+.44*strike:charger?.09*pull-.25*strike:cut?-.14*pull:0;
- const size=(swarm?4.6:flying?2.45:3.85)*(1+.19*pull)*(.68+.32*grab)*(1-.55*knock);
+ const size=(swarm?4.6:flying?2.45:3.85)*(1+.19*pull)*(.68+.32*grab)*(1-(alternate?.22*follow:.55*knock));
  const width=w*310/h;
  const tile=art.enemy({x:0,y:0,angle:0,hurt:1},{x:1,y:0},tier);
  g.save();g.translate(w/2,h/2);g.scale(h/310,h/310);
@@ -43,14 +51,33 @@ export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow){
  // The world sprite hands off to the close-up as the dash reaches it.
  if(age>=.16&&age<.57){
   const drawPart=(y,height)=>g.drawImage(tile.sheet,tile.x,tile.y+y,160,height,-cx,y-cy,160,height);
-  g.save();g.translate(-125*knock,hitY+(armor?-78:0)+(charger?-44*strike:0)-47*knock);
-  g.rotate(pitch-.87*knock);g.scale(size,size);
+  g.save();
+  if(alternate){
+   g.translate(upper?55*follow:0,targetY-(upper?205*follow:0));
+   g.rotate(upper?-.18*(wind-drive)+.72*follow:.16*(wind-drive))
+  }else{
+   g.translate(-125*knock,hitY+(armor?-78:0)+(charger?-44*strike:0)-47*knock);
+   g.rotate(pitch-.87*knock)
+  }
   g.globalAlpha=1-recoil;
-  if(cut&&landed){
-   // The shoulder stays pinned while the severed head tumbles away.
-   drawPart(cy+8,120-cy);
-   g.translate(-13-44*recoil,-10-28*recoil);g.rotate(-.35-recoil*1.6);drawPart(0,cy+8)
-  }else drawPart(0,128);
+  if(cleave&&landed){
+   // Cut along the path of the blade in camera space. The two halves
+   // separate normal to that edge after the brief impact hold.
+   for(const side of [-1,1]){
+    g.save();g.translate(0,contact-targetY);g.rotate(-.65);
+    g.translate(-65*follow,side*92*follow);g.rotate(side*.36*follow);
+    g.beginPath();g.rect(-650,side<0?-650:0,1300,650);g.clip();
+    g.rotate(.65);g.translate(0,targetY-contact);g.scale(size,size);
+    drawPart(0,128);g.restore()
+   }
+  }else{
+   g.scale(size,size);
+   if(cut&&!alternate&&landed){
+    // The shoulder stays pinned while the severed head tumbles away.
+    drawPart(cy+8,120-cy);
+    g.translate(-13-44*recoil,-10-28*recoil);g.rotate(-.35-recoil*1.6);drawPart(0,cy+8)
+   }else drawPart(0,128)
+  }
   g.restore()
  }
  // Extend the edge of the arm below the view so high grabs stay attached.
@@ -72,8 +99,23 @@ export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow){
  if(age>.08&&release<1){
   const gripX=swarm?92-24*pull:charger?48:flying?97:cut?89:78;
   const gripY=hitY+(charger?-19-38*strike:cut?52:flying?0:armor?-36:65);
-  grip(-1,gripX,gripY,age>.207&&age<.48);
-  if(swarm){
+  if(alternate){
+   const reach=armor?82:flying?98:73;
+   // Pull the bracing hand clear before the edge sweeps through.
+   const clear=cleave?rise(.295,.37):0;
+   grip(upper?1:-1,reach+142*clear,targetY+(armor?58:flying?0:38)+97*clear,age>.207&&age<.45)
+  }else grip(-1,gripX,gripY,age>.207&&age<.48);
+  if(upper){
+   // Haul the target down with the right hand and drive the left fist
+   // up through the chin, following it into the air before recovering.
+   const x=-130+49*wind+74*drive+25*follow-174*release;
+   const y=contact+130+48*wind-178*drive-96*follow+316*release;
+   arm(paint(art.reload[5]),x,y+(1-grab)*235,195+36*wind-48*drive,-.17-.32*drive,false,true)
+  }else if(cleave){
+   const x=143+86*wind-177*drive-126*follow+108*release;
+   const y=5-86*wind+99*drive+87*follow+195*release;
+   arm(paint(art.cuts[1]),x,y+(1-grab)*290,244,.44+.29*wind-.65*drive-.21*follow)
+  }else if(swarm){
    const wind=rise(.16,.27),punch=rise(.285,.38);
    const x=126+63*wind-186*punch-49*knock+175*release;
    const y=hitY+85+48*wind-(128+jawOffset)*punch+(1-grab)*235+246*release;
@@ -92,7 +134,7 @@ export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow){
    arm(paint(art.cuts[cut?2:0]),x+108*release,y+265*release+(1-grab)*330,cut?269:188,angle)
   }
  }
- if(armor&&age>=.24&&age<.52){
+ if(armor&&!alternate&&age>=.24&&age<.52){
   // Break the actual breastplate into rotating shards, exposing a hot core.
   const crack=rise(.24,.38);
   g.save();g.globalAlpha=1-rise(.4,.52);
@@ -109,26 +151,47 @@ export function drawExecution(g,art,paint,tier,w,h,age,landed,shake,glow){
   g.restore()
  }
  if(burst){
-  const y=hitY+(cut?28:0)-jawOffset;
+  const y=alternate?contact:hitY+(cut?28:0)-jawOffset;
   glow(0,y,114*burst,'#ff5410ca');
   g.save();g.translate(0,y);g.globalAlpha=burst;
-  if(swarm){
+  if(upper){
+   g.strokeStyle='#ffdc84';g.lineWidth=6*burst;
+   g.beginPath();g.ellipse(0,-45*follow,49+102*follow,19+32*follow,-.14,0,Math.PI*2);g.stroke()
+  }else if(cleave){
+   g.rotate(-.65);
+   for(const side of [-1,1]){
+    g.fillStyle='#ff7313';g.fillRect(-182,side*(9+28*follow),364,3*burst)
+   }
+   g.fillStyle='#fff9cd';g.beginPath();g.moveTo(-269,0);g.lineTo(0,-8);
+   g.lineTo(235,0);g.lineTo(0,8);g.fill()
+  }else if(swarm){
    g.rotate(.32);g.strokeStyle='#ffdc84';g.lineWidth=5*burst;
    g.beginPath();g.ellipse(-9,0,39+104*knock,51+89*knock,0,0,Math.PI*2);g.stroke()
-  }
-  if(cut||charger||armor){
+  }else if(cut||charger||armor){
    g.rotate(cut?.39:charger?-1.35:-.78);
    g.fillStyle='#fff9cd';g.beginPath();g.moveTo(-210,0);g.lineTo(0,-6);
    g.lineTo(190,0);g.lineTo(0,6);g.fill()
-  }
-  if(flying){
+  }else if(flying){
    g.strokeStyle='#ffcb68';g.lineWidth=7*burst;
    g.beginPath();g.ellipse(0,12,116+220*recoil,23+46*recoil,0,0,Math.PI*2);g.stroke()
+  }
+  // Bright splinters radiate from contact and burn out before the hands
+  // retreat. Keep the flash local and leave camera motion optional.
+  if(shake&&age<.52){
+   const wave=rise(.38,.52);
+   g.save();g.globalAlpha=1-wave;g.strokeStyle='#fff5bd';
+   for(let i=0;i<12;i++){
+    const a=i*2.4,r=17+wave*(86+i*7),end=r+(1-wave)*(28+i%3*19);
+    g.lineWidth=2+i%3;
+    g.beginPath();g.moveTo(Math.cos(a)*r,Math.sin(a)*r);
+    g.lineTo(Math.cos(a)*end,Math.sin(a)*end);g.stroke()
+   }
+   g.restore()
   }
   for(let i=0;i<44;i++){
    const a=2.4*i,r=(28+((i*37)%109))*(1+1.6*recoil);
    g.fillStyle=i%4===0?'#fff5b4':i%3?'#d72413':'#ff922f';
-   g.fillRect(Math.cos(a)*r,Math.sin(a)*r-(flying?64:0)+70*recoil*recoil,3+i%6,3+i%8)
+   g.fillRect(Math.cos(a)*r,Math.sin(a)*r-(upper?115*follow:flying&&!cleave?64:0)+70*recoil*recoil,3+i%6,3+i%8)
   }
   g.restore()
  }

@@ -1052,7 +1052,8 @@ test('collectibles have distinct transparent atlas cells and matching color rims
  assert.deepEqual([loot.plate.cell,loot.kit.cell],[14,15])
 });
 
-const handArt={kit:{src:'kit'},plate:{src:'plate'}};
+const handArt={kit:{src:'kit'},plate:{src:'plate'},
+ ammo:Array.from({length:6},(_,i)=>({src:'pack'+i,width:120,height:160}))};
 function powerView(gun,kind){
  const layers=new Set(),balance=new Map();
  function context(width,height){
@@ -1136,14 +1137,18 @@ test('supply gestures show the collected item across every map and loadout, then
     const extra={supplyPickup:{gun,kind,item,elapsed:0}};
     const render=powerView(gun),idle=powerView(gun);
     render(0,extra);idle(0);
-    const pose=render(.14+(gun===5?.081:0),extra);
-    assert(pose.layers.includes(art.reload[hand]));
+    const t=.14+(gun===5?.081:0),pose=render(t,extra);
+    if(kind==='ammo'&&item!==gun){
+     const normal=idle(t);
+     assert.deepEqual(pose.tip,normal.tip);
+     assert.deepEqual(pose.layers,[...normal.layers,'pack'+item])
+    }else assert(pose.layers.includes(art.reload[hand]));
     if(item<0)assert(pose.layers.includes(item===-1?'kit':'plate'));
     signatures.add(JSON.stringify(pose.tip));
     if(gun!==6)assert(pose.tip.y>158);
     assert.deepEqual(render(.61,extra),idle(.61))
    }
-   assert.equal(signatures.size,3)
+   assert.equal(signatures.size,gun===6?3:4)
   }
  }
 });
@@ -1190,8 +1195,8 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
    canvas:{width,height},drawImage(src){this.canvas.src=src},
    getImageData(){return {data:[]}},putImageData(){}
   }));
-  function render(tier,age){
-   const layers=[],poses=[],tiles=[];let depth=0,rings=0;
+  function render(tier,age,move='signature',landed=age>=.38,shake=true){
+   const layers=[],poses=[],tiles=[];let depth=0,rings=0,strokes=0,glows=0;
    const g=new Proxy({
     save(){depth++},restore(){depth--;assert(depth>=0)},
     translate(x,y){assert(Number.isFinite(x+y));poses.push([x,y])},
@@ -1200,11 +1205,11 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
      if(image.src)layers.push(image.src);
      else tiles.push(args)
     },
-    ellipse(){rings++}
+    ellipse(){rings++},stroke(){strokes++}
    },{get:(target,key)=>target[key]??(()=>{})});
-   draw.execute(g,art,suit,tier,640,310,age,age>=.38,true,()=>{});
+   draw.execute(g,art,suit,tier,640,310,age,landed,shake,()=>glows++,move);
    assert.equal(depth,0);
-   return {layers,poses,tiles,rings}
+   return {layers,poses,tiles,rings,strokes,glows}
   }
   const signatures=new Set();
   for(let tier=1;tier<=5;tier++){
@@ -1224,7 +1229,22 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
    if(tier===5)assert.equal(hit.tiles.length,7);
    assert.deepEqual(hit.poses,render(tier,.43).poses);
    assert(!render(tier,.61).layers.length);
-   signatures.add(JSON.stringify(hit.poses))
+   signatures.add(JSON.stringify(hit.poses));
+   for(const move of ['uppercut','cleave']){
+    const windup=render(tier,.28,move),impact=render(tier,.4,move);
+    assert.deepEqual(impact.poses,render(tier,.43,move).poses);
+    assert.notDeepEqual(impact.poses,windup.poses);
+    assert.notDeepEqual(impact.poses,hit.poses);
+    assert.notDeepEqual(impact.poses,render(tier,.5,move).poses);
+    assert.equal(impact.layers.includes(art.cuts[1]),move==='cleave');
+    assert.equal(impact.tiles.length,move==='cleave'?2:1);
+    assert.equal(impact.rings,move==='uppercut'?1:0);
+    const pending=render(tier,.365,move,false);
+    assert.equal(pending.tiles.length,1);assert.equal(pending.glows,0);
+    assert.equal(impact.glows,1);
+    assert(impact.strokes>render(tier,.4,move,true,false).strokes);
+    assert(!render(tier,.61,move).layers.length)
+   }
   }
   assert.equal(signatures.size,5)
  }

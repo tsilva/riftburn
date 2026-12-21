@@ -102,6 +102,22 @@ function supplyEffects(g,kind,ink,pose,x,y){
  g.restore()
 }
 
+// A pack for a holstered gun drops into the belt on its own. Leave both
+// hands and the muzzle on the normal movement path, even with dual pistols.
+function packMotion(image,age){
+ const lift=motionRise(age,0,.115),stow=motionRise(age,.15,duration.ammo);
+ return (g,x,bottom,scale)=>{
+  const size=44*(.76+.24*lift-.45*stow)/Math.max(image.width,image.height);
+  g.save();
+  g.translate(x-Math.min(135+40*stow,.72*x/scale)*scale,bottom-(43+60*lift-90*stow)*scale);
+  g.rotate(-.29+.35*lift-.45*stow);
+  g.globalAlpha=lift*(1-stow);
+  g.scale(scale*size,scale*size);
+  g.drawImage(image,-image.width/2,-image.height/2);
+  g.restore()
+ }
+}
+
 export function createSupplyMotion(collectibles){
  let seen,start;
  function collect(g,event,pose,paint,reload,ammoColor){
@@ -150,11 +166,13 @@ export function createSupplyMotion(collectibles){
    start=event&&motion?motion.now-event.elapsed:null
   }
   if(start==null)return null;
-  if(!motion||blocked||event.gun!==gun||motion.now-start>=duration[event.kind]+(gun===5?.12:0)){
+  const reserve=event.kind==='ammo'&&event.item!==event.gun;
+  if(!motion||blocked||event.gun!==gun||motion.now-start>=duration[event.kind]+(gun===5&&!reserve?.12:0)){
    start=null;return null
   }
   const age=motion.now-start;
-  return (g,x,bottom,scale,weight,draw,paint,reload,ammoColor)=>{
+  if(reserve)return {pack:packMotion(collectibles.ammo[event.item],age)};
+  return {gesture(g,x,bottom,scale,weight,draw,paint,reload,ammoColor){
    const right=supplyPose(gun,1,age,event.kind,weight);
    g.save();g.translate(x,bottom-3*scale);g.scale(scale,scale);
    if(right.power){
@@ -169,6 +187,6 @@ export function createSupplyMotion(collectibles){
    collect(g,event,right,paint,reload,ammoColor);
    g.restore();
    return {x:x+live.x*scale,y:bottom+(live.y-3)*scale}
-  }
+  }}
  }
 }
