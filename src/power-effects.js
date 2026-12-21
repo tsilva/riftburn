@@ -1,6 +1,6 @@
 // Match-only art. All motion is deterministic and independent of simulation RNG.
-export function createPowerEffects(surface,powers){
- const {PI,sin,cos,min,max}=Math,tau=2*PI;
+export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserFade}={}){
+ const {PI,sin,cos,min,max,hypot}=Math,tau=2*PI;
  const icons={
   OVERDRIVE:['..##.','.##..','#####','..##.','.##..'],
   VAMPIRE:['##.##','#####','#####','.###.','..#..'],
@@ -143,5 +143,42 @@ export function createPowerEffects(surface,powers){
    tone.connect(gain);tone.start(start);tone.stop(start+.035)
   }
  }
- return {marks,aura,cloak,overlay,windup}
+ // Both skirmishers use rings perpendicular to their aim.
+ const clamp=n=>min(1,max(0,n));
+ function attackRing(x,y,z,dx,dy,dz,radius,steps,stroke){
+  const flat=hypot(dx,dy),u=flat?dx/flat:1,v=flat?dy/flat:0;
+  let last;
+  for(let i=0;i<=steps;i++){
+   const a=tau*i/steps,right=cos(a)*radius,up=sin(a)*radius;
+   last=stroke(last,x-v*right-u*dz*up,y+u*right-v*dz*up,z+flat*up)
+  }
+ }
+ function projectWave(o,segment,compact,{boltSpeed:speed,range},radius){
+  const dx=o.vx/speed,dy=o.vy/speed,dz=o.vz/speed;
+  for(let i=0;i<(compact?2:3);i++){
+   const back=i*.24;
+   if(back>range-o.t*speed)break;
+   attackRing(o.x-dx*back,o.y-dy*back,o.z-dz*back,dx,dy,dz,radius*(1-.23*i),compact?20:36,
+    (last,x,y,z)=>segment(last,x,y,z,'#ff182e',i?.012:.024,1-i*.32))
+  }
+ }
+ function projectLaser(p,segment,project,clock){
+  const {dx,dy,slope,range,at}=p.laser,left=at-clock;
+  const hot=left<=0,charge=clamp(1-left/skirmisherCharge),fade=hot?clamp(1+left/laserFade):1;
+  const unit=1/hypot(1,slope),tint='#ac38ff';
+  const x=p.x+dx*.08*unit,y=p.y+dy*.08*unit,z=p.z+.54+slope*.08*unit;
+  project({x,y},z,(hot?1.12*fade:.24+.46*charge),prism);
+  if(!hot)attackRing(x,y,z,dx*unit,dy*unit,slope*unit,.36-.26*charge,32,
+   (last,x,y,z)=>segment(last,x,y,z,tint,.009+.01*charge,.7+.3*charge));
+  // A narrow dotted sight becomes a continuous white-hot shaft on release.
+  const steps=max(1,Math.ceil(range/(unit*.09)));
+  let last;
+  for(let i=0;i<=steps;i++){
+   const t=range*i/steps;
+   last=segment(hot||i%3?last:null,p.x+dx*t,p.y+dy*t,p.z+.54+slope*t,tint,
+    hot?.047*fade:.006,hot?fade:.38+.42*charge)
+  }
+  if(hot)project({x:p.x+dx*range,y:p.y+dy*range},p.z+.54+slope*range,.64*fade,prism)
+ }
+ return {marks,aura,cloak,overlay,windup,projectWave,projectLaser}
 }

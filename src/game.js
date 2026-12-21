@@ -4404,24 +4404,6 @@ function profileCell(cells,idx){
 }
 // Draw in the plane normal to travel, so a side view shows the spacing
 // between pulses and a head-on view shows the full width of the attack.
-function attackRing(x,y,z,dx,dy,dz,radius,steps,stroke){
- const flat=hypot(dx,dy),u=flat?dx/flat:1,v=flat?dy/flat:0;
- let last;
- for(let i=0;i<=steps;i++){
-  const a=TAU*i/steps,right=cos(a)*radius,up=sin(a)*radius;
-  last=stroke(last,x-v*right-u*dz*up,y+u*right-v*dz*up,z+flat*up)
- }
-}
-function projectWave(o,segment,compact){
- const speed=botRoles[veilId].boltSpeed,dx=o.vx/speed,dy=o.vy/speed,dz=o.vz/speed;
- const radius=waveRadius(o);
- for(let i=0;i<(compact?2:3);i++){
-  const back=i*.24;
-  if(back>botRoles[veilId].range-o.t*speed)break;
-  attackRing(o.x-dx*back,o.y-dy*back,o.z-dz*back,dx,dy,dz,radius*(1-.23*i),compact?20:36,
-   (last,x,y,z)=>segment(last,x,y,z,'#ff182e',i?.012:.024,1-i*.32))
- }
-}
 function projectTorch(p,segment,project,compact){
  const {at,phase,slope,range}=p.torch,age=clock-at;
  const dx=cos(p.angle),dy=sin(p.angle),z=p.z+.54;
@@ -4466,24 +4448,6 @@ function projectTorch(p,segment,project,compact){
    segment(last,x+.32*dx+dy*side,y+.32*dy-dx*side,h+.32*slope+rise,'#208aff',r*.16,.67)
   }
  }
-}
-function projectLaser(p,segment,project){
- const {dx,dy,slope,range,at}=p.laser,left=at-clock;
- const hot=left<=0,charge=clamp(1-left/skirmisherCharge),fade=hot?clamp(1+left/laserFade):1;
- const unit=1/hypot(1,slope),tint='#ac38ff';
- const x=p.x+dx*.08*unit,y=p.y+dy*.08*unit,z=p.z+.54+slope*.08*unit;
- project({x,y},z,(hot?1.12*fade:.24+.46*charge),items.prism);
- if(!hot)attackRing(x,y,z,dx*unit,dy*unit,slope*unit,.36-.26*charge,32,
-  (last,x,y,z)=>segment(last,x,y,z,tint,.009+.01*charge,.7+.3*charge));
- // A narrow dotted sight becomes a continuous white-hot shaft on release.
- const steps=max(1,Math.ceil(range/(unit*.09)));
- let last;
- for(let i=0;i<=steps;i++){
-  const t=range*i/steps;
-  last=segment(hot||i%3?last:null,p.x+dx*t,p.y+dy*t,p.z+.54+slope*t,tint,
-   hot?.047*fade:.006,hot?fade:.38+.42*charge)
- }
- if(hot)project({x:p.x+dx*range,y:p.y+dy*range},p.z+.54+slope*range,.64*fade,items.prism)
 }
 function projectOrb(o,project,cs,sn,compact=false){
  if(o.gun===1){
@@ -5072,11 +5036,11 @@ function renderView(m,look,quality,warmCells){
   return point
  }
  for(const p of players)if(!p.dead){
-  if(p.laser)projectLaser(p,segment,project);
+  if(p.laser)powerArt.projectLaser(p,segment,project,clock);
   if(p.torch)projectTorch(p,segment,project,quality<.4)
  }
  for(const o of orbs){
-  if(o.wave)projectWave(o,segment,quality<.4);
+  if(o.wave)powerArt.projectWave(o,segment,quality<.4,botRoles[veilId],waveRadius(o));
   else projectOrb(o,project,cs,sn,quality<.4)
  }
  for(const r of rails){
@@ -6405,7 +6369,7 @@ const match=matchLoader(async()=>{
  portals=gatePixels;
  await yieldPaint();
  ({plates,fieldArt}=scenery.launchArt(launchSheet,surface,lifts));
- powerArt=visuals.createPowerEffects(surface,powers);
+ powerArt=visuals.createPowerEffects(surface,powers,{prism:items.prism,skirmisherCharge,laserFade});
  ({equipArt,pickupFrames}=renderer);
  collectibles=renderer.collectibleArt(surface,sheet,ammoColors,powers,supplyColors);
  drawWeapon=renderer.createWeaponView(surface,collectibles);
