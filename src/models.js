@@ -28,8 +28,58 @@ const suitPoses=[
  [[49,27,58,27,58,27,60,26,65,26],      [79,53,70,53,86,55,105,53,80,53]], // stagger
  [[84,25,91,25,97,25,88,24,79,24],      [80,55,95,54,102,54,105,54,80,55]]  // rise
 ];
-const runRows=[12,1,13,2];
-function suitRow(actor,step,air,shot,blade,motion){
+// One cycle is still four units of the server's distance-based phase.
+// Between passing and full extension, articulate the existing armor at
+// push-off and landing. The four extra poses need distinct cache keys.
+// The rear view reverses which side carries the planted foot.
+const runFrames=[
+ {row:12,back:13},{row:1,pass:12,push:true},{row:1},{row:1,pass:13},
+ {row:13,back:12},{row:2,pass:13,push:true},{row:2},{row:2,pass:12}
+];
+// Hip split, rear and forward knee centers, then the projected hip-to-sole
+// lengths at push-off and landing for each three-quarter/profile tile.
+const legJoints=[
+ [[80,63,84,104,77,59,63],[83,62,84,112,78,62,64],[84,65,84,104,78,64,61]],
+ [[79,63,84,100,79,54,61],[82,63,84,107,79,54,63],[80,62,84,100,81,53,60]]
+];
+function drawStride(g,armor,paint,{row,push=false},column){
+ const tile=armor.body(paint,row*5+column);
+ function crop(x,y,w,h){g.drawImage(tile,x,y,w,h,x,y,w,h)}
+ g.save();
+ g.translate(-80,0);
+ if(column===0||column===4){
+  // Looking along the lane, the raised shin foreshortens. At push-off
+  // the other boot is still on the ground, taken from the passing pose.
+  const left=(row===1)===(column===0),lead=left?0:80,trail=80-lead;
+  const pass=left?12:13;
+  const support=push?armor.body(paint,pass*5+column):tile;
+  g.drawImage(support,trail,60,80,68,trail,60,80,push?69:62);
+  g.drawImage(tile,lead,60,80,68,lead,60,80,push?54:69);
+ }else{
+  const [split,bx,by,fx,fy,toe,heel]=legJoints[row-1][column-1];
+  // Each shin rotates with its thigh, then bends around its own knee.
+  // Overlap the armor at the joint to keep light out of the seams.
+  function leg(hip,kx,ky,swing,bend,rear){
+   g.save();
+   g.translate(hip,64);
+   // Keep the planted sole at pixel 121 as the torso rises one pixel.
+   if(rear===push)g.scale(1,59/(push?toe:heel));
+   g.rotate(swing);g.translate(-hip,-64);
+   if(rear)crop(kx-5,61,split-kx+5,43);
+   else crop(split,63,160-split,ky-58);
+   g.translate(kx,ky);g.rotate(bend);g.translate(-kx,-ky);
+   if(rear)crop(0,ky-12,kx+4,140-ky);
+   else crop(split,ky-4,160-split,132-ky);
+   g.restore()
+  }
+  const toeBend=row===2?-.58:column===3?-.12:-.26;
+  leg(split-10,bx,by,push?-.48:-.22,push?toeBend:.59,true);
+  leg(split+10,fx,fy,push?-.14:.42,push?.83:-.08,false)
+ }
+ crop(0,0,160,65);
+ g.restore()
+}
+function suitPose(actor,step,air,shot,blade,motion){
  if(actor?.lifetime!=null){
   const age=actor.lifetime-actor.t;
   return age<.2?6:age<.35?8:age<.5?9:age<.7?10:11
@@ -40,7 +90,7 @@ function suitRow(actor,step,air,shot,blade,motion){
  }
  if(air)return 3;
  if(blade&&swing(shot)>.55)return 5;
- if(motion?Math.hypot(motion.vx,motion.vy)>.15:step!==0)return runRows[Math.floor(step)&3];
+ if(motion?Math.hypot(motion.vx,motion.vy)>.15:step!==0)return suitPoses.length+(Math.floor(step*2)&7);
  return shot>=0&&shot<4?4:0
 }
 
@@ -77,20 +127,26 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor,
  const turn=Math.round(theta*8/Math.PI)&15;
  const view=Math.round(theta*4/Math.PI)&7,column=Math.min(view,8-view);
  const dual=gun===5,{grip,bore,reach,fire,blade}=equipment[gun];
- const row=suitRow(actor,step,air,shot,blade,motion),fallen=actor?.lifetime!=null;
+ const pose=suitPose(actor,step,air,shot,blade,motion),fallen=actor?.lifetime!=null;
+ const run=runFrames[pose-suitPoses.length];
+ const row=column===4&&run?.back?run.back:run?.row??pose;
  const lateral=row===14&&(column===0||column===4);
  // Positive theta points toward screen left, the atlas points right.
  const flip=lateral?(actor.hitAngle>0)!==(column===4):view>0&&view<4;
- const key=[equipment[gun].theme,suit,palette[0],turn,column,flip,row,fallen,gun,shot,dual&&shot>=0?hand:0].join('/');
+ const key=[equipment[gun].theme,suit,palette[0],turn,column,flip,pose,fallen,gun,shot,dual&&shot>=0?hand:0].join('/');
  if(cache.has(key))return cache.get(key);
  const c=document.createElement('canvas');
  c.width=poseWidth;c.height=poseHeight;
  const g=c.getContext('2d'),layers=[];
  g.imageSmoothingEnabled=false;
  const [heads,grips]=suitPoses[row],dir=flip?-1:1;
- layers.push({x:poseWidth/2,y:0,z:0,draw(){
+ // Move helmet, body and weapon together halfway toward the passing pose.
+ const rise=run?.pass?-1:0;
+ const lean=run?.pass?dir*Math.round((suitPoses[run.pass][0][column*2]-heads[column*2])/2):0;
+ layers.push({x:poseWidth/2+lean,y:rise,z:0,draw(){
   g.scale(dir,1);
-  g.drawImage(armor.body(palette,row*5+column),-80,0);
+  if(run?.pass)drawStride(g,armor,palette,run,column);
+  else g.drawImage(armor.body(palette,row*5+column),-80,0);
   if(!heads)return;
   g.translate(heads[column*2]-80,heads[column*2+1]);
   drawHead(g,armor,suit,palette,row,column)
@@ -98,7 +154,7 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor,
  // Keep the weapon's 16 aim angles, including depth ordering behind the
  // shoulders, while its grip follows the hand painted into this frame.
  const angle=turn*Math.PI/8,cs=Math.cos(angle),sn=Math.sin(angle);
- const originX=poseWidth/2+dir*(grips[column*2]-80),originY=grips[column*2+1]-5;
+ const originX=poseWidth/2+lean+dir*(grips[column*2]-80),originY=grips[column*2+1]-5+rise;
  const openHands=row===6||row===14;
  const round=Math.round,ink='#0c0912',iron='#413948',steel='#867987',silver='#d2c4b8',white='#fff3c9';
  const project=([x,y,z])=>[round(originX+x*cs-z*sn),round(originY+y+.105*(x*sn+z*cs)),x*sn+(z+24)*cs];

@@ -72,7 +72,9 @@ The [multiplayer suit sheet](../src/suits.webp) starts with a 40-pixel strip of 
 
 The head follows the same 45° view as the body. The [turn sheet](../image-assets/avatars/turns.webp) adds front three-quarter, rear three-quarter and back views for every character. The renderer clips rear heads at the shoulder and collar. Check turns in both directions, including the transition across the rear view. Badges always show the face from the front.
 
-Rows count from zero below the head strip. Row 0 is ready, rows 12, 1, 13 and 2 form a run cycle, and rows 3 through 5 show jumping, firing and melee. Hits use row 6 or the sideways stagger in row 14 for 120 ms. Rows 7 and 15 each play for 70 ms during recovery. The client remembers the impact bearing across snapshots. Older arenas without bearings use the general flinch.
+Rows count from zero below the head strip. Row 0 is ready and rows 3 through 5 show jumping, firing and melee. Hits use row 6 or the sideways stagger in row 14 for 120 ms. Rows 7 and 15 each play for 70 ms during recovery. The client remembers the impact bearing across snapshots. Older arenas without bearings use the general flinch.
+
+Human and AI pilots share an eight-frame run cycle. Rows 12, 1, 13 and 2 supply the passing and extended poses. The rear view swaps the two passing rows. The renderer adds push-off and landing poses for each leg, advancing one frame every half unit of the interpolated stride phase. This preserves the distance covered per cycle. When changing the artwork, update `legJoints` in [models.js](../src/models.js) and check that the planted boot stays on pixel row 121 in every direction.
 
 Death uses the enemy timing. Row 6 leads into rows 8 through 11 as the knees buckle and the player falls onto their back. Keep the standing canvas size and boot baseline throughout the fall. The final pose holds from 0.7 seconds until the remains expire. Check both sides, the rear view and a death above a raised floor.
 

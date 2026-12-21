@@ -819,7 +819,8 @@ function playerCanvas(t){
   const canvas={width,height,layers:[],positions:[],getContext:()=>context};
   const context=new Proxy({
    canvas,translate(x){this.x=x},scale(x){this.scaleX=x},
-   drawImage(image,x,y){
+   rotate(angle){this.angle=angle},
+   drawImage(image,x,y,...crop){
     if(Number.isInteger(image.index)){
      canvas.face=[image.index,x,y];
      canvas.headScale=this.scaleX;
@@ -827,6 +828,7 @@ function playerCanvas(t){
      return
     }
     if(Number.isInteger(image.tile)){
+     (canvas.bodyParts??=[]).push([image.tile,this.angle,x,y,...crop]);
      canvas.tile=image.tile;canvas.flip=this.scaleX<0;
      return
     }
@@ -859,6 +861,30 @@ test('all avatars turn their heads with the eight body views',t=>{
     assert.equal(pose.turnPaint,suit)
    }
    if(column>0&&column<4)assert.equal(pose.headScale,-1)
+  }
+ }
+});
+
+test('human and AI pilots run through eight poses per cycle in every direction',t=>{
+ const {model}=playerCanvas(t);
+ testMap(1);
+ for(const [id,peer] of [[1,'human'],[12,'pilot:1']]){
+  for(let view=0;view<8;view++){
+   const actor={peer,vx:4.65,vy:0};
+   const draw=(step,air=false)=>model(id,view*Math.PI/4,step,air,-1,suit,1,1,actor);
+   const frames=Array.from({length:8},(_,i)=>draw(i/2));
+   assert.equal(new Set(frames).size,8);
+   assert.equal(new Set(frames.map(c=>JSON.stringify(c.bodyParts))).size,8);
+   for(const [i,frame] of frames.entries()){
+    assert.equal(draw(4+i/2),frame);
+    assert.equal(draw(i/2+.499),frame);
+    assert.equal(frame.bodyParts.length,i%2===0?1:view%4===0?3:5);
+    assert.deepEqual(frame.face,frames[0].face)
+   }
+   assert.equal(draw(.5,true),draw(1.5,true));
+   actor.vx=0;
+   assert.equal(draw(.5),draw(1.5));
+   assert.ok(!frames.includes(draw(.5)))
   }
  }
 });
