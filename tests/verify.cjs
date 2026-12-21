@@ -97,9 +97,42 @@ require('./simulation.cjs')(`
  sel=1;action();assert.equal(page,'home');
  console.log('Public menu, options and connection retry passed')
 `);
+require('./simulation.cjs')(`
+ const saved=new Map([['riftburn.tooltips','0']]);
+ const localStorage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value)};
+ const defaults={...opts,tooltips:1},speaking=null;
+ pad={sync(){}};
+ function load(offline){
+  Object.assign(opts,defaults);showMap=true;
+  ${menus}
+  ${settings}
+  return {settings,change,toggleMap}
+ }
+ const first=load(true);
+ assert.deepEqual(opts,{...defaults,tooltips:0});
+ const expected={skill:2,sens:0,sound:0,music:0,shake:0,voice:0,autoEquip:0,tooltips:1};
+ for(const [i,[key]] of first.settings.entries()){
+  sel=i;first.change(expected[key]-opts[key])
+ }
+ first.toggleMap();
+ load(true);assert.deepEqual(opts,expected);assert.equal(showMap,false);
+ const publicMenu=load(false);
+ assert.deepEqual(opts,{...expected,skill:defaults.skill});
+ assert(!publicMenu.settings.some(([key])=>key==='skill'));
+ publicMenu.toggleMap();
+ saved.set('riftburn.sens','6');saved.set('riftburn.sound','-1');
+ saved.set('riftburn.music','');saved.set('riftburn.voice','0.5');
+ load(true);assert.equal(showMap,true);
+ assert.deepEqual(opts,{...expected,sens:defaults.sens,sound:defaults.sound,music:defaults.music,voice:defaults.voice});
+ localStorage.getItem=localStorage.setItem=()=>{throw Error('Storage disabled')};
+ const blocked=load(false);assert.deepEqual(opts,defaults);
+ sel=0;blocked.change(1);blocked.toggleMap();
+ assert.equal(opts.sens,defaults.sens+1);assert.equal(showMap,false);
+ console.log('Options and minimap survive reloads, respect offline difficulty and tolerate unavailable storage')
+`);
 const combatOverlay=source.slice(source.indexOf(' if(showHeat){'),source.indexOf(' if(showMap&&!arenaWaiting())'));
 require('./simulation.cjs')(`
- const offline=true,localStorage={getItem:()=> '0',setItem:(key,value)=>{
+ const offline=true,localStorage={getItem:key=>key==='riftburn.tooltips'?'0':null,setItem:(key,value)=>{
   assert.equal(key,'riftburn.tooltips');assert.equal(value,'1')
  }};
  let from='home';

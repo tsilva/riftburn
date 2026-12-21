@@ -64,6 +64,7 @@ export function touchControls(stage,actions){
   for(const id of contacts.keys())end(id,true)
  }
  function sync(){
+  map.setAttribute('aria-pressed',String(actions.mapVisible()));
   const blocked=enabled&&portrait.matches&&(!actions.browsing()||!!pendingStart);
   back.hidden=!pendingStart;
   actions.showHome(enabled);
@@ -111,7 +112,7 @@ export function touchControls(stage,actions){
    if(kind==='stick')moveStick(e.clientX-c.x,e.clientY-c.y);
    else steer(e.clientX-c.x)
   }else if(kind==='fire')actions.fire(true);
-  else if(kind==='map')map.setAttribute('aria-pressed',String(actions.toggleMap()));
+  else if(kind==='map')actions.toggleMap();
   else if(kind==='jump')actions.jump();
   else if(kind==='swap')actions.swap();
   else if(kind==='fang')actions.fang();

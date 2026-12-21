@@ -262,7 +262,7 @@ Red marks beside your portrait warn you when enemies have you lined up or you’
 
 **Move more than 2.5 meters** from your spot or land on a floor over a meter higher or lower to lose that priority. Turning and hopping in place won’t help. Shoot from the ledge, then grapple to another angle before the volley lands.
 
-Turn off **Options → Tooltips** from the main or pause menu to hide gameplay hints. Your browser remembers the setting when local storage is available. The aiming brackets, target highlights and status messages stay visible.
+Turn off **Options → Tooltips** from the main or pause menu to hide gameplay hints. The aiming brackets, target highlights and status messages stay visible.
 
 Combat hints show the key or touch button first, then the action. **OR** means either control works. **Hold** applies only to the button beside it.
 
@@ -352,7 +352,7 @@ Rotating to portrait blocks input and freezes solo play. Online rounds continue 
 
 Each map has its own looping heavy metal track. The Crucible plays **Black Foundry**, Frost Vault plays **Whiteout**, and Cinder Spire plays **Slagstorm**. Music stays at the selected volume through firefights and respawns. Opening the pause menu silences the track until you resume.
 
-Choose **Options** to change aim sensitivity, sound, music or screen shake.
+Your browser remembers all **Options** settings, including aim sensitivity, sound effects, music, screen shake, announcer, Auto Equip, Tooltips and offline Bot Skill. It also remembers whether you left the minimap visible. If local storage is blocked, changes last until you reload the game.
 
 Walls, rooftops and steps cast pixelated shadows. Torches, ice, furnaces and lift pads tint nearby surfaces. Shots and explosions briefly light the scenery. Up to six nearby weapon lights can appear at once.
 

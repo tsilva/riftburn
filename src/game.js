@@ -5589,9 +5589,25 @@ const settings=[
  ['sens','MOUSE SPEED',6],['sound','SOUND FX',6],['music','MUSIC',6],
  ['shake','SHAKE',2],['voice','ANNOUNCER',2],['autoEquip','AUTO EQUIP',2],['tooltips','TOOLTIPS',2]
 ];
-const tooltipKey='riftburn.tooltips';
+// Keep the original Tooltips key and save each preference independently.
+function savedSetting(key,count,fallback){
+ try{
+  const raw=localStorage.getItem('riftburn.'+key),value=Number(raw);
+  if(String(value)===raw&&Number.isInteger(value)&&value>=0&&value<count)return value
+ }catch{} // Storage can be unavailable in private browsing.
+ return fallback
+}
+function saveSetting(key,value){
+ try{localStorage.setItem('riftburn.'+key,String(value))}catch{}
+}
 opts.tooltips=1;
-try{if(localStorage.getItem(tooltipKey)==='0')opts.tooltips=0}catch{}
+for(const [key,,count] of settings)opts[key]=savedSetting(key,count,opts[key]);
+showMap=!!savedSetting('showMap',2,1);
+function toggleMap(){
+ showMap=!showMap;
+ saveSetting('showMap',+showMap);
+ pad.sync()
+}
 const names={
  home:offline?['PLAY','CONTROLS','OPTIONS']:['JOIN PUBLIC ARENA','START PRIVATE ARENA','CONTROLS','OPTIONS'],
  get pause(){return ['RESUME',...(room?.code?['INVITE FRIENDS']:[]),'CONTROLS','OPTIONS','END MATCH']},
@@ -5636,9 +5652,7 @@ function change(delta){
  if(!settings[sel])return;
  const [key,,n]=settings[sel];
  opts[key]=(opts[key]+delta+n)%n;
- if(key==='tooltips'){
-  try{localStorage.setItem(tooltipKey,String(opts.tooltips))}catch{}
- }
+ saveSetting(key,opts[key]);
  if(!opts.voice||!opts.sound)speaking?.stop()
 }
 const joinDialog=document.getElementById('join');
@@ -6275,7 +6289,7 @@ document.addEventListener('keydown',e=>{
  }
  return
  }
- keys[k]=true;if(k==='KeyM')showMap=!showMap;
+ keys[k]=true;if(k==='KeyM')toggleMap();
  if(k==='ShiftLeft'||k==='ShiftRight')requestDash();
  if(k==='KeyE')quickFang();
  if(k==='KeyR')hook(true);
@@ -6382,7 +6396,7 @@ pad=touchControls(document.getElementById('stage'),{
  fire(down,cancel){keys.KeyJ=down;if(cancel)cancelTrigger();else if(down)held=true},
  jump:requestJump,dash:requestDash,fang:quickFang,hook,
  swap(){cycleWeapon(1)},
- toggleMap(){return showMap=!showMap}
+ toggleMap,mapVisible:()=>showMap
 });
 if(pad.enabled)menu();
 function openInvitation(){

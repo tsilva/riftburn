@@ -51,7 +51,8 @@ function setup(coarse=true,vertical=false,fullscreen=true){
   hint(message){state.hint=message},
   move(x,y,run){state.motion=[x,y,run]},
   fire(down,cancel){state.fire=down;state.cancel=cancel},
-  toggleMap(){return state.map=!state.map},
+  toggleMap(){state.map=!state.map;controller.sync()},
+  mapVisible:()=>state.map,
   look(x,y){state.look=[x,y]},
   release(){state.released=true},
   hook(down){state.hooking=down},fang(){state.cut=true},dash(){state.dashed=true},
@@ -101,6 +102,14 @@ test('independent fingers move, sprint, aim, fire and jump without stealing inpu
  pointer('pointerdown',6,'map');
  assert.equal(state.swaps,1);
  assert.equal(buttons.map['aria-pressed'],'false')
+});
+
+test('touch map control follows restored and keyboard-toggled minimap visibility',()=>{
+ const {state,controller,buttons,pointer}=setup();
+ state.map=false;controller.sync();
+ assert.equal(buttons.map['aria-pressed'],'false');
+ pointer('pointerdown',1,'map');
+ assert.equal(buttons.map['aria-pressed'],'true')
 });
 
 test('portrait blocks play, drops held inputs and restores controls only during gameplay',()=>{
