@@ -1,4 +1,5 @@
 export {model,modelAspect} from './models.js';
+export {createPilotMotion} from './pilot-motion.js';
 import {equipment,pumpTravel} from './armory.js';
 import {createAirMotion,airPose,airEffects} from './air-motion.js';
 import {motionRise,motionRamp,createPowerMotion} from './power-motion.js';

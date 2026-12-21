@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {createPilotMotion} from '../src/weapon-view.js';
 import assert from 'node:assert/strict';
 import {allowedName} from '../src/nicknames.js';
 import {timingSafeEqual,randomInt} from 'node:crypto';
@@ -496,10 +497,8 @@ function controlsLink(controls,extra={}){
   return {link,sent};
 }
 
-test('remote humans and AI share smooth motion at 60 and 120 Hz without moving hit targets',t=>{
-  const {link}=controlsLink(()=>[]);
-  t.after(()=>link.leave());
-  const {motion}=link;
+test('remote humans and AI share smooth motion at 60 and 120 Hz without moving hit targets',()=>{
+  const motion=createPilotMotion();
   const local={slot:0,peer:'player'},monster={slot:1,peer:''};
   for(const fps of [60,120]){
     let pilots;
@@ -528,10 +527,8 @@ test('remote humans and AI share smooth motion at 60 and 120 Hz without moving h
   }
 });
 
-test('remote poses hold on stalls and snap across lives, portals and seat changes',t=>{
-  const {link}=controlsLink(()=>[]);
-  t.after(()=>link.leave());
-  const {motion}=link;
+test('remote poses hold on stalls and snap across lives, portals and seat changes',()=>{
+  const motion=createPilotMotion();
   function update(time,x,changes={},reset=false,now=time){
     const p={slot:1,peer:'pilot:1',deaths:0,x,y:5,z:0,angle:0,anim:x,vx:5,vy:0,...changes};
     motion.receive([p],null,time,reset,now);

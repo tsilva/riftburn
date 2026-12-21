@@ -1,5 +1,4 @@
 import {allowedName} from './nicknames.js';
-import {createPilotMotion} from './pilot-motion.js';
 import roster from '../image-assets/avatars/roster.json' with {type:'json'};
 const avatarCount=4+roster.characters.length;
 // The server assigns public seats. No device discovery or client-hosted matches.
@@ -181,7 +180,6 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,o
   }
   open();
   return {
-    motion:createPilotMotion(),
     code,
     get ready(){return ready},
     get status(){return label},

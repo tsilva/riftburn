@@ -1191,7 +1191,7 @@ function updateActivity(self,next,peers){
  changes(players,peers,'LEFT');
  changes(next,new Set(players.map(p=>p.peer)),'JOINED')
 }
-function online(nickname,random,avatar,color){
+function online(nickname,random,avatar,color,motion){
  // Only the server knows which map and fighters we are joining.
  // Keep the pointer free for the host's Copy link button until they click the arena.
  disconnect();preparePlayer(0,avatar);play(invitation!=='create');
@@ -1204,6 +1204,7 @@ function online(nickname,random,avatar,color){
   unavailableReason=reason||'ARENA UNAVAILABLE';
   disconnect();menu('unavailable')
  }});
+ room.motion=motion;
  pad?.sync()
 }
 // Preserve network start IDs. Reserve close, mutually exposed starts for
@@ -3898,7 +3899,7 @@ let reduced,depthAt,displayWidth,displayHeight;
 let bearingKeys,skyRows,cachedPitch,cachedMid;
 const backdrop={};
 // Art follows activation, never speculative preparation of the next map.
-let drawEnemy,model,modelAspect;
+let drawEnemy,model,modelAspect,createPilotMotion;
 // Feet stay on the projected floor. Body collision and weapon traces are unchanged.
 const actorHeights=[1.1,.78*1.14,1.02*1.08,1.04*1.1,.91*1.17,1.1*1.08];
 let pickupSprites,plates,fieldArt,portals;
@@ -5981,7 +5982,7 @@ const match=matchLoader(async()=>{
  powerArt=visuals.createPowerEffects(surface,powers);
  collectibles=collectibleArt(surface,sheet,ammoColors,powers,supplyColors);
  drawWeapon=renderer.createWeaponView(surface,collectibles);
- ({model,modelAspect,firingFrame}=renderer);
+ ({model,modelAspect,firingFrame,createPilotMotion}=renderer);
  if(body)suitArt={body:tintedSprites(body,surface,128,160,40),base:tintedSprites(body,surface,40),
   faces:(paint,i)=>headPage.peek(i>>3).faces(paint,i%8),
   turns:(paint,id)=>id<4?turns(paint,id):headPage.peek((id-4)>>3).turns(paint,(id-4)%8)};
@@ -6118,7 +6119,7 @@ joinForm.onsubmit=e=>{
   if(pad.enabled&&!invitation)pad.fullscreen(true);
   startPrepared(()=>{
    savePlayer(profile);
-   online(name,random,profile.suit,profile.color);
+   online(name,random,profile.suit,profile.color,createPilotMotion());
    screenEl.focus()
   })
  })
