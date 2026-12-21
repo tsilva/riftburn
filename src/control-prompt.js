@@ -21,10 +21,10 @@ function drawInputIcon(rect,icon,x,y,ink,accent){
 }
 
 const capWidth=input=>input.icon?20:input.key.length*7+10;
-const gap=24,holdWidth=34;
+const gap=24;
 export function drawControlPrompt({rect,txt},x,top,[inputs,action,timer,title],remaining){
  const accent=timer?'#ffda5c':'#7efaff',ink='#160d13';
- const controls=inputs.reduce((w,input)=>w+capWidth(input)+(input.hold?holdWidth:0),gap*(inputs.length-1));
+ const controls=inputs.reduce((w,input)=>w+capWidth(input),gap*(inputs.length-1));
  const width=controls+action.length*7+(timer?38:14);
  const left=Math.round(x-width/2);
  if(title){
@@ -40,10 +40,6 @@ export function drawControlPrompt({rect,txt},x,top,[inputs,action,timer,title],r
   if(i){
    txt('OR',cursor+gap/2,top+6,1,'#fff4de','center');
    cursor+=gap
-  }
-  if(input.hold){
-   txt('HOLD',cursor+holdWidth/2,top+6,1,accent,'center',1);
-   cursor+=holdWidth
   }
   const cap=capWidth(input),center=cursor+cap/2;
   rect(cursor,top+2,cap,15,accent);

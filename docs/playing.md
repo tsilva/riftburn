@@ -291,13 +291,13 @@ In offline play, interrupt a **skirmisher** with your starter pistol when its ch
 
 ### Grappling
 
-Aim with your mouse or trackpad and **hold R** through the pull. The reel clicks steadily until the pull ends. Release **R** to coast. You can also **middle-click** once to grapple and again to let go. On touch, hold **Hook**. Small wheel movements around a middle-click are ignored to prevent accidental weapon swaps.
+Aim and **press R**, **middle-click**, or **tap Hook** once. The hook pulls you in automatically and the reel clicks steadily until the pull ends. Use any of those controls again to release early and coast. Small wheel movements around a middle-click are ignored to prevent accidental weapon swaps.
 
 - **Cyan brackets** mark a reachable surface within 20 meters or an enemy within 14 meters. Enemies take priority. Aim at or just above an edge to land on top automatically.
 - **Gold brackets** mean the hook can pull you toward the surface but the climb is blocked.
 - **Purple ticks** mean you’ll boost forward. Aim into open space, beyond reach or at your feet. Look up for extra height.
 
-Grapple hints show **Hold R** or a mouse icon with the wheel highlighted, followed by the action. On touch they show **Hold Hook**. The **Grapple to ledge** tip stops after your first ledge grapple of the session.
+Grapple hints show **R** or a mouse icon with the wheel highlighted, followed by the action. On touch they show **Hook**. The **Grapple to ledge** tip stops after your first ledge grapple of the session.
 
 Keep moving to run through a landing. Let go of movement to settle on a narrow platform, or pull back to brake. **Press Space or tap the up arrow during the pull onto a platform or within 0.22 seconds of landing** to jump with your approach speed. You keep your double jump and the remaining recharge drops to 0.38 seconds, so you can grapple again in midair.
 
@@ -346,8 +346,8 @@ Rotating to portrait blocks input and freezes solo play. Online rounds continue 
 | Jump / double jump | Space, then Space again in midair |
 | Air dash | Tap Shift in midair, optionally with WASD |
 | Quick melee | E |
-| Grapple to terrain or an enemy | Middle-click, or hold R |
-| Release the cable early | Middle-click again, or release R |
+| Grapple to terrain or an enemy | Press R or middle-click |
+| Release the cable early | Press R or middle-click again |
 | Wall kick | After a double jump, press Space again beside a wall |
 | Toggle minimap | M |
 | Show scores | Hold Tab |

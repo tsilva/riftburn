@@ -4265,9 +4265,17 @@ function deathView(m,w,h,age){
  g.globalAlpha=1
 }
 function reticle(w,h,marked){
- g.save();g.translate(round(w/2),round(h*.51));if(marked)g.rotate(Math.PI/4);
- for(let i=0;i<4;i++){g.rotate(Math.PI/2);rect(-1,-10,3,7,'#100714cc');rect(0,-9,1,5,marked||'#fff4d8')}
- rect(0,0,1,1,'#ffefbb');g.restore()
+ g.save();g.translate(round(w/2),round(h*.51));
+ rect(0,0,1,1,'#ffefbb');
+ // Rotate around the center of the aiming pixel, keeping the dot fixed.
+ g.translate(.5,.5);
+ if(marked)g.rotate(Math.PI/4);
+ for(let i=0;i<4;i++){
+  g.fillStyle='#100714cc';g.fillRect(-1.5,-10.5,3,7);
+  g.fillStyle=marked||'#fff4d8';g.fillRect(-.5,-9.5,1,5);
+  g.rotate(Math.PI/2)
+ }
+ g.restore()
 }
 function world(){
  g=ctx;
@@ -4906,7 +4914,7 @@ function renderView(m,look,quality,warmCells){
   burn.addColorStop(0,'#ff00001e');burn.addColorStop(1,'#da0014ad');
   rect(0,0,w,h,burn);g.restore()
  }
- if(!finish&&(!room||canGrapple)&&(!hookHeld||clickUntil))ready=hookTarget(m,look);
+ if(!finish&&(!room||canGrapple))ready=hookTarget(m,look);
  if(!finish)reticle(w,h,hit>0&&(m.marker||'#ff3e1b'));
  if(!finish&&m.air&&m.gun===3&&m.charge>.1){
   const count=railLineup(m,look),y=round(h*.51)-23;
@@ -5324,7 +5332,7 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
   const onlineMoves=!room||canGrapple;
   const wall=onlineMoves&&p.airJumped&&kickWall(p);
   const hint=opts.tooltips&&combatHint(p,viewTime,pad.enabled,ready,wall,focus,meleeReady?p.frenzyUntil-clock:0,close,room?p.camped:camping(p));
-  scenery.drawCombatHud({rect,txt},p,W,h,clock,ready,hint,hookHeld&&!clickUntil)
+  scenery.drawCombatHud({rect,txt},p,W,h,clock,ready,hint)
  }
  if(showMap&&!arenaWaiting())automap();
  if(!arenaWaiting())drawDrop(p,h);
@@ -6370,7 +6378,7 @@ function drawMenu(){
  ]:[['MOVE','W A S D'],['LOOK','MOUSE / ARROWS'],['CENTER VIEW','Q'],['FIRE','CLICK / J'],['JUMP / DOUBLE','SPACE ONCE / TWICE'],['SPRINT','SHIFT'],['WEAPON','0-6 / WHEEL'],['SCORES','HOLD TAB'],['MAP','M'],['PAUSE','ESC / P'],['FULLSCREEN','F']];
  rows.splice(6,0,['AIR DASH',pad.enabled?'DASH IN AIR':'TAP SHIFT IN AIR']);
  rows.push(['QUICK MELEE',pad.enabled?'MELEE':'E']);
- rows.push(['GRAPPLE',pad.enabled?'HOLD HOOK':'HOLD R / MIDDLE CLICK']);
+ rows.push(['GRAPPLE / RELEASE',pad.enabled?'TAP HOOK':'R / MIDDLE CLICK']);
  rows.splice(4,0,['SLOT 5','HOLD TO CHARGE']);
  rows.forEach(([a,b],i)=>{txt(a,40,78+i*12,1,dim,'left',1,2);txt(b,308,78+i*12,1,bone,'right',1,2)});
  txt('WALL KICK / DOUBLE JUMP THEN JUMP BY A WALL',40,259,1,gold);
@@ -6429,11 +6437,11 @@ document.addEventListener('keydown',e=>{
  keys[k]=true;if(k==='KeyM')toggleMap();
  if(k==='ShiftLeft'||k==='ShiftRight')requestDash();
  if(k==='KeyE')quickFang();
- if(k==='KeyR')hook(true);
+ if(k==='KeyR')clickHook();
  if(k==='Space')requestJump();if(k==='KeyJ')held=true;if(k==='KeyQ')look=0;
  if(/^Digit[0-6]$/.test(k))selectGun(slots[+k.slice(-1)])
 });
-document.addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyR')hook(false)});
+document.addEventListener('keyup',e=>{keys[e.code]=false});
 document.addEventListener('mousemove',e=>{
  if(pad.blocked||loading.open||inviteDialog.open||joinDialog.open)return;
  if(mode==='menu'){
@@ -6532,7 +6540,7 @@ pad=touchControls(document.getElementById('stage'),{
   aimBy(dx,dy,scale)
  },
  fire(down,cancel){keys.KeyJ=down;if(cancel)cancelTrigger();else if(down)held=true},
- jump:requestJump,dash:requestDash,fang:quickFang,hook,
+ jump:requestJump,dash:requestDash,fang:quickFang,hook:clickHook,cancelHook:()=>hook(false),
  swap(){cycleWeapon(1)},
  toggleMap,mapVisible:()=>showMap
 });

@@ -55,7 +55,8 @@ function setup(coarse=true,vertical=false,fullscreen=true){
   mapVisible:()=>state.map,
   look(x,y){state.look=[x,y]},
   release(){state.released=true},
-  hook(down){state.hooking=down},fang(){state.cut=true},dash(){state.dashed=true},
+  hook(){state.hooking=!state.hooking},cancelHook(){state.hooking=false},
+  fang(){state.cut=true},dash(){state.dashed=true},
   jump(){state.jumps++},swap(){state.swaps++}
  });
  function pointer(type,id,kind,x=50,y=50){
@@ -213,11 +214,16 @@ test('fullscreen entry, idempotent retries, button exit, denial and unsupported 
  assert(unavailable.state.playing)
 });
 
-test('grapple releases on cancellation while dash and quick slash stay independent',()=>{
+test('one tap grapples, a second releases and touch cancellation stops a new cast',()=>{
  const {pointer,state}=setup();
  pointer('pointerdown',1,'hook');
  pointer('pointerdown',2,'fang');
  pointer('pointerdown',3,'dash');
  assert(state.hooking&&state.cut&&state.dashed);
- pointer('pointercancel',1);assert.equal(state.hooking,false)
+ pointer('pointerup',1);pointer('lostpointercapture',1);
+ assert(state.hooking);
+ pointer('pointerdown',4,'hook');pointer('pointerup',4);
+ assert.equal(state.hooking,false);
+ pointer('pointerdown',5,'hook');assert(state.hooking);
+ pointer('pointercancel',5);assert.equal(state.hooking,false)
 });

@@ -637,9 +637,9 @@ simulate(`
   p.blast=false;
   assert.equal(hint(p,1,touch,false,false,true,5)[1],'GLORY KILL');
   const ledge={fixed:true,ledge:true};
-  const hook=touch?[{key:'HOOK',hold:true}]:[{key:'R',hold:true},{icon:'middle'}];
+  const hook=touch?[{key:'HOOK'}]:[{key:'R'},{icon:'middle'}];
   const prompt=[hook,'GRAPPLE TO LEDGE'];
-  const labels=touch?['HOLD','HOOK']:['HOLD','R','OR'];
+  const labels=touch?['HOOK']:['R','OR'];
   for(const blast of [false,true]){
    const both=hint({...p,blast},1.5,touch,ledge,false,!blast,5.8);
    const lines=[],boxes=[];
@@ -879,19 +879,26 @@ simulate(`
  assert(!partial.lights.length&&full.lights.length===6);
  assert(!partial.bars.some(([x,y,w,h,c])=>y===2&&c==='#b3330b'));
  const {drawCable}=require('../src/grapple-view.js');
- const cues=(ready,remaining=0,held=false)=>{
-  const words=[],colors=[];
-  drawCombatHud({rect(x,y,w,h,tint){if(y<200)colors.push(tint)},txt(s){words.push(s)}},
-   {heat:0,hookReady:remaining},640,310,0,ready,null,held);
+ const cues=(ready,remaining=0,hook=null,width=640,height=310)=>{
+  const words=[],boxes=[];
+  drawCombatHud({rect(...box){boxes.push(box)},txt(s){words.push(s)}},
+   {heat:0,hookReady:remaining,hook},width,height,0,ready,null);
   assert.deepEqual(words,[]);
-  return colors
+  const cx=Math.round(width/2),cy=Math.round(height*.51);
+  for(const [x,y,w,h,color] of boxes){
+   // Reflect the entire rectangle about the center of the one-pixel dot.
+   for(const [u,v] of [[2*cx+1-x-w,y],[x,2*cy+1-y-h]]){
+    assert(boxes.some(([a,b,c,d,t])=>a===u&&b===v&&c===w&&d===h&&t===color))
+   }
+  }
+  return boxes.map(box=>box[4])
  };
- assert(cues({fixed:true}).includes('#7efaff'));
- assert(cues({peer:'rival'}).includes('#7efaff'));
+ assert(cues({fixed:true}).includes('#7efaff99'));
+ assert(cues({peer:'rival'},0,null,551,363).includes('#7efaff99'));
  assert(cues({fixed:true,tow:true}).includes('#ffe89a'));
  assert(cues({fixed:true,launch:true}).includes('#c2baff'));
- assert(!cues(null).length&&!cues(null,0,true).length);
- assert(!cues(null,1.22).length);
+ assert(!cues(null).length&&!cues({fixed:true},0,{fixed:true}).length);
+ assert(!cues({fixed:true},1.22).length);
  const tips=[],poses=[],glove={width:223,height:212};
  let saves=0;
  const noop=()=>{};
@@ -950,13 +957,16 @@ simulate(`
   send(1);assert(!me.hook&&!(arena.controls()[5]&hookBit));
   mouse=false;clock=me.hookReady+.1;canAnchor=canTow=true;
   handlers.keydown({code:'KeyR'});
-  assert(me.hook?.fixed&&hookHeld&&!clickUntil&&(arena.controls()[5]&hookBit));
+  handlers.keydown({code:'KeyR',repeat:true});
+  handlers.keyup({code:'KeyR'});
+  assert(me.hook?.fixed&&hookHeld&&clickUntil>clock&&(arena.controls()[5]&hookBit));
   const target=me.hook;
   for(let n=0;n<45;n++){clock+=1/90;drive(me,1/90,0,0,false);gravity(me,1/90)}
   assert(me.air&&dist(me,target)<hypot(target.x-3.5,target.y-2.5));
-  handlers.keyup({code:'KeyR'});
+  assert(arena.controls()[5]&hookBit);
+  handlers.keydown({code:'KeyR'});handlers.keyup({code:'KeyR'});
   assert(!hookHeld&&!me.hook&&!(arena.controls()[5]&hookBit));
-  console.log('Middle click, hold R, cancellation, simultaneous fire and stationary grapple heartbeat passed')
+  console.log('Middle click and R toggle the grapple, ignore key repeats and preserve fire and heartbeat')
  `)
 }
 

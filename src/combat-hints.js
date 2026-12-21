@@ -1,14 +1,13 @@
 import {drawControlPrompt} from './control-prompt.js';
 
-// Each move takes one or more alternative inputs. Only the button itself
-// goes inside the cap, so "hold" applies to R, never to the wheel click.
+// Each move takes one or more alternative inputs.
 const keyboard={
  jump:[{key:'SPACE'}],melee:[{key:'E'}],dash:[{key:'SHIFT'}],move:[{key:'WASD'}],
- hook:[{key:'R',hold:true},{icon:'middle'}]
+ hook:[{key:'R'},{icon:'middle'}]
 };
 const touchscreen={
  jump:[{icon:'jump'}],melee:[{key:'MELEE'}],dash:[{key:'DASH'}],move:[{key:'STICK'}],
- hook:[{key:'HOOK',hold:true}]
+ hook:[{key:'HOOK'}]
 };
 
 // Track demonstrated actions for this play session independently of hint timers.
@@ -98,19 +97,27 @@ export function drawMeters({rect,glow},p,clock,delay,danger){
  for(const x of [369,378,387])rect(x,33,1,5,'#100d19a8')
 }
 
-export function drawCombatHud({rect,txt},p,w,h,clock,ready,hint,held=false){
- const x=Math.round(w/2),cy=Math.round(h*.51),cyan='#7efaff',dark='#0b1017';
- const lock=ready&&!held&&!p.hook&&p.hookReady<=clock;
+export function drawCombatHud({rect,txt},p,w,h,clock,ready,hint){
+ const x=Math.round(w/2),cy=Math.round(h*.51),dark='#0b1017';
+ const lock=ready&&!p.hook&&p.hookReady<=clock;
  if(lock&&ready.launch){
   for(const a of [-1,1]){
    rect(x+a*12-1,cy-2,3,5,dark);rect(x+a*12,cy-1,1,3,'#c2baff')
   }
  }else if(lock){
-  const tint=ready.tow?'#ffe89a':cyan;
-  for(const a of [-1,1])for(const b of [-1,1]){
-   const u=x+a*14,v=cy+b*14;
-   rect(u-(a>0?6:1),v-1,8,4,dark);rect(u-1,v-(b>0?6:1),4,8,dark);
-   rect(u-(a>0?5:0),v,7,2,tint);rect(u,v-(b>0?5:0),2,7,tint)
+  // Mirror pixel bounds about the dot. Keep the two legs disjoint so
+  // translucent corners don't get brighter where the strokes meet.
+  function brackets(radius,length,stroke,color){
+   for(const a of [-1,1])for(const b of [-1,1]){
+    const u=x+a*radius,v=cy+b*radius;
+    rect(a<0?u:u-length+1,b<0?v:v-stroke+1,length,stroke,color);
+    rect(a<0?u:u-stroke+1,b<0?v+stroke:v-length+1,stroke,length-stroke,color)
+   }
+  }
+  if(ready.tow){
+   brackets(16,9,4,dark);brackets(15,7,2,'#ffe89a')
+  }else{
+   brackets(15,8,3,'#0b101766');brackets(14,6,1,'#7efaff99')
   }
  }
  if(!hint)return;
