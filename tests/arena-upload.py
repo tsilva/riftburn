@@ -16,7 +16,7 @@ program = compile(textwrap.dedent(source.rsplit('        run: |', 1)[1]), 'arena
 room = dict(name='ROOM', type='durable_object_namespace', class_name='Crucible')
 key = 'RIFTBURN_STATS_PIN'
 protected = dict(name=key, type='secret_text')
-reader = 'ae099f78-8703-4bc8-aaea-37de38fa8287'
+reader = '672c01c3-c025-40f9-b89b-5abcc03e8261'
 
 
 class Upload(unittest.TestCase):
@@ -24,6 +24,7 @@ class Upload(unittest.TestCase):
         self.pin = ''.join(secrets.choice('0123456789') for _ in range(16))
         self.credential = secrets.token_hex(18)
         self.bindings = [room]
+        self.folder = "/"
         self.reads = []
         self.logins = []
         self.uploads = []
@@ -41,14 +42,14 @@ class Upload(unittest.TestCase):
             else:
                 self.assertEqual(request.headers['Authorization'], 'Bearer ' + self.logins[len(self.reads)])
                 query = parse_qs(target.query)
-                for field, value in dict(environment='prod', secretPath='/', includeImports='false',
+                for field, value in dict(projectId='b5012b75-518f-48a1-a517-c71d2f005294', environment='prod', secretPath='/', includeImports='false',
                                          expandSecretReferences='false', type='shared').items():
                     self.assertEqual(query[field], [value])
                 name = target.path.split('/')[-1]
                 self.reads.append(name)
                 value = {key: self.pin, 'RIFTBURN_WORKER_TOKEN': self.credential}[name]
                 result = dict(secret=dict(workspace=query['projectId'][0], environment='prod',
-                                          type='shared', secretKey=name, secretValue=value))
+                                          type='shared', secretPath=self.folder, secretKey=name, secretValue=value))
         else:
             self.assertEqual(target.hostname, 'api.cloudflare.com')
             self.assertEqual(request.headers['Authorization'], 'Bearer ' + self.credential)
@@ -63,7 +64,7 @@ class Upload(unittest.TestCase):
         return io.BytesIO(json.dumps(result).encode())
 
     def publish(self):
-        env = dict(READER=reader, ACTIONS_ID_TOKEN_REQUEST_URL='https://test.actions.githubusercontent.com/',
+        env = dict(READER="untrusted", ACTIONS_ID_TOKEN_REQUEST_URL='https://test.actions.githubusercontent.com/',
                    ACTIONS_ID_TOKEN_REQUEST_TOKEN='fixture')
         output = io.StringIO()
         with tempfile.TemporaryDirectory() as root, contextlib.chdir(root), patch.dict(os.environ, env, clear=True), \
@@ -75,6 +76,12 @@ class Upload(unittest.TestCase):
             finally:
                 self.assertNotIn(self.credential, output.getvalue())
                 self.assertNotIn(self.pin, output.getvalue())
+
+    def test_other_folder_cannot_supply_a_credential(self):
+        self.folder = "/other"
+        with self.assertRaises(SystemExit):
+            self.publish()
+        self.assertEqual(self.uploads, [])
 
     def test_existing_room(self):
         self.publish()

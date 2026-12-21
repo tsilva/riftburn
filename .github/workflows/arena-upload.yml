@@ -1,10 +1,6 @@
 name: Publish the verified arena
 on:
   workflow_call:
-    inputs:
-      identity:
-        type: string
-        required: true
 permissions: {}
 jobs:
   publish:
@@ -47,8 +43,6 @@ jobs:
           path: artifact
       - name: Publish only the prebuilt module to the arena Worker
         shell: python3 -I {0}
-        env:
-          READER: ${{ inputs.identity }}
         run: |
           import hashlib, json, os, pathlib, re, secrets, urllib.error, urllib.parse, urllib.request
 
@@ -78,9 +72,7 @@ jobs:
                   raise ValueError()
               vault = "https://app.infisical.com"
               url += ("&" if parsed.query else "?") + urllib.parse.urlencode({"audience": vault})
-              reader = os.environ["READER"]
-              if reader != "ae099f78-8703-4bc8-aaea-37de38fa8287":
-                  raise ValueError()
+              reader = "672c01c3-c025-40f9-b89b-5abcc03e8261"
               project = "b5012b75-518f-48a1-a517-c71d2f005294"
               query = urllib.parse.urlencode(dict(projectId=project, environment="prod", secretPath="/",
                   type="shared", viewSecretValue="true", expandSecretReferences="false", includeImports="false"))
@@ -90,7 +82,7 @@ jobs:
                   global phase
                   if key not in ("RIFTBURN_WORKER_TOKEN", pin_key):
                       raise ValueError()
-                  # Each access token has a one-request limit.
+                  # Use each shared-reader token once and keep it inside this function.
                   phase = "GitHub OIDC for " + key
                   jwt = call(url, os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"])["value"]
                   phase = "Infisical OIDC for " + key
@@ -98,7 +90,7 @@ jobs:
                   access = call(vault + "/api/v1/auth/oidc-auth/login", data=login)["accessToken"]
                   phase = "Read " + key
                   secret = call(vault + "/api/v4/secrets/" + key + "?" + query, access)["secret"]
-                  if (secret["secretKey"], secret["workspace"], secret["environment"], secret["type"]) != (key, project, "prod", "shared"):
+                  if (secret["secretKey"], secret["workspace"], secret["environment"], secret["type"], secret["secretPath"]) != (key, project, "prod", "shared", "/"):
                       raise ValueError()
                   return secret["secretValue"]
 
