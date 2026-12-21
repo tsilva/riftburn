@@ -262,6 +262,8 @@ Red marks beside your portrait warn you when enemies have you lined up or you’
 
 **Move more than 2.5 meters** from your spot or land on a floor over a meter higher or lower to lose that priority. Turning and hopping in place won’t help. Shoot from the ledge, then grapple to another angle before the volley lands.
 
+Turn off **Options → Tooltips** from the main or pause menu to hide gameplay hints. Your browser remembers the setting when local storage is available. The aiming brackets, target highlights and status messages stay visible.
+
 Combat hints show the key or touch button first, then the action. **OR** means either control works. **Hold** applies only to the button beside it.
 
 Each hint disappears once you perform the move. Respawning and changing maps keep that progress. Leaving and rejoining starts a new session. Target glows and the Heat meter stay visible even after you know the controls.

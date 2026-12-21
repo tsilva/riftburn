@@ -1,17 +1,3 @@
-// Mark the actual destination, keeping the center clear for shooting.
-export function drawHookMarker(g,w,h,point,fixed){
- if(!point)return;
- const x=Math.round(point.X),y=Math.round(point.Y)-(fixed?3:12);
- if(x<10||x>w-10||y<13||y>h-10||
-    (Math.abs(x-w/2)<25&&y>h*.51-18&&y<h*.51+42))return;
- g.save();g.translate(x,y);
- for(const [color,width] of [['#091321',6],['#7efaff',3]]){
-  g.strokeStyle=color;g.lineWidth=width;g.lineJoin='round';
-  g.beginPath();g.moveTo(-7,-6);g.lineTo(0,0);g.lineTo(7,-6);g.stroke()
- }
- g.restore()
-}
-
 // The fist throws forward, then braces under tension. Only the hand moves
 // during the pull. The other end stays on the projected world contact.
 export function drawCable(g,w,h,point,c,glow,glove){

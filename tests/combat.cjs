@@ -804,7 +804,7 @@ simulate(`
  assert(full.bars.some(([x,y,w])=>x===320&&y===2&&w===24));
  assert(!partial.lights.length&&full.lights.length===6);
  assert(!partial.bars.some(([x,y,w,h,c])=>y===2&&c==='#b3330b'));
- const {drawCable,drawHookMarker}=require('../src/grapple-view.js');
+ const {drawCable}=require('../src/grapple-view.js');
  const cues=(ready,remaining=0,held=false)=>{
   const words=[],colors=[];
   drawCombatHud({rect(x,y,w,h,tint){if(y<200)colors.push(tint)},txt(s){words.push(s)}},
@@ -838,13 +838,8 @@ simulate(`
  }
  assert(tips[0][1]>tips[1][1]&&tips[1][1]>tips[2][1]);
  assert.deepEqual(tips.slice(2),[[320,120],[320,120],[320,120]]);
- poses.length=0;
- drawHookMarker(g,640,310,{X:320,Y:80},true);
- assert.deepEqual(poses,[[320,77]]);
- drawHookMarker(g,640,310,{X:320,Y:158},true);
- assert.equal(poses.length,1,'Marker must not obscure the crosshair');
  assert.equal(saves,0);
- console.log('Quiet grapple indicators, landing marker and cable flight passed')
+ console.log('Grapple reticle corners and cable flight passed')
 }
 
 {

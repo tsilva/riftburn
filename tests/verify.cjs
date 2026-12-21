@@ -89,10 +89,36 @@ require('./simulation.cjs')(`
  assert.equal(names.options[0],'MOUSE SPEED');
  const before=opts.sens;
  action();assert.equal(opts.sens,before+1);assert.equal(opts.skill,1);
+ sel=names.options.indexOf('TOOLTIPS');assert.equal(opts.tooltips,1);
+ action();assert.equal(opts.tooltips,0);
+ change(-1);assert.equal(opts.tooltips,1);
  back();assert.equal(page,'home');
  menu('unavailable');action();assert.equal(asked,3);assert.equal(invitation,'create');
  sel=1;action();assert.equal(page,'home');
  console.log('Public menu, options and connection retry passed')
+`);
+const combatOverlay=source.slice(source.indexOf(' if(showHeat){'),source.indexOf(' if(showMap&&!arenaWaiting())'));
+require('./simulation.cjs')(`
+ const offline=true,localStorage={getItem:()=> '0',setItem:(key,value)=>{
+  assert.equal(key,'riftburn.tooltips');assert.equal(value,'1')
+ }};
+ let from='home';
+ function audioInit(){}
+ ${menus}
+ ${settings}
+ ${actions}
+ startMatch();pause();sel=names.pause.indexOf('OPTIONS');action();
+ assert.equal(page,'options');assert.equal(opts.tooltips,0);
+ pad={enabled:true,reset(){},sync(){}};
+ const ready={fixed:true,ledge:true},h=310,W=640,showHeat=true,p=me,viewTime=0;
+ const meleeReady=false,focus=false,close=false,rect=()=>{},txt=()=>{};
+ const combatHint=()=> 'tip',shown=[];
+ const scenery={drawCombatHud(g,p,w,h,time,aim,hint){assert.equal(aim,ready);shown.push(!!hint)}};
+ function draw(){${combatOverlay}}
+ draw();sel=names.options.indexOf('TOOLTIPS');action();draw();
+ assert.deepEqual(shown,[false,true]);
+ back();assert.equal(page,'pause');
+ console.log('Saved tooltip setting and pause menu preserve grapple aim cues')
 `);
 const resize=source.slice(source.indexOf('let g=ctx,'),source.indexOf('resize();addEventListener'));
 const point=source.slice(source.indexOf('function point(e)'),source.indexOf('function locate(e)'));

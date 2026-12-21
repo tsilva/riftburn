@@ -4859,11 +4859,6 @@ function world(){
   rect(0,0,w,h,burn);g.restore()
  }
  if((!room||canGrapple)&&(!hookHeld||clickUntil))ready=hookTarget(m,look);
- if(ready&&!ready.launch){
-  const dx=ready.x-m.x,dy=ready.y-m.y;
-  const point=camera.project(dx*cs+dy*sn,dy*cs-dx*sn,ready.z+(ready.fixed?0:.54)-eye);
-  scenery.drawHookMarker(g,w,h,point,ready.fixed)
- }
  reticle(w,h,hit>0&&(m.marker||'#ff3e1b'));
  if(m.air&&m.gun===3&&m.charge>.1){
   const count=railLineup(m,look),y=round(h*.51)-23;
@@ -5190,7 +5185,7 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
  if(medal&&!p.dead&&clock-medal.time<(medal.aerial?3.2:1.6)){
   drawMedal(center,31,clock-medal.time)
  }else if(noteTime>0&&!p.dead&&Array.isArray(notice)){
-  drawControlPrompt({rect,txt},W/2,30,notice)
+  if(opts.tooltips)drawControlPrompt({rect,txt},W/2,30,notice)
  }else if(noteTime>0&&!p.dead){
   const size=pad.enabled&&notice.length>11?1:2;
   const half=Math.ceil(notice.length*(6.5*size+1)/2)+6;
@@ -5232,7 +5227,7 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
   const onlineMoves=!room||canGrapple;
   const wall=onlineMoves&&p.airJumped&&kickWall(p);
   const target=meleeReady&&!p.blast&&meleeTarget(p,p.angle);
-  const hint=combatHint(p,viewTime,pad.enabled,ready,wall,focus||target&&executable(target),meleeReady?p.frenzyUntil-clock:0,close,room?p.camped:camping(p));
+  const hint=opts.tooltips&&combatHint(p,viewTime,pad.enabled,ready,wall,focus||target&&executable(target),meleeReady?p.frenzyUntil-clock:0,close,room?p.camped:camping(p));
   scenery.drawCombatHud({rect,txt},p,W,h,clock,ready,hint,hookHeld&&!clickUntil)
  }
  if(showMap&&!arenaWaiting())automap();
@@ -5592,8 +5587,11 @@ let tNow=0,from='home',buttons=[];
 const settings=[
  ...(offline?[['skill','BOT SKILL',3]]:[]),
  ['sens','MOUSE SPEED',6],['sound','SOUND FX',6],['music','MUSIC',6],
- ['shake','SHAKE',2],['voice','ANNOUNCER',2],['autoEquip','AUTO EQUIP',2]
+ ['shake','SHAKE',2],['voice','ANNOUNCER',2],['autoEquip','AUTO EQUIP',2],['tooltips','TOOLTIPS',2]
 ];
+const tooltipKey='riftburn.tooltips';
+opts.tooltips=1;
+try{if(localStorage.getItem(tooltipKey)==='0')opts.tooltips=0}catch{}
 const names={
  home:offline?['PLAY','CONTROLS','OPTIONS']:['JOIN PUBLIC ARENA','START PRIVATE ARENA','CONTROLS','OPTIONS'],
  get pause(){return ['RESUME',...(room?.code?['INVITE FRIENDS']:[]),'CONTROLS','OPTIONS','END MATCH']},
@@ -5638,6 +5636,9 @@ function change(delta){
  if(!settings[sel])return;
  const [key,,n]=settings[sel];
  opts[key]=(opts[key]+delta+n)%n;
+ if(key==='tooltips'){
+  try{localStorage.setItem(tooltipKey,String(opts.tooltips))}catch{}
+ }
  if(!opts.voice||!opts.sound)speaking?.stop()
 }
 const joinDialog=document.getElementById('join');
@@ -6206,8 +6207,10 @@ function drawMenu(){
  }
  names.pause.forEach((s,i)=>row(i,210,133+i*32,235,s));
  }else{
- rect(20,25,310,310,'#0f0609e6');rect(20,25,310,1,'#b74317');rect(20,335,310,1,'#862814');
- heavy(page,40,45,3,bone);
+ // Leave room for the extra Bot Skill row offline.
+ const extra=offline&&page==='options'?15:0;
+ rect(20,25-extra,310,310+extra*2,'#0f0609e6');rect(20,25-extra,310,1,'#b74317');rect(20,335+extra,310,1,'#862814');
+ heavy(page,40,45-extra,3,bone);
  if(page==='controls'){
  let rows=pad.enabled?[
   ['MOVE / STRAFE','LEFT STICK'],['SPRINT','PUSH TO EDGE'],['TURN','HOLD L / R'],['LOOK','DRAG VIEW'],
@@ -6224,11 +6227,11 @@ function drawMenu(){
  txt('GOLD RAMP  /  CYAN PORTAL  /  SLOT 6 DOWN TO JUMP',40,280,1,bone);
  row(0,34,292,200,'BACK')
  }else{
- txt('SOUND FX / FREEDOOM 0.13.0',41,73,1,dim);
+ txt('SOUND FX / FREEDOOM 0.13.0',41,73-extra,1,dim);
  const vals={skill:['EASY','NORMAL','HARD'][opts.skill],sens:opts.sens+1,sound:opts.sound||'OFF',music:opts.music||'OFF',
-  shake:opts.shake?'ON':'OFF',voice:opts.voice?'ON':'OFF',autoEquip:opts.autoEquip?'ON':'OFF'};
+  shake:opts.shake?'ON':'OFF',voice:opts.voice?'ON':'OFF',autoEquip:opts.autoEquip?'ON':'OFF',tooltips:opts.tooltips?'ON':'OFF'};
  names.options.forEach((s,i)=>{
-  const y=85+i*32,key=settings[i]?.[0];
+  const y=85-extra+i*31,key=settings[i]?.[0];
   row(i,31,y,284,pad.enabled&&key==='sens'?'AIM SPEED':s,key?1:2);
   if(key){
    txt('<',221,y+11,1,gold,'center',1);
@@ -6248,7 +6251,7 @@ function point(e){
 }
 function locate(e){
  const [x,y]=point(e);
- const margin=pad.enabled?(page==='home'?5:page==='pause'?3:1.5):0;
+ const margin=pad.enabled?(page==='home'?5:page==='pause'?3:page==='options'?1:1.5):0;
  return buttons.find(b=>x>=b.x&&x<b.x+b.w&&y>=b.y-margin&&y<b.y+b.h+margin)
 }
 document.addEventListener('keydown',e=>{

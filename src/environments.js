@@ -1,4 +1,4 @@
-export {drawHookMarker,drawCable} from './grapple-view.js';
+export {drawCable} from './grapple-view.js';
 export {createEnemyLighting} from './enemy-light.js';
 export {combatHints,drawCombatHud,drawMeters,highlightEnemy,bloodSplash} from './combat-hints.js';
 export {badgeAnchor,badgeBoxes,badgeLoadout} from './badges.js';
