@@ -26,7 +26,7 @@ simulate(`
  hook(false);assert(me.vx>4&&!me.hook);
  airDash(me,1,0,0);damage(q,me,14);damage(q,me,14);assert(me.refunded&&!me.dash);
  reset(impId,3);airDash(me,1,0,0);damage(q,me,14);damage(q,me,14);assert(me.dash);
- gainHeat(100);assert(frenzy()&&me.blast);reset(impId);quickFang();assert(!me.blast);
+ gainHeat(100);assert(frenzy()&&me.blast);reset(impId);quickFang();assert(!me.blast&&!me.heat&&heatBonus(me)===100);
  clock+=10;reset(ravagerId);tick(.01);assert(!frenzy()&&!me.heat);
  me.gun=0;me.armor=0;q.armor=0;damage(q,me,90);damage(q,me,63);assert.equal(me.armor,15);
  me.air=me.airJumped=true;me.x=1.27;me.y=1.5;me.z=.2;
@@ -119,7 +119,9 @@ simulate(`
  const end=me.frenzyUntil;
  assert.equal(execute(impId),'signature');
  assert.equal(me.frenzyUntil,end);assert(me.blast);
- clock=end;tick(.02);assert(!frenzy()&&!me.blast&&!me.heat);
+ clock=end;tick(.02);assert(!frenzy()&&me.blast&&me.heat===100);
+ assert.equal(heatBonus(me),0,'Storing a blast must not extend combat bonuses');
+ execute(impId);assert(me.blast&&me.heat===100&&me.frenzyUntil===end);
  console.log('Glory kills cycle per monster, with distinct impacts and no skipped moves on interruption')
 `);
 
@@ -191,17 +193,18 @@ simulate(`
  };
  place(me,7.5);place(front,8.5,3.5);place(rear,3.8);place(guard,6.5);guard.immune=2;
  assert(!sight(me,front)&&dist(me,front)<blastRadius);
- gainHeat(100);quickFang();
+ gainHeat(100);clock+=30;tick(.01);quickFang();
  assert(me.blast&&!me.slam,'Cover, range and spawn shields protect the charge');
  clock++;place(front,6.5);place(rear,3.5);place(guard,4.5);guard.immune=2;
  me.x=5.5;quickFang();
- assert(me.slam&&!me.blast&&me.gun===1);
+ assert(me.slam&&!me.blast&&!me.heat&&me.gun===1);
  assert.equal(front.hp,70);assert.equal(rear.hp,155);assert.equal(guard.hp,250);
  assert(front.shove&&!guard.shove&&rear.shove);
  assert(particles.some(b=>b.c==='#fff496'));
  tick(.02);assert(front.x>6.5&&rear.x<3.5);
  place(front,6.5);assert(!front.shove);
  clock++;quickFang();assert(!me.slam&&front.hp===205,'Only the first hit slams');
+ gainHeat(25);assert.equal(me.heat,25);
  console.log('Chainbreaker preserves misses, blasts in all directions and pushes survivors')
 `);
 simulate(`
@@ -209,13 +212,14 @@ simulate(`
  const p=players.find(q=>q.peer==='peer');players=[me,p];clock=4;
  spawn(p,{x:3.5,y:1.5});spawn(me,{x:5.5,y:1.5});
  me.immune=p.immune=0;gainHeat(100,p);
+ clock+=15;tick(.01);assert(!frenzy(p)&&p.blast);
  const before=arena.snapshot();
  clock+=.1;arena.input('peer',[0,0,0,0,0,1|quickBit,0,0]);remote(p,.01);
  assert(p.slam&&me.shove&&me.hp<100);
  const after=arena.snapshot();assert.deepEqual(after.slams,[p.slot]);
- assert(arena.receive('peer',before));
+ assert(arena.receive('peer',before));assert(me.blast&&me.heat===100&&!frenzy());
  for(const slams of [[p.slot,p.slot],[99],[0.2],false])assert(!arena.receive('peer',{...after,slams}));
- assert(arena.receive('peer',after));assert(me.slam&&!me.blast);
+ assert(arena.receive('peer',after));assert(me.slam&&!me.blast&&!me.heat);
  const sparks=()=>particles.filter(b=>b.c==='#fff496').length;
  const count=sparks();assert(count>0);
  assert(arena.receive('peer',after));assert.equal(sparks(),count);
@@ -639,21 +643,21 @@ simulate(`
  const {combatHints,drawCombatHud}=require('../src/combat-hints.js');
  for(const touch of [false,true]){
   const learned=new Set(),hint=combatHints(learned),p={heat:100,blast:true,frenzyUntil:6,hookReady:2.5};
-  const action=hint(p,0,touch,true,true,false,5.8);
+  const action=hint(p,0,touch,true,true,false,true);
   const melee=touch?'MELEE':'E';
-  assert.deepEqual(action,[[{key:melee}],'EXPLOSIVE MELEE','6S','CHAINBREAKER / GET CLOSER']);
-  assert.equal(hint(p,.5,touch,null,false,false,5.5,true)[3],'CHAINBREAKER / IN RANGE');
+  assert.deepEqual(action,[[{key:melee}],'EXPLOSIVE MELEE','CHAINBREAKER / GET CLOSER']);
+  assert.equal(hint(p,30,touch,null,false,false,true,true)[2],'CHAINBREAKER / IN RANGE');
   const words=[];
   drawCombatHud({rect(){},txt(s){words.push(s)}},p,550,310,0,false,action);
-  assert.deepEqual(words,[action[3],melee,action[1],action[2]]);
+  assert.deepEqual(words,[action[2],melee,action[1]]);
   p.blast=false;
-  assert.equal(hint(p,1,touch,false,false,true,5)[1],'GLORY KILL');
+  assert.equal(hint(p,1,touch,false,false,true,true)[1],'GLORY KILL');
   const ledge={fixed:true,ledge:true};
   const hook=touch?[{key:'HOOK'}]:[{key:'R'},{icon:'middle'}];
   const prompt=[hook,'GRAPPLE TO LEDGE'];
   const labels=touch?['HOOK']:['R','OR'];
   for(const blast of [false,true]){
-   const both=hint({...p,blast},1.5,touch,ledge,false,!blast,5.8);
+   const both=hint({...p,blast},1.5,touch,ledge,false,!blast,true);
    const lines=[],boxes=[];
    drawCombatHud({rect(...box){boxes.push(box)},txt(s,x,y){lines.push([s,y])}},p,550,310,3,ledge,both);
    assert.deepEqual(lines.map(([text])=>text),[...(blast?words:[melee,'GLORY KILL']),...labels,prompt[1]]);
@@ -673,26 +677,26 @@ simulate(`
   const jump=touch?[{icon:'jump'}]:[{key:'SPACE'}];
   assert.deepEqual(hint(p,3.2,touch,false),[jump,'JUMP ON LANDING']);
   p.cable.jump=true;assert(!hint(p,3.3,touch,false));p.hook=null;
-  assert.deepEqual(hint(p,19,touch,ledge,false,false,0),prompt);
+  assert.deepEqual(hint(p,19,touch,ledge,false,false,false),prompt);
   assert.deepEqual(hint(p,20,touch,{}),[hook,'GRAPPLE TO ENEMY']);
   assert.deepEqual(combatHints()(p,20,touch,{fixed:true,tow:true}),[hook,'PULL TO SURFACE']);
   assert.deepEqual(combatHints()(p,20,touch,{fixed:true,launch:true}),[hook,'BOOST FORWARD']);
   for(const time of [20.1,22.6,34,120]){
-   assert.deepEqual(hint(p,time,touch,ledge,false,false,0),prompt);
+   assert.deepEqual(hint(p,time,touch,ledge,false,false,false),prompt);
   }
   assert.deepEqual(hint({...p,air:true},120.5,touch,ledge),prompt);
   learned.add('ledge');
-  assert(!hint(p,121,touch,ledge,false,false,0));
-  assert(!hint(p,150,touch,ledge,false,false,0));
+  assert(!hint(p,121,touch,ledge,false,false,false));
+  assert(!hint(p,150,touch,ledge,false,false,false));
   assert(!hint(p,151,touch,{fixed:true}),'No ledge prompt on a flat floor');
   hint({...p,slam:true,cut:2},152,touch);
-  assert(!hint({...p,blast:true},152.2,touch,ledge,false,false,6),'A used blast keeps the glow only');
-  assert.deepEqual(hint(p,152.4,touch,ledge,false,true,0),[[{key:melee}],'GLORY KILL']);
-  assert.equal(combatHints()({...p,blast:true},0,touch,false,false,true,6)[1],'GLORY KILL');
+  assert(!hint({...p,blast:true},152.2,touch,ledge,false,false,true),'A used blast keeps the glow only');
+  assert.deepEqual(hint(p,152.4,touch,ledge,false,true,false),[[{key:melee}],'GLORY KILL']);
+  assert.equal(combatHints()({...p,blast:true},0,touch,false,false,true,true)[1],'GLORY KILL');
   p.air=p.airJumped=true;
   assert.equal(hint(p,153,touch,false,true)[1],'WALL KICK');
   p.wallUsed=true;assert(!hint(p,154,touch,false,true));
-  const warn=()=>hint({heat:0},155,touch,null,false,false,0,false,true);
+  const warn=()=>hint({heat:0},155,touch,null,false,false,false,false,true);
   assert.deepEqual(warn(),[[{key:touch?'STICK':'WASD'}],'MOVE / TARGETED']);
   learned.add('move');assert(!warn());
   const air=combatHints();
@@ -701,7 +705,7 @@ simulate(`
   assert.deepEqual(air({air:true,airJumped:true},11,touch),[[{key:touch?'DASH':'SHIFT'}],'AIR DASH']);
   assert.equal(air({air:true,airJumped:true},11.1,touch,false,true)[1],'WALL KICK');
  }
- console.log('Context prompts prioritize timed attacks, follow input type and retire learned moves')
+ console.log('Context prompts prioritize melee attacks, follow input type and retire learned moves')
 }
 
 simulate(`
@@ -878,13 +882,15 @@ simulate(`
 {
  const assert=require('node:assert/strict');
  const {drawCombatHud,drawMeters}=require('../src/combat-hints.js');
- const meters=(heat,hookReady,frenzyUntil=0)=>{
+ const meters=(heat,hookReady,blast=false,frenzyUntil=0)=>{
   const bars=[],lights=[];
-  drawMeters({rect(...args){bars.push(args)},glow(...args){lights.push(args)}},{heat,hookReady,frenzyUntil},0,2.5,false);
+  drawMeters({rect(...args){bars.push(args)},glow(...args){lights.push(args)}},{heat,hookReady,blast,frenzyUntil},0,2.5,false);
   assert(bars.every(([x,y,w,h])=>x>=295&&x+w<=402&&y>=0&&y+h<=50));
   return {bars,lights}
  };
- const partial=meters(50,1.25),full=meters(100,0,6);
+ const partial=meters(50,1.25),full=meters(100,0,true);
+ assert.deepEqual(full,meters(100,0,true,3),'A stored blast keeps the full border after Riftburn');
+ assert.deepEqual(meters(0,0,false,3),meters(0,0),'Spending a blast empties the border immediately');
  assert(partial.bars.some(([x,y,w])=>x===360&&y===33&&w===19));
  assert(full.bars.some(([x,y,w])=>x===360&&y===33&&w===37));
  assert(full.bars.some(([x,y,w])=>x===320&&y===2&&w===24));

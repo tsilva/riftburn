@@ -256,7 +256,7 @@ The server tracks recovery separately for each weapon. When the snapshot include
 
 A quick melee press can start a Glory Kill only against a visible, stunned monster within seven meters on the same level. The server selects one target from the press direction, checks the path, moves the pilot with normal collision checks and confirms contact before awarding the kill. The pilot takes no damage during the sequence. Other hits cannot kill the grabbed target before impact. Each monster stuns once per life, on the first hit for swarms or at 25% health for other tiers. A lethal hit before that stun leaves 1 health, even with Berserk. Shotgun pellets share a single hit.
 
-Only a confirmed Glory Kill adds Heat. Each awards 25 points, up to 100. Partial charge persists for the rest of the life or round. Full charge grants one blast during a six-second Riftburn window. Further executions during the window do not add charge or extend it.
+Only a confirmed Glory Kill adds Heat. Each awards 25 points, up to 100. Charge persists within a life and round. At 100, the server grants six seconds of Riftburn bonuses and stores one blast independently of that timer. The blast flag and full meter clear together on a successful discharge. Further executions during Riftburn or while holding a blast do not add charge or restart the bonuses.
 
 Optional `finishes` rows contain `[pilotSlot, monsterSlot, startTime, landed]`. Each pilot and monster can appear once per snapshot. The pilot’s client animates from the server start time, waiting for `landed` to change from 0 to 1 before showing the impact. Contact resolves at 0.38 seconds and control returns at 0.62 seconds. Older clients can ignore these rows.
 

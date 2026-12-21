@@ -1210,7 +1210,7 @@ function walkSpeed(p){
 }
 function drive(p,dt,f,l,sprint){
  const lift=lifts[p.lift];
- const speed=(hasPower(p,'HASTE')?2:1)*(p.speedUntil>clock?1.38:p.heat>=50?1.14:1)*(lift?(sprint&&p.lift===3?14:lift.carry):sprint?6.6:4.65)/max(1,hypot(f,l));
+ const speed=(hasPower(p,'HASTE')?2:1)*(p.speedUntil>clock?1.38:heatBonus(p)>=50?1.14:1)*(lift?(sprint&&p.lift===3?14:lift.carry):sprint?6.6:4.65)/max(1,hypot(f,l));
  // Turning the camera alone does not turn the jump. Coast when released.
  const wantX=(cos(p.angle)*f-sin(p.angle)*l)*speed,wantY=(sin(p.angle)*f+cos(p.angle)*l)*speed;
  if(p.grappleExit&&p.grappleExit.until<=clock){
@@ -1420,7 +1420,7 @@ const arena={
     combat:players.flatMap(p=>{
      if(!p.peer||p.dead)return [];
      const flags=+p.wallUsed+2*p.blast+4*Number(underPressure(p));
-     if(!flags&&!p.heat&&!p.hook&&max(p.hookReady,p.carryUntil,p.glide,p.cut,p.speedUntil)<=clock)return [];
+     if(!flags&&!p.heat&&!p.hook&&max(p.frenzyUntil,p.hookReady,p.carryUntil,p.glide,p.cut,p.speedUntil)<=clock)return [];
      return [[p.slot,quant(p.heat),quant(p.frenzyUntil),flags,
       p.hook&&!p.hook.dead&&!p.hook.fixed?p.hook.slot:-1,quant(min(p.hookEnd,clock+.68)),quant(p.hookReady),
       quant(p.carryUntil),quant(min(p.glide,clock+.28)),quant(p.cut),quant(p.speedUntil)]]
@@ -2341,9 +2341,11 @@ function preparePlayer(id,avatar){
 // Local combat has no input or score path to the multiplayer arena.
 const solo=p=>!room&&p===me&&!!p;
 const frenzy=(p=me)=>p?.frenzyUntil>clock;
+// Storing a blast doesn't extend the bonuses, and spending it doesn't cut them short.
+const heatBonus=p=>frenzy(p)?100:p.blast?0:p.heat;
 const executable=q=>!human(q)&&!q.dead&&q.immune<=0&&q.stagger>clock;
 function gainHeat(n,p=me){
- if(!human(p)||p.dead||frenzy(p))return;
+ if(!human(p)||p.dead||p.blast||frenzy(p))return;
  p.heat=min(100,p.heat+n);
  if(p.heat===100){
   p.frenzyUntil=clock+6;p.blast=true;
@@ -3511,7 +3513,7 @@ function cycleWeapon(dir){
  if(me)selectGun(nextWeapon(me,dir,true))
 }
 function equip(p,k){
- const delay=p.heat>=75 ? .055 : .105;
+ const delay=heatBonus(p)>=75 ? .055 : .105;
  resetTrigger(p);p.gun=k;p.cool=p.ready?max(delay,p.ready[k]-clock):delay;
  // A weapon picked up at the victim's feet must not erase the slash.
  if(p.slam&&p.burst>-.17){p.lastGun=fang;return}
@@ -3626,9 +3628,9 @@ function shoot(p,a,charge=0,quick){
  if(k===fang){
   const {quickGun}=quick??{};
   const target=meleeTarget(p,a);
-  const victims=p.blast&&frenzy(p)?players.filter(q=>inBlast(p,q)):null;
+  const victims=p.blast?players.filter(q=>inBlast(p,q)):null;
   if(victims?.length){
-   p.blast=false;p.slam=true;
+   p.blast=false;p.heat=0;p.slam=true;
    if(solo(p)){learnedMoves.add('blast');slamEffect(p,p)}
    for(const q of victims){
     damage(q,p,q===target?180:95,empowered(p),{gun:fang,quickGun,air:p.air,pulse:q!==target});
@@ -3831,8 +3833,6 @@ function tick(dt){
   if(p.mag[k]===0&&p.ready[k]<=clock)fillMagazine(p,k)
  }
  if(human(p)&&!room?.privateMatch)trackPost(p,dt);
- // Partial charge survives quiet stretches between executions.
- if(human(p)&&p.heat===100&&!frenzy(p)){p.heat=0;p.blast=false}
  if(p.shove){
   // Integrate a fading impulse through normal wall and ledge collision.
   const s=p.shove,step=min(dt,s.t),push=75*step*(s.t-step/2);
@@ -4605,7 +4605,7 @@ function renderView(m,look,quality,warmCells){
  const list=[],labels=[],fighters=[];
  const meleeReady=!m.dead&&!m.finish&&(!room||canSlash)&&!(m.ready?.[fang]>clock||m.meleeLocked);
  const focus=meleeReady&&finishTarget(m);
- const charged=meleeReady&&m.blast&&frenzy(m);
+ const charged=meleeReady&&m.blast;
  let close=false;
  let discharge;
  function project(p,z,size,img,extra={}){
@@ -4864,7 +4864,7 @@ function renderView(m,look,quality,warmCells){
  if(!m.dead){
  const size=h/310;
  const bottom=h+round(size*3);
- if(m.heat>=25&&kick>.16)glow(w/2,h*.83,62*size,frenzy()?'#fd3429bc':'#ff922764');
+ if(heatBonus(m)>=25&&kick>.16)glow(w/2,h*.83,62*size,frenzy()?'#fd3429bc':'#ff922764');
  const recoil=round((visibleGun(m)===3?21:10)*size*kick)*(opts.shake?1:0);
  if(finish){
   // Wait for the authoritative hit before playing the dismemberment.
@@ -5328,7 +5328,7 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
  if(showHeat){
   const onlineMoves=!room||canGrapple;
   const wall=onlineMoves&&p.airJumped&&kickWall(p);
-  const hint=opts.tooltips&&combatHint(p,viewTime,pad.enabled,ready,wall,focus,meleeReady?p.frenzyUntil-clock:0,close,room?p.camped:camping(p));
+  const hint=opts.tooltips&&combatHint(p,viewTime,pad.enabled,ready,wall,focus,meleeReady,close,room?p.camped:camping(p));
   scenery.drawCombatHud({rect,txt},p,W,h,clock,ready,hint)
  }
  if(showMap&&!arenaWaiting())automap();

@@ -14,7 +14,7 @@ const touchscreen={
 export function combatHints(learned=new Set()){
  const shown=new Map();
  let current,until=0,next=0;
- return function hint(p,now,touch,ready,wall,finish,blastSeconds,close=false,camped=false){
+ return function hint(p,now,touch,ready,wall,finish,meleeReady,close=false,camped=false){
   const {jump,melee,dash,move,hook}=touch?touchscreen:keyboard;
   if(p.airJumped)learned.add('jump');
   if(p.dash)learned.add('dash');
@@ -25,7 +25,7 @@ export function combatHints(learned=new Set()){
   if(p.cut>0)learned.add('execute');
   // This is a timed opportunity, so keep signaling it after the first kill.
   const attack=finish?[melee,'GLORY KILL']:
-   p.blast&&blastSeconds>0&&!learned.has('blast')&&[melee,'EXPLOSIVE MELEE',Math.ceil(blastSeconds)+'S',
+   p.blast&&meleeReady&&!learned.has('blast')&&[melee,'EXPLOSIVE MELEE',
    close?'CHAINBREAKER / IN RANGE':'CHAINBREAKER / GET CLOSER'];
   if(ready?.ledge&&!learned.has('ledge')){
    const prompt=[hook,'GRAPPLE TO LEDGE'];
@@ -67,9 +67,8 @@ export function combatHints(learned=new Set()){
 }
 
 // Frame the 44 x 40 portrait from the bottom center up both sides.
-// During Riftburn the same path drains with the six-second power window.
 export function drawMeters({rect,glow},p,clock,delay,danger){
- const time=p.frenzyUntil-clock,active=time>0,heat=active?time/6:p.heat/100;
+ const active=p.blast,heat=p.heat/100;
  const amount=Math.round(Math.max(0,Math.min(1,heat))*92);
  const color=active?'#fff092':heat>=.75?'#ff3e1a':heat>=.5?'#ff731d':'#ffc056';
  const pulse=.5+.5*Math.sin(clock*10);
@@ -122,7 +121,7 @@ export function drawCombatHud({rect,txt},p,w,h,clock,ready,hint){
  }
  if(!hint)return;
  const top=Math.round(h*.65);
- drawControlPrompt({rect,txt},x,top,hint.attack||hint,(p.frenzyUntil-clock)/6);
+ drawControlPrompt({rect,txt},x,top,hint.attack||hint);
  if(hint.prompt)drawControlPrompt({rect,txt},x,top+22,hint.prompt)
 }
 

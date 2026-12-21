@@ -305,13 +305,13 @@ The grapple icon to the right of your portrait turns gray while the four-part me
 
 ### Heat
 
-Heat fills the border around your portrait from the bottom up. Your expression changes as you charge. At full Heat your eyes glow and the border drains over the six seconds of Riftburn.
+Heat fills the border around your portrait from the bottom up. Your expression changes as you charge. At full Heat your eyes glow and the border stays lit until you land a Chainbreaker Blast.
 
-**Only Glory Kills build Heat.** Each one fills a quarter of the meter. You keep partial charge between fights until you die or the round ends. The fourth Glory Kill starts Riftburn. When its six seconds end, the meter resets. Glory Kills during Riftburn preserve your blast but don’t extend the timer.
+**Only Glory Kills build Heat.** Each one fills a quarter of the meter. You keep your charge between fights. Death and the end of the round reset it. You can store one blast at a time.
 
-**Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement by 14% and **Quickdraw** at 75 speeds up weapon swaps. At 100, **Riftburn** gives six seconds of faster fire and one **Chainbreaker Blast**.
+**Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement by 14% and **Quickdraw** at 75 speeds up weapon swaps. At 100, you bank one **Chainbreaker Blast** and start **Riftburn**. The combat bonuses, including faster fire, last six seconds. The blast has no time limit. Once you spend it and Riftburn ends, Glory Kills start filling the meter again.
 
-Get close to a group. **Gold glow** marks enemies in blast range. Press **E** or tap **Melee** to swing Chainbreaker overhead. A fiery arc follows the blade and a ring of flames spreads from the impact. If white arrows pick out a stunned monster, aim away from it to use the blast first. The shockwave hits in every direction and pushes survivors back. Face an enemy within arm’s reach for 180 base damage. Other enemies within 3.6 meters take 95 base damage. Walls block the blast. If you swing with nobody in range, you keep the charge until the countdown ends.
+Get close to a group. **Gold glow** marks enemies in blast range. Press **E** or tap **Melee** to swing Chainbreaker overhead. A fiery arc follows the blade and a ring of flames spreads from the impact. If white arrows pick out a stunned monster, aim away from it to use the blast first. The shockwave hits in every direction and pushes survivors back. Face an enemy within arm’s reach for 180 base damage. Other enemies within 3.6 meters take 95 base damage. Walls block the blast. A missed swing keeps your charge.
 
 Turn off Shake to disable the brief pause on heavy solo kills.
 
