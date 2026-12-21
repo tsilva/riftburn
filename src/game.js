@@ -6195,16 +6195,52 @@ function row(i,x,y,w,label,size=2){
  }
  heavy(label,x+39,y+round((28-size*7)/2),size,selct?'#fff5d5':'#d7c2a8','left',label.length>15?1:1.5);
 }
-// Both layouts use the full HUD sprite without resampling the face.
-function recordPortrait(row,x,y){
+function recordPortrait(row,x,y,compact=false){
  const paint=row&&(humanColors[row.color]??colors[row.suit]);
- bevel(x-23,y-21,46,42,paint?.[1]??'#59372f',ink,paint?.[2]??'#301a19');
- if(paint&&pilotRow)g.drawImage(pilotRow(paint,row.avatar??row.suit,true),0,0,44,40,x-22,y-20,44,40);
- else skull(x,y,1.4,paint?.[1]??'#533635')
+ const w=compact?34:44,h=compact?30:40;
+ bevel(x-w/2-1,y-h/2-1,w+2,h+2,paint?.[1]??'#59372f',ink,paint?.[2]??'#301a19');
+ if(paint&&pilotRow)g.drawImage(pilotRow(paint,row.avatar??row.suit,true),0,0,44,40,x-w/2,y-h/2,w,h);
+ else skull(x,y,compact?1:1.4,paint?.[1]??'#533635')
 }
-function recordsPanel(rows,message,stacked=false){
- const previous=g,w=stacked?264:306,h=stacked?258:150;
- g=surface(w,h);
+function trophy(x,y,scale=1){
+ // A little two-handled gold cup.
+ g.save();g.translate(x,y);g.scale(scale,scale);
+ for(const side of [1,-1]){
+  g.save();g.scale(side,1);
+  rect(4,3,6,2,gold);rect(8,5,2,3,'#ea8629');rect(5,8,4,2,'#be591b');
+  g.restore()
+ }
+ rect(-2,11,4,5,gold);rect(-5,15,10,2,'#ffd56c');rect(-6,17,12,2,'#bb5a20');
+ rect(-6,2,12,7,'#ffb733');rect(-4,9,8,2,'#ea7b17');rect(-2,11,4,1,'#b6511a');
+ rect(-7,1,14,2,'#fff2a1');rect(-4,3,2,5,'#ffeb85');rect(4,3,2,5,'#dd6815');
+ g.restore();
+}
+// Keep the far edge of the strip dark enough for the unit and the
+// eight-character names, even over the brightest parts of the armor.
+function scoreStrip(rows,message,w,h){
+ const shade=g.createLinearGradient(0,0,w,0);
+ shade.addColorStop(0,'#10030700');shade.addColorStop(.06,'#100307eb');
+ shade.addColorStop(.94,'#100307eb');shade.addColorStop(1,'#10030766');
+ rect(0,0,w,h,shade);
+ for(const x of [23,w/2+68])rect(x,9,w/2-91,1,'#b96328');
+ trophy(w/2-55,2,.65);
+ txt('HIGH SCORES',w/2+10,5,1,bone,'center',1,2,1.3);
+ if(!rows?.length){
+  skull(w/2,32,1.35,gold,'#70200c');
+  heavy(message||'SET THE RECORD',w/2,46,2,bone,'center');
+  if(!message)txt('FINISH A ROUND WITH A FRAG',w/2,68,1,gold,'center',0,2);
+  return
+ }
+ for(let i=0;i<5;i++){
+  const row=rows[i],x=43+60*i;
+  rect(x+30,22,1,51,'#854221');
+  recordPortrait(row,x,35,true);
+  txt(row?.name??'OPEN',x,54,1,row?bone:dim,'center');
+  if(row)heavy(row.kills,x,64,2,i===0?'#fff4b8':bone,'center')
+ }
+ txt('FRAGS',w-29,43,1,gold,'center',1)
+}
+function phoneScores(rows,message,w,h){
  rect(0,0,w,h,'#090407d9');
  bevel(2,2,w-4,h-4,'#e28a40','#281419','#6e2819');
  bevel(5,5,w-10,h-10,'#7f412a','#110a0de8','#974527');
@@ -6216,48 +6252,23 @@ function recordsPanel(rows,message,stacked=false){
   poly(gold,99,13,102,16,99,19,96,16);
   g.restore()
  }
- // A little two-handled gold cup.
- g.save();g.translate(w/2-83,6);
- for(const side of [1,-1]){
-  g.save();g.scale(side,1);
-  rect(4,3,6,2,gold);rect(8,5,2,3,'#ea8629');rect(5,8,4,2,'#be591b');
-  g.restore()
- }
- rect(-2,11,4,5,gold);rect(-5,15,10,2,'#ffd56c');rect(-6,17,12,2,'#bb5a20');
- rect(-6,2,12,7,'#ffb733');rect(-4,9,8,2,'#ea7b17');rect(-2,11,4,1,'#b6511a');
- rect(-7,1,14,2,'#fff2a1');rect(-4,3,2,5,'#ffeb85');rect(4,3,2,5,'#dd6815');
- g.restore();
+ trophy(w/2-83,6);
  heavy('HIGH SCORES',w/2+11,9,2,gradient(9,14,'#fff9d8','#ffdd8a','#ff8629'),'center');
  rect(7,27,w-14,1,'#995129');
  if(rows?.length){
   for(let i=0;i<5;i++){
-   const row=rows[i],x=37+i*58,first=i===0;
+   const row=rows[i],first=i===0;
    const metal=row?[gold,'#dce4ee','#ed975b',dim,dim][i]:'#79564b';
    const nameColor=first?'#fff5b0':bone,scoreColor=first?'#fff39b':'#ffb057';
    const unit=row?.kills===1?'FRAG':'FRAGS';
-   if(stacked){
-    const y=51+i*44;
-    rect(8,y-21,w-16,42,first?gradient(y-21,42,'#71330c','#371809'):'#211418');
-    txt(i+1,23,y-7,2,metal,'center',1);
-    recordPortrait(row,60,y);
-    if(!row){txt('OPEN',94,y-4,1,'#a5816f','left',0,2);continue}
-    txt(row.name,94,y-7,2,nameColor);
-    heavy(row.kills,228,y-13,2,scoreColor,'center');
-    txt(unit,228,y+6,1,metal,'center',0,2);
-    continue
-   }
-   rect(x-28,30,56,112,first?gradient(30,112,'#71330c','#371809','#5d2808'):'#211418');
-   if(first){rect(x-28,30,56,1,gold);rect(x-28,141,56,1,gold)}
-   for(const side of [-1,1]){
-    rect(x+side*16-6,38,12,1,metal);
-    rect(x+side*14-4,40,8,1,metal)
-   }
-   txt(i+1,x,35,1,metal,'center',1);
-   recordPortrait(row,x,69);
-   if(!row){txt('OPEN',x,97,1,'#a5816f','center',0,2);continue}
-   txt(row.name,x,95,1,nameColor,'center',0,1,1.3);
-   heavy(row.kills,x,110,2,scoreColor,'center');
-   txt(unit,x,130,1,first?'#ffcd76':'#ca9673','center',0,2);
+   const y=51+i*44;
+   rect(8,y-21,w-16,42,first?gradient(y-21,42,'#71330c','#371809'):'#211418');
+   txt(i+1,23,y-7,2,metal,'center',1);
+   recordPortrait(row,60,y);
+   if(!row){txt('OPEN',94,y-4,1,'#a5816f','left',0,2);continue}
+   txt(row.name,94,y-7,2,nameColor);
+   heavy(row.kills,228,y-13,2,scoreColor,'center');
+   txt(unit,228,y+6,1,metal,'center',0,2);
   }
  }else{
   skull(w/2,65,2.1,gold,'#70200c');
@@ -6266,6 +6277,12 @@ function recordsPanel(rows,message,stacked=false){
   rect(7,127,w-14,1,'#883d24');
   txt('ONLINE  /  ALL-TIME BEST',w/2,132,1,'#ffca73','center',1,1.4);
  }
+}
+function recordsPanel(rows,message,phone=false){
+ const previous=g,w=phone?264:366,h=phone?(rows?.length?258:150):82;
+ g=surface(w,h);
+ if(phone)phoneScores(rows,message,w,h);
+ else scoreStrip(rows,message,w,h);
  const panel=g.canvas;g=previous;
  panel.setAttribute('aria-label',message||'High scores');
  return panel;
@@ -6274,7 +6291,7 @@ let records;
 function showRecords(rows,message){
  records=recordsPanel(rows,message);
  // Keep phone names readable even when the gallery would be under 300px wide.
- const mobile=rows?.length?recordsPanel(rows,message,true):records;
+ const mobile=recordsPanel(rows,message,true);
  mobileHome.querySelector('.home-scores').replaceChildren(mobile);
  const description=message||'All-time online high scores. '+rows.map((p,i)=>
   (i+1)+'. '+p.name+', '+p.kills+(p.kills===1?' frag.':' frags.')).join(' ');
@@ -6295,8 +6312,34 @@ async function loadRecords(){
  }
 }
 
-// The sparks move every frame. Repaint the lettering, shadow and controls
-// only when the selection changes. The score panel updates independently.
+function homeRow(label,i){
+ const x=22,y=148+29*i,active=i===sel;
+ buttons.push({i,x,y,w:290,h:29});
+ if(active){
+  // Leave the last 30 pixels for embers beyond the label.
+  const w=max(265,37+label.length*12+34);
+  const band=g.createLinearGradient(x,0,x+w,0);
+  band.addColorStop(0,'#6b0805');band.addColorStop(.4,'#b72009');
+  band.addColorStop(.8,'#720b03e6');band.addColorStop(1,'#60040000');
+  rect(x,y,w,27,band);
+  g.save();
+  g.shadowColor='#ff4400';g.shadowBlur=5;
+  for(const edge of [y,y+26]){
+   rect(x,edge,w-24,1,'#ff760e');
+   rect(x+12,edge,w-60,1,'#ffdf81')
+  }
+  g.restore();
+  // Reuse the spark pattern without advancing the simulation's RNG.
+  for(const [u,v,t] of sparks){
+   const offset=round(u*26);
+   if(offset<6||offset>20||t<.22)rect(x+w-30+v*30,y+offset,1,1,t>.65?gold:fire)
+  }
+  skull(x+18,y+15,.95,'#fff0c1','#76170d')
+ }
+ heavy(label,x+(active?37:12),y+6,2,active?'#fff5d5':bone,'left',.5)
+}
+// Cache the lettering, shadows and hit areas until the selection changes.
+// The background sparks and score strip update independently.
 let homePanel;
 function drawHomePanel(){
  if(homePanel?.selection!==sel){
@@ -6306,18 +6349,18 @@ function drawHomePanel(){
   g.imageSmoothingEnabled=false;
   g.lineJoin='round';
   g.save();
-  g.shadowColor='#080305';g.shadowBlur=6;g.shadowOffsetY=3;g.drawImage(logo.canvas,28,5,280,87);g.restore();
+  g.shadowColor='#080305';g.shadowBlur=6;g.shadowOffsetY=3;g.drawImage(logo.canvas,28,36,286,82);g.restore();
   for(let side of [-1,1]){
-   let x=170+side*87;
-   rect(side<0?43:x,94,40,1,'#b5471b');
-   poly('#ffab39',x,91,x+3,94,x,97,x-3,94)
+   let x=165+side*87;
+   rect(side<0?38:x,116,40,1,'#b5471b');
+   poly('#ffab39',x,113,x+3,116,x,119,x-3,116)
   }
-  txt('DEATHMATCH',170,88,2,'#ffb453','center',0,3);
-  names.home.forEach((s,i)=>row(i,offline?42:24,offline?136+i*44:124+i*40,offline?248:274,s));
+  txt('DEATHMATCH',165,110,2,'#ffb453','center',0,3);
+  names.home.forEach(homeRow);
   if(offline)txt('FIRST TO '+limit+' FRAGS.',43,294,1,bone,'left',1);
-  drawControlPrompt({rect,txt},85,319,[[{key:'< >'}],'SELECT']);
-  drawControlPrompt({rect,txt},194,319,[[{key:'ENTER'}],'CONFIRM']);
-  homePanel={layer:g,selection:sel,buttons};
+  const select=drawControlPrompt({rect,txt},71,322,[[{key:'< >'}],'SELECT'],true);
+  const confirm=drawControlPrompt({rect,txt},178,322,[[{key:'ENTER'}],'CONFIRM'],true);
+  homePanel={layer:g,selection:sel,buttons,select,confirm};
   g=previous
  }
  buttons=homePanel.buttons;
@@ -6340,8 +6383,10 @@ function drawMenu(){
  }
  if(page==='home'){
  let shade=g.createLinearGradient(0,0,355,0);shade.addColorStop(0,'#13020744');shade.addColorStop(.68,'#1302076b');shade.addColorStop(1,'#13020700');rect(-OX,-OY,370+OX,360+2*OY,shade);
+ if(records)g.drawImage(records,620+OX-records.width,348+OY-records.height);
+ // Let the menu move toward the left edge on wider displays.
+ if(OX){g.translate(-round(OX/2),0);menuTransform=g.getTransform().inverse()}
  drawHomePanel();
- if(records)g.drawImage(records,620-records.width,188);
  }else if(page==='unavailable'){
  rect(116,51,408,253,'#10090def');rect(116,51,408,2,fire);
  heavy(unavailableReason,320,79,3,gold,'center');
@@ -6453,12 +6498,12 @@ document.addEventListener('mousemove',e=>{
 });
 function tapMenu(e){
  let r=locate(e);
- if(!pad.enabled&&!r&&page==='home'){
+ if(!pad.enabled&&!r&&page==='home'&&homePanel){
   const [x,y]=point(e);
-  if(y>=318&&y<=338){
-   if(x>=140&&x<248)action();
-   else if(x>=42&&x<130)moveCursor((sel+(x<60?names.home.length-1:1))%names.home.length)
-  }
+  const {select,confirm}=homePanel;
+  const hits=p=>x>=p.left&&x<p.left+p.width&&y>=p.top&&y<p.top+p.height;
+  if(hits(confirm))action();
+  else if(hits(select))moveCursor((sel+(x<select.keyCenter?names.home.length-1:1))%names.home.length)
  }
  if(r){
  e.preventDefault();sel=r.i;

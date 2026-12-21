@@ -22,7 +22,7 @@ function drawInputIcon(rect,icon,x,y,ink,accent){
 
 const capWidth=input=>input.icon?20:input.key.length*7+10;
 const gap=24;
-export function drawControlPrompt({rect,txt},x,top,[inputs,action,title]){
+export function drawControlPrompt({rect,txt},x,top,[inputs,action,title],outlined=false){
  const accent=title?'#ffda5c':'#7efaff',ink='#160d13';
  const controls=inputs.reduce((w,input)=>w+capWidth(input),gap*(inputs.length-1));
  const width=controls+action.length*7+14;
@@ -32,7 +32,7 @@ export function drawControlPrompt({rect,txt},x,top,[inputs,action,title]){
   rect(Math.round(x-span/2),top-16,span,16,'#37100af2');
   txt(title,x,top-12,1,accent,'center',1);
  }
- rect(left,top,width,19,'#10050cf2');
+ if(!outlined)rect(left,top,width,19,'#10050cf2');
  let cursor=left+2;
  for(let i=0;i<inputs.length;i++){
   const input=inputs[i];
@@ -41,10 +41,13 @@ export function drawControlPrompt({rect,txt},x,top,[inputs,action,title]){
    cursor+=gap
   }
   const cap=capWidth(input),center=cursor+cap/2;
-  rect(cursor,top+2,cap,15,accent);
-  if(input.icon)drawInputIcon(rect,input.icon,center,top+2,ink,accent);
-  else txt(input.key,center,top+6,1,ink,'center',1);
+  rect(cursor,top+2,cap,15,outlined?'#d88740':accent);
+  if(outlined)rect(cursor+1,top+3,cap-2,13,ink);
+  const color=outlined?'#ffe7bc':ink;
+  if(input.icon)drawInputIcon(rect,input.icon,center,top+2,color,accent);
+  else txt(input.key,center,top+6,1,color,'center',1);
   cursor+=cap
  }
- txt(action,cursor+6,top+6,1,'#fff4de','left',1)
+ txt(action,cursor+6,top+6,1,'#fff4de','left',1);
+ if(outlined)return {left,top,width,height:19,keyCenter:left+2+controls/2}
 }
