@@ -65,6 +65,9 @@ simulate(mixer+`
  assert.equal(own.peak,opts.sound*.23);assert.equal(own.pan,0);
  assert(own.peak>near.peak&&near.peak>far.peak*5&&far.peak>0);
  assert(shot(11.5,2).peak<near.peak);
+ me.finish={};const during=shot(11.5);me.finish=null;
+ assert.equal(during.output,muffled);assert(during.peak<near.peak*.3);
+ assert.equal(shot(11.5).peak,near.peak);
  assert.equal(near.output,bus);assert.equal(wallShot.output,muffled);
  assert(wallShot.peak>0&&wallShot.peak<near.peak*.4);
  assert(near.pan>0&&wallShot.pan<0);

@@ -62,17 +62,20 @@ require('./simulation.cjs')(`
   const imp=players[1];
   assert.equal(players.length,8);
   assert(free(imp.x,imp.y)&&sight(me,imp));
-  assert.equal(imp.hp,14);assert.equal(imp.armor,0);assert.equal(imp.immune,0);
+  assert.equal(imp.hp,28);assert.equal(imp.armor,0);assert.equal(imp.immune,0);
   selectGun(1);me.cool=0;shoot(me,atan2(imp.y-me.y,imp.x-me.x));
+  assert.equal(me.kills,0);assert.equal(imp.hp,14);assert(executable(imp));
+  me.cool=0;shoot(me,atan2(imp.y-me.y,imp.x-me.x));
   assert.equal(me.kills,1);assert.equal(imp.hp,0);
-  spawn(imp);assert.equal(imp.immune,0);assert.equal(imp.hp,14);
+  spawn(imp);assert.equal(imp.immune,0);assert.equal(imp.hp,28);
   players=[me,imp];
   for(const kind of ['a','w','h','i']){
    const item=drops.find(d=>d.k===kind);
    Object.assign(imp,{x:item.x,y:item.y,z:ground(item.x,item.y)});
    tick(.01);assert.equal(item.t,0);
-   assert.equal(imp.hp,14);assert.equal(imp.armor,0);assert.equal(imp.owned,2)
+   assert.equal(imp.hp,28);assert.equal(imp.armor,0);assert.equal(imp.owned,2)
   }
+  damage(imp,me,300);assert.equal(imp.hp,1);assert(executable(imp));
   damage(imp,me,power[1]);assert.equal(me.kills,2)
  }
  startMatch();room={};
@@ -87,7 +90,7 @@ require('./simulation.cjs')(`
  row[6]=-1;
  assert(arena.receive('two',update));
  assert.equal(players.find(p=>p.slot===row[0]).id,skeletonId);
- console.log('One-hit Imp on every map and skill, pickup limits, respawn and legacy skins passed')
+ console.log('Two-shot swarm on every map and skill, pickup limits, respawn and legacy skins passed')
 `);
 
 require('./simulation.cjs')(`
@@ -196,7 +199,7 @@ require('./simulation.cjs')(`
    const live=players.filter(p=>p!==me);
    for(const p of live){
     seen.add(p.id);assert.equal(p.kills,3);assert.equal(p.deaths,4);
-    assert.equal(p.armor,botRoles[p.id].armor);assert.equal(p.hp,p.id===impId?14:100)
+    assert.equal(p.armor,botRoles[p.id].armor);assert.equal(p.hp,p.id===impId?28:100)
    }
    for(const id of [bastionId,skeletonId])assert(live.filter(p=>p.id===id).length<=1)
   }
@@ -361,10 +364,10 @@ require('./simulation.cjs')(`
  const times=()=>[health,armor,pulse,nova].map(supplyDelay);
  secondsLeft=120;
  assert.deepEqual(times(),[8,11,5,11]);
- damage(imp,me,300);assert.equal(imp.dead,1.25);
+ imp.hp=1;damage(imp,me,300);assert.equal(imp.dead,1.25);
  spawn(imp,starts[1]);secondsLeft=0;
  assert.deepEqual(times(),[5,9,3,9]);
- damage(imp,me,300);assert.equal(imp.dead,.75);
+ imp.hp=1;damage(imp,me,300);assert.equal(imp.dead,.75);
  me.immune=0;damage(me,me,300);assert.equal(me.dead,1.65);
  arena.roster('me',Array.from({length:31},(_,i)=>['peer'+i,{suit:1}]));
  assert.equal(supplyDelay(health),5*.65);assert.equal(supplyDelay(pulse),3*.65);
@@ -538,7 +541,7 @@ require('./simulation.cjs')(`
   spawn(pilot,starts.find(spot=>exposed(spot).length>=2));
   starts=exposed(pilot);
   assert(starts.length>=2);
-  for(const p of [a,b]){damage(p,pilot,100);assert(p.dead>riftTime)}
+  for(const p of [a,b]){p.hp=1;damage(p,pilot,100);assert(p.dead>riftTime)}
   const before=a.dead;
   tick(before-riftTime-.01);assert(!a.rift);
   tick(.02);
@@ -551,7 +554,7 @@ require('./simulation.cjs')(`
   assert.equal(dist(a,target),0);assert.equal(dist(b,other),0);
   assert(!a.dead&&!a.rift&&!b.rift);assert.equal(a.immune,0);
   assert(Math.abs(clock-5-before-.001)<1e-8);
-  damage(a,pilot,100);assert.equal(pilot.kills,3)
+  damage(a,pilot,14);damage(a,pilot,14);assert.equal(pilot.kills,3)
  }
  startMatch();clock=10;
  const enemy=players[1];players=[me,enemy];

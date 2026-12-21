@@ -134,19 +134,23 @@ export function highlightEnemy(g,glow,sprite,img,x,y,w,h,time,blast,stunned,focu
  sprite(img,x,y,w,h);
  g.restore();
  if(focus){
-  // White chevrons mark the selected slash inside the wall mask.
+  // Tighten four white corners around the selected enemy.
   const step=Math.min(4,Math.max(2,Math.round(h/42)));
-  for(const sign of [-1,1])for(let i=-3;i<=3;i++){
-   const u=x+sign*(w*.27+step*(Math.abs(i)+2-pulse*2));
-   g.fillStyle='#3b1006';g.fillRect(u-1,y+i*step-1,step*2+2,step+2);
-   g.fillStyle='#fff7e2';g.fillRect(u,y+i*step,step*2,step)
+  for(const u of [-1,1])for(const v of [-1,1]){
+   const left=Math.round(x+u*(w*.32+step*(2-pulse*2)));
+   const top=Math.round(y+v*(h*.34+step*(2-pulse*2)));
+   for(const pad of [1,0]){
+    g.fillStyle=pad?'#3b1006':'#fff7e2';
+    g.fillRect(left-(u>0?4*step:0)-pad,top-pad,5*step+2*pad,step+2*pad);
+    g.fillRect(left-pad,top-(v>0?4*step:0)-pad,step+2*pad,5*step+2*pad)
+   }
   }
  }
  return stunned?'sepia(100%) saturate(550%) hue-rotate(-24deg) brightness('+Math.round(115+90*pulse)+'%)':
   'brightness(123%) saturate(135%)'
 }
 
-// Fixed trajectories keep the center clear while the execution slash passes.
+// Fixed trajectories keep the center clear at the moment of impact.
 export function bloodSplash(g,w,h,t){
  g.save();g.globalAlpha=Math.min(.94,Math.max(0,(1-t)*2));
  for(let i=0;i<36;i++){

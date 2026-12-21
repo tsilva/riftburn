@@ -91,7 +91,7 @@ require('./simulation.cjs')(`
  assert.deepEqual([...assigned].sort(),[0,1,2,3]);
  startMatch();
  assert(players.slice(1).every(p=>p.name==='BOT'));
- players[1].immune=0;damage(players[1],me,300);
+ players[1].immune=0;players[1].hp=1;damage(players[1],me,300);
  assert.equal(notice,'FRAGGED A WICK');
  assert.equal(feed[0].victim,'WICK');
  players[1].id=bastionId;
@@ -292,7 +292,7 @@ require('./simulation.cjs')(`
  startMatch();
  const firstBot=players[1],second=players[2];
  function frag(p,time){
-  clock=time;spawn(p,starts[p.slot]);p.immune=0;damage(p,me,250)
+  clock=time;spawn(p,starts[p.slot]);p.immune=0;p.hp=1;damage(p,me,250)
  }
  frag(firstBot,1);assert.equal(streak,1);assert.equal(medal,null);
  frag(second,3);assert.equal(medal.title,'DOUBLE KILL');
@@ -349,7 +349,7 @@ require('./simulation.cjs')(`
  const initial=JSON.parse(JSON.stringify(arena.snapshot()));
  const opponents=players.slice(1);
  const attacker=opponents.find(p=>p.peer);
- for(const p of [me,...opponents.filter(p=>!p.peer).slice(0,3)]){p.immune=p.armor=0;damage(p,attacker,300)}
+ for(const p of [me,...opponents.filter(p=>!p.peer).slice(0,3)]){p.immune=p.armor=0;p.hp=1;damage(p,attacker,300)}
  const crowded=JSON.parse(JSON.stringify(arena.snapshot()));
  assert.equal(crowded.f.length,3);
  assert.equal(crowded.p[0][8],attacker.slot);
@@ -428,7 +428,7 @@ require('./simulation.cjs')(`
  const [pilot,a,b]=players;
  assert.deepEqual(playerScores(),[pilot]);
  a.id=ravagerId;spawn(a,starts[1]);
- a.immune=b.immune=0;damage(b,a,300);
+ a.immune=b.immune=0;b.hp=1;damage(b,a,300);
  assert.equal(feed.length,0);assert.equal(a.kills,1);
  assert.equal(rankedPlayers()[0],a);
  assert.deepEqual(playerScores(),[pilot]);
@@ -439,7 +439,7 @@ require('./simulation.cjs')(`
  peer.kills=3;bots[0].kills=8;
  assert.deepEqual(playerScores(),[peer,me]);
  me.hp=1;me.immune=0;damage(me,bots[0],300);
- for(const q of bots.slice(1,5)){q.immune=0;damage(q,bots[0],300)}
+ for(const q of bots.slice(1,5)){q.immune=0;q.hp=1;damage(q,bots[0],300)}
  assert.equal(bots[0].kills,13);
  const snap=JSON.parse(JSON.stringify(arena.snapshot()));
  assert.equal(snap.f.length,1);
@@ -811,7 +811,7 @@ require('./simulation.cjs')(`
  me.angle=0;me.immune=1;
  damage(me,attacker,5);
  assert(!me.flinch);
- me.immune=0;me.safeUntil=0;
+ me.immune=0;
  const bolt={owner:attacker,gun:1,vx:0,vy:1};
  damage(me,attacker,5,false,bolt);
  assert.equal(me.flinch.angle,-right);

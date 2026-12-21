@@ -273,7 +273,7 @@ require('./simulation.cjs')(`
  a.hp=other.hp=me.hp=20;
  dropFromEnemy(a,b);dropFromEnemy(me,other);dropFromEnemy(me,me);
  assert(!enemyDrops.length);
- const spot=starts[3];spawn(a,spot);damage(a,other,300);
+ const spot=starts[3];spawn(a,spot);a.hp=1;damage(a,other,300);
  assert.equal(enemyDrops.length,1);
  other.hp=100;takeWeapon(other,3);other.ammo[3]=0;dropFromEnemy(other,starts[4]);
  const before=JSON.parse(JSON.stringify(arena.snapshot()));

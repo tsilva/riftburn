@@ -1140,3 +1140,44 @@ test('grappling reuses the tinted open hand and fist without rendering a third h
   }
  }
 });
+
+test('all map variants use a frontal two-hand execution with tier-specific impacts',()=>{
+ for(let map=0;map<3;map++){
+  const art=testMap(map);
+  const draw=createWeaponView((width,height)=>({
+   canvas:{width,height},drawImage(src){this.canvas.src=src},
+   getImageData(){return {data:[]}},putImageData(){}
+  }));
+  function render(tier,age){
+   const layers=[],poses=[],tiles=[];let depth=0,rings=0;
+   const g=new Proxy({
+    save(){depth++},restore(){depth--;assert(depth>=0)},
+    translate(x,y){assert(Number.isFinite(x+y));poses.push([x,y])},
+    drawImage(image,...args){
+     assert(args.every(Number.isFinite));
+     if(image.src)layers.push(image.src);
+     else tiles.push(args)
+    },
+    ellipse(){rings++}
+   },{get:(target,key)=>target[key]??(()=>{})});
+   draw.execute(g,art,suit,tier,640,310,age,age>=.38,true,()=>{});
+   assert.equal(depth,0);
+   return {layers,poses,tiles,rings}
+  }
+  const signatures=new Set();
+  for(let tier=1;tier<=5;tier++){
+   assert(render(tier,.18).layers.includes(art.reload[0]));
+   const hit=render(tier,.4);
+   assert(hit.layers.includes(art.reload[5]));
+   assert.equal(hit.tiles[0][0],9*160);
+   assert.equal(hit.layers.includes(art.cuts[2]),tier===3);
+   assert.equal(hit.layers.includes(art.cuts[0]),tier===2||tier===5);
+   assert.equal(hit.rings,tier===4?1:0);
+   if(tier===5)assert.equal(hit.tiles.length,7);
+   assert.deepEqual(hit.poses,render(tier,.43).poses);
+   assert(!render(tier,.61).layers.length);
+   signatures.add(JSON.stringify(hit.poses))
+  }
+  assert.equal(signatures.size,5)
+ }
+});

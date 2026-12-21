@@ -108,7 +108,7 @@ The timer resets on every new map. If you join an online round in progress, the 
 
 In solo and online play, enemies go after a visible player whose spawn shield is down before fighting another enemy. Break line of sight and you may see a feud play out. Chargers fight swarms and hunters. Skirmishers fight gunships. These rivalries go both ways on every map. All other pairs leave each other alone, and enemies can never hurt their own species, even with rocket splash.
 
-- **Swarm (1)** attacks up close. Skitter moves sideways on approach. One starter pistol hit drops any swarm enemy.
+- **Swarm (1)** attacks up close. Skitter moves sideways on approach. Your first shot stuns a fresh swarm enemy for 1.6 seconds. A second starter pistol hit kills it. Even a point-blank shotgun blast counts as one shot.
 - **Charger (2)** charges, slashes at arm’s length and circles while it recovers. When it flashes and **Rush** appears, you have about 0.3 seconds to sidestep. Both melee enemies leave guns and ammo alone.
 - **Skirmisher (3)** closes to within four meters, fires an instant shot and sidesteps. Back away or break its line of sight before it fires.
 - **Gunship (4)** locks onto a player and flies over walls to follow them. It backs off if you move underneath it. It cannot shoot within 2.4 tiles or from more than about 18 degrees above you. Thurible fires three orange fireballs straight at you. Manta fires violet orbs from alternating wings, then down the middle. Bellows sweeps turquoise plasma from left to right. All three volleys travel at seven meters per second and stop on impact without exploding.
@@ -146,7 +146,7 @@ The arena draws scheduled drops from six powers in random order. Each scheduled 
 
 | Power | Duration | Screen effect | What it does |
 | --- | ---: | --- | --- |
-| Berserk | 12 s | Red double heartbeat | Blocks all damage and kills in one hit. |
+| Berserk | 12 s | Red double heartbeat | Blocks all damage and makes hits lethal, except the opening shot on a swarm enemy. |
 | Overdrive | 12 s | Orange ammo belts | Gives every gun you own infinite reserve ammo, 4× faster reloads and 50% faster fire between reloads. |
 | Vampire | 12 s | Purple trails flowing inward | Heals you for 40% of damage dealt to others, including armor damage, up to your starting health. Excess damage beyond a kill does not count. |
 | Phantom | 10 s | Teal ripples | Bots lose your trail. Firing reveals you to bots for 0.8 seconds. Melee stays silent. Other players see a moving blur with no name or map marker. They can still hit you. |
@@ -155,7 +155,7 @@ The arena draws scheduled drops from six powers in random order. Each scheduled 
 
 During Overdrive the ammo counter shows **INF** next to your magazine. Even empty guns work again. Your saved ammo and any pickups remain when the effect ends.
 
-When you hear “Berserk!”, the player who grabbed the orb glows red. If it’s you, the edges of your view pulse red like a heartbeat, your avatar’s eyes turn white and a timer shows how long you have left. For 12 seconds, you take no damage. Every hit kills, even against a spawn shield or a fully armored hunter. This includes melee strikes, area attacks and rocket splash damage. Rockets and piercing bolts fired during Berserk keep their power until impact.
+When you hear “Berserk!”, the player who grabbed the orb glows red. If it’s you, the edges of your view pulse red like a heartbeat, your avatar’s eyes turn white and a timer shows how long you have left. For 12 seconds, you take no damage. Your hits kill even through a spawn shield or full hunter armor. A fresh swarm enemy still survives its first shot and enters a stun. This includes melee strikes, area attacks and rocket splash damage. Rockets and piercing bolts fired during Berserk keep their power until impact.
 
 ## Streaks and revenge
 
@@ -244,7 +244,7 @@ Supply times assume one pilot. Each additional pilot shortens the wait for new g
 
 Chargers also drop **Gravebell** and skirmishers drop **Spite & Malice**. If another power is pending, on the ground or active, or there’s no suitable orb location, a gunship leaves **Kingslayer** and a hunter leaves **Hellmouth**. If the killer has full ammo for the usual reward, another weapon can drop instead. These guns follow Auto Equip and can be claimed by any pilot. A starter pistol upgrade goes straight into your hands or inventory and replaces the dropped weapon.
 
-**Glory kills always leave a pack.** If the gun you were holding before the slash needs ammo, the pack matches that gun. Otherwise you get a medkit, even at full health. You can pick it up after its first bounce.
+**Glory kills always leave a pack.** If the gun you were holding when you pressed Melee needs ammo, the pack matches that gun. Otherwise you get a medkit, even at full health. You can pick it up after its first bounce.
 
 For ranged kills, the extra medkit or ammo pack depends on the killer’s supplies. Full health and full guns give no pack. Gunships and hunters always leave a useful pack if you need health or ammo and survive the kill.
 
@@ -277,9 +277,10 @@ The same movement and kill bonuses work offline, in public arenas and in private
 - Keep moving through a gun kill to recover up to **5 health**. An airborne shot that kills while you’re moving restores up to **9 health** instead and instantly recharges an enemy grapple. Kills do not refill a terrain grapple. Airborne gun hits while moving deal **25% more damage**. For delayed hits, your movement at impact counts.
 - With **Ghostlight** or **Spite & Malice**, each moving kill returns a round directly to the magazine. You can keep firing through the last round if it kills. Overdrive already supplies unlimited ammo.
 - Press **E** or tap **Melee** within arm’s reach to slash and return to your gun. A melee kill refills your most depleted owned gun.
-- **Stunned** monsters freeze in place and pulse orange for 1.6 seconds. This happens once when their health falls to a quarter or less.
-- **Glory kill** a stunned monster by facing it within **6 meters** on the same level. When the white arrows appear, press **E** or tap **Melee**. You rush in and automatically land a killing slash, saving any charged blast for your next swing. Walls block the rush. Other players are immune to glory kills.
-- Each glory kill restores up to 25 health, blocks monster damage for 0.38 seconds and leaves a health or ammo pack. You can also glory kill a swarm enemy at arm’s length without stunning it first.
+- **Stunned** monsters freeze in place and pulse orange for 1.6 seconds. Swarm enemies stun on the first shot. Tougher monsters stun once if a hit leaves them with a quarter of their health or less.
+- For a **Glory Kill**, face a stunned monster within **6 meters** on the same level with a clear path to it. When white brackets close around it, press **E** or tap **Melee**. You rush in and grab it, keeping your charged blast. Firing the equipped blade always swings it normally. Players cannot be executed.
+- Crush a swarm enemy’s head, drive the blade up under a charger’s jaw, decapitate a skirmisher, slam a gunship into the floor or crack open a hunter’s chest armor and stab through it.
+- You’re invulnerable for the 0.62-second execution. Each Glory Kill restores up to 25 health and drops ammo for your current gun or a medkit. Turn off **Shake** to disable the rush’s speed lines and field-of-view change.
 - Finish an enemy at close range with a **shotgun** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
 - After a double jump, press **Space** or tap the **up arrow** again next to a wall to kick up and away. You get one wall kick per flight. Jump again just after a fast landing to carry speed.
 - Sidestep a **charger** rush for a speed boost and a chance to deal extra damage.
@@ -324,7 +325,7 @@ node scripts/offline.mjs
 
 Open `offline/Riftburn.html` in a browser and select **Play** to race seven bots to **20 frags**. Use **Options → Bot Skill** to choose the difficulty and **Next Map** after a match to advance. The file includes all three maps, title art, sound effects and music. You can copy it to another computer and play without an internet connection or a server.
 
-All seven bots start as one-hit swarm enemies. Once the leader reaches five frags, some enemies return as chargers. At eight frags, tougher settings also bring back skirmishers. Three bots always return as swarm enemies, so you can still chain quick kills and recover health with glory kills. Watch for an incoming gunship on Normal or a hunter on Hard once the leader reaches seven frags.
+All seven bots start as swarm enemies. Shoot once to stun, then press **E** in range for a Glory Kill or fire again to finish them. Once the leader reaches five frags, some enemies return as chargers. At eight frags, tougher settings also bring back skirmishers. Three bots always return as swarm enemies, so you can still chain quick kills and recover health with glory kills. Watch for an incoming gunship on Normal or a hunter on Hard once the leader reaches seven frags.
 
 ## Controls
 

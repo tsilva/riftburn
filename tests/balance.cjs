@@ -191,7 +191,7 @@ simulate(`
  arena.input('peer',[0,0,0,0,0,1+manualPickupBit,0,0]);
  takeWeapon(remotePlayer,5);assert.equal(remotePlayer.gun,1);assert.equal(remotePlayer.cmd[5],1);
  opponent.immune=me.immune=0;
- damage(opponent,remotePlayer,500);damage(me,remotePlayer,500);
+ opponent.hp=1;damage(opponent,remotePlayer,500);damage(me,remotePlayer,500);
  finishArena();const snap=JSON.parse(JSON.stringify(arena.snapshot()));
  assert(!arena.receive('peer',{...snap,split:[[remotePlayer.slot,-1,0]]}));
  assert(!arena.receive('peer',{...snap,rushing:[remotePlayer.slot]}));

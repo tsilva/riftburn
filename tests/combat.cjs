@@ -8,10 +8,12 @@ simulate(`
   q.immune=0;q.z=0;look=0
  };
  clock=3;reset(impId);me.hp=20;me.ammo[1]=0;
- quickFang();assert(q.dead);assert.equal(me.hp,45);assert.equal(me.gun,1);
- assert.equal(me.ammo[1],12);assert(me.safeUntil>clock);assert.equal(me.heat,25);
- clock++;reset(ravagerId);q.armor=0;
- damage(q,me,80);assert(executable(q));quickFang();assert(q.dead);assert.equal(me.hp,70);
+ damage(q,me,power[1]);quickFang();assert(me.finish&&!q.dead);
+ for(let i=0;i<20;i++)tick(.02);
+ assert(q.dead&&q.executed);assert.equal(me.hp,45);assert.equal(me.gun,1);
+ assert.equal(me.ammo[1],12);assert(me.finish.landed);assert.equal(me.heat,35);
+ for(let i=0;i<13;i++)tick(.02);assert(!me.finish);clock++;reset(ravagerId);q.armor=0;
+ damage(q,me,80);assert(executable(q));quickFang();for(let i=0;i<32;i++)tick(.02);assert(q.dead);assert.equal(me.hp,70);
  clock++;reset(veilId,3);q.charging=clock+.5;me.gun=1;damage(q,me,14);
  assert.equal(q.charging,0);assert(q.cool>=1);
  reset(bastionId,3);look=-.1;damage(q,me,14);
@@ -22,8 +24,8 @@ simulate(`
  reset(impId,3);hook(true);assert.equal(me.hook,q);
  for(let i=0;i<30;i++)drive(me,.01,0,0,false);
  hook(false);assert(me.vx>4&&!me.hook);
- airDash(me,1,0,0);damage(q,me,14);assert(me.refunded&&!me.dash);
- reset(impId,3);airDash(me,1,0,0);damage(q,me,14);assert(me.dash);
+ airDash(me,1,0,0);damage(q,me,14);damage(q,me,14);assert(me.refunded&&!me.dash);
+ reset(impId,3);airDash(me,1,0,0);damage(q,me,14);damage(q,me,14);assert(me.dash);
  gainHeat(100);assert(frenzy()&&me.blast);reset(impId);quickFang();assert(!me.blast);
  clock+=10;reset(ravagerId);tick(.01);assert(!frenzy()&&!me.heat);
  me.gun=0;me.armor=0;q.hp=10;q.armor=0;damage(q,me,63);assert.equal(me.armor,15);
@@ -41,9 +43,9 @@ simulate(`
   assert.equal(finishTarget(me),q);
   quickFang();assert(me.finish&&!q.dead&&me.blast);
   tick(.02);assert(me.x>3.5&&me.x<4.1&&!q.dead);
-  for(let i=0;i<8;i++)tick(.02);
-  assert(q.dead&&q.executed&&!me.finish&&me.blast);
-  assert.equal(me.hp,55);assert(showingSlash(me)&&me.cut>clock);
+  for(let i=0;i<19;i++)tick(.02);
+  assert(q.dead&&q.executed&&me.finish.landed&&me.blast);
+  assert.equal(me.hp,55);assert(!showingSlash(me)&&me.cut>clock);
   assert(dist(q,me)>.6&&dist(q,me)<=weaponRange[fang]);
   assert(learnedMoves.has('execute')&&!learnedMoves.has('blast'));
   particles=[];killSpray(q);const spraySize=particles.length;
@@ -71,8 +73,8 @@ simulate(`
  q.x=7.5;
  const pose=q.anim;tick(.01);assert.equal(q.anim,pose);
  clock=q.stagger-.001;quickFang();assert(me.finish);
- for(let i=0;i<10;i++)tick(.02);
- assert(q.executed&&q.dead&&me.cut>clock&&!me.finish,'A last-frame press completes the dash');
+ for(let i=0;i<20;i++)tick(.02);
+ assert(q.executed&&q.dead&&me.cut>clock&&me.finish.landed,'A last-frame press completes the dash');
  const pack=enemyDrops.find(d=>d.k==='i');
  assert.equal(pack.gun,5,'Drop matches the equipped gun, even when another gun needs more ammo');
  assert.equal(me.ammo[1],12,'Keep the normal melee refill');
@@ -81,7 +83,7 @@ simulate(`
  for(let i=0;i<24;i++)tick(.02);
  assert(!enemyDrops.includes(pack));assert.equal(me.ammo[5],11);
  spawn(me,{x:1.5,y:2.5});q.id=impId;spawn(q,{x:2.5,y:2.5});
- me.angle=0;enemyDrops=[];quickFang();
+ me.angle=0;enemyDrops=[];damage(q,me,14);quickFang();for(let i=0;i<20;i++)tick(.02);
  assert(q.executed&&me.hp===100);
  assert.deepEqual(enemyDrops.map(d=>d.k),['h'],'Even at full supplies a glory kill leaves a pack');
  console.log('Six-meter glory kill, late input, matching ammo and guaranteed full-supply loot passed')
@@ -97,19 +99,25 @@ simulate(`
  arena.input('peer',[0,0,0,0,0,1|quickBit,0,0]);
  arena.input('peer',[0,0,0,Math.PI,0,1,0,0]);tick(.02);
  assert(p.finish&&arena.snapshot().meleeLocks.includes(p.slot));
- for(let i=0;i<8;i++)tick(.02);
+ const rushing=arena.snapshot();
+ for(let i=0;i<20;i++)tick(.02);
  assert(q.dead&&p.hp===60&&p.cut>clock);
  assert(enemyDrops.some(d=>d.k==='h'&&dist(d,q)<.01));
  const after=arena.snapshot();assert.deepEqual(after.executions,[q.slot]);
  assert(arena.receive('peer',before));
+ assert(arena.receive('peer',rushing));assert(me.finish&&!me.finish.landed);
+ const row=rushing.finishes[0];
+ for(const finishes of [[row,row],[[q.slot,p.slot,4,0]],[[p.slot,q.slot,4,1]],[[p.slot,q.slot,5,0]]]){
+  assert(!arena.receive('peer',{...rushing,finishes}))
+ }
  assert(!arena.receive('peer',{...after,executions:[p.slot]}));
  assert(!arena.receive('peer',{...after,executions:[q.slot,q.slot]}));
- assert(arena.receive('peer',after));assert(me.meleeLocked&&learnedMoves.has('execute'));
+ assert(arena.receive('peer',after));assert(me.finish.landed&&me.meleeLocked&&learnedMoves.has('execute'));
  assert(enemyDrops.some(d=>d.k==='h'),'The arena sends the guaranteed medkit');
  const bloodCount=()=>particles.filter(b=>b.c==='#ff1b19').length;
  const count=bloodCount();assert(count>30);
  assert(arena.receive('peer',after));assert.equal(bloodCount(),count);
- assert(arena.receive('peer',{...after,executions:undefined,meleeLocks:undefined,campers:undefined}));
+ assert(arena.receive('peer',{...after,finishes:undefined,executions:undefined,meleeLocks:undefined,campers:undefined}));
  console.log('Arena lunge honors the press direction, validates cues and emits one execution burst')
 `);
 
@@ -226,7 +234,7 @@ simulate(`
  startMatch();const q=players[1];players=[me,q];
  spawn(me,{x:18.5,y:2.5});spawn(q,{x:35.5,y:2.5});
  q.immune=0;me.ammo=capacities.slice();me.gun=3;me.cool=0;
- shoot(me,0);advanceRails(1);assert(q.dead);
+ shoot(me,0);advanceRails(1);assert(executable(q)&&q.hp===1);
  players=[me];me.gun=2;me.cool=0;shoot(me,0);
  const rocket=orbs[0];
  for(let i=0;i<150;i++)tick(1/90);
@@ -362,7 +370,7 @@ simulate(`
   spawn(me,lane);me.immune=me.cool=me.armor=me.angle=0;me.hp=50;
   spawn(q,{x:7.5,y:2.5});
   for(let i=0;i<10;i++){clock+=.02;drive(me,.02,1,0,true)}
-  assert(mobile(me));me.mag[1]=1;me.ammo[1]=8;
+  assert(mobile(me));q.hp=14;me.mag[1]=1;me.ammo[1]=8;
   shoot(me,0);
   assert(q.dead);assert.equal(me.hp,55);assert.equal(me.mag[1],1);
   assert.equal(me.ammo[1],8);assert.equal(me.cool,cooldown[1]);
@@ -371,7 +379,7 @@ simulate(`
   assert.equal(q.hp,82);q.hp=1;me.cool=0;shoot(me,0);
   assert(q.dead);assert.equal(me.hp,64);assert.equal(me.hookReady,0);
   spawn(q,{x:7.5,y:2.5});damage(me,q,50);
-  assert.equal(me.hp,34);assert(!me.safeUntil);
+  assert.equal(me.hp,34);assert(!me.finish);
   clock+=2;assert(pinned(me)&&!mobile(me));
   damage(me,q,50);assert(me.dead);
   spawn(me,{x:m===1?3.24:1.24,y:2.5});me.angle=Math.PI;
@@ -438,15 +446,16 @@ simulate(`
  spawn(p,{x:3.5,y:1.5});p.hp=35;p.armor=0;p.ammo[1]=5;p.immune=0;
  reset(monster,ravagerId);damage(monster,p,80);
  assert(executable(monster));assert.equal(arena.snapshot().openings.length,1);
- damage(monster,p,45,false,{gun:fang});
+ p.angle=0;quickStrike(p);clock+=.4;advanceFinish(p,.02);
+ clock+=.24;advanceFinish(p,.02);assert(!p.finish);
  assert.equal(p.hp,60);assert.equal(p.ammo[1],17);assert.equal(p.heat,35);
  reset(me,ravagerId);damage(me,p,80);assert(!executable(me)&&!me.stagger);
  damage(p,me,10);assert.equal(p.hp,50);
  damage(me,p,45,false,{gun:fang});
  assert.equal(p.hp,50);assert.equal(p.heat,75);
- reset(monster,impId);damage(monster,p,80,false,{gun:0});
+ reset(monster,impId);monster.hp=14;damage(monster,p,80,false,{gun:0});
  assert.equal(p.armor,15);assert.equal(p.heat,100);
- reset(monster,impId);damage(monster,p,80,false,{gun:0});
+ reset(monster,impId);monster.hp=14;damage(monster,p,80,false,{gun:0});
  assert(frenzy(p)&&p.blast&&!frenzy(me));
  const state=JSON.parse(JSON.stringify(arena.snapshot()));
  assert(arena.receive('peer',state));assert(frenzy()&&me.blast&&me.heat===100);
@@ -917,3 +926,42 @@ simulate(`
   console.log('Middle click, hold R, cancellation, simultaneous fire and stationary grapple heartbeat passed')
  `)
 }
+
+simulate(`
+ // Only the contextual quick strike can award an execution, even at contact.
+ startMatch();clock=3;drops=[];
+ const q=players[1];players=[me,q];
+ function reset(distance=1){
+  spawn(me,{x:1.5,y:2.5});q.id=impId;spawn(q,{x:1.5+distance,y:2.5});
+  me.angle=me.cool=me.immune=me.armor=0;me.hp=40;enemyDrops=[];clock++
+ }
+ reset();assert(!finishTarget(me));quickFang();
+ assert(q.dead&&!q.executed&&!me.finish&&!me.cut&&me.hp===40&&me.heat===10);
+ assert(!notice.includes('GLORY KILL')&&!enemyDrops.length);
+ reset();damage(q,me,14);clock=q.stagger;quickFang();
+ assert(q.dead&&!q.executed&&!me.cut&&me.hp===40);
+ reset();damage(q,me,14);assert(finishTarget(me));me.gun=fang;shoot(me,0);
+ assert(q.dead&&!q.executed&&!me.cut&&me.hp===40);
+ reset();damage(q,me,14);me.angle=Math.PI;gainHeat(100);quickFang();
+ assert(q.dead&&me.slam&&!q.executed&&!me.cut&&!me.finish);
+ reset(6.01);damage(q,me,14);quickFang();
+ assert(!me.finish&&!q.dead&&executable(q));
+ reset();q.z=.66;damage(q,me,14);assert(!finishTarget(me));
+ q.z=0;q.immune=1;assert(!finishTarget(me));
+ reset();me.gun=0;me.ammo[0]=6;shoot(me,0);
+ assert(q.hp===1&&executable(q),'All pellets count as one opening shot');
+ reset();damage(q,me,999,true);assert(executable(q)&&q.hp===1);
+ reset(6);damage(q,me,14);me.frostUntil=clock+1;quickFang();
+ assert(me.finish&&!q.dead);
+ const rival={peer:'other',x:me.x,y:me.y,z:0,angle:0,gun:0};
+ assert(!finishTarget(rival),'Two pilots cannot grab the same monster');
+ for(let i=0;i<37;i++)tick(.01);
+ assert(!q.dead&&!me.cut);
+ damage(me,rival,999,true);assert.equal(me.hp,40);
+ for(let i=0;i<5;i++)tick(.01);
+ assert(me.finish.landed&&q.executed&&me.hp===65);
+ damage(me,rival,999,true);assert.equal(me.hp,65);
+ for(let i=0;i<22;i++)tick(.01);
+ assert(!me.finish);damage(me,rival,5);assert.equal(me.hp,60);
+ console.log('Only in-range stunned targets trigger executions, with protection from rush through release')
+`);

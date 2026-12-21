@@ -460,92 +460,16 @@ function stud(x,y){rect(x-1,y-1,3,3,'#140f12');rect(x-1,y-1,2,2,'#766962');rect(
 // Build the first map only when a player heads into a match. Keep the
 // original texture seed independent of menu animations and other sprites.
 const cathedralSeed=seed;
-function paintCathedral(layout){
-const previousSeed=seed;
-seed=cathedralSeed;
-const cathedral={};
-for(let kind of '#PWBTf~d'){
- g=surface(64,128);rect(0,0,64,128,'#211b20');
- for(let y=0;y<128;y+=8)for(let x=-(y%16?12:0);x<64;x+=24){
- let v=floor(64+rng()*30);
- bevel(x,y,24,8,'#796960',rgb(v+5,v-3,v-3),'#2d2529');
- rect(x+1,y+1,22,1,'#ffecdb10');rect(x+1,y+6,22,1,'#10090c55');
- for(let j=0;j<12;j++)rect(x+rng()*21,y+rng()*6,rng()*4,1,rng()<.5?'#180f1544':'#e3cfb122')
- }
- if(kind=='P'||kind=='T'){
- for(let x=0;x<64;x+=16){
- bevel(x,0,16,128,'#a39484','#443e40','#110e13');
- bevel(x+3,0,10,128,'#726864','#28252b','#151116');
- rect(x+6,0,4,128,'#141116');
- for(let y of [26,88]){rect(x+7,y,2,17,'#bc3b17');rect(x+7,y+2,1,13,'#ffae43')}
- }
- for(let y of [0,11,53,64,106,117]){bevel(0,y,64,11,'#aa8e75','#574c49','#1b1314');for(let x=4;x<64;x+=11)stud(x,y+5)}
- if(kind=='T'){
- for(let x of [1,54]){rect(x,16,9,92,'#3b1715');rect(x+2,17,5,90,'#fd400c');rect(x+3,18,3,88,'#ffcc42');rect(x+4,20,1,83,'#fff6b8')}
- rect(15,35,34,43,'#18131b');skull(32,56,1.8,'#b69067','#ff2600');
- }
- }
- if(kind=='W'){
- for(let x=4;x<64;x+=20){
- poly('#23191b',x,92,x,41,x+8,26,x+16,41,x+16,92);
- poly(gradient(33,57,'#660c08','#ff4200','#ffde54'),x+3,89,x+3,42,x+8,33,x+13,42,x+13,89);
- rect(x+7,36,2,54,'#2a171c');for(let y of [50,70,83])rect(x+2,y,12,2,'#21151b')
- }
- bevel(0,91,64,6,'#a6947d','#574543','#23191e')
- }
- if(kind=='B'){
- poly('#250d12',9,0,57,0,57,83,34,107,9,83);
- poly('#901420',10,0,54,0,54,80,32,104,10,80);
- for(let x=11;x<=53;x++){let v=sin(x*.48)*20+sin(x*.18)*19;rect(x,0,1,102-abs(x-32),rgb(133+v,13+v*.14,25+v*.2))}
- for(let i of [-1,1]){rect(31+i*18,0,2,80,'#c38b4e');line(32+i*18,79,32,97,'#c38b4e',2)}
- skull(32,55,1.7,'#f5c57a','#570708');poly('#e8aa50',28,70,36,70,32,87);
- }
- if('#BW'.includes(kind))for(let y of [0,8,113,121]){bevel(0,y,64,7,'#a08a78','#494041','#211b20');for(let x=5;x<64;x+=18)stud(x,y+3)}
- if(kind=='f'||kind=='d'){
- for(let x=0;x<64;x+=32)for(let y=0;y<64;y+=32){
- let v=53+rng()*20;bevel(x,y,32,32,'#696364',rgb(v,v-3,v),'#231c24');
- for(let k=0;k<32;k++)rect(x+1+rng()*25,y+1+rng()*28,rng()*5,1+rng(),rng()<.5?'#aea6961a':'#140f191a');
- if(kind=='d'){bevel(x+1,y+1,30,30,'#8a6f59','#363039','#17131c');for(let i=4;i<29;i+=4){rect(x+4,y+i,24,2,'#150c0b');rect(x+5,y+i,22,1,'#ba4116')}stud(x+2,y+2);stud(x+29,y+29)}
- }
- }
- if(kind=='~')for(let x=0;x<64;x++)for(let y=0;y<64;y++){
- let v=sin(x*.26+sin(.4*y))+sin(y*.43+sin(x*.32))+rng();
- rect(x,y,1,1,v>1.8?'#fff575':v>.9?'#ff9a19':v>0?'#f84a08':v>-.4?'#c2260b':'#651411')
- }
- cathedral[kind]=grain(g,20)
-}
-g=surface(1536,256);
-rect(0,0,1536,256,gradient(25,190,'#230d25','#800d26','#ff310c','#ff921a','#ffd269'));
-for(let i=0;i<1850;i++){
- let x=rng()*1536,y=rng()*170,w=4+rng()*64;
- poly(rng()<.5?'#370b2lightSize':'#ff521617',x,y,x+w,y-2,x+w*1.6,y-2,x+w*.4,y+2+rng()*6)
-}
-for(let j of [192,920,1350]){glow(j,135,94,'#ff8b16');circ(j,135,29,'#ffe488');circ(j-3,130,26,'#460f22')}
-for(let j=0;j<3;j++){
- let c=['#be3021','#731022','#2d0b19'][j],v=0;
- for(let x=0;x<1536;x++){
- v=clamp(v+rng()*6-3,-14,14);
- let y=176+j*20+sin(x/43)*15+sin(x/15)*8+v;
- rect(x,y,1,100,c);
- if(rng()<.025){
- let w=4+floor(rng()*6),h=10+rng()*53;
- rect(x-w,y-h,w*2,h+30,c);poly(c,x-w-2,y-h+2,x,y-h-23,x+w+2,y-h+2);
- for(let i=-1;i<=1;i++)rect(x+i*3,y-h+6,1,rng()*10,'#ff6c14')
- }
- }
-}
-layout.art={tex:cathedral,horizon:grain(g,11)};g=ctx;
-seed=previousSeed
-}
 let scenery,combatHint;
-function environment(ice){
+function environment(theme){
  const previous=g,previousSeed=seed;
- seed=ice?81729:43176;
+ seed=theme===0?cathedralSeed:theme===1?81729:43176;
  function paint(w,h,draw,noise){
   g=surface(w,h);draw();return grain(g,noise)
  }
  try{
-  return scenery.createEnvironment(ice,{paint,rect,poly,gradient,line,bevel,glow,circ,stud,txt,rng})
+  const draw={paint,rect,poly,gradient,line,bevel,glow,circ,stud,txt,rng,skull,rgb,clamp};
+  return theme===0?scenery.createCathedral(draw):scenery.createEnvironment(theme===1,draw)
  }finally{g=previous;seed=previousSeed}
 }
 // Only the renderer needs a light field. Bake it once per visited map.
@@ -1434,6 +1358,7 @@ const arena={
   feed=feed.filter(h=>players.includes(h.p)&&players.includes(h.q));
   for(const p of players){
    if(p.target&&!players.includes(p.target))p.target=null;
+   if(p.finish&&!players.includes(p.finish.target))p.finish=null;
    if(p.hook&&!p.hook.fixed&&!players.includes(p.hook))p.hook=null;
    if(p.killedBy&&!players.includes(p.killedBy))p.killedBy=null
   }
@@ -1573,6 +1498,8 @@ const arena={
      .map(({slot,discharge:d})=>[slot,d.at,d.gun,d.left]),
     meleeLocks:players.filter(p=>p.peer&&!p.dead&&(p.finish||p.ready?.[fang]>clock||p.meleeLocked)).map(p=>p.slot),
     campers:players.filter(p=>p.peer&&!p.dead&&camping(p)).map(p=>p.slot),
+    finishes:players.filter(p=>p.peer&&p.finish&&(p.finish.landed||!p.finish.target.dead))
+     .map(({slot,finish:f})=>[slot,f.target.slot,quant(f.start),+f.landed]),
     executions:players.filter(q=>q.dead&&q.executed).map(q=>q.slot),
     slams:players.filter(p=>p.peer&&p.slam&&clock-p.discharge.at<.24).map(p=>p.slot),
     dashRefunds:players.filter(p=>p.peer&&p.refunded&&p.air).map(p=>p.slot),
@@ -1657,6 +1584,7 @@ const arena={
     paints|=1<<p.color;tags.add(tag)
    }
    if(!peer&&id===skeletonId&&tag===impTag)p.id=impId;
+   if(!peer)p.spawnHealth=p.id===impId?2*level.roster.arsenal[1].power:100;
    for(let i=0;i<packed.length;i++)p[packed[i]]=v[i];
    p.recovery=s.recovery?.[next.length];
    if(sky)[p.x,p.y,p.z]=air;
@@ -1786,6 +1714,17 @@ const arena={
   if(!cue(s.meleeLocks,'meleeLocked',livePilot)||!cue(s.campers,'camped',livePilot)||
      !cue(s.executions,'executed',q=>q.dead&&!q.peer)||
      !cue(s.slams,'slam',p=>p.discharge?.gun===fang))return false;
+  const finishes=s.finishes??[],claimed=new Set();
+  if(!Array.isArray(finishes)||finishes.length>next.length)return false;
+  for(const row of finishes){
+   if(!finiteList(row,4))return false;
+   const [slot,victim,start,landed]=row,p=bySlot(slot),q=bySlot(victim),age=s.t-start;
+   if(!p?.peer||p.dead||p.finish||!q||q.peer||claimed.has(q)||start<0||age<0||
+      age>gloryDuration+.001||![0,1].includes(landed)||
+      (landed?!q.executed||age<gloryImpact-.001:q.dead||!(q.stagger>=s.t)||age>gloryImpact+.001))return false;
+   p.finish={target:q,start,landed:!!landed,age};
+   claimed.add(q)
+  }
   const airDashes=s.airDashes??[];
   if(!Array.isArray(airDashes)||airDashes.length>next.length)return false;
   for(const entry of airDashes){
@@ -1957,7 +1896,7 @@ const arena={
     else local.dash=me.dash
    }
    if(local.markerLeft)hit=local.markerLeft;
-   if(!raised.has(local.slot)&&free(me.x,me.y)&&local.lift!==3&&me.lift!==3&&dist(me,local)<1.1){
+   if(!local.finish&&!raised.has(local.slot)&&free(me.x,me.y)&&local.lift!==3&&me.lift!==3&&dist(me,local)<1.1){
     const x=local.x+.55*(me.x-local.x),y=local.y+.55*(me.y-local.y);
     if(local.z<=headroom(x,y,local.z,level)&&standingZ(x,y,level,playerRadius,local.z)<=local.z+.181){
      local.x=x;local.y=y
@@ -2026,8 +1965,10 @@ const arena={
    if(p===local){
     if(old.camped&&!p.camped&&!p.dead&&p.deaths===old.deaths)learnedMoves.add('move');
     if(p.slam)learnedMoves.add('blast');
+    if(p.finish&&!p.finish.landed&&p.finish.start!==old.finish?.start)sound('jump',.8,null,me,1.35);
     if(p.cut>s.t&&p.cut!==old.cut){
-     learnedMoves.add('execute');sound('gib')
+     learnedMoves.add('execute');notify('GLORY KILL');
+     if(p.finish)finishSound(p.finish.target);else sound('gib')
     }
     const struck=p.incoming&&p.incoming.at!==old.incoming?.at;
     if(p.deaths===old.deaths&&!!p.dead===!!old.dead)p.flinch=old.flinch;
@@ -2168,7 +2109,8 @@ function predict(dt){
  for(const event of activity)event.t-=dt;
  while(activity.length&&activity[0].t<=0)activity.shift();
  me.angle=wrap(me.angle+dt*2.7*(+!!keys.ArrowRight-!!keys.ArrowLeft));
- if(!me.dead&&!winner&&!nextIn){
+ if(me.finish)me.finish.age=min(gloryDuration,(me.finish.age??0)+dt);
+ else if(!me.dead&&!winner&&!nextIn){
   drive(me,dt,+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown),+!!keys.KeyD-!!keys.KeyA,keys.ShiftLeft||keys.ShiftRight);
   gravity(me,dt)
  }
@@ -2344,7 +2286,7 @@ function spawnAngle(pos){
 function resetCombat(p){
  Object.assign(p,{heat:0,lastHeat:0,lastKill:-Infinity,frenzyUntil:0,blast:false,
    hookDown:false,hookRequest:false,hookEnd:0,pendingHook:0,grappleExit:null,
-   cable:null,hook:null,hookReady:0,fixedHook:false,wallUsed:false,glide:0,carryUntil:0,speedUntil:0,safeUntil:0,cut:0,freeze:0})
+   cable:null,hook:null,hookReady:0,fixedHook:false,wallUsed:false,glide:0,carryUntil:0,speedUntil:0,cut:0,freeze:0})
 }
 function spawn(p,start,population=populationSize()){
  p.slam=p.executed=p.hunting=false;p.shove=p.finish=p.post=p.lane=null;
@@ -2364,7 +2306,7 @@ function spawn(p,start,population=populationSize()){
  const ammo=[0,capacities[1],0,0,0,0];
  // Keep the starting health cap for the entire life, even if the roster changes.
  const bonus=player&&room?round(25*clamp((population-arenaMinimum)/(32-arenaMinimum))):0;
- const hp=imp?power[1]:100+2*bonus,armor=player?25+bonus:botRoles[p.id??skeletonId].armor;
+ const hp=imp?2*power[1]:100+2*bonus,armor=player?25+bonus:botRoles[p.id??skeletonId].armor;
  p.spawnHealth=hp;p.recovery=0;
  const immune=player?spawnShield:imp?0:start?.7:1.35;
  Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp,armor,salvo:0,rush:0,dodge:0,vx:0,vy:0,dead:0,angle:spawnAngle(pos),cool:.28,immune,gun:1,owned:1<<1,ammo,pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:-1,lastGun:null,think:0,strafe:1,react:.6});
@@ -2391,7 +2333,7 @@ function preparePlayer(id,avatar){
 // Local combat has no input or score path to the multiplayer arena.
 const solo=p=>!room&&p===me&&!!p;
 const frenzy=(p=me)=>p?.frenzyUntil>clock;
-const executable=q=>!human(q)&&!q.dead&&q.immune<=0&&(q.id===impId&&q.hp<=power[1]||q.stagger>clock);
+const executable=q=>!human(q)&&!q.dead&&q.immune<=0&&q.stagger>clock;
 function gainHeat(n,p=me){
  if(!human(p)||p.dead||frenzy(p))return;
  p.lastHeat=clock;
@@ -2581,23 +2523,34 @@ function quickFang(){
  }
  quickStrike(me)
 }
-const gloryRange=6,glorySpeed=28;
+const gloryRange=6,glorySpeed=28,gloryImpact=.38,gloryDuration=.62;
 // Prefer the stunned monster closest to the crosshair. Only E can start a
 // lunge, and only the simulation decides which target it can reach.
 function finishTarget(p){
  let best,score=Infinity;
  for(const q of players){
-  if(!(q.stagger>clock)||!executable(q)||abs(q.z-p.z)>.65)continue;
+  if(!executable(q)||abs(q.z-p.z)>.65)continue;
   const d=dist(p,q),angle=abs(wrap(atan2(q.y-p.y,q.x-p.x)-p.angle));
   if(d>gloryRange||angle>Math.PI/4||angle+d*.08>=score||!sight(p,q))continue;
   if(d>weaponRange[fang]&&!clearPull(p,q.x,q.y,q.z))continue;
+  if(players.some(other=>other.finish?.target===q))continue;
   best=q;score=angle+d*.08
  }
  return best
 }
+function finishSound(q){
+ sound('thump',1.45,null,me,q.id===bastionId?.65:.85);
+ sound(q.id===skeletonId?'shatter':'gib',1,null,me,.76);
+ if(q.id!==impId&&q.id!==bastionId)sound('slash',.85,null,me,.9)
+}
 function advanceFinish(p,dt){
- const q=p.finish.target,d=dist(p,q);
- if(!players.includes(q)||!executable(q)||!sight(p,q)||abs(q.z-p.z)>.65||clock>p.finish.until){
+ const f=p.finish,q=f.target,age=clock-f.start;
+ if(f.landed){
+  if(age>=gloryDuration)p.finish=null;
+  return
+ }
+ const d=dist(p,q);
+ if(!players.includes(q)||!executable(q)||!sight(p,q)||abs(q.z-p.z)>.65||d>gloryRange){
   p.finish=null;return
  }
  // Sweep the normal player collider in short steps, including on slow frames.
@@ -2606,27 +2559,35 @@ function advanceFinish(p,dt){
   const dx=(q.x-p.x)*step/(n*d),dy=(q.y-p.y)*step/(n*d);
   for(let i=0;i<n;i++)move(p,dx,dy)
  }
- if(dist(p,q)<=weaponRange[fang]&&sight(p,q)){
-  p.finish=null;quickStrike(p,q)
+ if(age>=.21&&(dist(p,q)>weaponRange[fang]||!sight(p,q)||abs(q.z-p.z)>.65)){
+  p.finish=null;return
  }
+ if(age<gloryImpact)return;
+ // Only a confirmed grab can execute. A normal blade or blast never takes
+ // this path, even if it happens to kill a staggered secondary target.
+ damage(q,p,q.hp+q.armor,false,{gun:fang,quickGun:f.gun,execution:true,air:p.air});
+ if(!q.dead||!q.executed){p.finish=null;return}
+ f.landed=true;
+ p.ready[fang]=f.start+gloryDuration;
+ if(solo(p))finishSound(q)
 }
-function quickStrike(p,target){
+function quickStrike(p){
  if(p.dead||p.finish||p.ready[fang]>clock)return;
- target??=finishTarget(p);
- if(target&&dist(p,target)>weaponRange[fang]){
+ const target=finishTarget(p);
+ if(target){
   resetTrigger(p);
-  p.finish={target,until:clock+.25};
-  // Honor a press on the last frame of the stun through the approach.
-  target.stagger=max(target.stagger,p.finish.until+.01);
-  p.hook=p.cable=p.grappleExit=null;
-  p.vx=p.vy=0;
+  p.finish={target,start:clock,gun:p.gun,landed:false};
+  // Keep the accepted last frame of a stun through the impact tick.
+  target.stagger=max(target.stagger,clock+gloryImpact+.1);
+  p.hook=p.cable=p.grappleExit=p.shove=null;
+  p.vx=p.vy=0;p.slam=false;p.immune=0;
   if(p.dash)p.dash.t=0;
-  if(solo(p))sound('jump',.6);
+  if(solo(p))sound('jump',.8,null,me,1.35);
   return
  }
  const gun=p.gun,cool=p.cool;
  resetTrigger(p);p.gun=fang;p.cool=0;if(p===me)swap=0;
- shoot(p,p.angle,0,{finisher:target,quickGun:gun});
+ shoot(p,p.angle,0,{quickGun:gun});
  if(gun!==fang){
   p.gun=gun;p.lastGun=fang;p.cool=max(cool,.18)
  }
@@ -2680,8 +2641,7 @@ function rewardKill(p,q,gun,aerial,execution){
   if(execution){
    if(solo(p))learnedMoves.add('execute');
    p.hp=min(p.spawnHealth,p.hp+25);
-   p.safeUntil=clock+.38;p.cut=clock+.27;if(solo(p))flash=.21;
-   sound('gib',1,q);sound('slash',1,q);color='#ff5832'
+   p.cut=clock+(gloryDuration-gloryImpact);color='#ff5832'
   }else color='#ffd46d';
   if(solo(p))notify([execution?'GLORY KILL':weaponNames[fang],ammo].filter(Boolean).join(' / '))
  }else if(gun===0&&dist(p,q)<2.6){
@@ -2692,7 +2652,7 @@ function rewardKill(p,q,gun,aerial,execution){
  }
  gainHeat(10+(aerial?15:0)+(execution?15:0)+(clock-p.lastKill<=3?20:0),p);
  p.lastKill=clock;
- if(solo(p)&&opts.shake&&(execution||gun===2||gun===3||gun===0))p.freeze=.04;
+ if(solo(p)&&opts.shake&&(gun===2||gun===3||gun===0))p.freeze=.04;
  return upgrade
 }
 // Line up the opening swarm ahead of each player. Only the opening
@@ -2781,7 +2741,7 @@ function sight(a,b,offset=.54){
 }
 function free(x,y,r=playerRadius,tiles=map){return !(wall(x-r,y-r,tiles)||wall(x+r,y-r,tiles)||wall(x-r,y+r,tiles)||wall(x+r,y+r,tiles))}
 function move(p,dx,dy,guardEdge=false){
- if(chilled(p)){dx*=frostSpeed;dy*=frostSpeed}
+ if(!p.finish&&chilled(p)){dx*=frostSpeed;dy*=frostSpeed}
  for(let q of players)if(p!==q&&!q.dead&&abs(p.z-q.z)<.87){
  let d=dist(q,p);if(d>0&&d<.62){let f=(.62-d)*.13/d;dx+=(p.x-q.x)*f;dy+=(p.y-q.y)*f}
  }
@@ -3348,6 +3308,7 @@ function boltImpact({x,y,z}){
 // Notices are either status text or a control prompt with an action.
 function notify(s){notice=s;noteTime=1.5}
 function leaveRemains(p,t){
+ if(p.executed)return;
  corpses.push({x:p.x,y:p.y,z:surfaceZ(p.x,p.y,activeLevel,p.z),startZ:p.z,lifetime:t,angle:p.angle,id:p.id,suit:p.suit,peer:p.peer,slot:p.slot,color:p.color,gun:p.gun,hitAngle:p.hitAngle,broken:p.broken,t})
 }
 function earnRecovery(p,q,shot,amount){
@@ -3385,10 +3346,10 @@ function advanceFlinch(dt){
 }
 function damage(q,p,value,lethal=empowered(p),shot=p){
  if(!hostile(p,q,shot.sourceId))return;
- if(winner||q.dead||empowered(q)||!human(p)&&q.safeUntil>clock||(q.immune>0&&!lethal))return;
+ if(winner||q.dead||q.finish||empowered(q)||(q.immune>0&&!lethal))return;
  const eligible=human(p)&&p!==q&&!p.dead&&(!shot.owner||shot.life===p.deaths);
  const local=eligible&&solo(p);
- const gun=shot.gun??p.gun,execution=eligible&&gun===fang&&!shot.pulse&&executable(q);
+ const gun=shot.gun??p.gun,execution=eligible&&shot.execution===true&&p.finish?.target===q&&executable(q);
  if(eligible){
   if(local)counterHit(q,gun,shot);
   if(gun!==fang&&shot.air&&mobile(p))value*=1.25;
@@ -3399,7 +3360,6 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
    gainHeat(10,p);if(local)alertFight('WEAPON COMBO')
   }
   hits.set(p,{life:p.deaths,gun,time:clock});q.regen=clock+2;
-  if(execution)value=q.hp+q.armor
  }
  if(lethal&&p!==q)value=q.hp+q.armor;
  // Limit sudden damage from a bot
@@ -3409,6 +3369,10 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
   value=min(skill.cap,value*skill.damage*(p.charged?1.9:1))*(mobile(q)?.8:1)
  }
  if(!lethal&&p!==q)value*=1-spawnGuard(q);
+ // A fresh swarm enemy survives its first shot, even a boosted rail or
+ // a full shotgun volley. Pellets are aggregated before damage is applied.
+ const openingShot=gun!==fang&&!human(q)&&q.id===impId&&q.hp===q.spawnHealth;
+ if(openingShot)value=min(value,q.hp-1);
  const absorb=crowned(q) ? .6 : .42;
  const v=round(value),save=min(q.armor,round(v*absorb));
  const dealt=min(v,q.hp+save);
@@ -3431,7 +3395,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
   p.marker=q.hp<=0?'#ffe660':save?'#52edff':'#ff4120';
   if(save&&!q.armor){spray(q.x,q.y,q.z+.6,'#72deff',18,4);sound('fracture',1,q);sound('shatter',.4,q)}
  }
- if(eligible&&!human(q)&&q.hp>0&&q.hp<=q.spawnHealth*.25&&!q.stagger){
+ if(dealt>0&&q.hp>0&&!q.stagger&&(openingShot||eligible&&!human(q)&&q.hp<=q.spawnHealth*.25)){
   q.stagger=clock+1.6;q.rushLine=null;q.windup=q.charging=q.rush=q.threat=0;
  }
  const count=local?min(16,4+floor(v/10)):5;
@@ -3469,7 +3433,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
   if(!p.dead)earnedFrag(q,clock,aerial,pierced);
   smirk=1.35;notify(fragNotice(q));sound('frag');hit=.3;
  }
- // Choose before the instant melee refill, using the gun behind the quick slash.
+ // Use the weapon held when the grab started, before the melee refill.
  const equipped=shot.quickGun??p.gun;
  const glory=execution&&(equipped!==fang&&needsAmmo(p,equipped)?{k:'i',gun:equipped}:{k:'h'});
  const upgrade=eligible&&rewardKill(p,q,shot.pulse?-1:gun,aerial,execution);
@@ -3483,7 +3447,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  }
 }
 function selectGun(k){
- if(!me||me.dead||me.gun===k)return;
+ if(!me||me.dead||me.finish||me.gun===k)return;
  if(k!==fang&&!(me.owned&(1<<k))){notify('FIND '+weaponNames[k]);return}
  if(!available(me,k)){notify('NO AMMO');return}
  equip(me,k)
@@ -3506,7 +3470,7 @@ function equip(p,k){
  const delay=p.heat>=75 ? .055 : .105;
  resetTrigger(p);p.gun=k;p.cool=p.ready?max(delay,p.ready[k]-clock):delay;
  // A weapon picked up at the victim's feet must not erase the slash.
- if(p.cut>clock||p.slam&&p.burst>-.17){p.lastGun=fang;return}
+ if(p.slam&&p.burst>-.17){p.lastGun=fang;return}
  p.burst=-1;p.lastGun=null;
  if(p===me){swap=delay;sound('change')}
 }
@@ -3599,7 +3563,7 @@ function slamEffect(p,listener){
 }
 function shoot(p,a,charge=0,quick){
  const k=p.gun;
- if(p.dead||p.cool>0||winner||melee(p)||reloading(p))return;
+ if(p.dead||p.finish||p.cool>0||winner||melee(p)||reloading(p))return;
  if(k!==fang&&supply(p,k)<=0){
   if(human(p))equip(p,nextWeapon(p));
   return
@@ -3616,15 +3580,15 @@ function shoot(p,a,charge=0,quick){
  shotSound(p,me,left);
  if(p===me){kick=arsenal[k].recoil;if([0,2,3].includes(k))sound('thump')}
  if(k===fang){
-  const {finisher,quickGun}=quick??{};
-  const target=finisher||meleeTarget(p,a);
-  const victims=!finisher&&p.blast&&frenzy(p)?players.filter(q=>inBlast(p,q)):null;
+  const {quickGun}=quick??{};
+  const target=meleeTarget(p,a);
+  const victims=p.blast&&frenzy(p)?players.filter(q=>inBlast(p,q)):null;
   if(victims?.length){
    p.blast=false;p.slam=true;
    if(solo(p)){learnedMoves.add('blast');slamEffect(p,p)}
    for(const q of victims){
     damage(q,p,q===target?180:95,empowered(p),{gun:fang,quickGun,air:p.air,pulse:q!==target});
-    if(!q.dead){
+    if(!q.dead&&!q.finish){
      const angle=atan2(q.y-p.y,q.x-p.x);
      q.shove={x:cos(angle),y:sin(angle),t:.22}
     }
@@ -3659,8 +3623,8 @@ function pelletOffset(i,jitter){
 }
 // The same rotation maps the view rays into the world and points back
 // onto the screen. The lens never changes with the player's pitch.
-function lens(w,h,slope,shake=0){
- const f=max(w*.51,h*.77),mid=h*.51+shake,c=1/hypot(1,slope),s=slope*c;
+function lens(w,h,slope,shake=0,zoom=1){
+ const f=max(w*.51,h*.77)*zoom,mid=h*.51+shake,c=1/hypot(1,slope),s=slope*c;
  return {f,mid,c,s,
   project(forward,right,rise){
    const d=forward*c+rise*s;
@@ -3841,6 +3805,7 @@ function tick(dt){
  trigger(p,dt,mouse||keys.KeyJ,held);held=false
  }else if(p.peer)remote(p,dt);else bot(p,dt);
  if(human(p)||botRoles[p.id].movement!=='flying')gravity(p,dt);
+ if(p.finish)continue;
  if(powerDrop?.x!=null)claimPower(p);
  if(p!==me&&p.id===impId)continue;
  for(const d of drops)if(d.t<=0&&inReach(p,d)&&takeSupply(p,d))d.t=supplyDelay(d);
@@ -3896,7 +3861,7 @@ let frame,depth,pixels,rises,slopes,fw,fh,viewId=0;
 const viewProfiles=[];
 const resolution=renderScale(typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches);
 let reduced,depthAt,displayWidth,displayHeight;
-let bearingKeys,skyRows,cachedPitch,cachedMid;
+let bearingKeys,skyRows,cachedPitch,cachedMid,cachedF;
 const backdrop={};
 // Art follows activation, never speculative preparation of the next map.
 let drawEnemy,model,modelAspect,createPilotMotion;
@@ -4289,7 +4254,15 @@ function renderView(m,look,quality,warmCells){
  const ice=layout.theme===1,mill=layout.theme===2;
  const {tex,horizon}=layout.art;
  const pool=tex['~'],flow=ice?0:64*floor(clock*(mill?6:11));
- const camera=lens(w,h,look,opts.shake?kick*9:0);
+ const finish=!warmCells&&m.finish;
+ const age=finish?(finish.age??clock-finish.start):0;
+ const victim=finish?.target;
+ // Ease the view toward the grabbed monster without changing the player's aim.
+ const lock=finish?clamp(age/.14)*clamp((gloryDuration-age)/.115):0;
+ const facing=lock?m.angle+wrap(atan2(victim.y-m.y,victim.x-m.x)-m.angle)*lock:m.angle;
+ look*=1-lock;
+ const zoom=opts.shake&&finish?1-.19*clamp(age/.07)*clamp((.205-age)/.135):1;
+ const camera=lens(w,h,look,opts.shake?kick*9:0,zoom);
  const {f,mid,c,s}=camera;
  const rw=round(w*quality),rh=round(h*quality);
  const dx=w/rw,dy=h/rh;
@@ -4304,7 +4277,7 @@ function renderView(m,look,quality,warmCells){
   rises=new Float64Array(rh);slopes=new Float64Array(rh)
  }
  const fall=opts.shake&&m.dead&&m.flinch?m.flinch.age:.75;
- const buf=pixels,a=m.angle,cs=cos(a),sn=sin(a),
+ const buf=pixels,a=facing,cs=cos(a),sn=sin(a),
  velocity=walkSpeed(m),bob=sin(walk*2)*velocity*.0026,
  eye=warmCells?m.z+.55:cameraZ+.55-(m.dead?.33*deathFade(fall,.14,.66):0)+bob-(opts.shake?land:0);
  const stamp=++viewId,floorArt=tex.f,grateArt=tex.d;
@@ -4454,15 +4427,15 @@ function renderView(m,look,quality,warmCells){
  // Animated surfaces invalidate the image only if they were in the view.
  const cached=!dynamic&&backdrop.frame===frame&&backdrop.level===activeLevel&&
   backdrop.x===m.x&&backdrop.y===m.y&&backdrop.eye===eye&&backdrop.angle===a&&
-  backdrop.pitch===look&&backdrop.mid===mid&&
+  backdrop.pitch===look&&backdrop.mid===mid&&backdrop.f===f&&
   (backdrop.portal<0||backdrop.portal===portalStart)&&
   (backdrop.plate<0||backdrop.plate===(launchFrame>>1))&&
   (backdrop.flow<0||backdrop.flow===flow);
  if(!cached){
   backdrop.portal=backdrop.plate=backdrop.flow=-1;
-  const reuse=cachedPitch===look&&cachedMid===mid;
+  const reuse=cachedPitch===look&&cachedMid===mid&&cachedF===f;
   if(!reuse)skyRows.fill(0);
-  cachedPitch=look;cachedMid=mid;
+  cachedPitch=look;cachedMid=mid;cachedF=f;
   if(!s)levelView();else tiltedView();
   // With a level camera the bearing is constant down each column.
   // Walk the profile once and shade a whole visible span at a time.
@@ -4570,7 +4543,7 @@ function renderView(m,look,quality,warmCells){
    }
   }
   if(dynamic)backdrop.frame=backdrop.level=null;
-  else Object.assign(backdrop,{frame,level:activeLevel,x:m.x,y:m.y,eye,angle:a,pitch:look,mid});
+  else Object.assign(backdrop,{frame,level:activeLevel,x:m.x,y:m.y,eye,angle:a,pitch:look,mid,f});
  }
  if(warmCells)return;
  if(reduced){
@@ -4590,13 +4563,14 @@ function renderView(m,look,quality,warmCells){
  const x=p.x-m.x,y=p.y-m.y,forward=x*cs+y*sn,right=y*cs-x*sn;
  const point=camera.project(forward,right,z-eye);
  if(!point)return;
- const {X,Y,d}=point,s=f*size/d;
+ const {X,Y,d}=point,s=extra.fragment?min(h*.046,f*size/d):f*size/d;
  if(X+s<0||X-s>=w||Y+s<0||Y-s>=h)return;
  const base=extra.shadow&&camera.project(forward,right,surfaceZ(p.x,p.y,activeLevel,p.z??ground(p.x,p.y))-eye);
  list.push({X,Y,s,d,img,baseY:base?base.Y:Y,...extra})
  }
  const heights=actorHeights;
  for(const q of players)if(q!==m){
+  if(q===victim&&age>=.16)continue;
   if(q.rift){
    const {point,id}=q.rift,tier=botRoles[id].tier,height=heights[tier];
    const actor={...point,angle:spawnAngle(point),anim:0};
@@ -4698,7 +4672,8 @@ function renderView(m,look,quality,warmCells){
   const z=ice?4-(i*.478+clock*.79)%4:(i*.478+clock*.33)%3;
   if(abs(m.x-x)<7&&abs(m.y-y)<7)project({x:x+(ice?.38:.14)*sin(clock+i),y},z,ice?.022:.012,null,{color:ice?'#d7faffdb':i%2?'#ff8b38bc':'#ff421c9f'})
  }
- for(let p of particles)project(p,p.z,p.size,null,{color:p.c});
+ // Keep close-up fragments from covering the reward as they pass the eye.
+ for(let p of particles)project(p,p.z,p.size,null,{color:p.c,fragment:true});
  list.sort((a,b)=>b.d-a.d);
  g.save();g.beginPath();g.rect(0,0,w,h);g.clip();
  for(let {X,Y,s,d,img,q,corpse,light,pickup,shadow,color,aspect,baseY,rail,flip,rift,blast} of list){
@@ -4840,15 +4815,17 @@ function renderView(m,look,quality,warmCells){
  const bottom=h+round(size*3);
  if(m.heat>=25&&kick>.16)glow(w/2,h*.83,62*size,frenzy()?'#fd3429bc':'#ff922764');
  const recoil=round((visibleGun(m)===3?21:10)*size*kick)*(opts.shake?1:0);
- if(m.cut>clock){
-  const progress=1-(m.cut-clock)/.27;
-  scenery.bloodSplash(g,w,h,progress);
-  line(w*.18,h*(.12+progress*.5),w*.82,h*(.46+progress*.5),currentArt.flashes[0]+'99',6);
-  line(w*.18,h*(.12+progress*.5),w*.82,h*(.46+progress*.5),'#ffecbe',2)
+ if(finish){
+  // Wait for the authoritative hit before playing the dismemberment.
+  const pose=finish.landed?max(age,gloryImpact):min(age,gloryImpact-.015);
+  drawWeapon.execute(g,currentArt,palette(m),botRoles[victim.id].tier,w,h,pose,finish.landed,opts.shake,glow);
+  if(finish.landed)scenery.bloodSplash(g,w,h,clamp((pose-gloryImpact)/(gloryDuration-gloryImpact)))
  }
+ if(!finish||age<.09||finish.landed&&age>.515){
+ const lower=finish?clamp(min(age/.09,(gloryDuration-age)/.105)):0;
  const slashing=showingSlash(m);
  const motion=opts.shake?{walk,speed:velocity,now:viewTime,round:roundId,dashDuration,w,h}:null;
- const muzzle=drawWeapon(g,m,palette(m),h*.51,m.burst>0?0:swap,w/2,bottom+recoil,size,glow,slashing?fang:visibleGun(m),motion,reloadTime(m),
+ const muzzle=drawWeapon(g,m,palette(m),h*.51,m.burst>0?0:swap,w/2,bottom+recoil+h*lower,size,glow,slashing?fang:visibleGun(m),motion,reloadTime(m),
   holdsPower(m)?powerDrop.pickup:null);
  pickupAge=muzzle.pickupAge;
  if(players.some(p=>p.arc))drawLightning(camera,m,cs,sn,eye,muzzle.x,muzzle.y,size);
@@ -4858,6 +4835,7 @@ function renderView(m,look,quality,warmCells){
   const {x,y,z}=m.hook.pin||renderPose(m.hook),dx=x-m.x,dy=y-m.y;
   const target=camera.project(dx*cs+dy*sn,dy*cs-dx*sn,z+(m.hook.fixed?0:.54)-eye);
   scenery.drawCable(g,w,h,target,m.cable,glow,muzzle.glove)
+ }
  }
  if(flash>0){g.globalAlpha=flash;rect(0,0,w,h,'#ffcf50');g.globalAlpha=1}
  if(ouch>0){
@@ -4882,9 +4860,9 @@ function renderView(m,look,quality,warmCells){
   burn.addColorStop(0,'#ff00001e');burn.addColorStop(1,'#da0014ad');
   rect(0,0,w,h,burn);g.restore()
  }
- if((!room||canGrapple)&&(!hookHeld||clickUntil))ready=hookTarget(m,look);
- reticle(w,h,hit>0&&(m.marker||'#ff3e1b'));
- if(m.air&&m.gun===3&&m.charge>.1){
+ if(!finish&&(!room||canGrapple)&&(!hookHeld||clickUntil))ready=hookTarget(m,look);
+ if(!finish)reticle(w,h,hit>0&&(m.marker||'#ff3e1b'));
+ if(!finish&&m.air&&m.gun===3&&m.charge>.1){
   const count=railLineup(m,look),y=round(h*.51)-23;
   rect(w/2-18,y-6,36,12,'#150825dc');
   for(let i=0;i<3;i++){
@@ -5223,6 +5201,8 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
   g.drawImage(grapnel[+(p.hookReady<=clock)],362,5)
  }
  g.restore();
+ // Keep the grab clear of combat banners and pickup markers.
+ if(p.finish&&!arenaWaiting())return;
  const title=layouts[mapId].name,upcoming=layouts[nextMap()].name;
  const seconds=room?secondsLeft:floor(clock);
  const timer=floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
@@ -5301,8 +5281,7 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
  if(showHeat){
   const onlineMoves=!room||canGrapple;
   const wall=onlineMoves&&p.airJumped&&kickWall(p);
-  const target=meleeReady&&!p.blast&&meleeTarget(p,p.angle);
-  const hint=opts.tooltips&&combatHint(p,viewTime,pad.enabled,ready,wall,focus||target&&executable(target),meleeReady?p.frenzyUntil-clock:0,close,room?p.camped:camping(p));
+  const hint=opts.tooltips&&combatHint(p,viewTime,pad.enabled,ready,wall,focus,meleeReady?p.frenzyUntil-clock:0,close,room?p.camped:camping(p));
   scenery.drawCombatHud({rect,txt},p,W,h,clock,ready,hint,hookHeld&&!clickUntil)
  }
  if(showMap&&!arenaWaiting())automap();
@@ -5594,6 +5573,7 @@ function sound(name,vol=1,where=null,listener=me,pitch=1){
  const spatial=where&&where!==listener,t=ac.currentTime;
  let output=bus,balance=0;
  if(spatial){
+  if(listener.finish){vol*=.28;output=muffled}
   // Fade each short sample at its source. Cull distant bursts before tracing
   // cover or allocating Web Audio nodes, even on devices without stereo pan.
   const dx=where.x-listener.x,dy=where.y-listener.y,d2=dx*dx+dy*dy+(where.z-listener.z)**2;
@@ -5945,8 +5925,7 @@ async function prepareScenery(level){
  await yieldPaint();
  if(!layout.art){
   if(!residentMaps.has(id))return;
-  if(layout.theme===0)paintCathedral(layout);
-  else layout.art=environment(layout.theme===1);
+  layout.art=environment(layout.theme);
   await yieldPaint()
  }
  if(layout.theme!==1&&!lavaSea){

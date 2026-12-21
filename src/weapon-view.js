@@ -1,3 +1,4 @@
+import {drawExecution} from './execution-view.js';
 export {model,modelAspect} from './models.js';
 export {createPilotMotion} from './pilot-motion.js';
 import {equipment,pumpTravel} from './armory.js';
@@ -327,7 +328,7 @@ function slamFire(g,frame,glow){
  }
  g.restore()
 }
-function drawCut(g,cuts,frame,paint,fire,glow,carry,slam=false){
+function drawCut(g,cuts,frame,paint,glow,carry,slam=false){
  if(slam&&frame>=0&&frame<10){
   // Drive the raised chain down the center, then recoil into the usual grip.
   const drop=motionRise(frame,0,3),bounce=motionRise(frame,3,9);
@@ -353,9 +354,9 @@ function drawCut(g,cuts,frame,paint,fire,glow,carry,slam=false){
   g.save();g.globalAlpha=(10-frame)/7;
   g.beginPath();g.moveTo(143,-153);
   g.quadraticCurveTo(51,-170,-135,-61);g.quadraticCurveTo(51,-147,143,-153);
-  g.fillStyle='#ffebb9';g.fill();g.restore();
-  glow(12-(frame-3)*5,-116,50,fire+'9a');
-  weaponSparks(g,0,-116,frame-3,21,12,fire)
+  g.fillStyle='#e7f7ff';g.fill();g.restore();
+  glow(12-(frame-3)*5,-116,44,'#99c6eb75');
+  weaponSparks(g,0,-116,frame-3,16,10,'#d7f0ff')
  }
  return {x,y:7+carry.y-h*.7}
 }
@@ -704,7 +705,7 @@ export function createWeaponView(surface,collectibles){
     };
     const behind=weapon.blade||power&&pickup.kind==='PHANTOM';
     if(behind)grip();
-    const tip=weapon.blade?drawCut(layer,weapon.cuts,-1,paint,weapon.fire,glow,carry):
+    const tip=weapon.blade?drawCut(layer,weapon.cuts,-1,paint,glow,carry):
      drawGun(layer,weapon,gun,paint(side<0?weapon.leftHand:weapon.hand),-1,Infinity,
       -1,side,aim,paint,glow,carry,0,motion.now);
     if(!behind)grip();
@@ -755,7 +756,7 @@ export function createWeaponView(surface,collectibles){
       -.42+.52*brace-.26*hit*right-(.83+.41*right)*turn)
     }
    }
-   const tip=weapon.blade?drawCut(g,weapon.cuts,frame,paint,weapon.fire,glow,carry,player.slam):
+   const tip=weapon.blade?drawCut(g,weapon.cuts,frame,paint,glow,carry,player.slam):
     drawGun(g,weapon,gun,paint(side<0?weapon.leftHand:weapon.hand),live?frame:-1,live&&firing?age*20:Infinity,
      firing?progress*(gun===5?35:30):-1,side,aim,paint,glow,carry,player.charge||0,motion?.now??0);
    g.restore();
@@ -767,6 +768,9 @@ export function createWeaponView(surface,collectibles){
   if(grappling)muzzle.glove=paint(weapon.reload[player.cable.age<player.cable.cast*.78?0:5]);
   return muzzle
  }
+ drawWeapon.execute=(g,art,palette,tier,w,h,age,landed,shake,glow)=>{
+  drawExecution(g,art,painter(equipment[6],palette),tier,w,h,age,landed,shake,glow)
+ };
  drawWeapon.prepare=(gun,palette)=>{
   const weapon=equipment[gun],paint=painter(weapon,palette);
   paint(weapon.hand);
