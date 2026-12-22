@@ -4,6 +4,7 @@ import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 import {createInterface} from 'node:readline';
+import maps from '../src/arenas.json' with {type:'json'};
 import {connectRoom,endpoint} from '../src/room.js';
 import {verifySharedHost} from './shared-host.mjs';
 import {mkdtempSync,rmSync} from 'node:fs';
@@ -201,7 +202,7 @@ try{
   await until(()=>first[0].state?.p.length===12,'Extra Imp seats missing');
   const opening=first[0].state.p;
   const openingMap=first[0].state.m;
-  assert([0,1,2].includes(openingMap));
+  assert(maps[openingMap]);
   assert.equal(first[0].state.avatars[opening.findIndex(p=>p[1]===first[0].id)],35);
   assert.equal(first[0].state.colors[opening.findIndex(p=>p[1]===first[0].id)],17);
   const visitors=opening.filter(isPilot);
@@ -259,7 +260,7 @@ try{
   console.log('Input fallback and recovery passed. Primary samples',first[1].sockets[0].controls,
     'RPC samples by session',first[1].sockets.slice(1).map(s=>s.controls));
   if(duration>125000){
-    assert(first.every(ws=>ws.state.r===2&&ws.state.m===(openingMap+1)%3));
+    assert(first.every(ws=>ws.state.r===2&&ws.state.m===(openingMap+1)%maps.length));
     assert(finalScores?.length>0);
     assert.deepEqual(await scores(),finalScores);
     console.log('Stored high scores match the frag totals of round one');

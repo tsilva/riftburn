@@ -41,16 +41,28 @@ const lamps=[
    [86,61,88,62,88,61,89,59,89,77,88,61],[87,63,86,62,0,0,0,0,87,70]]
  ]
 ];
+// Mint eyes stay at the same anchor through the four stride poses.
+// The two separate front paintings move the face during an attack.
+lamps.push([
+ [[80,86],[98,90],[103,91],[80,86],[80,83]],
+ [[83,32],[99,35],[114,37],[86,35],[100,39]],
+ [[86,48],[92,47],[96,47],[85,65],[85,54]],
+ [[80,58],[93,58],[102,59],[80,55],[80,55]],
+ [[71,22],[85,22],[89,22],[78,23],[76,23]]
+].map(([front,angle,side,wind,hit])=>[front,angle,side].map((point,i)=>
+ Array.from({length:10},(_,pose)=>!i&&pose===7?hit:!i&&(pose===6||pose===8)?wind:point).flat())));
 const lightingColors=[
  {tint:[1,.77,.39],glow:'#ff470c',core:'#fff2a1'},
  {tint:[.64,.8,1],glow:'#ff209c',core:'#fff4ff'},
- {tint:[.97,.87,.56],glow:'#04ffd4',core:'#dbffea'}
+ {tint:[.97,.87,.56],glow:'#04ffd4',core:'#dbffea'},
+ {tint:[1,.94,.68],glow:'#ffe421',core:'#ffffad'}
 ];
 // Radius, horizontal stretch, optional half-spacing of paired eyes.
 const features=[
  [[3.8,1.25,6],[3.5,2.1,7],[3,1.6],[9.5,1.3],[3,1.4,4]],
  [[9,1],[4.2,1.3,8],[7.5,.75],[8,1.5],[7,1]],
- [[5.8,1,21],[5.5,3],[5.3,3.1],[5,2.2],[7,1.6]]
+ [[5.8,1,21],[5.5,3],[5.3,3.1],[5,2.2],[7,1.6]],
+ [[3,1,22],[7,1],[2,1.4,3],[8,1],[2,1,3]]
 ];
 
 // Glints on the actual weapons, in atlas pixels like the eye lights above.
@@ -74,6 +86,12 @@ const strikeLights=[
   5:['#ff771c',13,[[67,32,93,32],[66,31,89,31],[56,25,75,25]],[[69,29,91,29],[57,17,76,17],[51,19,66,21]]]
  }
 ];
+
+strikeLights.push({
+ 1:['#ffdf31',9,[[80,88]],[[80,97]]],
+ 2:['#ffcb41',16,[[56,71]],[[55,62]]],
+ 5:['#fff043',16,[[119,70]],[[120,62]]]
+});
 
 // The Foreman's spin-up and mortar attack use the same poses. The
 // rotating hot spot belongs on the barrel, separate from the launch tubes.

@@ -323,3 +323,73 @@ export function tuskLane(p,wind,range,clear){
   return frostMarks[pulse+((d*64&63)<<6)+column]
  }
 }
+
+// The mint sheet packs a sunset above a three-column material atlas and
+// the chipped die. Decode only on a visit, then keep the native ray textures.
+export function createMint(sheet,surface){
+ function sample(w,h,draw){
+  const g=surface(w,h);
+  g.imageSmoothingEnabled=true;
+  g.imageSmoothingQuality='high';
+  draw(g);
+  return new Uint32Array(g.getImageData(0,0,w,h).data.buffer)
+ }
+ const horizon=sample(1536,256,g=>{
+  for(let i=0;i<3;i++)g.drawImage(sheet,0,0,768,256,i*512,58,512,186);
+  g.fillStyle='#1f1437';g.fillRect(0,0,1536,59);
+  g.fillStyle='#211c38';g.fillRect(0,244,1536,12)
+ });
+ function tile(x,y,h=64){
+  return sample(64,h,g=>g.drawImage(sheet,x,y,124,118,0,0,64,h))
+ }
+ const stone=tile(2,259),salt=tile(130,259);
+ const tex={
+  '#':new Uint32Array([...stone,...stone]),
+  P:new Uint32Array([...stone,...salt]),
+  W:tile(130,505,128),B:tile(2,505,128),
+  f:tile(2,386),d:tile(258,259),drain:tile(258,386),'~':tile(130,386)
+ };
+ tex.T=tex.B;
+ // Carry the riveted brass band from the cover blocks over the arches.
+ tex.lintel=tex.B.slice(26*64,38*64);
+ for(const wall of [tex['#'],tex.P])wall.set(tex.lintel,0);
+ // Trace the missing quarter and chain silhouettes instead of painting a
+ // rectangle of sky over the real skyline as the player changes position.
+ const die=surface(384,768);
+ die.translate(0,384);
+ // Hang both ends out of view, including when aiming above the crown.
+ for(const x of [25,371])for(let i=0;i<24;i++){
+  const w=i%2?7:13;
+  die.strokeStyle='#130e19';die.lineWidth=7;
+  die.strokeRect(x-w/2,-16*i-20,w,21);
+  die.strokeStyle=i%2?'#895331':'#d08c43';die.lineWidth=3;
+  die.strokeRect(x-w/2,-16*i-20,w,21)
+ }
+ die.beginPath();
+ die.moveTo(12,0);die.lineTo(40,0);die.lineTo(73,98);
+ die.bezierCurveTo(145,17,257,22,337,97);
+ die.lineTo(360,0);die.lineTo(384,0);die.lineTo(354,115);
+ die.quadraticCurveTo(394,185,375,261);
+ for(const [x,y] of [[342,276],[318,301],[285,316],[281,338],[249,367],[209,374]])
+  die.lineTo(x,y);
+ die.bezierCurveTo(59,376,-31,236,48,114);
+ die.closePath();die.clip();
+ die.drawImage(sheet,384,256,384,384,0,0,384,384);
+ const coin=surface(64,64);
+ coin.beginPath();coin.arc(32,32,31,0,2*Math.PI);coin.clip();
+ coin.drawImage(sheet,258,506,124,128,0,0,64,64);
+ // Brass drain mouths over a barred recess and a short loop of falling water.
+ const outlets=Array.from({length:8},(_,frame)=>{
+  const pixels=tex.P.slice();
+  for(let y=10;y<128;y++)for(let x=3;x<61;x++){
+   const d=Math.hypot(x-32,Math.min(0,y-40)),i=x+y*64;
+   if(d<26&&y<62)pixels[i]=d>23?0xff409fe5:d>20?0xff164469:x%7<2?0xff46515d:0xff221b18;
+   if(y>54&&Math.abs(x-32)<14+(y-55)*.12){
+    const t=(y-frame*4+x*11+(x>>2)*7)&31;
+    pixels[i]=t<4?0xfffef3df:t<11?0xffe6c19a:t<24?0xffc3995e:0xff73501c
+   }
+  }
+  return pixels
+ });
+ return {theme:3,tex,horizon,outlets,relic:Array(8).fill(die.canvas),coin:coin.canvas}
+}

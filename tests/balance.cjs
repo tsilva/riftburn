@@ -1,7 +1,7 @@
 const simulate=require('./simulation.cjs');
 
 simulate(`
- for(let map=0;map<3;map++){
+ for(let map=0;map<layouts.length;map++){
   startMatch(map);
   const [pilot,a,b]=players;
   players=[pilot,a,b];pilot.immune=0;
@@ -32,7 +32,7 @@ simulate(`
 simulate(`
  const availableTiers=()=>[...new Set(caches.filter(d=>!d.t).map(d=>rank(d.gun)))].sort();
  const stages=[[3,10,3],[4,25,7],[5,45,11],[6,70,15]];
- for(let map=0;map<3;map++){
+ for(let map=0;map<layouts.length;map++){
   for(const online of [false,true]){
    room=null;startMatch(map);
    if(online){room={};arena.roster('host',[]);resetArena(map)}
@@ -73,7 +73,7 @@ simulate(`
 `);
 
 simulate(`
- for(let id=0;id<3;id++){
+ for(let id=0;id<layouts.length;id++){
   room=null;startMatch(id);
   const early=players.slice(1,4).map(bot=>route(bot,me).length);
   assert(early.every(n=>n>0&&n<=12));
@@ -153,7 +153,7 @@ simulate(`
 `);
 
 simulate(`
- for(let id=0;id<3;id++){
+ for(let id=0;id<layouts.length;id++){
   room=null;startMatch(id);players=[me];
   const near=locations.find(d=>dist(me,d)>=4&&dist(me,d)<=9&&sight(me,d));
   const far=locations.find(d=>dist(me,d)>15);

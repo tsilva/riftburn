@@ -64,8 +64,9 @@ eight layouts. Both transfers start together. The client waits for a
 fresh snapshot before applying the new layout. It decodes the enemy
 sheet while preparing textures, lighting, the minimap and cells.
 Glory Kills reuse each monster's front hurt frame from that sheet.
-Frost Vault and Cinder Spire load their texture generators from
-`rotation-art.js` when preparing the first of those maps.
+Frost Vault, Cinder Spire and The Drowned Mint load their texture generators from
+`rotation-art.js` when preparing the first of those maps. The Mint also loads
+`mint-scene` for the sunset, suspended die, water and masonry.
 Geometry variants share sprites. The first accepted snapshot of a round
 also starts loading the current and upcoming arena illustrations. Each
 sheet has one reusable 1024 × 1024 gateway image. The results screen blends

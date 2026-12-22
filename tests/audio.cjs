@@ -242,7 +242,7 @@ simulate(mixer+`
    assert.equal(events.length,0)
   }
  }
- assert.equal(sounds.size,15);
+ assert.equal(sounds.size,layouts.length*5);
  startMatch();room={ready:true};arena.roster('self',[['other',{suit:1}]]);
  const snap=arena.snapshot();
  const mine=snap.p.find(p=>p[1]==='self'),other=snap.p.find(p=>p[1]==='other');
@@ -564,7 +564,7 @@ simulate(mixer+`
  assert(crush.slice(0,600).some(v=>abs(v)>.4));
  assert(crush.slice(1800,3000).some(v=>abs(v)>.25)&&abs(crush.at(-1))<.001);
  const voices=new Set();
- for(let map=0;map<3;map++)for(let tier=1;tier<=5;tier++){
+ for(let map=0;map<layouts.length;map++)for(let tier=1;tier<=5;tier++){
   for(const event of ['stun','death']){
    const data=soundBank.get(event+map+'-'+tier).buffer.getChannelData(0);
    assert(data.every(v=>Number.isFinite(v)&&abs(v)<=1));
@@ -572,7 +572,8 @@ simulate(mixer+`
    voices.add(data.slice(0,200).join(','))
   }
  }
- assert.equal(voices.size,30)
+ assert.equal(voices.size,layouts.length*10);
+ assert(soundBank.get('splash').buffer.getChannelData(0).some(v=>abs(v)>.2))
 `);
 
 simulate(`

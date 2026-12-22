@@ -1,6 +1,6 @@
 # Enemy variants and shared weapons
 
-[The combat catalog](../src/combat-catalog.js) supplies the browser, offline game and arena server. Each map selects one enemy per threat tier. The seven weapons use the same slots, stats, artwork and audio across all three maps. See the [enemy](playing.md#enemy-tiers) and [weapon](playing.md#finding-weapons) tables for the names in each arena.
+[The combat catalog](../src/combat-catalog.js) supplies the browser, offline game and arena server. Each map selects one enemy per threat tier. The seven weapons use the same slots, stats, artwork and audio across all four maps. See the [enemy](playing.md#enemy-tiers) and [weapon](playing.md#finding-weapons) tables for the names in each arena.
 
 ## Choosing a tier
 
@@ -32,24 +32,25 @@ Weapon tiers match keyboard slots. Tier 0 is always available and tier 1 is the 
 
 The catalog derives `band` from delivery and maximum range. Melee has its own band. Ranged attacks are short up to 6 m, medium above 6 through 10 m, and long above 10 m. Hitscan resolves immediately, area affects exposed targets in range, and projectiles travel over time. Enemy loadouts refer to weapon **tiers**. The tier table gives template values. The named enemies below override the default attack behavior in [the simulation](../src/game.js). Hunters can also use tier 6 if they find rockets.
 
-| Tier | Crucible | Frost Vault | Cinder Spire |
-| --- | --- | --- | --- |
-| Swarm | Wick lunges after 0.22 s | Skitter leaps after 0.32 s | Clamp snaps after 0.28 s |
-| Charger | Penitent swings across a 1.1 m arc | Tusk charges at 8 m/s and stuns itself on a wall | Piston sends a 5 m/s ring out to 4.6 m |
-| Gunship | Thurible marks a bomb landing and leaves fire for 2.45 s | Manta’s blades converge on the original target point | Bellows dives and pushes fighters in a 5.8 m cone |
-| Hunter | High Judge fires four bolts or marks three pillars | Whiteout fires five piercing shards or raises a line of spikes | Foreman spins up for 0.57 s or launches four mortars |
+| Tier | Crucible | Frost Vault | Cinder Spire | The Drowned Mint |
+| --- | --- | --- | --- | --- |
+| Swarm | Wick lunges after 0.22 s | Skitter leaps after 0.32 s | Clamp snaps after 0.28 s | Clink snaps after 0.26 s |
+| Charger | Penitent swings across a 1.1 m arc | Tusk charges at 8 m/s and stuns itself on a wall | Piston sends a 5 m/s ring out to 4.6 m | Striker punches a 1.38 m lane after 0.5 s |
+| Gunship | Thurible marks a bomb landing and leaves fire for 2.45 s | Manta’s blades converge on the original target point | Bellows dives and pushes fighters in a 5.8 m cone | Tally strikes across the lane at 0.82 s and 1.22 s |
+| Hunter | High Judge fires four bolts or marks three pillars | Whiteout fires five piercing shards or raises a line of spikes | Foreman spins up for 0.57 s or launches four mortars | Mintmaster fires three coins or drops two simultaneous seals after 0.78 s |
 
 Hunter specials first become available after 2.4 seconds of combat and recharge in 5.4 seconds. Breaking a crown interrupts the cast. Placed marks stay at their original coordinates. Each ice fan and each line of spikes can hit a given opponent only once.
 
-All skirmishers use the starter slot and a four-meter range. Offline, Ghostlight can interrupt every Mirror and Welder windup and the Cantor's charged follow-up shots.
+All skirmishers use the starter slot and a four-meter range. Offline, Ghostlight can interrupt every Mirror, Scrivener and Welder windup and the Cantor's charged follow-up shots.
 
 - Cantor fires a `wave` at 5.5 m/s. Its damaging front grows from 0.13 to 0.59 m in radius and stops on the first enemy or terrain hit.
 - Mirror locks a `laser` ray for 0.7 seconds, then hits the nearest exposed opponent on that ray. The 0.18-second beam fade deals no further damage.
+- Scrivener locks the same ray for 0.65 seconds with a gold sight line.
 - Welder primes its `torch` for 0.5 seconds, sweeps 60 degrees in 1.2 seconds and vents for 0.85 seconds. The jet keeps its initial elevation, widens with distance and stops at terrain. Each exposed target in the flame takes 6 base damage every 0.1 seconds.
 
 ## Assigning variants to a map
 
-1. Append to [arenas.json](../src/arenas.json) to preserve existing map IDs. Use the same square dimensions as the opening layout. Set `theme` to 0 for Crucible, 1 for Frost Vault or 2 for Cinder Spire. This selects the elevation rules, scenery, lighting and sprite alignment.
+1. Append to [arenas.json](../src/arenas.json) to preserve existing map IDs. Use the same square dimensions as the opening layout. Set `theme` to 0 for Crucible, 1 for Frost Vault, 2 for Cinder Spire or 3 for The Drowned Mint. This selects the elevation rules, scenery, lighting and sprite alignment.
 2. List five `enemies` keys in tier order. The catalog generates uppercase names, turns hyphens into spaces and inherits the stats of each template. Reuse a key only within its tier. The simulation recognizes specific keys for behavior such as Skitter’s leap and Manta’s paired blades.
 3. Set `sheet` and `track` to the names used in `src/<sheet>-enemies.webp` and `src/<track>.mp3`. Maps can share either asset. The web and offline builds read the same catalog. Follow the sheet layout below.
 4. Update the roster expectations in `tests/catalog.cjs`. Run `pnpm test`, `pnpm build --mode test` and `pnpm offline`. Check the first-person view, pickups, enemy poses and attacks on each map. Preserving spawn odds does not guarantee identical combat difficulty.
@@ -62,7 +63,7 @@ Map and tier together identify an enemy variant for late joiners. Keep client an
 
 The optional `strikes` list carries slot, attack index and time since release. Negative values show the windup. The `zones` list carries owner slot, hazard index, age, floor position and launch position. The `shapes` list links each projectile row to a visual variant and wing direction. Keep these indices stable for the arena and client. The server resolves hits, walls and damage.
 
-Optional skirmisher lists let players joining mid-attack see the same path as the arena simulation. The `waves` list identifies Cantor shots by index in the existing projectile rows. The `lasers` list carries the Mirror's slot, horizontal direction, slope, unobstructed distance and time to fire. Negative time indicates the fading beam. The `torches` rows carry the Welder's slot, time since ignition, slope and unobstructed distance. Negative time indicates the windup. The packed facing supplies the current sweep direction.
+Optional skirmisher lists let players joining mid-attack see the same path as the arena simulation. The `waves` list identifies Cantor shots by index in the existing projectile rows. The `lasers` list carries the Mirror or Scrivener slot, horizontal direction, slope, unobstructed distance and time to fire. Negative time indicates the fading beam. The `torches` rows carry the Welder's slot, time since ignition, slope and unobstructed distance. Negative time indicates the windup. The packed facing supplies the current sweep direction.
 
 The arena repeats each player's latest shot for up to 240 ms in the optional `discharges` list. Each row carries the player's slot, shot time, weapon ID and left-pistol flag. A newer shot replaces the previous one. Observers use the shot time to play the animation and positional sound once, even if they missed the muzzle flash or the shooter ran out of ammo and switched weapons. Joining mid-shot does not replay the sound. Older arenas still use the flash and cooldown timers.
 

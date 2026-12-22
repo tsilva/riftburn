@@ -162,10 +162,10 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
     (last,x,y,z)=>segment(last,x,y,z,'#ff182e',i?.012:.024,1-i*.32))
   }
  }
- function projectLaser(p,segment,project,clock){
+ function projectLaser(p,segment,project,clock,tint='#ac38ff'){
   const {dx,dy,slope,range,at}=p.laser,left=at-clock;
   const hot=left<=0,charge=clamp(1-left/skirmisherCharge),fade=hot?clamp(1+left/laserFade):1;
-  const unit=1/hypot(1,slope),tint='#ac38ff';
+  const unit=1/hypot(1,slope);
   const x=p.x+dx*.08*unit,y=p.y+dy*.08*unit,z=p.z+.54+slope*.08*unit;
   project({x,y},z,(hot?1.12*fade:.24+.46*charge),prism);
   if(!hot)attackRing(x,y,z,dx*unit,dy*unit,slope*unit,.36-.26*charge,32,

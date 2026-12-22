@@ -1,7 +1,7 @@
 // Low-resolution landscapes for the header and map thumbnails. Draw once at
 // native pixel size so the artwork stays crisp at every screen density.
 export function landscape(theme='banner'){
- const wide=theme==='banner',ice=theme==='frost',spire=theme==='cinder';
+ const wide=theme==='banner',ice=theme==='frost',spire=theme==='cinder',mint=theme==='mint';
  const canvas=document.createElement('canvas'),w=wide?480:80,h=wide?108:44;
  canvas.width=w;canvas.height=h;
  const ctx=canvas.getContext('2d');
@@ -12,6 +12,7 @@ export function landscape(theme='banner'){
   ctx.fillRect(Math.floor(x),Math.floor(y),Math.floor(width),Math.floor(height))
  }
  const palette=ice?['#080e21','#111f38','#174771','#267baa','#5bc3ec','#b5ffff','#fff']:
+  mint?['#131528','#23354b','#503b65','#ad667e','#ed9762','#ffc665','#ffebac']:
   spire?['#150d22','#301532','#67234b','#bc3861','#f56568','#ffab79','#ffebac']:
   ['#100e15','#28121c','#531723','#a92a1b','#ef511a','#ff9e26','#ffe58c'];
  const [night,dark,mid,red,fire,light,bright]=palette;
@@ -77,7 +78,7 @@ export function landscape(theme='banner'){
   const t=(y-horizon)/(h-horizon),center=sx+Math.sin(t*7)*w*.05;
   rect(dark,0,y,w);
   const a=w*(.1+.23*t);
-  rect(red,center-a,y,a*2);
+  rect(mint?'#21637b':red,center-a,y,a*2);
   for(let i=0;i<24;i++)rect([light,fire,mid,bright][i%4],center+(random()-.5)*a*2,y,random()*a*.36+1);
  }
  for(const side of [-1,1]){
@@ -92,5 +93,15 @@ export function landscape(theme='banner'){
   }
  }
  for(let i=0;i<w*.55;i++)rect(random()>.5?fire:light,random()*w,random()*h,1,random()>.88?2:1);
+ if(mint){
+  for(const x of [37,57])for(let y=0;y<13;y+=2)rect(y%4?light:night,x,y,2,2);
+  for(let y=-10;y<=10;y++)for(let x=-10;x<=10;x++){
+   const d=x*x+y*y;
+   if(d<=110&&(x<3||y<5-x*.25))
+    rect(d>94?night:d>70?light:d>59?dark:'#a4572b',sx+x,sy+y)
+  }
+  rect(light,42,15,10,5);
+  for(const x of [42,46,50])rect(light,x,12,2,3)
+ }
  return canvas.toDataURL()
 }

@@ -24,7 +24,7 @@ simulate(`
  ${bloodSource}
  bloodArt=createBlood(D,surfaceZ);
  const shades=new Set();
- for(let map=0;map<3;map++){
+ for(let map=0;map<layouts.length;map++){
   startMatch(map);
   const chamber=bloodArt.palette(layouts[map].theme);
   assert.equal(bloodFor(),chamber);
@@ -44,7 +44,7 @@ simulate(`
    assert.deepEqual(colors,new Set([ink.rim,ink.bright,ink.body,ink.glint]))
   }
  }
- assert.equal(shades.size,3);
+ assert.equal(shades.size,layouts.length);
  const marks=createBlood(8,x=>x>=1?2:0),ink=marks.palette(2);
  const level={art:{theme:2},spans:[],cells:Array(64).fill({solid:true,base:0,top:2})};
  marks.stain({x:.5,y:.5,z:0},level,ink);
@@ -97,7 +97,7 @@ simulate(`
 simulate(`
  ${bloodSource}
  bloodArt=createBlood(D,surfaceZ);
- for(const id of [0,1,2]){
+ for(const id of layouts.keys()){
   startMatch(id);clock=4;
   assert.equal(bloodArt.halves.length,0);
   const q=players[1];players=[me,q];
@@ -136,7 +136,7 @@ simulate(`
 simulate(`
  ${bloodSource}
  bloodArt=createBlood(D,surfaceZ);
- for(const map of [0,1,2])for(const id of [impId,ravagerId,bastionId,skeletonId]){
+ for(const map of layouts.keys())for(const id of [impId,ravagerId,bastionId,skeletonId]){
   startMatch(map);clock=4;
   assert(!bloodArt.launched.length&&!bloodArt.halves.length);
   const q=players[1];players=[me,q];
@@ -183,7 +183,7 @@ simulate(`
  bloodArt=createBlood(D,surfaceZ);
  let impacts=0;
  sound=(name,volume,source)=>{if(name==='thump'&&source?.kind==='whole')impacts++};
- for(const map of [0,1,2])for(const id of byDifficulty){
+ for(const map of layouts.keys())for(const id of byDifficulty){
   startMatch(map);clock=4;
   assert.equal(bloodArt.launched.length,0);
   const q=players[1];players=[me,q];
@@ -213,13 +213,13 @@ simulate(`
   predict(15);assert.equal(impacts,before+1);assert.equal(bloodArt.revision,revision);
   assert.deepEqual(bloodArt.launched,[settled])
  }
- console.log('All 15 uppercuts launch, crash once and leave a prone body in its own pool until reset')
+ console.log('All 20 uppercuts launch, crash once and leave a prone body in its own pool until reset')
 `);
 
 simulate(`
  ${bloodSource}
  bloodArt=createBlood(D,surfaceZ);
- for(const map of [0,1,2]){
+ for(const map of layouts.keys()){
   startMatch(map);
   let under=0;
   for(const [cell,span] of activeLevel.spans.entries()){
@@ -861,6 +861,8 @@ simulate(`
   resetArena(m);clock=4;
   const [p,q]=players;
   players=[p,q];
+  // Keep a random weapon cache from auto-equipping during the pistol check.
+  for(const cache of caches)cache.t=5;
   const lane={x:3.5,y:2.5},spot={x:7.5,y:2.5};
   spawn(p,lane);spawn(q,spot);
   p.hp=45;p.mag[1]=1;p.ammo[1]=8;
@@ -1168,7 +1170,7 @@ simulate(`
   }
   assert(!me.air&&!me.hook&&dist(me,roof)<1.9&&me.z===roof.z)
  }
- console.log('Sprinting under a grapple target preserves the landing on all three maps')
+ console.log('Sprinting under a grapple target preserves the landing on the original three maps')
 `);
 
 simulate(`
@@ -1476,5 +1478,5 @@ simulate(`
   clock=until;assert(!finishTarget(me));damage(q,me,999);
   assert(q.dead&&!q.executed&&me.kills===2)
  }
- console.log('All 15 monsters offer one stun per life in solo and arena, even on lethal melee')
+ console.log('All 20 monsters offer one stun per life in solo and arena, even on lethal melee')
 `);

@@ -26,13 +26,14 @@ The king has been chained to his throne for centuries. Somewhere beyond the thro
 
 Everyone else stays behind.
 
-## The three chambers
+## The four chambers
 
-The Rift sustains the king's immortality by repeating three operations in order.
+The Rift sustains the king's immortality by repeating four operations in order.
 
 1. **The Crucible judges the dead.** In a cathedral above a pit of fire, servants of the High Judge strip the condemned of their identities. The altar is where a soldier gives up a name.
 2. **Frost Vault preserves what was taken.** The memories of the dead lie frozen in crystal. Creatures in the caves have learned to feed on them.
 3. **Cinder Spire rebuilds the dead.** Under the Foreman, a mechanical workforce casts fresh bodies, fits armor and turns out weapons for the next trial.
+4. **The Drowned Mint counts the dead.** The Mintmaster melts down the scrap from the Spire and strikes one coin for every soldier sent back. The lower vaults flooded long ago. The presses still run.
 
 Then judgment begins again.
 
@@ -44,7 +45,7 @@ First you forget your home. Then your family. Then your face. Eventually, all th
 
 The original guardians were human once. The weakest have lost almost everything. The most dangerous still remember enough to understand what they're fighting for.
 
-The **High Judge**, **Whiteout** and the **Foreman** are former champions. They've fought for so long that they've become part of the machine. When a guardian wins a trial, it spends its five seconds repairing the king's chains.
+The **High Judge**, **Whiteout**, the **Foreman** and the **Mintmaster** are former champions. They've fought for so long that they've become part of the machine. When a guardian wins a trial, it spends its five seconds repairing the king's chains.
 
 ## What survives a death
 
@@ -53,7 +54,7 @@ The **High Judge**, **Whiteout** and the **Foreman** are former champions. They'
 | Respawning | The foundry fits the same soul into another body. |
 | Colored armor | A soldier who has forgotten their face can still recognize their own hands. The foundry keeps casting the same suit for them. |
 | Nicknames | Some soldiers cling to the last word they remember. Others invent a name each time they return. |
-| Weapons | The foundry supplies all three chambers. Soldiers recognize the same seven weapons even as their memories fade. |
+| Weapons | The foundry supplies all four chambers. Soldiers recognize the same seven weapons even as their memories fade. |
 | Berserk | A fragment of the king's immortal essence leaks into the arena. For twelve seconds, whoever takes it has his full power. |
 | The announcer | The Rift has been celebrating slaughter for centuries. This is its voice. |
 | High Scores | These are the names the Rift has been unable to erase. |
@@ -94,31 +95,32 @@ Keep the story behind the scenes. Leave the menus, countdowns, announcer calls a
 
 ### 1. Give each chamber a recognizable craft
 
-Use the existing [combat catalog](combat-catalog.md) as the starting point. The chambers give the enemies their materials and sounds. The weapons carry traces of all three places. Kingslayer holds a violet crystal between steel rails, sighted through a gold crown.
+Use the existing [combat catalog](combat-catalog.md) as the starting point. The chambers give the enemies their materials and sounds. The weapons carry traces of all four places. Kingslayer holds a violet crystal between steel rails, sighted through a gold crown.
 
 | Chamber | Materials and forms | Naming examples | Sound palette |
 | --- | --- | --- | --- |
 | The Crucible | Carved stone, bone, brass, pointed arches, red cloth | Penitent, Cantor, High Judge | Struck bells and long stone echoes |
 | Frost Vault | Fractured crystal, trapped reflections, sharp facets | Skitter, Mirror, Manta | Glass ticks and ice cracking under pressure |
 | Cinder Spire | Cast iron, rivets, pressure gauges, steel trusses | Clamp, Welder, Foreman | Piston strokes, venting steam and hammer blows |
+| The Drowned Mint | Salt-stained stone, bronze plates, broken dies | Clink, Tally, Mintmaster | Splashes, ringing coins and the thud of a press |
 
 For a new enemy variant, establish the combat role first. Preserve the silhouette and attack cue that identify it. Use the chamber's tools and materials for the details. Keep any local sound texture beneath the recognizable shot or warning.
 
 ### 2. Try one shared detail across the maps
 
-Start with a single worn chain link modeled on the chains on the title screen. Give it a thin spot on one side. Embroider it into the border of a Crucible banner, cut it into the rim of a Frost Vault ice seal and stamp it into a Cinder Spire steel plate.
+Start with a single worn chain link modeled on the chains on the title screen. Give it a thin spot on one side. Embroider it into the border of a Crucible banner, cut it into the rim of a Frost Vault ice seal, stamp it into a Cinder Spire steel plate and strike it into a Mint coin.
 
-Bake it into existing wall textures. Keep it small, still and unlit so it never looks like a pickup, switch or portal. Compare the three treatments side by side before repeating it anywhere else.
+Bake it into existing wall textures. Keep it small, still and unlit so it never looks like a pickup, switch or portal. Compare the four treatments side by side before repeating it anywhere else.
 
 ### 3. Let enemies show how much of a person remains
 
-When revisiting enemy art, compare the weakest and strongest enemies in each chamber. A Wick can be almost all appetite and motion. The High Judge should look as though someone still takes care to fasten the armor. Carry that difference in posture and equipment through Skitter and Whiteout, then Clamp and the Foreman. Keep attack silhouettes and timing intact.
+When revisiting enemy art, compare the weakest and strongest enemies in each chamber. A Wick can be almost all appetite and motion. The High Judge should look as though someone still takes care to fasten the armor. Carry that difference in posture and equipment through Skitter and Whiteout, Clamp and the Foreman, then Clink and the Mintmaster. Keep attack silhouettes and timing intact.
 
 Reserve the full horned, chained figure for the king. The existing red glow and white eyes during Berserk are enough to suggest a brief connection to him.
 
 ### 4. Check the result in play
 
-- Compare the same weapon slot and enemy tier across all three maps at fighting distance. Players should recognize the threat or function before they notice the decoration.
+- Compare the same weapon slot and enemy tier across all four maps at fighting distance. Players should recognize the threat or function before they notice the decoration.
 - Check a fast pass on desktop and a small landscape phone. Remove any detail that competes with a target, projectile, route marker or pickup. With sound muted, every combat cue should remain readable.
 - Keep the [match rules](playing.md) independent of the fiction. Online draws need no new outcome. Offline is first to 20 with manual map changes. Its temporary Riftburn power surge carries no lasting penalty.
 - Keep the damaged link a visual detail. It never advances, resets or promises an unlock. A player who misses it loses nothing.

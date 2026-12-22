@@ -9,6 +9,7 @@ import {registerHooks} from 'node:module';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import simulate from './simulation.cjs';
+import maps from '../src/arenas.json' with {type:'json'};
 import roster from '../image-assets/avatars/roster.json' with {type:'json'};
 const avatarCount=4+roster.characters.length;
 
@@ -70,7 +71,7 @@ test('authorized stats separate private matches and keep AI and spectators out o
     const res=await worker.fetch(new Request('https://arena.example/stats?room=A',{headers}),{ROOM});
     assert.equal(res.headers.get('cache-control'),'no-store');
     assert.equal(res.headers.get('access-control-allow-origin'),'https://riftburn.tsilva.eu');
-    return readStats(3,(url,options)=>{
+    return readStats(maps.length,(url,options)=>{
       assert.equal(url.href,endpoint.replace('wss:','https:').replace('/ws','/stats'));
       assert.equal(options.credentials,'omit');
       return res
@@ -78,9 +79,9 @@ test('authorized stats separate private matches and keep AI and spectators out o
   };
   const blank=await request();
   assert.equal(lobby.rooms.size,0);
-  for(const entry of [{name:'<html>'},{type:'unknown'},{arena:-1},{map:3},{avatar:avatarCount},{type:'frag',target:'<a>'}]){
+  for(const entry of [{name:'<html>'},{type:'unknown'},{arena:-1},{map:maps.length},{avatar:avatarCount},{type:'frag',target:'<a>'}]){
     const events=[{name:'ACE',type:'join',at:100,arena:0,map:0,avatar:1,...entry}];
-    await assert.rejects(readStats(3,()=>Response.json({...blank,events})),/Invalid stats/);
+    await assert.rejects(readStats(maps.length,()=>Response.json({...blank,events})),/Invalid stats/);
   }
   assert.deepEqual(blank,{now:100,arenas:Array(10).fill({humans:0}),capacity:20,events:[],frags:0,privateArenas:[]});
   const invite='riftburn-ABCDEFGHJKLMNPQR';
@@ -94,6 +95,9 @@ test('authorized stats separate private matches and keep AI and spectators out o
   room.attach(seat.id,client,true,5);
   const privateArenas=[{arena:'A',map:friends.match.status().map,humans:1,code:invite.slice(9)}];
   assert.deepEqual(await request(),{...blank,privateArenas});
+  const lastMap={...privateArenas[0],map:maps.length-1};
+  const minted=await readStats(maps.length,()=>Response.json({...blank,privateArenas:[lastMap]}));
+  assert.deepEqual(minted.privateArenas,[lastMap]);
   room.control(seat.id,'{"nickname":"ACE","impSeats":true}');
   t.mock.timers.tick(50);
   assert(client.state.p.some(p=>p[1].startsWith('pilot:')));
@@ -849,7 +853,7 @@ test('public rooms reconstruct visits and rotation without retaining a match or 
   t.mock.timers.tick(3000);
   const next=join(0,'ACE');
   assert.deepEqual(identities(next.client.state),identities(results.client.state));
-  assert.deepEqual([next.client.state.m,next.client.state.left],[(first.m+1)%3,120]);
+  assert.deepEqual([next.client.state.m,next.client.state.left],[(first.m+1)%maps.length,120]);
   assert(next.client.state.p.every(row=>row[3][7]===0));
   next.room.remove(next.id);
   t.mock.timers.tick(15*60000);
@@ -974,15 +978,15 @@ test('private arenas keep only connected players across late joins, departures a
   }
   first.p.forEach(checkLoadout);
   assert.equal(first.left,120);
-  assert([0,1,2].includes(first.m));
-  for(let i=0;i<3;i++){
+  assert(maps[first.m]);
+  for(let i=0;i<maps.length;i++){
     const start=now;
     now=start+87321;
     match.roster([a,b]);
     const joined=match.step(.05);
     assert.deepEqual(joined.p.map(p=>p[1]),['a','b']);
     checkLoadout(joined.p.find(p=>p[1]==='b'));
-    assert.deepEqual([joined.m,joined.r,joined.left],[(first.m+i)%3,i+1,33]);
+    assert.deepEqual([joined.m,joined.r,joined.left],[(first.m+i)%maps.length,i+1,33]);
     now=start+119999;
     assert.equal(match.step(.05).left,1);
     now++;
@@ -1000,7 +1004,7 @@ test('private arenas keep only connected players across late joins, departures a
     match.roster([a,b]);
     now++;
     const next=match.step(.05);
-    assert.deepEqual([next.r,next.m,next.left,next.nextIn],[i+2,(first.m+i+1)%3,120,0]);
+    assert.deepEqual([next.r,next.m,next.left,next.nextIn],[i+2,(first.m+i+1)%maps.length,120,0]);
     assert.deepEqual(next.p.map(p=>[p[1],p[2],p[7]]),[['a',2,'ORBIT'],['b',3,'DAWN']]);
     next.p.forEach(checkLoadout);
     assert(next.p.every(p=>p[3][7]===0&&p[3][8]===0));
@@ -1827,7 +1831,7 @@ test('a fragment PIN is exchanged once and only the session authorizes subsequen
   globalThis.addEventListener=()=>{};
   t.after(()=>{if(previous)globalThis.addEventListener=previous;else delete globalThis.addEventListener});
   const session=await openSession(pin,request);
-  assert.equal((await readStats(3,session.request)).arenas.length,10);
+  assert.equal((await readStats(maps.length,session.request)).arenas.length,10);
   assert.equal((await readHistory(session.request)).day.length,24);
   await assert.rejects(session.request(new URL('https://other.example/stats')),/Invalid session/);
   assert.deepEqual(calls,['/stats/session','/stats','/stats/history'])

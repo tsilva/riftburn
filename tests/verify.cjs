@@ -303,7 +303,7 @@ require('./simulation.cjs')(`
    }
   }
  }
- for(let id=0;id<3;id++){
+ for(let id=0;id<layouts.length;id++){
   startMatch(id);
   const cells=Array.from(terrain,(_,i)=>({top:surfaceZ((i%D+.5)/2,(floor(i/D)+.5)/2)}));
   const ray=rayProfile(),full=rayProfile(),highest=max(...cells.map(c=>c.top));
@@ -458,7 +458,7 @@ require('./simulation.cjs')(`
  assert(red(15,18)<red(14,18)&&red(14,18)<red(12,18));
  assert.equal(red(16,16),red(7,21));
  const source={x:4,y:4,color:'fire',radius:2,strength:1};
- for(let id=0;id<3;id++){
+ for(let id=0;id<layouts.length;id++){
   const bright=bakeLights(id,heights,[source]),plain=bakeLights(id,heights,[]);
   const i=32*64+32,spill=bright.floor[i]-plain.floor[i];
   assert.equal(bright.floor[0],plain.floor[0]);
@@ -741,7 +741,8 @@ require('./simulation.cjs')(`
    [[17.1,17.2,-.72,1.4],[19.1,9.3,0,.4],[19.1,9.3,1.44,.2],
     [3.5,14,0,0],[12.25,11.5,.18,-1.5],[29.5,22.5,0,-1.4]],
    [[17.5,17.5,-1.44,-1.57],[12.5,17.5,1.44,0],[15.5,11.5,-1.44,0],[29,14.5,0,.4]],
-   [[10.5,19.5,.72,-1.57],[15.5,15.5,2.16,0],[23.5,20.5,5.04,3.14],[21,22.5,0,3.14]]
+   [[10.5,19.5,.72,-1.57],[15.5,15.5,2.16,0],[23.5,20.5,5.04,3.14],[21,22.5,0,3.14]],
+   [[18.5,25.5,.54,-1.57],[8.5,13.5,0,1.57],[27.5,21.5,1.62,-2.4],[18.5,9.5,.54,1.57]]
   ];
   for(const [x,y,z,angle] of views[id]){
    Object.assign(me,{x,y,z,angle});cameraZ=z;
@@ -804,7 +805,7 @@ require('./simulation.cjs')(`
  }
  // Compare the rendered opening to a world-space circle, including an
  // off-axis view. The floor depth buffer must be identical with it open.
- const point=starts[5],angle=spawnAngle(point);
+ const point=starts[0],angle=spawnAngle(point);
  spawn(me,{x:point.x+2*cos(angle),y:point.y+2*sin(angle)});
  me.angle=angle+Math.PI+.18;
  const foe=players[1];foe.dead=riftTime/2;

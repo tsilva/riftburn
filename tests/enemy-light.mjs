@@ -12,9 +12,9 @@ function surface(width,height){
   getImageData(){return this.createImageData()}}
 }
 
-test('all fifteen enemies brighten their own features before an attack',()=>{
+test('all twenty enemies brighten their own features before an attack',()=>{
  const draw=createEnemyLighting(surface);
- for(const id of [0,1,2]){
+ for(const id of [0,1,2,3]){
   const art=mapSprites(id,{width:3200},{},surface);
   for(let tier=1;tier<=5;tier++){
    function sample(threat,angle=0,pose={}){
@@ -133,7 +133,7 @@ test('each monster renders eight steps, six combat poses and five fall stages in
   return ctx
  }
  const draw=createEnemyLighting(textured);
- for(const id of [0,1,2]){
+ for(const id of [0,1,2,3]){
   const art=mapSprites(id,{width:3200},{},surface);
   for(let tier=1;tier<=5;tier++){
    const states=[

@@ -51,7 +51,7 @@ test('a late private join follows the server countdown and only records the next
  // The Worker simulation strips the browser's media keys.
  const sheets=${JSON.stringify(arenas.map(a=>a.sheet))};
  layouts.forEach((layout,i)=>layout.sheet=sheets[i]);
- startMatch(2);room={code:'PRIVATE',privateMatch:true};
+ startMatch(sheets.length-1);room={code:'PRIVATE',privateMatch:true};
  arena.roster('self',[['other',{suit:2,nickname:'VIPER'}]]);
  const state=JSON.parse(JSON.stringify(arena.snapshot()));
  const requested=[];
@@ -63,12 +63,12 @@ test('a late private join follows the server countdown and only records the next
   assert.equal(nextIn,count);assert.equal(roundOutcome(),'DRAW');
   assert.equal(recap.result,null);assert.equal(writes,0)
  }
- assert.deepEqual(requested,[sheets[2],sheets[0]]);
+ assert.deepEqual(requested,[sheets.at(-1),sheets[0]]);
  resetArena(0);
  const next=JSON.parse(JSON.stringify(arena.snapshot()));
  next.r++; // The fixture uses the same simulation to send and receive.
  assert(arena.receive('self',next));assert.equal(nextIn,0);
- assert.deepEqual(requested,[sheets[2],sheets[0],sheets[0],sheets[1]]);
+ assert.deepEqual(requested,[sheets.at(-1),sheets[0],sheets[0],sheets[1]]);
  next.p[0][3][7]=1;next.left=0;next.nextIn=5;next.w=next.p[0][0];
  assert(arena.receive('self',next));
  assert.equal(recap.result.outcome,'VICTORY');

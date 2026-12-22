@@ -216,7 +216,10 @@ require('./simulation.cjs')(`
     assert(!me.airJumped);
     for(let i=0;i<120&&me.air;i++)advance(me,action==='coast'?0:1,action==='sprint');
     assert(!me.air&&!me.boost);
-    assert(me.z>startZ,'ramp missed its raised landing on '+layouts[id].name);
+    if(layouts[id].theme===3){
+     assert(me.x>=14&&me.x<=23&&me.z===.54,'Mint ramps must land inside the court');
+     assert(dx>0?me.z>startZ:me.z<startZ)
+    }else assert(me.z>startZ,'ramp missed its raised landing on '+layouts[id].name);
    }
   }
   for(const [x,y,dx,dy] of layouts[id].portals){
@@ -252,12 +255,12 @@ require('./simulation.cjs')(`
    assert.equal(me.ammo[2],2);assert(!me.air&&!me.boost);
   }
  }
- console.log('Six ramps, two-way portals and Nova self-blast jumps passed on every map')
+ console.log('Eight ramps, two-way portals and Nova self-blast jumps passed on every map')
 `);
 
 require('./simulation.cjs')(`
  const dt=1/90;
- for(let id=0;id<3;id++){
+ for(let id=0;id<layouts.length;id++){
   startMatch(id);players=[me];
   const fields=travel.filter(tile=>tile?.tier);
   assert.deepEqual(fields.map(t=>t.tier).sort(),[1,1,1,2,2,3]);

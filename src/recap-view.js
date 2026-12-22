@@ -152,7 +152,7 @@ export function createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire
    lines.forEach((s,i)=>label(g,s,x-95,303+i*15,1.25,'#ffce75','left',194,.8))
   }
   caption(g,gate,241,'UP NEXT');
-  const tint=next.theme===1?'#74cdff':next.theme===2?'#ffaf30':fire;
+  const tint=next.theme===3?'#75e4c4':next.theme===1?'#74cdff':next.theme===2?'#ffaf30':fire;
   heading(g,next.name,gate,269,30,w*.41,['#fffdf0',tint]);
   for(const s of [-1,1])rect(gate+s*34-12,306,24,1,gold);
   heading(g,count,gate,306,23,22,['#ffe781',gold]);

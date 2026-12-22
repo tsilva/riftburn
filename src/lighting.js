@@ -8,7 +8,8 @@ const palettes=[
  // Skylight, shade, fire / ice, spill from windows.
  [[150,126,116],[63,43,65],[177,57,9],[136,35,8]],
  [[134,153,167],[38,61,97],[11,115,171],[9,65,112]],
- [[143,143,148],[49,53,79],[191,63,8],[143,51,10]]
+ [[143,143,148],[49,53,79],[191,63,8],[143,51,10]],
+ [[179,163,158],[80,96,124],[138,76,15],[87,51,23]]
 ];
 
 export function bakeLights(id,heights,sources){
@@ -31,7 +32,7 @@ export function bakeLights(id,heights,sources){
  }
  // Sweep diagonally from the northwest. Carry only the highest shadow
  // edge to the next sample. Walls can emerge above that edge.
- const drop=[.84,1.14,.94][id]/lightScale;
+ const drop=[.84,1.14,.94,1.1][id]/lightScale;
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   const i=(y>>2)*side+(x>>2),k=y*size+x,z=heights[i];
   const up=y-(x&1);

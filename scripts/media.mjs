@@ -20,6 +20,7 @@ export function mediaPacks(){
   add(sheet+'-art','src/'+sheet+'-enemies.webp');
   add(track,'src/'+track+'.mp3','audio/mpeg')
  }
+ add('mint-scene','src/mint-scene.webp');
  // Append after the arena songs to preserve their numbered cache slots.
  add('iron-vespers','src/iron-vespers.mp3','audio/mpeg');
  for(const kind of ['portraits','faces','preview']){

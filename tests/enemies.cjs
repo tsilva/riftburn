@@ -151,7 +151,7 @@ require('./simulation.cjs')(`
 
 // A clear straight line can still end on the wrong side of a ledge.
 // Test the actual flight controller against every playable tile center.
-for(let id=0;id<3;id++)require('./simulation.cjs')(`
+for(let id=0;id<require('../src/arenas.json').length;id++)require('./simulation.cjs')(`
  startMatch(${id});
  const hunter=players[2];hunter.id=bastionId;players=[me,hunter];
  let checked=0;
@@ -289,7 +289,7 @@ require('./simulation.cjs')(`
  for(let map=0;map<layouts.length;map++){
   startMatch(map);
   // Keep the entire encounter on a flat lane outside the new stairwells.
-  const x=[18.5,11.5,19.5][map],y=26.5;
+  const x=[18.5,11.5,19.5,17.5][map],y=map===3?7.5:26.5;
   const [pilot,a,b]=players;
   players=[a,b,pilot];
   for(const first of byDifficulty)for(const second of byDifficulty){
@@ -1177,14 +1177,14 @@ require('./simulation.cjs')(`
   }
   seed=230;opts.skill=1;startMatch(m);clock=4;
   nextGunship=clock+21; // Isolate walking routes so a gunship cannot score the first hit.
-  const [x,y]=[[11.5,18.5],[20.5,17.5],[25.5,20.5]][m];
+  const [x,y]=[[11.5,18.5],[20.5,17.5],[25.5,20.5],[27.5,15.5]][m];
   spawn(me,{x,y});me.immune=0;
   const height=me.z;
   for(let f=0;f<900&&me.armor===25;f++)tick(1/45);
   assert(me.armor<25&&me.z===height);
   assert(players.some(p=>p!==me&&p.id===impId&&(!p.air||p.strike?.kind==='skitter')&&abs(p.z-height)<.56&&dist(p,me)<1))
  }
- console.log('Tiered jumps clear every legal ledge and swarm patrols reach all three upper decks')
+ console.log('Tiered jumps clear every legal ledge and swarm patrols reach all upper decks')
 `);
 
 require('./simulation.cjs')(`
@@ -1322,9 +1322,14 @@ require('./simulation.cjs')(`
   if(dodge)jump(me);
   run(42);assert.equal(health()===125,dodge);
   const remaining=health();run(30);assert.equal(health(),remaining);
-  for(const id of [0,1,2]){
-   const p=duel(id,1,[1.45,2.7,.8][id]);
-   assert.equal(p.strike.kind,['wick','skitter','clamp'][id]);
+  const punch=duel(3,2,.95);
+  assert.equal(punch.strike.kind,'striker');
+  run(40);assert.equal(health(),125);
+  if(dodge)me.y+=.7;
+  run(20);assert.equal(health()===125,dodge);
+  for(const id of [0,1,2,3]){
+   const p=duel(id,1,[1.45,2.7,.8,.8][id]);
+   assert.equal(p.strike.kind,['wick','skitter','clamp','clink'][id]);
    const x=p.x;run(16);assert.equal(p.x,x);assert.equal(health(),125);
    if(dodge){
     if(id===1)me.y+=1.15;
@@ -1383,8 +1388,19 @@ require('./simulation.cjs')(`
  }
  console.log('Golden burst, piercing shard fan, rotary spin, sequential runes, ice front and marked artillery passed');
 
- for(let id=0;id<3;id++)for(const [tier,d,special] of [
-  [1,[1.45,2.7,.8][id]],[2,[.94,3,3][id]],[4,4],[5,4],[5,4,true]
+ duel(3,4,4);
+ assert.equal(zones.length,2);
+ assert(zones.every(z=>z.kind==='tally'));
+ assert(abs(zones[0].age-zones[1].age-.4)<.001);
+ duel(3,5,4);
+ assert.equal(orbs.length,3);assert(orbs.every(o=>o.shape==='mintmaster'));
+ duel(3,5,4,true);run(55);
+ assert.equal(zones.length,2);assert(zones.every(z=>z.kind==='mintmaster'));
+ assert.equal(zones[0].age,zones[1].age);
+ const clerk=duel(3,3,3);
+ assert(abs(clerk.laser.at-clock-.65)<.001);
+ for(let id=0;id<layouts.length;id++)for(const [tier,d,special] of [
+  [1,[1.45,2.7,.8,.8][id]],[2,[.94,3,3,.94][id]],[4,4],[5,4],[5,4,true]
  ]){
   const p=duel(id,tier,d,special,true);
   if(special||tier===2&&id===2)run(60);

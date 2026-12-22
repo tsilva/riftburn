@@ -5,7 +5,8 @@ import {motionRise,motionRamp} from './power-motion.js';
 const faces=[
  [[79,67],[78,32],[72,44],[75,72],[78,26]],
  [[79,75],[75,43],[71,35],[67,50],[78,32]],
- [[82,60],[84,49],[89,43],[78,55],[82,44]]
+ [[82,60],[84,49],[89,43],[78,55],[82,44]],
+ [[76,79],[82,31],[80,48],[76,54],[67,20]]
 ];
 
 // A cone along the blow, with a second fan of shorter back-spray.
@@ -60,7 +61,7 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
  const upper=move==='uppercut',slice=move==='slice',split=slice||move==='cleave',alternate=upper||split;
  const [cx,cy]=split?art.torsos[tier-1]:faces[art.id][tier-1];
  const bearing=split?Math.PI+angle:upper||charger?-1.35:flying?-.75:armor?-2.25:cut?2.86:3.46;
- const jawOffset=swarm?[18,26,6][art.id]:0;
+ const jawOffset=swarm?[18,26,6,12][art.id]:0;
  // Wind up on the opposite side of the impact. Freeze both combatants
  // through contact, then let the blow carry the body and wrist together.
  const wind=rise(.17,.28),drive=rise(.285,.38);
