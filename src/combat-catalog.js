@@ -125,7 +125,7 @@ function resolveTiers(tiers,catalog,choices={}){
   // Skirmishers share the starter's damage budget and ammo slot.
   if(rule.base==='veil'){
    if(key==='cantor'){entry.delivery='wave';entry.boltSpeed=5.5}
-   if(key==='mirror'||key==='scrivener'||key==='grafter')entry.delivery='laser'
+   if(key==='mirror'||key==='scrivener'||key==='grafter'||key==='parallax')entry.delivery='laser'
    if(key==='welder')entry.delivery='torch'
   }
   if(!(entry.range>(entry.minRange??0)))throw Error('Invalid range for '+key);

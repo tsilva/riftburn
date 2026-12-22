@@ -21,6 +21,7 @@ export function mediaPacks(){
   add(track,'src/'+track+'.mp3','audio/mpeg')
  }
  add('orchard-scene','src/orchard-scene.webp');
+ add('meridian-scene','src/meridian-scene.webp');
  add('mint-scene','src/mint-scene.webp');
  // Append after the arena songs to preserve their numbered cache slots.
  add('iron-vespers','src/iron-vespers.mp3','audio/mpeg');

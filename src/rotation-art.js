@@ -443,3 +443,39 @@ export function createOrchard(sheet,surface){
  });
  return {theme:4,tex,horizon,tree:tree.canvas,ash:ash.canvas,roots}
 }
+
+// The observatory sheet packs one sky quadrant over the material chart,
+// brass armillary, telescope and dome. Keep the three silhouettes transparent.
+export function createMeridian(sheet,surface){
+ function sample(w,h,draw){
+  const g=surface(w,h);
+  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  draw(g);
+  return new Uint32Array(g.getImageData(0,0,w,h).data.buffer)
+ }
+ const horizon=sample(1536,256,g=>{
+  g.fillStyle='#08074c';g.fillRect(0,0,1536,142);
+  for(let i=-1;i<4;i++)g.drawImage(sheet,0,0,1536,384,192+i*384,141,384,102)
+ });
+ function tile(x,y,h=64){
+  return sample(64,h,g=>g.drawImage(sheet,x*128+3,387+y*128,122,122,0,0,64,h))
+ }
+ const stone=tile(0,0),wall=new Uint32Array([...stone,...stone]),star=tile(1,0,128);
+ const trim=star.slice(0,8*64);
+ wall.set(trim);wall.set(trim,120*64);
+ const floor=tile(0,1),line=tile(1,1);
+ // Gold expansion joints and a brass sight line from the south stairs.
+ for(let i=0;i<4096;i++){
+  const x=i%64,y=i>>6;
+  if(!x||!y)floor[i]=0xff478acb;
+  if(x===1||y===1)floor[i]=0xff19314e
+ }
+ const tex={'#':wall,P:tile(0,2,128),T:star,W:tile(1,2,128),B:tile(2,0,128),
+  f:floor,d:tile(2,1),'~':floor,line,gear:tile(2,2,128)};
+ function cut(x,w,h){
+  const g=surface(w,h);
+  g.drawImage(sheet,x,384,w,h,0,0,w,h);
+  return g.canvas
+ }
+ return {theme:5,tex,horizon,eclipse:cut(384,427,370),scope:cut(815,330,384),dome:cut(1192,344,384)}
+}

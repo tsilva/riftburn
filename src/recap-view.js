@@ -36,7 +36,7 @@ for(const [ch,data] of Object.entries(arcade)){
 
 // Each arena supplies one square view. Blend the departing scene over the
 // destination, keeping names, scores and the clock out of the artwork.
-export function createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire,recapArt}){
+export function createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire,recapArt,breakSeconds}){
  let backdrop;
  function compose(w,h,from,to,scale){
   const c=surface(w*scale,h*scale),center=Math.round(w*.75);
@@ -152,8 +152,12 @@ export function createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire
    const lines=highlights.length?highlights:['PLACE '+result.place];
    lines.forEach((s,i)=>label(g,s,x-95,303+i*15,1.25,'#ffce75','left',194,.8))
   }
+  if(current.theme===5)for(let i=0;i<5;i++){
+   const lit=i<=breakSeconds-count;
+   rect(gate-33+i*15,219,6,lit?9:4,lit?'#ffca4c':'#5b6497')
+  }
   caption(g,gate,241,'UP NEXT');
-  const tint=next.theme===4?'#efbb53':next.theme===3?'#75e4c4':next.theme===1?'#74cdff':next.theme===2?'#ffaf30':fire;
+  const tint=next.theme===5?'#7ecaff':next.theme===4?'#efbb53':next.theme===3?'#75e4c4':next.theme===1?'#74cdff':next.theme===2?'#ffaf30':fire;
   heading(g,next.name,gate,269,30,w*.41,['#fffdf0',tint]);
   for(const s of [-1,1])rect(gate+s*34-12,306,24,1,gold);
   heading(g,count,gate,306,23,22,['#ffe781',gold]);

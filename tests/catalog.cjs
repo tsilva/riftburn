@@ -86,18 +86,19 @@ simulate(`
   ['skitter','tusk','mirror','manta','whiteout'],
   ['clamp','piston','welder','bellows','foreman'],
   ['clink','striker','scrivener','tally','mintmaster'],
-  ['pip','tine','grafter','vesper','the-widow']
+  ['pip','tine','grafter','vesper','the-widow'],
+  ['tick','pendulum','parallax','orrery','the-astronomer']
  ];
  const names=['CHAINBREAKER','GHOSTLIGHT','SPITE & MALICE','GRAVEBELL','BLACK HALO','KINGSLAYER','HELLMOUTH'];
  const base=combatRoster();
  const patterns=new Set();
- for(const map of [0,1,2,3,4,0]){
+ for(const map of [0,1,2,3,4,5,0]){
   startMatch(map);
   assert.deepEqual(byDifficulty.map(id=>botRoles[id].key),enemyKeys[map]);
   assert.deepEqual(slots.map(id=>arsenal[id].name),names);
   assert.deepEqual(arsenal,base.arsenal);
   const expected=base.botRoles.slice();
-  expected[veilId]={...expected[veilId],delivery:['wave','laser','torch','laser','laser'][map]};
+  expected[veilId]={...expected[veilId],delivery:['wave','laser','torch','laser','laser','laser'][map]};
   if(map===0)expected[veilId].boltSpeed=5.5;
   for(const [entries,defaults] of [[botRoles,expected],[arsenal,base.arsenal]]){
    const stats=({key,name,label,...stats})=>stats;
@@ -119,7 +120,7 @@ simulate(`
   patterns.add(offsets.join(','))
  }
  assert.equal(patterns.size,1);
- console.log('All 25 enemies and seven shared weapons retain inherited stats, base and late spawns, and cache odds')
+ console.log('All 30 enemies and seven shared weapons retain inherited stats, base and late spawns, and cache odds')
 `);
 
 {

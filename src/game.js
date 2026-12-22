@@ -179,7 +179,38 @@ function elevations(id,tiles=layouts[id].tiles){
  function stairs(x,y,w,h,direction,lowest,suspended=false){
   floorBox(x,y,w,h,lowest,suspended?'flight':null,direction)
  }
- if(id===4){
+ if(id===5){
+  floorBox(10,12,24,13,1.08);
+  floorBox(4,15,6,7,1.08);
+  floorBox(4,16,1,1,0); // Full-height drop off the west side of the gallery.
+  floorBox(13,5,11,4,2.16);
+  // Leave a full way around the shallow side of each flight. A bot
+  // approaches each staircase through tile centers, not half-treads.
+  floorBox(5,7,4,2,1.08);
+  for(const x of [14,21])floorBox(x,9,2,1,2.16);
+  floorBox(4,28,5,3,1.08);
+  stairs(16,9,5,3,'N',1.26)
+  stairs(7,5,6,2,'E',.18)
+  stairs(24,5,6,3,'W',.18)
+  stairs(11,25,3,3,'N',.18)
+  stairs(16,25,5,3,'N',.18)
+  stairs(23,25,3,3,'N',.18)
+  stairs(29,25,3,3,'N',.18)
+  stairs(11,9,3,3,'S',.18)
+  stairs(23,9,3,3,'S',.18)
+  stairs(29,9,3,3,'S',.18)
+  stairs(2,7,3,2,'E',.18)
+  stairs(4,31,5,3,'N',.18)
+  stairs(5,9,4,6,'S',1.26)
+  stairs(5,22,4,6,'N',1.26)
+  stairs(1,17,3,3,'E',.18)
+  floorBox(5,15,4,7,3.24,'gallery');
+  for(const span of spans)if(span)span.bottom=2.94;
+  // Author the health pack and shotgun on the passage floor. The rest
+  // of the deck carries the armor, heavy rifle and its ammunition.
+  floorBox(5,17,1,1,1.08);
+  floorBox(6,18,1,1,1.08)
+ }else if(id===4){
   for(const y of [4,29]){
    floorBox(15,y,7,4,1.08);
    stairs(12,y,3,4,'E',.18);
@@ -323,6 +354,14 @@ function elevations(id,tiles=layouts[id].tiles){
 function ground(x,y){return terrain[indexAt(x,y)]||0}
 function wallHeight(kind,x,y,id=mapId){
  id=layouts[id].theme;
+ if(id===5){
+  if(kind==='B')return .96;
+  if(kind==='T')return 1.5;
+  if(y>=25&&y<=26&&(x===15||x===21))return .78;
+  if((x===30||x===31)&&y>=17&&y<=19)return .95;
+  if(x===0||x===36||y===0||y===36)return kind==='P'?2.15:kind==='W'?1.85:1.55;
+  return kind==='P'?2.54:kind==='W'?2.32:1.86
+ }
  if(id===4){
   if(kind==='B')return .96;
   if(kind==='T')return x===15||x===21?1.52:2.26;
@@ -512,7 +551,8 @@ const boltPalettes=[
  {halo:'#9d18ff',rim:'#480697',edge:'#ab2cff',body:'#f475ff',core:'#ffc6ff',center:'#ffffff'},
  {halo:'#00d9bb',rim:'#006683',edge:'#00cbbd',body:'#39fff2',core:'#acfff7',center:'#ffffff'},
  {halo:'#ffd227',rim:'#9c5510',edge:'#ffae20',body:'#ffdc30',core:'#fff367',center:'#ffffed'},
- {halo:'#ee1b3d',rim:'#9b052e',edge:'#ff3c22',body:'#ff713d',core:'#ffe36c',center:'#ffffdf'}
+ {halo:'#ee1b3d',rim:'#9b052e',edge:'#ff3c22',body:'#ff713d',core:'#ffe36c',center:'#ffffdf'},
+ {halo:'#ff9420',rim:'#9c3e16',edge:'#ffae20',body:'#ffdf4a',core:'#fff78a',center:'#fffffa'}
 ];
 const rgb=(r,g,b)=>'rgb('+r+','+g+','+b+')';
 function grain(c,k=20){
@@ -596,7 +636,7 @@ function lighting(level){
 
 
 const violet=[.79,.28,1],amber=[1,.52,.16],cyan=[.17,.82,1],ember=[1,.29,.06],emerald=[.14,1,.36];
-const boltLights=[amber,violet,cyan,[1,.87,.15],[1,.17,.12]];
+const boltLights=[amber,violet,cyan,[1,.87,.15],[1,.17,.12],[1,.74,.24]];
 const waveLight=[1,.07,.12];
 function lightCombat(m,heights){
  const blast=ember,boltLight=boltLights[layouts[mapId].theme];
@@ -988,6 +1028,16 @@ function resetLoot(){
  for(const d of drops)d.t=0;
  lastUnlocked=0;
  for(const d of caches){d.x=0;d.y=0}
+ if(layouts[mapId].theme===5){
+  // Reserve the first appearance of each weapon. Later rolls still relocate.
+  Object.assign(caches[0],{x:17.5,y:24.5,gun:slots[2]});
+  if(room)for(const [i,x,y] of [[3,27,20],[6,6,4],[7,3,29],[8,30,6],[9,31,28]]){
+   Object.assign(caches[i],{x:x+.5,y:y+.5,gun:slots[2]})
+  }
+  for(const [i,x,y] of [[1,6,18],[2,18,13],[4,32,17],[5,7,19]]){
+   Object.assign(caches[i],{x:x+.5,y:y+.5})
+  }
+ }
  if(layouts[mapId].theme===4){
   // The ten-second shotgun blocks the solo opening lane if used as a
   // spacing constraint. Reserve the visible starter upgrade first.
@@ -1362,8 +1412,8 @@ function traverse(p,tile,dx=p.vx,dy=p.vy){
   if(p===me){cameraZ=p.z;flash=.2;sound('respawn');notify('RIFT CROSSING')}
  }else{
   // Mint ramps cross the court. Orchard ramps land on the raised deck.
-  const theme=layouts[mapId].theme,launch=theme===4?16.9:theme===3?17:7.4;
-  p.z=ground(p.x,p.y);p.air=p.boost=true;p.vz=theme===4?8.7:7.5;p.vx=tile.dx*launch;p.vy=tile.dy*launch;
+  const theme=layouts[mapId].theme,launch=theme===5?13.5:theme===4?16.9:theme===3?17:7.4;
+  p.z=ground(p.x,p.y);p.air=p.boost=true;p.vz=theme>=4?8.7:7.5;p.vx=tile.dx*launch;p.vy=tile.dy*launch;
   if(p===me){sound('jump');notify('JUMP RAMP')}
  }
 }
@@ -2033,7 +2083,7 @@ const arena={
    const [slot,dx,dy,slope,range,left]=row,p=bySlot(slot);
    if(!p||p.peer||p.dead||p.id!==veilId||p.laser||skirmisher.delivery!=='laser'||
       abs(hypot(dx,dy)-1)>.002||abs(slope)>40||range<0||range*hypot(1,slope)>skirmisher.range+.025||
-      left>skirmisherCharge||left< -laserFade)return false;
+      left>(skirmisher.key==='parallax'?.75:skirmisherCharge)||left< -laserFade)return false;
    p.laser={dx,dy,slope,range,at:s.t+left}
   }
   for(const row of arcs){
@@ -3291,7 +3341,8 @@ const attacks={
  bellows:[.62,.45],rotary:[.57,.79],
  'high-judge':[.32,.82],whiteout:[.38,.26],foreman:[.38,1.04],
  clink:[.26,.14],striker:[.5,.8],mintmaster:[.45,.24],
- pip:[.26,.16],tine:[.65,.9],'the-widow':[.36,.55]
+ pip:[.26,.16],tine:[.65,.9],'the-widow':[.36,.55],
+ tick:[.24,.2],pendulum:[.65,.32],orrery:[0,.46],'the-astronomer':[.18,.52]
 };
 const hazards={
  piston:{radius:4.6,duration:.92,height:.32,damage:30},
@@ -3302,10 +3353,11 @@ const hazards={
  tally:{radius:1.04,duration:.23,height:1.24,damage:23,delay:.82},
  mintmaster:{radius:1.18,duration:.32,height:1.56,damage:34,delay:.78},
  vesper:{inner:1,radius:2.2,duration:.16,height:1.04,damage:26,delay:.9},
- 'the-widow':{radius:1.2,duration:.25,height:1.45,damage:32,delay:1.35}
+ 'the-widow':{radius:1.2,duration:.25,height:1.45,damage:32,delay:1.35},
+ 'the-astronomer':{radius:3.5,duration:.65,height:1.45,damage:34,delay:.9}
 };
 const strikeKinds=Object.keys(attacks),zoneKinds=Object.keys(hazards);
-const shotKinds=['manta','high-judge','whiteout','foreman','mintmaster','the-widow'];
+const shotKinds=['manta','high-judge','whiteout','foreman','mintmaster','the-widow','orrery','the-astronomer'];
 function beginStrike(p,kind,a){
  if(!Object.hasOwn(attacks,kind))return swipe(p,p.target);
  p.angle=a;
@@ -3357,6 +3409,15 @@ function zoneSound(o,listener){
  if(o.kind!=='piston')sound(o.kind==='whiteout'?'shatter':o.kind==='high-judge'?'wave':'explode',
   o.kind==='whiteout'?.17:.56,o,listener)
 }
+// The two outside lanes and the delayed center share one hit set. The
+// snapshot already contains the caster's original position and aim point.
+function meridianAngle(o){return atan2(o.y-o.fromY,o.x-o.fromX)}
+function meridianHit(o,q,before){
+ const a=meridianAngle(o),x=q.x-o.x,y=q.y-o.y;
+ if(abs(x*cos(a)+y*sin(a))>3||abs(surfaceZ(q.x,q.y,activeLevel,o.z)-o.z)>.18||!sight(o,{x:q.x,y:q.y,z:o.z},.1))return false;
+ const side=abs(x*sin(a)-y*cos(a));
+ return before<0&&abs(side-1.2)<=.25||before<.55&&o.age>=.55&&side<=.25
+}
 function advanceZones(dt){
  zones=zones.filter(o=>{
   const rule=hazards[o.kind],before=o.age;
@@ -3364,12 +3425,14 @@ function advanceZones(dt){
   if(o.age<0)return true;
   const wave=o.kind==='piston',pool=o.kind==='thurible',radius=rule.radius;
   if(before<0)zoneSound(o,me);
+  if(o.kind==='the-astronomer'&&before<.55&&o.age>=.55)zoneSound(o,me);
   if(pool&&floor(o.age/.4)>floor(before/.4))o.hit.clear();
   for(const q of players){
    if(q.dead||q.immune>0||q===o.owner||o.hit.has(q)||!hostile(o.owner,q,o.sourceId))continue;
    const d=dist(q,o),h=q.z-o.z;
    if(d>radius||d<(rule.inner??0)||wave&&(d<before*5-.22||d>o.age*5+.22))continue;
    if(h<-.35||h>rule.height||!sight(o,q,wave?.18:.54))continue;
+   if(o.kind==='the-astronomer'&&!meridianHit(o,q,before))continue;
    o.hit.add(q);
    damage(q,o.owner,pool&&o.age>.15?6:rule.damage,false,o)
   }
@@ -3389,6 +3452,16 @@ function advanceStrike(p,dt){
   }
   p.threat=.12+.88*(1+s.age/wind);return
  }
+ if(kind==='orrery'){
+  const role=botRoles[p.id];
+  while(s.next<3&&s.age>=s.next*.22){
+   const angle=p.angle+[0,-1,1][s.next++]*s.spread;
+   launchOrb(p,1,angle,s.slope,role.boltSpeed,role.range).shape=kind;
+   p.burst=.09;shotSound(p,me)
+  }
+  if(s.age>=duration)p.strike=null;
+  return
+ }
  const first=before<0,step=min(dt,s.age,duration-max(0,before)),t=p.target;
  if(first){
   p.immune=0;p.cool=botRoles[p.id].recovery??duration+.65;
@@ -3404,6 +3477,8 @@ function advanceStrike(p,dt){
    s.hit.add(q);damage(q,p,32);
    if(!q.dead&&!q.finish)q.shove={x:(q.x-p.x)/max(.1,d),y:(q.y-p.y)/max(.1,d),t:.23}
   }
+ }else if(kind==='the-astronomer'){
+  if(first&&t&&!t.dead&&!cloaked(t)&&dist(p,t)<=12)markTarget(p,t,kind)
  }else if(kind==='the-widow'){
   // Both seeds open on the same beat, even when a tick crosses the second tell.
   if((first||before<.5&&s.age>=.5)&&t&&!t.dead&&!cloaked(t)&&sight(p,t)&&dist(p,t)<=12)
@@ -3427,7 +3502,7 @@ function advanceStrike(p,dt){
  }else if(p.id===impId){
   if((kind==='skitter'||kind==='pip')&&first){p.air=true;p.vz=kind==='pip'?1.65:4.05}
   if(kind!=='clamp'&&kind!=='clink'&&!s.bit){
-   const speed=kind==='wick'||kind==='pip'?5:max(0,s.distance-.48)/duration;
+   const speed=kind==='tick'?5.5:kind==='wick'||kind==='pip'?5:max(0,s.distance-.48)/duration;
    move(p,dx*step*speed,dy*step*speed)
   }
   if(!s.bit&&(kind!=='clamp'&&kind!=='clink'||first)){
@@ -3445,6 +3520,12 @@ function advanceStrike(p,dt){
    const side=abs(x*dy-y*dx);
    const hit=kind==='tine'?along<=3&&abs(side-.75)<=.25:along<1.38&&side<.46;
    if(along>=0&&hit&&sight(p,q))damage(q,p,botRoles[p.id].damage)
+  }
+ }else if(kind==='pendulum'){
+  if(first)for(const q of players){
+   if(q===p||q.dead||!hostile(p,q)||q.z>p.z+.35||q.z+bodyHeight<p.z+.35)continue;
+   const d=dist(p,q);
+   if(d<=2.4&&(q.x-p.x)*dx+(q.y-p.y)*dy>=d*.5&&sight(p,q,.35))damage(q,p,30)
   }
  }else if(kind==='penitent'){
   if(first)for(const q of players){
@@ -3466,6 +3547,7 @@ function advanceStrike(p,dt){
   }
  }
  if(s.age>=duration){
+  if(kind==='tick'&&!s.bit)p.cool=.45;
   if(kind==='tusk')finishRush(p);
   p.strike=null
  }
@@ -3562,7 +3644,7 @@ function impBrain(p,dt){
   // The leap locks its bearing when Skitter crouches.
   const approach=p.angle+(botRoles[p.id].key==='skitter'&&d>1.2?.38*sin(p.anim*1.6):0);
   move(p,step*cos(approach),step*sin(approach));
-  const kind=botRoles[p.id].key,reach=kind==='skitter'?2.9:kind==='wick'||kind==='pip'?1.52:botRoles[p.id].range;
+  const kind=botRoles[p.id].key,reach=kind==='skitter'?2.9:kind==='tick'?1.8:kind==='wick'||kind==='pip'?1.52:botRoles[p.id].range;
   if(abs(p.z-t.z)<.56){
    if(!p.air&&p.cool<=0&&clock>1.3&&dist(p,t)<=reach)return beginStrike(p,kind,p.angle);
    warnAttack(p,(dist(p,t)-reach)/speed)
@@ -3681,7 +3763,8 @@ function flyBastion(p,dt){
  const retreat=step<0;
  const allowed=!retreat||open&&floorZ<=t.z+.7&&sight({x,y,z:p.z,lift:3},t);
  const hover=(allowed?floorZ:standingZ(p.x,p.y,activeLevel,playerRadius,p.z))+.38+.06*sin(p.anim*.6);
- const goal=clear&&(open||!allowed)?max(hover,t.z+.28):max(6.6,t.z);
+ const blockedByDeck=clear&&headroom(x,y,p.z)<t.z+.28;
+ const goal=clear&&!blockedByDeck&&(open||!allowed)?max(hover,t.z+.28):max(6.6,t.z);
  const climb=7*dt*speed;
  const z=clamp(p.z+clamp(goal-p.z,-climb,climb),-1.44,min(13.8,headroom(p.x,p.y,p.z)));
  if(allowed&&(z>=6||open&&floorZ<=z&&z<=headroom(x,y,p.z))){p.x=x;p.y=y}
@@ -3758,6 +3841,15 @@ function fireAtTarget(p,t,d,a,approach=0){
   if(d<=5.4&&p.z>=t.z-.12)beginStrike(p,role.key,a)
   return
  }
+ if(role.key==='orrery'){
+  // All three bearings are fixed at launch, even if the target dodges.
+  beginStrike(p,role.key,a);
+  const s=p.strike;
+  s.slope=(t.z-p.z)/max(.1,d);
+  s.spread=atan2(1,d);s.next=0;
+  p.ammo[primary]--;p.immune=0;p.cool=1.28+skill.pause;
+  return advanceStrike(p,0)
+ }
  if(role.key==='manta')return fireEnemyShot(p,t,a);
  if(king&&p.gun===primary){
   if(p.specialAt&&clock>=p.specialAt&&!p.salvo&&Object.hasOwn(attacks,role.key)){
@@ -3776,7 +3868,7 @@ function fireAtTarget(p,t,d,a,approach=0){
  if(laser){
   // Commit to one ray. Stepping out of it never redirects the shot.
   const dx=cos(a),dy=sin(a),slope=(t.z-p.z)/max(.1,d);
-  p.laser={dx,dy,slope,range:railRange(p,dx,dy,slope,role.range),at:clock+(role.key==='grafter'?.6:role.key==='scrivener'?.65:skirmisherCharge)};
+  p.laser={dx,dy,slope,range:railRange(p,dx,dy,slope,role.range),at:clock+(role.key==='parallax'?.75:role.key==='grafter'?.6:role.key==='scrivener'?.65:skirmisherCharge)};
   p.charging=p.laser.at;
   return
  }
@@ -3799,7 +3891,7 @@ function fireEnemyShot(p,t,a){
  p.charging=0;p.charged=!room&&p.id===veilId&&p.fired;
  shoot(p,a);p.fired=true;p.charged=false;
  if(king&&p.gun===primary){
-  if(['whiteout','mintmaster','the-widow'].includes(botRoles[p.id].key)){p.cool=1.03+skill.pause;return}
+  if(['whiteout','mintmaster','the-widow','the-astronomer'].includes(botRoles[p.id].key)){p.cool=1.03+skill.pause;return}
   p.salvo=(p.salvo+1)%4;
   p.cool=p.ammo[p.gun]?(p.salvo ? .115 : .44)+skill.pause*.6:.8;
   return
@@ -3828,7 +3920,17 @@ function bot(p,dt){
   if(p.charging&&(p.stagger>clock||p.shove||cloaked(p.target))){
    p.laser=null;p.charging=0
   }else if(p.charging){
-   if(clock<l.at){warnAttack(p,l.at-clock);return}
+   if(clock<l.at){
+    if(botRoles[p.id].key==='parallax'&&!l.locked){
+     if(l.at-clock<=.35){l.locked=true;sound('thump',.49,p,me,1.8)}
+     else if(sight(p,p.target)){
+      p.angle=atan2(p.target.y-p.y,p.target.x-p.x);
+      l.dx=cos(p.angle);l.dy=sin(p.angle);l.slope=(p.target.z-p.z)/max(.1,dist(p,p.target));
+      l.range=railRange(p,l.dx,l.dy,l.slope,botRoles[p.id].range)
+     }
+    }
+    warnAttack(p,l.at-clock);return
+   }
    return fireEnemyShot(p,p.target,p.angle)
   }else if(clock<l.at+laserFade)return;
   else p.laser=null
@@ -3928,7 +4030,7 @@ function bot(p,dt){
   if(!free(p.x-sin(a)*p.strafe*.45,p.y+cos(a)*p.strafe*.45))p.strafe*=-1;
   u=p.strafe*(p.dodge>.28?1.5:finish ? .38 : .77)
  }else if(p.id===ravagerId){
-  const kind=role.key,reach=kind==='tusk'?6.8:kind==='piston'?3.65:kind==='tine'?3:role.range;
+  const kind=role.key,reach=kind==='tusk'?6.8:kind==='piston'?3.65:kind==='pendulum'?2.4:kind==='tine'?3:role.range;
   if(!p.air&&p.cool<=0&&p.react<=0&&clock>1.3&&t.immune<=0&&d<=reach&&abs(p.z-t.z)<.56){
    if(kind==='tusk'&&human(t))p.rushLine={x:p.x,y:p.y,angle:a,near:true,pilot:t};
    else p.rushLine=null;
@@ -4430,7 +4532,7 @@ function fireGun(p,a,k,charge){
     target=q;l.range=d
    }
   }
-  if(target)damage(target,p,power[k]*.78);
+  if(target)damage(target,p,role.key==='parallax'?14:power[k]*.78);
   return
  }
  if((role?.delivery==='projectile'||role?.delivery==='wave')&&k===1){
@@ -4442,6 +4544,10 @@ function fireGun(p,a,k,charge){
     o.shape=role.key;o.wing=wing;o.curve={wing,angle:a,time:d*hypot(1,slope)/role.boltSpeed,age:0};
     o.x-=sin(a)*wing*.43;o.y+=cos(a)*wing*.43
    }
+   return
+  }
+  if(role.key==='the-astronomer'&&!p.broken){
+   for(const side of [-1,1])launchOrb(p,k,a+side*.046,slope,role.boltSpeed,range).shape=role.key;
    return
   }
   if(role.key==='mintmaster'&&!p.broken){
@@ -4662,7 +4768,7 @@ function tick(dt){
  if(blocked||target||o.t<=0){
  if(blocked)Object.assign(o,old)
  if(o.gun===1){
-  if(target)damage(target,o.owner,o.curve?14:o.shape==='foreman'?7:power[1]*.78,false,o);
+  if(target)damage(target,o.owner,o.curve||o.shape==='the-astronomer'?14:o.shape==='orrery'?12:o.shape==='foreman'?7:power[1]*.78,false,o);
   boltImpact(o);o.t=0;continue
  }
  rocketImpact(o);
@@ -4884,10 +4990,10 @@ function renderCells(level){
   highest=max(highest,top);
   const tile=travel[bx+by*N];
   const plateArt=tile?.tier?fieldArt[tile.tier].pixels:tile&&!tile.exit?plates[tile.dx===1?0:tile.dy===1?1:tile.dx===-1?2:3]:null;
-  const grate=theme===4?!solid&&top>=2.16:theme===3?!solid&&top>1.08:ice?top>.36:mill?top>.36&&(bx===inset+17||by===inset+3||top<1):!solid&&((abs(bx-centerTile)<2&&abs(by-centerTile)<2)||(abs(by-centerTile)<2&&abs(bx-centerTile)===4));
+  const grate=theme===5?!!span:theme===4?!solid&&top>=2.16:theme===3?!solid&&top>1.08:ice?top>.36:mill?top>.36&&(bx===inset+17||by===inset+3||top<1):!solid&&((abs(bx-centerTile)<2&&abs(by-centerTile)<2)||(abs(by-centerTile)<2&&abs(bx-centerTile)===4));
   // Classify static trim once per map. Live effects still get first pass on every tile.
   const runner=!theme&&((by>=13&&by<=14&&bx>=4&&bx<=13)||(by>=15&&by<=17&&bx>=12&&bx<=13));
-  const plain=!(theme===3&&base===0)&&!plateArt&&kind!=='~'&&!span&&!runner&&!steps[idx]&&kind!=='='&&(!!theme||top<=1.08);
+  const plain=!(theme===5&&bx===18)&&!(theme===3&&base===0)&&!plateArt&&kind!=='~'&&!span&&!runner&&!steps[idx]&&kind!=='='&&(!!theme||top<=1.08);
   // Give every tile the same fields before the renderer starts sampling it.
   const cell={bx,by,kind,solid,base,top,runner,plain,texScale:solid?128/(top-base):0,tileIndex:bx+by*N,span,
    emissive:ice?kind==='T'||kind==='B':kind==='T'||kind==='W',gate:gates.get(bx+by*N),plateArt,ramp:!!plateArt&&!tile.tier,grate,tread:steps[idx]&&!solid,
@@ -5047,6 +5153,25 @@ function projectZone(o,segment,project,compact){
   return
  }
  const r=rule.radius;
+ if(kind==='the-astronomer'){
+  const a=meridianAngle(o),dx=cos(a),dy=sin(a);
+  for(const offset of [-1.2,0,1.2]){
+   const phase=offset?age:age-.55;
+   if(phase<-.9||phase>=.1||!offset&&age<0)continue;
+   const color=phase>=0?'#fffbd9':phase>-.19?'#ff6020':'#ffb52e';
+   for(const edge of [-.25,0,.25]){
+    let last;
+    for(let i=0;i<=24;i++){
+     const along=i*.25-3,b=offset+edge;
+     const pt={x:x+along*dx-b*dy,y:y+along*dy+b*dx,z};
+     if(pt.x<0||pt.y<0||pt.x>=N||pt.y>=N||!sight(o,pt,.1)||abs(surfaceZ(pt.x,pt.y,activeLevel,z)-z)>.18){last=null;continue}
+     last=segment(last,pt.x,pt.y,z+.06,color,phase>=0?.16:edge?.035:.055,1);
+     if(!edge&&phase>=0&&i%2===0)project(pt,z+.64,1.28,items.fireball,{jet:true})
+    }
+   }
+  }
+  return
+ }
  if(kind==='vesper'||kind==='the-widow'){
   const inner=rule.inner||0,tint=inner?'#ceff38':'#ff2a42';
   if(inner)floorArc(o,inner,0,TAU,tint,.05,segment,n);
@@ -5096,6 +5221,18 @@ function projectZone(o,segment,project,compact){
 }
 function projectStrike(p,segment,project,compact){
  const {kind,age}=p.strike;
+ if(kind==='pendulum'){
+  const sweep=TAU/3;
+  floorArc(p,2.4,p.angle-sweep/2,sweep,'#ffb632',.042,segment,24);
+  if(age>=0){
+   const a=p.angle+sweep*(age/attacks.pendulum[1]-.5);
+   const end={x:p.x+2.4*cos(a),y:p.y+2.4*sin(a)};
+   const start=segment(null,p.x,p.y,p.z+.66,'#ffca50',.04,1);
+   segment(start,end.x,end.y,p.z+.35,'#ffca50',.04,1);
+   project(end,p.z+.35,.36,items.sun)
+  }
+  return
+ }
  if(kind!=='tine'&&kind!=='piston'&&kind!=='tusk'&&kind!=='bellows')return;
  const a=p.angle,dx=cos(a),dy=sin(a),z=p.z;
  const at=(d,b=0)=>({x:p.x+d*dx-b*dy,y:p.y+d*dy+b*dx});
@@ -5357,7 +5494,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   const rift=riftSurface(p),{x,y}=rift.point;
   floorRifts[floor(x)+floor(y)*N]=rift
  }
- const ice=layout.theme===1,mill=layout.theme===2,mint=layout.theme===3,orchard=layout.theme===4;
+ const ice=layout.theme===1,mill=layout.theme===2,mint=layout.theme===3,orchard=layout.theme===4,meridian=layout.theme===5;
  let lanes;
  if(ice&&!warmCells&&!arenaWaiting())for(const p of players){
   if(p.dead||p.strike?.kind!=='tusk'||p.strike.age>=0)continue;
@@ -5408,7 +5545,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  const stamp=++viewId,floorArt=tex.f,grateArt=tex.d;
  const viewX=m.x,viewY=m.y;
  function background(ray,rise,elevation,ax,ay,at){
-  if(eye>2&&rise<0){
+  if(!meridian&&eye>2&&rise<0){
    const t=-(eye+3)/rise,u=viewX+t*ax,v=viewY+t*ay;
    if(ice||mint||orchard){
     const color=pool[((floor(v*9)&63)<<6)+(floor(u*9)&63)];
@@ -5449,18 +5586,22 @@ function renderView(m,look,quality,preparedCells,preview=false){
   ray.base=surfaceHeights[(y>>2)*D+(x>>2)];
   // Leeward faces already get the reduced directional term.
   ray.shadow=facing<0?ray.base:shadowLine[k];
-  ray.v=orchard||mint?(facing<0?1.14:side?1.22:1.33)/(1+d*.043)/128:
+  ray.v=meridian||orchard||mint?(facing<0?1.14:side?1.22:1.33)/(1+d*.043)/128:
    (facing<0?.59:side?.82:1.04)/(1+d*.092)/128;
   // At touch resolution the light bands alone supply distance contrast.
   // Reserve the extra color blend for larger scenery buffers.
-  ray.fade=!orchard&&!mint&&d>7&&quality>.4?(d>13?2:1):0;
-  if(!orchard&&!mint&&d>7){
+  ray.fade=!meridian&&!orchard&&!mint&&d>7&&quality>.4?(d>13?2:1):0;
+  if(!meridian&&!orchard&&!mint&&d>7){
    // Fade long walls toward the local skylight in two distinct bands.
    ray.lt=((ray.lt&0x3feffbfe)>>>1)+(d>13?0x0380bc2a:0x0430fc3c)
   }
   // Alternate adjacent foundry bays without changing collision or map IDs.
   const bay=mill&&kind==='B'?(bx+by*3)&3:0;
   ray.col=bay===2?tex.valve:bay?tex.vent:tex[kind];
+  if(meridian&&cell.solid){
+   if(bx>=30&&bx<=31&&by>=17&&by<=19)ray.col=tex.gear||ray.col;
+   if(kind==='W'||kind==='T')ray.v*=1.22
+  }
   if(orchard&&cell.solid){
    if(kind==='T'){
     if((bx+by)%2&&tex.trunk)ray.col=tex.trunk;
@@ -5518,6 +5659,10 @@ function renderView(m,look,quality,preparedCells,preview=false){
   if(ramp&&drop<.16){
    if(ray.riser)return 0xff000000|(((ray.riser&0xfefefe)>>1)+((ray.riser&0xfcfcfc)>>2));
    return j===0?0xff468bd6:j===2&&u%16<10?0xff12489b:0xff171119
+  }
+  if(meridian){
+   if(j<3)return 0xff5eb5ff;
+   return shade(tex['#'][(j<<6)+u],v,lt)
   }
   if(orchard){
    if(lip>1.1)return shade(tex.d[((j&63)<<6)+u],v,lt);
@@ -5579,6 +5724,12 @@ function renderView(m,look,quality,preparedCells,preview=false){
   const l=floorLight[k]+flashes[k];
   const v=1/(1+t*f*.113)/128;
   let c=(cell.grate?grateArt:floorArt)[j];
+  if(meridian){
+   if(cell.ceiling)return shade(tex['#'][j],v*.88,l);
+   if(cell.bx===18&&cell.by>=5&&cell.by<=31&&tex.line)c=tex.line[j];
+   if(cell.tread&&((steps[idx]===1?r:u)&31)<3)c=0x004fb5ff;
+   return shade(c,v*1.28,l)
+  }
   if(cell.under){
    if(orchard){
     const wood=cell.ceiling,roots=cell.span.kind==='bridge';
@@ -5827,6 +5978,18 @@ function renderView(m,look,quality,preparedCells,preview=false){
  }
  // Position the landmark beyond the central lift, above the playing lanes.
  // Draw it before the fighters even when a pilot jumps behind it.
+ if(meridian&&layout.art.eclipse){
+  const {eclipse,scope,dome}=layout.art;
+  // A fixed northern bearing keeps the sun lined up with the meridian.
+  // Leave the flight path and the walk around the instrument clear.
+  project({x:18.5,y:-12},10.8,14.4,eclipse,{aspect:1.16,landmark:1});
+  for(const [x,y,size] of [[5,2,7],[32,5,8],[37,17,7.5],[1,35,6],[32,36,6]]){
+   const tower={x,y};
+   if(dist(m,tower)>3)project(tower,size*.5+1.5,size,dome,{aspect:.9,landmark:clamp((dist(m,tower)-3)/3)})
+  }
+  const stand={x:31,y:18.5},gap=dist(m,stand);
+  if(gap>1.3)project(stand,3.02,2.52,scope,{aspect:.86,landmark:clamp((gap-1.3)/1.1)})
+ }
  if(orchard&&layout.art.tree){
   const pos={x:18.5,y:18.5},d=dist(pos,m);
   const along=clamp((abs(pos.x-m.x)-abs(pos.y-m.y)+2)/4);
@@ -5960,7 +6123,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   return point
  }
  for(const p of players)if(!p.dead){
-  if(p.laser)powerArt.projectLaser(p,segment,project,clock,orchard?'#d8ff3b':mint?'#ffe442':undefined,orchard);
+  if(p.laser)powerArt.projectLaser(p,segment,project,clock,meridian?'#4efbff':orchard?'#d8ff3b':mint?'#ffe442':undefined,orchard);
   if(p.torch)projectTorch(p,segment,project,quality<.4);
   if(p.strike)projectStrike(p,segment,project,quality<.4)
  }
@@ -6006,7 +6169,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
     {plasma:t===head?heat:heat*.62})
   }
  }
- if(!ice&&!mint&&!orchard)for(let p of torches)project(p,(p.z??ground(p.x,p.y))+(p.z<0?.65:.96),.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});
+ if(!ice&&!mint&&!orchard&&!meridian)for(let p of torches)project(p,(p.z??ground(p.x,p.y))+(p.z<0?.65:.96),.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});
  if(quality>=.4){
   const vents=mill?torches:layout.art.vents;
   for(let i=0;i<vents.length;i++){
@@ -6019,7 +6182,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  for(let i=0;i<(mint?0:ice?470:240);i+=quality<=.4?3:1){
   const x=1+(i*79.34)%(N-2),y=1+(i*21.127)%(N-2);
   const z=orchard?5-(i*.478+clock*.61)%5:ice?4-(i*.478+clock*.79)%4:(i*.478+clock*.33)%3;
-  if(abs(m.x-x)<7&&abs(m.y-y)<7)project({x:x+(ice?.38:.14)*sin(clock+i),y},z,orchard?.046:ice?.022:.012,null,{color:orchard?i%2?'#ff3a22':'#b30a28':ice?'#d7faffdb':i%2?'#ff8b38bc':'#ff421c9f'})
+  if(abs(m.x-x)<7&&abs(m.y-y)<7)project({x:x+(ice?.38:.14)*sin(clock+i),y},z,orchard?.046:ice?.022:.012,null,{color:meridian?'#ffcd68':orchard?i%2?'#ff3a22':'#b30a28':ice?'#d7faffdb':i%2?'#ff8b38bc':'#ff421c9f'})
  }
  // Keep close-up fragments from covering the reward as they pass the eye.
  for(let p of particles)project(p,p.z,p.size,null,{color:p.c,fragment:true,blood:p.blood});
@@ -6652,7 +6815,7 @@ function stamp(icon,x,y,size=.75){
 function mapFloor(level,lower=false){
  const {id:mapId,map,terrain,steps}=level;
  const theme=layouts[mapId].theme;
- const floors=[['#483239','#956036','#326376'],['#1a3355','#376a92','#7495af'],['#393640','#8c4532','#ac6a21'],['#185566','#4a5967','#95633d'],['#62273a','#97503c','#dac291']][theme];
+ const floors=[['#483239','#956036','#326376'],['#1a3355','#376a92','#7495af'],['#393640','#8c4532','#ac6a21'],['#185566','#4a5967','#95633d'],['#62273a','#97503c','#dac291'],['#25396f','#396cb3','#ce8a42']][theme];
  const previous=g;g=surface(mapPixels,mapPixels);
  rect(0,0,mapPixels,mapPixels,'#140f17');
  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
@@ -6662,12 +6825,12 @@ function mapFloor(level,lower=false){
    continue
   }
   const i=indexAt(x+.5,y+.5),span=level.spans[i],under=lower&&span;
-  const z=under?span.low:terrain[i];
+  const z=under?span.low:span?.top??terrain[i];
   const tint=theme===1?'#45bada':'#932e1a';
-  const color=z<0?tint:theme===2&&z>=5?'#ffcd61':floors[levelOf(z)];
+  const color=theme===5&&z>2.16?'#239997':z<0?tint:theme===2&&z>=5?'#ffcd61':floors[levelOf(z)];
   rect(px,py,tilePixels,tilePixels,map[y][x]==='~'?(theme===3?'#23758b':theme===1?'#67cfe4':'#d34412'):color);
   if(under){
-   rect(px,py,tilePixels,tilePixels,theme===1?'#77e4f2':'#cd6736');
+   rect(px,py,tilePixels,tilePixels,theme===5?'#44c4c8':theme===1?'#77e4f2':'#cd6736');
    continue
   }
   if(span&&span.kind!=='crypt')rect(px,py+1,tilePixels,1,'#93d1dc');
@@ -6722,10 +6885,10 @@ function automap(){
  const z=under?span.low:above?span.top:terrain[index],layer=levelOf(z);
  const pulpit=!theme&&terrain[index]>2&&!steps[index];
  const name=crypt?'CRYPT':ravine?(under?'VAULT':'RAVINE'):
-  under&&theme===2?'SERVICE':!under&&steps[index]?'STAIRS':pulpit?'PULPIT':
+  under&&theme===5?'PASSAGE':under&&theme===2?'SERVICE':!under&&steps[index]?'STAIRS':pulpit?'PULPIT':
   above&&span.kind==='service'?'CATWALK':
   above&&!['crypt','slit','window','arch'].includes(span.kind)?span.kind.toUpperCase():levelNames[layer];
- const floorName=crypt||ravine?'B1':pulpit?'L4':theme===2&&z>2.16?(z>3.6?'L5':'L4'):'L'+(layer+1);
+ const floorName=theme===5&&z>2.16?'L4':crypt||ravine?'B1':pulpit?'L4':theme===2&&z>2.16?(z>3.6?'L5':'L4'):'L'+(layer+1);
  txt(name,1,mapPixels+4,1,bone,'left',1);
  txt(me.air?'AIR':!free(me.x,me.y)?'ROOF':floorName,mapPixels-1,mapPixels+4,1,layer===2?'#9cf6ff':gold,'right',1);
  g.translate(me.x*scale,me.y*scale);g.rotate(me.angle);
@@ -6883,7 +7046,8 @@ function loadVoices(calls){
 function loadEffects({bakeSpatialSounds,calls,samples,forgeShot}){
  loadVoices(calls);
  loadSamples(samples);
- spatialAudio=bakeSpatialSounds(ac,soundBank,5,sound);
+ const themes=1+max(...layouts.map(layout=>layout.theme));
+ spatialAudio=bakeSpatialSounds(ac,soundBank,themes,sound);
  soundBank.set('shatter',soundBank.get('blast'));
  for(const name of weaponSounds)soundBank.set(name,forgeShot(ac,name,soundBank.get(name)));
  for(const name of ['fracture','thump']){
@@ -7301,7 +7465,7 @@ async function prepareScenery(level){
   const rotation=layout.theme?await import('./rotation-art.js'):null;
   const sheet=layout.theme>=3?await decodeSheet((await media(layout.sheet+'-scene')).default):null;
   if(!residentMaps.has(id))return;
-  layout.art=layout.theme===4?rotation.createOrchard(sheet,surface):sheet?rotation.createMint(sheet,surface):environment(layout.theme,rotation?.createEnvironment);
+  layout.art=layout.theme===5?rotation.createMeridian(sheet,surface):layout.theme===4?rotation.createOrchard(sheet,surface):sheet?rotation.createMint(sheet,surface):environment(layout.theme,rotation?.createEnvironment);
   const vents=layout.art.vents=[];
   for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
    if(!sheet&&level.map[y][x]==='~'&&(x+y)%3===0)vents.push({x:x+.5,y:y+.5})
@@ -7360,7 +7524,7 @@ const match=matchLoader(async()=>{
  seed=savedSeed;
  recap=scenery.createRoundSummary();
  recapArt=pageCache(2,sheet=>playerImage(media(sheet+'-gate')));
- drawRecap=scenery.createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire,recapArt});
+ drawRecap=scenery.createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire,recapArt,breakSeconds});
  drawEnemy=scenery.createEnemyLighting(surface);
  combatHint=scenery.combatHints(learnedMoves);
  portals=gatePixels;

@@ -11,7 +11,8 @@ export function landscape(theme='banner'){
   ctx.fillStyle=color;
   ctx.fillRect(Math.floor(x),Math.floor(y),Math.floor(width),Math.floor(height))
  }
- const palette=theme==='orchard'?['#140f21','#112626','#2c4525','#839324','#c0d528','#ffe893','#fffdb3']:
+ const palette=theme==='meridian'?['#090d41','#171859','#3b47a2','#cf5354','#ff9e38','#ffbd51','#ffefa1']:
+  theme==='orchard'?['#140f21','#112626','#2c4525','#839324','#c0d528','#ffe893','#fffdb3']:
   ice?['#080e21','#111f38','#174771','#267baa','#5bc3ec','#b5ffff','#fff']:
   mint?['#131528','#23354b','#503b65','#ad667e','#ed9762','#ffc665','#ffebac']:
   spire?['#150d22','#301532','#67234b','#bc3861','#f56568','#ffab79','#ffebac']:
@@ -94,6 +95,14 @@ export function landscape(theme='banner'){
   }
  }
  for(let i=0;i<w*.55;i++)rect(random()>.5?fire:light,random()*w,random()*h,1,random()>.88?2:1);
+ if(theme==='meridian'){
+  for(let y=-10;y<=10;y++){
+   const a=Math.round(Math.sqrt(100-y*y));
+   rect(light,40-a,16+y,a*2+1);
+   if(a>2)rect('#05020e',42-a,16+y,a*2-3)
+  }
+  for(let i=-16;i<=16;i++)rect(bright,i+40,16-i*.3)
+ }
  if(theme==='orchard'){
   for(let i=0;i<27;i++)for(const side of [-1,1]){
    const x=40+side*(4+Math.sqrt(i)*3);

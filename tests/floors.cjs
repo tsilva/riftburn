@@ -257,7 +257,7 @@ require('./simulation.cjs')(`
    assert.equal(me.ammo[2],2);assert(!me.air&&!me.boost);
   }
  }
- console.log('Ten ramps, two-way portals and Nova self-blast jumps passed on every map')
+ console.log('Twelve ramps, two-way portals and Nova self-blast jumps passed on every map')
 `);
 
 require('./simulation.cjs')(`
@@ -380,4 +380,23 @@ require('./simulation.cjs')(`
  assert(me.x<7.77&&free(me.x,me.y),'dash through wall');
  me.dead=1;me.dash=null;assert(!airDash(me,1,0,0));
  console.log('Air dash distance, direction, sprint, double jump, landing and wall collision passed')
+`);
+
+require('./simulation.cjs')(`
+ startMatch(5);
+ assert.equal(nextMap(4),5);assert.equal(nextMap(),0);
+ for(const [index,slot,height] of [[1,3,1.08],[5,5,3.24]]){
+  const item=caches[index],{x,y}=item;
+  assert.equal(item.gun,slots[slot]);
+  assert.equal(ground(x,y),height);
+  const low={x,y,z:1.08},high={x,y,z:3.24};
+  assert(!sight(low,high));
+  assert.equal(inReach(low,item),slot===3);
+  assert.equal(inReach(high,item),slot===5);
+  for(const p of [low,high]){
+   assert(route(me,p).length);
+   assert(route(p,me).length)
+  }
+ }
+ console.log('West Passage and High Gallery have distinct pickup and combat surfaces')
 `);

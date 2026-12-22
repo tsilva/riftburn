@@ -199,6 +199,9 @@ simulate(mixer+`
 simulate(mixer+`
  loadEffects({bakeSpatialSounds,calls:{},samples:{},forgeShot});
  const fire='orange',boots=soundBank.get('boots').buffer;
+ for(const {theme} of layouts)for(let tier=1;tier<=5;tier++){
+  assert(soundBank.has('move'+theme+'-'+tier),'Missing movement cue for theme '+theme)
+ }
  for(const name of ['jump','land','fall'])soundBank.set(name,{level:1,tail:1,buffer:{duration:1}});
  const sounds=new Set();
  for(let id=0;id<layouts.length;id++){

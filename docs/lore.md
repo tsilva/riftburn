@@ -26,15 +26,16 @@ The king has been chained to his throne for centuries. Somewhere beyond the thro
 
 Everyone else stays behind.
 
-## The five chambers
+## The six chambers
 
-The Rift sustains the king's immortality by repeating five operations in order.
+The Rift sustains the king's immortality by repeating six operations in order.
 
 1. **The Crucible judges the dead.** In a cathedral above a pit of fire, servants of the High Judge strip the condemned of their identities. The altar is where a soldier gives up a name.
 2. **Frost Vault preserves what was taken.** The memories of the dead lie frozen in crystal. Creatures in the caves have learned to feed on them.
 3. **Cinder Spire rebuilds the dead.** Under the Foreman, a mechanical workforce casts fresh bodies, fits armor and turns out weapons for the next trial.
 4. **The Drowned Mint counts the dead.** The Mintmaster melts down the scrap from the Spire and strikes one coin for every soldier sent back. The lower vaults flooded long ago. The presses still run.
 5. **The Widow’s Orchard gives the dead a pulse.** The Widow plants each coin under a white tree. A new heart grows for every soldier. One fruit beats in a hundred rhythms. She can’t bring herself to cut it down.
+6. **The Last Meridian gives the dead time.** On his second visit to the throne, the Astronomer saw the sun rising over exactly the same mountain. Now he traps the last second before dawn inside a brass ring. Five turns buy each champion a visit. He scratches one mark for every visit. The cuts go all the way through.
 
 Then judgment begins again.
 
@@ -46,7 +47,7 @@ First you forget your home. Then your family. Then your face. Eventually, all th
 
 The original guardians were human once. The weakest have lost almost everything. The most dangerous still remember enough to understand what they're fighting for.
 
-The **High Judge**, **Whiteout**, the **Foreman**, the **Mintmaster** and **the Widow** are former champions. They've fought for so long that they've become part of the machine. When a guardian wins a trial, it spends its five seconds repairing the king's chains.
+The **High Judge**, **Whiteout**, the **Foreman**, the **Mintmaster**, **the Widow** and **the Astronomer** are former champions. They've fought for so long that they've become part of the machine. When a guardian wins a trial, it spends its five seconds repairing the king's chains.
 
 ## What survives a death
 
@@ -55,7 +56,7 @@ The **High Judge**, **Whiteout**, the **Foreman**, the **Mintmaster** and **the 
 | Respawning | The foundry fits the same soul into another body. |
 | Colored armor | A soldier who has forgotten their face can still recognize their own hands. The foundry keeps casting the same suit for them. |
 | Nicknames | Some soldiers cling to the last word they remember. Others invent a name each time they return. |
-| Weapons | The foundry supplies all five chambers. Soldiers recognize the same seven weapons even as their memories fade. |
+| Weapons | The foundry supplies all six chambers. Soldiers recognize the same seven weapons even as their memories fade. |
 | Berserk | A fragment of the king's immortal essence leaks into the arena. For twelve seconds, whoever takes it has his full power. |
 | The announcer | The Rift has been celebrating slaughter for centuries. This is its voice. |
 | High Scores | These are the names the Rift has been unable to erase. |
@@ -96,7 +97,7 @@ Keep the story behind the scenes. Leave the menus, countdowns, announcer calls a
 
 ### 1. Give each chamber a recognizable craft
 
-Use the existing [combat catalog](combat-catalog.md) as the starting point. The chambers give the enemies their materials and sounds. The weapons carry traces of all four places. Kingslayer holds a violet crystal between steel rails, sighted through a gold crown.
+Use the existing [combat catalog](combat-catalog.md) as the starting point. The chambers give the enemies their materials and sounds. The weapons carry traces of all six places. Kingslayer holds a violet crystal between steel rails, sighted through a gold crown.
 
 | Chamber | Materials and forms | Naming examples | Sound palette |
 | --- | --- | --- | --- |
@@ -105,6 +106,7 @@ Use the existing [combat catalog](combat-catalog.md) as the starting point. The 
 | Cinder Spire | Cast iron, rivets, pressure gauges, steel trusses | Clamp, Welder, Foreman | Piston strokes, venting steam and hammer blows |
 | The Drowned Mint | Salt-stained stone, bronze plates, broken dies | Clink, Tally, Mintmaster | Splashes, ringing coins and the thud of a press |
 | The Widow’s Orchard | Bound white bark, dark timber, split fruit | Pip, Tine, the Widow | Wingbeats and hollow knocks |
+| The Last Meridian | Lapis, brass, turquoise domes | Tick, Pendulum, the Astronomer | Clockwork clicks and bells |
 
 For a new enemy variant, establish the combat role first. Preserve the silhouette and attack cue that identify it. Use the chamber's tools and materials for the details. Keep any local sound texture beneath the recognizable shot or warning.
 
@@ -122,7 +124,7 @@ Reserve the full horned, chained figure for the king. The existing red glow and 
 
 ### 4. Check the result in play
 
-- Compare the same weapon slot and enemy tier across all five maps at fighting distance. Players should recognize the threat or function before they notice the decoration.
+- Compare the same weapon slot and enemy tier across all six maps at fighting distance. Players should recognize the threat or function before they notice the decoration.
 - Check a fast pass on desktop and a small landscape phone. Remove any detail that competes with a target, projectile, route marker or pickup. With sound muted, every combat cue should remain readable.
 - Keep the [match rules](playing.md) independent of the fiction. Online draws need no new outcome. Offline is first to 20 with manual map changes. Its temporary Riftburn power surge carries no lasting penalty.
 - Keep the damaged link a visual detail. It never advances, resets or promises an unlock. A player who misses it loses nothing.
