@@ -348,9 +348,7 @@ Shots can leave marks on walls. Look for scattered brass, broken armor, ice chip
 
 Each arena uses one blood color for monsters and pilots. The Crucible uses crimson, Frost Vault uses ice blue, Cinder Spire uses green coolant, The Drowned Mint uses copper red, The Widow’s Orchard uses pomegranate red and The Last Meridian uses amber. Kills near a wall can splatter it. A pool spreads beneath each body or piece where it comes to rest. On bridges, the blood stays on the deck where it lands. Floor and wall stains last until the round ends. Online, you see stains from kills that happen while you’re connected.
 
-A punch sends a swarm monster tumbling sideways. A stab under the jaw tips a charger backward. A hunter drops to its knees after a chest stab, then collapses. An uppercut launches the monster into the air before it crashes down. Intact bodies stay where they land for the rest of the round.
-
-Slices and cleaves send two halves tumbling apart. A decapitated skirmisher’s head rolls away as the body falls. A slammed gunship breaks into four pieces. These separated parts fade away ten seconds after the strike, leaving the blood behind.
+A Glory Kill sends the two halves of the monster tumbling apart. They fade away ten seconds after the strike, leaving the blood behind.
 
 ## Movement and kill rewards
 
@@ -373,7 +371,7 @@ The same movement and kill bonuses work offline, in public arenas and in private
 - Press **E** or tap **Melee** within arm’s reach to slash and return to your gun. A melee kill refills your most depleted owned gun.
 - Monsters can stun **once per life**. Kingslayer skips the stun and kills outright. Swarm enemies stun on the first hit. Tougher monsters stun at 25% health or less. A hit from any other weapon that would kill a monster before its first stun leaves it at 1 health instead. It freezes and pulses orange for **1.6 seconds**. Stop firing to take the Glory Kill or keep attacking for a normal kill.
 - For a **Glory Kill**, face a stunned monster within **7 meters** on the same level with a clear path to it. When white brackets close around it, press **E** or tap **Melee**. You rush in and grab it, keeping your charged blast. Firing the equipped blade can trigger a charged pound but never a Glory Kill. Players cannot be executed.
-- Each Glory Kill randomly picks a finisher and skips the one you just landed, even if you switch enemy types. Chainbreaker can slice the monster in half across the torso or cleave it at a steep angle. You can also launch it with an uppercut or perform a signature move based on the target. Punch a swarm enemy, stab under a charger’s jaw, decapitate a skirmisher, slam a gunship into the floor or crack open a hunter’s chest armor and stab through it. Your approach and timing change the angle of both cuts. Pixelated blood sprays along the strike and splatters the edges of your view. Turn off **Shake** in Options to disable the camera jolt on impact.
+- Chainbreaker slices through every monster, alternating between a cross-body cut and a steep cleave. Your approach and timing change the angle of each swing. Pixelated blood sprays along the strike and splatters the edges of your view. Turn off **Shake** in Options to disable the camera jolt on impact.
 - You’re invulnerable for the 0.62-second execution. Each Glory Kill restores up to 25 health and drops ammo for your current gun or a medkit. Turn off **Shake** to disable the rush’s speed lines and field-of-view change.
 - Finish an enemy at close range with a **shotgun** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
 - After a double jump, press **Space** or tap the **up arrow** again next to a wall to kick up and away. You get one wall kick per flight. Jump again just after a fast landing to carry speed.
@@ -405,7 +403,7 @@ Heat fills the border around your portrait from the bottom up. Your expression c
 
 **Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement by 14% and **Quickdraw** at 75 speeds up weapon swaps. At 100, you bank one **Chainbreaker Blast** and start **Riftburn**. The combat bonuses, including faster fire, last six seconds. The blast has no time limit. Once you spend the blast, your next Glory Kill fills the first quarter of the meter, even if Riftburn is still active.
 
-Get close to a group. **Gold glow** marks enemies in blast range. Press **E**, tap **Melee** or fire the equipped Chainbreaker to jump and pound the ground. If you’re already airborne, you dive straight down. A ring of fire spreads out on landing. If white arrows pick out a stunned monster, aim away from it to use the blast first. The shockwave hits in every direction and pushes survivors back. Face an enemy within arm’s reach for 180 base damage. Other enemies within 3.6 meters take 95 base damage. Walls block the blast. If everyone gets clear before you land, you keep the charge.
+Get close to a group. **Gold glow** marks enemies in blast range. Press **E**, tap **Melee** or fire the equipped Chainbreaker to jump and pound the ground. If you’re already airborne, you dive straight down. A ring of blue fire spreads out on landing if the blast hits. If white arrows pick out a stunned monster, aim away from it to use the blast first. The shockwave hits in every direction and pushes survivors back. Face an enemy within arm’s reach for 180 base damage. Other enemies within 3.6 meters take 95 base damage. Walls block the blast. If everyone gets clear before you land, you keep the charge.
 
 Turn off Shake to disable the brief pause on heavy solo kills.
 

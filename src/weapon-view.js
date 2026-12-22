@@ -181,15 +181,15 @@ function applyBreathing(carry,gun,side,now,gain,aim){
   carry.sight=tuck+(.16*trail+side*.19*drift)*gain/viewScale
  }else carry.sight=(.50-.24*heft)*drift*gain/viewScale
 }
-function weaponSparks(g,x,y,age,count,speed,color){
+function weaponSparks(g,x,y,age,count,speed,color,highlight='#fff4bc',opacity=1){
  // Fixed trajectories keep rendering independent of the simulation's RNG.
- g.save();g.globalAlpha=Math.max(0,Math.min(1,1.5-age*.17));
+ g.save();g.globalAlpha=opacity*Math.max(0,Math.min(1,1.5-age*.17));
  for(let i=0;i<count;i++){
   const a=i*2.399+.35,t=age+.44;
   const dx=Math.cos(a)*speed*(.64+.32*Math.sin(11*i));
   const dy=(Math.sin(a)-.36)*speed*(.58+.33*Math.cos(7*i));
   const px=x+t*dx,py=y+t*dy+.54*t*t;
-  g.strokeStyle=i%4?color:'#fff4bc';g.lineWidth=1.3;
+  g.strokeStyle=i%4?color:highlight;g.lineWidth=1.3;
   g.beginPath();g.moveTo(px,py);g.lineTo(px-.56*dx,py-.56*(dy+1.08*t));g.stroke()
  }
  g.restore()
@@ -291,62 +291,82 @@ function impactPose(gun,side,{angle,age,power},strength,brace,fatal){
 }
 // Follow the overhead stroke into the floor, then split the fire out to both
 // sides. All distances are in weapon space, independent of camera shake.
-function slamFire(g,frame,glow){
- const strike=motionRise(frame,0,3),fade=1-motionRise(frame,4,10);
+function slamFire(g,frame,glow,slamFlame){
+ const strike=motionRise(frame,0,3),fade=1-motionRise(frame,5,10);
  const x=104-164*strike,y=-48-114*(1-strike);
  g.save();
+ g.imageSmoothingEnabled=false;
  g.globalAlpha=fade;
- glow(x,y,104,'#ff4400db');
- for(const [width,color] of [[36,'#ff32008c'],[19,'#ff7200'],[8,'#ffe546'],[3,'#fffada']]){
-  g.fillStyle=color;
-  g.beginPath();
-  g.moveTo(143,-245);
-  g.quadraticCurveTo(x-width,-176,x-width*.35,y);
-  g.quadraticCurveTo(x+width,-139,143,-245);
-  g.fill()
+ glow(x,y,104,'#145affcb');
+ // Let the blade trail burn away quickly once the wave takes over.
+ if(frame<5){
+  g.globalAlpha=1-motionRise(frame,3,5);
+  // Anchor the tongues on the same quadratic path as the cutting edge.
+  for(let i=0;i<11;i++){
+   const t=(i+.5)/11,u=1-t;
+   const h=(18+18*strike+9*Math.sin(i*4+frame*3))*u;
+   g.save();
+   g.translate(x+(143-x)*t*t,y*u*u-332*u*t-245*t*t);
+   g.rotate(-.8+.6*t);
+   g.drawImage(slamFlame(frame*.08,i),-h*.39,-h*.92,h*.78,h);
+   g.restore()
+  }
+  for(const [width,color] of [[35,'#3326ff66'],[19,'#155fffcc'],[10,'#22cfff'],[4,'#eaffff']]){
+   g.fillStyle=color;
+   g.beginPath();
+   g.moveTo(143,-245);
+   g.quadraticCurveTo(x-width,-166-width*.42,x,y);
+   g.quadraticCurveTo(x+width,-166+width*.42,143,-245);
+   g.fill()
+  }
  }
  if(frame>=3){
   const age=frame-3,r=36+age*(47-3*age),center=x+age*8;
-  // A low ellipse puts the shock front in perspective. Each jet curls
-  // outward while its white core burns down into a trail of sparks.
-  for(const [width,color] of [[14,'#ff380096'],[6,'#ff8b0e'],[2,'#fff6a6']]){
+  g.globalAlpha=fade;
+  for(const [width,color] of [[16,'#292aff77'],[8,'#087aff'],[4,'#40dfff'],[1.5,'#eeffff']]){
    g.strokeStyle=color;g.lineWidth=width*fade;
    g.beginPath();g.ellipse(center,y,r,r*.18,0,0,2*Math.PI);g.stroke()
   }
-  for(const side of [-1,1])for(let i=0;i<12;i++){
-   const u=center+side*r*(1-i*.075),v=y+Math.sin(i*2.4)*r*.15;
-   const h=(21+((i*37+side*7+9)%53))*fade;
-   const drift=side*(8+age*3+9*Math.sin(i+frame))*fade;
-   for(const [size,color] of [[1,'#ff4000ca'],[.7,'#ff9b0a'],[.37,'#fff585']]){
-    const w=10*size;
-    g.fillStyle=color;g.beginPath();g.moveTo(u-w,v);
-    g.quadraticCurveTo(u-w+drift*.25,v-h*size*.46,u+drift*size,v-h*size);
-    g.quadraticCurveTo(u+w+drift*.25,v-h*size*.38,u+w,v);
-    g.fill()
-   }
+  // Draw the far bank first. The near bank stays low so the center
+  // opens up as the flames roll out along the rim.
+  for(const bank of [-1,1])for(let i=0;i<16;i++){
+   const a=(i+.5)*Math.PI/16,dx=Math.cos(a),dy=bank*Math.sin(a);
+   const index=bank<0?i:i+16;
+   const h=(46+16*Math.sin(index*7+age*1.3)+10*Math.cos(index*4))*
+    (1-.32*dy)*(.65+.35*Math.abs(dx))*fade;
+   const w=Math.min(r*.48,22+h*.34);
+   g.save();
+   g.translate(center+r*dx,y+r*.18*dy);
+   g.rotate(dx*(.26+age*.058));
+   g.drawImage(slamFlame(age*.04,index),-w/2,-h*.92,w,h);
+   g.restore()
   }
-  weaponSparks(g,x,y,age,52,29,'#ffbc38')
+  weaponSparks(g,x,y,age,52,29,'#4fcfff','#eaffff',fade)
  }
  g.restore()
 }
-function drawCut(g,cuts,frame,paint,glow,carry,player){
+function drawCut(g,cuts,frame,paint,glow,carry,player,slamFlame){
  // Follow the jump's actual vertical speed. Only a confirmed landing
  // advances the fire ring past frame three, even under a low ceiling.
  if(player?.pound){
   if(!player.air)frame=2.9; // Predicted landing, waiting for the arena.
   else frame=player.vz>=0?player.vz*.12:Math.min(2.9,1+(-player.vz-11)*.5)
- }else if(player?.slam&&frame>=0)frame=frame<9?3+frame*.8:-1;
+ }else if(player?.slam&&frame>=0){
+  // Let the wave expand smoothly between the blade's sprite changes.
+  frame=frame<9?3+shotAge(6,player.burst)*16/shotDuration[6]*.8:-1
+ }
  if((player?.pound||player?.slam)&&frame>=0){
   // Drive the raised chain down the center, then recoil into the usual grip.
   const drop=motionRise(frame,0,3),bounce=motionRise(frame,3,9);
   const hand=paint(cuts[frame<2?1:frame<7?3:4]);
   const w=(frame<2?162:frame<7?248:142)*carry.depth*heldScale,h=w*hand.height/hand.width;
   const lift=player.pound?motionRise(10-player.vz,0,9)*(1-drop):0;
-  const x=86-66*drop+32*bounce,y=12+68*drop-62*bounce-68*lift;
+  const x=86-66*drop+32*bounce,y=12+68*drop-62*bounce-44*lift;
+  // The blade and gauntlet occlude the trail, shockwave and sparks.
+  if(frame<10)slamFire(g,frame,glow,slamFlame);
   g.save();g.translate(x,y);
   g.rotate(.8-.69*drop+.07*bounce);
   g.drawImage(hand,-w*.64,-h,w,h);g.restore();
-  slamFire(g,frame,glow);
   return {x,y:y-h*.78}
  }
  const pose=[1,1,1,2,2,2,3,3,3,3,4,4,4,4,0,0][frame]??0;
@@ -728,7 +748,7 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
  if(pump>0)grip(g,paint(weapon.reload[5]),-46,32-pump*48,92*heldScale);
  return {x,y}
 }
-export function createWeaponView(surface,collectibles,bronze){
+export function createWeaponView(surface,collectibles,bronze,slamFlame){
  let active,color,tinted,firing=false;
  const advanceArrival=createArrivalMotion(),advancePickup=createPowerMotion(surface);
  const advanceSupply=createSupplyMotion(collectibles);
@@ -857,7 +877,7 @@ export function createWeaponView(surface,collectibles,bronze){
       -.42+.52*brace-.26*hit*right-(.83+.41*right)*turn)
     }
    }
-   const tip=weapon.blade?drawCut(g,weapon.cuts,frame,paint,glow,carry,player):
+   const tip=weapon.blade?drawCut(g,weapon.cuts,frame,paint,glow,carry,player,slamFlame):
     drawGun(g,weapon,gun,paint(side<0?weapon.leftHand:weapon.hand),live?frame:-1,live&&firing?age*20:Infinity,
      firing?progress*(gun===5?35:30):-1,side,aim,paint,glow,carry,player.charge||0,motion?.now??0,bronze);
    g.restore();

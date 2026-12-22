@@ -301,7 +301,7 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
  }
  // Bake a short loop at sprite resolution. Hot gas travels up through
  // slower swirls, breaking into separate tongues and escaping sparks.
- const fire=[],judgment=[],embers=[];
+ const fire=[],judgment=[],slam=[],embers=[];
  const sparks=['#ff8419','#ffda45','#ff3921'].map(color=>{
   const g=surface(11,15);
   g.fillStyle=color+'38';g.fillRect(2,4,7,9);g.fillRect(1,6,9,5);
@@ -311,9 +311,10 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
   return g.canvas
  });
  const coal=['#ab240e44','#b42d10aa','#b82912','#ec3c10','#ff6819','#ff9d24','#ffd463','#fff5b4'];
+ const cobalt=['#3927ff44','#2821ffaa','#203bff','#106cff','#12acff','#42e5ff','#9bfbff','#f2ffff'];
  const gold=['#ce570e44','#c35313aa','#db6211','#ff941b','#ffb82d','#ffdc56','#fff297','#fffde3'];
  for(let frame=0;frame<12;frame++){
-  const t=frame*tau/12,flame=surface(32,40),pillar=surface(32,40),bed=surface(32,12);
+  const t=frame*tau/12,flame=surface(32,40),pillar=surface(32,40),blast=surface(32,40),bed=surface(32,12);
   for(let y=0;y<40;y++)for(let x=0;x<32;x++){
    const h=(37-y)/36,u=(x-15.5)/15;
    const drift=u+.19*h*sin(8*h-2*t)+.09*sin(13*h-t+3*u);
@@ -323,7 +324,8 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
    const k=min(7,Math.floor(heat*8));
    if(k<0)continue;
    flame.fillStyle=coal[k];flame.fillRect(x,y,1,1);
-   pillar.fillStyle=gold[k];pillar.fillRect(x,y,1,1)
+   pillar.fillStyle=gold[k];pillar.fillRect(x,y,1,1);
+   blast.fillStyle=cobalt[k];blast.fillRect(x,y,1,1)
   }
   // A low bed of coals fills the gaps as the incense fire settles.
   for(let y=0;y<12;y++)for(let x=0;x<32;x++){
@@ -331,9 +333,10 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
    if(k<0)continue;
    bed.fillStyle=coal[Math.floor(k)];bed.fillRect(x,y,1,1)
   }
-  fire.push(flame.canvas);judgment.push(pillar.canvas);embers.push(bed.canvas)
+  fire.push(flame.canvas);judgment.push(pillar.canvas);slam.push(blast.canvas);embers.push(bed.canvas)
  }
  const fireFrame=(time,index)=>(Math.floor(time*18)+index*5)%fire.length;
+ const slamFlame=(time,index=0)=>slam[fireFrame(time,index)];
  function cinder(time,index=0,holy=false){
   return (holy?judgment:fire)[fireFrame(time,index)]
  }
@@ -547,6 +550,6 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
    }
   }
  }
- return {groundWarnings,warningPixel,groundAlert,marks,aura,cloak,overlay,windup,shotTrail,drawTrail,projectWave,projectLaser,projectFire,projectStomp,cinder,
+ return {groundWarnings,warningPixel,groundAlert,marks,aura,cloak,overlay,windup,shotTrail,drawTrail,projectWave,projectLaser,projectFire,projectStomp,cinder,slamFlame,
   plasmaFrame,filaments,plasmaBurst}
 }

@@ -230,12 +230,34 @@ test('the free hand takes the suit color on the glove and cuff throughout a relo
  assert.deepEqual([...painted.get(art.reload[4]).fin],red)
 });
 
+test('Chainbreaker stays in front of the pound trail, flames and sparks',()=>{
+ const art=testMap(0),flame={};
+ const draw=createWeaponView((width,height)=>({
+  canvas:{width,height},drawImage(image){this.canvas.source=image},putImageData(){},
+  getImageData(){return {data:new Uint8ClampedArray(0)}}
+ }),null,null,()=>flame);
+ const layers=[];
+ const g=new Proxy({
+  drawImage(image){layers.push(image===flame?flame:image.source)},
+  stroke(){layers.push('stroke')},fill(){layers.push('fill')}
+ },{get:(target,key)=>target[key]??(()=>{})});
+ const player={gun:6,ammo:[],pound:true,air:true,burst:-1};
+ for(const pose of [{vz:1},{vz:-14},{air:false,pound:false,slam:true,burst:.095},{burst:0},{burst:-.11}]){
+  Object.assign(player,pose);
+  layers.length=0;
+  draw(g,player,suit,158,0,320,313,1,()=>layers.push('glow'));
+  assert(layers.includes(flame));
+  assert(art.cuts.includes(layers.at(-1)),'The weapon must cover every fire layer');
+ }
+});
+
 test('first-person weapon poses follow map, suit, hand, shot and recovery',()=>{
  let reads=0,source,flashes;
+ const flames=[];
  const draw=createWeaponView((width,height)=>({
   canvas:{width,height},drawImage(image){source=image},putImageData(){},
   getImageData(){reads++;return {data:new Uint8ClampedArray(0)}}
- }));
+ }),null,null,(time,index)=>{flames.push({time,index});return {}});
  const rings=[];
  const g=new Proxy({},{get:(_,key)=>key==='ellipse'?(x,y,r)=>rings.push(r):()=>{}});
  const player={ammo:Array(6).fill(2)};
@@ -260,11 +282,12 @@ test('first-person weapon poses follow map, suit, hand, shot and recovery',()=>{
    assert.deepEqual(render(-2),rest);
    assert.equal(reads,before+(tier===0||tier===2?2:1));
    if(tier===0){
-    rings.length=0;
+    rings.length=flames.length=0;
     const slash=render(-.025);
     assert(slash.x<rest.x);
     assert.equal(flashes,1);
     assert.equal(rings.length,0);
+    assert.equal(flames.length,0);
     player.pound=player.air=true;player.vz=1;
     const raised=render(-1);
     player.vz=-14;const dive=render(-1);
@@ -272,14 +295,21 @@ test('first-person weapon poses follow map, suit, hand, shot and recovery',()=>{
     player.air=false;player.vz=0;
     assert(render(-1).y>raised.y);
     assert.equal(rings.length,0);
+    assert(flames.length>0);
+    flames.length=0;
     player.pound=false;player.slam=true;
     const slam=render(.095);
     assert(slam.y>raised.y&&slam.x<raised.x);
     assert.notDeepEqual(slam,slash);
-    const impact=rings.at(-1);
+    const impact=rings.at(-1),jet=flames.at(-1);
+    assert(new Set(flames.map(f=>f.index)).size>1);
     render(-.11);
+    assert.equal(flames.at(-1).index,jet.index);
+    assert(flames.at(-1).time>jet.time);
     assert(impact>0&&rings.at(-1)>impact,'Only the charged strike sends out a growing fire ring');
+    flames.length=0;
     assert.deepEqual(render(-2),rest);
+    assert.equal(flames.length,0);
     player.slam=false
    }
    if(tier===2){
@@ -1254,6 +1284,9 @@ test('fire warnings keep their radius and elevated cues as the fuse closes',asyn
   assert(pool.some(s=>s.img===art.cinder(1)));
   assert(pool.some(s=>s.img===art.cinder(1,1)));
   assert.notEqual(art.cinder(1),art.cinder(1.1));
+  assert.notEqual(art.slamFlame(1),art.cinder(1));
+  assert.notEqual(art.slamFlame(1),art.slamFlame(1.1));
+  assert.equal(art.slamFlame(0),art.slamFlame(12/18));
   assert(!pool.some(s=>s.pillar));
   assert(frame('high-judge',.1,compact).sprites.some(s=>s.pillar&&s.h===rule.height));
  }
@@ -1490,8 +1523,8 @@ test('grappling reuses the tinted open hand and fist without rendering a third h
  }
 });
 
-test('all map variants use a frontal two-hand execution with tier-specific impacts',()=>{
- for(let map=0;map<3;map++){
+test('both Glory Kill cuts split the frontal sprite on every map and tier',()=>{
+ for(let map=0;map<arenas.length;map++){
   const art=testMap(map),bronze={};
   let leather;
   const draw=createWeaponView((width,height)=>new Proxy({
@@ -1506,11 +1539,11 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
    getImageData(){return {data:[]}},putImageData(){}
   },{get:(target,key)=>target[key]??(()=>{})}),{},bronze);
   const blood=createBlood(1,()=>0);
-  function render(tier,age,move='signature',landed=age>=.38,shake=true,angle=move==='slice'?.34:-1){
+  function render(tier,age,move,landed=age>=.38,shake=true,angle=move==='slice'?.34:-1){
    const ink=blood.palette(arenas[map].theme);
    const rotations=[];
    const layers=[],poses=[],tiles=[],debris=[];let depth=0,rings=0,strokes=0,glows=0;
-   let jolt=false,sleeves=0;
+   let jolt=false,sleeves=0,blade;
    const smoothing=[];
    const g=new Proxy({
     imageSmoothingEnabled:true,
@@ -1537,6 +1570,11 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
       assert(Math.abs(args[2]/args[3]-leather.width/leather.height)<1e-6,'Preserve sleeve proportions');
      }else if(image.src){
       layers.push(image.src);
+      if(art.cuts.includes(image.src)){
+       // The cuff translation follows the hand origin in arm().
+       const [x,y]=poses.at(-2);
+       blade=x*Math.cos(angle)+y*Math.sin(angle)
+      }
       assert.equal(this.imageSmoothingEnabled,true);
       const width=args[2];
       if(art.reload.includes(image.src))assert(width>=100&&width<=130,'Keep fists near the gameplay glove size');
@@ -1554,41 +1592,31 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
    assert.equal(depth,0);
    assert.equal(g.imageSmoothingEnabled,true);
    assert.equal(sleeves,layers.length);
-   return {layers,poses,tiles,rings,strokes,glows,debris,jolt,rotations}
+   return {layers,poses,tiles,rings,strokes,glows,debris,jolt,rotations,blade}
   }
-  const signatures=new Set();
   for(let tier=1;tier<=5;tier++){
-   assert(render(tier,.18).layers.includes(art.reload[0]));
-   const hit=render(tier,.4);
-   assert(hit.layers.includes(art.reload[5]));
-   assert.equal(hit.tiles[0][0],9*160);
-   assert.equal(hit.layers.includes(art.cuts[2]),tier===3);
-   assert.equal(hit.layers.includes(art.cuts[0]),tier===2||tier===5);
-   assert.equal(hit.rings,tier===4||tier===1?1:0);
-   if(tier===1){
-    assert.equal(hit.tiles.length,1);
-    assert.deepEqual(hit.tiles[0].slice(2,4),[160,128]);
-    assert(render(tier,.24).poses.some(([x])=>x>180));
-    assert.notDeepEqual(render(tier,.24).poses,render(tier,.27).poses);
-    assert.deepEqual(render(tier,.38).poses,render(tier,.43).poses);
-    assert(render(tier,.5).poses.some(([x])=>x< -100))
-   }
-   if(tier===5)assert.equal(hit.tiles.length,7);
-   if(tier===4)assert.equal(hit.tiles.length,4);
-   assert(hit.jolt&&!render(tier,.4,'signature',true,false).jolt);
-   assert(hit.debris.length>50);
-   assert.deepEqual(hit.poses,render(tier,.43).poses);
-   assert(!render(tier,.61).layers.length);
-   signatures.add(JSON.stringify(hit.poses));
-   for(const move of ['uppercut','cleave','slice']){
+   for(const move of ['slice','cleave']){
+    assert(render(tier,.18,move).layers.includes(art.reload[0]));
     const windup=render(tier,.28,move),impact=render(tier,.4,move);
-    assert.deepEqual(impact.poses,render(tier,.43,move).poses);
+    // Compare equal 40 ms windows along the actual direction of each cut.
+    const at=t=>render(tier,t,move,t>=.38,false).blade;
+    const contact=at(.38),resisted=contact-at(.42);
+    assert(resisted>0,'The blade keeps moving under load');
+    assert(at(.34)-contact>5*resisted,'The blade catches on impact');
+    assert(at(.45)-at(.49)>4*resisted,'The blade accelerates out of the cut');
+    assert.equal(impact.blade,at(.4),'Camera shake must not drive the swing');
     assert.notDeepEqual(impact.poses,windup.poses);
-    assert.notDeepEqual(impact.poses,hit.poses);
+    assert(impact.layers.includes(art.reload[5]));
+    assert(impact.jolt&&!render(tier,.4,move,true,false).jolt);
+    assert(impact.debris.length>50);
     assert.notDeepEqual(impact.poses,render(tier,.5,move).poses);
     assert.equal(impact.layers.includes(art.cuts[1]),move==='cleave');
     assert.equal(impact.layers.includes(art.cuts[2]),move==='slice');
-    assert.equal(impact.tiles.length,move==='uppercut'?1:2);
+    assert.equal(impact.tiles.length,2);
+    for(const tile of impact.tiles){
+     assert.equal(tile[0],9*160);
+     assert.deepEqual(tile.slice(2,4),[160,128])
+    }
     if(move==='slice'){
      const reverse=render(tier,.4,move,true,true,-.42);
      assert.equal(reverse.rotations.filter(a=>a===-.42).length,2,'Cut plane and flash');
@@ -1596,17 +1624,16 @@ test('all map variants use a frontal two-hand execution with tier-specific impac
      assert.notDeepEqual(reverse.poses,impact.poses);
      assert.notDeepEqual(reverse.debris,impact.debris)
     }
-    assert.equal(impact.rings,move==='uppercut'?1:0);
+    assert.equal(impact.rings,0);
     const pending=render(tier,.365,move,false);
     assert.equal(pending.debris.length,0);
     assert.notDeepEqual(impact.debris,render(tier,.5,move).debris);
-    assert.notDeepEqual(impact.debris,render(tier,.4,move==='cleave'?'uppercut':'cleave').debris);
+    assert.notDeepEqual(impact.debris,render(tier,.4,move==='cleave'?'slice':'cleave').debris);
     assert.equal(pending.tiles.length,1);assert.equal(pending.glows,0);
     assert.equal(impact.glows,1);
     assert(impact.strokes>render(tier,.4,move,true,false).strokes);
     assert(!render(tier,.61,move).layers.length)
    }
   }
-  assert.equal(signatures.size,5)
  }
 });

@@ -2527,7 +2527,7 @@ function predict(dt){
  }
  for(const h of particles){h.t-=dt;h.x+=h.vx*dt;h.y+=h.vy*dt;h.z+=h.vz*dt}
  particles=particles.filter(h=>h.t>0);corpses=corpses.filter(h=>(h.t-=dt)>0);
- bloodArt?.advance(dt,activeLevel,finishLanding);
+ bloodArt?.advance(dt,activeLevel);
  advanceFlinch(dt);
  ouch=max(0,ouch-dt);kick=max(0,kick-3.8*dt);hit-=dt;noteTime-=dt;swap=max(0,swap-dt);flash=max(0,flash-dt)
 }
@@ -2970,51 +2970,31 @@ function monsterSound(q,listener,stun){
  sound((stun?'stun':'death')+layouts[mapId].theme+'-'+botRoles[q.id].tier,
   stun?.62:1,close?null:q,listener)
 }
-// Keep cosmetic choices separate from match randomness. Remember the last
-// confirmed move across enemy types, even when the next grab is interrupted.
-const finishMoves=['signature','slice','uppercut','cleave'];
-let lastFinishMove,finishSeed=Date.now();
-function finishRoll(){
- finishSeed=(Math.imul(finishSeed,1664525)+1013904223)>>>0;
- return finishSeed/4294967296
-}
+// Alternate the cuts only after a confirmed kill, even across monster types.
+let lastFinishMove;
 function prepareFinish(p,previous){
  const f=p.finish,{target,start}=f;
  if(previous?.start===start&&previous.target.slot===target.slot){
   f.move=previous.move;f.angle=previous.angle;
   return
  }
- const options=finishMoves.filter(move=>move!==lastFinishMove);
- f.move=options[floor(finishRoll()*options.length)];
+ f.move=lastFinishMove==='slice'?'cleave':'slice';
  // Bias the swing toward the approach. Vary even head-on strikes without
  // using the match RNG, and hold the cut plane through network corrections.
- if(f.move==='slice'||f.move==='cleave'){
-  const offset=wrap(atan2(target.y-p.y,target.x-p.x)-p.angle);
-  const tilt=.32*sin(start*7.31+target.slot*2.4)+.55*offset;
-  f.angle=f.move==='slice'?clamp(tilt,-.6,.6):clamp(-1+.48*tilt,-1.34,-.68)
- }
+ const offset=wrap(atan2(target.y-p.y,target.x-p.x)-p.angle);
+ const tilt=.32*sin(start*7.31+target.slot*2.4)+.55*offset;
+ f.angle=f.move==='slice'?clamp(tilt,-.6,.6):clamp(-1+.48*tilt,-1.34,-.68)
 }
 function finishImpact({target:q,move}){
  sound('crush',1,null,me,move==='cleave'?1.18:q.id===bastionId?.72:.92);
- if(move==='uppercut'){
-  sound('thump',1.55,null,me,.72);
-  sound('fracture',.95,null,me,1.26);
-  return
- }
  if(move==='slice'){
   sound('slash',1.35,null,me,1.42);
-  sound('fracture',.78,null,me,1.08);
-  return
- }
- if(move==='cleave'){
+  sound('fracture',.78,null,me,1.08)
+ }else{
   sound('slash',1.1,null,me,1.18);
   sound('thump',1.25,null,me,.94);
-  sound('fracture',.58,null,me,.78);
-  return
+  sound('fracture',.58,null,me,.78)
  }
- sound('thump',1.45,null,me,q.id===bastionId?.65:.85);
- if(q.id===impId||q.id===skeletonId)sound('fracture',.85,null,me,q.id===impId?.63:1);
- if(q.id!==impId&&q.id!==bastionId)sound('slash',.85,null,me,.9)
 }
 function advanceFinish(p,dt){
  const f=p.finish,q=f.target,age=clock-f.start;
@@ -4199,7 +4179,7 @@ function killSpray(q,pilot){
  // Only the executing client knows which move landed.
  if(q.executed&&finish?.target===q&&finish.move){
   const age=max(0,(finish.age??gloryImpact)-gloryImpact);
-  bloodArt?.finish(q,activeLevel,ink,pilot,botRoles[q.id].tier,age,headroom)
+  bloodArt?.finish(q,activeLevel,ink,pilot,botRoles[q.id].tier,age)
  }else bloodArt?.stain(q,activeLevel,ink);
  const n=q.executed?30:11;
  // Broad dark drops behind the fine, bright spray. Keep this client-side.
@@ -4214,19 +4194,6 @@ function rocketImpact({x,y,z,vx,vy,vz},at=quant(clock)){
  rocketBursts.push({x,y,z,vx,vy,vz,at,age:max(0,clock-at)});
  bloodArt?.debris({x,y,z},activeLevel,'blast');
  if(vx||vy)bloodArt?.shot({x,y,z:z-.54},activeLevel,activeLevel.art,atan2(vy,vx),vz/hypot(vx,vy),2,1.1)
-}
-function finishLanding(p){
- const heavy=p.motion==='uppercut'||p.motion==='chest'||p.kind==='wreck';
- sound('thump',heavy?1.45:.83,p,me,heavy?.72:1.04);
- if(heavy)sound('fracture',.8,p,me,.85);
- if(heavy&&opts.shake&&!me.dead&&dist(me,p)<4)land=max(land,.065);
- // A low radial splash. Keep the delayed impact out of the match RNG.
- const {x,y,z,ink}=p;
- for(let i=0;i<(heavy?24:12);i++){
-  const a=i*2.4,speed=1.1+i%6*.37;
-  particles.push({x,y,z:z+.06,c:i%3?ink.body:ink.bright,blood:ink,
-   vx:cos(a)*speed,vy:sin(a)*speed,vz:.48+i%5*.28,t:.16+i%7*.023,size:.025+i%4*.012})
- }
 }
 function boltImpact({x,y,z,wave}){
  if(wave)return spray(x,y,z,'#ff3344',8,2);
@@ -4515,11 +4482,14 @@ function inBlast(p,q){
 function slamEffect(p,listener){
  sound('explode',1,p,listener,.73);
  if(p===listener){flash=.22;land=.13;sound('thump',1.3,null,listener,.66)}
- // A hot leading edge followed by a slower crown of rising embers.
+ // Keep the flame front at blast radius. Scatter embers behind it.
  for(let i=0;i<96;i++){
-  const a=TAU*i/96,spark=i%3===0,speed=blastRadius/(spark?.36:.28);
+  const a=TAU*i/96,jet=i%3===1;
+  const t=jet?.28:.29+.06*sin(i*7);
+  const speed=blastRadius*(jet?1:.76+.2*cos(i*4))/t;
   particles.push({x:p.x,y:p.y,z:p.z+.15,vx:cos(a)*speed,vy:sin(a)*speed,
-   vz:spark?2.7:1,t:spark?.36:.28,size:spark?.058:.105,c:spark?'#ff4612':i%2?'#ff9429':'#fff496'})
+   vz:jet?1:2.1+1.25*sin(i*5),t,size:.024+.011*cos(i*9),c:i%3?'#baffff':'#328aff',
+   jetIndex:jet?(i-1)/3:null})
  }
 }
 function landPound(p){
@@ -4911,7 +4881,7 @@ function tick(dt){
  }
  h.x+=h.vx*dt;h.y+=h.vy*dt;h.z+=h.vz*dt;h.vz-=dt*6}
  particles=particles.filter(h=>h.t>0&&!blocksShot(h.x,h.y,h.z));corpses=corpses.filter(h=>(h.t-=dt)>0);
- bloodArt?.advance(dt,activeLevel,finishLanding);feed=feed.filter(h=>(h.t-=dt)>0);
+ bloodArt?.advance(dt,activeLevel);feed=feed.filter(h=>(h.t-=dt)>0);
 }
 
 let frame,depth,pixels,rises,slopes,fw,fh,viewId=0;
@@ -6239,35 +6209,17 @@ function renderView(m,look,quality,preparedCells,preview=false){
   project(d,ground(d.x,d.y)+.65+.09*sin(clock*3.6),.82+.035*sin(clock*5),collectibles.orbs[d.kind],{pickup:powers[d.kind].color,orb:true,shadow:true})
  }
  // Hand the close-up back to the world over the same fade interval.
- if(stains)for(const p of stains.launched){
-  if(p.age<=.125)continue;
-  const size=heights[p.tier];
-  const center=p.z+p.lift+size/2;
-  // Switch from the spinning hurt frame to the painted fall sequence.
-  if(p.t===p.lifetime){
-   const img=currentArt.hurt(p.tier);
-   const turn=p.spin;
-   const c=abs(cos(turn)),s=abs(sin(turn));
-   const width=img.width*c+img.height*s,height=img.width*s+img.height*c;
-   project(p,center,size*height/img.height,img,{shadow:true,aspect:width/height,
-    half:{turn,squash:1,height,alpha:clamp((p.age-.125)/.065)}})
-  }else{
-   project(p,center,size,currentArt.enemy(p,m,p.tier),{shadow:true})
-  }
- }
  if(stains)for(const part of stains.halves){
   if(part.age<=.125)continue;
   const img=part.img??=currentArt.half(part);
-  const u=part.progress,head=part.kind==='head',unit=heights[part.tier]/128*(head?1.15:1);
-  const flip=part.kind==='half'&&img.width>img.height*1.25;
-  const turn=head?part.spin:part.kind==='wreck'?(part.piece-1.5)*u*2.7:part.side*u*(flip?Math.PI:Math.PI/2);
-  const squash=head?1:part.kind==='body'?1-.54*u-.15*sin(Math.PI*u):1-.34*clamp((u-.72)/.28);
+  const u=part.progress,unit=heights[part.tier]/128;
+  const flip=img.width>img.height*1.25;
+  const turn=part.side*u*(flip?Math.PI:Math.PI/2);
+  const squash=1-.34*clamp((u-.72)/.28);
   const c=abs(cos(turn)),s=abs(sin(turn));
   const width=img.width*c+img.height*s,height=(img.width*s+img.height*c)*squash;
-  // Roll on the rounded outline, not the transparent corners of the sprite.
-  const extent=head?Math.hypot(img.width*s,img.height*c):height;
   const alpha=clamp((part.age-.125)/.065)*clamp(10-part.age);
-  project(part,part.z+part.lift+extent*unit/2,height*unit,img,
+  project(part,part.z+part.lift+height*unit/2,height*unit,img,
    {shadow:true,aspect:width/height,half:{turn,squash,height,alpha}})
  }
  for(const p of corpses){
@@ -6378,7 +6330,12 @@ function renderView(m,look,quality,preparedCells,preview=false){
   project({x:x+(ice?.38:.14)*sin(clock+i),y},z,orchard?.024:ice?.017:.012,null,{color})
  }
  // Keep close-up fragments from covering the reward as they pass the eye.
- for(let p of particles)project(p,p.z,p.size,null,{color:p.c,fragment:true,blood:p.blood});
+ for(const p of particles){
+  if(p.jetIndex!=null){
+   const height=(.45+.12*sin(p.jetIndex*7))*clamp(p.t/.12);
+   project(p,p.z+height*.24,height,powerArt.slamFlame(viewTime,p.jetIndex),{jet:true})
+  }else project(p,p.z,p.size,null,{color:p.c,fragment:true,blood:p.blood})
+ }
  list.sort((a,b)=>a.landmark?-1:b.landmark?1:b.d-a.d);
  g.save();g.beginPath();g.rect(0,0,w,H);g.clip();
  for(let {X,Y,s,d,img,q,corpse,half,light,pickup,lift,decoration,orb,weaponSlot,icon,useful,landmark,pillar,shadow,color,blood,aspect,baseY,plasma,stroke,rocket,rift,blast,threat,trail} of list){
@@ -6593,7 +6550,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  }
  }
  g.restore();
- if(flash>0){g.globalAlpha=flash;rect(0,0,w,H,'#ffcf50');g.globalAlpha=1}
+ if(flash>0){g.globalAlpha=flash;rect(0,0,w,H,m.slam&&showingSlash(m)?'#54baff':'#ffcf50');g.globalAlpha=1}
  if(ouch>0){
   if(m.flinch)damageCue(w,h,m.flinch);
   else{
@@ -7755,7 +7712,7 @@ const match=matchLoader(async()=>{
  powerArt=visuals.createPowerEffects(surface,powers,{prism:items.prism,skirmisherCharge,laserFade});
  ({equipArt,pickupFrames}=renderer);
  collectibles=renderer.collectibleArt(surface,sheet,ammoColors,powers,supplyColors);
- drawWeapon=renderer.createWeaponView(surface,collectibles,bronze);
+ drawWeapon=renderer.createWeaponView(surface,collectibles,bronze,powerArt.slamFlame);
  ({model,modelAspect,firingFrame,createPilotMotion,mapSprites}=renderer);
  if(body)suitArt={body:tintedSprites(body,surface,128,160,40),base:tintedSprites(body,surface,40),
   faces:(paint,i)=>headPage.peek(i>>3).faces(paint,i%8),

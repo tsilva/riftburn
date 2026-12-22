@@ -22,9 +22,9 @@ const fluids=[
 // passages beneath bridges. Repeated kills repaint the same bounded map.
 export function createBlood(width,surfaceZ){
  const {abs,cos,sin,floor,round,min,max}=Math;
- const area=width*width,tiles=Array(2*area).fill(null),halves=[],launched=[];
+ const area=width*width,tiles=Array(2*area).fill(null),halves=[];
  function clear(){
-  halves.length=launched.length=0;walls.clear();wallBlood.clear();tiles.fill(null);this.revision++
+  halves.length=0;walls.clear();wallBlood.clear();tiles.fill(null);this.revision++
  }
  // Reuse the floor patches for small debris. Keep damage separate from the
  // moving banners and pistons. Recycle the oldest overlay at capacity.
@@ -157,123 +157,51 @@ export function createBlood(width,surfaceZ){
   this.revision++
  }
 
- const severed=[
-  {kind:'head',reach:1.55,offset:.58,speed:.9,poolSize:6},
-  {kind:'body',reach:.8,offset:0,speed:0,poolSize:8}
- ];
+ const poolSize=7;
  const sliced=[
-  {kind:'half',reach:1.18,offset:.58,speed:1.55,poolSize:7},
-  {kind:'half',reach:1.04,offset:.24,speed:.95,poolSize:7}
- ];
- const uppercut=[{kind:'whole',motion:'uppercut',reach:2.25,speed:4.65,poolSize:10}];
- // The slam breaks the front hull into the same four strips as the close-up.
- const wreck=[-1.26,-.53,.53,1.26].map((turn,piece)=>({
-  kind:'wreck',piece,turn,reach:piece===0||piece===3?1.27:.95,
-  speed:piece%2?1.75:1.28,poolSize:piece===0||piece===3?5:7
- }));
- const signatures=[
-  null,
-  [{kind:'whole',motion:'cross',reach:1.7,speed:2.55,poolSize:7}],
-  [{kind:'whole',motion:'jaw',reach:1.22,speed:2.85,poolSize:9}],
-  severed,
-  wreck,
-  [{kind:'whole',motion:'chest',reach:.91,speed:0,poolSize:10}]
+  {side:-1,reach:1.18,offset:.58,speed:1.55},
+  {side:1,reach:1.04,offset:.24,speed:.95}
  ];
  // Try wider paths near a wall. Keep the impact on the original deck.
- function finish(p,level,ink,pilot,tier,age,headroom){
+ function finish(p,level,ink,pilot,tier,age){
   spatter.call(this,p,level,ink);
-  const {angle=0,move}=pilot.finish,yaw=Math.atan2(p.y-pilot.y,p.x-pilot.x);
+  const {angle}=pilot.finish,yaw=Math.atan2(p.y-pilot.y,p.x-pilot.x);
   const z=surfaceZ(p.x,p.y,level,p.z);
-  const parts=move==='uppercut'?uppercut:move==='signature'?signatures[tier]:sliced;
-  for(const [index,part] of parts.entries()){
-   const {kind,reach,offset=0,speed,poolSize,motion,piece}=part;
-   const whole=kind==='whole',side=kind==='wreck'?Math.sign(part.turn):index===0?-1:1;
-   const sign=whole?(motion==='cross'||motion==='chest'?-1:1):angle>.15?-side:side;
-   const initialLimit=whole?headroom(p.x,p.y,z,level):Infinity;
-   let dx=0,dy=0,best=0,ceiling=initialLimit;
-   // Send the body past the side of the loot dropped under the fist.
-   const turns=kind==='wreck'?[abs(part.turn),.88,1.56,2.1]:
-    whole?[motion==='cross'?1.06:.85,-.85,.65,-.65,1.08,-1.08,.35,-.35,0]:
-    [kind==='head'?.8:.91,1.3,.52,1.72,2.2];
+  for(const {side,reach,offset,speed} of sliced){
+   const sign=angle>.15?-side:side;
+   let dx=0,dy=0,best=0;
+   const turns=[.91,1.3,.52,1.72,2.2];
    for(const turn of turns){
     const a=yaw+sign*turn,ux=cos(a),uy=sin(a);
-    let limit=initialLimit;
     for(let i=1;i<=12;i++){
      const d=i*reach/12,x=p.x+ux*d,y=p.y+uy*d;
      if(surfaceZ(x,y,level,p.z)!==z)break;
-     if(whole){
-      // Check the body's footprint too. A diagonal can clip a corner
-      // between two otherwise clear samples of its center.
-      const r=.18;
-      if(surfaceZ(x-r,y-r,level,z)!==z||surfaceZ(x+r,y-r,level,z)!==z||
-         surfaceZ(x-r,y+r,level,z)!==z||surfaceZ(x+r,y+r,level,z)!==z)break;
-      limit=min(limit,headroom(x,y,z,level))
-     }
-     if(d>best){best=d;dx=ux*d;dy=uy*d;ceiling=limit}
+     if(d>best){best=d;dx=ux*d;dy=uy*d}
     }
     if(best>=reach*.8)break
    }
    const height=max(0,p.z-z)+(tier===4?.09:0)+offset;
-   // Cap the apex under a bridge without holding the body at the ceiling.
-   const vz=min(speed,Math.sqrt(20*max(0,ceiling-z-height)));
-   const arc=(vz+Math.sqrt(vz*vz+20*height))/10;
-   const flight=motion==='chest'?max(.79,arc):whole||kind==='body'?max(.4,arc):arc;
-   const group=whole?launched:halves;
-   const pose=whole?{angle:yaw+Math.PI,lifetime:.7,t:.7,arc,motion}:{angle,side,piece};
-   group.push({x:p.x,y:p.y,z,slot:p.slot,ox:p.x,oy:p.y,dx,dy,height,speed:vz,flight,
-    kind,tier,...pose,ink,age,lift:height,progress:0,spin:0,radius:0,poolSize})
+   const flight=(speed+Math.sqrt(speed*speed+20*height))/10;
+   halves.push({x:p.x,y:p.y,z,slot:p.slot,ox:p.x,oy:p.y,dx,dy,height,speed,flight,
+    tier,angle,side,ink,age,lift:height,progress:0,radius:0})
   }
  }
- function advance(dt,level,crash){
-  for(const group of [halves,launched])for(let i=group.length-1;i>=0;i--){
-   const part=group[i];
-   if(group===launched&&part.radius===part.poolSize)continue;
+ function advance(dt,level){
+  for(let i=halves.length-1;i>=0;i--){
+   const part=halves[i];
    part.age+=dt;
    // Release the cropped canvases independently of the painted floor and walls.
-   if(group===halves&&part.age>=10)halves.splice(i,1);
-   if(part.radius===part.poolSize)continue;
+   if(part.age>=10)halves.splice(i,1);
+   if(part.radius===poolSize)continue;
    // The close-up holds the impact for 60 ms before the release.
    const t=max(0,part.age-.06),landed=t-part.flight;
-   const phase=min(1,t/part.flight);
-   let u=phase,rest=landed;
-   if(part.kind==='whole'){
-    const turn=min(1,t/(part.flight-.16));
-    let collapse=3*max(0,landed+.16);
-    if(part.motion==='cross'){
-     // Carry the right hook to the left, then skid to a stop.
-     part.spin=-2*Math.PI*turn;
-     u=1-(1-phase)**1.6
-    }else if(part.motion==='jaw'){
-     // The upward stab tips the chin back before the legs fold.
-     part.spin=.52*sin(Math.PI*turn);
-     collapse=1.95*max(0,landed+.29)
-    }else if(part.motion==='chest'){
-     // Hold the kneeling pose before pitching forward under the armor.
-     u=phase*phase;
-     collapse=min(.39,max(0,t-.14)*1.8)+max(0,t-.74*part.flight)*1.45
-    }else part.spin=part.flight<.6?.4*sin(Math.PI*turn):2*Math.PI*turn;
-    part.t=max(0,part.lifetime-collapse)
-   }
-   if(part.kind==='body')u*=u;
-   if(part.kind==='head'){
-    // Keep horizontal speed through the bounce, then brake uniformly.
-    // Travel sets the spin, so a wall also shortens the roll.
-    const duration=.7,roll=min(duration,max(0,landed));
-    u=(min(t,part.flight)+roll*(1-roll/(2*duration)))/(part.flight+duration/2);
-    part.spin=-u*Math.hypot(part.dx,part.dy)/.14;
-    rest-=duration
-   }
+   const u=min(1,t/part.flight);
    part.progress=u;
    part.x=part.ox+part.dx*u;part.y=part.oy+part.dy*u;
-   const air=part.kind==='whole'?part.arc*phase:t;
-   const bounce=part.motion==='chest'?0:part.kind==='wreck'?1.16:.85;
-   part.lift=max(0,landed<0?part.height+part.speed*air-5*air*air:landed*(bounce-5*landed));
-   if(rest<0)continue;
-   if(!part.radius){
-    spatter.call(this,part,level,part.ink,true);
-    if(part.kind==='whole'||part.piece===1)crash?.(part)
-   }
-   const radius=min(part.poolSize,2+floor(rest*9));
+   part.lift=max(0,landed<0?part.height+part.speed*t-5*t*t:landed*(.85-5*landed));
+   if(landed<0)continue;
+   if(!part.radius)spatter.call(this,part,level,part.ink,true);
+   const radius=min(poolSize,2+floor(landed*9));
    if(radius===part.radius)continue;
    part.radius=radius;
    pool.call(this,part,level,part.ink,radius)
@@ -331,5 +259,5 @@ export function createBlood(width,surfaceZ){
    if(i%3===0)g.fillRect(x+unit,y+size,unit,unit*(2+i%7))
   }
  }
- return {palette:theme=>fluids[theme]??red,wallBlood,halves,launched,finish,advance,walls,mark,debris,shot,tiles,revision:0,clear,stain,drop,wounds,portrait,hit}
+ return {palette:theme=>fluids[theme]??red,wallBlood,halves,finish,advance,walls,mark,debris,shot,tiles,revision:0,clear,stain,drop,wounds,portrait,hit}
 }

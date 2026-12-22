@@ -56,22 +56,21 @@ simulate(`
 simulate(`
  ${bloodSource}
  bloodArt=createBlood(D,surfaceZ);
- for(const move of ['slice','cleave','signature','uppercut']){
-  startMatch(1);clock=4;
+ for(const map of layouts.keys())for(const id of byDifficulty)for(const move of ['slice','cleave']){
+  startMatch(map);clock=4;
   assert.equal(bloodArt.halves.length,0);
   const q=players[1];players=[me,q];
   const {x,y}=locations.find(({x,y})=>[0,.5,1,1.5,2].every(dx=>[-1,0,1].every(dy=>
     !wall(x+dx,y+dy)&&surfaceZ(x+dx,y+dy)===ground(x,y))));
   spawn(me,{x,y});me.angle=me.immune=0;
-  q.id=impId;spawn(q,{x:x+.9,y});q.immune=0;q.stagger=clock+1;
-  lastFinishMove=null;finishRoll=()=>(finishMoves.indexOf(move)+.5)/4;
+  q.id=id;spawn(q,{x:x+.9,y});q.immune=0;q.stagger=clock+1;
   quickStrike(me);assert.equal(me.finish.move,move);
   clock+=.37;advanceFinish(me,.01);assert.equal(bloodArt.halves.length,0);
   clock+=.02;advanceFinish(me,.02);assert(q.executed);
-  if(move==='signature'||move==='uppercut'){assert(!bloodArt.halves.length);continue}
   const halves=bloodArt.halves,ink=bloodFor();
   assert.equal(halves.length,2);assert(!corpses.length);
   assert(halves.every(h=>h.angle===me.finish.angle&&h.ink===ink&&!h.radius));
+  assert.deepEqual(halves.map(h=>h.side),[-1,1]);
   const [upper,lower]=halves;
   tick(.1);assert(upper.lift>upper.height&&lower.lift>lower.height);
   assert(dist(upper,lower)>0);
@@ -91,129 +90,7 @@ simulate(`
   predict(1);assert.equal(halves.length,0);assert.equal(bloodArt.revision,revision);
   assert.deepEqual(bloodArt.tiles.map(p=>p?.slice()),paint)
  }
- console.log('Both cut planes leave two growing pools after the halves fade')
-`);
-
-simulate(`
- ${bloodSource}
- bloodArt=createBlood(D,surfaceZ);
- for(const id of layouts.keys()){
-  startMatch(id);clock=4;
-  assert.equal(bloodArt.halves.length,0);
-  const q=players[1];players=[me,q];
-  const {x,y}=locations.find(({x,y})=>[0,.5,1,1.5,2,2.5].every(dx=>[-1.5,-1,0,1,1.5].every(dy=>
-    !wall(x+dx,y+dy)&&surfaceZ(x+dx,y+dy)===ground(x,y))));
-  spawn(me,{x,y});me.angle=me.immune=0;
-  q.id=veilId;spawn(q,{x:x+.9,y});q.immune=0;q.stagger=clock+1;
-  lastFinishMove=null;finishRoll=()=>0;
-  quickStrike(me);assert.equal(me.finish.move,'signature');
-  clock+=.39;advanceFinish(me,.02);
-  assert(q.executed&&!corpses.length);
-  const [head,body]=bloodArt.halves,ink=bloodFor();
-  assert.deepEqual(bloodArt.halves.map(h=>h.kind),['head','body']);
-  tick(.25);assert(head.lift>0&&!body.lift&&body.progress>0&&body.progress<1);
-  tick(.45);assert.equal(body.progress,1);assert(body.radius&&!head.radius);
-  const before={...head},small=body.radius;
-  assert.equal(head.lift,0);
-  predict(.32);
-  assert(dist(head,before)>.05&&head.spin<before.spin&&!head.radius);
-  assert(body.radius>small);
-  predict(1);
-  assert(dist(head,body)>1&&head.radius<body.radius);
-  for(const part of [head,body]){
-   assert(part.radius&&part.ink===ink&&!part.lift);
-   const patch=bloodArt.tiles[indexAt(part.x,part.y)];
-   const pixel=patch[(floor(part.x*16)&7)+8*(floor(part.y*16)&7)];
-   assert([ink.pool,ink.wet].includes(pixel))
-  }
-  const revision=bloodArt.revision;
-  predict(15);assert.equal(bloodArt.revision,revision);
-  assert.equal(bloodArt.halves.length,0)
- }
- console.log('Skirmisher heads roll to a stop and both pieces keep separate pools on every map')
-`);
-
-simulate(`
- ${bloodSource}
- bloodArt=createBlood(D,surfaceZ);
- for(const map of layouts.keys())for(const id of [impId,ravagerId,bastionId,skeletonId]){
-  startMatch(map);clock=4;
-  assert(!bloodArt.launched.length&&!bloodArt.halves.length);
-  const q=players[1];players=[me,q];
-  const {x,y}=locations.find(({x,y})=>[0,.5,1,1.5,2,2.5].every(dx=>[-1.5,-1,0,1,1.5].every(dy=>
-    !wall(x+dx,y+dy)&&surfaceZ(x+dx,y+dy)===ground(x,y)&&headroom(x+dx,y+dy,ground(x,y))===Infinity)));
-  spawn(me,{x,y});me.angle=me.immune=0;
-  q.id=id;spawn(q,{x:x+.9,y});q.immune=0;q.stagger=clock+1;
-  lastFinishMove=null;finishRoll=()=>0;quickStrike(me);
-  assert.equal(me.finish.move,'signature');
-  clock+=.39;advanceFinish(me,.02);
-  assert(q.executed&&!corpses.length);
-  const wreck=id===bastionId,parts=wreck?bloodArt.halves:bloodArt.launched;
-  assert.equal(parts.length,wreck?4:1);
-  const [body]=parts,ink=bloodFor();
-  tick(.3);
-  assert(parts.every(p=>!p.radius&&p.ink===ink));
-  if(id===impId)assert(body.spin<0&&body.y<y&&body.lift>0);
-  if(id===ravagerId)assert(body.spin>0&&body.y>y&&body.lift>0);
-  if(id===skeletonId)assert(!body.lift&&body.t>0&&body.t<body.lifetime);
-  if(wreck){
-   assert.deepEqual(parts.map(p=>p.piece),[0,1,2,3]);
-   assert(body.y<y&&parts[3].y>y&&body.lift<parts[1].lift)
-  }
-  predict(.39);
-  assert.equal(body.radius>0,id!==skeletonId);
-  predict(1.4);
-  for(const p of parts){
-   assert.equal(p.radius,p.poolSize);assert.equal(p.lift,0);
-   if(!wreck)assert.equal(p.t,0);
-   const patch=bloodArt.tiles[indexAt(p.x,p.y)];
-   const pixel=patch[(floor(p.x*16)&7)+8*(floor(p.y*16)&7)];
-   assert([ink.pool,ink.wet].includes(pixel))
-  }
-  const revision=bloodArt.revision,position={...body};
-  predict(15);assert.equal(bloodArt.revision,revision);
-  if(wreck)assert(!parts.length);
-  else assert.deepEqual(parts,[position])
- }
- console.log('Cross, jaw stab, hull slam and chest stab each leave their own grounded poses and pools')
-`);
-
-simulate(`
- ${bloodSource}
- bloodArt=createBlood(D,surfaceZ);
- let impacts=0;
- sound=(name,volume,source)=>{if(name==='thump'&&source?.kind==='whole')impacts++};
- for(const map of layouts.keys())for(const id of byDifficulty){
-  startMatch(map);clock=4;
-  assert.equal(bloodArt.launched.length,0);
-  const q=players[1];players=[me,q];
-  const {x,y}=locations.find(({x,y})=>[0,.5,1,1.5,2,2.5,3,3.5].every(dx=>[-1,0,1].every(dy=>
-    !wall(x+dx,y+dy)&&surfaceZ(x+dx,y+dy)===ground(x,y)&&headroom(x+dx,y+dy,ground(x,y))===Infinity)));
-  spawn(me,{x,y});me.angle=me.immune=0;
-  q.id=id;spawn(q,{x:x+.9,y});q.immune=0;q.stagger=clock+1;
-  lastFinishMove=null;finishRoll=()=>.625;quickStrike(me);
-  assert.equal(me.finish.move,'uppercut');
-  clock+=.37;advanceFinish(me,.01);assert(!bloodArt.launched.length);
-  clock+=.02;advanceFinish(me,.02);
-  assert(q.executed&&!corpses.length&&!bloodArt.halves.length);
-  assert.equal(bloodArt.launched.length,1);
-  const [body]=bloodArt.launched,ink=bloodFor(),before=impacts;
-  tick(.25);const rising=body.lift;
-  tick(.32);assert(body.lift>rising&&body.lift>1);
-  predict(.35);assert(body.lift<rising&&!body.radius&&body.spin>0);
-  assert.equal(impacts,before);
-  predict(.21);assert.equal(impacts,before+1);
-  assert(particles.some(p=>p.blood===ink&&p.x===body.x&&p.y===body.y));
-  const small=body.radius;assert(small>0&&dist(body,q)>1);
-  predict(1);assert(body.radius>small&&!body.lift&&!body.t);
-  const patch=bloodArt.tiles[indexAt(body.x,body.y)];
-  const pixel=patch[(floor(body.x*16)&7)+8*(floor(body.y*16)&7)];
-  assert([ink.pool,ink.wet].includes(pixel));
-  const settled={...body},revision=bloodArt.revision;
-  predict(15);assert.equal(impacts,before+1);assert.equal(bloodArt.revision,revision);
-  assert.deepEqual(bloodArt.launched,[settled])
- }
- console.log('All 20 uppercuts launch, crash once and leave a prone body in its own pool until reset')
+ console.log('Both cuts split every monster on every map and leave two pools after the halves fade')
 `);
 
 simulate(`
@@ -227,41 +104,21 @@ simulate(`
    const x=(cell%D+.5)/2,y=(floor(cell/D)+.5)/2,z=span.low;
    if(wall(x,y)||surfaceZ(x,y,activeLevel,z)!==z)continue;
    bloodArt.clear();
-   const pilot={x:x-.85,y,finish:{move:'uppercut'}};
-   bloodArt.finish({x,y,z,slot:1},activeLevel,bloodArt.palette(0),pilot,1,0,headroom);
-   const [body]=bloodArt.launched;
-   while(!body.radius&&body.age<2){
-    bloodArt.advance(.02,activeLevel);
-    assert(body.z+body.lift+bodyHeight<=span.bottom+.0001);
-    assert.equal(surfaceZ(body.x,body.y,activeLevel,z),z)
-   }
-   assert(body.radius);
-   const at=indexAt(body.x,body.y);
-   if(activeLevel.spans[at]?.top>z){
-    assert(bloodArt.tiles[at+D*D]&&!bloodArt.tiles[at]);
-    under++
+   const pilot={x:x-.85,y,finish:{angle:.3}};
+   bloodArt.finish({x,y,z,slot:1},activeLevel,bloodArt.palette(0),pilot,1,0);
+   bloodArt.advance(1.5,activeLevel);
+   for(const half of bloodArt.halves){
+    assert.equal(surfaceZ(half.x,half.y,activeLevel,z),z);
+    const at=indexAt(half.x,half.y);
+    if(activeLevel.spans[at]?.top>z){
+     assert(bloodArt.tiles[at+D*D]&&!bloodArt.tiles[at]);
+     under++
+    }
    }
   }
   assert(under>0)
  }
- console.log('Uppercuts under bridges keep the flight and landing pool on the lower level')
-`);
-
-simulate(`
- startMatch();finishSeed=42;
- const before=seed,moves=['signature','slice','uppercut','cleave'];
- for(const last of [undefined,...moves]){
-  lastFinishMove=last;
-  const seen=new Set();
-  for(let i=0;i<64;i++){
-   me.finish={target:players[1],start:i};
-   prepareFinish(me);
-   seen.add(me.finish.move)
-  }
-  assert.deepEqual(seen,new Set(moves.filter(move=>move!==last)))
- }
- assert.equal(seed,before);
- console.log('Every eligible finisher can roll without repeating the previous move or changing match randomness')
+ console.log('Cuts under bridges keep both halves and their pools on the lower level')
 `);
 
 simulate(`
@@ -271,8 +128,8 @@ simulate(`
   prepareFinish(p);
   return p.finish.angle
  }
- for(const roll of [.375,.875]){
-  finishRoll=()=>roll;
+ for(const last of ['slice','cleave']){
+  lastFinishMove=last;
   const left=swing(-.6,3),right=swing(.6,3);
   assert(left>right);assert.equal(swing(-.6,3),left);
   assert.notEqual(swing(0,3),swing(0,4))
@@ -410,33 +267,26 @@ simulate(`
   if(cancel){assert(!me.finish);return move}
   assert(q.executed&&me.finish.landed);
   assert.equal(me.finish.move,move);
-  if(move==='uppercut')assert(cues.some(([name,pitch])=>name==='fracture'&&pitch===1.26));
-  if(move==='slice')assert(cues.some(([name,pitch])=>name==='slash'&&pitch===1.42));
-  if(move==='slice'||move==='cleave')assert(Number.isFinite(me.finish.angle));
-  if(move==='cleave')assert(cues.some(([name,pitch])=>name==='slash'&&pitch===1.18));
+  assert(Number.isFinite(me.finish.angle));
+  assert(cues.some(([name,pitch])=>name==='slash'&&pitch===(move==='slice'?1.42:1.18)));
   clock+=.24;advanceFinish(me,.02);assert(!me.finish);
   return move
  }
- // A slice can come first. The same roll after a cancelled grab still
- // excludes the last landed move, including on a different monster.
- finishRoll=()=>.375;
  assert.equal(execute(impId),'slice');assert.equal(me.heat,25);
- assert.equal(execute(impId,true),'uppercut');assert.equal(me.heat,25);
+ assert.equal(execute(impId,true),'cleave');assert.equal(me.heat,25);
  assert.equal(lastFinishMove,'slice');
  clock+=8;tick(.02);assert.equal(me.heat,25,'Partial charge survives quiet periods');
- assert.equal(execute(ravagerId),'uppercut');
- finishRoll=()=>.99;
+ assert.equal(execute(ravagerId),'cleave');
+ assert.equal(execute(impId),'slice');
  assert.equal(execute(impId),'cleave');
- assert.equal(execute(impId),'uppercut');
  assert(frenzy()&&me.blast&&me.heat===100);
  const end=me.frenzyUntil;
- finishRoll=()=>0;
- assert.equal(execute(impId),'signature');
+ assert.equal(execute(impId),'slice');
  assert.equal(me.frenzyUntil,end);assert(me.blast);
  clock=end;tick(.02);assert(!frenzy()&&me.blast&&me.heat===100);
  assert.equal(heatBonus(me),0,'Storing a blast must not extend combat bonuses');
  execute(impId);assert(me.blast&&me.heat===100&&me.frenzyUntil===end);
- console.log('Random glory kills exclude the last confirmed move across monsters and interruptions')
+ console.log('Glory kills alternate cuts across monsters and ignore interrupted grabs')
 `);
 
 simulate(`
@@ -457,7 +307,6 @@ simulate(`
  ${bloodSource}
  bloodArt=createBlood(D,surfaceZ);
  assert(arena.receive('peer',before));
- let rolls=0;finishRoll=()=>{rolls++;return .375};
  assert(arena.receive('peer',rushing));assert(me.finish&&!me.finish.landed);
  const angle=me.finish.angle;assert(Number.isFinite(angle));
  const row=rushing.finishes[0];
@@ -476,7 +325,7 @@ simulate(`
  assert(arena.receive('peer',after));assert.equal(bloodCount(),count);
  assert.equal(bloodArt.revision,revision,'Repeated snapshots do not repaint a kill');
  assert.equal(me.finish.move,'slice');assert.equal(me.finish.angle,angle);
- assert.equal(rolls,1);assert.equal(lastFinishMove,'slice');assert.equal(me.heat,25);
+ assert.equal(lastFinishMove,'slice');assert.equal(me.heat,25);
  assert.equal(bloodArt.halves.length,2,'Duplicate snapshots cannot duplicate remains');
  predict(1.5);
  assert(bloodArt.halves.every(h=>h.angle===angle&&h.radius===7&&h.lift===0));
@@ -534,7 +383,10 @@ simulate(`
  assert(me.slam&&!me.blast&&!me.heat&&me.gun===1);
  assert.equal(front.hp,70);assert.equal(rear.hp,155);assert.equal(guard.hp,250);
  assert(front.shove&&!guard.shove&&rear.shove);
- assert(particles.some(b=>b.c==='#fff496'));
+ const jets=particles.filter(b=>b.jetIndex!=null);
+ assert.equal(new Set(jets.map(b=>b.jetIndex)).size,32);
+ assert(jets.every(b=>abs(hypot(b.vx,b.vy)*.28-blastRadius)<1e-8));
+ assert(particles.some(b=>b.jetIndex==null&&b.c==='#baffff'));
  tick(.02);assert(front.x>6.5&&rear.x<3.5);
  place(front,6.5);assert(!front.shove);
  clock++;quickFang();assert(!me.slam&&front.hp===205,'Only the first hit slams');
@@ -584,7 +436,7 @@ simulate(`
  predict(.3);assert(me.blast&&!me.slam);
  for(const slams of [[p.slot,p.slot],[99],[0.2],false])assert(!arena.receive('peer',{...after,slams}));
  assert(arena.receive('peer',after));assert(me.slam&&!me.blast&&!me.heat);
- const sparks=()=>particles.filter(b=>b.c==='#fff496').length;
+ const sparks=()=>particles.filter(b=>b.jetIndex!=null).length;
  const count=sparks();assert(count>0);
  assert(arena.receive('peer',after));assert.equal(sparks(),count);
  assert(arena.receive('peer',{...after,slams:undefined}));
