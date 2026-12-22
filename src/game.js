@@ -128,6 +128,8 @@ function skull(x,y,s,c=bone,eye='#29100a'){
 
 // Each arena cycles through these maps. Each tile is one navigation square.
 const roundSeconds=120,breakSeconds=5,arenaMinimum=8,impSeats=12;
+const roundDurations=[60,roundSeconds,180,300,600];
+const roundLength=()=>room?.duration??roundSeconds;
 const perimeterAt=28;
 // Digits are fixed ammo stations in weapon slot order. '=' marks a return
 // lane kept clear of randomized gun caches. The pickup timer count is fixed.
@@ -1321,12 +1323,12 @@ function updateActivity(self,next,peers){
  changes(players,peers,'LEFT');
  changes(next,new Set(players.map(p=>p.peer)),'JOINED')
 }
-function online(nickname,random,avatar,color,motion,mapPool){
+function online(nickname,random,avatar,color,motion,settings){
  // Only the server knows which map and fighters we are joining.
  // Keep the pointer free for the host's Copy link button until they click the arena.
  disconnect();preparePlayer(0,avatar);play(invitation!=='create');
  unavailableReason='ARENA UNAVAILABLE';
- room=connectRoom(arena,{nickname,random,color,invite:invitation,mapPool,onInvite(code){
+ room=connectRoom(arena,{nickname,random,color,invite:invitation,...settings,onInvite(code){
   invitation=code;
   setRoomAddress(code);
   prepareInviteBanner(code)
@@ -1367,7 +1369,7 @@ const awaitingResume=-1;
 function resetArena(id=roundId?nextMap():0,elapsed=0){
  // Lock cover for the round. Roster changes must never move a wall under a player.
  activateMap(id,!!layouts[id].pillars&&players.length>=perimeterAt);
- roundId++;clock=elapsed;winner=null;champion=null;secondsLeft=roundSeconds-floor(elapsed);nextIn=0;
+ roundId++;clock=elapsed;winner=null;champion=null;secondsLeft=roundLength()-floor(elapsed);nextIn=0;
  feed=[];orbs=[];rocketBursts=[];zones=[];rails=[];corpses=[];particles=[];bloodArt?.clear();
  rollRoster();
  for(const p of players){
@@ -1618,7 +1620,10 @@ const arena={
  },
  snapshot(){
   const elevated=[],magazines=[];
-  return {r:roundId,t:quant(clock),m:mapId,fixedMap:room?.fixedMap,upNext:room?.upNext,left:secondsLeft,nextIn,champion,elevated,
+  return {r:roundId,t:quant(clock),m:mapId,fixedMap:room?.fixedMap,upNext:room?.upNext,
+    // Older pages reject snapshots with more than two minutes on the clock.
+    duration:room?.duration,left:min(secondsLeft,roundSeconds),remaining:secondsLeft>roundSeconds?secondsLeft:undefined,
+    nextIn,champion,elevated,
     manualPickup:true,steepAim:true,arcView:true,crowded:activeLevel.crowded,
     magazines,
     // Keep these optional so an older browser can keep playing mid-round.
@@ -1750,12 +1755,14 @@ const arena={
     f:feed.map(h=>[h.p.slot,h.q.slot,quant(h.t)])}
  },
  receive(self,s){
-  const id=s?.m??0,left=s?.left??roundSeconds,wait=s?.nextIn??0;
+  const id=s?.m??0,duration=s?.duration??roundSeconds,wait=s?.nextIn??0;
+  const left=s?.remaining??s?.left??duration;
   if(!Number.isInteger(id)||id<0||id>=layouts.length||
     (s?.fixedMap!==undefined&&s.fixedMap!==id)||
     (s?.upNext!==undefined&&(!Number.isInteger(s.upNext)||s.upNext<0||s.upNext>=layouts.length||
       s.upNext===id||s.fixedMap!==undefined))||
-    !Number.isInteger(left)||left<0||left>roundSeconds||
+    !roundDurations.includes(duration)||!Number.isInteger(left)||left<0||left>duration||
+    (s?.remaining!==undefined&&(s.left!==roundSeconds||left<=roundSeconds))||
     !Number.isInteger(wait)||wait<0||wait>breakSeconds||((left===0)!==(wait>0))||
     (s?.champion!=null&&s.champion!=='BOT'&&!validName(s.champion)))return false;
   // Validate against the incoming map before touching the current world.
@@ -2159,7 +2166,7 @@ const arena={
    }
   }
   const first=me.peer!==self||me.slot!==local.slot||roundId!==s.r||activeLevel!==level||!me.synced;
-  if(room){room.fixedMap=s.fixedMap;room.upNext=s.upNext}
+  if(room){room.fixedMap=s.fixedMap;room.upNext=s.upNext;room.duration=duration}
   if(first){
    lostLife();
    recap?.start(room?.code?'private':'public',id);
@@ -2460,11 +2467,11 @@ function predict(dt){
 }
 
 // Use the server's round timer even when physics skips a slow frame.
-const roundElapsed=()=>room?roundSeconds-secondsLeft:clock;
+const roundElapsed=()=>room?roundLength()-secondsLeft:clock;
 // Supply and respawn pacing use the current leader. Introductions are once
 // per round, so suicides and seat changes can't retrigger a milestone.
 function pressure(){
- const elapsed=roundElapsed()/roundSeconds;
+ const elapsed=roundElapsed()/roundLength();
  return clamp(room?elapsed:max(elapsed,...players.map(p=>p.kills/limit)))
 }
 function supplyDelay(d){
@@ -7715,64 +7722,35 @@ function askName(target=null){
  else choosePlayer()
 }
 const mapPicker=joinForm.querySelector('.map-picker');
-const mapBack=joinForm.querySelector('[data-maps]');
-const playerOptions=joinForm.querySelector('.join-options');
-const joinLabel=joinDialog.querySelector('.arena-label');
-const joinAction=joinForm.querySelector('[type=submit] span');
-const mapInputs=mapPicker.getElementsByTagName('input');
-const selectedMaps=()=>Array.from(mapInputs).filter(input=>input.checked).map(input=>Number(input.value));
-const mapSummary=mapPicker.querySelector('strong');
 const submitJoin=joinForm.querySelector('[type=submit]');
-function updateMaps(){
- const ids=selectedMaps(),n=ids.length;
- mapSummary.textContent=n>1?'Shuffle '+n+' maps':n?'Single map':'Choose a map';
- mapPicker.querySelector('small').textContent=n>1?'Play each map once before reshuffling.':
-  n?layouts[ids[0]].name+' repeats every round.':'Pick one to repeat or several to shuffle.';
- submitJoin.disabled=!n
-}
-function setMaps(checked){
- for(const input of mapInputs)input.checked=checked;
- updateMaps()
-}
-mapPicker.querySelector('[data-all]').onclick=()=>setMaps(true);
-mapPicker.querySelector('[data-clear]').onclick=()=>setMaps(false);
-mapPicker.onchange=updateMaps;
-function chooseMap(reset=false){
- if(!mapPicker.querySelector('.map-grid label')){
-  for(const [id,{name,sheet}] of layouts.entries()){
-   const tile=addChoice('.map-grid','arenaMap',id,name,'checkbox');
-   const title=document.createElement('span');
-   title.textContent=name;
-   tile.append(title);
-   // Keep only small previews in the menu. Names remain usable without art.
-   playerImage(media(sheet+'-gate')).then(image=>{
-    const preview=surface(400,220);
-    preview.drawImage(image,0,120,1024,563,0,0,400,220);
-    tile.append(preview.canvas)
-   }).catch(()=>{})
-  }
- }
+let mapBrowser;
+async function chooseMap(reset){
  mapPicker.hidden=false;
- if(reset)setMaps(true);
- else updateMaps();
- playerOptions.hidden=mapBack.hidden=true;
- joinLabel.textContent='Private arena';
- arenaHeading(joinDialog,'CHOOSE MAPS');
- joinAction.textContent='Choose character';
+ joinForm.querySelector('.join-options').hidden=true;
+ submitJoin.disabled=true;
  if(!joinDialog.open)joinDialog.showModal();
- joinForm.scrollTop=0;
- mapPicker.querySelector(':checked')?.focus()
+ if(!mapBrowser){
+  let picker;
+  try{picker=await import('./map-picker.js')}
+  catch{mapPicker.querySelector('strong').textContent='Maps unavailable. Reopen to retry.';return}
+  if(!joinDialog.open||mapPicker.hidden||mapBrowser)return;
+  mapBrowser=picker.createMapPicker(mapPicker,layouts,{
+   addChoice,choosePlayer,roundDurations,roundSeconds,pageCache,
+   title:text=>arenaHeading(joinDialog,text),loadGate:sheet=>playerImage(media(sheet+'-gate'))
+  });
+  reset=true
+ }
+ mapBrowser.show(reset)
 }
 function choosePlayer(restore=false){
  const create=invitation==='create';
  mapPicker.hidden=true;
  submitJoin.disabled=false;
- mapBack.hidden=!create;
- playerOptions.hidden=false;
+ joinForm.querySelector('[data-maps]').hidden=!create;
+ joinForm.querySelector('.join-options').hidden=false;
  arenaHeading(joinDialog,create?'START ARENA':'JOIN ARENA');
- const selected=selectedMaps();
- joinLabel.textContent=create?(selected.length===1?layouts[selected[0]].name:mapSummary.textContent):invitation?'Private arena':'Public arena';
- joinAction.textContent=create?'Start private arena':invitation?'Join private arena':'Enter arena';
+ joinDialog.querySelector('.arena-label').textContent=create?mapBrowser.summary():invitation?'Private arena':'Public arena';
+ submitJoin.querySelector('span').textContent=create?'Start private arena':invitation?'Join private arena':'Enter arena';
  if(pad.enabled){
   nameInput.removeAttribute('autofocus');
   joinDialog.querySelector('[data-random]').setAttribute('autofocus','')
@@ -7786,12 +7764,6 @@ function choosePlayer(restore=false){
  else nameInput.focus();
  loadPilots().then(drawPreviews)
 }
-let editingPlayer=false;
-mapBack.onclick=()=>{editingPlayer=true;chooseMap()};
-joinDialog.onclose=()=>{editingPlayer=false};
-joinDialog.oncancel=e=>{
- if(!mapBack.hidden){e.preventDefault();mapBack.click()}
-};
 joinDialog.querySelector('[data-random]').onclick=()=>showPlayer();
 joinDialog.querySelector('[data-cancel]').onclick=()=>joinDialog.close();
 nameInput.onfocus=()=>nameInput.select();
@@ -7799,11 +7771,11 @@ nameInput.oninput=updateName;
 joinForm.onsubmit=e=>{
  e.preventDefault();
  if(pad.blocked)return;
- if(!mapPicker.hidden){if(selectedMaps().length)choosePlayer(editingPlayer);return}
+ if(!mapPicker.hidden){mapBrowser?.advance();return}
  if(!updateName()){nameInput.focus();return}
  audioInit();
  const profile=playerSelection(),name=profile.nickname,random=name===suggested;
- const mapPool=invitation==='create'?selectedMaps():undefined;
+ const settings=invitation==='create'?mapBrowser.settings():undefined;
  portraitPage(profile.suit>>2).catch(()=>{});
  joinDialog.close();
  // The device may have rotated again while the nickname form was open.
@@ -7811,7 +7783,7 @@ joinForm.onsubmit=e=>{
   if(pad.enabled&&!invitation)pad.fullscreen(true);
   startPrepared(()=>{
    savePlayer(profile);
-   online(name,random,profile.suit,profile.color,createPilotMotion(),mapPool);
+   online(name,random,profile.suit,profile.color,createPilotMotion(),settings);
    screenEl.focus()
   })
  })

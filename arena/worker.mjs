@@ -5,11 +5,13 @@ import {DurableObject,RpcTarget} from 'cloudflare:workers';
 // ACTIVITY_HISTORY
 
 // The build inlines the same rules as Solo Match without the rendering loop.
-export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,scoreFloor=()=>0,roomIndex=0,report=()=>{},fixedMap,mapPool){
+export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,scoreFloor=()=>0,roomIndex=0,report=()=>{},fixedMap,mapPool,duration){
   const gold='#ffb549',fire='#ff4a21',sound=()=>{};
   // GAME_SIMULATION
   // Use a neutral listener for spatial effects. Every human is remote.
   me={x:N/2,y:N/2};room={privateMatch:!publicArena};
+  if(!publicArena&&roundDurations.includes(duration))room.duration=duration;
+  const roundMs=roundLength()*1000;
   const connected=p=>p?.peer&&!aiPilot(p);
   function event(type,p,target){
     if(!publicArena||!connected(p))return;
@@ -43,7 +45,7 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,score
     if(pool?.length>1)room.upNext=drawMap(mapId);
     for(const p of players)if(aiPilot(p))p.idleMs=0;
     mixed=false;
-    deadline=time+roundSeconds*1000;
+    deadline=time+roundMs;
   }
   function advance(time,elapsed){
     secondsLeft=Math.ceil((deadline-time)/1000);
@@ -90,7 +92,7 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,score
       return {map:mapId,humans:players.filter(connected).length,endsAt:deadline,results:!!nextIn}
     },
     pilotScores(){
-      return {start:deadline-roundSeconds*1000,closedAt:min(now(),deadline),
+      return {start:deadline-roundMs,closedAt:min(now(),deadline),
         scores:players.filter(aiPilot).map(p=>[p.peer,[p.kills,p.deaths,p.idleMs??0]])}
     },
     roster(peers,saved){
@@ -110,7 +112,7 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,score
     step(elapsed,waiting=false){
       const time=now();
       if(waiting){
-        deadline=time+roundSeconds*1000;
+        deadline=time+roundMs;
         return arena.snapshot()
       }
       if(time>=deadline&&!nextIn){
@@ -564,7 +566,7 @@ class Arena {
       }
       this.match=createMatch(Date.now,privateMatch?undefined:(scores,category)=>this.publishScores(scores,category),
         !privateMatch,()=>this.host.floor??0,active[0].room,event=>this.host.recordEvent(event),
-        active[0].fixedMap,active[0].mapPool);
+        active[0].fixedMap,active[0].mapPool,active[0].duration);
       this.last=Date.now();
       if(privateMatch)this.lastActivity=this.last;
     }
@@ -635,10 +637,12 @@ class Arena {
     ws.accept();
     let last=-Infinity;
     ws.addEventListener('message',({data})=>{
-      if(typeof data!=='string'||data.length>180)return this.remove(id,4002);
+      // Only a private creator's first message can include a 100-map pool.
+      const seat=this.clients.get(id);
+      if(typeof data!=='string'||data.length>(seat?.pending&&seat.creator?512:180))return this.remove(id,4002);
       const now=Date.now();
       if(now-last<15)return;
-      if(!this.clients.get(id)?.pending)last=now;
+      if(!seat?.pending)last=now;
       this.control(id,data);
     });
     for(const event of ['close','error'])ws.addEventListener(event,()=>this.remove(id));
@@ -667,6 +671,7 @@ class Arena {
       if(c.creator){
         c.fixedMap=command?.fixedMap;
         c.mapPool=command?.mapPool;
+        c.duration=command?.duration;
       }
       if(Number.isInteger(command?.color)&&command.color>=0&&command.color<32)c.color=command.color;
       c.random=command?.random===true;

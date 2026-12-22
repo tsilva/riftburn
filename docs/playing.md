@@ -84,11 +84,15 @@ Personal records stay in this browser and are shared across nicknames. They have
 
 ## Play with friends
 
-Choose **Start Private Arena**. All six maps start checked. Select a picture to include or remove that map. Use **Clear** to start with an empty selection or **Select all** to restore all six.
+Choose **Start Private Arena**. The default setup shuffles all maps in two-minute rounds. Select **Map rotation** to change the list. Check the maps you want, then select **Done**. **Cancel** restores your previous selection.
 
-Pick one map to repeat it every round. Pick two or more to play each selected map once in random order before the game reshuffles. You’ll never play the same map twice in a row when shuffling. Scores and gear reset after each two-minute round.
+For more than six maps, scroll or search by name or number. Select **Selected** to see just your picks. **Clear** and **Select all** apply to the entire list and reset the filters.
 
-Select **Choose character**, pick your nickname, character and armor color, then select **Start private arena**. Use **Back** to change the selection before starting. Your choice applies to everyone for the lifetime of the arena, even if you leave first.
+Pick one map to repeat it every round. Pick two or more to play each selected map once in random order before the game reshuffles. You’ll never play the same map twice in a row when shuffling.
+
+Under **Round duration**, choose 1, 2, 3, 5 or 10 minutes. Scores and gear reset after each round. Weapon unlock times stay the same, so a one-minute round ends before Kingslayer unlocks.
+
+Select **Choose character**, pick your nickname, character and armor color, then select **Start private arena**. Use **Back** to change the maps or duration before starting. Both settings apply to everyone for the lifetime of the arena, even if you leave first.
 
 Press **C** or select **Copy link** on the **Invite Friends** banner, then paste the link into a message to your friends. Once you start moving or another player joins, the banner shrinks to a button above the crosshair.
 

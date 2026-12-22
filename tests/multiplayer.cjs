@@ -265,6 +265,17 @@ require('./simulation.cjs')(`
   assert(arena.receive('two',snap));
   assert.equal(nextMap(),(snap.m+1)%layouts.length)
  }
+ const timed={...snapshots[0],duration:600,left:120,remaining:300};
+ assert(arena.receive('two',timed));
+ assert.equal(secondsLeft,300);assert.equal(roundElapsed(),300);assert.equal(pressure(),.5);
+ for(const change of [{duration:301},{duration:'600'},{remaining:601},{remaining:120},{left:60}]){
+  assert(!arena.receive('two',{...timed,...change}));
+  assert.equal(secondsLeft,300);assert.equal(roundLength(),600)
+ }
+ assert(arena.receive('two',{...snapshots[0],duration:60,left:10}));
+ assert.equal(roundElapsed(),50);
+ assert(arena.receive('two',snapshots[0]));
+ assert.equal(roundLength(),120);
  console.log('All maps have connected routes, valid spawns, pickups and atomic snapshot transitions')
 `);
 

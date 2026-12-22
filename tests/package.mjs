@@ -48,7 +48,7 @@ const sheets=[...new Set(arenas.flatMap(a=>[a.sheet+'-art',a.sheet+'-gate'])),'f
 const layouts=[];
 for(let i=1;i<arenas.length;i+=8)layouts.push('virtual_riftburn-layouts-'+i);
 const shared=['pilots','suits-play','kings-arsenal','collectibles','portals','launch','landmarks','bronze-hud'];
-const lazy=['stats','room','media','menu',...shared,...players,...sheets,...tracks,...layouts,'weapon-view','match-audio','countdown','rotation-art','power-effects','environments','prod'];
+const lazy=['stats','room','map-picker','media','menu',...shared,...players,...sheets,...tracks,...layouts,'weapon-view','match-audio','countdown','rotation-art','power-effects','environments','prod'];
 const assetCount=5+lazy.length;
 for (const n of [assetCount,0]){
  const receipt=await publishSiteAssets(pub,project,digest,fake,async()=>'fixture',{mode:'storage'});

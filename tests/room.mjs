@@ -5,6 +5,7 @@ import {allowedName} from '../src/nicknames.js';
 import {timingSafeEqual,randomInt} from 'node:crypto';
 import {readStats,readHistory,openSession} from '../src/stats-data.js';
 import {connectRoom,endpoint,readHighScores,inviteCode} from '../src/room.js';
+import {mapCatalog} from '../src/map-picker.js';
 import {registerHooks} from 'node:module';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
@@ -1008,6 +1009,64 @@ test('idle frags and deaths vary independently around each skill level’s avera
   }
 });
 
+test('a 100-map catalog keeps original IDs across searches, saved edits and cancellations',()=>{
+  const layouts=Array.from({length:100},(_,id)=>({name:id===99?'The Widow’s Orchard':'Arena '+(id+1)}));
+  const {selected,selectAll,matches,save,restore,rotation}=mapCatalog(layouts);
+  assert.deepEqual(matches('',false),[...layouts.keys()]);
+  assert.equal(rotation().length,100);
+  selectAll(false);
+  assert.deepEqual(matches('',true),[]);
+  save();
+  assert.equal(rotation().length,100);
+  for(const id of [0,10,99])selected.add(id);
+  assert.deepEqual(matches('',true),[0,10,99]);
+  assert.deepEqual(matches("widow's",true),[99]);
+  assert.deepEqual(matches('#01',false),[0]);
+  assert.deepEqual(matches('1',false),[0]);
+  assert.deepEqual(matches('100',false),[99]);
+  assert.deepEqual(matches('unknown',false),[]);
+  save();
+  selectAll(true);
+  assert.deepEqual(rotation(),[0,10,99]);
+  restore();
+  assert.deepEqual([...selected],[0,10,99]);
+  selected.delete(0);selected.delete(10);save();
+  assert.deepEqual(rotation(),[99]);
+  restore(true);
+  assert.deepEqual(rotation(),[...layouts.keys()])
+});
+
+test('only the initial private creator frame has room for 100 map IDs',t=>{
+  t.mock.timers.enable({apis:['Date','setInterval'],now:100});
+  globalThis.WebSocketPair=class{
+    client={};
+    server={...receiver(),accept(){},addEventListener:(type,fn)=>this.client[type]=fn};
+  };
+  t.after(()=>delete globalThis.WebSocketPair);
+  t.mock.method(globalThis,'Response',class{constructor(_,init){return init}});
+  const host=new Crucible({});
+  function open(action){
+    const {id,room:key}=host.findSeat('friends',false,action);
+    const room=host.rooms.get(key);
+    const {webSocket}=room.play(id,new URLSearchParams('join=1'));
+    return {room,id,send:data=>webSocket.message({data})}
+  }
+  const mapPool=Array.from({length:100},(_,id)=>id);
+  const data=JSON.stringify({nickname:'TESTNAME',random:false,color:31,impSeats:true,mapPool,duration:600});
+  assert(data.length>180);
+  const owner=open('create');
+  owner.send(data);
+  assert.deepEqual(owner.room.clients.get(owner.id).mapPool,mapPool);
+  const guest=open('join');
+  guest.send(data);
+  assert(!guest.room.clients.has(guest.id));
+  owner.send(data);
+  assert(!owner.room.clients.has(owner.id));
+  const oversized=open('create');
+  oversized.send(data.padEnd(513));
+  assert(!oversized.room.clients.has(oversized.id))
+});
+
 test('only the creator selects a fixed map and it survives a change of players',t=>{
   t.mock.timers.enable({apis:['Date','setInterval'],now:100});
   const host=new Crucible({});
@@ -1031,6 +1090,50 @@ test('only the creator selects a fixed map and it survives a change of players',
     assert.deepEqual([next.r,next.m,next.fixedMap,next.left],[2,id,id,120]);
     assert.deepEqual(next.p.map(row=>row[1]),[guest.id]);
     room.remove(guest.id)
+  }
+});
+
+test('private round duration survives waiting, new players, creator departure and map changes',t=>{
+  t.mock.timers.enable({apis:['Date','setInterval'],now:100});
+  const host=new Crucible({});
+  for(const duration of [60,120,180,300,600]){
+    const owner=host.findSeat('friends',false,'create');
+    const room=host.rooms.get(owner.room);
+    room.attach(owner.id,receiver(),true,0);
+    room.control(owner.id,JSON.stringify({nickname:'ACE',duration,mapPool:[1,3]}));
+    const start=Date.now()+15000;
+    t.mock.timers.setTime(start);
+    const first=room.match.step(.05,true);
+    assert.equal(first.duration,duration);
+    assert.equal(first.remaining??first.left,duration);
+    assert.equal(first.left,Math.min(duration,120));
+    t.mock.timers.setTime(start+10000);
+    room.match.step(.05);
+    const guest=host.findSeat('friends',false,'join');
+    room.attach(guest.id,receiver(),true,1);
+    room.control(guest.id,JSON.stringify({nickname:'RAY',duration:duration===60?600:60}));
+    room.remove(owner.id);
+    const joined=room.match.step(.05);
+    assert.equal(joined.remaining??joined.left,duration-10);
+    t.mock.timers.setTime(start+duration*1000-1);
+    assert.equal(room.match.step(.05).left,1);
+    t.mock.timers.setTime(start+duration*1000);
+    const end=room.match.step(.05);
+    assert.deepEqual([end.left,end.nextIn],[0,5]);
+    t.mock.timers.setTime(start+duration*1000+5000);
+    const next=room.match.step(.05);
+    assert.deepEqual([next.r,next.m,next.remaining??next.left],[2,first.upNext,duration]);
+    room.remove(guest.id)
+  }
+});
+
+test('public arenas and unsupported private durations keep the two-minute clock',()=>{
+  for(const duration of [undefined,null,0,90,'60',-60,601,60]){
+    const match=createMatch(()=>0,undefined,duration===60,undefined,0,undefined,1,undefined,duration);
+    match.roster([['one',{suit:0,nickname:'ACE'}]]);
+    const first=match.step(.05);
+    assert.deepEqual([first.left,first.duration,first.remaining],[120,undefined,undefined]);
+    assert.equal(match.status().endsAt,120000)
   }
 });
 
@@ -1583,7 +1686,7 @@ test('private link sends '+mapPool.length+' map choices on creation only and sta
     send(data){this.handshake=JSON.parse(data)}
     close(){}
   }
-  const link=connectRoom({suit:()=>1,receive:()=>true},{Socket,invite:'create',nickname:'ACE',mapPool,
+  const link=connectRoom({suit:()=>1,receive:()=>true},{Socket,invite:'create',nickname:'ACE',mapPool,duration:300,
     onInvite:code=>{assert.equal(code,link.code);shown++},onUnavailable:r=>error=r});
   assert.equal(inviteCode('#room/'+link.code),link.code);
   for(const hash of ['#room/',' #room/'+link.code,'#room/'+link.code+'!','#room/<script>'])assert.equal(inviteCode(hash),null);
@@ -1592,7 +1695,7 @@ test('private link sends '+mapPool.length+' map choices on creation only and sta
     assert.equal(ws.url,endpoint.replace('/ws','/friends')+'?suit=1&join=1&action='+action);
     ws.onmessage({data:'{"id":"a"}'});ws.onmessage({data:'{}'});
     const selection=mapPool.length===1?{fixedMap:0}:{mapPool};
-    assert.deepEqual(ws.handshake,{nickname:'ACE',impSeats:true,...(action==='create'?selection:{})});
+    assert.deepEqual(ws.handshake,{nickname:'ACE',impSeats:true,...(action==='create'?{...selection,duration:300}:{})});
     assert.equal(shown,1);
     ws.onclose();t.mock.timers.tick(1000)
   }

@@ -149,16 +149,33 @@
       <div class="arena-label">Online deathmatch</div>
       <h1 id="join-title"><canvas width="188" height="32">Join arena</canvas></h1>
     </header>
-    <fieldset class="map-picker" aria-label="Private arena maps" hidden>
-      <div class="shuffle">
-        <svg viewBox="0 0 32 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3">
-          <path d="M1 6h5c8 0 11 16 19 16h4m-5-5 5 5-5 5M1 22h5q4 0 7-5m5-6q4-5 7-5h4m-5-5 5 5-5 5"/>
-        </svg>
-        <div role="status" aria-atomic="true"><strong></strong><small></small></div>
-        <button type="button" data-all>Select all</button>
-        <button type="button" data-clear>Clear</button>
+    <fieldset class="map-picker" aria-label="Private arena settings" hidden>
+      <div class="arena-settings">
+        <button type="button" data-rotation disabled>
+          <svg viewBox="0 0 32 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3">
+            <path d="M1 6h5c8 0 11 16 19 16h4m-5-5 5 5-5 5M1 22h5q4 0 7-5m5-6q4-5 7-5h4m-5-5 5 5-5 5"/>
+          </svg>
+          Map rotation
+          <strong>Loading maps…</strong>
+        </button>
+        <div class="round-time">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <circle cx="12" cy="14" r="8.5"/><path d="M8 2h8m-4 0v3m6 3 3-3m-9 4v5l3 2"/>
+          </svg>
+          <span id="duration-title">Round duration</span>
+          <select name="duration" aria-labelledby="duration-title"></select>
+        </div>
       </div>
-      <div class="map-grid"></div>
+      <div class="map-editor" hidden>
+        <div class="map-tools">
+          <input type="search" aria-label="Search maps by name or number" placeholder="Map name or number" spellcheck="false">
+          <button type="button" data-selected aria-pressed="false"></button>
+          <button type="button" data-all>Select all</button>
+          <button type="button" data-clear>Clear</button>
+        </div>
+        <div class="map-grid"></div>
+        <div class="map-empty" role="status" hidden></div>
+      </div>
     </fieldset>
     <div class="join-options">
       <div class="identity">
@@ -192,6 +209,7 @@
     </div>
     <div class="join-buttons">
       <button type="button" data-maps hidden>Back</button>
+      <button type="button" data-discard hidden>Cancel</button>
       <button type="submit"><span>Enter arena</span> <svg viewBox="0 0 18 12" fill="currentColor" aria-hidden="true"><path d="M0 0H4L10 6 4 12H0L6 6ZM8 0H12L18 6 12 12H8L14 6Z"/></svg></button>
     </div>
   </form>
