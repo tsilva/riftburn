@@ -7,7 +7,7 @@ import {touchControls} from './touch.js';
 import {drawControlPrompt} from './control-prompt.js';
 import {connectRoom,readHighScores,inviteCode} from './room.js';
 import {tintedSprites} from './tinted-sprites.js';
-import {rosterLoader} from './match-art.js';
+import {rosterLoader,decodeSheet} from './match-art.js';
 import {matchLoader} from './match-loader.js';
 import {offerMonitoring} from './monitoring.js';
 import roster from '../image-assets/avatars/roster.json';
@@ -1660,7 +1660,13 @@ const arena={
        (air[2]<6&&!free(air[0],air[1],.2,level.map)))return false
    }else if(!Number.isInteger(air)||air<0||air>5)return false;
    const lift=sky?3:air>=3?air-2:0;
-   const p={slot,peer,id,tag,killer,charge:0,name:peer?nickname:'BOT',ammo:ammo.slice(),air:!!air,boost:air===2,lift,path:[],roam:0,think:0,react:.3,strafe:1};
+   // Build the full player in one allocation on every snapshot. Keep the
+   // field indices in sync with packed, including the legacy gun slot.
+   const p={slot,peer,id,tag,killer,charge:0,name:peer?nickname:'BOT',ammo:ammo.slice(),
+    air:!!air,boost:air===2,lift,path:[],roam:0,think:0,react:.3,strafe:1,
+    x:v[0],y:v[1],z:v[2],angle:v[3],hp:v[4],armor:v[5],gun:v[6],kills:v[7],deaths:v[8],
+    dead:v[9],immune:v[10],cool:v[11],hurt:v[12],burst:v[13],anim:v[14],
+    vx:v[15],vy:v[16],vz:v[17],owned:v[18]};
    if(peer){
     p.suit=s.avatars?.[next.length]??id;
     if(p.suit%4!==id)return false;
@@ -1671,7 +1677,6 @@ const arena={
    }
    if(!peer&&id===skeletonId&&tag===impTag)p.id=impId;
    if(!peer)p.spawnHealth=p.id===impId?2*level.roster.arsenal[1].power:100;
-   for(let i=0;i<packed.length;i++)p[packed[i]]=v[i];
    p.recovery=s.recovery?.[next.length];
    if(sky)[p.x,p.y,p.z]=air;
    seats[slot]=p;next.push(p)
@@ -4684,8 +4689,9 @@ function portalOffset(time){
 // also split an existing run, leaving a separate opening below the face.
 function rayProfile(){
  const length=D*4+2;
- return {dx:0,dy:0,cursor:0,wall:-1,sky:0,scale:0,stamp:0,u:0,portal:-1,riser:0,
-  lt:0,base:0,shadow:0,v:0,col:null,damage:null,fade:0,overlays:[],
+ return {dx:0,dy:0,cursor:0,low:0,high:0,faceDepth:0,index:0,
+  top:0,masonryBase:Infinity,texScale:0,sky:0,scale:0,stamp:0,u:0,portal:-1,riser:0,
+  lt:0,base:0,shadow:0,v:0,col:null,damage:null,blood:null,fade:0,overlays:[],
   slope:new Float64Array(length),cell:new Int16Array(length),
   front:new Float32Array(length)}
 }
@@ -4702,8 +4708,13 @@ function renderCells(level){
   const tile=travel[bx+by*N];
   const plateArt=tile?.tier?fieldArt[tile.tier].pixels:tile&&!tile.exit?plates[tile.dx===1?0:tile.dy===1?1:tile.dx===-1?2:3]:null;
   const grate=ice?top>.36:mill?top>.36&&(bx===inset+17||by===inset+3||top<1):!solid&&((abs(bx-centerTile)<2&&abs(by-centerTile)<2)||(abs(by-centerTile)<2&&abs(bx-centerTile)===4));
-  const cell={bx,by,kind,solid,base,top,texScale:solid?128/(top-base):0,tileIndex:bx+by*N,span,
-   emissive:ice?kind==='T'||kind==='B':kind==='T'||kind==='W',gate:gates.get(bx+by*N),plateArt,ramp:!!plateArt&&!tile.tier,grate,tread:steps[idx]&&!solid}
+  // Classify static trim once per map. Live effects still get first pass on every tile.
+  const runner=!theme&&((by>=13&&by<=14&&bx>=4&&bx<=13)||(by>=15&&by<=17&&bx>=12&&bx<=13));
+  const plain=!plateArt&&kind!=='~'&&!span&&!runner&&!steps[idx]&&kind!=='='&&(!!theme||top<=1.08);
+  // Give every tile the same fields before the renderer starts sampling it.
+  const cell={bx,by,kind,solid,base,top,runner,plain,texScale:solid?128/(top-base):0,tileIndex:bx+by*N,span,
+   emissive:ice?kind==='T'||kind==='B':kind==='T'||kind==='W',gate:gates.get(bx+by*N),plateArt,ramp:!!plateArt&&!tile.tier,grate,tread:steps[idx]&&!solid,
+   under:false,ceiling:false,longTread:false,reverse:false,lower:null,soffit:null}
   if(cell.tread){
    const stride=steps[idx]===1?D:1;
    const half=steps[idx]===1?floor(idx/D)%2:idx%2;
@@ -4731,7 +4742,18 @@ function coverRun(ray,n,lo,hi,idx,face){
  while(slope[b]<=hi&&b<n)b++;
  const split=lo>-Infinity&&(!a||slope[a-1]<lo);
  const dest=a+1+Number(split);
- for(const data of [slope,cell,front])data.copyWithin(dest,b,n+1);
+ // Move the three short, overlapping runs together, including the sky
+ // sentinel. A split can grow the run, while a wider slab can shrink it.
+ const shift=dest-b;
+ if(shift>0){
+  for(let i=n;i>=b;i--){
+   slope[i+shift]=slope[i];cell[i+shift]=cell[i];front[i+shift]=front[i]
+  }
+ }else if(shift<0){
+  for(let i=b;i<=n;i++){
+   slope[i+shift]=slope[i];cell[i+shift]=cell[i];front[i+shift]=front[i]
+  }
+ }
  if(split){slope[a]=lo;a++}
  slope[a]=hi;cell[a]=idx;front[a]=face;
  return n+dest-b
@@ -4743,7 +4765,7 @@ function traceProfile(ray,m,eye,dx,dy,cells,highest){
  let rx=(dx<0?m.x*2-X:X+1-m.x*2)*tx,ry=(dy<0?m.y*2-Y:Y+1-m.y*2)*ty;
  let d=0,side=false,high=-Infinity,n=0,count=0;
  const {slope,cell,front,overlays}=ray;
- ray.dx=dx;ray.dy=dy;ray.cursor=0;ray.wall=-1;
+ ray.dx=dx;ray.dy=dy;ray.cursor=0;ray.low=Infinity;ray.high=-Infinity;
  ray.sky=floor((atan2(dy,dx)/TAU+1)*1536)%1536;
  ray.scale=1/sqrt(dx*dx+dy*dy);
  while(X>=0&&X<D&&Y>=0&&Y<D){
@@ -5180,9 +5202,10 @@ function renderView(m,look,quality,preparedCells,preview=false){
  velocity=walkSpeed(m),bob=sin(walk*2)*velocity*.0026,
  eye=warmCells?m.z+.55:cameraZ+.55-(m.dead?.33*deathFade(fall,.14,.66):0)+bob-(opts.shake?land:0);
  const stamp=++viewId,floorArt=tex.f,grateArt=tex.d;
+ const viewX=m.x,viewY=m.y;
  function background(ray,rise,elevation,ax,ay,at){
   if(eye>2&&rise<0){
-   const t=-(eye+3)/rise,u=m.x+t*ax,v=m.y+t*ay;
+   const t=-(eye+3)/rise,u=viewX+t*ax,v=viewY+t*ay;
    if(ice){
     const color=pool[((floor(v*9)&63)<<6)+(floor(u*9)&63)];
     return shade(color,.65/(1+t*f*.055)/128,iceLight)
@@ -5197,7 +5220,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  const portalStart=portalOffset(clock),launchFrame=floor(clock*16)%24;
  function faceLight(ray,face,d,cell){
   const {kind,gate,ramp,plateArt,bx,by}=cell;
-  const side=face<0,ax=m.x+d*ray.dx,ay=m.y+d*ray.dy;
+  const side=face<0,ax=viewX+d*ray.dx,ay=viewY+d*ray.dy;
   // The portal has twice the horizontal resolution of the surrounding masonry.
   const column=floor((side?ax:ay)*portalWidth)&(portalWidth-1);
   const u=(side?ray.dy>0:ray.dx<0)?portalWidth-1-column:column;
@@ -5236,13 +5259,22 @@ function renderView(m,look,quality,preparedCells,preview=false){
   const faceKey=cell.tileIndex*4+2*side+Number(facing<0);
   ray.damage=wallMarks&&cell.solid?wallMarks.get(faceKey):null;
   ray.blood=wallBlood&&cell.solid?wallBlood.get(faceKey):null;
+  // Only undecorated walls can use the plain texture above the plinth.
+  ray.masonryBase=cell.solid&&!cell.emissive&&ray.portal<0&&!ray.damage&&!ray.blood&&!ray.fade?cell.base:Infinity;
   if(cycle&&!ice&&(kind==='T'||kind==='W'))ray.v*=cycle.pulse[(beat+bx+by)&7];
  }
  // Keep the common masonry path small. Most pixels never sample a
  // portal, a stair riser or a glowing window.
- function wallPixel(ray,cell,elevation,d){
-  const z=eye+elevation*d,gap=z-ray.base;
-  const v=ray.v*(z<ray.shadow?.55:1)*(gap<.1?.58:gap<.24?.8:1);
+ function wallLight(ray,z){
+  const gap=z-ray.base;
+  return ray.v*(z<ray.shadow?.55:1)*(gap<.1?.58:gap<.24?.8:1)
+ }
+ function masonry(ray,z,top,texScale){
+  const row=clamp(floor((top-z)*texScale),0,127);
+  return shade(ray.col[(row<<6)+ray.u],wallLight(ray,z),ray.lt)
+ }
+ function wallPixel(ray,cell,z){
+  const v=wallLight(ray,z);
   if(!cell.solid||z<cell.base)return riserPixel(ray,cell,z,v);
   if(ray.portal>=0&&z<cell.base+1.44){
    const row=portalHeight-1-floor((z-cell.base)*portalHeight/1.44);
@@ -5278,9 +5310,14 @@ function renderView(m,look,quality,preparedCells,preview=false){
   if(!ice&&j>6&&j%16<2)return shade(0x00292b34,v,lt);
   return shade(tex['#'][(j<<6)+u],v*.76,lt)
  }
+ function floorSample(art,t,x,y){
+  const u=floor(x*64),r=floor(y*64);
+  const j=(u&63)+((r&63)<<6),k=(u>>3)+(r>>3)*lightSize;
+  return shade(art[j],1/(1+t*f*.113)/128,floorLight[k]+flashes[k])
+ }
  function floorPixel(cell,idx,t,ax,ay){
   const {kind,top,plateArt}=cell;
-  const x=m.x+t*ax,y=m.y+t*ay,rift=floorRifts[cell.tileIndex];
+  const x=viewX+t*ax,y=viewY+t*ay,rift=floorRifts[cell.tileIndex];
   if(lanes&&!cell.ceiling)for(let i=0;i<lanes.length;i++){
    const pixel=lanes[i](x,y,top);
    if(pixel)return pixel
@@ -5302,6 +5339,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
    backdrop.plate=launchFrame>>1;
    return plateArt[launchFrame>>1][(floor(x*128)&127)+((floor(y*128)&127)<<7)]
   }
+  if(cell.plain)return floorSample(cell.grate?grateArt:floorArt,t,x,y);
   const u=floor(x*64),r=floor(y*64);
   const j=(u&63)+((r&63)<<6);
   if(kind==='~'&&!cell.ceiling){backdrop.flow=flow;return pool[(j+flow)&4095]}
@@ -5340,8 +5378,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
     c=((u+r)&15)<8?0x001d9df0:0x0012111a
    }
   }
-  const runner=!layout.theme&&((cell.by>=13&&cell.by<=14&&cell.bx>=4&&cell.bx<=13)||
-   (cell.by>=15&&cell.by<=17&&cell.bx>=12&&cell.bx<=13));
+  const runner=cell.runner;
   if(runner){
    const across=cell.by<=14?(r-13*64):(u-12*64);
    const edge=min(across,127-across);
@@ -5360,7 +5397,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  // Reuse scenery and depth together when only the actors or HUD change.
  // Animated surfaces invalidate the image only if they were in the view.
  const cached=!dynamic&&(!cycle||backdrop.beat===beat)&&backdrop.frame===frame&&backdrop.level===activeLevel&&backdrop.blood===stains?.revision&&
-  backdrop.x===m.x&&backdrop.y===m.y&&backdrop.eye===eye&&backdrop.angle===a&&
+  backdrop.x===viewX&&backdrop.y===viewY&&backdrop.eye===eye&&backdrop.angle===a&&
   backdrop.pitch===look&&backdrop.mid===mid&&backdrop.f===f&&
   (backdrop.portal<0||backdrop.portal===portalStart)&&
   (backdrop.plate<0||backdrop.plate===(launchFrame>>1))&&
@@ -5399,17 +5436,32 @@ function renderView(m,look,quality,preparedCells,preview=false){
      if(face){
       const d=abs(face);
       faceLight(ray,face,d,cell);
+      // The span climbs from the bottom. Once above the plinth, plain
+      // masonry needs only its texture row and the two shadow thresholds.
+      if(eye+slopes[y]*d>=ray.masonryBase){
+       const {top,texScale}=cell;
+       do{
+        depth[at]=d;
+        buf[at]=masonry(ray,eye+slopes[y]*d,top,texScale);
+        y--;at-=rw
+       }while(y>=0&&slopes[y]<=edge)
+       continue
+      }
       do{
        depth[at]=d;
-       buf[at]=wallPixel(ray,cell,slopes[y],d);
+       buf[at]=wallPixel(ray,cell,eye+slopes[y]*d);
        y--;at-=rw
       }while(y>=0&&slopes[y]<=edge)
      }else{
       const height=cell.top-eye;
+      // Resolve the texture once per run only when no overlay can
+      // replace it. Stains, portals and attack lanes keep their full pass.
+      const bare=cell.plain&&!lanes&&!floorRifts[cell.tileIndex]&&!stains?.tiles[idx];
+      const art=cell.grate?grateArt:floorArt;
       do{
        const t=height/rises[y];
        depth[at]=t*f;
-       buf[at]=floorPixel(cell,idx,t,ax,ay);
+       buf[at]=bare?floorSample(art,t,viewX+t*ax,viewY+t*ay):floorPixel(cell,idx,t,ax,ay);
        y--;at-=rw
       }while(y>=0&&slopes[y]<=edge)
      }
@@ -5452,24 +5504,39 @@ function renderView(m,look,quality,preparedCells,preview=false){
       ray.stamp=stamp
      }
      const elevation=sideways?rise/abs(right):rowSlope;
-     let n=ray.cursor;
-     while(elevation>ray.slope[n])n++;
-     while(n&&elevation<=ray.slope[n-1])n--;
-     ray.cursor=n;
-     const idx=ray.cell[n];
+     // Neighboring rows usually stay on one surface. Its slope interval
+     // is open at the bottom, closed at the top, even for inverted views.
+     if(elevation>ray.high||elevation<=ray.low){
+      let n=ray.cursor;
+      while(elevation>ray.slope[n])n++;
+      while(n&&elevation<=ray.slope[n-1])n--;
+      ray.cursor=n;
+      ray.low=n?ray.slope[n-1]:-Infinity;
+      ray.high=ray.slope[n];
+      ray.index=ray.cell[n];
+      const face=ray.front[n];
+      ray.faceDepth=abs(face);
+      if(face){
+       const cell=profileCell(cells,ray.index);
+       faceLight(ray,face,ray.faceDepth,cell);
+       ray.top=cell.top;ray.texScale=cell.texScale
+      }else ray.masonryBase=Infinity
+     }
+     const d=ray.faceDepth,z=eye+elevation*d;
+     if(z>=ray.masonryBase){
+      buf[at]=masonry(ray,z,ray.top,ray.texScale);
+      depth[at]=sideways?d*f/abs(right):d*rowDepth;
+      continue
+     }
+     const idx=ray.index;
      if(idx<0){
       depth[at]=100;
       buf[at]=background(ray,rise,elevation,across-sn*right,along+cs*right,at);
       continue
      }
-     const cell=profileCell(cells,idx),face=ray.front[n];
-     if(face){
-      const d=abs(face);
-      if(ray.wall!==n){
-       ray.wall=n;
-       faceLight(ray,face,d,cell)
-      }
-      buf[at]=wallPixel(ray,cell,elevation,d);
+     const cell=profileCell(cells,idx);
+     if(d){
+      buf[at]=wallPixel(ray,cell,z);
       depth[at]=sideways?d*f/abs(right):d*rowDepth;
       continue
      }
@@ -5481,7 +5548,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
    }
   }
   if(dynamic)backdrop.frame=backdrop.level=null;
-  else Object.assign(backdrop,{frame,beat,level:activeLevel,blood:stains?.revision,x:m.x,y:m.y,eye,angle:a,pitch:look,mid,f});
+  else Object.assign(backdrop,{frame,beat,level:activeLevel,blood:stains?.revision,x:viewX,y:viewY,eye,angle:a,pitch:look,mid,f});
  }
  if(warmCells)return;
  g=scene;
@@ -6125,9 +6192,23 @@ function drawDrop(p,h){
 // scenery resolution. CSS scales the whole strip without reflowing slots.
 const statusCanvas=document.getElementById('status');
 let statusStrip,statusKey,panel;
+// Online snapshots replace the player and advance the portrait and meter
+// clock together. Between updates only reuse a frame if the predicted
+// meters, expression and counters still show the same pixels.
+let statusFrame;
+statusCanvas.addEventListener('contextrestored',()=>{statusFrame=null});
 function drawStatus(p,showHeat){
  const capacity=p.spawnHealth??(100+2*round(25*crowdPressure(32)));
  const key=[mapId,p.gun,p.ammo,p.mag?.[p.gun],boosted(p),p.owned,p.hp,capacity,p.armor,p.kills,streak].join('|');
+ const avatar=p.suit??p.id;
+ const reusable=room?.ready&&!nextIn&&!menuCanvas&&activeLevel.cells&&
+  (avatar<4||portraitPage.peek((avatar-4)>>3));
+ const reload=!p.dead&&reloading(p)?round(198*clamp(1-p.cool/reloadTime(p))):-1;
+ const side=pain>0?Math.sign(sin(yawHit-p.angle)):null;
+ const firing=p.burst>0,grinning=smirk>0;
+ if(reusable&&statusFrame?.player===p&&statusKey===key&&statusFrame.reload===reload&&
+  statusFrame.side===side&&statusFrame.firing===firing&&statusFrame.grinning===grinning&&
+  statusFrame.heat===showHeat&&statusFrame.hook===p.hookReady)return;
  const previous=g;
  if(key!==statusKey){
   statusStrip??=surface(statusCanvas.width,statusCanvas.height);
@@ -6138,9 +6219,9 @@ function drawStatus(p,showHeat){
  g=statusCanvas.getContext('2d');
  g.clearRect(0,0,statusCanvas.width,statusCanvas.height);
  g.drawImage(statusStrip.canvas,0,0);
- if(!p.dead&&reloading(p)){
+ if(reload>=0){
   rect(166,146,198,5,'#451719');
-  rect(166,146,round(198*clamp(1-p.cool/reloadTime(p))),5,gold)
+  rect(166,146,reload,5,gold)
  }
  if(secondWindActive()&&!p.dead&&p.recovery<recoveryTarget){
   rect(827,150,120,5,'#451719');
@@ -6152,6 +6233,7 @@ function drawStatus(p,showHeat){
   g.drawImage(panel.grapnel[+((p.hookReady??0)<=clock)],1748,103,46,47)
  }
  g=previous;
+ statusFrame=reusable?{player:p,reload,side,firing,grinning,heat:showHeat,hook:p.hookReady}:null;
  // A paused match is composited below the menu dimmer.
  if(menuCanvas){
   const height=statusHeight();
@@ -6870,7 +6952,9 @@ const loading=document.getElementById('loading');
 loading.addEventListener('keydown',event=>event.stopPropagation());
 // The live arena can change during preparation. Work only on the requested
 // level, yield between batches and publish cells last as the ready flag.
-const yieldPaint=()=>new Promise(resolve=>setTimeout(resolve,0));
+// Resume after the browser gets a chance to process input and paint.
+// Avoid stacking timer delays across the scenery and pose batches.
+const yieldPaint=()=>globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0));
 const loadRoster=rosterLoader((id,...parts)=>mapSprites(layouts[id].theme,...parts),surface,
  async id=>({enemies:(await media(layouts[id].sheet+'-art')).default}));
 requestLayout=id=>{
@@ -7006,7 +7090,7 @@ const match=matchLoader(async()=>{
  const loot=playerImage(import('./collectibles.webp?inline'));
  const launch=playerImage(import('./launch.webp?inline'));
  const gates=playerImage(import('./portals.webp?inline')).then(portalPixels);
- const suits=offline?null:playerImage(import('./suits-play.webp?inline'));
+ const suits=offline?null:import('./suits-play.webp?inline').then(m=>decodeSheet(m.default));
  const angles=offline?null:playerSheet(import('./avatars/originals.webp?inline'),40);
  const [effects,body,turns,renderer,visuals,sheet,gatePixels,launchSheet,environmentArt,relicSheet,bronze]=await Promise.all([
   audio,suits,angles,view,art,loot,gates,launch,import('./environments.js'),relics,bronzeArt,loadPilots(),loadRoster.arsenal(),index

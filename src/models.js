@@ -180,6 +180,9 @@ function drawHead(g,armor,suit,palette,row,column,turn){
 export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor,motion=actor){
  const {turn,view,column,flip:mirror}=actorFacing(theta),between=suitTurns[view];
  const dual=gun===5,{grip,bore,reach,fire,blade}=equipment[gun];
+ // The rig and weapon profile share the last recoil position on frames
+ // 6 and 7, then hold still. Keep every pump, shell and axe position.
+ if(!blade&&gun!==0&&shot>=6)shot=shot<8?6:8;
  const pose=suitPose(actor,step,air,shot,blade,motion),fallen=actor?.lifetime!=null;
  const run=runFrames[pose-suitPoses.length];
  const row=column===4&&run?.back?run.back:run?.row??pose;

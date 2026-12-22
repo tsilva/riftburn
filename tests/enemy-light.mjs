@@ -2,6 +2,8 @@ import test from 'node:test';
 import {crc32} from 'node:zlib';
 import assert from 'node:assert/strict';
 import {createEnemyLighting} from '../src/enemy-light.js';
+import {poseEnemy} from '../src/enemy-motion.js';
+import {actorFacings} from '../src/actor-frames.js';
 import {mapSprites} from '../src/map-art.js';
 
 function surface(width,height){
@@ -79,6 +81,39 @@ test('half steps reuse the lit atlas cell without modifying the original pose',(
  assert(half.data.some((v,i)=>i%4===3&&v===0));
  draw.prepare(frame(2),0);
  assert.equal(reads,2)
+});
+
+test('enemy projection preserves turned rows, independent steps, wing lift and recoil',()=>{
+ const width=160,height=128;
+ const scratch={source:new Uint32Array(width*height),body:new Float32Array(width+1),
+  waist:new Float32Array(width+1),sole:new Float32Array(width+1)};
+ const tile=Uint32Array.from({length:width*height},(_,i)=>(i+1)*124327);
+ for(const {column,view,yaw} of actorFacings.slice(0,9)){
+  if(!yaw)continue;
+  const pixels=tile.slice();
+  const project=poseEnemy({width,height,tier:4,column,view,yaw,frame:0},2,pixels,scratch);
+  const expected=new Uint32Array(tile.length);
+  for(let y=0;y<height;y++){
+   let left=Math.max(0,Math.round(project(0,y)[0]));
+   for(let x=0;x<width;x++){
+    const [edge,row]=project(x+1,y);
+    assert.equal(row,y);
+    const right=Math.min(width,Math.round(edge));
+    while(left<right)expected[y*width+left++]=tile[y*width+x]
+   }
+  }
+  assert.deepEqual(pixels,expected)
+ }
+ // Reference pixels from projecting each texel independently. Cover
+ // both sides of the hip, flying and drifting enemies, recoil and falls.
+ for(const [id,tier,view,frame,expected] of [
+  [0,1,3,1,3486065131],[0,2,6,3,26501940],[2,4,7,5,2135164161],
+  [1,3,2,7,1489981761],[1,4,3,12,1387303919],[2,5,5,14,2121373633]
+ ]){
+  const pixels=tile.slice();
+  poseEnemy({width,height,tier,...actorFacings[view],frame},id,pixels,scratch);
+  assert.equal(crc32(new Uint8Array(pixels.buffer)),expected)
+ }
 });
 
 test('each monster renders eight steps, six combat poses and five fall stages in all sixteen directions',()=>{

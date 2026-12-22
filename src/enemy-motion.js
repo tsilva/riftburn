@@ -43,7 +43,7 @@ export function poseEnemy(img,id,pixels,scratch){
    sole[x]=-Math.max(0,Math.min(1,.5+u*foot*swing/22))*(tier===1?6:10)
   }
  }
- function projectX(x,y){
+ function offsetX(x,y){
   const leg=Math.max(0,(y-hip)/(124-hip));
   const chest=Math.min(1,Math.max(0,(112-y)/48));
   let offset=lean*chest;
@@ -55,8 +55,9 @@ export function poseEnemy(img,id,pixels,scratch){
     offset+=side*(swing*5*(knee-leg)-(x-center)*leg*.22)+lead*2*chest
    }
   }
-  return body[x]+offset
+  return offset
  }
+ function projectX(x,y){return body[x]+offsetX(x,y)}
  function project(x,y){
   // Taper lift at the upper edge to keep the tallest horns and wings in frame.
   const v=y+Math.min(1,y/24)*waist[x]+Math.max(0,(y-hip)/(124-hip))*(sole[x]-waist[x]);
@@ -67,13 +68,34 @@ export function poseEnemy(img,id,pixels,scratch){
  // edges, so a turn never leaves cracks or blends two silhouettes together.
  const out=new Uint32Array(pixels.buffer),src=scratch.source;
  src.set(out);out.fill(0);
- for(let y=0;y<h;y++){
-  let left=Math.max(0,Math.round(projectX(0,y)));
+ // A turn without a step or recoil projects every row identically.
+ // Copy each visible strip with its original alpha and rounded edges.
+ if(!halfStep&&!angledAction){
+  let left=Math.max(0,Math.round(body[0]));
   for(let x=0;x<w;x++){
-   const right=Math.min(w,Math.round(projectX(x+1,y)));
+   const right=Math.min(w,Math.round(body[x+1]));
+   for(;left<right;left++){
+    for(let row=0;row<w*h;row+=w)out[row+left]=src[row+x]
+   }
+  }
+  return project
+ }
+ function sourceY(x,y){
+  const v=y-waist[x];
+  return Math.round(v<24?y*24/(24+waist[x]):v<hip?v:hip+(v-hip)*(124-hip)/(124-hip+sole[x]-waist[x]));
+ }
+ const walking=halfStep&&!flying&&!drifting;
+ for(let y=0;y<h;y++){
+  // Only a grounded stride bends the projected columns independently
+  // below the hip. Wing movement changes lift, but not horizontal sway.
+  const bend=walking&&y>hip;
+  const shared=!halfStep||(walking&&y<hip-rise);
+  const shift=offsetX(0,y),row=shared?sourceY(0,y):0;
+  let left=Math.max(0,Math.round(body[0]+shift));
+  for(let x=0;x<w;x++){
+   const right=Math.min(w,Math.round(bend?projectX(x+1,y):body[x+1]+shift));
    if(right<=left)continue;
-   const v=y-waist[x];
-   const sy=Math.round(v<24?y*24/(24+waist[x]):v<hip?v:hip+(v-hip)*(124-hip)/(124-hip+sole[x]-waist[x]));
+   const sy=shared?row:sourceY(x,y);
    const color=sy>=0&&sy<h?src[sy*w+x]:0;
    while(left<right)out[y*w+left++]=color
   }

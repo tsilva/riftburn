@@ -255,6 +255,36 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
+ startMatch();room={ready:true};activeLevel.cells=[];
+ let g={drawImage(){composites++}},frames=0,composites=0,menuCanvas=false,restore,portraitReady=false;
+ const portraitPage={peek:()=>portraitReady},surface=()=>({canvas:{}});
+ const bar={clearRect(){frames++},drawImage(){}};
+ const statusCanvas={addEventListener(type,fn){assert.equal(type,'contextrestored');restore=fn},getContext:()=>bar};
+ const statusHeight=()=>50,collectibles={},rect=()=>{},glow=()=>{},scenery={drawMeters(){}};
+ ${source.slice(source.indexOf('let statusStrip,'),source.indexOf('function drawResults('))}
+ panel={paintStatus(){},portrait(){},grapnel:[]};
+ const draws=(expected=1,showHeat=true)=>{
+  const before=frames;drawStatus(me,showHeat);
+  assert.equal(frames-before,expected)
+ };
+ Object.assign(me,{suit:0,burst:0,angle:0,gun:1,mag:[0,5]});
+ draws();draws(0);
+ me.angle=.01;draws(0);
+ me.burst=.02;draws();me.burst=0;draws();
+ smirk=.2;draws();smirk=0;draws();
+ pain=.1;yawHit=0;draws();me.angle=.4;draws(0);me.angle=-.2;draws();pain=0;draws();
+ me.mag[1]=0;me.cool=reloadTime(me);draws();draws(0);
+ me.cool*=.5;draws();me.hookReady=clock+1;draws();
+ draws(1,false);draws(0,false);
+ me={...me};draws(1,false);
+ restore();draws(1,false);
+ menuCanvas=true;draws();draws();assert.equal(composites,2);
+ menuCanvas=false;me.suit=4;draws();draws();portraitReady=true;draws();draws(0);
+ room=null;draws();draws();
+ console.log('Online status reuse preserves predicted changes, fresh packets, portraits and menu composition')
+`);
+
+require('./simulation.cjs')(`
  ${source.slice(source.indexOf('function rayProfile('),source.indexOf('function world()'))}
  ${source.slice(source.indexOf('function dropBearing('),source.indexOf('function drawDrop('))}
  for(const [w,h] of [[640,310],[550,500],[860,310]]){
@@ -279,10 +309,11 @@ require('./simulation.cjs')(`
   const ray=rayProfile(),full=rayProfile(),highest=max(...cells.map(c=>c.top));
   for(let i=0;i<64;i++){
    const angle=i*TAU/64;
-   ray.wall=0; // A face in the previous frame cannot supply this ray's lighting.
+   // No surface or lighting from the last frame can cover the first sample.
+   ray.low=-Infinity;ray.high=Infinity;
    traceProfile(ray,me,me.z+.55,cos(angle),sin(angle),cells,highest);
    traceProfile(full,me,me.z+.55,cos(angle),sin(angle),cells,Infinity);
-   assert.equal(ray.wall,-1);
+   assert(ray.low>ray.high);
    let k=0;
    while(ray.cell[k]>=0){
     assert(Number.isFinite(ray.slope[k]));
@@ -292,6 +323,23 @@ require('./simulation.cjs')(`
    assert(k>0);assert.equal(ray.slope[k],Infinity);
    assert.equal(full.cell[k],-1);
    for(const key of ['cell','slope','front'])assert.deepEqual(ray[key].subarray(0,k),full[key].subarray(0,k))
+  }
+ }
+ // Splitting, replacing or merging intervals must keep signed depth and
+ // cell IDs aligned, including the final sky interval.
+ for(const [lo,hi] of [[.1,.2],[0,.5],[0,2.5],[-Infinity,2.5],[-1,3],[.5,2]]){
+  const ray=rayProfile();
+  const source=[[-1,1,-2],[0,2,3],[.5,3,-4],[1,4,0],[2,5,6],[3,6,-7],[Infinity,-1,0]];
+  source.forEach(([slope,id,face],i)=>{
+   ray.slope[i]=slope;ray.cell[i]=id;ray.front[i]=face
+  });
+  const n=coverRun(ray,source.length-1,lo,hi,7,-8);
+  assert.equal(ray.slope[n],Infinity);
+  for(let i=1;i<=n;i++)assert(ray.slope[i-1]<ray.slope[i]);
+  for(const pitch of [-5,-1,-.8,0,.1,.15,.2,.3,.5,1,1.5,2,2.5,3,6,Infinity]){
+   const i=ray.slope.findIndex(s=>pitch<=s);
+   const expected=pitch>lo&&pitch<=hi?[7,-8]:source.find(([s])=>pitch<=s).slice(1);
+   assert.deepEqual([ray.cell[i],ray.front[i]],expected)
   }
  }
  // Check the actual renderer against collision on both sides of each slab.
@@ -711,6 +759,14 @@ require('./simulation.cjs')(`
    look=1e-30;world();
    assert.deepEqual(pixels,colors);
    assert.deepEqual(depth,distances)
+  }
+  // Pitch through the poles, then look back. A reused ray must agree
+  // with a fresh trace, even if its slope was previously inside a wall.
+  for(const pitch of [.23,-1.55,1.63,.23]){
+   me.angle+=.45;look=pitch;world();
+   const colors=pixels.slice(),distances=depth.slice();
+   viewProfiles.length=0;backdrop.frame=null;world();
+   assert.deepEqual(depth,distances);assert.deepEqual(pixels,colors)
   }
   // Travel portals change only the pixels on the chosen wall plane.
   for(const [x,y,dx,dy] of layouts[id].portals){

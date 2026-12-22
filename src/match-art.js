@@ -1,6 +1,17 @@
 import {pageCache} from './page-cache.js';
 
-async function decodeSheet(url){
+export async function decodeSheet(url){
+ // Image.decode() can still leave the first CPU tile read paying for a
+ // second WebP decode. Keep the decoded pixels for the life of the atlas.
+ const comma=url.indexOf(',');
+ if(globalThis.createImageBitmap&&Uint8Array.fromBase64&&comma>=0&&url.slice(0,comma)==='data:image/webp;base64'){
+  try{
+   const bytes=Uint8Array.fromBase64(url.slice(comma+1));
+   return await createImageBitmap(new Blob([bytes],{type:'image/webp'}))
+  }catch{
+   // Some browsers can display WebP but cannot make a bitmap from it.
+  }
+ }
  const image=new Image();
  image.src=url;
  await image.decode();

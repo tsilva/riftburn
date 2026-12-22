@@ -102,6 +102,21 @@ test('warmup budgets for the projected scenery pixel count and ignores one cold 
  }
 });
 
+test('match preparation yields to the browser or a timer between batches',async()=>{
+ const source=readFileSync('src/game.js','utf8');
+ const step=source.slice(source.indexOf('const yieldPaint='),source.indexOf('const loadRoster='));
+ const run=new Function('globalThis','setTimeout',step+'return yieldPaint()');
+ const pending=Promise.withResolvers();
+ const scheduler={yield(){assert.equal(this,scheduler);return pending.promise}};
+ assert.equal(run({scheduler},assert.fail),pending.promise);
+ pending.resolve();
+ for(const browser of [{},{scheduler:{}}]){
+  let resume;
+  const timer=run(browser,(resolve,ms)=>{assert.equal(ms,0);resume=resolve});
+  resume();await timer
+ }
+});
+
 test('opening preview uses the latest live camera and never publishes partial cells',async()=>{
  const source=readFileSync('src/game.js','utf8');
  const prepare=source.slice(source.indexOf('let viewPrepared='),source.indexOf('async function prepareScenery('));
@@ -246,6 +261,32 @@ test('depth follows the visible world through odd sizes and partial cover',async
   assert(badgeAnchor(320,150,80,5,get,w,h));
   assert.equal(get(320,150),2)
  }
+});
+
+test('WebP atlases decode to a bitmap and fall back to an image when unavailable',async t=>{
+ const {decodeSheet}=await import('../src/match-art.js');
+ const url='data:image/webp;base64,AP+A',bitmap={};
+ for(const [object,key] of [[globalThis,'Image'],[globalThis,'createImageBitmap'],[Uint8Array,'fromBase64']]){
+  const saved=Object.getOwnPropertyDescriptor(object,key);
+  t.after(()=>{
+   if(saved)Object.defineProperty(object,key,saved);
+   else delete object[key]
+  })
+ }
+ let decoded=0,blob;
+ globalThis.Image=class {async decode(){decoded++}};
+ Uint8Array.fromBase64??=value=>Buffer.from(value,'base64');
+ globalThis.createImageBitmap=async source=>{blob=source;return bitmap};
+ assert.equal(await decodeSheet(url),bitmap);
+ assert.equal(blob.type,'image/webp');
+ assert.deepEqual([...new Uint8Array(await blob.arrayBuffer())],[0,255,128]);
+ assert.equal(decoded,0);
+ assert.equal((await decodeSheet('/sheet.webp')).src,'/sheet.webp');
+ globalThis.createImageBitmap=async()=>{throw Error('unsupported')};
+ assert.equal((await decodeSheet(url)).src,url);
+ globalThis.createImageBitmap=undefined;
+ assert.equal((await decodeSheet(url)).src,url);
+ assert.equal(decoded,3)
 });
 
 test('match art loads only the requested roster and retries failed transfers',async()=>{

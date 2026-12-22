@@ -839,7 +839,7 @@ test('pilot sheets tint enamel only and cache by suit row and player color',()=>
 test('only the requested body tile is tinted and cached, skipping the head strip',()=>{
  const tile=tintedSprites({width:800,height:2088},(w,h)=>({
   canvas:{w,h},drawImage(src,x,y){this.canvas.crop=[x,y]},
-  getImageData(){return {data:[]}},putImageData(){}
+  getImageData(){return {data:[]}},createImageData(){return {data:new Uint8ClampedArray(w*h*4)}},putImageData(){}
  }),128,160,40);
  const first=tile(suit,0);
  assert.deepEqual(first,{w:160,h:128,crop:[0,40]});
@@ -848,12 +848,13 @@ test('only the requested body tile is tinted and cached, skipping the head strip
  assert.notEqual(tile(['#ff8844','#ffeeaa'],0),first)
 });
 
-test('a shared stride is read once and each tint starts from the original pixels',()=>{
- let reads=0;
+test('body masks keep recent strides and reuse one output without carrying over the last tint',()=>{
+ let reads=0,outputs=0;
  const source=[24,39,55,225,182,76,15,255,4,14,251,255];
  const surface=()=>({
   canvas:{},drawImage(){},
   getImageData(){reads++;return {data:Uint8ClampedArray.from(source)}},
+  createImageData(){outputs++;return {data:new Uint8ClampedArray(source.length)}},
   putImageData({data}){this.canvas.pixels=[...data]}
  });
  const tile=tintedSprites({width:800},surface,128,160,40);
@@ -864,10 +865,60 @@ test('a shared stride is read once and each tint starts from the original pixels
  assert.deepEqual(red.pixels.slice(4,8),source.slice(4,8));
  const fresh=tintedSprites({width:800},surface,40,160);
  assert.deepEqual(blue.pixels,fresh(['#3366ff','#eeeeff'],2).pixels);
- for(let i=3;i<20;i++)tile(suit,i);
+ for(let i=3;i<32;i++)tile(suit,i);
  const before=reads;
  tile(['#99cc00','#eeeeff'],2);
- assert.equal(reads,before+1)
+ assert.equal(reads,before);
+ tile(suit,32);
+ tile(['#6633ff','#eeeeff'],2);
+ assert.equal(reads,before+1);
+ tile(['#6633ff','#eeeeff'],3);
+ assert.equal(reads,before+2);
+ assert.equal(outputs,1)
+});
+
+test('tinting restores the entire tile when switching poses, including the last pixel',()=>{
+ const size=160*128*4;
+ const tile=tintedSprites({width:800},()=>({
+  canvas:{},drawImage(_,x){this.x=x},
+  getImageData(){
+   const data=new Uint8ClampedArray(size);
+   data.set(this.x?[21,6,1,77]:[0,0,145,255],size-4);
+   return {data}
+  },
+  createImageData(){return {data:new Uint8ClampedArray(size)}},
+  putImageData({data}){this.canvas.last=Array.from(data.slice(-4))}
+ }),128,160,40);
+ assert.deepEqual(tile(['#ff3311','#ffee99'],0).last,[255,51,17,255]);
+ assert.deepEqual(tile(suit,1).last,[21,6,1,77]);
+ assert.deepEqual(tile(['#11aaff','#eeeeff'],0).last,[17,170,255,255])
+});
+
+test('armor ramps retain fractional tones until the final enamel blend',()=>{
+ const source=new Uint8ClampedArray(256*4*4);
+ for(let i=0;i<source.length;i+=4){
+  const blue=i>>4,red=Math.max(0,blue-[6,7,23,32][(i>>2)&3]);
+  source.set([red,red>>1,blue,i%251],i)
+ }
+ const shade=tintedSprites({width:8},()=>({
+  canvas:{},drawImage(){},getImageData(){return {data:source.slice()}},
+  createImageData(){return {data:new Uint8ClampedArray(source.length)}},
+  putImageData({data}){this.canvas.pixels=data.slice()}
+ }),128,8);
+ for(const [paint,rim] of [[0x119aab,0x6ffdfc],[0xcc711a,0xff8844],[0x119aab,0xffffff]]){
+  const expected=source.slice();
+  for(let i=0;i<source.length;i+=4){
+   const blue=source[i+2],chroma=blue-source[i];
+   if(chroma<=6)continue;
+   const light=Math.min(1,blue/145),shine=Math.max(0,(blue-145)/110);
+   for(let j=0;j<3;j++){
+    const shift=16-8*j;
+    const tone=((paint>>shift)&255)*light*(1-shine)+((rim>>shift)&255)*shine;
+    expected[i+j]+=(tone-source[i+j])*Math.min(1,chroma/32)
+   }
+  }
+  assert.deepEqual(shade([paint,rim].map(n=>'#'+n.toString(16))).pixels,expected)
+ }
 });
 
 function playerCanvas(t){
@@ -925,6 +976,24 @@ test('crowded fights reuse a bounded pool of pose canvases and retain a frequent
   assert.equal(draw(0),first)
  }
  assert.equal(surfaces.size,160)
+});
+
+test('pilot recovery reuses identical poses without merging flashes, pumps, shells or swings',t=>{
+ const {model}=playerCanvas(t);
+ testMap(0);
+ const pose=(gun,shot,side=1)=>model(1,Math.PI/8,1,false,shot,suit,gun,side);
+ for(const gun of [1,2,3,4,5]){
+  assert.notEqual(pose(gun,1),pose(gun,2));
+  assert.notEqual(pose(gun,5),pose(gun,6));
+  assert.equal(pose(gun,6),pose(gun,7));
+  assert.notEqual(pose(gun,7),pose(gun,8));
+  for(let shot=9;shot<16;shot++)assert.equal(pose(gun,8),pose(gun,shot));
+  assert.notEqual(pose(gun,15),pose(gun,-1))
+ }
+ assert.notEqual(pose(5,9,-1),pose(5,9,1));
+ assert.notEqual(pose(0,6),pose(0,7));
+ assert.notEqual(pose(0,12),pose(0,13));
+ assert.notEqual(pose(6,10),pose(6,11))
 });
 
 test('all avatars have 16 distinct armor and helmet views independent of the weapon',t=>{

@@ -26,6 +26,20 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
+ startMatch();room={ready:true};
+ arena.roster('self',[['other',{suit:1}]]);
+ const packet=JSON.parse(JSON.stringify(arena.snapshot()));
+ const row=packet.p.find(row=>row[1]==='other');
+ const [x,y]=row[3];
+ // Use distinct values so an index swap is visible even for idle timers.
+ row[3]=[x,y,.17,1.3,77,33,1,7,9,0,.62,.18,.11,.08,.75,-2.5,4.2,3.8,6];
+ assert(arena.receive('self',packet));
+ const decodedPilot=players.find(p=>p.peer==='other');
+ assert.deepEqual(packed.map(key=>decodedPilot[key]),row[3]);
+ console.log('The fixed player decoder matches every packed field')
+`);
+
+require('./simulation.cjs')(`
  ${require('node:fs').readFileSync('src/pilot-motion.js','utf8').replace('export ','')}
  startMatch();
  let now=0;
