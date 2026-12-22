@@ -1,10 +1,31 @@
 import test from 'node:test';
 import {crc32} from 'node:zlib';
+import {execFileSync} from 'node:child_process';
+import {checkSilhouettes} from '../scripts/silhouettes.mjs';
+import arenas from '../src/arenas.json' with {type:'json'};
 import assert from 'node:assert/strict';
 import {createEnemyLighting} from '../src/enemy-light.js';
 import {poseEnemy} from '../src/enemy-motion.js';
 import {actorFacings} from '../src/actor-frames.js';
 import {mapSprites} from '../src/map-art.js';
+
+test('all newer enemies have 59 distinct silhouettes in the shipped WebPs',t=>{
+ // The runtime has no native image dependencies. Use the local art tools
+ // when available, and keep the authoring command's check unconditional.
+ let decoder;
+ for(const bin of ['magick','convert']){
+  try{
+   const version=execFileSync(bin,['-version'],{encoding:'utf8'});
+   if(version.includes('ImageMagick')&&version.includes('webp')){decoder=bin;break}
+  }catch(e){if(e.code!=='ENOENT')throw e}
+ }
+ if(!decoder)return t.skip('Requires ImageMagick with WebP support');
+ for(const sheet of ['mint','orchard','meridian']){
+  const {enemies}=arenas.find(arena=>arena.sheet===sheet);
+  const pixels=execFileSync(decoder,['src/'+sheet+'-enemies.webp','-depth','8','rgba:-'],{maxBuffer:32e6});
+  checkSilhouettes(pixels,enemies)
+ }
+});
 
 function surface(width,height){
  return {canvas:{width,height},drawImage(){},putImageData(){},

@@ -41,11 +41,11 @@ const lamps=[
    [86,61,88,62,88,61,89,59,89,77,88,61],[87,63,86,62,0,0,0,0,87,70]]
  ]
 ];
-// Mint eyes stay at the same anchor through the four stride poses.
-// The two separate front paintings move the face during an attack.
+// The newer rigs pin the eyes through the stride. Recoil follows the
+// extended attack painting, including its new face position.
 function addAnchors(rows){
  lamps.push(rows.map(([front,angle,side,wind,hit])=>[front,angle,side].map((point,i)=>
-  Array.from({length:10},(_,pose)=>!i&&pose===7?hit:!i&&(pose===6||pose===8)?wind:point).flat())))
+  Array.from({length:10},(_,pose)=>!i&&(pose===7||pose===8)?hit:!i&&pose===6?wind:point).flat())))
 }
 addAnchors([
  [[80,86],[98,90],[103,91],[80,86],[80,83]],
