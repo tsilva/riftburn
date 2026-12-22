@@ -1,3 +1,5 @@
+import {frostCrystal} from './relics.js';
+
 // Seven-bit rows, nine pixels high. The large arcade face has its own
 // diagonals and open counters so it doesn't need a faux-bold overprint.
 const arcade={
@@ -36,9 +38,9 @@ for(const [ch,data] of Object.entries(arcade)){
 
 // Each arena supplies one square view. Blend the departing scene over the
 // destination, keeping names, scores and the clock out of the artwork.
-export function createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire,recapArt,breakSeconds}){
+export function createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire,recapArt,breakSeconds,landmarks}){
  let backdrop;
- function compose(w,h,from,to,scale){
+ function compose(w,h,from,to,scale,current,next){
   const c=surface(w*scale,h*scale),center=Math.round(w*.75);
   if(scale>1)c.scale(scale,scale);
   c.imageSmoothingQuality='high';
@@ -56,6 +58,14 @@ export function createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire
    c.drawImage(to,left,top,size,size);
    c.globalCompositeOperation='source-over'
   }
+  // Use the arena's amethyst in the arch on both sides of the transition.
+  // Coordinates follow the square illustration through cropping and scaling.
+  function crystal(origin){
+   const unit=size/1024;
+   frostCrystal(c,landmarks,origin+402*unit,top+198*unit,240*unit)
+  }
+  if(from&&current.sheet==='frost')crystal(left+78-size);
+  if(to&&next.sheet==='frost')crystal(left);
   const shade=c.createLinearGradient(0,0,w*.5,0);
   shade.addColorStop(0,'#0e0609');shade.addColorStop(.64,'#0e0609ee');shade.addColorStop(1,'#0e060900');
   c.fillStyle=shade;c.fillRect(0,0,w,h);
@@ -107,7 +117,7 @@ export function createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire
   const detail=g.canvas?g.canvas.width/w:1;
   const from=recapArt.peek(current.sheet),to=recapArt.peek(next.sheet);
   if(!backdrop||backdrop.w!==w||backdrop.h!==h||backdrop.scale!==detail||backdrop.from!==from||backdrop.to!==to)
-   backdrop=compose(w,h,from,to,detail);
+   backdrop=compose(w,h,from,to,detail,current,next);
   g.drawImage(backdrop.canvas,0,0,w,h);
   g.save();
   // Read down the left column first in rooms with up to 32 seats.

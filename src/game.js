@@ -5794,6 +5794,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   if(!reuse)skyRows.fill(0);
   cachedPitch=look;cachedMid=mid;cachedF=f;
   if(!s)levelView();else tiltedView();
+  if(orchard)layout.art.paintTrees(buf,depth,rw,rh,dx,dy,w,camera,viewX,viewY,eye,cs,sn);
   // With a level camera the bearing is constant down each column.
   // Walk the profile once and shade a whole visible span at a time.
   function levelView(){
@@ -5987,26 +5988,6 @@ function renderView(m,look,quality,preparedCells,preview=false){
   }
   const stand={x:31,y:18.5},gap=dist(m,stand);
   if(gap>1.3)project(stand,3.02,2.52,scope,{aspect:.86,landmark:clamp((gap-1.3)/1.1)})
- }
- if(orchard&&layout.art.tree){
-  const pos={x:18.5,y:18.5},d=dist(pos,m);
-  const along=clamp((abs(pos.x-m.x)-abs(pos.y-m.y)+2)/4);
-  const pulse=.035*sin(viewTime*TAU*2.4);
-  if(d>1.5){
-   // From the deck the crown rises to leave the firing lane open.
-   pos.y+=1.5*clamp((18.5-m.y)/2,-1,1)*(1-along);
-   project(pos,3.32+along,5.62+pulse,layout.art.tree,{aspect:2.55,landmark:clamp(d-1.5)})
-  }
-  // Roots curl over both abutments and the ends of the bark walls.
-  for(const y of [14.5,22.5])for(const x of [14.2,22.8]){
-   const tree={x,y};
-   if(dist(tree,m)>1.75)project(tree,2.52,5.25,layout.art.ash,{landmark:clamp(dist(tree,m)-1.75)})
-  }
-  for(const y of [17.12,19.88])for(const side of [0,1]){
-   const root={x:side?20.84:16.16,y};
-   const distance=dist(root,m);
-   if(distance>1.1&&m.z<1.96)project(root,1.02,2.14,layout.art.roots[side],{landmark:clamp(distance-1.1)})
-  }
  }
  if(relic){
   const pos=mint?{x:18.5,y:8.8}:ice?{x:23.5,y:16.65}:mill?{x:23.5,y:20.5}:{x:18.5,y:12.5};
@@ -7529,7 +7510,7 @@ const match=matchLoader(async()=>{
  seed=savedSeed;
  recap=scenery.createRoundSummary();
  recapArt=pageCache(2,sheet=>playerImage(media(sheet+'-gate')));
- drawRecap=scenery.createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire,recapArt,breakSeconds});
+ drawRecap=scenery.createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire,recapArt,breakSeconds,landmarks});
  drawEnemy=scenery.createEnemyLighting(surface);
  combatHint=scenery.combatHints(learnedMoves);
  portals=gatePixels;

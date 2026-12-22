@@ -439,9 +439,80 @@ export function createOrchard(sheet,surface){
  const roots=[0,1].map(side=>{
   const g=surface(244,256);
   g.drawImage(tree.canvas,side?524:0,128,244,256,0,0,244,256);
-  return g.canvas
+  return g
  });
- return {theme:4,tex,horizon,tree:tree.canvas,ash:ash.canvas,roots}
+ const trees=[];
+ function planter(g,base,width,height){
+  const {width:w,height:h}=g.canvas;
+  const pixels=new Uint32Array(g.getImageData(0,0,w,h).data.buffer);
+  return (x,y,axis)=>trees.push({x,y,base,width,height,axis,w,h,pixels})
+ }
+ // Two fixed arches meet at the heart, one over each approach.
+ const arch=planter(tree,1.51,14.33,5.62);
+ arch(18.5,18.5,'x');arch(18.5,18.5,'y');
+ const sapling=planter(ash,-.1,4.92,5.25);
+ for(const y of [14.5,22.5])for(const x of [14.2,22.8])sapling(x,y);
+ for(const side of [0,1]){
+  const root=planter(roots[side],-.05,2.04,2.14);
+  for(const y of [17.12,19.88])root(side?20.84:16.16,y)
+ }
+ return {theme:4,tex,horizon,paintTrees:orchardCanopy(trees)}
+}
+
+// Project the bark and foliage onto fixed vertical planes. The world depth
+// clips each texel, but a decorative branch never hides a fighter or a shot.
+export function orchardCanopy(trees){
+ function mix(a,b,t,mask){
+  return (((a&mask)*t+(b&mask)*(256-t))>>>8)&mask
+ }
+ return (buf,depth,rw,rh,dx,dy,width,camera,x,y,eye,cs,sn)=>{
+  const {f,mid,c,s}=camera;
+  const distance=t=>(t.x-x)**2+(t.y-y)**2;
+  trees.sort((a,b)=>distance(b)-distance(a));
+  for(const tree of trees){
+   const {base,height,axis,w,h,pixels}=tree,alongY=axis==='y';
+   const X=tree.x-x,Y=tree.y-y,half=tree.width/2;
+   const plane=alongY?X:Y,origin=alongY?Y:X;
+   // Fade the edge-on arch before its narrow trunk bisects the heart.
+   // Turning in place never changes visibility or the position of a root.
+   const opacity=axis?Math.min(1,3*Math.abs(plane)/Math.max(.01,Math.abs(origin))-2):1;
+   if(opacity<=0||Math.abs(plane)<.01)continue;
+   const forward=cs*X+sn*Y,right=cs*Y-sn*X;
+   const du=alongY?sn:cs,dv=alongY?cs:-sn;
+   // Reject offscreen planes before the near-plane fallback below.
+   const far=(forward+Math.abs(du)*half)*c+(base-eye)*s+Math.max(0,height*s);
+   if(far<=.12||(Math.abs(right)-Math.abs(dv)*half)*f>width*.5*far)continue;
+   let left=rw,end=0,top=rh,bottom=0,behind=0;
+   for(const u of [-half,half])for(const z of [base,base+height]){
+    const p=camera.project(forward+du*u,right+dv*u,z-eye);
+    if(!p){behind++;continue}
+    left=Math.min(left,Math.floor(p.X/dx));end=Math.max(end,Math.ceil(p.X/dx));
+    top=Math.min(top,Math.floor(p.Y/dy));bottom=Math.max(bottom,Math.ceil(p.Y/dy))
+   }
+   if(behind===4)continue;
+   // A corner crossing the near plane can extend beyond the viewport.
+   if(behind){left=top=0;end=rw;bottom=rh}
+   left=Math.max(0,left);end=Math.min(rw,end);
+   const normal=alongY?cs:sn,side=alongY?-sn:cs;
+   const alpha=Math.round(256*opacity),scaleX=w/tree.width,scaleY=h/height;
+   for(let j=Math.max(0,top);j<Math.min(rh,bottom);j++){
+    const down=(j+.5)*dy-mid,F=f*c+down*s,rise=f*s-down*c;
+    for(let i=left;i<end;i++){
+     const R=(i+.5)*dx-width/2,at=j*rw+i;
+     const t=plane/(F*normal+R*side),d=f*t;
+     if(!(d>.12&&d<depth[at]))continue;
+     const v=(base+height-eye-t*rise)*scaleY;
+     if(v<0||v>=h)continue;
+     const u=(t*(alongY?F*sn+R*cs:F*cs-R*sn)-origin+half)*scaleX;
+     if(u<0||u>=w)continue;
+     const color=pixels[(v|0)*w+(u|0)];
+     if((color>>>24)<128)continue;
+     if(alpha===256)buf[at]=color|0xff000000;
+     else buf[at]=0xff000000|mix(color,buf[at],alpha,0xff00ff)|mix(color,buf[at],alpha,0xff00)
+    }
+   }
+  }
+ }
 }
 
 // The observatory sheet packs one sky quadrant over the material chart,

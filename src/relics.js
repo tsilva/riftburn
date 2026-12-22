@@ -3,6 +3,10 @@ export function king(sheet){
  return g=>g.drawImage(sheet,48,0,85,59,-29,-20,58,40)
 }
 
+export function frostCrystal(g,sheet,x,y,size){
+ g.drawImage(sheet,192,0,128,128,x,y,size,size)
+}
+
 export function relicFrames(theme,sheet,surface){
  // The king hangs motionless. Share a single canvas across the animation loop.
  if(theme===0){
@@ -36,7 +40,7 @@ export function relicFrames(theme,sheet,surface){
   }
   if(theme===1){
    // A reflection sweeps up the amethyst and catches the outer ice.
-   g.drawImage(sheet,192,0,128,128,0,0,128,128);
+   frostCrystal(g,sheet,0,0,128);
    g.globalCompositeOperation='lighter';
    light(64,84-i*7,15,'#803bff78');
    const [x,y]=[[54,73],[64,60],[76,43],[62,17]][i>>1];

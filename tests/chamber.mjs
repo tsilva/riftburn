@@ -3,7 +3,25 @@ import assert from 'node:assert/strict';
 import {createBlood} from '../src/blood.js';
 import {animateChamber,king,relicFrames,plumeFrames} from '../src/relics.js';
 import {matchPanel} from '../src/match-panel.js';
-import {tuskLane} from '../src/rotation-art.js';
+import {orchardCanopy,tuskLane} from '../src/rotation-art.js';
+
+test('Orchard bark stays at its world coordinates when turning and respects cover',()=>{
+ const bark=0xff552211,leaf=0xffbb1133;
+ const paint=orchardCanopy([{x:0,y:5,base:0,width:4,height:3,w:2,h:1,pixels:[bark,leaf]}]);
+ const buf=new Uint32Array(100*60),depth=new Float32Array(buf.length).fill(100);
+ const camera={f:60,mid:30,c:1,s:0,project:(d,r,z)=>({X:50+60*r/d,Y:30-60*z/d})};
+ for(const yaw of [-.25,0,.25]){
+  const cs=Math.sin(yaw),sn=Math.cos(yaw);
+  function draw(){
+   buf.fill(0);paint(buf,depth,100,60,1,1,100,camera,0,0,1.5,cs,sn)
+  }
+  const column=x=>Math.floor(camera.project(cs*x+sn*5,cs*5-sn*x,0).X);
+  draw();
+  for(const x of [-2.2,-1.8,-.2,.2,1.8,2.2])
+   assert.equal(buf[3000+column(x)],Math.abs(x)>2?0:x<0?bark:leaf);
+  depth.fill(1);draw();assert(!buf.some(Boolean));depth.fill(100)
+ }
+});
 
 test('Tusk paints the swept width only up to the first blocker on its own level',()=>{
  const p={x:2,y:3,z:0,angle:0,strike:{age:-.48}};

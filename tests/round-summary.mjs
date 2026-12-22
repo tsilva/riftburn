@@ -136,17 +136,18 @@ function recapContext(detail=1){
 
 test('every ordered pair reuses the two arena illustrations across countdown ticks',()=>{
  const images=new Map(arenas.map(({sheet})=>[sheet,readFileSync('src/'+sheet+'-gate.webp')]));
- const layers=[],labels=[],titles=[];
+ const layers=[],labels=[],titles=[],landmarks={},crystals=[];
  const g=recapContext();
  const draw=createRecapView({
-  surface:()=>({fillRect:noop,createLinearGradient:()=>({addColorStop:noop}),drawImage:image=>layers.push(image)}),
+  landmarks,surface:()=>({fillRect:noop,createLinearGradient:()=>({addColorStop:noop}),
+   drawImage:(image,...coords)=>image===landmarks?crystals.push(coords):layers.push(image)}),
   recapArt:{peek:sheet=>images.get(sheet)},txt:text=>labels.push(text),
   gradient:()=>({}),rect:(x,y,w,h,paint)=>{
    if(typeof paint==='object')titles.push([x,y,w,h])
   }
  });
  for(const from of arenas)for(const to of arenas){
-  layers.length=labels.length=0;
+  layers.length=labels.length=crystals.length=0;
   for(const count of [5,4]){
    titles.length=0;
    draw(g,640,360,from,to,{outcome:'VICTORY',highlights:[],peak:0,place:'1 / 8'},[],count);
@@ -157,6 +158,8 @@ test('every ordered pair reuses the two arena illustrations across countdown tic
   }
   assert.equal(layers.length,2);
   assert.equal(layers[0],images.get(from.sheet));assert.equal(layers[1],images.get(to.sheet));
+  assert.equal(crystals.length,[from,to].filter(a=>a.sheet==='frost').length);
+  for(const coords of crystals)assert.deepEqual(coords.slice(0,4),[192,0,128,128]);
   assert.ok(labels.includes(from.name)&&labels.includes('UP NEXT'))
  }
 });

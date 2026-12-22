@@ -58,7 +58,7 @@ test('opening weapon and glove tints are reused on the first frame and follow th
 });
 
 test('each map ships transparent sprites for all poses, gear and projectiles',()=>{
- for(const [id,name] of ['crucible','frost','cinder'].entries()){
+ for(const [id,{sheet:name}] of arenas.entries()){
   const {enemy}=testMap(id),mobs=[];
   const states=[
    ...[0,1,2,3].map(anim=>({anim})),{burst:-.17},{burst:-.22},{hurt:-.03},{windup:.3},
@@ -90,7 +90,7 @@ test('each map ships transparent sprites for all poses, gear and projectiles',()
 });
 
 test('enemy faces the target, shows its back to a pursuer and turns in sixteen sectors',()=>{
- for(const id of [0,1,2]){
+ for(const id of arenas.keys()){
   const {enemy}=testMap(id);
   const actor={x:5,y:2,angle:Math.PI,burst:-1,anim:0,immune:0};
   for(let view=0;view<16;view++){
@@ -104,6 +104,8 @@ test('enemy faces the target, shows its back to a pursuer and turns in sixteen s
      assert.equal(tile,(tier-1)*60+(column?17+(column-1)*11:0));
      assert.equal(pose.view,facing);
      assert.equal(pose.flip,view>8);
+     const walk=Array.from({length:8},(_,i)=>enemy({...actor,anim:i/2},observer,tier));
+     assert.equal(new Set(walk).size,8);
      if(column>=3||tier<5)assert(!pose.brow);
      const firing=enemy({...actor,burst:.07},observer,tier);
      assert.equal(firing.flip,pose.flip);

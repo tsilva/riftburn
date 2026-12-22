@@ -1,3 +1,34 @@
+// Compare the actual collision maps, ignoring art, items and enemy rosters.
+// Check floor heights and stacked routes separately from the wall footprints.
+require('./simulation.cjs')(`
+ for(const crowded of [false,true]){
+  const maps=layouts.map((layout,id)=>prepareMap(id,crowded&&!!layout.pillars));
+  let closest=Infinity;
+  for(const [id,a] of maps.entries())for(const b of maps.slice(0,id)){
+   const pair=layouts[id].name+' and '+layouts[b.id].name;
+   for(let transform=0;transform<8;transform++){
+    let walls=0,heights=0,decks=0;
+    for(let y=2;y<D-2;y++)for(let x=2;x<D-2;x++){
+     let u=transform&1?y:x,v=transform&1?x:y;
+     if(transform&2)u=D-1-u;
+     if(transform&4)v=D-1-v;
+     const blocked=wall(x/2,y/2,a.map);
+     if(blocked!==wall(u/2,v/2,b.map)){walls++;continue}
+     if(blocked)continue;
+     const i=y*D+x,j=v*D+u;
+     if(a.terrain[i]!==b.terrain[j])heights++;
+     if(!!a.spans[i]!==!!b.spans[j])decks++
+    }
+    assert(walls>0,pair+' share a wall layout');
+    assert(heights>0,pair+' share a floor layout');
+    assert(decks>0,pair+' share the same stacked routes');
+    closest=min(closest,walls/4)
+   }
+  }
+  console.log(crowded?'Crowded':'Standard','arenas differ by at least',closest,'interior wall tiles across rotations and reflections')
+ }
+`);
+
 // Cross each stacked route through the same movement functions as a live pilot.
 require('./simulation.cjs')(`
  startMatch(0);players=[me];

@@ -748,7 +748,7 @@ require('./simulation.cjs')(`
  const portals=new Uint32Array(768*736);
  const tex=new Proxy({}, {get:()=>tile});
  const horizon=Uint32Array.from({length:1536*256},(_,i)=>0xff000000+i);
- for(const layout of layouts)layout.art={tex,horizon};
+ for(const layout of layouts)layout.art={tex,horizon,paintTrees(){}};
  const surface=()=>({}),renderScale=()=>({value:.4}),depthLookup=()=>null;
  ${lightingSource}
  ${source.slice(source.indexOf('let frame,depth'),source.indexOf('// Art follows activation'))}
