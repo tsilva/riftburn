@@ -137,7 +137,7 @@ test('enemy projection preserves turned rows, independent steps, wing lift and r
  }
 });
 
-test('each monster renders eight steps, six combat poses and five fall stages in all sixteen directions',()=>{
+test('all sixteen directions render complete strides, combat poses and five fall stages',()=>{
  // Give each source tile an asymmetric texture. Compare the resulting
  // pixels so duplicate poses cannot pass by using different cache keys.
  function textured(w,h){
@@ -157,8 +157,9 @@ test('each monster renders eight steps, six combat poses and five fall stages in
  for(const id of [0,1,2,3,4,5]){
   const art=mapSprites(id,{width:3200},{},surface);
   for(let tier=1;tier<=5;tier++){
+   const steps=id>=3?16:8;
    const states=[
-    ...Array.from({length:8},(_,i)=>({anim:i/2})),
+    ...Array.from({length:steps},(_,i)=>({anim:i*4/steps})),
     {burst:tier>=4?-.12:-.20},{hurt:-.03},{windup:.3},{burst:.095},{burst:tier>=4?-.02:-.08},{hurt:.1},
     ...[0,.25,.4,.6,.75].map(age=>({lifetime:8,t:8-age}))
    ];
@@ -166,15 +167,15 @@ test('each monster renders eight steps, six combat poses and five fall stages in
    for(let turn=0;turn<16;turn++)for(const [i,state] of states.entries()){
     const actor={x:0,y:0,angle:turn*Math.PI/8,anim:0,burst:-1,immune:0,...state};
     const img=art.enemy(actor,{x:1,y:0},tier);
-    assert.equal(img.frame,i);
-    if(i<8)assert.equal(art.enemy(actor,{x:1,y:0},tier,0,actor.anim+4.49),img);
+    assert.equal(img.frame,i<steps?Math.floor(i*8/steps):i-steps+8);
+    if(i<steps)assert.equal(art.enemy(actor,{x:1,y:0},tier,0,actor.anim+4+3.99/steps),img);
     const {width,height,data}=draw.prepare(img,id);
     assert.equal(width,160);assert.equal(height,128);
     const pixels=new Uint32Array(data.slice().buffer);
     if(img.flip)for(let y=0;y<height;y++)pixels.subarray(y*width,(y+1)*width).reverse();
     seen.add(crc32(pixels))
    }
-   assert.equal(seen.size,16*19)
+   assert.equal(seen.size,16*states.length,`theme ${id} tier ${tier}`)
   }
  }
 });
@@ -203,5 +204,36 @@ test('windups and contact use painted weapons with glints only on visible faces'
   }
   assert.deepEqual(frame(Math.PI,-.05).spots,[]);
   if(kind==='piston')assert.deepEqual([frame(0,-.05).pose,frame(0,0).pose],[7,8])
+ }
+});
+
+test('new attack poses track windup, impact, repeated shots and recovery',()=>{
+ const viewer={x:1,y:0};
+ for(const [id,kind,wind,hit,laser] of [[3,'striker',.5,.8,.65],[4,'tine',.65,.9,.6],[5,'pendulum',.65,.32,.75]]){
+  const art=mapSprites(id,{width:3200},{},surface);
+  function pose(tier,state){
+   return art.enemy({x:0,y:0,angle:0,anim:0,burst:-1,immune:0,...state},viewer,tier,2)
+  }
+  function sequence(frame,count,sample){
+   const poses=Array.from({length:count},(_,i)=>sample((i+.5)/count));
+   assert(poses.every(img=>img.frame===frame));
+   assert.equal(new Set(poses.map(img=>img.motion)).size,count)
+  }
+  sequence(10,12,t=>pose(2,{strike:{kind,age:(t-1)*wind}}));
+  sequence(11,12,t=>pose(2,{strike:{kind,age:t*hit}}));
+  sequence(10,12,t=>pose(3,{laser:{at:2+laser*(1-t)}}));
+  assert.equal(pose(2,{strike:{kind,age:0}}).motion,0);
+  for(const tier of [3,4,5]){
+   const strike=tier===3?.11:.075,recoil=tier===3?.13:.09;
+   sequence(11,12,t=>pose(tier,{burst:.095-t*strike}));
+   sequence(12,4,t=>pose(tier,{burst:.095-strike-t*recoil}));
+   sequence(8,3,t=>pose(tier,{burst:.095-strike-recoil-t*(.2-recoil)}))
+  }
+  if(id===3)continue;
+  const volley=age=>pose(id===4?5:4,{strike:{kind:id===4?'the-widow':'orrery',age}});
+  for(const time of id===4?[.5]:[.22,.44]){
+   assert.notEqual(volley(time-.01),volley(0));
+   assert.equal(volley(time),volley(0))
+  }
  }
 });

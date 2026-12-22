@@ -14,8 +14,7 @@ export const motionRegions=[
  [31,1525,208,212],[282,1525,246,212],[543,1552,264,158],[838,1525,213,212]
 ];
 
-// Every direction has eight movement frames, six combat poses and five
-// fall stages. The half steps use the extended key on either side of contact.
+// Original eight-step cycles and the common combat and fall keys.
 const frontFrames= [0,0,1,2,2,2,3,0, 4,5,6,7,8,9,   10,11,12,13,14];
 const angledFrames=[2,0,0,0,3,1,1,1, 2,2,4,5,2,6,   6,7,8,9,10];
 const cellWidth=160,cellHeight=128;
@@ -29,7 +28,8 @@ const brows=[
  [[80,25],[84,26],[88,26]]
 ];
 
-function enemyFrame(actor,tier,clock,phase,column){
+function strikeTime(tier){return tier>=4?.075:tier===2?.16:.11}
+function enemyFrame(actor,tier,clock,phase,column,extended){
  if(actor.lifetime!=null)return 14+fallFrame(actor.lifetime-actor.t);
  // Only the frontal Piston has a separate raised ram and ground impact.
  if(actor.strike?.kind==='piston'&&!column)return actor.strike.age<0?11:12;
@@ -37,12 +37,12 @@ function enemyFrame(actor,tier,clock,phase,column){
  if(actor.torch)return actor.torch.phase==='prime'?10:actor.torch.phase==='burn'?11:12;
  if(actor.hurt>0||actor.stagger>clock)return 13;
  if(actor.hurt<0&&actor.hurt>-.06&&actor.burst<=0)return 9;
- if(actor.windup>0||actor.charging>clock)return 10;
+ if(actor.windup>0||actor.charging>clock||(extended&&actor.laser?.at>clock))return 10;
  const age=.095-actor.burst;
  if(actor.immune<=0&&age>=0){
   // The strike starts on actual contact. Let each shot of a volley
   // recoil independently, even during the hunter's shortest burst.
-  const strike=tier>=4?.075:tier===2?.16:.11;
+  const strike=strikeTime(tier);
   if(age<strike)return 11;
   if(age<strike+(tier>=4?.09:.13))return 12;
   if(age<strike+.2)return 8
@@ -50,20 +50,59 @@ function enemyFrame(actor,tier,clock,phase,column){
  return strideFrame(phase)
 }
 
+// Keep the attack clock tied to the simulation. These windows control
+// anticipation and follow-through only. Zero is always the impact drawing.
+const strikeWindows={
+ clink:[.26,.14],striker:[.5,.8],mintmaster:[.45,.24],
+ pip:[.26,.16],tine:[.65,.9],'the-widow':[.36,.5],
+ tick:[.24,.2],pendulum:[.65,.32],orrery:[0,.22],'the-astronomer':[.18,.52]
+};
+const samples=[2,2,2,2,2,2,2,2,3,1,12,12,4];
+function motionSample(actor,id,tier,frame,clock,phase){
+ if(frame<8)return Math.floor(phase*4)&1;
+ if(!samples[frame]||samples[frame]===1)return 0;
+ let t;
+ if(actor.strike){
+  const {age,kind}=actor.strike;
+  const [wind,hit]=strikeWindows[kind];
+  // The Orrery fires three times, the Widow twice. Reset the kick on
+  // each discharge without restarting the windup.
+  const elapsed=kind==='orrery'||kind==='the-widow'?age%hit:age;
+  t=age<0?1+age/wind:elapsed/hit
+ }else if(frame===10){
+  const left=actor.windup||((actor.laser?.at??actor.charging)-clock);
+  t=1-left/(actor.windup?.3:[.65,.6,.75][id-3])
+ }else{
+  const age=.095-actor.burst,strike=strikeTime(tier),recoil=tier>=4?.09:.13;
+  t=frame===11?age/strike:frame===12?(age-strike)/recoil:(age-strike-recoil)/(.2-recoil)
+ }
+ const count=samples[frame];
+ return Math.max(0,Math.min(count-1,Math.floor(t*count)))
+}
+
 function enemyViews(sheet,id){
+ const extended=id>=3;
  const poses=Array.from({length:5},(_,row)=>actorFacings.map(({column,view,yaw,flip})=>{
-  return (column?angledFrames:frontFrames).map((pose,frame)=>{
-   const tile=row*60+(column?15+(column-1)*11+pose:pose);
-   const brow=row===4&&frame<14&&brows[id][column];
-   return {sheet,tier:row+1,column,pose,frame,view,yaw,flip,brow,
-    x:tile%20*cellWidth,y:Math.floor(tile/20)*cellHeight,
-    width:cellWidth,height:cellHeight}
+  return (column?angledFrames:frontFrames).map((key,frame)=>{
+   const count=extended?samples[frame]||1:1;
+   return Array.from({length:count},(_,sample)=>{
+    const step=frame*2+sample;
+    const pose=extended&&frame<8?Math.round(step/4)&3:key;
+    const tile=row*60+(column?15+(column-1)*11+pose:pose);
+    const brow=row===4&&frame<14&&brows[id][column];
+    return {sheet,tier:row+1,column,pose,frame,view,yaw,flip,brow,sample,
+     motion:count===1?null:frame<8?step*Math.PI/8:sample/(count-1),
+     x:tile%20*cellWidth,y:Math.floor(tile/20)*cellHeight,
+     width:cellWidth,height:cellHeight}
+   })
   })
  }));
  return (actor,viewer,tier,clock=0,phase=actor.anim)=>{
   const bearing=Math.atan2(viewer.y-actor.y,viewer.x-actor.x);
   const {turn,column}=actorFacing(actor.angle-bearing);
-  return poses[tier-1][turn][enemyFrame(actor,tier,clock,phase,column)]
+  const frame=enemyFrame(actor,tier,clock,phase,column,extended);
+  const sample=extended?motionSample(actor,id,tier,frame,clock,phase):0;
+  return poses[tier-1][turn][frame][sample]
  }
 }
 

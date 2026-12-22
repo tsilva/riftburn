@@ -172,7 +172,7 @@ export function createEnemyLighting(surface){
  function shade(img,id){
   if(img.sheet!==sheet){cache.clear();litTiles.clear();sheet=img.sheet}
   const {tier,column,pose,view,frame}=img;
-  const key=(tier*9+view)*19+frame;
+  const key=((tier*9+view)*19+frame)*16+img.sample;
   if(cache.has(key))return cache.get(key);
   const c=surface(img.width,img.height),pixels=lightTile(c,img,id);
   const project=poseEnemy(img,id,pixels.data,scratch);

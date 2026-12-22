@@ -92,6 +92,9 @@ test('each map ships transparent sprites for all poses, gear and projectiles',()
 test('enemy faces the target, shows its back to a pursuer and turns in sixteen sectors',()=>{
  for(const id of arenas.keys()){
   const {enemy}=testMap(id);
+  // The newer rigs start at the first key in every column. Legacy
+  // angled cycles start at the third key (the passing pose).
+  const start=id>=3?15:17,steps=id>=3?16:8;
   const actor={x:5,y:2,angle:Math.PI,burst:-1,anim:0,immune:0};
   for(let view=0;view<16;view++){
    const facing=Math.min(view,16-view),column=[0,0,1,1,2,3,3,4,4][facing];
@@ -101,11 +104,11 @@ test('enemy faces the target, shows its back to a pursuer and turns in sixteen s
     for(let tier=1;tier<=5;tier++){
      const pose=enemy(actor,observer,tier);
      const tile=pose.y/pose.height*20+pose.x/pose.width;
-     assert.equal(tile,(tier-1)*60+(column?17+(column-1)*11:0));
+     assert.equal(tile,(tier-1)*60+(column?start+(column-1)*11:0));
      assert.equal(pose.view,facing);
      assert.equal(pose.flip,view>8);
-     const walk=Array.from({length:8},(_,i)=>enemy({...actor,anim:i/2},observer,tier));
-     assert.equal(new Set(walk).size,8);
+     const walk=Array.from({length:steps},(_,i)=>enemy({...actor,anim:i*4/steps},observer,tier));
+     assert.equal(new Set(walk).size,steps);
      if(column>=3||tier<5)assert(!pose.brow);
      const firing=enemy({...actor,burst:.07},observer,tier);
      assert.equal(firing.flip,pose.flip);
@@ -119,7 +122,7 @@ test('enemy faces the target, shows its back to a pursuer and turns in sixteen s
   }
   // Looking east, an enemy moving south crosses from left to right.
   const right=enemy({...actor,angle:Math.PI/2},{x:0,y:2},1);
-  assert.equal(right.flip,false);assert.equal(right.x,8*right.width);
+  assert.equal(right.flip,false);assert.equal(right.x,(id>=3?6:8)*right.width);
   assert.equal(enemy({...actor,angle:-Math.PI/2},{x:0,y:2},1).flip,true)
  }
 });
