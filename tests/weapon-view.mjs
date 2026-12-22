@@ -1603,7 +1603,7 @@ test('both Glory Kill cuts split the frontal sprite on every map and tier',()=>{
     const contact=at(.38),resisted=contact-at(.42);
     assert(resisted>0,'The blade keeps moving under load');
     assert(at(.34)-contact>5*resisted,'The blade catches on impact');
-    assert(at(.45)-at(.49)>4*resisted,'The blade accelerates out of the cut');
+    assert(at(.48)-at(.52)>4*resisted,'The blade accelerates out of the cut');
     assert.equal(impact.blade,at(.4),'Camera shake must not drive the swing');
     assert.notDeepEqual(impact.poses,windup.poses);
     assert(impact.layers.includes(art.reload[5]));
@@ -1634,6 +1634,15 @@ test('both Glory Kill cuts split the frontal sprite on every map and tier',()=>{
     assert(impact.strokes>render(tier,.4,move,true,false).strokes);
     assert(!render(tier,.61,move).layers.length)
    }
+  }
+  for(const move of ['slice','cleave']){
+   const positions=t=>[1,2,3,4,5].map(tier=>render(tier,t,move,true,false).blade);
+   const contact=positions(.38);
+   assert.equal(new Set(contact).size,1,'All tiers meet the blade at the same point');
+   const [swarm,charger,skirmisher,gunship,hunter]=positions(.47).map((x,i)=>contact[i]-x);
+   assert(swarm>gunship&&gunship>skirmisher&&skirmisher>charger&&charger>hunter&&hunter>0);
+   assert(charger<swarm/3,'Large targets hold the blade near the entry point');
+   assert(positions(.54).every((x,i)=>contact[i]-x>150),'Both cuts clear even the largest target')
   }
  }
 });

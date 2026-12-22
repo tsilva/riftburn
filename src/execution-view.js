@@ -1,5 +1,9 @@
 import {motionRise,motionRamp} from './power-motion.js';
 
+// Relative bulk of the frontal hurt silhouettes at their world scale.
+// Swarms, chargers, skirmishers, gunships, hunters.
+const resistance=[0,.8,.5,.4,1];
+
 // A cone along the blow, with a second fan of shorter back-spray.
 // Sample each trajectory by time so dropped frames cannot scatter it again.
 function impactSpray(g,w,h,t,bearing,ink){
@@ -42,7 +46,10 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
  const rise=(a,b)=>motionRise(age,a,b);
  const rush=motionRamp(age,0,.05,.14,.23),grab=rise(.09,.225);
  const pull=rise(.19,.29),release=rise(.44,.595);
- const recoil=rise(.44,.56),burst=landed?1-rise(.44,.6):0;
+ // A larger body holds the edge for up to 40 ms longer. Take that time
+ // from the follow-through so the player regains control on the same frame.
+ const bulk=resistance[tier-1],delay=.04*bulk;
+ const recoil=rise(.44+delay,.56),burst=landed?1-rise(.44+delay,.6):0;
  const swarm=tier===1,flying=tier===4,armor=tier===5;
  const follow=landed?1-(1-recoil)**2:0;
  const slice=move==='slice',[cx,cy]=art.torsos[tier-1];
@@ -50,7 +57,11 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
  // Accelerate into contact. The edge catches, creeps under pressure, then
  // breaks free as the halves separate. Sample by time even on late frames.
  const wind=rise(.17,.28),drive=Math.min(1,Math.max(0,(age-.285)/.095))**2;
- const bite=landed?rise(.38,.45):0,through=landed?rise(.44,.525):0;
+ const bite=landed?rise(.38,.45+delay):0;
+ const through=landed?rise(.44+delay,.525+.4*delay):0;
+ // Less penetration under load, then make up the distance on release.
+ const pressure=bulk*bite*(1-through);
+ const penetration=bite-.75*pressure;
  const targetY=-14*(wind-drive);
  // Pull back enough to keep both pieces in view as they separate.
  const size=(swarm?2.85:flying?2:2.45)*(.68+.32*grab)*(1+.12*pull-.21*follow);
@@ -89,7 +100,7 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
    g.rotate(angle);
    for(const side of [-1,1]){
     g.save();
-    g.translate(-8*bite*(1-follow)-(slice?36-side*26:18)*follow,side*(1+5*bite+65*follow));
+    g.translate(-8*penetration*(1-follow)-(slice?36-side*26:18)*follow,side*(1+5*penetration+65*follow));
     g.rotate(side*(slice?.19:.36)*follow);
     g.beginPath();g.rect(-400,side<0?-400:0,800,400);g.clip();
     g.save();g.rotate(-angle);g.scale(size,size);drawPart();g.restore();
@@ -135,21 +146,21 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
   const gripY=targetY+(armor?58:flying?0:38)+97*clear+(1-grab)*235+release*240;
   arm(paint(art.reload[closed?5:0]),-gripX,gripY,closed?108:114,.16+.08*pull,true);
   // Keep the edge on the cut plane until it clears the far side.
-  const travel=158+92*wind-198*drive-30*bite-189*through;
-  const recover=rise(.505,.595);
+  const travel=158+92*wind-198*drive-30*penetration-189*through;
+  const recover=rise(.505+.5*delay,.595);
   const x=travel*Math.cos(angle)+38+85*recover;
   const y=travel*Math.sin(angle)+20+(1-grab)*290+245*recover;
-  const wrist=angle*.55+.32*(wind-drive)+.09*bite-.29*through;
+  const wrist=angle*.55+.32*(wind-drive)+.09*bite+.13*pressure-.29*through;
   arm(paint(art.cuts[slice?2:1]),x,y,184,wrist)
  }
  if(burst){
-  const flash=1-rise(.45,.515);
+  const flash=1-rise(.45+delay,.515+.4*delay);
   if(flash)glow(0,0,114*flash,ink.bright+'ca');
   g.save();g.rotate(angle);g.globalAlpha=flash;
   // Expose the bright seam behind the blade as it pushes through.
-  const edge=-24-42*bite-203*through;
+  const edge=-24-42*penetration-203*through;
   for(const side of [-1,1]){
-   g.fillStyle=ink.glint;g.fillRect(edge,side*(4+5*bite+28*follow),182-edge,3*burst)
+   g.fillStyle=ink.glint;g.fillRect(edge,side*(4+5*penetration+28*follow),182-edge,3*burst)
   }
   g.fillStyle='#fff9cd';g.beginPath();g.moveTo(edge,0);g.lineTo(0,-8);
   g.lineTo(235,0);g.lineTo(0,8);g.fill();
