@@ -34,9 +34,10 @@ const rand=()=>Math.random();
 const choice=arr=>arr[floor(rand()*arr.length)];
 function surface(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true})}
 let g=ctx,scene=ctx,W,H,OX,OY,menuTransform,menuCanvas=true,showingRecap=false;
+let records;
 function resize(){
  const a=max(1,screenEl.clientWidth)/max(1,screenEl.clientHeight);
- // Keep every one-pixel glyph stroke, including the cached score panel.
+ // Keep every one-pixel glyph stroke.
  const full=menuCanvas||showingRecap;
  const h=round(max(360,(full?640:550)/a));
  const w=max(full?640:0,round(h*a));
@@ -58,6 +59,7 @@ function resize(){
   scene.imageSmoothingEnabled=false;scene.lineJoin='round'
  }
  OX=round((W-640)/2);OY=round((H-360)/2);
+ if(records)layoutRecords();
  menuTransform=null;
  ctx.imageSmoothingEnabled=false;ctx.lineJoin='round';
 }
@@ -7205,6 +7207,7 @@ document.addEventListener('click',()=>{
 function showHome(touch){
  const visible=(touch||narrowScreen.matches)&&mode==='menu'&&page==='home';
  mobileHome.hidden=!visible;
+ if(records)layoutRecords();
  screenEl.inert=visible
 }
 function change(delta){
@@ -7795,18 +7798,34 @@ function phoneScores(rows,message,w,h){
   txt('ONLINE  /  ALL-TIME BEST',w/2,132,1,'#ffca73','center',1,1.4);
  }
 }
+const recordScale=2;
 function recordsPanel(rows,message,phone=false){
  const previous=g,w=phone?264:310,h=phone?(rows?.length?258:150):82;
- g=surface(w,h);
+ g=surface(w*recordScale,h*recordScale);
+ g.scale(recordScale,recordScale);
  if(phone)phoneScores(rows,message,w,h);
  else scoreStrip(rows,message,w,h);
  const panel=g.canvas;g=previous;
  panel.setAttribute('aria-label',message||'High scores');
  return panel;
 }
-let records;
+// Keep the portraits off the 1x menu canvas so they reach the display at 2x.
+function layoutRecords(){
+ records.hidden=mode!=='menu'||page!=='home'||!mobileHome.hidden;
+ if(records.hidden)return;
+ const w=records.width/recordScale,h=records.height/recordScale;
+ Object.assign(records.style,{
+  left:100*(620+2*OX-w)/W+'%',top:100*(348+2*OY-h)/H+'%',
+  width:100*w/W+'%',height:100*h/H+'%'
+ })
+}
 function showRecords(rows,message){
+ records?.remove();
  records=recordsPanel(rows,message);
+ records.id='home-records';
+ records.setAttribute('aria-hidden','true');
+ layoutRecords();
+ screenEl.after(records);
  // Keep phone names readable even when the gallery would be under 300px wide.
  const mobile=recordsPanel(rows,message,true);
  mobileHome.querySelector('.home-scores').replaceChildren(mobile);
@@ -7901,7 +7920,6 @@ function drawMenu(){
  }
  if(page==='home'){
  let shade=g.createLinearGradient(0,0,355,0);shade.addColorStop(0,'#13020744');shade.addColorStop(.68,'#1302076b');shade.addColorStop(1,'#13020700');rect(-OX,-OY,370+OX,360+2*OY,shade);
- if(records)g.drawImage(records,620+OX-records.width,348+OY-records.height);
  // Let the menu move toward the left edge on wider displays.
  if(OX){g.translate(-round(OX/2),0);menuTransform=g.getTransform().inverse()}
  drawHomePanel();

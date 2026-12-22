@@ -203,6 +203,8 @@ html,body{overscroll-behavior:none}
 }
 .home-scores{width:min(100%,max(264px,40vh))}
 .home-scores:empty{display:none}
+#home-records{position:absolute;pointer-events:none}
+#home-records[hidden]{display:none}
 .home-scores canvas{height:auto}
 @media (orientation:portrait) and (max-height:680px){
   .home-layout{gap:10px;padding-block:8px}

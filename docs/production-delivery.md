@@ -55,7 +55,8 @@ The menu preloads one WebP cover. The preload and game use the same
 800 CSS pixel breakpoint. The game starts with the opening layout and a
 small index of the rotation. Opening the player setup dialog prepares the weapon
 renderer, arsenal, suits, scenery generators, effects, audio and media index. Only visible
-character choices need preview canvases. Scores reuse idle previews.
+character choices need preview canvases. High scores reuse the idle previews
+on double-resolution canvases, separate from the main menu's pixel grid.
 The local HUD requests one page of four players on selection. Each player
 has four 88 × 80 expressions. The browser uses the original 44 × 40 portraits
 until the page arrives. Offline play embeds the first high-resolution page.

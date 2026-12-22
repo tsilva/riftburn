@@ -200,6 +200,33 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
+ const ctx={},OX=0,OY=0,narrowScreen={matches:false};
+ let g=ctx,records,desktop,phonePanel;
+ const mobileHome={hidden:true,querySelector:()=>({replaceChildren(c){phonePanel=c}})};
+ screenEl.after=c=>{assert(!desktop);desktop=c};
+ function surface(width,height){
+  return {canvas:{width,height,style:{},setAttribute(){},remove(){desktop=null}},
+   scale(x,y){this.sx=x;this.sy=y}}
+ }
+ function checkScale(rows,message,w,h){
+  assert.equal(g.sx,2);assert.equal(g.sy,2);
+  assert.equal(g.canvas.width,w*2);assert.equal(g.canvas.height,h*2)
+ }
+ const scoreStrip=checkScale,phoneScores=checkScale;
+ ${source.slice(source.indexOf('function showHome('),source.indexOf('function change(delta)'))}
+ ${source.slice(source.indexOf('const recordScale='),source.indexOf('async function loadRecords('))}
+ showRecords(null,'LOADING SCORES');
+ page='controls';showHome(false);
+ showRecords([{name:'ACE',kills:4}]);
+ assert(desktop.hidden);assert.equal(g,ctx);
+ page='home';showHome(false);
+ assert(!desktop.hidden);assert.equal(desktop.width,620);assert.equal(desktop.height,164);
+ assert.equal(parseFloat(desktop.style.width)*W/100,310);
+ assert.equal(phonePanel.width,528);assert.equal(phonePanel.height,516);
+ showHome(true);assert(desktop.hidden);assert(!mobileHome.hidden)
+`);
+
+require('./simulation.cjs')(`
  // The status canvas scales all sprite and label coordinates together.
  // Verify actual draw calls in the native 2111 x 201 atlas space.
  startMatch();
