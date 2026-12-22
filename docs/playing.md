@@ -259,14 +259,14 @@ Follow the colored gun icons on the minimap to floating weapons. The glowing out
 | --- | --- | ---: | ---: |
 | Gravebell | Center | 10 seconds | 3 frags |
 | Black Halo | Center | 25 seconds | 7 frags |
-| Kingslayer | Outer wings | 45 seconds | 11 frags |
-| Hellmouth | Outer wings | 70 seconds | 15 frags |
+| Hellmouth | Outer wings | 45 seconds | 11 frags |
+| Kingslayer | Outer wings | 70 seconds | 15 frags |
 
 Online, everyone shares the round clock, including late arrivals. Offline, reaching the frag count unlocks that stage early. You still need to pick up the weapon. Dying resets your inventory. Only a new map resets the unlocks.
 
 In solo play, look ahead for **Spite & Malice** as the first swarm approaches. Opening weapons are spread across the map by walking distance, so a gun across a ravine or several flights above you counts as a longer trip.
 
-Each pickup respawns in a new location after 6 to 10 seconds with one pilot. The odds below apply once every weapon is available. Until then, only unlocked guns can appear, with the same relative odds. New weapons equip immediately by default. Turn off **Options → Auto Equip** to keep aiming with your current weapon while collecting a new one. Duplicates refill ammo. If all guns are empty, the first usable pickup still equips a gun.
+Each pickup respawns in a new location after 6 to 10 seconds with one pilot. The odds below apply to repeat pickups once every weapon is available. Kingslayer unlocks last because one shot can clear an entire lane. Until then, only unlocked guns can appear, with the same relative odds. New weapons equip immediately by default. Turn off **Options → Auto Equip** to keep aiming with your current weapon while collecting a new one. Duplicates refill ammo. If all guns are empty, the first usable pickup still equips a gun.
 
 The **slot 4 coil** strikes every opponent in view within five meters. Keep the center of each target on screen with a clear line of sight. You don’t need to put the crosshair on them. Each shot costs one round and deals 70 damage per target before armor.
 
@@ -280,17 +280,19 @@ Look for the ammo shown next to your shot count. Each pack refills only its matc
 | --- | --- | --- | --- | --- | --- | --- |
 | 0 | Chainbreaker | 1.35 m | Always available | None | Unlimited | N/A |
 | 1 | Ghostlight | 12 m | Starting gun | Cyan cell | 24 | 5 to 3 seconds |
-| 2 | Spite & Malice | 9 m | 45% | Twin gold drums | 16 | 6 to 4 seconds |
+| 2 | Spite & Malice | 9 m | 54% | Twin gold drums | 16 | 6 to 4 seconds |
 | 3 | Gravebell | 6 m | 28% | Red shells | 3 | 7 to 5 seconds |
-| 4 | Black Halo | 5 m | 16% | Green coil | 3 | 7 to 5 seconds |
-| 5 | Kingslayer | Unlimited | 8% | Violet bolts | 2 | 9 to 7 seconds |
+| 4 | Black Halo | 5 m | 14% | Green coil | 3 | 8 to 6 seconds |
+| 5 | Kingslayer | Unlimited | 1% | Violet bolts | 2 | 13 to 11 seconds |
 | 6 | Hellmouth | 16 m | 3% | Orange rocket | 1 | 11 to 9 seconds |
 
 Supply times assume one pilot. Each additional pilot shortens the wait for new guns, ammo, health and armor by 3.5%, up to a 35% reduction.
 
 **Enemy drops.** When you kill a bot, look for a small medkit or ammo pack bouncing above the body. Any player can collect it once by passing within 1.15 tiles at roughly the same height with clear sight. Bots leave it alone. It blinks for the last two seconds and disappears after ten. Medkits restore up to 20 health. Ammo packs hold half the usual amount, rounded up.
 
-Weapon rewards follow the same unlocks as map pickups. If the usual gun is locked, you get the strongest unlocked tier instead. Chargers normally drop **Gravebell** and skirmishers drop **Spite & Malice**. If another power is pending, on the ground or active, or there’s no suitable orb location, a gunship leaves **Kingslayer** and a hunter leaves **Hellmouth**. If the killer has full ammo for the usual reward, another weapon can drop instead. These guns follow Auto Equip and can be claimed by any pilot. A starter pistol upgrade goes straight into your hands or inventory and replaces the dropped weapon.
+Weapon drops use the same unlocks and relative odds as map pickups. Skirmishers drop **Spite & Malice**. Chargers can also drop **Gravebell**. If you have only your starter pistol, finishing one of these enemies with it gives you the upgrade directly. A charger gives you Gravebell if it’s unlocked. Otherwise you get Spite & Malice.
+
+Gunships and hunters normally leave power orbs. If another power is pending, on the ground or active, or there’s no suitable orb location, they drop a weapon instead. Both can drop **Black Halo** from 25 seconds and **Hellmouth** from 45 seconds. Only hunters can drop **Kingslayer**, starting at 70 seconds. Offline frag shortcuts apply to these drops too. Full ammo can replace a drop with a more common gun. Any pilot can collect a dropped weapon, and Auto Equip applies.
 
 **Glory kills always leave a pack.** If the gun you were holding when you pressed Melee needs ammo, the pack matches that gun. Otherwise you get a medkit, even at full health. You can pick it up after its first bounce.
 
@@ -301,8 +303,6 @@ For other monsters, at 20 health or less with full ammo, the chance of a medkit 
 The **slot 5 railgun** fires on release. Even a tap kills every exposed monster in the plasma path, including armored hunters, without stunning them first. Tap for a 1.6-meter-wide shot or hold for 1.2 seconds to grow a fireball at the muzzle and sweep a 4-meter-wide path. Against pilots, charging raises damage from 110 to 220 before armor. Every shot costs one bolt. Solid terrain blocks the plasma, so line up groups in open lanes and lead moving targets.
 
 **Rocket jump** with the slot 6 launcher by looking sharply down and firing at the floor just in front of you. The blast launches you up and away from the impact. It costs ammo and deals splash damage, so check your health first.
-
-Higher slots hit harder.
 
 The bronze HUD sits along the bottom edge of the screen. Ammo appears in gold on the left and frags in ivory on the right. The red health and cyan armor bars run straight across either side of your portrait and empty toward the center. The highlighted number in the row below your ammo shows your equipped weapon slot, from 0 to 6. The pilot in the center of your HUD wears your helmet and armor color. Look for the same face on High Scores. Your pilot grins after a frag, flinches when hit and shows more wounds as health falls. Health packs heal the portrait too. Watch for sweat at low health, glowing eyes on revenge and a grin during a streak.
 

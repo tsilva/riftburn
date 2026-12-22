@@ -31,7 +31,7 @@ simulate(`
 
 simulate(`
  const availableTiers=()=>[...new Set(caches.filter(d=>!d.t).map(d=>rank(d.gun)))].sort();
- const stages=[[3,10,3],[4,25,7],[5,45,11],[6,70,15]];
+ const stages=[[3,10,3],[4,25,7],[6,45,11],[5,70,15]];
  for(let map=0;map<layouts.length;map++){
   for(const online of [false,true]){
    room=null;startMatch(map);
@@ -52,17 +52,17 @@ simulate(`
     else me.kills=kills-1;
     advanceWeapons();assert.deepEqual(availableTiers(),tiers);
     dropFromEnemy(me,bot,{gear:true,supplies:false});
-    assert(rank(enemyDrops.pop().gun)<tier);
-    for(let i=0;i<100;i++)assert(rank(rollGun())<tier);
+    assert(tiers.includes(rank(enemyDrops.pop().gun)));
+    for(let i=0;i<100;i++)assert(tiers.includes(rank(rollGun())));
     if(online)secondsLeft--;else me.kills++;
-    advanceWeapons();tiers.push(tier);
+    advanceWeapons();tiers.push(tier);tiers.sort();
     assert.deepEqual(availableTiers(),tiers);
     assert.equal(caches.find(d=>rank(d.gun)===tier).outer,tier>=5);
     spawn(me);me.kills--;advanceWeapons();
     assert.deepEqual(availableTiers(),tiers)
    }
   }
-  resetArena(map,45);assert.deepEqual(availableTiers(),[2,3,4,5]);
+  resetArena(map,45);assert.deepEqual(availableTiers(),[2,3,4,6]);
   resetArena(map);assert.deepEqual(availableTiers(),[2]);
   room=null;startMatch(map);clock=9.99;tick(.02);
   assert.deepEqual(availableTiers(),[2,3]);
@@ -70,6 +70,39 @@ simulate(`
   tick(.02);assert(dist(shotgun,before)>2.5&&rank(shotgun.gun)<=3)
  }
  console.log('Round time, offline frags, enemy gear, cache returns and late joins respect weapon progression')
+`);
+
+simulate(`
+ const order=[2,3,4,6,5];
+ const weights=[54,28,14,3,1];
+ function draws(total,draw){
+  const counts=order.map(()=>0);
+  for(let i=0;i<total;i++)counts[order.indexOf(rank(draw(i+.5)))]++;
+  return counts
+ }
+ startMatch();
+ for(const [stage,time] of [0,10,25,45,70].entries()){
+  clock=time;advanceWeapons();
+  const expected=weights.map((n,i)=>i<=stage?n:0);
+  const total=expected.reduce((a,b)=>a+b);
+  assert.deepEqual(draws(total,rollGun),expected);
+  assert.equal(rank(enemyGun(me,skeletonId,.9999)),order[stage]);
+  assert.equal(rank(enemyGun(me,bastionId,.9999)),order[min(stage,3)])
+ }
+ for(const [id,total,counts] of [
+  [veilId,54,[54,0,0,0,0]],
+  [ravagerId,82,[54,28,0,0,0]],
+  [bastionId,17,[0,0,14,3,0]],
+  [skeletonId,18,[0,0,14,3,1]]
+ ])assert.deepEqual(draws(total,n=>enemyGun(me,id,n/total)),counts);
+ const times=order.map(t=>supplyDelay({k:'i',gun:slots[t]}));
+ assert(times.every((delay,i)=>!i||delay>times[i-1]));
+ me.ammo=capacities.slice();me.ammo[slots[5]]=0;
+ assert.equal(enemyGun(me,skeletonId,0),slots[4]);
+ assert.equal(enemyGun(me,bastionId,1-Number.EPSILON),slots[6]);
+ me.ammo[slots[3]]=0;
+ assert.equal(enemyGun(me,skeletonId,0),slots[3]);
+ console.log('Cache and monster odds follow unlock order, with no promotion from full ammo')
 `);
 
 simulate(`

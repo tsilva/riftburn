@@ -18,16 +18,16 @@ After the tier draw, `joinChance` controls whether a reinforcement tries to foll
 
 Intelligence describes observed tactics. Basic enemies chase visible targets. Reactive enemies time a rush and recover. Tactical enemies manage distance or firing angles. Adaptive enemies prioritize vulnerable targets, dodge and lead shots. Changing this tag alone leaves the AI unchanged. The offline Bot Skill setting applies separately.
 
-Weapon tiers match keyboard slots. Tier 0 is always available and tier 1 is the starter. Six caches open with tier 2. Four more sites introduce tiers 3 through 6 at their [unlock times or offline frag thresholds](playing.md#finding-weapons). The round clock controls online availability. A respawn draws only from unlocked tiers, using their relative weights. Enemy rewards share that ceiling. The table shows the full draw. Higher tiers can have shorter reach. Black Halo hits every exposed enemy in view within five meters.
+Weapon tiers match keyboard slots. Tier 0 is always available and tier 1 is the starter. Six caches open with tier 2. Four more sites introduce slots 3, 4, 6 and 5 in that order at their [unlock times or offline frag thresholds](playing.md#finding-weapons). Kingslayer unlocks last and has the lowest weight because its piercing shots kill every exposed monster in their path. The round clock controls online availability. A respawn draws only from unlocked tiers, using their relative weights. Enemy rewards share that ceiling. The table shows the full draw. Higher tiers can have shorter reach. Black Halo hits every exposed enemy in view within five meters.
 
 | Tier | Weapon | Type | Delivery | Reach (m) | Respawn chance |
 | --- | --- | --- | --- | --- | --- |
 | 0 | Chainbreaker | Blade | Melee | 1.35 | Always held |
 | 1 | Ghostlight | Pistol | Hitscan | 12 | Starter |
-| 2 | Spite & Malice | Dual pistols | Hitscan | 9 | 45% |
+| 2 | Spite & Malice | Dual pistols | Hitscan | 9 | 54% |
 | 3 | Gravebell | Shotgun | Hitscan | 6 | 28% |
-| 4 | Black Halo | Coil | Area | 5 | 16% |
-| 5 | Kingslayer | Piercing rifle | Projectile | Until terrain | 8% |
+| 4 | Black Halo | Coil | Area | 5 | 14% |
+| 5 | Kingslayer | Piercing rifle | Projectile | Until terrain | 1% |
 | 6 | Hellmouth | Rocket launcher | Projectile | 16 before splash | 3% |
 
 The catalog derives `band` from delivery and maximum range. Melee has its own band. Ranged attacks are short up to 6 m, medium above 6 through 10 m, and long above 10 m. Hitscan resolves immediately, area affects exposed targets in range, and projectiles travel over time. Enemy loadouts refer to weapon **tiers**. The tier table gives template values. The named enemies below override the default attack behavior in [the simulation](../src/game.js). Hunters can also use tier 6 if they find rockets.

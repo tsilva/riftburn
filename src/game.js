@@ -693,12 +693,16 @@ const defaultStarts=[[10,17],[10,3],[3,10],[17,10],[2,2],[18,2],[18,18],[2,18],[
 const byDifficulty=enemyTiers.map(t=>t.id);
 const [impId,ravagerId,veilId,bastionId,skeletonId]=byDifficulty,impTag=-2;
 const slots=weaponTiers.map(t=>t.id),[fang,...ranks]=slots,rank=k=>slots.indexOf(k);
-const cacheTiers=weaponTiers.filter(t=>t.source==='cache');
-const cacheWeights=[];
-for(const t of cacheTiers)cacheWeights.push((cacheWeights.at(-1)??0)+t.weight);
-// The first shotgun and coil appear in the court, the rifle and launcher in the wings.
+// Progression follows power, independently of the keyboard and snapshot IDs.
+const cacheTiers=weaponTiers.filter(t=>t.source==='cache').sort((a,b)=>a.unlock-b.unlock);
+const cacheIndex=[],cacheWeights=[];
+for(const [i,t] of cacheTiers.entries()){
+ cacheIndex[t.id]=i;
+ cacheWeights.push((cacheWeights.at(-1)??0)+t.weight)
+}
+// The first shotgun and coil appear in the court, the launcher and rifle in the wings.
 const debutCache=[1,2,4,5];
-let unlockedTier=2;
+let lastUnlocked=0;
 let showRoster,botRoles,arsenal,weaponNames,weaponSounds,weaponRange,power,cooldown,capacities,packs,refills;
 // Show the outgoing gun's flash even though the next slot is already active.
 const visibleGun=p=>p.burst>0&&p.lastGun!=null?p.lastGun:p.gun;
@@ -813,15 +817,16 @@ function activateMap(id,crowded=false){
 activateMap(0);
 function advanceWeapons(){
  // Only advance. A suicide can't relock a weapon or replay its debut.
- while(unlockedTier<slots.length-1){
-  const next=weaponTiers[unlockedTier+1];
+ while(lastUnlocked<cacheTiers.length-1){
+  const next=cacheTiers[lastUnlocked+1];
   if(roundElapsed()<next.unlock&&(room||me.kills<next.frags))break;
-  caches[debutCache[next.tier-3]].t=0;
-  unlockedTier=next.tier
+  caches[debutCache[lastUnlocked]].t=0;
+  lastUnlocked++
  }
 }
-function rollGun(n=rand()*cacheWeights[unlockedTier-2]){
- for(const tier of cacheTiers)if((n-=tier.weight)<0||tier.tier===unlockedTier)return tier.id
+function rollGun(n=rand()*cacheWeights[lastUnlocked],last=lastUnlocked){
+ for(let i=0;i<last;i++)if(n<cacheWeights[i])return cacheTiers[i].id;
+ return cacheTiers[last].id
 }
 function relocate(d,opening){
  const region=locations.filter(p=>!travel[floor(p.x)+floor(p.y)*N]&&
@@ -955,7 +960,7 @@ function resetLoot(){
  powerDrop=null;remainingPowers=[];nextDrop=dropTime(floor(clock/dropPeriod));
  enemyDrops=[];
  for(const d of drops)d.t=0;
- unlockedTier=2;
+ lastUnlocked=0;
  for(const d of caches){d.x=0;d.y=0}
  // Place the tier-four cache first so the others respect its spacing.
  if(layouts[mapId].theme===2)Object.assign(caches[2],{x:23.5,y:20.5});
@@ -973,7 +978,7 @@ function resetLoot(){
  for(const d of caches)if(!d.x)relocate(d,opening);
  // Reserve four sites so new tiers appear even if nobody takes an earlier gun.
  for(const [i,index] of debutCache.entries()){
-  const {id,unlock}=weaponTiers[i+3];
+  const {id,unlock}=cacheTiers[i+1];
   Object.assign(caches[index],{gun:id,t:unlock})
  }
  advanceWeapons()
@@ -1020,6 +1025,21 @@ function enemyReward(p,roll=rand(),guaranteed=false){
  let target=(pick-health)*total/ammo;
  for(const [i,weight] of weights.entries())if((target-=weight)<0)return {k:'i',gun:ranks[i]}
 }
+function enemyGun(p,id,roll=rand()){
+ // Elites start at the coil when available. Only hunters can roll Kingslayer.
+ const elite=botRoles[id].unique;
+ const ceiling=elite?(id===bastionId?6:5):id===ravagerId?3:2;
+ const last=min(lastUnlocked,cacheIndex[slots[ceiling]]);
+ const coil=cacheIndex[slots[4]];
+ const low=elite&&last>=coil?cacheWeights[coil-1]:0;
+ const gun=rollGun(low+roll*(cacheWeights[last]-low),last);
+ // A full magazine and reserve can only downgrade a roll, never force a rare gun.
+ for(let i=cacheIndex[gun];i>=0;i--){
+  const k=cacheTiers[i].id;
+  if(p.ammo[k]<capacities[k])return k
+ }
+ return gun
+}
 function dropFromEnemy(p,q,{gear=false,supplies=true,glory}={}){
  if(!human(p)||human(q)||p.dead)return;
  // Winning a long fight should pay for some of the resources it cost.
@@ -1055,9 +1075,7 @@ function dropFromEnemy(p,q,{gear=false,supplies=true,glory}={}){
    return
   }
  }
- const primary=slots[min(unlockedTier,role.unique?role.tier+1:q.id===ravagerId?3:2)];
- const gun=[primary,slots[4],slots[3],slots[2]].find(k=>rank(k)<=unlockedTier&&p.ammo[k]<capacities[k])??primary;
- leave({k:'w',gun})
+ leave({k:'w',gun:enemyGun(p,q.id)})
 }
 function takeWeapon(p,k){
  if(p.ammo[k]>=capacities[k])return;
@@ -2921,7 +2939,7 @@ function rewardKill(p,q,gun,aerial,execution){
  // A starter-pistol finisher earns a first upgrade. Finding a gun on the
  // map still gets it sooner, and the same kill cannot stockpile refills.
  if(!human(q)&&gun===1&&p.owned===(1<<1)&&(q.id===ravagerId||q.id===veilId)){
-  upgrade=takeWeapon(p,slots[min(unlockedTier,q.id===ravagerId?3:2)]);
+  upgrade=takeWeapon(p,q.id===ravagerId&&lastUnlocked>=cacheIndex[slots[3]]?slots[3]:slots[2]);
   if(upgrade&&solo(p)){notify(upgrade);sound('power')}
  }
  if(gun===fang){
@@ -4520,8 +4538,8 @@ function tick(dt){
  advanceWeapons();
  for(const d of drops){
   if(d.t<=0)continue;
-  if(d.k==='w'&&rank(d.gun)>unlockedTier){
-   d.t=weaponTiers[rank(d.gun)].unlock-roundElapsed();
+  if(d.k==='w'&&cacheIndex[d.gun]>lastUnlocked){
+   d.t=arsenal[d.gun].unlock-roundElapsed();
    continue
   }
   if((d.t-=dt)<=0&&d.k==='w')relocate(d)

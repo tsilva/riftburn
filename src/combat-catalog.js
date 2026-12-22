@@ -1,5 +1,6 @@
 // Tiers own the odds and network IDs. Adding a variant never adds another
-// ticket to the draw. Keep these lists in progression / keyboard order.
+// ticket to the draw. Weapon tiers follow keyboard order, even when a
+// lower slot unlocks later in the round.
 export const enemyTiers=[
  {tier:1,id:4,base:'imp',      unlock:0, weight:45,late:30,packSize:2,joinChance:1},
  {tier:2,id:1,base:'ravager',  unlock:8, weight:28,late:26,packSize:2,joinChance:.4},
@@ -11,11 +12,11 @@ export const enemyTiers=[
 export const weaponTiers=[
  {tier:0,id:6,base:'fang',   source:'always', weight:0},
  {tier:1,id:1,base:'pulse',  source:'starter',weight:0},
- {tier:2,id:5,base:'reapers',source:'cache',  weight:45,unlock:0, frags:0},
+ {tier:2,id:5,base:'reapers',source:'cache',  weight:54,unlock:0, frags:0},
  {tier:3,id:0,base:'scatter',source:'cache',  weight:28,unlock:10,frags:3},
- {tier:4,id:4,base:'arc',    source:'cache',  weight:16,unlock:25,frags:7},
- {tier:5,id:3,base:'railgun',source:'cache',  weight:8, unlock:45,frags:11},
- {tier:6,id:2,base:'nova',   source:'cache',  weight:3, unlock:70,frags:15}
+ {tier:4,id:4,base:'arc',    source:'cache',  weight:14,unlock:25,frags:7},
+ {tier:5,id:3,base:'railgun',source:'cache',  weight:1, unlock:70,frags:15},
+ {tier:6,id:2,base:'nova',   source:'cache',  weight:3, unlock:45,frags:11}
 ];
 
 // Enemy delivery describes the bot's attack, even when it uses a player
@@ -66,12 +67,12 @@ export const weapons={
  arc:{
   tier:4,name:'BLACK HALO',type:'coil',delivery:'area',range:5,
   power:70,cooldown:.48,sound:'arc',recoil:.45,
-  capacity:8,magazine:4,reload:1.2,pack:5,refill:3,ammoDelay:7
+  capacity:8,magazine:4,reload:1.2,pack:5,refill:3,ammoDelay:8
  },
  railgun:{
   tier:5,name:'KINGSLAYER',type:'piercing-rifle',delivery:'projectile',range:Infinity,
   power:110,cooldown:.61,sound:'railgun',recoil:.95,
-  capacity:5,magazine:2,reload:1.3,pack:3,refill:2,ammoDelay:9
+  capacity:5,magazine:2,reload:1.3,pack:3,refill:2,ammoDelay:13
  },
  nova:{
   tier:6,name:'HELLMOUTH',type:'rocket-launcher',delivery:'projectile',range:16,
