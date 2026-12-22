@@ -148,7 +148,7 @@ The timer resets on every new map. If you join an online round in progress, the 
 
 In solo and online play, enemies go after a visible player whose spawn shield is down before fighting another enemy. Break line of sight and you may see a feud play out. Chargers fight swarms and hunters. Skirmishers fight gunships. These rivalries go both ways on every map. All other pairs leave each other alone, and enemies can never hurt their own species, even with rocket splash.
 
-- **Swarm (1)** attacks up close. Your first pistol shot stuns a fresh swarm enemy for 1.6 seconds. A second starter pistol hit kills it. Even a point-blank shotgun blast counts as one shot.
+- **Swarm (1)** attacks up close. A fresh swarm enemy has 28 health. Ghostlight deals 14 damage, so the first shot stuns it for 1.6 seconds and the second kills it. A Chainbreaker slash or a close shotgun blast kills it in one hit.
   - **Wick** catches fire and lunges in for a bite. Back up as it ignites.
   - **Skitter** zigzags, crouches and leaps claws first. Sidestep when it crouches.
   - **Clamp** opens its metal jaws, then snaps them shut. Step back before the crunch.
@@ -220,7 +220,7 @@ The arena draws scheduled drops from six powers in random order. Each scheduled 
 
 | Power | Duration | Screen effect | What it does |
 | --- | ---: | --- | --- |
-| Berserk | 12 s | Red double heartbeat | Take 35% less damage and deal 50% more damage to other pilots. One hit stuns a fresh monster. Kingslayer kills it. |
+| Berserk | 12 s | Red double heartbeat | Take 35% less damage and deal 50% more damage to other pilots. Kill monsters in one hit. |
 | Overdrive | 12 s | Orange ammo belts | Gives every gun you own infinite reserve ammo, 4× faster reloads and 50% faster fire between reloads. |
 | Vampire | 12 s | Purple trails flowing inward | Heals you for 40% of damage dealt to others, including armor damage, up to your starting health. Excess damage beyond a kill does not count. |
 | Phantom | 10 s | Teal ripples | Bots lose your trail. Firing reveals you to bots for 0.8 seconds. Melee stays silent. Other players see a moving blur with a faint teal rim and no name or map marker. They can still hit you. |
@@ -229,7 +229,7 @@ The arena draws scheduled drops from six powers in random order. Each scheduled 
 
 During Overdrive the ammo counter shows **INF** next to your magazine. Even empty guns work again. Your saved ammo and any pickups remain when the effect ends.
 
-When you pick up Berserk, the edges of your view pulse red like a heartbeat, your avatar’s eyes turn white and a timer shows how long you have left. You can still be killed, and enemy spawn shields still work. Your hits break through full hunter armor. Except against Kingslayer, a monster that hasn’t stunned yet drops to 1 health and stuns. A second hit kills it. This applies to melee strikes, area attacks and rocket splash damage. Rockets and piercing bolts fired during Berserk keep their power until impact.
+When you pick up Berserk, the edges of your view pulse red like a heartbeat, your avatar’s eyes turn white and a timer shows how long you have left. You can still be killed, and enemy spawn shields still work. A single hit kills even a fully armored hunter. This applies to melee strikes, area attacks and rocket splash damage. Rockets and piercing bolts fired during Berserk keep their power until impact.
 
 ## Streaks and revenge
 
@@ -369,7 +369,7 @@ The same movement and kill bonuses work offline, in public arenas and in private
 - Keep moving through a gun kill to recover up to **5 health**. An airborne shot that kills while you’re moving restores up to **9 health** instead and instantly recharges an enemy grapple. Kills do not refill a terrain grapple. Airborne gun hits while moving deal **25% more damage**. For delayed hits, your movement at impact counts.
 - With **Ghostlight** or **Spite & Malice**, each moving kill returns a round directly to the magazine. You can keep firing through the last round if it kills. Overdrive already supplies unlimited ammo.
 - Press **E** or tap **Melee** within arm’s reach to slash and return to your gun. A melee kill refills your most depleted owned gun.
-- Monsters can stun **once per life**. Kingslayer skips the stun and kills outright. Swarm enemies stun on the first hit. Tougher monsters stun at 25% health or less. A hit from any other weapon that would kill a monster before its first stun leaves it at 1 health instead. It freezes and pulses orange for **1.6 seconds**. Stop firing to take the Glory Kill or keep attacking for a normal kill.
+- If a hit takes a monster to zero health after armor, it dies immediately. Survivors can be stunned **once per life**. Swarm enemies stun at 50% health or less, tougher monsters at 25% or less. A stunned monster freezes and pulses orange for **1.6 seconds**. Stop firing to take the Glory Kill or keep attacking for a normal kill.
 - For a **Glory Kill**, face a stunned monster within **7 meters** on the same level with a clear path to it. When white brackets close around it, press **E** or tap **Melee**. You rush in and grab it, keeping your charged blast. Firing the equipped blade can trigger a charged pound but never a Glory Kill. Players cannot be executed.
 - Chainbreaker slices through every monster, alternating between a cross-body cut and a steep cleave. Your approach and timing change the angle of each swing. The blade catches longer on bigger monsters before breaking through. Pixelated blood sprays along the strike and splatters the edges of your view. Turn off **Shake** in Options to disable the camera jolt on impact.
 - You’re invulnerable for the 0.62-second execution. Each Glory Kill restores up to 25 health and drops ammo for your current gun or a medkit. Turn off **Shake** to disable the rush’s speed lines and field-of-view change.
@@ -417,7 +417,7 @@ node scripts/offline.mjs
 
 Open `offline/Riftburn.html` in a browser and select **Play** to race seven bots to **20 frags**. Use **Options → Bot Skill** to choose the difficulty. After a win or loss, the results screen shows the upcoming arena. The next race starts automatically after five seconds. Press **Esc** during the countdown to return to the main menu. Append `#frost`, `#mint`, `#orchard` or `#meridian` to the file’s address and reload before selecting **Play** to start on Frost Vault, The Drowned Mint, The Widow’s Orchard or The Last Meridian. The rotation returns to The Crucible after the Meridian. The file includes all six maps, title art, sound effects and music. You can copy it to another computer and play without an internet connection or a server.
 
-All seven bots start as swarm enemies. Shoot once to stun, then press **E** in range for a Glory Kill or fire again to finish them. Once the leader reaches five frags, some enemies return as chargers. At eight frags, tougher settings also bring back skirmishers. Three bots always return as swarm enemies, so you can still chain quick kills and recover health with glory kills. Watch for an incoming gunship on Normal or a hunter on Hard once the leader reaches seven frags.
+All seven bots start as swarm enemies. Shoot once with Ghostlight to stun, then press **E** in range for a Glory Kill or fire again to finish them. Once the leader reaches five frags, some enemies return as chargers. At eight frags, tougher settings also bring back skirmishers. Three bots always return as swarm enemies, so you can still chain quick kills and recover health with glory kills. Watch for an incoming gunship on Normal or a hunter on Hard once the leader reaches seven frags.
 
 ## Controls
 

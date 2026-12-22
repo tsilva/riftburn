@@ -588,15 +588,18 @@ simulate(`
   startMatch(map);clock=5;
   const q=players[1];players=[me,q];q.id=id;
   spawn(q,starts[1]);q.immune=0;heard.length=0;
-  damage(q,me,500,false,{gun:2});damage(q,me,500,false,{gun:2});
   const key=layouts[map].theme+'-'+botRoles[id].tier;
+  damage(q,me,500,false,{gun:2});
+  assert.deepEqual(heard,['death'+key]);
+  spawn(q,starts[1]);q.immune=q.armor=0;heard.length=0;
+  damage(q,me,q.hp-1);damage(q,me,1);
   assert.deepEqual(heard,['stun'+key,'death'+key])
  }
  startMatch(0);clock=5;room={ready:true};arena.roster('host',[]);
  const q=players.find(p=>!human(p));q.id=impId;
  spawn(me,{x:3.5,y:2.5});me.angle=0;spawn(q,{x:4.5,y:2.5});
  const snap=()=>JSON.parse(JSON.stringify(arena.snapshot()));
- const before=snap();damage(q,me,500);const stun=snap();
+ const before=snap();damage(q,me,power[1]);const stun=snap();
  quickStrike(me);clock+=.4;advanceFinish(me,.02);assert(q.executed);
  const after=snap();heard.length=0;
  for(const s of [before,stun,stun,after,after])assert(arena.receive('host',s));

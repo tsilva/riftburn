@@ -4260,8 +4260,7 @@ function damage(q,p,value,berserkShot=empowered(p),shot=p){
   }
   q.regen=clock+2;
  }
- // Only the actual bolt skips a monster's Glory Kill opening. Keep
- // pilot armor, spawn shields and Berserk independent of this rule.
+ // Only an actual Kingslayer bolt gets its guaranteed monster kill.
  const railKill=gun===3&&shot.owner===p&&human(p)&&!human(q);
  if(railKill||berserkShot&&!human(q))value=q.hp+q.armor;
  else if(berserkShot&&p!==q)value*=1.5;
@@ -4275,14 +4274,10 @@ function damage(q,p,value,berserkShot=empowered(p),shot=p){
  if(p!==q)value*=1-spawnGuard(q);
  const absorb=crowned(q) ? .6 : .42;
  const raw=round(value),save=min(q.armor,round(raw*absorb));
- // A nonzero deadline records the one opening for this life, even after
- // recovery. Resolve armor first so overkill still breaks armor normally.
- const stun=!railKill&&!human(q)&&!q.stagger&&raw>0&&(q.id===impId||q.hp-raw+save<=q.spawnHealth*.25);
  // A full-health pilot gets a chance to respond even to a point-blank
  // rocket. Spend the armor normally and count only actual loss for rewards.
  const protectedPilot=human(p)&&human(q)&&p!==q&&q.hp===q.spawnHealth;
- const floorHp=stun?1:protectedPilot?10:0;
- const v=floorHp?min(raw,q.hp+save-floorHp):raw,dealt=min(v,q.hp+save);
+ const v=protectedPilot?min(raw,q.hp+save-10):raw,dealt=min(v,q.hp+save);
  if(!berserkShot)earnRecovery(p,q,shot,dealt);
  if(dealt>0&&p!==q&&!p.dead&&(!shot.owner||shot.life===p.deaths)){
   if(hasPower(p,'VAMPIRE'))p.hp=min(p.spawnHealth,p.hp+round(dealt*.4));
@@ -4302,8 +4297,9 @@ function damage(q,p,value,berserkShot=empowered(p),shot=p){
   p.marker=q.hp<=0?'#ffe660':save?'#52edff':'#ff4120';
   if(save&&!q.armor){bloodArt?.debris(q,activeLevel,'armor');spray(q.x,q.y,q.z+.6,'#72deff',18,4);sound('fracture',1,q);sound('shatter',.4,q)}
  }
- if(stun){
-  if(q.immune>0)q.immune=0;
+ // Only survivors can be stunned. An expired deadline still counts as
+ // this monster's one damage-triggered opening for the current life.
+ if(!human(q)&&!q.stagger&&v>save&&q.hp>0&&q.hp<=q.spawnHealth*(q.id===impId?.5:.25)){
   q.stagger=clock+1.6;q.intent=q.aimLock=q.strike=q.torch=q.laser=q.rushLine=null;q.windup=q.charging=q.rush=q.threat=0;
   if(!room)monsterSound(q,me,true)
  }

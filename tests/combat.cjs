@@ -185,6 +185,7 @@ for(const online of [false,true])simulate(`
  target();gainHeat(100,p);const end=p.frenzyUntil;
  quickStrike(p);for(let i=0;i<40;i++)tick(.02);
  assert(p.slam&&!p.blast&&!p.heat&&frenzy(p));
+ assert(q.dead&&!q.stagger&&!q.executed);
  target();damage(q,p,14);quickStrike(p);assert(p.finish);
  clock+=.4;advanceFinish(p,.02);
  assert(q.executed&&p.heat===25&&!p.blast&&frenzy(p));
@@ -392,6 +393,20 @@ simulate(`
  clock++;quickFang();assert(!me.slam&&front.hp===205,'Only the first hit slams');
  gainHeat(25);assert.equal(me.heat,25);
  console.log('Chainbreaker preserves misses, blasts in all directions and pushes survivors')
+`);
+simulate(`
+ startMatch();clock=4;drops=[];
+ const [,front,swarm,charger]=players;
+ players=[me,front,swarm,charger];
+ spawn(me,{x:4.5,y:1.5});me.angle=me.cool=me.immune=0;
+ for(const [q,id,x] of [[front,ravagerId,5.5],[swarm,impId,3.5],[charger,ravagerId,2.5]]){
+  q.id=id;spawn(q,{x,y:1.5});q.immune=0
+ }
+ gainHeat(100);me.air=true;me.z=.05;quickFang();tick(.01);
+ assert(me.slam&&me.kills===2&&!me.heat);
+ for(const q of [front,swarm])assert(q.dead&&!q.stagger&&!q.executed&&!q.shove);
+ assert.equal(charger.hp,15);assert(executable(charger)&&charger.shove);
+ console.log('One pound kills the direct target and a swarm enemy while stunning the surviving charger')
 `);
 simulate(`
  startMatch();clock=4;
@@ -1275,7 +1290,7 @@ simulate(`
   me.angle=me.cool=me.immune=me.armor=0;me.hp=40;enemyDrops=[];clock++
  }
  reset();assert(!finishTarget(me));quickFang();
- assert(executable(q)&&!q.executed&&!me.finish&&!me.cut&&me.hp===40&&!me.heat);
+ assert(q.dead&&!q.stagger&&!q.executed&&!me.finish&&!me.cut&&me.hp===40&&!me.heat);
  assert(!notice.includes('GLORY KILL')&&!enemyDrops.length);
  reset();damage(q,me,14);clock=q.stagger;quickFang();
  assert(q.dead&&!q.executed&&!me.cut&&me.hp===40);
@@ -1289,8 +1304,8 @@ simulate(`
  reset();q.z=.66;damage(q,me,14);assert(!finishTarget(me));
  q.z=0;q.immune=1;assert(!finishTarget(me));
  reset();me.gun=0;me.ammo[0]=6;shoot(me,0);
- assert(q.hp===1&&executable(q),'All pellets count as one opening shot');
- reset();damage(q,me,999,true);assert(executable(q)&&q.hp===1);
+ assert(q.dead&&!q.stagger,'Combined pellet damage kills a fresh swarm enemy');
+ reset();damage(q,me,power[1],true);assert(q.dead&&!q.stagger);
  reset(7);damage(q,me,14);me.frostUntil=clock+1;quickFang();
  assert(me.finish&&!q.dead);
  const rival={peer:'other',x:me.x,y:me.y,z:0,angle:0,gun:0};
@@ -1316,7 +1331,7 @@ simulate(`
    assert(!executable(q)&&!q.stagger)
   };
   reset();
-  damage(q,me,999,false,{gun:fang});
+  q.armor=0;damage(q,me,q.hp-1,false,{gun:fang});
   assert.equal(q.hp,1);assert.equal(q.stagger,clock+1.6);
   assert(!q.dead&&!me.kills&&!enemyDrops.length&&finishTarget(me)===q);
   if(online)assert.deepEqual(arena.snapshot().openings,[[q.slot,4.6,0]]);
@@ -1325,11 +1340,16 @@ simulate(`
   clock+=.4;advanceFinish(me,.01);
   assert(q.dead&&q.executed&&me.kills===1&&enemyDrops.length);
   reset();q.armor=0;
-  if(id!==impId){damage(q,me,74);assert(!executable(q))}
+  damage(q,me,id===impId?13:74);assert(!executable(q));
   damage(q,me,1);assert(executable(q));
   const until=q.stagger;damage(q,me,1);assert.equal(q.stagger,until);
-  clock=until;assert(!finishTarget(me));damage(q,me,999);
-  assert(q.dead&&!q.executed&&me.kills===2)
+  clock=until;damage(q,me,1);assert(!finishTarget(me)&&q.stagger===until);
+  damage(q,me,999);
+  assert(q.dead&&!q.executed&&me.kills===2);
+  reset();
+  damage(q,me,q.hp+q.armor,false,{gun:fang});
+  assert(q.dead&&!q.stagger&&!q.executed&&me.kills===3);
+  if(online)assert.deepEqual(arena.snapshot().openings,[])
  }
- console.log('All 30 monsters offer one stun per life in solo and arena, even on lethal melee')
+ console.log('All 30 monsters stun once on surviving low health and die directly to lethal damage in solo and arena')
 `);

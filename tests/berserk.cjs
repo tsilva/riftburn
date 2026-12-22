@@ -60,13 +60,8 @@ simulate(`
   shoot(me,0);
   // Projectiles must retain the power of the shot across expiry.
   for(let i=0;i<12&&!enemy.dead;i++)tick(1/90);
-  if(gun===3)assert(enemy.dead&&!enemy.stagger);
-  else{
-   assert(executable(enemy),weaponNames[gun]);assert.equal(enemy.hp,1);
-   assert(enemy.armor<=20);assert.equal(me.kills,0);
-   damage(enemy,me,14)
-  }
-  assert(enemy.dead,weaponNames[gun]);assert.equal(me.kills,1);
+  assert(enemy.dead&&!enemy.stagger,weaponNames[gun]);
+  assert(enemy.armor<=20);assert.equal(me.kills,1);
  }
  startMatch();room={ready:true};arena.roster('self',[['other',{suit:1,nickname:'RUBY'}]]);
  const rival=players.find(p=>p.peer==='other');

@@ -739,7 +739,7 @@ require('./simulation.cjs')(`
  bot=()=>{};
  for(const [i,p] of players.slice(1).entries()){
   spawn(p,{x:18.5,y:24.15+i*.7});
-  Object.assign(p,{hp:100,armor:25,immune:0});damage(p,me,500)
+  Object.assign(p,{hp:100,armor:25,immune:0})
  }
  let flight=0;
  for(let i=0;i<320;i++){

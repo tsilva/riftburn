@@ -75,8 +75,8 @@ require('./simulation.cjs')(`
    tick(.01);assert.equal(item.t,0);
    assert.equal(imp.hp,28);assert.equal(imp.armor,0);assert.equal(imp.owned,2)
   }
-  damage(imp,me,300);assert.equal(imp.hp,1);assert(executable(imp));
-  damage(imp,me,power[1]);assert.equal(me.kills,2)
+  damage(imp,me,power[fang],false,{gun:fang});
+  assert(imp.dead&&!imp.stagger);assert.equal(me.kills,2)
  }
  startMatch();room={};
  arena.roster('one',[['two',{suit:0,nickname:'IMP'}]]);
@@ -308,8 +308,7 @@ require('./simulation.cjs')(`
    if(!enemies)a.think=0;
    bot(a,.01);
    assert.equal(a.target,pilot,pair);
-   damage(b,a,300);assert.equal(executable(b),enemies,pair);
-   damage(b,a,300);
+   damage(b,a,300);assert(!b.stagger);
    assert.equal(b.hp,enemies?0:1,pair)
   }
  }
@@ -1238,7 +1237,7 @@ require('./simulation.cjs')(`
   tick(riftTime);assert(!seat.dead&&seat.id===bastionId);
   assert(!canCallGunship());bot(seat,.05);assert.equal(seat.target,me);
   const arrived=online&&arena.snapshot();
-  seat.immune=0;damage(seat,me,999);assert(executable(seat));damage(seat,me,999);assert(seat.dead);
+  seat.immune=0;damage(seat,me,999);assert(seat.dead&&!seat.stagger);
   assert(!canCallGunship());clock+=12;assert(canCallGunship());
   if(online){
    assert(arena.receive('host',portal));assert(arena.receive('host',arrived));
