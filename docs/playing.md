@@ -84,7 +84,11 @@ Personal records stay in this browser and are shared across nicknames. They have
 
 ## Play with friends
 
-Choose **Start Private Arena** and confirm your character. Press **C** or select **Copy link** on the **Invite Friends** banner, then paste the link into a message to your friends. Once you start moving or another player joins, the banner shrinks to a button above the crosshair.
+Choose **Start Private Arena**. Leave **Shuffle all maps** selected to start on a random map and cycle through the same six maps in public arena order. To play every round on one map, select its picture instead. Scores and gear reset after each two-minute round in both modes.
+
+Select **Choose character**, pick your nickname, character and armor color, then select **Start private arena**. Use **Back** to change the map before starting. Your choice applies to everyone for the lifetime of the arena, even if you leave first.
+
+Press **C** or select **Copy link** on the **Invite Friends** banner, then paste the link into a message to your friends. Once you start moving or another player joins, the banner shrinks to a button above the crosshair.
 
 After you copy, the game checks that the clipboard contains the full arena link. The browser may ask for clipboard access. The banner disappears when the game confirms the link. If the check fails, you can retry or share the full address from your browser, including the part beginning with `#room/`.
 

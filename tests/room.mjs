@@ -1008,6 +1008,44 @@ test('idle frags and deaths vary independently around each skill level’s avera
   }
 });
 
+test('only the creator selects a fixed map and it survives a change of players',t=>{
+  t.mock.timers.enable({apis:['Date','setInterval'],now:100});
+  const host=new Crucible({});
+  for(const id of maps.keys()){
+    const owner=host.findSeat('friends',false,'create');
+    const room=host.rooms.get(owner.room);
+    room.attach(owner.id,receiver(),true,0);
+    room.control(owner.id,JSON.stringify({nickname:'ACE',fixedMap:id}));
+    const start=Date.now();
+    const first=room.match.step(.05,true);
+    assert.deepEqual([first.m,first.fixedMap,first.left],[id,id,120]);
+    const guest=host.findSeat('friends',false,'join');
+    room.attach(guest.id,receiver(),true,1);
+    room.control(guest.id,JSON.stringify({nickname:'RAY',fixedMap:(id+1)%maps.length}));
+    room.remove(owner.id);
+    t.mock.timers.setTime(start+120000);
+    const end=room.match.step(.05);
+    assert.deepEqual([end.m,end.fixedMap,end.nextIn],[id,id,5]);
+    t.mock.timers.setTime(start+125000);
+    const next=room.match.step(.05);
+    assert.deepEqual([next.r,next.m,next.fixedMap,next.left],[2,id,id,120]);
+    assert.deepEqual(next.p.map(row=>row[1]),[guest.id]);
+    room.remove(guest.id)
+  }
+});
+
+test('invalid map choices and public rooms retain normal rotation',()=>{
+  for(const [isPublic,id] of [[false,-1],[false,maps.length],[false,1.5],[false,'0'],[true,0]]){
+    let now=0;
+    const match=createMatch(()=>now,undefined,isPublic,undefined,0,undefined,id);
+    match.roster([['a',{suit:0,nickname:'ACE'}]]);
+    const first=match.step(.05);
+    assert.equal(first.fixedMap,undefined);
+    now=125000;
+    assert.equal(match.step(.05).m,(first.m+1)%maps.length)
+  }
+});
+
 test('private arenas keep only connected players across late joins, departures and a full map cycle',()=>{
   let now=1000;
   const match=createMatch(()=>now);
@@ -1480,10 +1518,10 @@ test('one private link survives reconnects and stays out of WebSocket URLs',t=>{
   let ws,shown=0,error;
   class Socket{
     constructor(url,protocol){ws=this;this.url=url;this.protocol=protocol}
-    send(){}
+    send(data){this.handshake=JSON.parse(data)}
     close(){}
   }
-  const link=connectRoom({suit:()=>1,receive:()=>true},{Socket,invite:'create',nickname:'ACE',
+  const link=connectRoom({suit:()=>1,receive:()=>true},{Socket,invite:'create',nickname:'ACE',fixedMap:0,
     onInvite:code=>{assert.equal(code,link.code);shown++},onUnavailable:r=>error=r});
   assert.equal(inviteCode('#room/'+link.code),link.code);
   for(const hash of ['#room/',' #room/'+link.code,'#room/'+link.code+'!','#room/<script>'])assert.equal(inviteCode(hash),null);
@@ -1491,6 +1529,7 @@ test('one private link survives reconnects and stays out of WebSocket URLs',t=>{
     assert.equal(ws.protocol,'riftburn-'+link.code);
     assert.equal(ws.url,endpoint.replace('/ws','/friends')+'?suit=1&join=1&action='+action);
     ws.onmessage({data:'{"id":"a"}'});ws.onmessage({data:'{}'});
+    assert.equal(ws.handshake.fixedMap,action==='create'?0:undefined);
     assert.equal(shown,1);
     ws.onclose();t.mock.timers.tick(1000)
   }

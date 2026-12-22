@@ -144,7 +144,7 @@ const D=N*2,indexAt=(x,y)=>floor(x*2)+D*floor(y*2);
 // Terrain remains the default layer for spawns, pickups and launch plates.
 const bodyHeight=.92;
 let mapId,activeLevel,map,terrain,steps,levelNames,locations,drops,caches,legacyDropCount;
-const nextMap=(id=mapId)=>(id+1)%layouts.length;
+const nextMap=(id=mapId)=>room?.fixedMap??(id+1)%layouts.length;
 const wall=(x,y,tiles=map)=>'#BPWT'.includes(tiles[floor(y)]?.[floor(x)]||'#');
 // Treads run along y (1) or x (2). Both physics and rendering sample this grid.
 function elevations(id,tiles=layouts[id].tiles){
@@ -1324,12 +1324,12 @@ function updateActivity(self,next,peers){
  changes(players,peers,'LEFT');
  changes(next,new Set(players.map(p=>p.peer)),'JOINED')
 }
-function online(nickname,random,avatar,color,motion){
+function online(nickname,random,avatar,color,motion,fixedMap){
  // Only the server knows which map and fighters we are joining.
  // Keep the pointer free for the host's Copy link button until they click the arena.
  disconnect();preparePlayer(0,avatar);play(invitation!=='create');
  unavailableReason='ARENA UNAVAILABLE';
- room=connectRoom(arena,{nickname,random,color,invite:invitation,onInvite(code){
+ room=connectRoom(arena,{nickname,random,color,invite:invitation,fixedMap,onInvite(code){
   invitation=code;
   setRoomAddress(code);
   prepareInviteBanner(code)
@@ -1621,7 +1621,7 @@ const arena={
  },
  snapshot(){
   const elevated=[],magazines=[];
-  return {r:roundId,t:quant(clock),m:mapId,left:secondsLeft,nextIn,champion,elevated,
+  return {r:roundId,t:quant(clock),m:mapId,fixedMap:room?.fixedMap,left:secondsLeft,nextIn,champion,elevated,
     manualPickup:true,steepAim:true,arcView:true,crowded:activeLevel.crowded,
     magazines,
     // Keep these optional so an older browser can keep playing mid-round.
@@ -1755,6 +1755,7 @@ const arena={
  receive(self,s){
   const id=s?.m??0,left=s?.left??roundSeconds,wait=s?.nextIn??0;
   if(!Number.isInteger(id)||id<0||id>=layouts.length||
+    (s?.fixedMap!==undefined&&s.fixedMap!==id)||
     !Number.isInteger(left)||left<0||left>roundSeconds||
     !Number.isInteger(wait)||wait<0||wait>breakSeconds||((left===0)!==(wait>0))||
     (s?.champion!=null&&s.champion!=='BOT'&&!validName(s.champion)))return false;
@@ -2159,6 +2160,7 @@ const arena={
    }
   }
   const first=me.peer!==self||me.slot!==local.slot||roundId!==s.r||activeLevel!==level||!me.synced;
+  if(room)room.fixedMap=s.fixedMap;
   if(first){
    lostLife();
    recap?.start(room?.code?'private':'public',id);
@@ -7335,7 +7337,7 @@ function revealCharacter(keepVisible=false){
  portraitGrid.scrollTop+=first.getBoundingClientRect().top-grid.top-parseFloat(style.paddingTop)
 }
 portraitGrid.onchange=()=>revealCharacter(true);
-new ResizeObserver(()=>{if(joinDialog.open)revealCharacter()}).observe(portraitGrid);
+new ResizeObserver(()=>{if(joinDialog.open&&portraitGrid.clientWidth)revealCharacter()}).observe(portraitGrid);
 for(const button of joinForm.querySelectorAll('[data-page]')){
  button.onclick=()=>{
   const delta=Number(button.dataset.page),grid=portraitGrid,end=grid.scrollHeight-grid.clientHeight;
@@ -7655,19 +7657,70 @@ enterGame.onclick=()=>{inviteDialog.close();play()};
 inviteDialog.oncancel=e=>{e.preventDefault();enterGame.click()};
 function askName(target=null){
  invitation=target;
- const create=target==='create';
- arenaHeading(joinDialog,create?'START ARENA':'JOIN ARENA');
- joinDialog.querySelector('.arena-label').textContent=target?'Private arena':'Public arena';
- joinForm.querySelector('[type=submit] span').textContent=create?'Start private arena':target?'Join private arena':'Enter arena';
  match.warm();
  release();
+ if(target==='create'){
+  if(page!=='unavailable')joinForm.querySelector('.shuffle input').checked=true;
+  chooseMap();
+ }else choosePlayer()
+}
+const mapPicker=joinForm.querySelector('.map-picker');
+const mapBack=joinForm.querySelector('[data-maps]');
+const playerOptions=joinForm.querySelector('.join-options');
+const joinLabel=joinDialog.querySelector('.arena-label');
+const joinAction=joinForm.querySelector('[type=submit] span');
+function chooseMap(){
+ if(!mapPicker.querySelector('.map-grid label')){
+  for(const [id,{name,sheet}] of layouts.entries()){
+   const tile=addChoice('.map-grid','arenaMap',id,name);
+   const title=document.createElement('span');
+   title.textContent=name;
+   tile.append(title);
+   // Keep only small previews in the menu. Names remain usable without art.
+   playerImage(media(sheet+'-gate')).then(image=>{
+    const preview=surface(400,220);
+    preview.drawImage(image,0,120,1024,563,0,0,400,220);
+    tile.append(preview.canvas)
+   }).catch(()=>{})
+  }
+ }
+ mapPicker.hidden=false;
+ playerOptions.hidden=mapBack.hidden=true;
+ joinLabel.textContent='Private arena';
+ arenaHeading(joinDialog,'CHOOSE MAP');
+ joinAction.textContent='Choose character';
+ if(!joinDialog.open)joinDialog.showModal();
+ joinForm.scrollTop=0;
+ mapPicker.querySelector(':checked').focus()
+}
+function choosePlayer(restore=false){
+ const create=invitation==='create';
+ mapPicker.hidden=true;
+ mapBack.hidden=!create;
+ playerOptions.hidden=false;
+ arenaHeading(joinDialog,create?'START ARENA':'JOIN ARENA');
+ const selected=joinForm.elements.arenaMap.value;
+ joinLabel.textContent=create?(selected===''?'Shuffle all maps':layouts[selected].name):invitation?'Private arena':'Public arena';
+ joinAction.textContent=create?'Start private arena':invitation?'Join private arena':'Enter arena';
  if(pad.enabled){
   nameInput.removeAttribute('autofocus');
   joinDialog.querySelector('[data-random]').setAttribute('autofocus','')
  }
- setupChoices();joinDialog.showModal();showPlayer(savedPlayer());
+ setupChoices();
+ if(!joinDialog.open)joinDialog.showModal();
+ joinForm.scrollTop=0;
+ if(restore)revealCharacter();
+ else showPlayer(savedPlayer());
+ if(pad.enabled)joinForm.querySelector('[data-random]').focus();
+ else nameInput.focus();
  loadPilots().then(drawPreviews)
 }
+let editingPlayer=false;
+mapBack.onclick=()=>{editingPlayer=true;chooseMap()};
+joinDialog.onclose=()=>{editingPlayer=false};
+joinDialog.oncancel=e=>{
+ if(!mapBack.hidden){e.preventDefault();mapBack.click()}
+};
 joinDialog.querySelector('[data-random]').onclick=()=>showPlayer();
 joinDialog.querySelector('[data-cancel]').onclick=()=>joinDialog.close();
 nameInput.onfocus=()=>nameInput.select();
@@ -7675,9 +7728,12 @@ nameInput.oninput=updateName;
 joinForm.onsubmit=e=>{
  e.preventDefault();
  if(pad.blocked)return;
+ if(!mapPicker.hidden){choosePlayer(editingPlayer);return}
  if(!updateName()){nameInput.focus();return}
  audioInit();
  const profile=playerSelection(),name=profile.nickname,random=name===suggested;
+ const selected=joinForm.elements.arenaMap.value;
+ const fixedMap=invitation==='create'&&selected!==''?Number(selected):undefined;
  portraitPage(profile.suit>>2).catch(()=>{});
  joinDialog.close();
  // The device may have rotated again while the nickname form was open.
@@ -7685,7 +7741,7 @@ joinForm.onsubmit=e=>{
   if(pad.enabled&&!invitation)pad.fullscreen(true);
   startPrepared(()=>{
    savePlayer(profile);
-   online(name,random,profile.suit,profile.color,createPilotMotion());
+   online(name,random,profile.suit,profile.color,createPilotMotion(),fixedMap);
    screenEl.focus()
   })
  })

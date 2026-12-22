@@ -107,7 +107,7 @@ const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export function inviteCode(hash){
   return /^#room\/[A-HJ-NP-Z2-9]{16}$/.test(hash)?hash.slice(6):null;
 }
-export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,onInvite,onUnavailable,jitter=Math.random}={}){
+export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,fixedMap,onInvite,onUnavailable,jitter=Math.random}={}){
   let creating=invite==='create';
   const code=creating?Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>alphabet[b%32]).join(''):invite;
   let channel;
@@ -160,7 +160,7 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,o
         if(typeof state?.id!=='string'||!state.id)return timeout();
         self=state.id;
         key=state.input;
-        if(nickname)ws.send(JSON.stringify({nickname,random,color,impSeats:true}));
+        if(nickname)ws.send(JSON.stringify({nickname,random,color,impSeats:true,fixedMap:creating?fixedMap:undefined}));
         return;
       }
       if(!api.receive(self,state))return;

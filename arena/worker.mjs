@@ -5,7 +5,7 @@ import {DurableObject,RpcTarget} from 'cloudflare:workers';
 // ACTIVITY_HISTORY
 
 // The build inlines the same rules as Solo Match without the rendering loop.
-export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,scoreFloor=()=>0,roomIndex=0,report=()=>{}){
+export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,scoreFloor=()=>0,roomIndex=0,report=()=>{},fixedMap){
   const gold='#ffb549',fire='#ff4a21',sound=()=>{};
   // GAME_SIMULATION
   // Use a neutral listener for spatial effects. Every human is remote.
@@ -18,7 +18,8 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,score
     report(entry);
   }
   if(publicArena)room.onFrag=(p,q)=>event('frag',p,q);
-  const openingMap=publicArena?undefined:floor(rand()*layouts.length);
+  if(!publicArena&&Number.isInteger(fixedMap)&&fixedMap>=0&&fixedMap<layouts.length)room.fixedMap=fixedMap;
+  const openingMap=publicArena?undefined:room.fixedMap??floor(rand()*layouts.length);
   const visitors=publicArena?pilotVisits(roomIndex):null;
   const period=(roundSeconds+breakSeconds)*1000;
   // Wall time drives the deadline even when physics has to skip a slow frame.
@@ -506,7 +507,9 @@ class Arena {
     // Hold the opening round until the first gameplay input or a second arrival.
     if(action==='create')this.waiting=true;
     this.invite=code;
-    return this.reserve(privateKeys[index],watch,true);
+    const seat=this.reserve(privateKeys[index],watch,true);
+    this.clients.get(seat.id).creator=action==='create';
+    return seat;
   }
   publishScores(scores,category){
     this.ctx.waitUntil(this.host.recordScores(scores,category)
@@ -545,7 +548,7 @@ class Arena {
         saved=this.ctx.storage.kv.get(this.scoreKey)
       }
       this.match=createMatch(Date.now,privateMatch?undefined:(scores,category)=>this.publishScores(scores,category),
-        !privateMatch,()=>this.host.floor??0,active[0].room,event=>this.host.recordEvent(event));
+        !privateMatch,()=>this.host.floor??0,active[0].room,event=>this.host.recordEvent(event),active[0].fixedMap);
       this.last=Date.now();
       if(privateMatch)this.lastActivity=this.last;
     }
@@ -645,6 +648,7 @@ class Arena {
     }
     if(c.pending){
       c.nickname=command?.nickname;
+      if(c.creator)c.fixedMap=command?.fixedMap;
       if(Number.isInteger(command?.color)&&command.color>=0&&command.color<32)c.color=command.color;
       c.random=command?.random===true;
       c.impSeats=!c.privateMatch&&command?.impSeats===true;

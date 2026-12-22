@@ -149,6 +149,17 @@
       <div class="arena-label">Online deathmatch</div>
       <h1 id="join-title"><canvas width="188" height="32">Join arena</canvas></h1>
     </header>
+    <fieldset class="map-picker" aria-label="Private arena map" hidden>
+      <label class="shuffle">
+        <input type="radio" name="arenaMap" value="" checked>
+        <svg viewBox="0 0 32 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3">
+          <path d="M1 6h5c8 0 11 16 19 16h4m-5-5 5 5-5 5M1 22h5q4 0 7-5m5-6q4-5 7-5h4m-5-5 5 5-5 5"/>
+        </svg>
+        <span>Shuffle all maps<small>Start on a random map, then follow the public rotation.</small></span>
+      </label>
+      <div class="map-divider">Or play one map every round</div>
+      <div class="map-grid"></div>
+    </fieldset>
     <div class="join-options">
       <div class="identity">
         <label for="nickname">Nickname</label>
@@ -180,6 +191,7 @@
       </div>
     </div>
     <div class="join-buttons">
+      <button type="button" data-maps hidden>Back</button>
       <button type="submit"><span>Enter arena</span> <svg viewBox="0 0 18 12" fill="currentColor" aria-hidden="true"><path d="M0 0H4L10 6 4 12H0L6 6ZM8 0H12L18 6 12 12H8L14 6Z"/></svg></button>
     </div>
   </form>

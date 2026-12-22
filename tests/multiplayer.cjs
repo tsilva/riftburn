@@ -249,6 +249,14 @@ require('./simulation.cjs')(`
   assert.equal(cameraZ,ground(me.x,me.y));
   assert(!particles.length&&!corpses.length&&!land)
  }
+ for(const snap of snapshots){
+  assert(arena.receive('two',{...snap,fixedMap:snap.m}));
+  assert.equal(nextMap(),snap.m);
+  assert(!arena.receive('two',{...snap,fixedMap:(snap.m+1)%layouts.length}));
+  assert.equal(nextMap(),snap.m);
+  assert(arena.receive('two',snap));
+  assert.equal(nextMap(),(snap.m+1)%layouts.length)
+ }
  console.log('All maps have connected routes, valid spawns, pickups and atomic snapshot transitions')
 `);
 
