@@ -303,7 +303,7 @@ simulate(`
  arena.input('peer',[0,0,0,0,0,1+manualPickupBit,0,0]);
  takeWeapon(remotePlayer,5);assert.equal(remotePlayer.gun,1);assert.equal(remotePlayer.cmd[5],1);
  opponent.immune=me.immune=0;
- damage(opponent,remotePlayer,500);damage(opponent,remotePlayer,500);damage(me,remotePlayer,500);
+ damage(opponent,remotePlayer,500);damage(opponent,remotePlayer,500);me.hp=50;damage(me,remotePlayer,500);
  finishArena();const snap=JSON.parse(JSON.stringify(arena.snapshot()));
  assert(!arena.receive('peer',{...snap,split:[[remotePlayer.slot,-1,0]]}));
  assert(!arena.receive('peer',{...snap,rushing:[remotePlayer.slot]}));
@@ -354,7 +354,8 @@ simulate(`
  pilot.immune=-4;damage(pilot,b,100);assert.equal(pilot.hp+pilot.armor,15);
  spawn(pilot);pilot.immune=.01;tick(.01);
  assert.equal(spawnGuard(pilot),.75);
- damage(pilot,a,1,true);assert.equal(pilot.dead,.7); // Berserk bypass
+ damage(pilot,a,40,true);assert.equal(pilot.hp+pilot.armor,185); // Guard also absorbs Berserk
+ pilot.hp=1;damage(pilot,a,100,true);assert.equal(pilot.dead,.7);
  for(let i=0;i<62;i++)tick(1/90);
  assert(pilot.dead>0);tick(1/90);tick(1/90);
  assert(!pilot.dead&&pilot.immune>2.47);
@@ -364,9 +365,9 @@ simulate(`
  damage(pilot,a,120);damage(pilot,b,14);assert.equal(pilot.hp,66);
  assert(takeSupply(pilot,pack));assert.equal(pilot.hp,100);
  spawn(pilot);check(pilot,150,50);
- pilot.immune=-5;damage(pilot,a,220);assert.equal(pilot.dead,.7);
+ pilot.immune=-5;damage(pilot,a,220);assert.equal(pilot.hp,10);damage(pilot,a,10);assert.equal(pilot.dead,.7);
  roster(8);pilot.dead=.001;tick(.01);check(pilot,100,25);
- pilot.immune=0;damage(pilot,a,220);assert.equal(pilot.dead,1.65);
+ pilot.immune=0;damage(pilot,a,220);assert.equal(pilot.hp,10);damage(pilot,a,10);assert.equal(pilot.dead,1.65);
  console.log('Crowded starts, late joins, crossfire, healing and respawns passed')
 `);
 

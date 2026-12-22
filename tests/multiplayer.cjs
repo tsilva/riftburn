@@ -3,7 +3,7 @@ require('./simulation.cjs')(`
  arena.roster('self',[['other',{suit:1}],['active',{suit:2}]]);
  const other=players.find(p=>p.peer==='other'),active=players.find(p=>p.peer==='active');
  const setPaused=paused=>arena.input('other',[0,0,paused?4:0,0,0,1,0,0]);
- const kill=p=>{p.immune=0;damage(p,me,300)};
+ const kill=p=>{p.immune=0;p.hp=50;damage(p,me,300)};
  const advance=n=>{for(let i=0;i<n;i++)tick(.01)};
  pause();assert(arena.paused());menu('options');assert(arena.paused());play();assert(!arena.paused());
  setPaused(true);kill(other);kill(active);
@@ -167,7 +167,7 @@ require('./simulation.cjs')(`
  assert.equal(new Set(players.map(p=>p.name)).size,8);
  assert.equal(new Set(players.map(p=>palette(p)[0])).size,8);
  const target=players.find(p=>p!==me);target.immune=0;
- me.kills=9;damage(target,me,180);
+ me.kills=9;target.hp=50;damage(target,me,180);
  assert.equal(me.kills,10);assert.equal(winner,null);
  finishArena();assert.equal(winner,me);assert.equal(champion,tag);
  assert.equal(mode,'play');
@@ -394,7 +394,7 @@ require('./simulation.cjs')(`
  const initial=JSON.parse(JSON.stringify(arena.snapshot()));
  const opponents=players.slice(1);
  const attacker=opponents.find(p=>p.peer);
- for(const p of [me,...opponents.filter(p=>!p.peer).slice(0,3)]){p.immune=p.armor=0;if(!human(p))damage(p,attacker,14);damage(p,attacker,300)}
+ for(const p of [me,...opponents.filter(p=>!p.peer).slice(0,3)]){p.immune=p.armor=0;damage(p,attacker,14);damage(p,attacker,300)}
  const crowded=JSON.parse(JSON.stringify(arena.snapshot()));
  assert.equal(crowded.f.length,3);
  assert.equal(crowded.p[0][8],attacker.slot);
@@ -579,7 +579,7 @@ require('./simulation.cjs')(`
   arena.input('other',[...cmd.slice(0,6),1,0]);
   arena.input('other',cmd);remote(shooter,.01);
   assert.equal(rails[0].slope,slope);
-  advanceRails(.5);assert.equal(me.hp,0)
+  advanceRails(.5);assert.equal(me.hp,10)
  }
  console.log('Arena accepts steep shots both ways and rejects out-of-range pitch')
 `);
@@ -993,7 +993,7 @@ require('./simulation.cjs')(`
  startMatch();room={ready:true};
  arena.roster('self',[['other',{suit:1,nickname:'ACE'}]]);
  const pilot=players.find(p=>p.peer==='other');
- pilot.immune=0;pilot.angle=-1;
+ pilot.immune=0;pilot.angle=-1;pilot.hp=50;
  const snap=()=>JSON.parse(JSON.stringify(arena.snapshot()));
  const initial=snap();
  clock=.1;damage(pilot,me,300,false,{owner:me,gun:1,vx:0,vy:-2});
@@ -1086,7 +1086,7 @@ require('./simulation.cjs')(`
  const snap=()=>JSON.parse(JSON.stringify(arena.snapshot()));
  const join=snap();
  assert(!JSON.stringify(join).includes('arrival'));
- pilot.immune=0;damage(pilot,me,300);const dead=snap();
+ pilot.immune=0;pilot.hp=50;damage(pilot,me,300);const dead=snap();
  spawn(pilot);const alive=snap();
  assert(arena.receive('other',join));const first=me.arrival;
  assert.deepEqual(first,{respawn:false,gun:1});
@@ -1127,7 +1127,7 @@ require('./simulation.cjs')(`
  assert.equal(peak,3);
  assert(profiles.size>4);
  const pilot=players.find(aiPilot),ace=players.find(p=>p.peer==='real');
- pilot.immune=0;damage(pilot,ace,300);
+ pilot.immune=0;pilot.hp=50;damage(pilot,ace,300);
  assert.equal(ace.botFrags,1);assert.equal(ace.humanFrags,0);
  const state=JSON.parse(JSON.stringify(arena.snapshot()));
  preparePlayer(0,0);

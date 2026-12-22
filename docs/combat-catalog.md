@@ -39,6 +39,10 @@ The catalog derives `band` from delivery and maximum range. Melee has its own ba
 | Gunship | Thurible marks a bomb landing and leaves fire for 2.45 s | Manta’s blades converge on the original target point | Bellows dives and pushes fighters in a 5.8 m cone | Tally strikes across the lane at 0.82 s and 1.22 s | Vesper strikes a ring from 1 to 2.2 m after 0.9 s | Orrery fires center, left and right at 0.22 s intervals |
 | Hunter | High Judge fires four bolts or marks three pillars | Whiteout fires five piercing shards or raises a line of spikes | Foreman spins up for 0.57 s or launches four mortars | Mintmaster fires three coins or drops two simultaneous seals after 0.78 s | The Widow fires hooked seeds or marks two sites 0.5 s apart that burst 1.35 s after the first mark | The Astronomer fires paired bolts or hits two outer lanes at 0.9 s and the center at 1.45 s |
 
+When targeting a human, monsters and AI pilots share two attack openings. Space starts by at least 160 ms and check planned release times for a 120 ms gap. Keep each opening through the attack and at least 320 ms after release. These checks happen before the attack begins. Existing projectiles, floor hazards and human inputs continue independently.
+
+AI pilots lock aim 420 ms before a normal attack and 520 ms before a heavy attack. Standard monster projectiles lock yaw and elevation 320 ms before launch, or 420 ms for rockets. Dedicated melee, laser, torch and hazard timings take precedence. Keep the same aim through the High Judge’s four bolts and the Foreman’s rotary burst. A new attack should call `commitAttack` before spending ammo or starting a cooldown.
+
 Hunter specials first become available after 2.4 seconds of combat and recharge in 5.4 seconds. Breaking a crown interrupts the cast. Placed marks stay at their original coordinates. Each ice fan and each line of spikes can hit a given opponent only once.
 
 All skirmishers use the starter slot and a four-meter range. Offline, Ghostlight can interrupt every Mirror, Scrivener, Grafter, Parallax and Welder windup and the Cantor's charged follow-up shots.

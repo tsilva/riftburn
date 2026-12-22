@@ -32,7 +32,8 @@ require('./simulation.cjs')(`
  assert(bastion.y<beforeBomb&&zones.length===1);
  assert.equal(bastion.ammo[1],47);assert(bastion.cool>1.5);
  assert.equal(bastion.target,pilot);
- face(veil,3);bot(veil,.05);
+ face(veil,3);bot(veil,.05);assert(veil.aimLock);
+ clock=veil.intent.at;bot(veil,.01);bot(veil,.05);
  assert(veil.y>y);assert.equal(veil.strafe,-1);assert(veil.cool>.25);
  for(const p of [ravager,bastion,veil]){
   p.armor=0;p.rush=1;p.salvo=2;
@@ -140,6 +141,7 @@ require('./simulation.cjs')(`
    assert.equal(hunter.ammo[1],capacities[1]);
    for(let i=0;i<13;i++)bot(hunter,.05)
   }
+  if(hunter.aimLock){clock=hunter.intent.at;bot(hunter,.01)}
   assert.equal(hunter.ammo[1],capacities[1]-1);
   me.peer='pilot';const state=JSON.parse(JSON.stringify(arena.snapshot()));
   const row=state.p.find(r=>r[0]===hunter.slot);
@@ -227,13 +229,15 @@ require('./simulation.cjs')(`
  king.react=0;king.cool=0;
  const ammo=king.ammo[1];
  for(let i=1;i<=4;i++){
-  king.cool=0;fireAtTarget(king,pilot,3,-Math.PI/2);
+  if(i===1){king.cool=0;fireAtTarget(king,pilot,3,-Math.PI/2)}
+  clock=king.intent.at;king.cool=0;bot(king,.01);
   assert.equal(king.salvo,i%4);
   assert(i===4?king.cool>.4:king.cool<.2)
  }
  assert.equal(king.ammo[1],ammo-4);
  king.cool=0;king.ammo[2]=1;pilot.vx=4;
  fireAtTarget(king,pilot,3,-Math.PI/2);
+ clock=king.intent.at;bot(king,.01);
  assert.equal(orbs.length,5);assert(orbs.slice(0,4).every(o=>o.gun===1));
  assert(orbs[4].gun===2&&orbs[4].vx>0&&orbs[4].vy<0);
  console.log('Skeleton prioritizes wounded players, dodges, fires bursts and leads rockets')
@@ -415,10 +419,10 @@ require('./simulation.cjs')(`
    if(id===veilId){
     fireAtTarget(enemy,me,5,0);
     assert.equal(enemy.ammo[1],48);assert.equal(me.hp,100);
-    me.x-=2;fireAtTarget(enemy,me,3,0);Math.random=random;
+    me.x-=2;fireAtTarget(enemy,me,3,0);clock=enemy.intent.at;bot(enemy,.01);Math.random=random;
     assert.equal(me.hp,100);assert(orbs[0].wave)
    }else{
-    fireAtTarget(enemy,me,5,0);Math.random=random
+    fireAtTarget(enemy,me,5,0);clock=enemy.intent.at;bot(enemy,.01);Math.random=random
    }
    assert.equal(me.hp,100);assert.equal(orbs.length,1);
    const packet=JSON.parse(JSON.stringify(arena.snapshot()));
@@ -491,7 +495,7 @@ require('./simulation.cjs')(`
   Object.assign(p,{x,y});Object.assign(me,{x:x+1,y});
   assert(sight(p,me));bot(p,.01);
   if(map)assert(p.laser.range>1&&p.laser.range<1.51);
-  else assert(orbs[0].wave);
+  else{clock=p.intent.at;bot(p,.01);assert(orbs[0].wave)}
   me.x=x+3;assert(!sight(p,me));
   for(let i=0;i<80;i++)tick(.01);
   assert(!orbs.length);assert.equal(me.hp+me.armor,125)
@@ -758,6 +762,7 @@ require('./simulation.cjs')(`
   foe.cool=.04;bot(foe,.01);
   assert(foe.threat>.8&&foe.burst<0);
   foe.cool=0;bot(foe,.01);
+  if(foe.aimLock){clock=foe.intent.at;bot(foe,.01)}
   assert(foe.burst>0);assert.equal(foe.threat,0)
  }
  ready(veilId,3);foe.fired=true;foe.cool=.05;
@@ -1298,6 +1303,7 @@ require('./simulation.cjs')(`
   me.immune=0;me.angle=Math.PI;
   for(const drop of drops)drop.t=10;
   bot(p,.01);
+  if(p.aimLock){clock=p.intent.at;bot(p,.01)}
   return p
  }
  function run(n){for(let i=0;i<n;i++)tick(.01)}
@@ -1418,9 +1424,10 @@ require('./simulation.cjs')(`
  assert(abs(zones[0].age-zones[1].age)<.001);
  // The Meridian's aim follows a moving pilot for 0.4 seconds, then freezes.
  const parallax=duel(5,3,3,false,true);
- assert(abs(parallax.laser.at-clock-.75)<.001);
+ assert(abs(parallax.laser.at-clock-.75)<.001);assert(!activeWarning(parallax));
  const aimFrame=JSON.parse(JSON.stringify(arena.snapshot()));
  me.y+=.4;run(42);
+ assert(activeWarning(parallax));
  const locked=parallax.laser.dy;
  assert(locked>.08);
  me.y-=.8;run(20);assert.equal(parallax.laser.dy,locked);
@@ -1486,4 +1493,108 @@ require('./simulation.cjs')(`
   assert(!players[1].strike&&!zones.length&&orbs.every(o=>!o.shape))
  }
  console.log('Online attack poses, floor hazards, projectile shapes and legacy snapshots passed')
+`);
+
+require('./simulation.cjs')(`
+ // Monsters and visiting pilots share the same two openings per player.
+ startMatch();room={ready:true};arena.roster('self',[['pilot:1',{suit:1}],['guest',{suit:2}]]);
+ const ai=players.find(aiPilot),guest=players.find(p=>p.peer==='guest');
+ const [a,b,c]=players.filter(p=>!human(p));
+ clock=5;me.immune=guest.immune=0;
+ assert(commitAttack(a,me,'close',.32));
+ assert(!commitAttack(b,me,'close',.32));
+ assert(commitAttack(c,guest,'heavy',.5));
+ clock+=.17;
+ assert(!commitAttack(ai,me,'shot',.17),'same release time');
+ assert(commitAttack(ai,me,'shot',.32));
+ clock+=.17;
+ assert(!commitAttack(b,me,'close',.32),'two active attackers');
+ clock+=.31;
+ assert(commitAttack(b,me,'close',.32));
+ const snap=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert.equal(snap.warnings.length,1);
+ const [row]=snap.warnings;
+ assert.deepEqual(row,[b.slot,me.slot,0,quant(clock+.32)]);
+ for(const warnings of [[row,row],[[guest.slot,me.slot,2,row[3]]],
+    [[b.slot,me.slot,4,row[3]]],[[b.slot,me.slot,0,clock+2]],[[b.slot,ai.slot,0,clock+.1]]])
+  assert(!arena.receive('self',{...snap,warnings}));
+ assert(arena.receive('self',snap));
+ const attacker=players.find(p=>p.slot===b.slot);
+ assert(activeWarning(attacker)&&attacker.intent.target===me);
+ predict(.33);assert(!attacker.intent);
+ assert(arena.receive('self',{...snap,warnings:undefined}));
+ assert(!players.some(p=>p.intent));
+ console.log('Shared attack limits, staggered starts and releases, warning validation and expiry passed')
+`);
+
+require('./simulation.cjs')(`
+ for(const gun of [1,2,3])for(const dodge of [false,true]){
+  room=null;startMatch();room={ready:true};arena.roster('self',[['pilot:1',{suit:1}]]);
+  const ai=players.find(aiPilot);
+  players=[me,ai];clock=4;
+  spawn(me,{x:6.5,y:1.5});spawn(ai,{x:3.5,y:1.5});
+  me.immune=ai.immune=ai.cool=0;
+  ai.brain={target:me};ai.gun=gun;ai.ammo[gun]=3;ai.owned|=1<<gun;
+  const input=(angle,fire)=>arena.input(ai.peer,[0,0,0,angle,0,gun,fire,0]);
+  if(gun===3){input(0,1);remote(ai,.01)}
+  input(0,gun===3?0:1);remote(ai,.01);
+  assert(ai.aimLock);assert.equal(ai.ammo[gun],3);
+  assert.equal(ai.intent.kind,gun===1?'shot':'heavy');
+  const at=ai.intent.at;
+  if(dodge){me.y+=1;me.z+=.6;input(.32,1)}
+  clock=at-.01;remote(ai,.01);assert.equal(ai.ammo[gun],3);
+  clock=at;remote(ai,.01);assert.equal(ai.ammo[gun],2);
+  assert(!ai.aimLock);
+  if(gun===1)assert.equal(me.hp===100,dodge);
+  if(gun===2){assert.equal(orbs[0].vy,0);assert.equal(orbs[0].vz,0)}
+  if(gun===3){
+   assert.equal(rails[0].dy,0);assert.equal(rails[0].slope,0);
+   advanceRails(.2);assert.equal(me.hp,dodge?100:15)
+  }
+ }
+ console.log('AI pilot taps, rockets and rail releases keep the announced yaw and pitch')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();clock=4;
+ const king=players[1];players=[me,king];
+ king.id=skeletonId;
+ spawn(king,{x:3.5,y:1.5});spawn(me,{x:6.5,y:1.5});
+ Object.assign(king,{target:me,cool:0,react:0});
+ me.immune=0;Math.random=()=>.5;
+ fireAtTarget(king,me,3,0);
+ assert(activeWarning(king)&&!orbs.length);
+ me.y+=.8;me.z+=.4;
+ for(let i=0;i<4;i++){
+  clock=king.intent.at;king.cool=0;bot(king,.01);
+  assert.equal(orbs[i].vy,0);assert.equal(orbs[i].vz,0)
+ }
+ assert(!king.aimLock);
+ king.cool=0;fireAtTarget(king,me,3,0);
+ assert(king.aimLock);spawn(me,starts[0]);bot(king,.01);
+ assert(!king.aimLock&&!king.intent);
+ console.log('Dodging the first hunter bolt clears its entire volley and respawning breaks the lock')
+`);
+
+require('./simulation.cjs')(`
+ // Leave enough time for a player starting at rest to accelerate out
+ // of a pistol shot, even with a quarter second of input and network delay.
+ for(const dodge of [false,true]){
+  room=null;startMatch();room={ready:true};arena.roster('self',[['pilot:1',{suit:1}]]);
+  const ai=players.find(aiPilot);
+  players=[me,ai];clock=4;drops=[];Math.random=()=>.5;
+  spawn(me,{x:6.5,y:1.5});spawn(ai,{x:3.5,y:1.5});
+  me.immune=ai.immune=ai.cool=me.angle=0;ai.brain={target:me};
+  const aim=()=>arena.input(ai.peer,[0,0,0,atan2(me.y-ai.y,me.x-ai.x),0,1,1,0]);
+  aim();tick(1/90);const opened=clock;
+  assert(activeWarning(ai));
+  while(!ai.discharge&&clock<5){
+   keys.KeyD=dodge&&clock-opened>=.25;
+   aim();tick(1/90)
+  }
+  assert(ai.discharge&&abs(clock-opened-.42)<1/90);
+  assert.equal(me.hp+me.armor,dodge?125:111);
+  keys={}
+ }
+ console.log('A normal strafe starting 250 ms into an AI pistol warning clears the shot')
 `);

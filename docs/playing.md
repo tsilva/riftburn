@@ -34,6 +34,12 @@ When you stand still, your hands and weapon rise and fall with a four-second bre
 
 At the start of a match or a new map, your hands lift the pistol through gold sparks. After a death, a blue flash accompanies a quicker draw. Both animations leave the crosshair fixed and give way to your first shot. Turn off **Shake** to skip them in solo and multiplayer.
 
+Watch the arrows around your crosshair. A **yellow chevron** points toward an incoming attack. An **orange double chevron** warns of a heavy attack. An arrow below the crosshair means danger behind you. You can also hear a low knock for a lunge, a rising whistle for a shot or two notes for a heavy attack. Warnings pan left and right and sound lower from behind. They follow the sound effects volume.
+
+**Dodge when the warning appears.** An AI pilot locks its aim for 0.42 seconds before a normal shot or slash and 0.52 seconds before a heavy attack. Strafe across the firing line or duck behind cover. Against a shotgun or Black Halo, get out of range or break sight. Move clear of marked ground even if you have already dodged the shooter.
+
+Up to two computer opponents at a time can prepare attacks against you. Their windups start at least 0.16 seconds apart. Other players can still fire freely. Watch for rockets, bolts and plasma crossing your path, including shots aimed at someone else. The arrows show up to three threats. A human pilot’s instant shot can still arrive without warning.
+
 In solo and multiplayer, a red edge flash and arrow show where a hit came from. Side hits knock your hands away from the blow. Front hits pull the weapon down toward you and rear hits lift it forward. Stronger hits move it farther. You can aim and fire throughout. Turn off **Shake** to keep the warning without the hand movement.
 
 On a killing hit, your grip slips and the weapon falls out of view. Dual pistols drop separately. The respawn timer starts at the instant of death, including while the animation plays. With **Shake** off, the death screen appears immediately.
@@ -173,7 +179,7 @@ In solo and online play, enemies go after a visible player whose spawn shield is
 - **Hunter (5)** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Hunters can also pick up rockets and aim ahead of you, so change direction when they fire one.
   - **High Judge** fires four golden bolts in quick succession. During **Judgment**, keep moving through all three gold marks. Each erupts into a pillar of fire.
   - **Whiteout** fires a fan of five ice shards that can pass through other fighters. Slip between the shards. Step sideways when **Glacial Rupture** sends a line of ice spikes across the floor.
-  - **Foreman** spins up a rotary cannon. Get behind cover before it fires. When **Artillery Barrage** starts, keep moving out of the four red mortar circles.
+  - **Foreman** spins up a rotary cannon. Sidestep during the spin or get behind cover. The burst stays on its original line. When **Artillery Barrage** starts, keep moving out of the four red mortar circles.
   - **Mintmaster** fires a fan of three coins. When two seals appear in front of and behind you, strafe sideways. Both fall at once.
   - **The Widow** fires two seeds that hook inward. Move off their crossing point. When she marks your feet, keep running. She plants a second mark half a second later and both burst together.
   - **The Astronomer** fires paired bolts. When two gold lines appear, stay between them. The outer strips strike after 0.9 seconds. Cross a spent strip in the next 0.55 seconds to dodge the center strike.
@@ -184,9 +190,9 @@ Swarm patrols climb the upper decks even when they lose sight of you. Watch the 
 
 **Keep moving.** Running or strafing faster than 3 m/s reduces monster damage by 20%, with a brief grace period through turns. Stay within a meter of the same spot for 1.6 seconds and you lose that protection. Enemies close faster and shooters aim more tightly. Jumping straight up in place won’t shake them. This protection applies only to hits from monsters.
 
-Your spawn shield lasts 2.5 seconds or until you fire or swing your melee weapon. Bots give you time to react, and a single bot hit cannot defeat you at full health.
+Your spawn shield lasts 2.5 seconds or until you fire or swing your melee weapon. At full starting health, a single hit from another pilot leaves you with at least **10 health**, even against Berserk, a direct rocket or a charged rail shot. Armor still absorbs damage. Monsters have their own damage limits. A follow-up hit can kill you.
 
-In online rooms above eight players, **Guard** reduces incoming damage for five seconds after the shield ends, even if you ended it by attacking. You can hit each other immediately. The starting reduction scales with the room size, from 50% at 16 players to 75% at 20 or more. It fades steadily to zero. In a full room, Guard still absorbs 15% after four seconds. Firing again never restarts it. Your green meter shows the current reduction. A green bar under a rival's name shows theirs. Guard does not reduce your own blast damage or stop Berserk hits.
+In online rooms above eight players, **Guard** reduces incoming damage for five seconds after the shield ends, even if you ended it by attacking. You can hit each other immediately. The starting reduction scales with the room size, from 50% at 16 players to 75% at 20 or more. It fades steadily to zero. In a full room, Guard still absorbs 15% after four seconds. Firing again never restarts it. Your green meter shows the current reduction. A green bar under a rival's name shows theirs. Guard reduces Berserk damage too. Your own rocket splash bypasses Guard.
 
 You normally start with 100 health and 25 armor. In online rooms with more than eight players, each new life starts with extra health and armor to help you survive crossfire. The bonus grows with the player count, reaching **126 health and 38 armor** in a full arena. Players joining or leaving won't change your current health or armor.
 
@@ -214,7 +220,7 @@ The arena draws scheduled drops from six powers in random order. Each scheduled 
 
 | Power | Duration | Screen effect | What it does |
 | --- | ---: | --- | --- |
-| Berserk | 12 s | Red double heartbeat | Blocks all damage. One hit kills a pilot or stuns a fresh monster. Kingslayer kills both. |
+| Berserk | 12 s | Red double heartbeat | Take 35% less damage and deal 50% more damage to other pilots. One hit stuns a fresh monster. Kingslayer kills it. |
 | Overdrive | 12 s | Orange ammo belts | Gives every gun you own infinite reserve ammo, 4× faster reloads and 50% faster fire between reloads. |
 | Vampire | 12 s | Purple trails flowing inward | Heals you for 40% of damage dealt to others, including armor damage, up to your starting health. Excess damage beyond a kill does not count. |
 | Phantom | 10 s | Teal ripples | Bots lose your trail. Firing reveals you to bots for 0.8 seconds. Melee stays silent. Other players see a moving blur with a faint teal rim and no name or map marker. They can still hit you. |
@@ -223,7 +229,7 @@ The arena draws scheduled drops from six powers in random order. Each scheduled 
 
 During Overdrive the ammo counter shows **INF** next to your magazine. Even empty guns work again. Your saved ammo and any pickups remain when the effect ends.
 
-When you pick up Berserk, the edges of your view pulse red like a heartbeat, your avatar’s eyes turn white and a timer shows how long you have left. For 12 seconds, you take no damage. Your hits bypass spawn shields and full hunter armor. Except against Kingslayer, a monster that hasn’t stunned yet drops to 1 health and stuns. A second hit kills it. This applies to melee strikes, area attacks and rocket splash damage. Rockets and piercing bolts fired during Berserk keep their power until impact.
+When you pick up Berserk, the edges of your view pulse red like a heartbeat, your avatar’s eyes turn white and a timer shows how long you have left. You can still be killed, and enemy spawn shields still work. Your hits break through full hunter armor. Except against Kingslayer, a monster that hasn’t stunned yet drops to 1 health and stuns. A second hit kills it. This applies to melee strikes, area attacks and rocket splash damage. Rockets and piercing bolts fired during Berserk keep their power until impact.
 
 ## Streaks and revenge
 

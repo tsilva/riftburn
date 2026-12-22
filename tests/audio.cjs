@@ -603,3 +603,42 @@ simulate(`
  assert.deepEqual(heard,['stun0-1','death0-1']);
  console.log('Every monster uses its own voice, including a single impact on repeated arena frames')
 `);
+
+simulate(mixer+`
+ ${source.slice(source.indexOf('const warningVoices='),source.indexOf('function damageCue('))}
+ startMatch();loadEffects({bakeSpatialSounds,calls:{},samples:{},forgeShot});
+ const voicesByKind=warningKinds.map(kind=>soundBank.get('warn-'+kind).buffer.getChannelData(0));
+ assert.equal(new Set(voicesByKind.map(data=>data.slice(0,512).join())).size,3);
+ for(const data of voicesByKind){
+  assert(data.every(v=>Number.isFinite(v)&&abs(v)<1));
+  assert(data.some(v=>abs(v)>.4))
+ }
+ const rotations=[],colors=[],g={save(){},restore(){},translate(){},scale(){},rotate(a){rotations.push(a)}};
+ const poly=color=>colors.push(color);
+ let viewTime=1;
+ const enemy=players[1];
+ players=[me,enemy];clock=4;opts.shake=0;opts.sound=4;
+ spawn(me,{x:6.5,y:1.5});spawn(enemy,{x:3.5,y:1.5});
+ me.immune=0;me.angle=0;events.length=0;
+ assert(commitAttack(enemy,me,'heavy',.4));
+ const draw=()=>drawAttackWarnings(me,640,310);
+ draw();assert.equal(abs(rotations[0]),Math.PI);
+ assert.equal(colors.filter(c=>c==='#ff842f').length,2);
+ assert.equal(events.length,1);assert.equal(events[0].speed,.76);
+ assert.equal(events[0].buffer,soundBank.get('warn-heavy').buffer);
+ me.angle=Math.PI/2;viewTime+=.05;draw();
+ assert.equal(rotations[1],Math.PI/2);assert.equal(events.length,1);
+ clock+=.5;viewTime+=.5;draw();assert.equal(rotations.length,2);
+ commitAttack(enemy,me,'close',.3);draw();
+ assert(events[1].pan>.7);assert.equal(events[1].buffer,soundBank.get('warn-close').buffer);
+ opts.sound=0;viewTime++;clock++;
+ commitAttack(enemy,me,'shot',.3);draw();assert.equal(events.length,2);
+ assert.equal(rotations.length,4);
+ enemy.intent=null;
+ const projectile=launchOrb(enemy,2,0,0,10,16);
+ assert.equal(attackWarnings(me)[0].kind,'heavy');
+ projectile.vx=-10;assert(!attackWarnings(me).length);
+ projectile.vx=10;projectile.owner=me;assert(!attackWarnings(me).length);
+ projectile.owner=enemy;me.immune=1;assert(!attackWarnings(me).length);
+ console.log('Incoming chevrons rotate with aim, distinguish heavy shots, reject outgoing rockets and pan once per threat')
+`);

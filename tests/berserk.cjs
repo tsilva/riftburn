@@ -39,10 +39,12 @@ simulate(`
  const monster=players[1],spot={x:powerDrop.x,y:powerDrop.y,z:ground(powerDrop.x,powerDrop.y)};
  Object.assign(monster,spot);claimPower(monster);assert(!empowered(monster));
  Object.assign(me,spot);claimPower(me);
- const hp=me.hp,armor=me.armor;
- damage(me,monster,999);damage(me,me,999);assert.equal(me.hp,hp);assert.equal(me.armor,armor);
- clock=34.99;updatePowerDrop();assert(empowered(me));damage(me,monster,40);assert.equal(me.hp,hp);
- clock=35;updatePowerDrop();assert(!empowered(me));damage(me,monster,40);assert(me.hp<hp);
+ me.armor=0;opts.skill=1;
+ damage(me,monster,40);assert.equal(me.hp,100-round(40*.65*challenge[1].damage));
+ clock=34.99;updatePowerDrop();assert(empowered(me));
+ const hp=me.hp;
+ clock=35;updatePowerDrop();assert(!empowered(me));damage(me,monster,40);
+ assert.equal(me.hp,hp-round(40*challenge[1].damage));
  console.log('Berserk timing, placement, human pickup, protection and expiry passed')
 `);
 
@@ -52,14 +54,14 @@ simulate(`
   startMatch();
   const enemy=players[1];players=[me,enemy];
   Object.assign(me,{x:9.5,y:9.5,z:0,angle:0,gun,cool:0,immune:0});
-  Object.assign(enemy,{id:skeletonId,peer:gun===2?'target':null,x:10.6,y:9.5,z:0,hp:100,armor:200,immune:2});
+  Object.assign(enemy,{id:skeletonId,peer:null,grounded:1,x:10.6,y:9.5,z:0,hp:100,armor:200,immune:0});
   if(gun!==fang)me.ammo[gun]=2;
   powerDrop={kind:'BERSERK',holder:me,until:.001};
   shoot(me,0);
   // Projectiles must retain the power of the shot across expiry.
   for(let i=0;i<12&&!enemy.dead;i++)tick(1/90);
   if(gun===3)assert(enemy.dead&&!enemy.stagger);
-  else if(!enemy.peer){
+  else{
    assert(executable(enemy),weaponNames[gun]);assert.equal(enemy.hp,1);
    assert(enemy.armor<=20);assert.equal(me.kills,0);
    damage(enemy,me,14)
@@ -87,7 +89,10 @@ simulate(`
  assert(!arena.receive('self',{...active,berserk:{...active.berserk,endsAt:36}}));
  const owner=players.find(p=>p.peer==='other');
  assert(empowered(owner));
- me.immune=2;me.armor=200;damage(me,owner,1);assert(me.dead);
+ me.immune=2;me.armor=0;damage(me,owner,500);assert.equal(me.hp,100);
+ me.immune=-5;damage(me,owner,20);assert.equal(me.hp,70);
+ owner.immune=-5;owner.armor=0;damage(owner,me,20);assert.equal(owner.hp,87);
+ damage(owner,me,200);assert(owner.dead&&!powerDrop);
  for(const bad of [{until:999},{until:26,x:-2,y:1},{until:24,holder:99},{until:25,holder:owner.slot,x:2,y:3}])
   assert(!arena.receive('self',{...active,berserk:bad}));
  assert(arena.receive('self',{...active,berserk:undefined}));assert.equal(powerDrop,null);
@@ -343,4 +348,25 @@ simulate(`
   assert(!holdsPower(powerDrop.holder))
  }
  console.log('Six local pickups survive repeated snapshots, skip reconnects and exclude rival claims')
+`);
+
+simulate(`
+ for(const shield of [true,false]){
+  startMatch();room={ready:true};arena.roster('self',[['other',{suit:1}]]);
+  const rival=players.find(p=>p.peer==='other');
+  players=[me,rival];clock=5;
+  spawn(me,{x:3.5,y:1.5});spawn(rival,{x:6.5,y:1.5});
+  me.immune=-5;rival.immune=shield?2:-5;rival.armor=0;
+  powerDrop={kind:'BERSERK',holder:me,until:5.01};
+  const bolt=launchOrb(me,2,0,0,10,16);
+  clock=5.1;updatePowerDrop();assert(!empowered(me));
+  damage(rival,me,20,bolt.berserkShot,bolt);
+  assert.equal(rival.hp,shield?100:70);
+  rival.hp=rival.spawnHealth;rival.immune=-5;rival.armor=25;
+  damage(rival,me,230,bolt.berserkShot,bolt);
+  assert.equal(rival.hp,10);assert.equal(rival.armor,0);
+  assert.equal(rival.incoming.amount,115);
+  damage(rival,me,14);assert(rival.dead)
+ }
+ console.log('Delayed Berserk shots respect shields, retain the bonus and leave a full pilot able to respond')
 `);
