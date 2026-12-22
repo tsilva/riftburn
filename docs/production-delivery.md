@@ -69,7 +69,8 @@ fresh snapshot before applying the new layout. It decodes the enemy
 sheet while preparing textures, lighting, the minimap and cells.
 Glory Kills reuse each monster's front hurt frame from that sheet.
 Frost Vault, Cinder Spire, The Drowned Mint, The Widow’s Orchard and The Last Meridian load their texture generators from
-`rotation-art.js` when preparing the first of those maps. The Mint also loads
+`rotation-art.js` when preparing the first of those maps. Frost Vault loads
+`frost-scene` for the panorama, frozen warriors, ice, snow and masonry. The Mint loads
 `mint-scene` for the sunset, suspended die, water and masonry. The Orchard loads
 `orchard-scene` for the trees, heart, skyline, bark and fruit stalls. The Last Meridian
 loads `meridian-scene` for the sky, masonry, domes, telescope and eclipse.

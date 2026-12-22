@@ -573,7 +573,7 @@ function stud(x,y){rect(x-1,y-1,3,3,'#140f12');rect(x-1,y-1,2,2,'#766962');rect(
 // original texture seed independent of menu animations and other sprites.
 const cathedralSeed=seed;
 let scenery,combatHint,landmarks;
-function environment(theme,createEnvironment){
+function environment(theme,rotation,sheet){
  const previous=g,previousSeed=seed;
  seed=theme===0?cathedralSeed:theme===1?81729:43176;
  function paint(w,h,draw,noise){
@@ -581,7 +581,7 @@ function environment(theme,createEnvironment){
  }
  try{
   const draw={paint,rect,poly,gradient,line,bevel,glow,circ,stud,txt,rng,skull,rgb,clamp};
-  const art=theme===0?scenery.createCathedral(draw):createEnvironment(theme===1,draw);
+  const art=theme===0?scenery.createCathedral(draw):theme===1?rotation.createFrost(sheet,surface):rotation.createFoundry(draw);
   art.theme=theme;
   art.cycle=scenery.animateChamber(art,theme);
   art.relic=scenery.relicFrames(theme,landmarks,surface);
@@ -4983,6 +4983,7 @@ function rayProfile(){
 }
 function renderCells(level){
  const {terrain,map,steps,travel,id}=level,theme=layouts[id].theme,ice=theme===1,mill=theme===2;
+ const dressCell=level.art?.dressCell;
  const gates=new Map();
  for(const [x,y,dx,dy] of layouts[id].portals)gates.set(x+dx+(y+dy)*N,travel[x+y*N]);
  let highest=-Infinity;
@@ -5000,7 +5001,7 @@ function renderCells(level){
   // Give every tile the same fields before the renderer starts sampling it.
   const cell={bx,by,kind,solid,base,top,runner,plain,texScale:solid?128/(top-base):0,tileIndex:bx+by*N,span,
    emissive:ice?kind==='T'||kind==='B':kind==='T'||kind==='W',gate:gates.get(bx+by*N),plateArt,ramp:!!plateArt&&!tile.tier,grate,tread:steps[idx]&&!solid,
-   under:false,ceiling:false,longTread:false,reverse:false,lower:null,soffit:null}
+   wallArt:null,riserArt:null,floorArt:null,under:false,ceiling:false,longTread:false,reverse:false,lower:null,soffit:null}
   if(cell.tread){
    const stride=steps[idx]===1?D:1;
    const half=steps[idx]===1?floor(idx/D)%2:idx%2;
@@ -5011,6 +5012,10 @@ function renderCells(level){
    cell.lower={...cell,top:span.low,base:span.low,under:true,plateArt:null,grate:false};
    cell.soffit={...cell.lower,top:span.bottom,ceiling:true};
    if(span.kind!=='crypt')cell.grate=ice||mill||span.kind==='choir'||theme===4
+  }
+  if(dressCell){
+   dressCell(cell);
+   if(span){dressCell(cell.lower);dressCell(cell.soffit)}
   }
   return cell
  });
@@ -5602,7 +5607,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   }
   // Alternate adjacent foundry bays without changing collision or map IDs.
   const bay=mill&&kind==='B'?(bx+by*3)&3:0;
-  ray.col=bay===2?tex.valve:bay?tex.vent:tex[kind];
+  ray.col=bay===2?tex.valve:bay?tex.vent:cell.wallArt??tex[kind];
   if(meridian&&cell.solid){
    if(bx>=30&&bx<=31&&by>=17&&by<=19)ray.col=tex.gear||ray.col;
    if(kind==='W'||kind==='T')ray.v*=1.22
@@ -5659,7 +5664,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   }
   return shade(c,v,ray.lt)
  }
- function riserPixel(ray,{solid,base,top,ramp},z,v){
+ function riserPixel(ray,{solid,base,top,ramp,span,under,riserArt},z,v){
   const {u,lt}=ray,lip=solid?base:top,drop=lip-z,j=clamp(floor(drop*66),0,127);
   if(ramp&&drop<.16){
    if(ray.riser)return 0xff000000|(((ray.riser&0xfefefe)>>1)+((ray.riser&0xfcfcfc)>>2));
@@ -5682,7 +5687,16 @@ function renderView(m,look,quality,preparedCells,preview=false){
    const trim=ice?0x00fdef95:mint||mill?0x001d9df0:lip>1.08?0x00ffd351:0x002f9bff;
    return shade(trim,1.08/128,neutralLight)
   }
+  if(ice&&span&&!under&&tex.edge){
+   const edgeRow=clamp(floor(128*drop/(span.top-span.bottom)),0,127);
+   return shade(tex.edge[(edgeRow<<6)+u],v,lt)
+  }
   if(j<6)return 0xff151015;
+  if(riserArt){
+   // A single face covers the full 2.88 m drop from ridge to ravine.
+   const row=clamp(floor(drop*128/2.88),0,127);
+   return shade(riserArt[(row<<6)+u],v*.76,lt)
+  }
   if(!ice&&j>7&&(u<4||u>=60))return shade(tex.P[(j<<6)+u],v,lt);
   if(!ice&&j>6&&j%16<2)return shade(0x00292b34,v,lt);
   return shade(tex['#'][(j<<6)+u],v*.76,lt)
@@ -5716,7 +5730,8 @@ function renderView(m,look,quality,preparedCells,preview=false){
    backdrop.plate=launchFrame>>1;
    return plateArt[launchFrame>>1][(floor(x*128)&127)+((floor(y*128)&127)<<7)]
   }
-  if(cell.plain)return floorSample(cell.grate?grateArt:floorArt,t,x,y);
+  const art=cell.floorArt??(cell.grate?grateArt:floorArt);
+  if(cell.plain)return floorSample(art,t,x,y);
   const u=floor(x*64),r=floor(y*64);
   const j=(u&63)+((r&63)<<6);
   if(mint&&cell.base===0&&!cell.solid&&!cell.ceiling&&!cell.tread&&(!cell.span||cell.under)){
@@ -5724,11 +5739,14 @@ function renderView(m,look,quality,preparedCells,preview=false){
    backdrop.flow=flow;
    return pool[(j+flow)&4095]
   }
-  if(!mint&&kind==='~'&&!cell.ceiling){backdrop.flow=flow;return pool[(j+flow)&4095]}
+  if(!mint&&kind==='~'&&!cell.ceiling&&(!ice||!cell.span||cell.under)){
+   backdrop.flow=flow;
+   return (cell.floorArt??pool)[(j+flow)&4095]
+  }
   const k=(u>>3)+(r>>3)*lightSize;
   const l=floorLight[k]+flashes[k];
   const v=1/(1+t*f*.113)/128;
-  let c=(cell.grate?grateArt:floorArt)[j];
+  let c=art[j];
   if(meridian){
    if(cell.ceiling)return shade(tex['#'][j],v*.88,l);
    if(cell.bx===18&&cell.by>=5&&cell.by<=31&&tex.line)c=tex.line[j];
@@ -5744,7 +5762,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
    if(ice){
     // Glowing seams break up the hanging ice and mark the buried turns.
     const seam=((u+(r>>1)+((r>>3)&3))&127)<2;
-    if(cell.ceiling)return seam?0xfffdd48e:shade(grateArt[j],v*.68,iceLight);
+    if(cell.ceiling)return seam?0xfffdd48e:shade(c,v*.68,iceLight);
     if((u&127)<2&&(r&63)<22)return 0xffecb066;
     return shade(c,v*.8,l)
    }
@@ -5851,7 +5869,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
       // Resolve the texture once per run only when no overlay can
       // replace it. Stains, portals and attack lanes keep their full pass.
       const bare=cell.plain&&!lanes&&!floorRifts[cell.tileIndex]&&!stains?.tiles[idx];
-      const art=cell.grate?grateArt:floorArt;
+      const art=cell.floorArt??(cell.grate?grateArt:floorArt);
       do{
        const t=height/rises[y];
        depth[at]=t*f;
@@ -7457,12 +7475,12 @@ async function prepareScenery(level){
  await yieldPaint();
  if(!layout.art){
   const rotation=layout.theme?await import('./rotation-art.js'):null;
-  const sheet=layout.theme>=3?await decodeSheet((await media(layout.sheet+'-scene')).default):null;
+  const sheet=layout.theme===1||layout.theme>=3?await decodeSheet((await media(layout.sheet+'-scene')).default):null;
   if(!residentMaps.has(id))return;
-  layout.art=layout.theme===5?rotation.createMeridian(sheet,surface):layout.theme===4?rotation.createOrchard(sheet,surface):sheet?rotation.createMint(sheet,surface):environment(layout.theme,rotation?.createEnvironment);
+  layout.art=layout.theme===5?rotation.createMeridian(sheet,surface):layout.theme===4?rotation.createOrchard(sheet,surface):layout.theme===3?rotation.createMint(sheet,surface):environment(layout.theme,rotation,sheet);
   const vents=layout.art.vents=[];
   for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
-   if(!sheet&&level.map[y][x]==='~'&&(x+y)%3===0)vents.push({x:x+.5,y:y+.5})
+   if(layout.theme<3&&level.map[y][x]==='~'&&(x+y)%3===0)vents.push({x:x+.5,y:y+.5})
   }
   await yieldPaint()
  }

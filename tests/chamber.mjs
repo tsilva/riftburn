@@ -3,7 +3,61 @@ import assert from 'node:assert/strict';
 import {createBlood} from '../src/blood.js';
 import {animateChamber,king,relicFrames,plumeFrames} from '../src/relics.js';
 import {matchPanel} from '../src/match-panel.js';
-import {orchardCanopy,tuskLane} from '../src/rotation-art.js';
+import {createFrost,orchardCanopy,tuskLane} from '../src/rotation-art.js';
+
+test('Frost Vault wraps the panorama and keeps the crossing distinct from the floor underneath',()=>{
+ // Tag each texel with its source coordinate in the packed scene.
+ const sheet={width:1024,height:512};
+ function surface(w,h){
+  const buf=new Uint32Array(w*h);
+  return {
+   drawImage(src,sx,sy,width,height,dx,dy,dw,dh){
+    assert.equal(src,sheet);
+    assert(width===dw&&height===dh&&sx+width<=src.width&&sy+height<=src.height);
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++)
+     buf[(dy+y)*w+dx+x]=(sy+y)*src.width+sx+x
+   },
+   getImageData(x,y,width,height){
+    const data=new Uint32Array(width*height);
+    for(let r=0;r<height;r++)data.set(buf.subarray((y+r)*w+x,(y+r)*w+x+width),r*width);
+    return {data}
+   }
+  }
+ }
+ const {tex,horizon,dressCell}=createFrost(sheet,surface);
+ assert.equal(horizon.length,1536*256);
+ assert.equal(horizon[1023],1023);
+ assert.equal(horizon[1024],256*1024);
+ assert.equal(horizon.at(-1),511*1024+511);
+ for(const key of ['#','P','W','B','T','edge'])assert.equal(tex[key].length,64*128);
+ function tile(bx,by,extra){
+  const cell={bx,by,kind:'.',top:0,...extra};
+  dressCell(cell);
+  assert.equal(cell.floorArt.length,64*64);
+  return cell
+ }
+ const start=384*1024+512;
+ assert.equal(tile(0,0).floorArt[0],start);
+ assert.equal(tile(1,1).floorArt[0],start+64*1024+64);
+ assert.equal(tile(2,2).floorArt,tex.f);
+ assert.equal(tile(2,2,{grate:true}).floorArt,tex.d);
+ const bridge={span:{kind:'knife'},grate:true};
+ assert.equal(tile(2,2,bridge).floorArt[0],start+256);
+ assert.equal(tile(2,2,{...bridge,under:true,top:-1.44}).floorArt[0],start+384);
+ assert.equal(tile(2,2,{...bridge,under:true,ceiling:true}).floorArt[0],start+256);
+ assert.notEqual(tile(0,0,{kind:'W'}).wallArt,tile(1,0,{kind:'W'}).wallArt)
+});
+
+test('the aurora pulses over teal pixels without tinting stars or accumulating brightness',()=>{
+ const horizon=new Uint32Array(1536*256),k=120*1536;
+ horizon[k]=0xffa08018;horizon[k+1]=0xfffcffff;
+ const cycle=animateChamber({tex:{},horizon},1);
+ cycle.update(26);
+ assert.notEqual(horizon[k],0xffa08018);
+ assert.equal(horizon[k+1],0xfffcffff);
+ cycle.update(0);
+ assert.equal(horizon[k],0xffa08018)
+});
 
 test('Orchard bark stays at its world coordinates when turning and respects cover',()=>{
  const bark=0xff552211,leaf=0xffbb1133;

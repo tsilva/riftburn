@@ -114,6 +114,15 @@ export function animateChamber({tex,horizon},theme){
   }
   return tiles
  });
+ // Index the teal curtains once. Vary only the original green and blue
+ // channels, leaving the skyline, stars and bright snow untouched.
+ const aurora=[];
+ if(theme===1){
+  for(let x=0;x<1536;x++)for(let y=96;y<169;y++){
+   const k=y*1536+x,c=horizon[k],r=c&255,g=(c>>8)&255,b=(c>>16)&255;
+   if(g>50&&g>r*2&&g>b*.66&&g<240&&b<240)aurora.push(k,c)
+  }
+ }
  // Update the small moving silhouettes in the panorama in place, restoring
  // only pixels touched by the previous frame. The skyline never scrolls.
  let last=-1;
@@ -127,9 +136,14 @@ export function animateChamber({tex,horizon},theme){
    saved.push(k,horizon[k]);horizon[k]=c
   }
   if(theme===1){
-   for(let x=0;x<1536;x+=3){
-    const y=108+Math.round(11*Math.sin(x*.034+tick*.12)+6*Math.sin(x*.07));
-    for(let j=0;j<10;j++)dot(x,y-j,0xffa99938)
+   let column=-1,light=0;
+   for(let i=0;i<aurora.length;i+=2){
+    const k=aurora[i],x=k%1536;
+    if(column!==x){
+     column=x;
+     light=Math.round(10*Math.sin(x*Math.PI/128+tick*.06))
+    }
+    horizon[k]=aurora[i+1]+light*0x010100
    }
   }else if(!theme){
    for(let j=0;j<18;j++){

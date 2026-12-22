@@ -1,93 +1,38 @@
-// Bake small pixel-art texture sets once, on first visit. The gallery and
-// foundry share the raycaster's tile alphabet, but no surface artwork.
-export function createEnvironment(ice,draw){
+// The panorama wraps into the second row of the sheet. The remaining
+// 512 × 256 holds eight wall faces above four two-meter floor patterns.
+export function createFrost(sheet,surface){
+ const g=surface(1536,256);
+ const pixels=(x,y,w,h)=>new Uint32Array(g.getImageData(x,y,w,h).data.buffer);
+ g.drawImage(sheet,0,0,1024,256,0,0,1024,256);
+ g.drawImage(sheet,0,256,512,256,1024,0,512,256);
+ const horizon=pixels(0,0,1536,256);
+ g.drawImage(sheet,512,256,512,256,0,0,512,256);
+ const [glacier,fracture,seal,rune,hand,sword,blocks,edge]=
+  Array.from({length:8},(_,i)=>pixels(i*64,0,64,128));
+ const [ice,snow,glass,stone]=Array.from({length:4},(_,i)=>
+  Array.from({length:4},(_,q)=>pixels(i*128+(q&1)*64,128+(q>>1)*64,64,64)));
+ const mirror=face=>face.map((_,i)=>face[i^63]);
+ const cliff=[glacier,fracture,mirror(glacier),mirror(fracture)];
+ const tex={'#':glacier,P:fracture,T:seal,B:rune,W:hand,edge,f:ice[0],d:snow[0],'~':ice[0]};
+ function dressCell(cell){
+  // All four half-cells share a face. Keep the floor pattern continuous
+  // across tile boundaries, even when looking under the crossing.
+  const {bx,by,kind,span,under,ceiling,tread,grate,top}=cell;
+  const variant=(bx*7+by*11+(bx*by%5)*3)%13;
+  cell.riserArt=cliff[variant%4];
+  if(kind==='#'||kind==='P')cell.wallArt=kind==='P'&&variant<6?blocks:cell.riserArt;
+  if(kind==='W')cell.wallArt=variant<7?hand:sword;
+  const deck=!under&&(span?.kind==='knife'||span?.kind==='prism');
+  const material=ceiling||deck?glass:kind==='~'?ice:tread||top<0?stone:grate||cell.solid?snow:ice;
+  cell.floorArt=material[(bx&1)+2*(by&1)]
+ }
+ return {tex,horizon,tuskLane,dressCell}
+}
+
+export function createFoundry(draw){
  const {paint,rect,poly,gradient,line,bevel,glow,circ,stud,txt,rng}=draw;
  const {floor,sin,cos,abs}=Math;
  const pick=n=>floor(rng()*n);
- function fissure(x,y,steps){
-  for(let i=0;i<steps;i++){
-   const u=x+pick(13)-6,v=y+2+pick(6);
-   line(x+1,y,u+1,v,'#13234e9a');
-   line(x,y,u,v,'#d7ffff92');
-   if(i%4===0)line(x,y,x-9,y+3,'#b1fdff77');
-   x=u;y=v
-  }
- }
- function iceTile(k){
-  if('fd~'.includes(k)){
-   const river=k==='~',snow=k==='d';
-   rect(0,0,64,64,river?'#165383':snow?'#8aacc9':'#426493');
-   for(let j=0;j<90;j++){
-    const x=pick(80)-12,y=pick(70)-5;
-    poly(j%2?'#99ffff26':'#051e4d24',x,y,x+8+pick(19),y-3,x+4,y+pick(6))
-   }
-   for(let j=0;j<(snow?1:3);j++)fissure(pick(64),-2,14);
-   if(river){
-    for(let i=0;i<12;i++){
-     const x=pick(64),y=pick(64);
-     line(x,y,x+pick(16),y-2,'#8de7ff77')
-    }
-   }
-   if(snow)for(let i=0;i<90;i++)rect(pick(64),pick(64),pick(6)+1,1,'#ecffff4b');
-   return
-  }
-  rect(0,0,64,128,gradient(0,128,'#83cef1','#24509c','#111d4a','#3962a3'));
-  // Long fractured prisms with a bright edge and a deep blue shadow.
-  for(let x=-3;x<64;){
-   const w=7+pick(18),y=25+pick(60),dx=pick(11)-5;
-   poly('#14254c90',x,0,x+w,0,x+w+dx,y,x+w-5,128,x-3,128,x+dx,y);
-   poly(gradient(0,115,'#a8f5ff','#3361a4','#172452'),x,0,x+w-2,0,x+dx+w-3,y,x+dx,y);
-   poly('#91cffe66',x,0,x+dx,y,x-3,128,x+w-4,128,x+dx+3,y);
-   poly('#5dd7ff5e',x+w-2,0,x+dx+w-3,y,x+dx,y);
-   line(x,0,x+dx,y,'#b9ffffcc');line(x+dx,y,x-3,128,'#417dcd');
-   x+=w
-  }
-  fissure(8+pick(38),10,20);
-  if(k==='W'||k==='P'){
-   if(k==='W'){
-    // A memory sealed behind two layers of refracted ice.
-    glow(32,56,35,'#83fbff9c');
-    const shadow='#101e4cbf';
-    circ(33,38,7,shadow);
-    poly(shadow,27,45,38,45,46,53,52,40,56,42,49,65,41,60,
-     39,76,45,101,39,103,32,82,27,108,21,106,25,76,23,57,15,68,9,52,13,51,17,59);
-    poly('#28417c',25,38,27,31,38,31,41,38,38,44,35,39,29,39,28,44);
-    line(28,37,38,37,'#86cded');line(12,66,50,45,'#456299',3);
-    for(const s of [-1,1])poly('#2c4884',33+s*3,45,33+s*10,44,33+s*15,52,33+s*5,51);
-    poly('#9cefff55',8,20,47,45,31,76,48,108,15,79,29,53);
-    line(11,12,42,56,'#bdefffad');line(42,56,31,81,'#7effffbe')
-   }
-   for(let i=0;i<7;i++){
-    const x=pick(64),y=24+pick(94);
-    poly('#081f4d84',x-24,y,x+8,y-7,x+32,y-17,x+29,y-8,x+4,y-2);
-    line(x-21,y,x+7,y-7,'#adffffac')
-   }
-  }
-  if(k==='B'||k==='T'){
-   // An inset, six-armed ice seal cut into a dark monolith.
-   poly('#0c1941',4,22,32,8,60,22,60,96,32,116,4,96);
-   for(const side of [-1,1]){
-    for(const n of [24,28]){
-     const x=32+n*side;
-     line(32,38-n,x,48-n,'#81b5fe',2);line(x,48-n,x,72+n,'#81b5fe',2);
-     line(x,72+n,32,84+n,'#81b5fe',2)
-    }
-   }
-   glow(32,60,38,'#00cbffe0');
-   for(let j=0;j<6;j++){
-    const a=j*Math.PI/3,b=cos(a),c=sin(a);
-    line(32,60,32+21*b,60+28*c,'#bdffff',2);
-    for(const s of [-1,1])line(32+11*b,60+15*c,32+16*b+s*5*c,60+21*c-s*6*b,'#a9ffff',2)
-   }
-   circ(32,60,5,'#ffffff')
-  }
-  for(let i=0;i<64;i+=4){
-   const h=7+pick(8);
-   rect(i,0,4,h,'#ceeaff');rect(i,h-3,4,3,'#91cee9');
-   poly('#d7ffffc9',i,h-3,i+4,h-3,i+2,h+pick(18))
-  }
-  rect(0,0,64,5,'#f5ffff')
- }
  function caution(y){
   rect(0,y,64,10,'#16161a');
   for(let x=-8;x<64;x+=16)poly('#d69135',x,y+9,x+6,y+1,x+14,y+1,x+8,y+9);
@@ -198,41 +143,6 @@ export function createEnvironment(ice,draw){
    for(let x=5;x<64;x+=18)stud(x,y+5)
   }
  }
- function polarSky(){
-  rect(0,0,1536,256,gradient(25,190,'#030822','#100e3c','#075273','#52cbd3','#f1f7ff'));
-  for(let i=0;i<1800;i++)rect(pick(1536),pick(175),1,1+pick(2),'#dbffff98');
-  for(let band=0;band<2;band++)for(let x=0;x<1536;x++){
-   const a=x*Math.PI/768;
-   const y=129+band*14+15*sin(a*7)+9*cos(a*14)+3*sin(a*37);
-   const length=33+10*sin(a*27)+pick(23);
-   rect(x,y-length,1,length,gradient(y-length,length,'#03edba00',band?'#7d71ee42':'#2ae89d9e','#22ffdc00'))
-  }
-  for(const x of [266,894,1450]){
-   glow(x,123,75,'#68eaffac');circ(x,123,23,'#ddffff');
-   for(let j=0;j<20;j++){
-    const a=pick(360),r=pick(16);
-    circ(x+sin(a)*r,123+cos(a)*r,1+pick(5),'#84c4ef52')
-   }
-  }
-  for(let layer=0;layer<3;layer++){
-   for(let x=-90;x<1536;x+=42+pick(38)){
-    const y=112+layer*26+pick(47),w=43+pick(59);
-    poly(['#618fc8','#2e5690','#162d60'][layer],x-w,231,x,y,x+w,231);
-    poly(['#355292','#1b3366','#0c1a39'][layer],x,y,x+w,231,x-14,231,x+6,y+34,x-3,y+22);
-    const v=w/(231-y);
-    poly('#c0f1ff',x,y,x+12*v,y+12,x+6*v,y+9,x+5*v,y+19,x-2*v,y+8,x-22*v,y+28,x-18*v,y+18);
-    for(let i=0;i<13;i++){
-     const n=pick(40)+10;
-     line(x-n*v,y+n,x-n*v+pick(14),y+n-pick(11),'#a4d6ff80')
-    }
-   }
-  }
-  rect(0,222,1536,34,'#0c1a39');
-  for(let x=0;x<1536;x+=3+pick(5)){
-   const h=14+pick(28)+sin(x*.057)*11;
-   for(let j=0;j<4;j++)poly('#061627',x,221-h+j*6,x-3-j,239-h+j*7,x+3+j,239-h+j*7)
-  }
- }
  function factorySky(){
   rect(0,0,1536,256,gradient(32,183,'#0c111d','#22263a','#714459','#df5f33','#ffca62'));
   for(let i=0;i<1500;i++){
@@ -280,9 +190,8 @@ export function createEnvironment(ice,draw){
   }
  }
  const tex={};
- for(const k of '#PWBTfd~')tex[k]=paint(64,128,()=>ice?iceTile(k):millTile(k),ice?13:10);
- if(!ice)for(const k of ['valve','vent'])tex[k]=paint(64,128,()=>millTile(k),10);
- return {tex,tuskLane,horizon:paint(1536,256,ice?polarSky:factorySky,ice?8:5)}
+ for(const k of [...'#PWBTfd~','valve','vent'])tex[k]=paint(64,128,()=>millTile(k),10);
+ return {tex,horizon:paint(1536,256,factorySky,5)}
 }
 
 // One mirrored meter of faceted ice, in the floor buffer's ABGR format.

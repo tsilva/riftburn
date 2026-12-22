@@ -17,6 +17,7 @@ for(const {sheet,track} of arenas){
 media['portraits-0']='data:image/webp;base64,'+readFileSync('src/avatars/portraits-0.webp','base64');
 media['orchard-scene']='data:image/webp;base64,'+readFileSync('src/orchard-scene.webp','base64');
 media['meridian-scene']='data:image/webp;base64,'+readFileSync('src/meridian-scene.webp','base64');
+media['frost-scene']='data:image/webp;base64,'+readFileSync('src/frost-scene.webp','base64');
 media['mint-scene']='data:image/webp;base64,'+readFileSync('src/mint-scene.webp','base64');
 const art = read('src/match-art.js').replaceAll('export ', '')
   .replace("import {pageCache} from './page-cache.js';",'')
@@ -77,7 +78,7 @@ const code = read('src/game.js')
   .replace("import('./power-effects.js')", () => 'Promise.resolve({createPowerEffects:'+read('src/power-effects.js').replace('export ', '')+'})')
   .replace("import('./match-audio.js')", () => 'Promise.resolve({bakeSpatialSounds:'+read('src/spatial-audio.js').replace('export ', '')+',forgeShot:'+read('src/weapon-audio.js').replace('export ', '')+',calls:'+read('src/announcer.json')+',samples:'+JSON.stringify(sounds)+'})')
   .replace("import {tintedSprites} from './tinted-sprites.js';", () => read('src/tinted-sprites.js').replaceAll('export ', ''))
-  .replace("import('./rotation-art.js')", () => 'Promise.resolve((()=>{'+read('src/rotation-art.js').replaceAll('export ', '')+'\nreturn {createEnvironment,createMint,createOrchard,createMeridian}})())')
+  .replace("import('./rotation-art.js')", () => 'Promise.resolve((()=>{'+read('src/rotation-art.js').replaceAll('export ', '')+'\nreturn {createFrost,createFoundry,createMint,createOrchard,createMeridian}})())')
   .replace("import('./environments.js')", () => 'Promise.resolve((()=>{'+read('src/environments.js')
     .replace("export {attackArt} from './attack-art.js';", () => read('src/attack-art.js'))
     .replace("export {matchPanel} from './match-panel.js';", () => read('src/match-panel.js'))
