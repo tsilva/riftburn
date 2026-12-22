@@ -992,11 +992,12 @@ function playerCanvas(t){
   const context=new Proxy({
    clearRect(x,y,w,h){
     assert.deepEqual([x,y,w,h],[0,0,canvas.width,canvas.height]);
-    canvas.layers=[];canvas.positions=[];
+    canvas.layers=[];canvas.positions=[];canvas.transforms=[];canvas.heights=[];
     for(const k of ['bodyParts','headParts','face','turnPaint','tile','headScale'])delete canvas[k];
     this.angle=0;this.scaleX=1
    },
-   canvas,translate(x){this.x=x},scale(x){this.scaleX=x},
+   canvas,translate(x,y){this.x=x;this.y=y},scale(x){this.scaleX=x},
+   transform(...args){(canvas.transforms??=[]).push(args)},
    rotate(angle){this.angle=angle},
    drawImage(image,x,y,...crop){
     if(Number.isInteger(image.index)){
@@ -1011,7 +1012,7 @@ function playerCanvas(t){
      canvas.tile=image.tile;canvas.flip=this.scaleX<0;
      return
     }
-    canvas.layers.push(image);canvas.positions.push(this.x)
+    canvas.layers.push(image);canvas.positions.push(this.x);(canvas.heights??=[]).push(this.y)
    },
    getImageData(){return {data:new Uint8ClampedArray([10,20,30,255,1,2,3,0,10,20,30,255])}},
    putImageData({data}){canvas.pixels=[...data]}
@@ -1198,8 +1199,32 @@ test('players face their target, flinch, recover and collapse across all 16 aim 
   for(const pose of [impact,brace,recover,...frames.slice(0,4)])assert.deepEqual(pose.face,idle.face);
   assert.equal(frames[4].face,undefined);
   assert.deepEqual(frames.map(c=>Math.floor(c.tile/5)),[6,8,9,10,11]);
+  const sequence=Array.from({length:22},(_,tick)=>fall(tick/30));
+  const poses=sequence.map(c=>JSON.stringify([c.bodyParts,c.transforms]));
+  assert.equal(new Set(poses).size,22);
+  assert.equal(fall(.699),sequence[20]);
+  assert.equal(fall(.7),sequence[21]);
   assert.equal(fall(7.9),frames[4]);
   assert.ok(frames.every(c=>c.layers.includes(sideWeapon(1))))
+ }
+});
+
+test('fallen pilots release each weapon, bounce once and leave it at rest',t=>{
+ const {model}=playerCanvas(t);
+ testMap(2);
+ for(const gun of slots){
+  const drop=tick=>model(3,0,0,false,-1,suit,gun,1,{lifetime:10,t:10-tick/30});
+  const first=drop(0),impact=drop(11),bounce=drop(14),rest=drop(21);
+  assert.ok(first.heights.every(y=>y<80));
+  assert.equal(impact.heights.at(-1),112);
+  assert.ok(bounce.heights.at(-1)<112);
+  assert.deepEqual(rest.positions,gun===5?[57,135]:[135]);
+  assert.ok(rest.heights.every(y=>y===112));
+  assert.equal(drop(90),rest);
+  if(gun===5){
+   assert.ok(impact.heights[0]<112);
+   assert.equal(drop(13).heights[0],112)
+  }
  }
 });
 

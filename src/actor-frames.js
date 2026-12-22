@@ -7,4 +7,9 @@ export const actorFacings=Array.from({length:16},(_,turn)=>{
 });
 export function actorFacing(theta){return actorFacings[Math.round(theta*8/Math.PI)&15]}
 export function strideFrame(phase){return Math.floor(phase*2)&7}
-export function fallFrame(age){return age<.2?0:age<.35?1:age<.5?2:age<.7?3:4}
+// The same elapsed-time clock drives pilots and monsters. Late frames
+// catch up directly, then reuse the resting pose until the remains expire.
+export const fallTicks=[0,6,11,15,21];
+export function fallFrame(age){
+ return Math.max(0,Math.min(fallTicks[4],Math.floor(age*30+1e-8)))
+}

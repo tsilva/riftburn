@@ -1,4 +1,4 @@
-import {actorFacings,actorFacing,strideFrame,fallFrame} from './actor-frames.js';
+import {actorFacings,actorFacing,strideFrame,fallFrame,fallTicks} from './actor-frames.js';
 import {equipment,sideWeapon,swing} from './armory.js';
 // Leave space outside the 160 x 128 body tile for barrels and muzzle flashes.
 const poseWidth=192,poseHeight=128;
@@ -80,10 +80,76 @@ function drawStride(g,armor,paint,{row,push=false},column,legsOnly=false){
  if(!legsOnly)crop(0,0,160,65);
  g.restore()
 }
-function suitPose(actor,step,air,shot,blade,motion){
- if(actor?.lifetime!=null){
-  return [6,8,9,10,11][fallFrame(actor.lifetime-actor.t)]
+// Key the pelvis separately from the helmet. The brace drawing bridges
+// the long drop from standing to kneeling. The last two samples let the
+// shoulders rebound against the floor before the prone painting holds.
+const fallKeys=[
+ // tick, armor row, hip height, helmet pitch
+ [fallTicks[0],6,68,-.4],[3,7,78,.45],[fallTicks[1],8,94,.45],
+ [fallTicks[2],9,89,-.4],[fallTicks[3],10,104,-.55],[19,11,110,-1.3]
+];
+const proneAnchor=[80,98,53,98,40,99,48,98,80,98];
+const pilotFalls=Array.from({length:fallTicks[4]+1},(_,tick)=>{
+ const i=fallKeys.findLastIndex(([start])=>tick>=start);
+ const a=fallKeys[i],b=fallKeys[i+1]??a;
+ const u=a===b?0:(tick-a[0])/(b[0]-a[0]);
+ // Accelerate into the floor, then let the armor settle.
+ const t=i===4?u*u:u*u*(3-2*u);
+ const key=b[1]!==11&&t>=.5?b:a;
+ return {tick,a,b,t,key,row:key[1]}
+});
+
+function drawPilotFall(g,armor,paint,suit,fall,column,turn,anchor){
+ const {tick,a,b,t,key,row}=fall;
+ const tile=armor.body(paint,row*5+column);
+ const mix=(x,y)=>x+(y-x)*t;
+ const head=(k,axis)=>anchor(suitPoses[k[1]][0]??proneAnchor,axis);
+ const side=column>0&&column<4;
+ const recoil=Math.sin(Math.PI*Math.min(1,tick/6));
+ const rock=Math.sin(Math.PI*Math.max(0,Math.min(1,(tick-6)/9)));
+ const bounce=tick===19?-2:tick===20?3:0;
+ const x=mix(head(a,0),head(b,0))-80+(side?-4:3)*recoil+(side?5:-4)*rock;
+ const y=mix(head(a,1),head(b,1))-3*recoil-4*rock-bounce;
+ const hip=Math.round(mix(a[2],b[2])-bounce*.5);
+ const shift=x-(head(key,0)-80),belt=shift*.35;
+ // Join the chest and legs at the same belt line. The soles stay on
+ // pixel 121, even through a half turn or a hard landing.
+ function band(top,bottom,from,to,dx0,dx1){
+  const shear=(dx1-dx0)/(bottom-top),scale=(to-from)/(bottom-top);
+  g.save();
+  g.transform(1,0,shear,scale,dx0-top*shear,from-top*scale);
+  if(turn)turn.body.draw(g,tile,0,bottom-top,bottom-top,top);
+  else g.drawImage(tile,0,top,160,bottom-top,-80,top,160,bottom-top);
+  g.restore()
  }
+ const height=key[2]-head(key,1);
+ const chestScale=Math.max(.7,Math.min(1.3,(hip-y)/height));
+ const offset=belt+(shift-belt)*key[2]/height;
+ const ankle=(121-hip)/(121-key[2]);
+ function body(){
+  band(key[2],128,hip,121+7*ankle,belt,-7*belt/(121-key[2]));
+  band(0,key[2],hip-key[2]*chestScale,hip,offset,belt)
+ }
+ // In profile the boots swing out from under the knees. Unfold the
+ // forward half of the seated drawing without pulling the shoulders.
+ if(side&&row===10&&tick<=15){
+  for(const forward of [false,true]){
+   g.save();
+   g.beginPath();g.rect(forward?0:-96,0,96,128);g.clip();
+   if(forward)g.scale(1-.055*(16-tick)**2,1);
+   body();
+   g.restore()
+  }
+ }else body();
+ // The prone tile has a painted head. Keep the chosen avatar attached
+ // to the collar until the shoulders actually touch down.
+ if(row!==11){
+  g.translate(x,y);
+  drawHead(g,armor,suit,paint,row,column,turn,mix(a[3],b[3]))
+ }
+}
+
+function suitPose(actor,step,air,shot,blade,motion){
  if(actor&&(actor.immune??0)<=0){
   if(actor.hurt>0)return Math.abs(Math.sin(actor.hitAngle??0))>.5?14:6;
   if(actor.hitAngle!=null&&actor.hurt>-.14)return actor.hurt>-.07?7:15
@@ -113,8 +179,8 @@ function shell(width,size,radius,depth,step,scale=1,center=0){
   }else strips.push({x:i,sw:4,left,dw:w});
   left=right
  }
- return {project,draw(g,image,start,sh,height){
-  for(const s of strips)g.drawImage(image,start+s.x,0,s.sw,sh,s.left,0,s.dw,height)
+ return {project,draw(g,image,start,sh,height,top=0){
+  for(const s of strips)g.drawImage(image,start+s.x,top,s.sw,sh,s.left,top,s.dw,height)
  }}
 }
 const suitTurns=actorFacings.slice(0,9).map(({column,yaw:step})=>{
@@ -148,7 +214,7 @@ function drawTurn(g,armor,paint,row,column,run,turn){
 // Front and profile come from the original strips. The other views share
 // one strip per avatar, including the four original pilots.
 const turnFrames=[null,0,null,1,2];
-function drawHead(g,armor,suit,palette,row,column,turn){
+function drawHead(g,armor,suit,palette,row,column,turn,pitch){
  let strip,frame=turnFrames[column];
  if(frame!=null)strip=armor.turns(palette,suit);
  else if(suit<4){
@@ -166,7 +232,8 @@ function drawHead(g,armor,suit,palette,row,column,turn){
   g.closePath();g.clip()
  }
  const side=column>0&&column<4;
- if(row===14)g.rotate(-.43);
+ if(side&&pitch!=null)g.rotate(pitch);
+ else if(row===14)g.rotate(-.43);
  else if(side&&bowed)g.rotate(.45);
  else if(side&&leanedBack)g.rotate(-.4);
  // All head sheets face left while the unmirrored body faces right.
@@ -183,13 +250,14 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor,
  // The rig and weapon profile share the last recoil position on frames
  // 6 and 7, then hold still. Keep every pump, shell and axe position.
  if(!blade&&gun!==0&&shot>=6)shot=shot<8?6:8;
- const pose=suitPose(actor,step,air,shot,blade,motion),fallen=actor?.lifetime!=null;
+ const fallen=actor?.lifetime!=null?pilotFalls[fallFrame(actor.lifetime-actor.t)]:null;
+ const pose=fallen?.row??suitPose(actor,step,air,shot,blade,motion);
  const run=runFrames[pose-suitPoses.length];
  const row=column===4&&run?.back?run.back:run?.row??pose;
  const lateral=row===14&&(view===0||view===8);
  // Positive theta points toward screen left, the atlas points right.
  const flip=lateral?(actor.hitAngle>0)!==(column===4):mirror;
- const key=[equipment[gun].theme,suit,palette[0],turn,flip,pose,fallen,gun,shot,dual&&shot>=0?hand:0].join('/');
+ const key=[equipment[gun].theme,suit,palette[0],turn,flip,pose,fallen?.tick,gun,shot,dual&&shot>=0?hand:0].join('/');
  const hit=cache.get(key);
  if(hit){
   cache.delete(key);cache.set(key,hit);
@@ -218,6 +286,7 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor,
  const lean=run?.pass?dir*Math.round((anchor(suitPoses[run.pass][0],0)-anchor(heads,0))/2):0;
  layers.push({x:poseWidth/2+lean,y:rise,z:0,draw(){
   g.scale(dir,1);
+  if(fallen)return drawPilotFall(g,armor,palette,suit,fallen,column,between,anchor);
   if(between)drawTurn(g,armor,palette,row,column,run,between);
   else if(run?.pass)drawStride(g,armor,palette,run,column);
   else g.drawImage(armor.body(palette,row*5+column),-80,0);
@@ -270,9 +339,21 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor,
   return [x+cross,down+drop-t*(.055+.036*kick),t-kick]
  }
  if(fallen){
-  for(const s of dual?[-1,1]:[1])layers.push({x:poseWidth/2+s*39,y:112,z:1,draw(){
-   g.scale(-s*.5,.45);g.drawImage(sideWeapon(gun,-1,0,s),-grip,-20)
-  }})
+  // Release from the impact grip, independently of the collapsing body.
+  // Stagger the two pistols and lose most of the energy on the first bounce.
+  const releaseGrip=suitPoses[6][1];
+  for(const s of dual?[-1,1]:[1]){
+   const age=Math.max(0,fallen.tick-(s<0?2:0));
+   const drop=Math.min(1,age/11),slide=Math.min(1,age/17);
+   const bounce=Math.max(0,1-((age-14)/3)**2);
+   const start=dir*(anchor(releaseGrip,0)-80)+(dual?s*18:0);
+   const x=poseWidth/2+start+(s*39-start)*slide*(2-slide);
+   const y=112-(117-anchor(releaseGrip,1))*(1-drop*drop)-7*bounce;
+   layers.push({x,y,z:1,draw(){
+    g.rotate(s*(.55*(1-drop)-.18*bounce));
+    g.scale(-s*.5,.45);g.drawImage(sideWeapon(gun,-1,0,s),-grip,-20)
+   }})
+  }
  }else if(blade){
   const cut=swing(shot);
   // Carry the axe outboard of the helmet until the swing crosses the chest.

@@ -1,4 +1,4 @@
-import {actorFacings,actorFacing,strideFrame,fallFrame} from './actor-frames.js';
+import {actorFacings,actorFacing,strideFrame,fallFrame,fallTicks} from './actor-frames.js';
 
 // Profiles and hands follow keyboard order, with the two pistols separate.
 export const regions=[
@@ -87,17 +87,12 @@ function motionSample(actor,id,tier,frame,clock,phase){
  return Math.max(0,Math.min(count-1,Math.floor(t*count)))
 }
 
-// Keep the same five landmarks as the pilot fall. At 30 Hz the monster
-// reaches its resting drawing after 21 intervals. Sample by elapsed time
-// so skipped updates and late corpse snapshots don't restart a fall.
-const fallRate=30,restTick=21;
-const fallStages=Array.from({length:restTick+1},(_,tick)=>fallFrame(tick/fallRate));
-const fallTicks=[0,1,2,3,4].map(stage=>fallStages.indexOf(stage));
 function fallPoses(views,id,column){
  // Rear impacts on the packed sheets face left. Keep the final wreck
  // facing the same way when it changes to the common resting drawing.
  views[18][0].reverseWreck=id>=3&&column>=3;
- return fallStages.map((stage,tick)=>{
+ return Array.from({length:fallTicks[4]+1},(_,tick)=>{
+  const stage=fallTicks.findLastIndex(start=>tick>=start);
   const a=fallTicks[stage],b=fallTicks[stage+1];
   const t=b?(tick-a)/(b-a):0;
   const from=views[14+stage][0],to=views[15+stage]?.[0];
@@ -143,10 +138,7 @@ function enemyViews(sheet,id){
   const bearing=Math.atan2(viewer.y-actor.y,viewer.x-actor.x);
   const {turn,column}=actorFacing(actor.angle-bearing);
   const {views,falls}=poses[tier-1][turn];
-  if(actor.lifetime!=null){
-   const tick=Math.floor((actor.lifetime-actor.t)*fallRate+1e-8);
-   return falls[Math.max(0,Math.min(restTick,tick))]
-  }
+  if(actor.lifetime!=null)return falls[fallFrame(actor.lifetime-actor.t)];
   const frame=enemyFrame(actor,tier,clock,phase);
   const variants=views[frame];
   const sample=motionSample(actor,id,tier,frame,clock,phase);
