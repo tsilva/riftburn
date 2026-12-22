@@ -57,20 +57,17 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
   g.restore()
  }
 
- // Sample the scene already drawn behind this fighter. Keep the distortion
- // inside the animated suit silhouette and the caller's wall clip.
+ // Shift one block of background behind the intact suit silhouette.
  const mask=surface(96,128);
  function cloak(g,img,x,y,w,h,t){
   x-=w/2;y-=h/2;
   mask.clearRect(0,0,96,128);
-  for(let i=0;i<32;i++){
-   const shift=sin(i*.51+t*6)*.035+cos(i*.22-t*4)*.025;
-   mask.drawImage(g.canvas,x+w*shift,y+h*i/32,w,h/32,0,i*4,96,4)
-  }
+  const shift=[3,4,3,2,-2,-3,-4,-3][Math.floor(t*12)&7];
+  mask.drawImage(g.canvas,x+w*shift/96,y,w,h,0,0,96,128);
   mask.globalCompositeOperation='destination-in';
   mask.drawImage(img,0,0,96,128);
   mask.globalCompositeOperation='source-over';
-  g.save();g.imageSmoothingEnabled=true;g.filter='blur(1.3px)';
+  g.save();g.imageSmoothingEnabled=false;
   g.shadowColor='#adffec66';g.shadowBlur=3;
   g.drawImage(mask.canvas,x,y,w,h);g.restore()
  }

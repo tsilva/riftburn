@@ -4,7 +4,9 @@ export function drawCable(g,w,h,point,c,glow,glove){
  if(!c)return;
  const s=h/310,age=c.age,cast=Math.min(1,age/c.cast),pull=Math.max(0,age-c.cast);
  const ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)};
- const wind=ease(age/.105),brace=ease(pull/.145),drop=ease((pull/c.reel-.76)/.28);
+ // The fist has held poses while the tip stays on its world trajectory.
+ const hand=Math.floor(age*25)/25,tension=Math.max(0,hand-c.cast);
+ const wind=ease(hand/.105),brace=ease(tension/.145),drop=ease((tension/c.reel-.76)/.28);
  const x=w*.29+s*(-39+63*wind-34*brace-13*drop);
  const y=h+s*(15-95*wind+23*brace+116*drop);
  const ink='#100e19',hot='#ffbb4a';

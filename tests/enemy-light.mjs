@@ -6,7 +6,7 @@ import arenas from '../src/arenas.json' with {type:'json'};
 import assert from 'node:assert/strict';
 import {createEnemyLighting} from '../src/enemy-light.js';
 import {poseEnemy} from '../src/enemy-motion.js';
-import {actorFacings} from '../src/actor-frames.js';
+import {actorFacings,fallTicks} from '../src/actor-frames.js';
 import {mapSprites} from '../src/map-art.js';
 
 test('all newer enemies have 59 distinct silhouettes in the shipped WebPs',t=>{
@@ -135,7 +135,7 @@ test('native shading reuses a tile across mirrored views and sizes, never across
  }
 });
 
-test('quarter steps cache contour pairs without modifying the original pose',()=>{
+test('half steps reuse one lit drawing without modifying the original pose',()=>{
  let reads=0;
  const draw=createEnemyLighting((w,h)=>{
   const c=surface(w,h);
@@ -150,50 +150,38 @@ test('quarter steps cache contour pairs without modifying the original pose',()=
  });
  const art=mapSprites(0,{width:3200},{},surface);
  const frame=anim=>art.enemy({x:0,y:0,angle:0,anim,burst:-1,immune:0},{x:1,y:0},1);
- const half=draw.prepare(frame(.25),0);
+ const half=draw.prepare(frame(.5),0);
  const full=draw.prepare(frame(0),0);
- assert.equal(reads,2);
+ assert.equal(reads,1);
  assert.notEqual(half.data,full.data);
  assert(full.data.every((v,i)=>i%4!==3||v===255));
  assert(half.data.some((v,i)=>i%4===3&&v===0));
  draw.prepare(frame(2),0);
- assert.equal(reads,3)
+ assert.equal(reads,2)
 });
 
-test('enemy projection preserves turned rows, independent steps, wing lift and recoil',()=>{
- const width=160,height=128;
- const scratch={source:new Uint32Array(width*height),body:new Float32Array(width+1),
-  waist:new Float32Array(width+1),sole:new Float32Array(width+1)};
- const tile=Uint32Array.from({length:width*height},(_,i)=>(i+1)*124327);
- for(const {column,view,yaw} of actorFacings.slice(0,9)){
-  if(!yaw)continue;
-  const pixels=tile.slice();
-  const project=poseEnemy({width,height,tier:4,column,view,yaw,frame:0},2,pixels,scratch);
-  const expected=new Uint32Array(tile.length);
-  for(let y=0;y<height;y++){
-   let left=Math.max(0,Math.round(project(0,y)[0]));
-   for(let x=0;x<width;x++){
-    const [edge,row]=project(x+1,y);
-    assert.equal(row,y);
-    const right=Math.min(width,Math.round(edge));
-    while(left<right)expected[y*width+left++]=tile[y*width+x]
+test('stride, attack and fall frames keep every part of a drawing rigid',()=>{
+ const width=160,height=128,scratch={source:new Uint32Array(width*height)};
+ const tile=new Uint32Array(width*height);
+ for(let y=16;y<120;y++)for(let x=28;x<132;x++)tile[y*width+x]=0xff000000+y*width+x;
+ for(const facing of actorFacings.slice(0,9))for(const tier of [1,2,4,5]){
+  for(const [frame,motion] of [[0,0],[1,0],[5,0],[10,4],[11,1],[12,0],[14,1],[15,1],[17,1],[18,0]]){
+   const pixels=tile.slice();
+   const project=poseEnemy({width,height,tier,...facing,frame,motion},2,pixels,scratch);
+   const distance=([x,y],[u,v])=>Math.hypot(u-x,v-y);
+   for(const [x,y] of [[35,26],[80,48],[58,93]]){
+    const p=project(x,y),q=project(x+34,y),r=project(x,y+21);
+    assert(Math.abs(distance(p,q)-34*Math.cos(facing.yaw*Math.PI/8))<1e-6);
+    assert(Math.abs(distance(p,r)-21)<1e-6);
+    const color=pixels[Math.round(p[1])*width+Math.round(p[0])]&0xffffff;
+    assert(distance([x,y],[color%width,Math.floor(color/width)])<=Math.SQRT2)
    }
+   if(!facing.yaw&&(frame===0||frame===18))assert.deepEqual(pixels,tile)
   }
-  assert.deepEqual(pixels,expected)
- }
- // Reference pixels from projecting each texel independently. Cover
- // both sides of the hip, flying and drifting enemies, recoil and falls.
- for(const [id,tier,view,frame,expected] of [
-  [0,1,3,1,3486065131],[0,2,6,3,26501940],[2,4,7,5,2135164161],
-  [1,3,2,7,1489981761],[1,4,3,12,1387303919],[2,5,5,14,2121373633]
- ]){
-  const pixels=tile.slice();
-  poseEnemy({width,height,tier,...actorFacings[view],frame},id,pixels,scratch);
-  assert.equal(crc32(new Uint8Array(pixels.buffer)),expected)
  }
 });
 
-test('all sixteen directions render complete strides, combat poses and 22 distinct fall poses',()=>{
+test('all sixteen directions render complete strides, combat poses and nine distinct fall poses',()=>{
  // Give each source tile an asymmetric texture. Compare the resulting
  // pixels so duplicate poses cannot pass by using different cache keys.
  function textured(w,h){
@@ -213,11 +201,11 @@ test('all sixteen directions render complete strides, combat poses and 22 distin
  for(const id of [0,1,2,3,4,5]){
   const art=mapSprites(id,{width:3200},{},surface);
   for(let tier=1;tier<=5;tier++){
-   const steps=16;
+   const steps=8;
    const states=[
     ...Array.from({length:steps},(_,i)=>({anim:i*4/steps})),
     {burst:tier>=4?-.12:-.20},{hurt:-.03},{windup:.3},{burst:.095},{burst:tier>=4?-.02:-.08},{hurt:.1},
-    ...Array.from({length:22},(_,tick)=>({lifetime:8,t:8-tick/30}))
+    ...fallTicks.map(tick=>({lifetime:8,t:8-tick/30}))
    ];
    const seen=new Set();
    for(let turn=0;turn<16;turn++)for(const [i,state] of states.entries()){
@@ -280,18 +268,18 @@ test('attack poses track windup, impact, repeated shots and recovery',()=>{
    assert(poses.every(img=>img.frame===frame));
    assert.equal(new Set(poses.map(img=>img.motion)).size,count)
   }
-  sequence(10,12,t=>pose(2,{strike:{kind,age:(t-1)*wind}}));
-  sequence(11,12,t=>pose(2,{strike:{kind,age:t*hit}}));
-  sequence(10,12,t=>pose(3,{laser:{at:2+laser*(1-t)}}));
+  sequence(10,5,t=>pose(2,{strike:{kind,age:(t-1)*wind}}));
+  sequence(11,Math.min(5,Math.round(hit*15)),t=>pose(2,{strike:{kind,age:t*hit}}));
+  sequence(10,5,t=>pose(3,{laser:{at:2+laser*(1-t)}}));
   assert.equal(pose(2,{strike:{kind,age:0}}).motion,0);
   for(const tier of [3,4,5]){
    const strike=tier===3?.11:.075,recoil=tier===3?.13:.09;
-   sequence(11,12,t=>pose(tier,{burst:.095-t*strike}));
-   sequence(12,4,t=>pose(tier,{burst:.095-strike-t*recoil}));
-   sequence(8,3,t=>pose(tier,{burst:.095-strike-recoil-t*(.2-recoil)}))
+   sequence(11,tier===3?2:1,t=>pose(tier,{burst:.095-t*strike}));
+   sequence(12,tier===3?2:1,t=>pose(tier,{burst:.095-strike-t*recoil}));
+   sequence(8,tier===3?1:2,t=>pose(tier,{burst:.095-strike-recoil-t*(.2-recoil)}))
   }
   if(id===2){
-   for(const [phase,frame,start,length,count] of [['prime',10,-.5,.5,12],['burn',11,0,1.2,12],['vent',12,1.2,.85,4]]){
+   for(const [phase,frame,start,length,count] of [['prime',10,-.5,.5,5],['burn',11,0,1.2,5],['vent',12,1.2,.85,3]]){
     sequence(frame,count,t=>pose(3,{torch:{phase,at:2-start-t*length}}))
    }
    assert.equal(pose(2,{strike:{kind,age:-.01}}).pose,7);

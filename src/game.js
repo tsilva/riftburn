@@ -5475,7 +5475,7 @@ function riftPixel(rift,x,y){
 // Cut the rising sprite at the projected floor, then release the mask as
 // the rim closes so the last pose matches the living sprite at any pitch.
 function drawRift(img,x,y,size,baseY,rift){
- const {t,open}=rift,rise=clamp((t-.18)/.77),lift=rise*rise*(3-2*rise);
+ const {t,open}=rift,rise=floor(10*clamp((t-.18)/.77))/10,lift=rise*rise*(3-2*rise);
  if(open>0){
   // Let the airborne glow fade to zero at the floor instead of slicing it
   // in half with the depth mask. The ring supplies its own light below.
@@ -6193,7 +6193,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   // The painted windup already crouches. Keep the feet and claw span fixed.
   const height=heights[tier];
   const phase=tier&&room?.motion?room.motion.phase(q):q.anim;
-  const hover=tier===4?.09+.035*sin(phase):0;
+  const hover=tier===4?.09+.035*sin(floor(phase*2)/2):0;
   const sprite=q.peer?null:currentArt.enemy(q,m,tier,clock,phase);
   const blast=charged&&inBlast(m,q);
   if(blast)close=true;
@@ -6208,15 +6208,14 @@ function renderView(m,look,quality,preparedCells,preview=false){
  if(stains)for(const part of stains.halves){
   if(part.age<=.125)continue;
   const img=part.img??=currentArt.half(part);
-  const u=part.progress,unit=heights[part.tier]/128;
+  const u=floor(part.progress*10)/10,unit=heights[part.tier]/128;
   const flip=img.width>img.height*1.25;
   const turn=part.side*u*(flip?Math.PI:Math.PI/2);
-  const squash=1-.34*clamp((u-.72)/.28);
   const c=abs(cos(turn)),s=abs(sin(turn));
-  const width=img.width*c+img.height*s,height=(img.width*s+img.height*c)*squash;
+  const width=img.width*c+img.height*s,height=img.width*s+img.height*c;
   const alpha=clamp((part.age-.125)/.065)*clamp(10-part.age);
   project(part,part.z+part.lift+height*unit/2,height*unit,img,
-   {shadow:true,aspect:width/height,half:{turn,squash,height,alpha}})
+   {shadow:true,aspect:width/height,half:{turn,height,alpha}})
  }
  for(const p of corpses){
   // Keep the living scale throughout the collapse. Airborne bodies
@@ -6423,7 +6422,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   g.globalAlpha=half.alpha;
   g.beginPath();g.ellipse(X,baseY,wide*.42,wide*.075,0,0,TAU);g.fillStyle='#10091496';g.fill();
   const scale=s/half.height;
-  g.translate(X,Y);g.scale(scale,scale*half.squash);g.rotate(half.turn);
+  g.translate(X,Y);g.scale(scale,scale);g.rotate(half.turn);
   drawSprite(img,0,0,img.width,img.height);
   g.restore();continue
  }

@@ -1,4 +1,4 @@
-import {motionRise,motionRamp} from './power-motion.js';
+import {motionRise,motionRamp,poseTime} from './power-motion.js';
 
 const duration={health:.48,armor:.46,ammo:.39};
 // The reload sheet is indexed by pose, independently of weapon slot.
@@ -170,7 +170,7 @@ export function createSupplyMotion(collectibles){
   if(!motion||blocked||event.gun!==gun||motion.now-start>=duration[event.kind]+(gun===5&&!reserve?.12:0)){
    start=null;return null
   }
-  const age=motion.now-start;
+  const age=poseTime(motion.now-start);
   if(reserve)return {pack:packMotion(collectibles.ammo[event.item],age)};
   return {gesture(g,x,bottom,scale,weight,draw,paint,reload,ammoColor){
    const right=supplyPose(gun,1,age,event.kind,weight);

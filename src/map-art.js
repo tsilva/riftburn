@@ -60,46 +60,38 @@ const strikeWindows={
  pip:[.26,.16],tine:[.65,.9],'the-widow':[.36,.5,true],
  tick:[.24,.2],pendulum:[.65,.32],orrery:[0,.22,true],'the-astronomer':[.18,.52]
 };
-const samples=[2,2,2,2,2,2,2,2,3,1,12,12,4,1,1,1,1,1,1];
+const samples=[1,1,1,1,1,1,1,1,2,1,5,5,3,1,1,1,1,1,1];
 const chargeTimes=[.7,.7,.7,.65,.6,.75];
-function motionSample(actor,id,tier,frame,clock,phase){
- if(frame<8)return Math.floor(phase*4)&1;
+function motionSample(actor,id,tier,frame,clock){
  if(samples[frame]===1)return 0;
- let t;
+ let t,duration,minimum=1;
  if(actor.strike){
   const {age,kind}=actor.strike;
   const [wind,hit,repeat]=strikeWindows[kind];
   // Each discharge in a volley gets its own kick. Quantized network
   // timestamps can fall just short of an exact multiple of the interval.
+  duration=age<0?wind:hit;
+  if(repeat&&age>=0)minimum=2;
   const beat=age/hit;
   t=age<0?1+age/wind:repeat?beat-Math.floor(beat+1e-8):beat
  }else if(actor.torch){
   const age=clock-actor.torch.at;
-  t=frame===10?1+age/.5:frame===11?age/1.2:(age-1.2)/.85
+  duration=frame===10?.5:frame===11?1.2:.85;
+  t=(frame===10?age+.5:frame===11?age:age-1.2)/duration
  }else if(frame===10){
   const left=actor.windup||((actor.laser?.at??actor.charging)-clock);
-  t=1-left/(actor.windup?.3:chargeTimes[id])
+  duration=actor.windup?.3:chargeTimes[id];
+  t=1-left/duration
  }else{
   const age=.095-actor.burst,strike=strikeTime(tier),recoil=tier>=4?.09:.13;
-  t=frame===11?age/strike:frame===12?(age-strike)/recoil:(age-strike-recoil)/(.2-recoil)
+  duration=frame===11?strike:frame===12?recoil:.2-recoil;
+  t=(frame===11?age:frame===12?age-strike:age-strike-recoil)/duration
  }
- const count=samples[frame];
- return Math.max(0,Math.min(count-1,Math.floor(t*count)))
-}
-
-function fallPoses(views,id,column){
- // Rear impacts on the packed sheets face left. Keep the final wreck
- // facing the same way when it changes to the common resting drawing.
- views[18][0].reverseWreck=id>=3&&column>=3;
- return Array.from({length:fallTicks[4]+1},(_,tick)=>{
-  const stage=fallTicks.findLastIndex(start=>tick>=start);
-  const a=fallTicks[stage],b=fallTicks[stage+1];
-  const t=b?(tick-a)/(b-a):0;
-  const from=views[14+stage][0],to=views[15+stage]?.[0];
-  const key=t<=.5?from:to;
-  return {...key,sample:tick,motion:stage+t,
-   neighbor:t===0?null:t<=.5?to:from,travel:Math.min(t,1-t)}
- })
+ // Rapid volleys need a readable contact frame even at 60+ Hz.
+ // Shorten the sequence, always keeping its first and last drawings.
+ const count=samples[frame],beats=Math.min(count,Math.max(minimum,Math.round(duration*15)));
+ const beat=Math.max(0,Math.min(beats-1,Math.floor(t*beats)));
+ return beats===1?0:Math.round(beat*(count-1)/(beats-1))
 }
 
 function enemyViews(sheet,id){
@@ -111,37 +103,30 @@ function enemyViews(sheet,id){
    const ram=id===2&&row===1&&!column&&(frame===10||frame===11);
    return Array.from({length:ram?2*count:count},(_,index)=>{
     const sample=index%count;
-    const step=frame*2+sample;
-    const key=Math.round(step/4)&3;
+    const key=frame>>1;
     const pose=frame<8?(id<3&&column?paintedSteps[key]:key):keys[frame-8]+(index>=count?1:0);
     const tile=row*60+(column?15+(column-1)*11+pose:pose);
     const brow=row===4&&frame<14&&brows[id][column];
     return {sheet,tier:row+1,column,pose,frame,view,yaw,flip,brow,sample:index,
-     motion:count===1?null:frame<8?step*Math.PI/8:sample/(count-1),
+     motion:sample,
      x:tile%20*cellWidth,y:Math.floor(tile/20)*cellHeight,
      width:cellWidth,height:cellHeight}
    })
   })
-  // Each painted in-between follows the nearest of the four drawings
-  // toward its neighbor, including the wrap from the last step to first.
-  if(id<3)for(let step=0;step<16;step++){
-   const offset=step%4;
-   if(!offset)continue;
-   const near=views[step>>1][step&1];
-   const other=(Math.floor(step/4)+(offset===1?1:0))%4;
-   near.neighbor=views[other*2][0];
-   near.travel=offset===2?.5:.25
-  }
-  return {views,falls:fallPoses(views,id,column)}
+  // Alternate a painted stage with its follow-through.
+  const falls=fallTicks.map((_,i)=>({
+   ...views[14+(i>>1)][0],sample:i,motion:i%2
+  }));
+  return {views,falls}
  }));
  return (actor,viewer,tier,clock=0,phase=actor.anim)=>{
   const bearing=Math.atan2(viewer.y-actor.y,viewer.x-actor.x);
-  const {turn,column}=actorFacing(actor.angle-bearing);
+  const {turn}=actorFacing(actor.angle-bearing);
   const {views,falls}=poses[tier-1][turn];
   if(actor.lifetime!=null)return falls[fallFrame(actor.lifetime-actor.t)];
   const frame=enemyFrame(actor,tier,clock,phase);
   const variants=views[frame];
-  const sample=motionSample(actor,id,tier,frame,clock,phase);
+  const sample=motionSample(actor,id,tier,frame,clock);
   return variants[variants.length>samples[frame]&&actor.strike?sample+samples[frame]:sample]
  }
 }

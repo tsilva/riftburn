@@ -41,8 +41,13 @@ function impactSpray(g,w,h,t,bearing,ink){
  g.restore()
 }
 
+// Hold the windup longer than the cut. Pin contact and release to the
+// combat clock and leave time for the weight-dependent follow-through.
+const cutFrames=[0,.05,.09,.13,.16,.20,.24,.28,.315,.345,.38,.42,.44,.47,.50,.52,.54,.57,.595];
 // Camera space is 310 units high. Center the cut on the torso or hull.
 export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake,glow,ink,sleeve){
+ const elapsed=age;
+ age=cutFrames.findLast(t=>t<=elapsed)??0;
  const rise=(a,b)=>motionRise(age,a,b);
  const rush=motionRamp(age,0,.05,.14,.23),grab=rise(.09,.225);
  const pull=rise(.19,.29),release=rise(.44,.595);
@@ -86,7 +91,7 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
  }
  if(landed&&shake){
   // Snap into contact, then ease back as the grip opens.
-  const jolt=1-rise(.39,.49),scale=1+.09*jolt;
+  const jolt=1-motionRise(elapsed,.39,.49),scale=1+.09*jolt;
   g.transform(scale,0,0,scale,-9*jolt*Math.cos(bearing),-7*jolt*Math.sin(bearing))
  }
  // The world sprite hands off to the close-up as the dash reaches it.
@@ -181,5 +186,5 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
   g.restore()
  }
  g.restore();
- if(landed)impactSpray(g,w,h,age-.38,bearing,ink)
+ if(landed)impactSpray(g,w,h,elapsed-.38,bearing,ink)
 }

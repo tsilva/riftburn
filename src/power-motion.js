@@ -1,3 +1,8 @@
+// Sample only the drawing. Interrupts, gravity, aim and shot events
+// still use the full simulation clock, even on a missed frame.
+export function poseTime(seconds,fps=20){
+ return Math.floor(seconds*fps+1e-8)/fps
+}
 export function motionRise(t,a,b){
  const v=(t-a)/(b-a);
  return v<0?0:v>1?1:v*v*(3-2*v)
@@ -91,7 +96,7 @@ export function createPowerMotion(surface){
   if(!motion||blocked||event.gun!==gun||motion.now-start>=.8){
    start=null;return null
   }
-  const age=motion.now-start,{kind,color}=event;
+  const age=poseTime(motion.now-start),{kind,color}=event;
   return (g,x,bottom,scale,weight,draw)=>{
    layer??=surface(640,310);
    const dual=gun===5,sides=dual?[-1,1]:[1];
@@ -120,10 +125,8 @@ export function createPowerMotion(surface){
    layer.restore();
    if(phantom&&power){
     g.save();g.globalAlpha=1-.71*power;
-    for(let y=0;y<310;y+=4){
-     const offset=power*(6*Math.sin((y>>2)*.44+age*18)+2*Math.sin(y*4));
-     g.drawImage(layer.canvas,0,y,640,4,offset-320,y-310,640,4)
-    }
+    // The fading afterimages sell the cloak. Keep the current hand intact.
+    g.drawImage(layer.canvas,-320,-310);
     g.restore()
    }else g.drawImage(layer.canvas,-320,-310);
    pickupEffects(g,kind,color,age,gun,right,tips);

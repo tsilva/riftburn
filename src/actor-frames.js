@@ -7,9 +7,10 @@ export const actorFacings=Array.from({length:16},(_,turn)=>{
 });
 export function actorFacing(theta){return actorFacings[Math.round(theta*8/Math.PI)&15]}
 export function strideFrame(phase){return Math.floor(phase*2)&7}
-// The same elapsed-time clock drives pilots and monsters. Late frames
-// catch up directly, then reuse the resting pose until the remains expire.
-export const fallTicks=[0,6,11,15,21];
+// Held drawings on the original 30 Hz clock. Shorter exposures carry
+// the impact and weapon bounce. A late render skips straight to its cel.
+export const fallTicks=[0,3,6,9,11,13,15,18,21];
 export function fallFrame(age){
- return Math.max(0,Math.min(fallTicks[4],Math.floor(age*30+1e-8)))
+ const tick=Math.max(0,age*30+1e-8);
+ return fallTicks.findLastIndex(start=>tick>=start)
 }

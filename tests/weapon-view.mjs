@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createWeaponView,tintArmor,firingFrame} from '../src/weapon-view.js';
 import {createBlood} from '../src/blood.js';
 import arenas from '../src/arenas.json' with {type:'json'};
+import {fallTicks} from '../src/actor-frames.js';
 import {createAirMotion} from '../src/air-motion.js';
 
 import {model as playerModel,modelAspect,tintedSprites} from '../src/models.js';
@@ -94,7 +95,7 @@ test('enemy faces the target, shows its back to a pursuer and turns in sixteen s
   const {enemy}=testMap(id);
   // The newer rigs start at the first key in every column. Legacy
   // angled cycles start at the third key (the passing pose).
-  const start=id>=3?15:17,steps=16;
+  const start=id>=3?15:17,steps=8;
   const actor={x:5,y:2,angle:Math.PI,burst:-1,anim:0,immune:0};
   for(let view=0;view<16;view++){
    const facing=Math.min(view,16-view),column=[0,0,1,1,2,3,3,4,4][facing];
@@ -114,12 +115,12 @@ test('enemy faces the target, shows its back to a pursuer and turns in sixteen s
      assert.equal(firing.flip,pose.flip);
      assert.notEqual(firing,pose);
      const fall=age=>enemy({...actor,lifetime:8,t:8-age,hurt:1},observer,tier);
-     const fallen=Array.from({length:22},(_,i)=>fall(i/30));
-     assert.equal(new Set(fallen).size,22);
+     const fallen=fallTicks.map(tick=>fall(tick/30));
+     assert.equal(new Set(fallen).size,9);
      assert.equal(new Set(fallen.map(img=>img.pose)).size,5);
-     assert.equal(fall(.699),fallen[20]);
-     assert.equal(fall(.7),fallen[21]);
-     assert.equal(fall(7),fallen[21]);
+     assert.equal(fall(.699),fallen[7]);
+     assert.equal(fall(.7),fallen[8]);
+     assert.equal(fall(7),fallen[8]);
      assert(fallen.every(frame=>frame.flip===pose.flip&&!frame.brow))
     }
    }
@@ -135,8 +136,9 @@ test('movement, hit recovery, windup and volleys use the simulation timeline',()
  const {enemy}=testMap(0);
  const frame=(overrides,tier=5)=>enemy({x:0,y:0,angle:0,burst:-1,anim:0,immune:0,...overrides},{x:1,y:0},tier,2);
  const walk=Array.from({length:17},(_,i)=>frame({anim:i/4}));
- assert.equal(new Set(walk).size,16);
+ assert.equal(new Set(walk).size,8);
  assert.equal(walk[0],walk[16]);
+ for(let i=0;i<16;i+=2)assert.equal(walk[i],walk[i+1]);
  const hit=frame({hurt:.12}),shot=frame({burst:.095}),charged=frame({charging:2.1});
  assert.equal(frame({windup:.3}).frame,charged.frame);
  assert(frame({windup:.3}).motion<charged.motion);
@@ -385,6 +387,23 @@ test('timed magazines and legacy reloads animate on every map',()=>{
    assert.deepEqual(render(2,{mag,cool:0}),[])
   }
  }
+});
+
+test('recoil moves the upper barrel without changing its width',()=>{
+ const art=testMap(0);
+ const draw=createWeaponView((width,height)=>({
+  canvas:{width,height},drawImage(src){this.canvas.src=src},
+  getImageData(){return {data:[]}},putImageData(){}
+ }));
+ const widths=[];
+ const g=new Proxy({drawImage(img,sx,sy,sw,sh,x,y,w){
+  if((img.src??img)===art.hands[1]&&sy===0)widths.push(w)
+ }},{get:(target,key)=>target[key]??(()=>{})});
+ for(const burst of [-1,.095,.07,.045,0,-.045]){
+  draw(g,{gun:1,ammo:[0,12],burst},suit,158,0,320,313,1,()=>{})
+ }
+ assert.equal(widths.length,6);
+ assert.equal(new Set(widths).size,1)
 });
 
 test('the starting pistol rests low with part of its bracer visible and keeps its scale during recoil',()=>{
@@ -809,6 +828,21 @@ test('all seven weapons on each map sway more at a sprint and settle when ground
  }
 });
 
+test('held weapons use sixteen distinct poses per steady walk at high refresh rates',()=>{
+ testMap(0);
+ for(const gun of slots){
+  const render=movementView(gun),poses=new Set();
+  for(let i=0;i<256;i++){
+   const tip=render(strideAt(i/128,4.65));
+   if(i>=128)poses.add(JSON.stringify(tip))
+  }
+  assert.equal(poses.size,16);
+  const idle=movementView(gun);
+  assert.deepEqual(idle(flightAt(0)),idle(flightAt(.06)));
+  assert.notDeepEqual(idle(flightAt(.063)),idle(flightAt(.06)))
+ }
+});
+
 test('stride timing is frame independent and the pistols alternate on each step',()=>{
  testMap(1);
  for(const speed of [4.65,6.6]){
@@ -1104,8 +1138,8 @@ test('all avatars have 16 distinct armor and helmet views independent of the wea
    assert.equal(pose.flip,view>0&&view<8);
    bodies.add(JSON.stringify([pose.flip,pose.bodyParts]));
    helmets.add(JSON.stringify([pose.flip,pose.headParts]));
-   assert.equal(pose.bodyParts.length>1,!!(view%2));
-   assert.equal(pose.headParts.length>1,!!(view%2));
+   assert.equal(pose.bodyParts.length,1);
+   assert.equal(pose.headParts.length,1);
    const base=column===0||column===2,profile=column===2;
    const [strip,start]=base?(id<4?[-1,(id+(profile?4:0))*40]:[id-4,profile?40:0])
     :[id,{1:0,3:40,4:80}[column]];
@@ -1135,8 +1169,8 @@ test('human and AI pilots run through eight poses per cycle in every direction',
    for(const [i,frame] of frames.entries()){
     assert.equal(draw(4+i/2),frame);
     assert.equal(draw(i/2+.499),frame);
-    if(view%2)assert.ok(frame.bodyParts.length>5);
-    else assert.equal(frame.bodyParts.length,i%2===0?1:view%8===0?3:5);
+    const axial=view<=1||view>=15||Math.abs(view-8)<=1;
+    assert.equal(frame.bodyParts.length,i%2===0?1:axial?3:5);
     assert.deepEqual(frame.face,frames[0].face)
    }
    assert.equal(draw(.5,true),draw(1.5,true));
@@ -1225,15 +1259,20 @@ test('players face their target, flinch, recover and collapse across all 16 aim 
    assert.equal(idle.flip,i>0&&i<8)
   }
   const fall=age=>pose(angle,{...hit,lifetime:8,t:8-age});
-  const frames=[0,.25,.4,.6,.75].map(fall);
+  const frames=[0,.25,.4,.55,.75].map(fall);
   for(const pose of [impact,brace,recover,...frames.slice(0,4)])assert.deepEqual(pose.face,idle.face);
   assert.equal(frames[4].face,undefined);
   assert.deepEqual(frames.map(c=>Math.floor(c.tile/5)),[6,8,9,10,11]);
-  const sequence=Array.from({length:22},(_,tick)=>fall(tick/30));
-  const poses=sequence.map(c=>JSON.stringify([c.bodyParts,c.transforms]));
-  assert.equal(new Set(poses).size,22);
-  assert.equal(fall(.699),sequence[20]);
-  assert.equal(fall(.7),sequence[21]);
+  const sequence=fallTicks.map(tick=>fall(tick/30));
+  const poses=sequence.map(c=>JSON.stringify(c.bodyParts));
+  assert.equal(new Set(poses).size,9);
+  for(const [j,c] of sequence.entries()){
+   assert.equal(c.bodyParts.length,1);
+   assert.equal(c.transforms?.length??0,0);
+   assert.equal(fall((fallTicks[j]+1)/30),c)
+  }
+  assert.equal(fall(.699),sequence[7]);
+  assert.equal(fall(.7),sequence[8]);
   assert.equal(fall(7.9),frames[4]);
   assert.ok(frames.every(c=>c.layers.includes(sideWeapon(1))))
  }
@@ -1319,7 +1358,7 @@ test('drop overlays animate distinct shapes, balance canvas state and mask the a
  assert.equal(shapes.size,kinds.length);
  ops=[];const suit={};art.cloak(g,suit,120,100,45,75,.25);
  const images=ops.filter(([op])=>op==='drawImage').map(([,image])=>image);
- assert(images.slice(0,-2).every(source=>source===g.canvas));
+ assert.deepEqual(images.slice(0,-2),[g.canvas]);
  assert.equal(images.at(-2),suit);
  assert.notEqual(images.at(-1),suit);assert.equal(depth,0)
 });
@@ -1601,6 +1640,7 @@ test('both Glory Kill cuts split the frontal sprite on every map and tier',()=>{
     // Compare equal 40 ms windows along the actual direction of each cut.
     const at=t=>render(tier,t,move,t>=.38,false).blade;
     const contact=at(.38),resisted=contact-at(.42);
+    assert.equal(at(.419),contact);
     assert(resisted>0,'The blade keeps moving under load');
     assert(at(.34)-contact>5*resisted,'The blade catches on impact');
     assert(at(.48)-at(.52)>4*resisted,'The blade accelerates out of the cut');

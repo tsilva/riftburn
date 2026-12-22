@@ -5,7 +5,7 @@ export {createPilotMotion} from './pilot-motion.js';
 export {pickupFrames,equipArt,collectibleArt} from './armory.js';
 import {equipment,pumpTravel} from './armory.js';
 import {createAirMotion,airPose,airEffects} from './air-motion.js';
-import {motionRise,motionRamp,createPowerMotion} from './power-motion.js';
+import {motionRise,motionRamp,poseTime,createPowerMotion} from './power-motion.js';
 import {ammoHands,createSupplyMotion} from './supply-motion.js';
 const shotDuration=[.5,.32,.74,.66,.5,.32,.46];
 
@@ -73,7 +73,10 @@ function createStride(){
   amp+=(Math.min(1,speed/4.65)-amp)*blend;
   run+=(pace-run)*blend;
   previous=walk;time=now;
-  return {phase,amp,run}
+  // Sixteen holds per stride. Quantize the blend as well so the
+  // weapon stays still between footfalls at high refresh rates.
+  return {phase:poseTime(phase/(2*Math.PI),16)*2*Math.PI,
+   amp:Math.round(amp*16)/16,run:Math.round(run*16)/16}
  }
 }
 // Indexed by weapon ID. The heavier barrels trail each reversal, and
@@ -107,7 +110,7 @@ function createArrivalMotion(){
      player.burst>0||player.charge>0||player.mag?.[gun]===0||swap||gun!==event.gun){
    start=null;return null
   }
-  return {age:motion.now-start,respawn:event.respawn}
+  return {age:poseTime(motion.now-start,25),respawn:event.respawn}
  }
 }
 function arrivalPose(gun,side,{age,respawn}){
@@ -161,7 +164,7 @@ function breathLift(time){
 }
 function applyBreathing(carry,gun,side,now,gain,aim){
  const heft=weaponWeight[gun],dual=gun===5,blade=gun===6;
- const t=now-.095*heft-(dual&&side<0?.125:0);
+ const t=poseTime(now,16)-.095*heft-(dual&&side<0?.125:0);
  const phase=t*Math.PI/2,trail=breathLift(t-.19);
  const drift=.8*Math.sin(phase-.65)+.2*Math.sin(2*phase-.28);
  const dy=(-(4.25-1.6*heft)*breathLift(t)-(dual?side*.47*drift:0))*gain/viewScale;
@@ -251,6 +254,7 @@ function eject(g,gun,age){
 }
 // Strike, counter-swing and settle. The wrist follows the arm by 16 ms.
 function impactPose(gun,side,{angle,age,power},strength,brace,fatal){
+ age=poseTime(age,20);
  const right=power?Math.sin(angle):0,front=power?Math.cos(angle):0,dual=gun===5,blade=gun===6;
  const heft=weaponWeight[gun],near=side*right,lateral=Math.abs(right);
  const time=age-(dual?(fatal?.016:.012)*(1-near):0);
@@ -350,17 +354,16 @@ function drawCut(g,cuts,frame,paint,glow,carry,player,slamFlame){
  // advances the fire ring past frame three, even under a low ceiling.
  if(player?.pound){
   if(!player.air)frame=2.9; // Predicted landing, waiting for the arena.
-  else frame=player.vz>=0?player.vz*.12:Math.min(2.9,1+(-player.vz-11)*.5)
+  else frame=player.vz>=0?Math.round(player.vz)*.12:Math.min(2.9,1+(-Math.round(player.vz)-11)*.5)
  }else if(player?.slam&&frame>=0){
-  // Let the wave expand smoothly between the blade's sprite changes.
-  frame=frame<9?3+shotAge(6,player.burst)*16/shotDuration[6]*.8:-1
+  frame=frame<9?3+frame*.8:-1
  }
  if((player?.pound||player?.slam)&&frame>=0){
   // Drive the raised chain down the center, then recoil into the usual grip.
   const drop=motionRise(frame,0,3),bounce=motionRise(frame,3,9);
   const hand=paint(cuts[frame<2?1:frame<7?3:4]);
   const w=(frame<2?162:frame<7?248:142)*carry.depth*heldScale,h=w*hand.height/hand.width;
-  const lift=player.pound?motionRise(10-player.vz,0,9)*(1-drop):0;
+  const lift=player.pound?motionRise(10-Math.round(player.vz),0,9)*(1-drop):0;
   const x=86-66*drop+32*bounce,y=12+68*drop-62*bounce-44*lift;
   // The blade and gauntlet occlude the trail, shockwave and sparks.
   if(frame<10)slamFire(g,frame,glow,slamFlame);
@@ -449,12 +452,14 @@ function createSwitchMotion(){
   if(!change)return null;
   const t=now-change.start;
   if(t>=.37){change=null;return null}
-  return {...change,t,gun:t<lowerTime?change.from:next}
+  // The old sprite has to clear the HUD before the gun changes.
+  const out=t<lowerTime,pose=out?Math.round(t*25)/25:poseTime(t,25);
+  return {...change,out,t:pose,gun:out?change.from:next}
  }
 }
-function applySwitch(g,weapon,gun,side,carry,{from,to,t},paint){
+function applySwitch(g,weapon,gun,side,carry,{from,to,t,out},paint){
  const dual=gun===5,blade=gun===6,heavy=drawWeight[gun];
- const out=t<lowerTime,lag=dual&&side<0?.024:0;
+ const lag=dual&&side<0?.024:0;
  const clamp=v=>Math.min(1,Math.max(0,v));
  const age=t-lowerTime-lag;
  const u=clamp(out?t/(lowerTime-lag*.88):age/drawTime(gun));
@@ -644,7 +649,9 @@ function railGrips(g,weapon,paint,width,top,height,carry,t,bronze){
 }
 function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,charge,time,bronze){
  const {fire}=weapon,dual=gun===5,scatter=gun===0;
- const t=dual?(reload-(side===1?0:16))*1.65:reload;
+ // Each pistol starts its own loading sequence sixteen frames apart.
+ const t=Math.floor((dual?(reload-(side===1?0:16))*1.65:reload)+1e-8);
+ reload=Math.floor(reload+1e-8);
  const tilt=motionRamp(t,0,7,23,30),open=motionRamp(t,4,10,19,23);
  const close=motionRamp(t,17,20,20,23);
  const dip=dual?(side===1?motionRamp(reload,15,19,30,35):motionRamp(reload,0,3,14,18)):0;
@@ -689,22 +696,21 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
   else g.drawImage(hand,0,hand.height-6,hand.width,6,-width/2,wrist-1,width,85)
  }
  g.drawImage(hand,0,cut,hand.width,hand.height-cut,-width/2,seam,width,height-collar);
- const barrel=width*(1+slide*.055);
  if(gun===2&&age<6){
   const jaw=motionRamp(age,-1,1,2,6)*8;
   const hinge=height*.18;
   const lip=hinge-tip-jaw;
-  g.fillStyle='#461508';g.fillRect(-barrel*.22,lip,barrel*.44,jaw+1);
-  glow(0,lip+jaw*.5,barrel*.26,'#ff6300cc');
+  g.fillStyle='#461508';g.fillRect(-width*.22,lip,width*.44,jaw+1);
+  glow(0,lip+jaw*.5,width*.26,'#ff6300cc');
   for(let i=-2;i<=2;i++){
-   const x=i*barrel*.083;
+   const x=i*width*.083;
    g.fillStyle=i%2?'#dca366':'#ffe6ad';
    g.beginPath();g.moveTo(x-2,lip);g.lineTo(x,lip+Math.min(jaw+1,i%2?6:4));g.lineTo(x+2,lip);g.fill()
   }
-  g.drawImage(hand,0,0,hand.width,hand.height*.18,-barrel/2,-tip-jaw,barrel,hinge+.5);
-  g.drawImage(hand,0,hand.height*.18,hand.width,cut-hand.height*.18,-barrel/2,hinge-tip,barrel,collar-hinge+.5)
- }else g.drawImage(hand,0,0,hand.width,cut,-barrel/2,-tip,barrel,collar+.5);
- mechanism(g,gun,barrel,height,tip,age,charge,time,fire);
+  g.drawImage(hand,0,0,hand.width,hand.height*.18,-width/2,-tip-jaw,width,hinge+.5);
+  g.drawImage(hand,0,hand.height*.18,hand.width,cut-hand.height*.18,-width/2,hinge-tip,width,collar-hinge+.5)
+ }else g.drawImage(hand,0,0,hand.width,cut,-width/2,-tip,width,collar+.5);
+ mechanism(g,gun,width,height,tip,age,charge,time,fire);
  if(open>.12){
   g.save();g.translate(0,seam);breech(g,gun,width,action,fire,t>=18,glow);g.restore()
  }
@@ -781,8 +787,9 @@ export function createWeaponView(surface,collectibles,bronze,slamFlame){
   const age=shotAge(gun,burst);
   const loading=!player.dead&&gun===player.gun&&player.mag?.[gun]===0;
   // Rejoin a holstered reload at its current frame. Older arenas only send shot age.
-  const progress=weapon.blade?0:loading?1-player.cool/(reloadTime-Math.min(reloadStart[gun],reloadTime*.55)):
+  const reloadProgress=weapon.blade?0:loading?1-player.cool/(reloadTime-Math.min(reloadStart[gun],reloadTime*.55)):
    player.mag?-1:(age-reloadStart[gun])/(gun===5?.96:.78);
+  const progress=poseTime(reloadProgress,gun===5?35:30);
   if(change||swap||player.immune>0||player.dead||player.charge>0||progress>=1||
     player.mag&&!loading&&age>=shotDuration[gun])firing=false;
   else if(burst>0||weapon.blade||loading)firing=true;
@@ -791,7 +798,11 @@ export function createWeaponView(surface,collectibles,bronze,slamFlame){
   const stride=advance(fatal?null:motion);
   const flight=advanceFlight(player,arrival?null:motion);
   if(arrival)arrivalEffects(g,arrival,motion,false);
-  if(flight)airEffects(g,flight,motion.w,motion.h,weapon.theme);
+  if(flight){
+   airEffects(g,flight,motion.w,motion.h,weapon.theme);
+   for(const clock of ['elapsed','second','dash','landed'])flight[clock]=poseTime(flight[clock]);
+   flight.vz=Math.round(flight.vz)
+  }
   // Keep the stride running under the shot, then ease back into it.
   // Tracers, charge effects and the blade strike keep their original aim.
   const recovery=weapon.blade?.37:.2;
@@ -871,15 +882,15 @@ export function createWeaponView(surface,collectibles,bronze,slamFlame){
     carry.roll+=side*shock.roll;carry.depth*=shock.depth;
     if(!grappling&&brace&&(weapon.blade||gun===1)){
      const {sweep=0,turn=0}=shock;
-     const drop=fatal?1290*Math.max(0,fatal.age-.255+.052*right)**2:0;
+     const drop=fatal?1290*Math.max(0,shock.age-.255+.052*right)**2:0;
      angledGrip(g,paint(weapon.reload[0]),(-143+42*brace-24*hit*right-(42+52*right)*sweep-28*turn)/viewScale,
       (71-111*brace+6*hit*front-14*sweep+drop)/viewScale,119*(fatal?1+.07*hit*front:1)/viewScale,
       -.42+.52*brace-.26*hit*right-(.83+.41*right)*turn)
     }
    }
    const tip=weapon.blade?drawCut(g,weapon.cuts,frame,paint,glow,carry,player,slamFlame):
-    drawGun(g,weapon,gun,paint(side<0?weapon.leftHand:weapon.hand),live?frame:-1,live&&firing?age*20:Infinity,
-     firing?progress*(gun===5?35:30):-1,side,aim,paint,glow,carry,player.charge||0,motion?.now??0,bronze);
+    drawGun(g,weapon,gun,paint(side<0?weapon.leftHand:weapon.hand),live?frame:-1,live&&firing?Math.floor(age*20):Infinity,
+     firing?reloadProgress*(gun===5?35:30):-1,side,aim,paint,glow,carry,player.charge||0,motion?.now??0,bronze);
    g.restore();
    if(live)muzzle={x:x+side*scale*tip.x,y:bottom+scale*tip.y}
   }
