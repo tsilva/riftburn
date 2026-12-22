@@ -90,7 +90,11 @@ After you copy, the game checks that the clipboard contains the full arena link.
 
 Open the link, pick a nickname and select **Join private arena** to enter the same match. Anyone in the arena can press **Esc** or tap pause and choose **Invite Friends** to copy the link again. The match continues if its creator leaves. Once everyone leaves, the link expires. Anyone with the dashboard PIN can see the map, player count and invite code for each active private arena and can use the code to join.
 
-Private arenas are for human players only. With two or three players, respawns favor cover six to eleven meters from the nearest opponent so you can get back into the fight quickly. No monsters or AI pilots spawn, even if you play alone. Up to 20 private arenas can run at once, with up to 32 people per arena and 256 private players in total. Private matches never post High Scores. If the arena is full, wait for a spot and choose **Try Again**. If the link has expired, ask for a new one.
+You can try to start a private arena three times per minute from the same IP address. If you see **Rate Limited**, wait a minute or join a friend’s arena with their link. People on the same network may share this limit.
+
+A private arena closes after five minutes without gameplay, including time spent waiting for friends. Playing keeps the arena open for everyone. Staying in the menu or watching does not. If you see **Arena Idle**, return to the main menu and start a new arena to get a fresh link.
+
+Private arenas are for human players only. With two or three players, respawns favor cover six to eleven meters from the nearest opponent so you can get back into the fight quickly. No monsters or AI pilots spawn, even if you play alone. Up to 32 people can play privately across 20 arenas. All 32 can play in one arena. Private matches never post High Scores. If the arena is full, wait for a spot and choose **Try Again**. If the link has expired, ask for a new one.
 
 ## Enemy tiers
 

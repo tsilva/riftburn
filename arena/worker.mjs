@@ -124,7 +124,7 @@ const capacity=20,privateCapacity=32,arenaCount=10;
 // Keep the existing leaderboard's identity. Concurrent matches and their
 // input sessions accrue duration on this one object.
 const host=rooms=>rooms.get(rooms.idFromName('matchmaker'));
-const privateKeys='ABCDEFGHIJKLMNOPQRST',privateSeats=256;
+const privateKeys='ABCDEFGHIJKLMNOPQRST',privateSeats=32,privateIdleMs=5*60000;
 
 // Tied frags preserve existing records, then roster order within a round.
 // Live match standings have a separate tie-break.
@@ -169,6 +169,25 @@ function full(reason,protocol){
   return new Response(null,{status:101,webSocket:client,headers:protocol?{'Sec-WebSocket-Protocol':protocol}:{}});
 }
 
+// Drop bursts before forwarding the upgrade. The matchmaker repeats this
+// check because separate Worker isolates don't share their counters.
+const edgeCreates=new Map();
+function allowCreate(attempts,ip){
+  if(!ip)return false;
+  const cutoff=Date.now()-60000;
+  // Entries are ordered by most recent accepted attempt. Bound memory
+  // even when a burst arrives from many different addresses.
+  for(const [key,times] of attempts){
+    if(times.at(-1)>cutoff)break;
+    attempts.delete(key);
+  }
+  const recent=(attempts.get(ip)??[]).filter(time=>time>cutoff);
+  if(recent.length>=3||(!recent.length&&attempts.size>=4096))return false;
+  attempts.delete(ip);
+  attempts.set(ip,[...recent,Date.now()]);
+  return true;
+}
+
 // Forward only the join fields. Room selection and the primary
 // WebSocket upgrade happen together in one request to the shared object.
 async function connect(request,rooms,url){
@@ -183,6 +202,13 @@ async function connect(request,rooms,url){
     const valid=action==='legacy'?/^riftburn-[A-HJ-NP-Z2-9]{8}$/:
       /^(create|join)$/.test(action)?/^riftburn-[A-HJ-NP-Z2-9]{16}$/:null;
     if(!valid?.test(protocol))return new Response(null,{status:400});
+    // Legacy players can implicitly open a room. Explicit joins and
+    // read-only spectators can never create one.
+    if(action!=='join'&&params.get('watch')!=='1'){
+      const ip=request.headers.get('CF-Connecting-IP');
+      if(!allowCreate(edgeCreates,ip))return full('RATE LIMITED',protocol);
+      headers['X-Creator-IP']=ip;
+    }
     headers['Sec-WebSocket-Protocol']=protocol;
     query.set('action',action);
     query.set('watch',params.get('watch')==='1'?'1':'0');
@@ -297,6 +323,7 @@ export default {
 
 export class Crucible extends DurableObject {
   rooms=new Map();
+  creates=new Map();
   sessions=new Map();
   failures=[];
   openStats(pin){
@@ -451,7 +478,10 @@ export class Crucible extends DurableObject {
       if(!seat)return full();
     }else if(pathname==='/friends'){
       protocol=request.headers.get('Sec-WebSocket-Protocol');
-      seat=this.findSeat(protocol,searchParams.get('watch')==='1',searchParams.get('action'));
+      const watch=searchParams.get('watch')==='1',action=searchParams.get('action');
+      if(!watch&&action!=='join'&&!allowCreate(this.creates,request.headers.get('X-Creator-IP')))
+        return full('RATE LIMITED',protocol);
+      seat=this.findSeat(protocol,watch,action);
       if(seat.reason)return full(seat.reason,protocol);
     }else return new Response(null,{status:404});
     return this.rooms.get(String(seat.room)).play(seat.id,searchParams,protocol);
@@ -482,6 +512,17 @@ class Arena {
     this.ctx.waitUntil(this.host.recordScores(scores,category)
       .catch(()=>console.warn('High scores unavailable')));
   }
+  closeAll(idle=false){
+    for(const c of this.clients.values()){
+      if(idle)try{c.ws?.send(JSON.stringify({full:true,reason:'ARENA IDLE'}))}catch{}
+      try{c.ws?.close(idle?4003:1000)}catch{}
+    }
+    this.clients.clear();
+    clearInterval(this.timer);
+    this.dispose();
+    this.match=null;
+    this.invite=null;this.waiting=false;this.lastActivity=null;
+  }
   sync(){
     const participants=[...this.clients.values()].filter(p=>!p.watch);
     const active=participants.filter(p=>!p.pending);
@@ -492,35 +533,24 @@ class Arena {
       this.match=null
     }
     // A spectator or incomplete join cannot keep a vacated match alive.
-    if(!participants.length||(!active.length&&this.match&&participants[0].privateMatch)){
-      for(const [id,p] of this.clients){
-        this.clients.delete(id);
-        try{p.ws?.close(1000)}catch{}
+    if(!participants.length||(!active.length&&this.match&&participants[0].privateMatch))return this.closeAll();
+    const {privateMatch}=participants[0];
+    // A pending handshake reserves a seat but doesn't keep an empty
+    // public match alive or start its clock before the first player.
+    if(!active.length)return;
+    let saved;
+    if(!this.match){
+      if(!privateMatch){
+        this.scoreKey='pilots/'+active[0].room;
+        saved=this.ctx.storage.kv.get(this.scoreKey)
       }
+      this.match=createMatch(Date.now,privateMatch?undefined:(scores,category)=>this.publishScores(scores,category),
+        !privateMatch,()=>this.host.floor??0,active[0].room,event=>this.host.recordEvent(event));
+      this.last=Date.now();
+      if(privateMatch)this.lastActivity=this.last;
     }
-    if(this.clients.size){
-      const {privateMatch}=participants[0];
-      // A pending handshake reserves a seat but doesn't keep an empty
-      // public match alive or start its clock before the first player.
-      if(!active.length)return;
-      let saved;
-      if(!this.match){
-        if(!privateMatch){
-          this.scoreKey='pilots/'+active[0].room;
-          saved=this.ctx.storage.kv.get(this.scoreKey)
-        }
-        this.match=createMatch(Date.now,privateMatch?undefined:(scores,category)=>this.publishScores(scores,category),
-          !privateMatch,()=>this.host.floor??0,active[0].room,event=>this.host.recordEvent(event));
-        this.last=Date.now();
-      }
-      if(active.length>1)this.waiting=false;
-      this.match.roster(active.map(p=>[p.id,{suit:p.suit,color:p.color,nickname:p.nickname,random:p.random,impSeats:p.impSeats}]),saved);
-    }else{
-      clearInterval(this.timer);
-      this.dispose();
-      this.match=null;
-      this.invite=null;this.waiting=false;
-    }
+    if(active.length>1)this.waiting=false;
+    this.match.roster(active.map(p=>[p.id,{suit:p.suit,color:p.color,nickname:p.nickname,random:p.random,impSeats:p.impSeats}]),saved);
   }
   remove(id,code=1000){
     const c=this.clients.get(id);
@@ -536,6 +566,7 @@ class Arena {
   }
   frame(){
     const now=Date.now();
+    if(this.lastActivity!=null&&now-this.lastActivity>=privateIdleMs)return this.closeAll(true);
     for(const [id,c] of this.clients)if(now-c.last>(c.pending?5000:22000))this.remove(id,4000);
     if(!this.clients.size)return;
     if(![...this.clients.values()].some(p=>!p.pending&&!p.watch))return;
@@ -628,7 +659,7 @@ class Arena {
     }else if(secondary||c.sequence)return false;
     c.last=Date.now();
     if(Array.isArray(command)&&command[2]!==4)this.waiting=false;
-    this.match.input(id,command);
+    if(this.match.input(id,command)&&c.privateMatch)this.lastActivity=c.last;
     return true;
   }
   reserve(room,watch,privateMatch=false){

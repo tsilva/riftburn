@@ -145,14 +145,15 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,o
     let self,key;
     const timeout=()=>retry(ws,'RECONNECTING');
     timer=setTimeout(timeout,9000);
-    ws.onclose=()=>retry(ws,'RECONNECTING');
+    ws.onclose=event=>retry(ws,code&&event?.code===4003?'ARENA IDLE':'RECONNECTING');
     ws.onerror=timeout;
     ws.onmessage=({data})=>{
       if(closed||ws!==socket)return;
       let state;
       try{state=JSON.parse(data)}catch{return timeout()}
       if(state?.full){
-        const reason=state.reason==='NO PLAYERS'?'INVITE EXPIRED':state.reason==='ROOM FULL'?'ROOM FULL':'ROOMS BUSY';
+        const reason=state.reason==='NO PLAYERS'?'INVITE EXPIRED':
+          ['ROOM FULL','RATE LIMITED','ARENA IDLE'].includes(state.reason)?state.reason:'ROOMS BUSY';
         return retry(ws,code?reason:'ALL ARENAS FULL')
       }
       if(!self){

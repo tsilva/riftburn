@@ -235,6 +235,50 @@ test('one object handles both upgrades and scores without forwarding arbitrary f
   ])
 });
 
+test('creation has a rolling IP budget at the edge and across isolates on the matchmaker',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:100});
+  const forwarded=[],ip='192.0.2.1',protocol='riftburn-ABCDEFGHJKLMNPQR';
+  const ROOM={idFromName:name=>name,get:()=>({fetch(url,{headers}){
+    forwarded.push(headers);
+    return {status:101}
+  }})};
+  // Node's Response does not implement WebSocket upgrades.
+  globalThis.WebSocketPair=class{client={};server={accept(){},send:data=>this.client.sent=JSON.parse(data),close(){}}};
+  t.after(()=>delete globalThis.WebSocketPair);
+  t.mock.method(globalThis,'Response',class{
+    constructor(_,init){return init}
+  });
+  const request=(query,source=ip,code=protocol)=>worker.fetch(new Request('https://arena.example/friends?'+query,
+    {headers:{Upgrade:'websocket','Sec-WebSocket-Protocol':code,'CF-Connecting-IP':source,'X-Creator-IP':'forged'}}),{ROOM});
+  const create=()=>request('action=create');
+  await create();
+  t.mock.timers.setTime(10100);
+  await request('',ip,'riftburn-ABCDEFGH');
+  await create();
+  assert.equal((await create()).webSocket.sent.reason,'RATE LIMITED');
+  assert.equal((await request('',ip,'riftburn-ABCDEFGH')).webSocket.sent.reason,'RATE LIMITED');
+  assert.equal(forwarded.length,3);
+  assert(forwarded.every(h=>h['X-Creator-IP']===ip));
+  await request('action=join');
+  await request('watch=1',ip,'riftburn-ABCDEFGH');
+  assert.equal(forwarded.length,5);
+  assert(forwarded.slice(3).every(h=>!('X-Creator-IP' in h)));
+  await request('action=create','192.0.2.2');
+  assert.equal(forwarded.length,6);
+  t.mock.timers.setTime(60100);
+  await create();
+  assert.equal(forwarded.length,7);
+  assert.equal((await create()).webSocket.sent.reason,'RATE LIMITED');
+
+  const host=new Crucible({});
+  let reservations=0;
+  host.findSeat=()=>{reservations++;return {reason:'ROOMS BUSY'}};
+  const direct=()=>host.fetch(new Request('https://arena.internal/friends?action=create',{headers:forwarded[0]}));
+  for(let i=0;i<3;i++)assert.equal(direct().webSocket.sent.reason,'ROOMS BUSY');
+  assert.equal(direct().webSocket.sent.reason,'RATE LIMITED');
+  assert.equal(reservations,3)
+});
+
 test('public reservations fill each room once and reuse vacancies without probing other objects',t=>{
   t.mock.timers.enable({apis:['setInterval','Date'],now:100});
   const host=new Crucible({});
@@ -1091,6 +1135,20 @@ test('public bots fill eight seats, step aside for humans and return without res
   assert.equal(survivor(rotated)[0],31);
 });
 
+test('32 private seats include pending players across rooms and never consume public seats',t=>{
+  t.mock.timers.enable({apis:['setInterval']});
+  const host=new Crucible({});
+  const seats=Array.from({length:32},(_,i)=>host.findSeat(i%2?'a':'b',false));
+  assert(seats.every(s=>s.id));
+  assert.equal(host.findSeat('a',false).reason,'ROOMS BUSY');
+  assert.equal(host.findSeat('c',false,'create').reason,'ROOMS BUSY');
+  assert.equal(host.rooms.size,2);
+  for(let i=0;i<200;i++)assert(host.publicSeat().id);
+  host.rooms.get(seats[0].room).remove(seats[0].id);
+  assert(host.findSeat('c',false,'create').id);
+  assert.equal(host.findSeat('b',false).reason,'ROOMS BUSY')
+});
+
 test('twenty private slots recycle only after the last seat leaves',t=>{
   t.mock.timers.enable({apis:['setInterval']});
   const host=new Crucible({});
@@ -1546,6 +1604,83 @@ test('private admission drops pending guests and expires the invite on disposal'
   assert.equal(host.rooms.get('A').invite,'new');
   t.mock.timers.tick(5100);
   assert.equal(host.rooms.size,0)
+});
+
+test('idle private rooms expire even while paused or rotating, closing viewers and pending joins',t=>{
+  t.mock.timers.enable({apis:['setInterval','Date'],now:100});
+  const host=new Crucible({});
+  for(const paused of [true,false]){
+    const start=Date.now(),seat=host.findSeat('code',false,'create'),room=host.rooms.get(seat.room);
+    const a=receiver(),b=receiver(),pending=receiver();
+    const input=room.attachInput(room.attach(seat.id,a,false,0));
+    const viewer=host.findSeat('code',true,'join');
+    room.attach(viewer.id,b,false,0);
+    for(let i=1;i<=29;i++){
+      t.mock.timers.setTime(start+i*10000);
+      assert(input.input(JSON.stringify([0,0,paused?4:0,1,0,1,0,7,i])));
+      room.control(viewer.id,'ping');
+      room.frame();
+      assert.equal(host.rooms.size,1)
+    }
+    t.mock.timers.setTime(start+299999);
+    room.attach(host.findSeat('code',false,'join').id,pending,true,1);
+    room.control(seat.id,'[1,0,0,0,0,1,1,0,29]'); // stale
+    room.control(seat.id,'[1,0,0,999,0,1,1,0,30]'); // invalid
+    room.frame();
+    assert.equal(room.clients.size,3);
+    t.mock.timers.setTime(start+300000);
+    room.frame();
+    for(const ws of [a,b,pending]){
+      assert.equal(ws.code,4003);
+      assert.equal(ws.state.reason,'ARENA IDLE');
+    }
+    assert.equal(input.input('[1,0,0,0,0,1,0,0,31]'),false);
+    assert.equal(host.rooms.size,0);
+    assert.equal(host.findSeat('code',false,'join').reason,'NO PLAYERS')
+  }
+});
+
+test('either player can renew the whole room through primary or split input',t=>{
+  t.mock.timers.enable({apis:['setInterval','Date'],now:100});
+  const host=new Crucible({}),a=host.findSeat('friends',false,'create'),room=host.rooms.get(a.room);
+  room.attach(a.id,receiver(),false,0);
+  const b=host.findSeat('friends',false,'join');
+  const input=room.attachInput(room.attach(b.id,receiver(),false,1));
+  room.control(a.id,'[0,0,0,0,0,1,0,0]');
+  t.mock.timers.setTime(290100);
+  room.control(a.id,'[0,0,0,1,0,1,0,0]');
+  assert.equal(room.lastActivity,290100);
+  t.mock.timers.setTime(300100);
+  input.input('[1,0,0,0,0,1,0,0,1]');
+  room.frame();
+  assert.equal(room.lastActivity,300100);
+  assert.equal(room.clients.size,2);
+  t.mock.timers.setTime(590100);
+  room.control(a.id,'[0,0,4,0,0,1,0,0]');
+  input.input('[0,0,4,0,0,1,0,0,2]');
+  room.frame();
+  assert.equal(room.clients.size,2);
+  t.mock.timers.setTime(600100);
+  room.frame();
+  assert.equal(host.rooms.size,0)
+});
+
+test('private cooldown and inactivity are terminal without automatic retries',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  for(const reason of ['RATE LIMITED','ARENA IDLE']){
+    let connections=0,error,ws;
+    class Socket{
+      constructor(){ws=this;connections++}
+      close(){}
+    }
+    const link=connectRoom({suit:()=>1,receive:()=>true},{Socket,invite:'create',onUnavailable:r=>error=r});
+    ws.onmessage({data:JSON.stringify({full:true,reason})});
+    ws.onclose();
+    t.mock.timers.tick(60000);
+    assert.equal(connections,1);
+    assert.equal(error,reason);
+    assert(!link.ready)
+  }
 });
 
 test('private opening waits for Play or a second participant, then never pauses again',t=>{

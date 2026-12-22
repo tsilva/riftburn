@@ -1604,12 +1604,17 @@ const arena={
    else if(!p.hookDown)p.hookRequest=data;
    p.hookDown=down;
    if(data[5]&quickBit&&!p.dead&&!p.finish&&!nextIn)p.quick=data;
+   const previous=p.cmd,attack=down||!!(data[5]&quickBit)||data[6]>0;
    if(data[5]>=manualPickupBit){data=data.slice();data[5]&=7}
    p.paused=data[2]===4;
    if(p.paused){p.cmd=p.dashRequest=null;p.quick=false;resetTrigger(p);return}
    p.cmd=data;p.at=Date.now();
    if(data[2]&2)p.dashRequest=data;
-   if(data[6]<0)resetTrigger(p);else p.pressed=p.pressed||!!data[6]
+   if(data[6]<0)resetTrigger(p);else p.pressed=p.pressed||!!data[6];
+   // Report play to the private room only after validation. A spawn resets
+   // cmd, so the new map's starting aim cannot renew an idle room.
+   return !p.dead&&!nextIn&&!!(data[0]||data[1]||(data[2]&2)||attack||
+    previous&&(data[3]!==previous[3]||data[4]!==previous[4]||data[5]!==previous[5]||data[7]!==previous[7]))
   }
  },
  snapshot(){
@@ -7166,7 +7171,7 @@ function toggleMap(){
 const names={
  home:offline?['PLAY','CONTROLS','OPTIONS']:['JOIN PUBLIC ARENA','START PRIVATE ARENA','CONTROLS','OPTIONS'],
  get pause(){return ['RESUME',...(room?.code?['INVITE FRIENDS']:[]),'CONTROLS','OPTIONS','END MATCH']},
- get unavailable(){return unavailableReason==='INVITE EXPIRED'?['MAIN MENU']:['TRY AGAIN','MAIN MENU']},
+ get unavailable(){return ['INVITE EXPIRED','ARENA IDLE'].includes(unavailableReason)?['MAIN MENU']:['TRY AGAIN','MAIN MENU']},
  options:[...settings.map(([,label])=>label),'BACK'],
  controls:['BACK']
 };
@@ -7906,7 +7911,10 @@ function drawMenu(){
  }else if(page==='unavailable'){
  rect(116,51,408,253,'#10090def');rect(116,51,408,2,fire);
  heavy(unavailableReason,320,79,3,gold,'center');
- txt(unavailableReason==='INVITE EXPIRED'?'ASK FOR A NEW LINK':'TRY AGAIN OR RETURN TO MENU',320,125,1,bone,'center',1,2);
+ const hint=unavailableReason==='INVITE EXPIRED'?'ASK FOR A NEW LINK':
+  unavailableReason==='ARENA IDLE'?'CLOSED AFTER 5 MINUTES WITHOUT PLAY':
+  unavailableReason==='RATE LIMITED'?'WAIT A MINUTE BEFORE CREATING AN ARENA':'TRY AGAIN OR RETURN TO MENU';
+ txt(hint,320,125,1,bone,'center',1,2);
  names.unavailable.forEach((s,i)=>row(i,214,172+i*43,212,s))
  }else if(page==='pause'){
  if(inviteDialog.open){g.restore();return}

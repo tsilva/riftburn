@@ -129,10 +129,13 @@ try{
   await until(()=>legacy.code,'Invalid input left socket open');
   assert.equal(legacy.code,4002);
 
-  function player(invite){
+  function player(invite,burst=false){
     const ws={frames:0,sockets:[],turn:0};
     class TrackedSocket extends LocalSocket {
-      constructor(address,protocol){super(address,protocol);ws.sockets.push(this)}
+      constructor(address,protocol){
+        super(burst&&protocol?address+'&burst':address,protocol);
+        ws.sockets.push(this)
+      }
     }
     ws.link=connectRoom({
       suit:()=>35,hidden:()=>false,controls:()=>[1,0,0,ws.turn,0,1,+(samples%8<3),0],
@@ -163,6 +166,14 @@ try{
   assert.equal(expired.error,'INVITE EXPIRED');
   assert.deepEqual(await scores(),[]);
   console.log('Private links, host departure, forwarding and expiration passed');
+  const burst=Array.from({length:3},()=>player('create',true));
+  await until(()=>burst.every(p=>p.created),'Expected three creation attempts');
+  const limited=player('create',true),allowed=player(burst[0].created,true);
+  await until(()=>limited.error&&allowed.created,'Creation cooldown blocked a join or failed to reject a create');
+  assert.equal(limited.error,'RATE LIMITED');
+  for(const p of [...burst,allowed])p.link.leave();
+  await until(()=>[...burst,allowed].every(p=>p.sockets.every(s=>s.readyState===WebSocket.CLOSED)),'Burst test left sockets open');
+  console.log('Private creation cooldown and same-address joins passed');
   if(process.argv.includes('--split')){
     await verifySharedHost(LocalSocket);
     // Use real WebSocket upgrades and RPC controls, including seat prefix T.
@@ -328,16 +339,15 @@ try{
   console.log(capacity*arenas,'seats, overflow, disposal and vacancy routing passed');
   if(saturation){
     publicClients.push(replacement);
-    for(let i=1;i<8;i++)parties.push(...await privateParty(i));
     const extra=player('create'),full=player(parties[0].created);
     await until(()=>extra.error&&full.error,'Missing private overflow response');
     assert.equal(extra.error,'ROOMS BUSY');
     assert.equal(full.error,'ROOM FULL');
     const all=[...publicClients,...parties],previous=all.map(p=>p.frames);
-    assert.equal(new Set(all.map(p=>p.id)).size,456);
+    assert.equal(new Set(all.map(p=>p.id)).size,232);
     await until(()=>all.every((p,i)=>p.frames>previous[i]),'Missing concurrent snapshots');
     await exercise(all,150);
-    console.log('200 public and 256 private players received concurrent frames, both private limits enforced')
+    console.log('200 public and 32 private players received concurrent frames, both private limits enforced')
   }
 }finally{
   for(const link of links)link.leave();
