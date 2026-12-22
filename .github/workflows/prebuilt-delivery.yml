@@ -15,7 +15,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/broker-r2.yml@9ff134bd650a37a50041d269825c970e8b09e01c
+    uses: tsilva/.github/.github/workflows/broker-r2.yml@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
     with:
       promote: true
       assets: true
@@ -90,7 +90,7 @@ jobs:
           RECEIPT: ${{ needs.publish-assets.outputs.receipt }}
         run: python3 .github/scripts/verify_edge.py receipt
       - name: Require this attempt's registered cache preflight
-        uses: tsilva/.github/.github/actions/release-audit@28f2ae357ce4a939337feec443686567e77a7459
+        uses: tsilva/.github/.github/actions/release-audit@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
         with:
           mode: cache-gate
 
@@ -102,7 +102,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@9ff134bd650a37a50041d269825c970e8b09e01c
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
     with:
       operation: stage
       package: ${{ needs.stage.outputs.package }}
@@ -129,7 +129,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@9ff134bd650a37a50041d269825c970e8b09e01c
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
     with:
       operation: promote
       deployment: ${{ needs.verified-stage.outputs.deployment }}

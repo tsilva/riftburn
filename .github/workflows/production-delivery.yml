@@ -61,14 +61,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - id: diff
         if: ${{ !inputs.full_handoff && github.run_attempt == '1' }}
-        uses: tsilva/.github/.github/actions/r2-prebuilt/changes@28f2ae357ce4a939337feec443686567e77a7459
+        uses: tsilva/.github/.github/actions/r2-prebuilt/changes@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
 
   scan:
     if: >-
       github.ref == 'refs/heads/main' && github.repository_id == '1499240245' &&
       github.repository == 'tsilva/riftburn' && github.event_name == 'workflow_dispatch' && !inputs.cache_audit &&
       github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner
-    uses: tsilva/.github/.github/workflows/secret-scanning.yml@28f2ae357ce4a939337feec443686567e77a7459
+    uses: tsilva/.github/.github/workflows/secret-scanning.yml@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
     with:
       current_files: true
 
@@ -79,7 +79,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@9ff134bd650a37a50041d269825c970e8b09e01c
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
     with:
       operation: sync
 
