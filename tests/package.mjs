@@ -40,7 +40,8 @@ return serve(new Request(url,{...opts,headers:{...opts.headers,'Content-Length':
 const arenas=JSON.parse(await readFile('src/arenas.json'));
 const {characters}=JSON.parse(await readFile('image-assets/avatars/roster.json'));
 const players=['originals'];
-for(let i=0;i<characters.length/8;i++)players.push('portraits-'+i,'faces-'+i);
+for(let i=0;i<characters.length/8;i++)players.push('faces-'+i);
+for(let i=0;i<(characters.length+4)/4;i++)players.push('portraits-'+i);
 for(let i=0;i<(characters.length+4)/8;i++)players.push('preview-'+i);
 const tracks=[...new Set(arenas.map(a=>a.track)),'iron-vespers'];
 const sheets=[...new Set(arenas.flatMap(a=>[a.sheet+'-art',a.sheet+'-gate'])),'mint-scene','orchard-scene','meridian-scene'];

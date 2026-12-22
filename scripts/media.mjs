@@ -26,8 +26,9 @@ export function mediaPacks(){
  // Append after the arena songs to preserve their numbered cache slots.
  add('iron-vespers','src/iron-vespers.mp3','audio/mpeg');
  for(const kind of ['portraits','faces','preview']){
-  const count=roster.characters.length+(kind==='preview'?4:0);
-  for(let i=0;i<count/8;i++){
+  const count=roster.characters.length+(kind==='faces'?0:4);
+  const rows=kind==='portraits'?4:8;
+  for(let i=0;i<count/rows;i++){
    const key=kind+'-'+i;
    add(key,'src/avatars/'+key+'.webp')
   }

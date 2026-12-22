@@ -56,7 +56,10 @@ The menu preloads one WebP cover. The preload and game use the same
 small index of the rotation. Opening the player setup dialog prepares the weapon
 renderer, arsenal, suits, scenery generators, effects, audio and media index. Only visible
 character choices need preview canvases. Scores reuse idle previews.
-The local HUD loads the selected portrait strip. Opponents use their
+The local HUD requests one page of four players on selection. Each player
+has four 88 × 80 expressions. The browser uses the original 44 × 40 portraits
+until the page arrives. Offline play embeds the first high-resolution page.
+Opponents use their
 legacy appearance until their directional heads are ready.
 
 The first snapshot selects an enemy sheet and, when needed, a page of

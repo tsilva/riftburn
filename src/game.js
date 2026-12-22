@@ -6434,10 +6434,9 @@ async function playerImage(source){
  return image
 }
 const playerSheet=async(source,height)=>tintedSprites(await playerImage(source),surface,height);
-// Double-resolution idle pages use live IDs, including the original four.
-// The HUD and remote heads retain their separate 40px expression and pose rows.
+// Both sheets use live IDs. A HUD page holds four players with four expressions each.
 const previewPage=pageCache(8,i=>playerSheet(media('preview-'+i),80));
-const portraitPage=pageCache(2,i=>playerSheet(media('portraits-'+i),40));
+const portraitPage=pageCache(2,i=>playerSheet(media('portraits-'+i),80));
 const headPage=pageCache(32,async i=>{
  const image=await playerImage(media('faces-'+i));
  return {faces:tintedSprites(image,surface,40,80,0,0,1),turns:tintedSprites(image,surface,40,120,0,80,1)}
@@ -6458,14 +6457,14 @@ function visibleSuit(actor){
  return id%4
 }
 function loadPilots(){
- return pilotLoad??=playerSheet(import('./pilots.webp?inline'),40).then(base=>{
+ return pilotLoad??=(offline?portraitPage(0):playerSheet(import('./pilots.webp?inline'),40)).then(base=>{
   pilotRow=(paint,id,preview=false)=>{
    if(preview){
     const idle=previewPage.peek(id>>3);
     if(idle)return idle(paint,id%8)
    }
-   const page=id>=4&&portraitPage.peek((id-4)>>3);
-   return page?page(paint,(id-4)%8):base(paint,id%4)
+   const page=portraitPage.peek(id>>2)??base;
+   return page(paint,id%4)
   }
  }).catch(()=>{pilotLoad=null})
 }
@@ -6614,7 +6613,7 @@ function drawStatus(p,showHeat){
  const key=[mapId,p.gun,p.ammo,p.mag?.[p.gun],boosted(p),p.owned,p.hp,capacity,p.armor,p.kills,streak].join('|');
  const avatar=p.suit??p.id;
  const reusable=room?.ready&&!nextIn&&!menuCanvas&&activeLevel.cells&&
-  (avatar<4||portraitPage.peek((avatar-4)>>3));
+  portraitPage.peek(avatar>>2);
  const reload=!p.dead&&reloading(p)?round(198*clamp(1-p.cool/reloadTime(p))):-1;
  const side=pain>0?Math.sign(sin(yawHit-p.angle)):null;
  const firing=p.burst>0,grinning=smirk>0;
@@ -7307,7 +7306,8 @@ function drawPreview(id){
  if(idle){
   preview.drawImage(idle(paint,id%8),0,0)
  }else if(id<4&&pilotRow){
-  preview.drawImage(pilotRow(paint,id),0,0,44,40,0,0,88,80)
+  const strip=pilotRow(paint,id);
+  preview.drawImage(strip,0,0,strip.width/4,strip.height,0,0,88,80)
  }else{
   preview.fillStyle=paint[1];preview.font='bold 32px monospace';preview.fillText(id+1,24,52)
  }
@@ -7575,7 +7575,7 @@ function prepareInviteBanner(code){
  arenaHeading(inviteBanner,'INVITE FRIENDS');
  if(pilotRow)inviteBanner.querySelectorAll('.pilot').forEach((canvas,i)=>{
   const image=pilotRow(humanColors[i?16:17],i?3:0);
-  canvas.getContext('2d').drawImage(image,0,0,44,40,0,0,44,40)
+  canvas.getContext('2d').drawImage(image,0,0,image.width/4,image.height,0,0,44,40)
  });
  inviteBanner.querySelector('code span').textContent=location.host+location.pathname;
  inviteBanner.querySelector('code b').textContent='#room/'+code;
@@ -7669,7 +7669,7 @@ joinForm.onsubmit=e=>{
  if(!updateName()){nameInput.focus();return}
  audioInit();
  const profile=playerSelection(),name=profile.nickname,random=name===suggested;
- if(profile.suit>=4)portraitPage((profile.suit-4)>>3).catch(()=>{});
+ portraitPage(profile.suit>>2).catch(()=>{});
  joinDialog.close();
  // The device may have rotated again while the nickname form was open.
  pad.inLandscape(()=>{

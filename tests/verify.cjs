@@ -257,7 +257,7 @@ require('./simulation.cjs')(`
 require('./simulation.cjs')(`
  startMatch();room={ready:true};activeLevel.cells=[];
  let g={drawImage(){composites++}},frames=0,composites=0,menuCanvas=false,restore,portraitReady=false;
- const portraitPage={peek:()=>portraitReady},surface=()=>({canvas:{}});
+ const portraitPage={peek:page=>page===0||portraitReady},surface=()=>({canvas:{}});
  const bar={clearRect(){frames++},drawImage(){}};
  const statusCanvas={addEventListener(type,fn){assert.equal(type,'contextrestored');restore=fn},getContext:()=>bar};
  const statusHeight=()=>50,collectibles={},rect=()=>{},glow=()=>{},scenery={drawMeters(){}};

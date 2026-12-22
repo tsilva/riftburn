@@ -152,7 +152,10 @@ function portrait(g,p,clock,medal,pain,smirk,streak,yawHit,ink){
   rect(0,0,44,40,'#b52110');
   g.translate(2*side,1)
  }
- g.drawImage(strip,44*frame,0,44,40,0,0,44,40);
+ // Keep wounds, eye movement and knockback in the original 44 × 40 space.
+ const width=strip.width/4;
+ g.imageSmoothingEnabled=false;
+ g.drawImage(strip,width*frame,0,width,strip.height,0,0,44,40);
  if(!p.dead){
   if(heat>=25||rage){
    const intensity=rage?1:heat/125;

@@ -14,6 +14,7 @@ for(const {sheet,track} of arenas){
   media[sheet+'-art']??='data:image/webp;base64,'+readFileSync('src/'+sheet+'-enemies.webp','base64');
   media[track]??='data:audio/mpeg;base64,'+readFileSync('src/'+track+'.mp3','base64')
 }
+media['portraits-0']='data:image/webp;base64,'+readFileSync('src/avatars/portraits-0.webp','base64');
 media['orchard-scene']='data:image/webp;base64,'+readFileSync('src/orchard-scene.webp','base64');
 media['meridian-scene']='data:image/webp;base64,'+readFileSync('src/meridian-scene.webp','base64');
 media['mint-scene']='data:image/webp;base64,'+readFileSync('src/mint-scene.webp','base64');
@@ -44,8 +45,7 @@ const code = read('src/game.js')
     'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/portals.webp','base64') + '"})')
   .replace("import('./collectibles.webp?inline')", () =>
     'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/collectibles.webp','base64') + '"})')
-  .replace("import('./pilots.webp?inline')", () =>
-    'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/pilots.webp','base64') + '"})')
+  .replace("import('./pilots.webp?inline')", 'null')
   .replace("import {enemyTiers,weaponTiers,combatRoster,collection} from './combat-catalog.js';", () => read('src/combat-catalog.js').replaceAll('export ', ''))
   .replace("import {validName,allowedName} from './nicknames.js';", () => read('src/nicknames.js').replaceAll('export ', ''))
   .replace("import('./stats.js')", 'void 0')

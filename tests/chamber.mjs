@@ -174,3 +174,22 @@ test('the coronation follows the countdown, uses winner colors and never crowns 
  assert.deepEqual(lights,[[0,1,29,'#12aabc82'],[0,1,29,'#12aabc82']]);
  paint(3.5,2,null);assert.equal(portraits.length,2)
 });
+
+test('HUD expressions use the full source frame and keep the same overlay coordinates',()=>{
+ const noop=()=>{},draws=[],moves=[],wounds=[];
+ const g={save:noop,restore:noop,scale:noop,beginPath:noop,lineTo:noop,closePath:noop,clip:noop,
+  translate:(...args)=>moves.push(args),drawImage:(_,...args)=>draws.push(args)};
+ let strip;
+ const panel=matchPanel({sprite:noop,rect:noop,frenzy:()=>false,empowered:()=>false,
+  palette:noop,pilotRow:()=>strip,bloodArt:{portrait:(_,hp)=>wounds.push(hp)}});
+ for(const height of [40,80]){
+  const width=height*44/40;
+  strip={width:4*width,height};
+  for(let frame=0;frame<4;frame++){
+   panel.portrait(g,{suit:35,hp:70,angle:0,dead:frame===3},1,null,frame===2,frame===1,0,Math.PI/2);
+   assert.deepEqual(draws.pop(),[frame*width,0,width,height,0,0,44,40]);
+   if(frame===2)assert.deepEqual(moves.at(-1),[2,1]);
+   assert.equal(wounds.pop(),70)
+  }
+ }
+});

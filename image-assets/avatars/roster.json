@@ -2,7 +2,8 @@
   "rowHeight": 40,
   "portraits": {
     "file": "portraits.webp",
-    "frameWidth": 44,
+    "frameWidth": 88,
+    "rowHeight": 80,
     "columns": [
       "idle",
       "frag",
