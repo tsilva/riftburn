@@ -421,29 +421,34 @@ require('./simulation.cjs')(`
  function sprite(w,h,draw){draw();return {w,h}}
  function glow(){}
  function circ(){}
- const currentArt={rocket:'rocket',flashes:[]},items={nozzle:'exhaust'};
+ ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
+ const effects=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers);
+ const currentArt={rocket:'rocket',flashes:[]},items={nozzle:'exhaust',crescent:['left','right'],iceShard:'ice',sun:'sun'};
  let viewTime=0;
- function images(gun){
+ function images(gun,owner=players[1],shape){
   const shots=[];
-  projectOrb({gun,x:1,y:2,z:3,vx:7,vy:0,vz:0},(p,z,size,img,extra)=>{
-   if(!shots.length)assert.equal(!!extra.rocket,gun===2);
+  projectOrb({gun,owner,shape,x:1,y:2,z:3,vx:7,vy:0,vz:0},(p,z,size,img,extra)=>{
+   if(!shots.length){
+    assert.equal(!!extra.rocket,gun===2);
+    assert.equal(extra.threat,owner===me?null:p)
+   }
    shots.push(img)
-  });
+  },me);
   return shots
  }
- for(const map of [0,1,2,0]){
+ for(const map of [0,1,2,3,4,5,0]){
   startMatch(map);
-  const {frames,trail}=boltsByTheme[map];
+  const {frames}=boltsByTheme[map];
   viewTime=0;
   assert.equal(images(1)[0],frames[0]);
   viewTime=.08;
-  const shots=images(1);
-  assert.equal(shots[0],frames[1]);
-  assert.equal(shots.length,5);
-  assert(shots.slice(1).every(img=>img===trail));
-  assert.deepEqual(images(2),['rocket',...Array(4).fill('exhaust')])
+  assert.deepEqual(images(1),[frames[1]]);
+  assert.deepEqual(images(2),['rocket']);
+  assert.deepEqual(images(2,me),['rocket',...Array(4).fill('exhaust')]);
+  layouts[map].art={coin:'coin'};
+  for(const shape of shotKinds)assert.equal(images(1,players[1],shape).length,1)
  }
- console.log('Animated enemy bolts and trails follow the chamber across rotations')
+ console.log('Each hostile projectile has one head, with separate exhaust only for the viewer')
  const rocketNose={},rocketMotor={},aspect=354/150;
  const camera=lens(640,310,0);
  const view=(vx,vy,vz)=>rocketView({vx,vy,vz},1,0,camera,5,0,0,aspect);
@@ -466,9 +471,17 @@ require('./simulation.cjs')(`
   const a=lensView.project(f,r,h),b=lensView.project(f+.04,r+.03,h+.05);
   assert(abs(wrap(pose.angle-atan2(b.Y-a.Y,b.X-a.X)))<1e-8);
   const incoming=rocketView({vx:r,vy:-f,vz:-h},0,1,lensView,f,r,h,aspect);
-  assert.equal(incoming.end,rocketNose);assert.equal(incoming.blend,1)
+  assert.equal(incoming.end,rocketNose);assert.equal(incoming.blend,1);
+  const trail=o=>effects.shotTrail(o,lensView,0,1,f,r,h,a,24);
+  assert.equal(trail({vx:r,vy:-f,vz:-h}),undefined);
+  const t=trail(shot);
+  assert(t.length>0&&t.length<=36);
+  assert(abs(wrap(atan2(-t.y,-t.x)-pose.angle))<1e-8)
  }
- console.log('Rocket nose, motor and rotated bounds follow the projected flight path')
+ const blade=age=>effects.shotTrail({vx:-6,vy:0,vz:0,curve:{angle:0,wing:1,age,time:1}},
+  camera,1,0,4,0,0,camera.project(4,0,0),18);
+ assert(blade(0).x<0&&blade(1).x>0);
+ console.log('Rocket bounds and short trails follow the projected flight path and blade turns')
 `);
 
 const lightingSource=require('node:fs').readFileSync('src/lighting.js','utf8').replaceAll('export ','')+

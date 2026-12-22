@@ -60,13 +60,13 @@ export function markerOpacity(X,Y,wide,s,fighters,depthAt,w,h){
  }
  return 1-.64*min(1,overlap)
 }
-// Trace the posed silhouette inside the same depth clip as the fighter.
+// Trace the silhouette inside the same depth clip as the sprite.
 // One scratch mask also works for pilots, whose pose canvases are recycled.
-let fighterMask;
-export function traceFighter(g,pose,X,Y,wide,s,pilot){
+let spriteMask;
+export function traceSprite(g,pose,X,Y,wide,s,color){
  const {min,max,round}=Math;
  const x=round(X-wide*.5),y=round(Y-s*.5),w=max(1,round(wide)),h=max(1,round(s));
- const mask=fighterMask??=document.createElement('canvas').getContext('2d');
+ const mask=spriteMask??=document.createElement('canvas').getContext('2d');
  if(mask.canvas.width<pose.width)mask.canvas.width=pose.width;
  if(mask.canvas.height<pose.height)mask.canvas.height=pose.height;
  const mw=min(w,pose.width),mh=min(h,pose.height);
@@ -83,5 +83,5 @@ export function traceFighter(g,pose,X,Y,wide,s,pilot){
   g.drawImage(mask.canvas,0,0,mw,mh,x,y+r,w,h)
  }
  edge('#200f21',2);
- edge(pilot?'#9aeaff':'#ffdbb0',1)
+ edge(color,1)
 }

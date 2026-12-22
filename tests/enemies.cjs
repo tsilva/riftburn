@@ -1471,6 +1471,17 @@ require('./simulation.cjs')(`
   for(const [index,kind,wing] of snapshot.shapes){
    assert.equal(orbs[index].shape,shotKinds[kind]);assert.equal(orbs[index].wing,wing)
   }
+  if(snapshot.shapes.some(row=>row[2])){
+   const next=JSON.parse(JSON.stringify(snapshot));
+   next.t+=.05;
+   for(const [index,,wing] of next.shapes){
+    next.o[index][1]+=wing*.1;
+    next.o[index][7]-=.05
+   }
+   assert(arena.receive('pilot',next));
+   for(const shot of orbs)assert(abs(shot.travel.vx-shot.wing*2)<.001);
+   snapshot.t=next.t
+  }
   assert(arena.receive('pilot',{...snapshot,strikes:undefined,zones:undefined,shapes:undefined}));
   assert(!players[1].strike&&!zones.length&&orbs.every(o=>!o.shape))
  }

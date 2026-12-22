@@ -153,13 +153,42 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
    last=stroke(last,x-v*right-u*dz*up,y+u*right-v*dz*up,z+flat*up)
   }
  }
+ // Project a short stretch of travel with the same lens as the shot. A
+ // head-on approach has no sideways motion, even at the edge of the view.
+ function shotTrail(o,camera,cs,sn,forward,right,rise,head,size){
+  let {vx,vy,vz}=o;
+  if(o.curve){
+   const {angle,age,time,wing}=o.curve;
+   if(age<1.5*time){
+    const side=wing*(.63*PI*cos(PI*age/time)-.43)/time;
+    vx-=sin(angle)*side;vy+=cos(angle)*side
+   }
+  }
+  const t=.07,tail=camera.project(forward-t*(vx*cs+vy*sn),right-t*(vy*cs-vx*sn),rise-t*vz);
+  if(!tail)return;
+  const dx=tail.X-head.X,dy=tail.Y-head.Y,distance=hypot(dx,dy);
+  if(distance<2)return;
+  const length=min(distance,1.8*size,36);
+  return {x:dx/distance,y:dy/distance,length,width:min(4,max(1.6,size*.13))}
+ }
+ function drawTrail(g,x,y,trail){
+  const {x:u,y:v,length,width}=trail;
+  function taper(l,r,color){
+   g.beginPath();
+   g.moveTo(x-v*r,y+u*r);g.lineTo(x+u*l,y+v*l);g.lineTo(x+v*r,y-u*r);
+   g.fillStyle=color;g.fill()
+  }
+  taper(length,width+1,'#280f20ac');
+  taper(length,width,'#ff5534ed');
+  taper(length*.8,width*.5,'#fff6bb')
+ }
  function projectWave(o,segment,compact,{boltSpeed:speed,range},radius){
   const dx=o.vx/speed,dy=o.vy/speed,dz=o.vz/speed;
   for(let i=0;i<(compact?2:3);i++){
    const back=i*.24;
    if(back>range-o.t*speed)break;
    attackRing(o.x-dx*back,o.y-dy*back,o.z-dz*back,dx,dy,dz,radius*(1-.23*i),compact?20:36,
-    (last,x,y,z)=>segment(last,x,y,z,'#ff182e',i?.012:.024,1-i*.32))
+    (last,x,y,z)=>segment(last,x,y,z,'#ff3826',i?.012:.029,i?.7-i*.2:1))
   }
  }
  function projectLaser(p,segment,project,clock,tint='#ac38ff',shears=false){
@@ -426,6 +455,6 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
    }
   }
  }
- return {marks,aura,cloak,overlay,windup,projectWave,projectLaser,projectFire,projectStomp,cinder,
+ return {marks,aura,cloak,overlay,windup,shotTrail,drawTrail,projectWave,projectLaser,projectFire,projectStomp,cinder,
   plasmaFrame,filaments,plasmaBurst}
 }

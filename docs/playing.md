@@ -106,6 +106,8 @@ Private arenas are for human players only. With two or three players, respawns f
 
 Monsters have a thin ivory outline. Rival pilots have a pale blue outline and a name badge. Pickups, lift arrows, torches and steam fade when they would hide a fighter. A gold glow marks targets in Chainbreaker Blast range. Pulsing orange marks a stunned monster you can finish with a Glory Kill.
 
+Enemy bolts, blades, coins and rockets have a red-orange edge. A short streak trails each shot as it crosses your view. If the shot grows larger and the streak disappears, it may be heading straight at you. Strafe to dodge.
+
 Watch for glowing eyes and flames in The Crucible, pink crystals in Frost Vault, turquoise sensors in Cinder Spire, gold glints in The Drowned Mint, yellow-green eyes in The Widow’s Orchard and cyan lenses in The Last Meridian. These lights brighten as an enemy closes in for a bite, winds up a rush or gets ready to fire. A brighter light can also mean the enemy is attacking another fighter.
 
 In a fresh public round, every monster starts in the map’s tier 1 swarm. The [offline race](#play-offline) also uses score milestones to bring in tougher enemies earlier. Online, monsters fight at close range for the first 20 seconds unless a player [holds high ground](#movement-and-kill-rewards) long enough to attract a gunship. Up to four extra seats are reserved for swarm enemies in arenas with fewer than five players. The other bot seats use these chances once all tiers unlock.

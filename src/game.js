@@ -731,10 +731,7 @@ function boltArt({halo,rim,edge,body,core,center}){
   circ(16,16,9,body);circ(16,16,7,core);
   circ(16,16,5+sin(phase)*.6,center)
  }));
- const trail=sprite(16,16,()=>{
-  glow(8,8,8,halo);circ(8,8,5,edge+'99');circ(8,8,3,body+'bb')
- });
- return {frames,trail,light:edge+'55'}
+ return {frames,light:edge+'55'}
 }
 // Default bolt for other catalog variants.
 const boltsByTheme=boltPalettes.map(boltArt);
@@ -2395,7 +2392,14 @@ const arena={
     if(old.gun===2&&s.rocketBursts)continue;
     const owner=bySlot(old.owner.slot);
     if(!owner||owner.peer!==old.owner.peer)continue;
-    if(orbs.some(o=>o.gun===old.gun&&o.owner===owner&&abs(old.t-elapsed-o.t)<.003))continue;
+    const next=orbs.find(o=>o.gun===old.gun&&o.owner===owner&&abs(old.t-elapsed-o.t)<.003&&
+     (o.wing===old.wing||o.wing==null||old.wing==null));
+    if(next){
+     // Paired blades share an expiry. Their wire velocity omits the curve,
+     // so use each wing's observed travel for its visual trail only.
+     if(next.wing&&next.wing===old.wing)next.travel={vx:(next.x-old.x)/elapsed,vy:(next.y-old.y)/elapsed,vz:next.vz};
+     continue
+    }
     if(old.gun===1)boltImpact(old);
     else rocketImpact(old) // Older arenas only send the flying rocket.
    }
@@ -5217,12 +5221,10 @@ function projectZone(o,segment,project,compact){
  powerArt.projectFire(o,rule,segment,project,compact,viewTime);
  if(age<0&&kind!=='high-judge'){
   const bomb=kind==='thurible',u=clamp(1+age/rule.delay);
-  for(let i=0;i<5;i++){
-   const v=max(0,u-.023*i);
-   const q={x:o.fromX+(x-o.fromX)*v,y:o.fromY+(y-o.fromY)*v,
-    z:o.fromZ+(z-o.fromZ)*v+4*v*(1-v)*(bomb?1.14:3.4)};
-   project(q,q.z,i?.24-i*.03:.42,i?items.nozzle:bomb?powerArt.cinder(viewTime):currentArt.rocket,{jet:true})
-  }
+  const arc=bomb?1.14:3.4,dx=x-o.fromX,dy=y-o.fromY,dz=z-o.fromZ;
+  const q={x:o.fromX+dx*u,y:o.fromY+dy*u};
+  const threat={vx:dx/rule.delay,vy:dy/rule.delay,vz:(dz+4*arc*(1-2*u))/rule.delay};
+  project(q,o.fromZ+dz*u+4*u*(1-u)*arc,.42,bomb?powerArt.cinder(viewTime):currentArt.rocket,{jet:true,threat})
  }
 }
 function projectStrike(p,segment,project,compact){
@@ -5317,20 +5319,27 @@ function projectTorch(p,segment,project,compact){
   }
  }
 }
-function projectOrb(o,project,compact=false){
+function projectOrb(o,project,viewer,compact=false){
+ const threat=o.owner===viewer?null:o.travel??o;
+ if(o.shape==='mintmaster'){
+  project(o,o.z,.38,layouts[mapId].art.coin,{aspect:.45+.55*abs(sin(viewTime*12)),light:'#ffbe2066',threat});
+  return
+ }
+ if(o.shape&&o.shape!=='foreman'){
+  const blade=o.shape==='manta'||o.shape==='the-widow',shard=o.shape==='whiteout';
+  project(o,o.z,blade?.59:shard?.38:.46,blade?items.crescent[+(o.wing<0)]:shard?items.iceShard:items.sun,{threat});
+  return
+ }
  if(o.gun===1){
-  const {frames,trail,light}=boltsByTheme[layouts[mapId].theme];
-  project(o,o.z,.38,frames[floor(viewTime*16)%frames.length],{light});
-  for(let i=1;i<=4;i+=compact?2:1){
-   const t=i*.014;
-   project({x:o.x-o.vx*t,y:o.y-o.vy*t},o.z-o.vz*t,.34-i*.059,trail)
-  }
+  const round=o.shape==='foreman';
+  const {frames,light}=boltsByTheme[round?0:layouts[mapId].theme];
+  project(o,o.z,round?.21:.38,frames[floor(viewTime*16)%frames.length],{light,threat});
   return
  }
  const tint=currentArt.flashes[6];
- const shot=project(o,o.z,.34,currentArt.rocket,{light:tint+'77',rocket:true});
- // End-on exhaust would stack between the shooter and the motor.
- if(shot?.rocket.blend===1)return;
+ const shot=project(o,o.z,.34,currentArt.rocket,{light:tint+'77',rocket:true,threat});
+ // Only the viewer's own rocket needs separate exhaust sprites.
+ if(threat||shot?.rocket.blend===1)return;
  for(let i=1;i<=4;i+=compact?2:1){
   const t=.019*(i+1);
   project({x:o.x-o.vx*t,y:o.y-o.vy*t},o.z-o.vz*t,.22-i*.034,items.nozzle)
@@ -5350,17 +5359,21 @@ function rocketView(o,cs,sn,camera,forward,right,rise,aspect){
  return {angle,length,width:length*x+y,height:length*y+x,
   end:along<0?rocketNose:rocketMotor,blend:clamp((.55-side)/.45)}
 }
-function drawRocket(img,X,Y,s,view){
+const shotRim='#ff6745';
+function drawRocket(img,X,Y,s,view,threat){
  const {angle,length,end,blend}=view,w=s*length;
  g.translate(X,Y);g.rotate(angle);
  if(blend<1){
   g.globalAlpha=min(1,(1-blend)*3);
+  if(threat)scenery.traceSprite(g,img,0,0,w,s,shotRim);
   g.drawImage(img,-w/2,-s/2,w,s)
  }
  if(blend){
   const cap=s*(.55+.45*blend);
   g.globalAlpha=blend;
-  g.drawImage(end,end===rocketNose?w/2-cap:-w/2,-s/2,cap,s)
+  const x=end===rocketNose?w/2-cap:-w/2;
+  if(threat)scenery.traceSprite(g,end,x+cap*.5,0,cap,s,shotRim);
+  g.drawImage(end,x,-s/2,cap,s)
  }
 }
 function drawSprite(img,X,Y,wide,s){
@@ -5995,13 +6008,14 @@ function renderView(m,look,quality,preparedCells,preview=false){
  const x=p.x-m.x,y=p.y-m.y,forward=x*cs+y*sn,right=y*cs-x*sn;
  const point=camera.project(forward,right,z-eye);
  if(!point)return;
- const {X,Y,d}=point,s=extra.fragment?min(h*.046,f*size/d):extra.jet?min(h*.38,f*size/d):f*size/d;
+ const {X,Y,d}=point,s=extra.fragment?min(h*.046,f*size/d):extra.jet?min(h*.38,f*size/d):extra.threat?max(8,f*size/d):f*size/d;
  // Let the player see through the center of Judgment at point blank.
  if(extra.pillar&&d<.65)return;
+ if(extra.threat)extra.trail=powerArt.shotTrail(extra.threat,camera,cs,sn,forward,right,z-eye,point,s);
  if(extra.rocket){
   const rocket=rocketView(p,cs,sn,camera,forward,right,z-eye,img.width/img.height);
   const rx=s*rocket.width/2,ry=s*rocket.height/2;
-  const shot={X,Y,s,d,img,baseY:Y,light:extra.light,rocket,aspect:rocket.width};
+  const shot={X,Y,s,d,img,baseY:Y,...extra,rocket,aspect:rocket.width};
   if(X+rx>=0&&X-rx<w&&Y+ry>=0&&Y-ry<H)list.push(shot);
   return shot
  }
@@ -6147,19 +6161,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  for(const o of rocketBursts)projectRocketBurst(o,segment,project,quality<.4);
  for(const o of orbs){
   if(o.wave)powerArt.projectWave(o,segment,quality<.4,botRoles[veilId],waveRadius(o));
-  else if(o.shape){
-   if(o.shape==='mintmaster'){
-    project(o,o.z,.38,layout.art.coin,{aspect:.45+.55*abs(sin(viewTime*12)),light:'#ffbe2066'});
-    continue
-   }
-   const blade=o.shape==='manta'||o.shape==='the-widow',shard=o.shape==='whiteout',round=o.shape==='foreman';
-   project(o,o.z,blade?.59:shard?.38:round?.21:.46,blade?items.crescent[+(o.wing<0)]:shard?items.iceShard:round?items.nozzle:items.sun);
-   for(let i=1;i<=4;i++){
-    const t=.013*i;
-    project({x:o.x-t*o.vx,y:o.y-t*o.vy},o.z-t*o.vz,(5-i)*.067,
-     blade||shard?items.plume:round?items.nozzle:items.sun)
-   }
-  }else projectOrb(o,project,quality<.4)
+  else projectOrb(o,project,m,quality<.4)
  }
  for(const r of rails){
   // Clip the world beam to the same depth buffer as the other sprites.
@@ -6214,7 +6216,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  for(let p of particles)project(p,p.z,p.size,null,{color:p.c,fragment:true,blood:p.blood});
  list.sort((a,b)=>a.landmark?-1:b.landmark?1:b.d-a.d);
  g.save();g.beginPath();g.rect(0,0,w,H);g.clip();
- for(let {X,Y,s,d,img,q,corpse,half,light,pickup,lift,decoration,orb,weaponSlot,icon,useful,landmark,pillar,shadow,color,blood,aspect,baseY,plasma,stroke,rocket,rift,blast} of list){
+ for(let {X,Y,s,d,img,q,corpse,half,light,pickup,lift,decoration,orb,weaponSlot,icon,useful,landmark,pillar,shadow,color,blood,aspect,baseY,plasma,stroke,rocket,rift,blast,threat,trail} of list){
  if(stroke){
   const {last,tint,alpha,core}=stroke,size=clamp(s,.7,5);
   g.globalAlpha=alpha;
@@ -6226,7 +6228,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  }
  const stunned=q?.stagger>clock;
  const powerKind=holdsPower(q)?powerDrop.kind:null;
- const aura=pickup?s*.72:powerKind?min(32,max(4,s*.2)):blast||stunned?min(26,max(5,s*.16)):0;
+ const aura=threat?2+(trail?.length??0):pickup?s*.72:powerKind?min(32,max(4,s*.2)):blast||stunned?min(26,max(5,s*.16)):0;
  let wide=s*(aspect||(img?img.width/img.height:1)),l=max(0,floor(X-wide*.5-aura)),r=min(w,Math.ceil(X+wide*.5+aura));
  if(l>=r)continue;
  if(color){
@@ -6285,6 +6287,8 @@ function renderView(m,look,quality,preparedCells,preview=false){
   powerArt.aura(g,img,powerKind,X,Y,wide,s,viewTime);
   g.restore();continue
  }
+ if(trail)powerArt.drawTrail(g,X,Y,trail);
+ if(threat&&!rocket)scenery.traceSprite(g,img,X,Y,wide,s,shotRim);
  if(img.flip){g.translate(2*X,0);g.scale(-1,1)}
  if(rift!=null){drawRift(img,X,Y,s,baseY,rift);g.restore();continue}
  if(half){
@@ -6311,7 +6315,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  if(!blast&&!stunned){
   if(q&&q.immune<=0&&!powerKind){
    const pose=q.peer?img:drawEnemy.prepare(img,layout.theme);
-   scenery.traceFighter(g,pose,X,Y,wide,s,q.peer)
+   scenery.traceSprite(g,pose,X,Y,wide,s,q.peer?'#9aeaff':'#ffdbb0')
   }
   if(chilled(q))g.filter='grayscale(1) sepia(1) hue-rotate(155deg) saturate(4)';
   else if(q?.windup>0)g.filter='brightness(180%) saturate(180%)';
@@ -6319,7 +6323,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  }
  let brow;
  if(q&&!q.peer)brow=drawEnemy(g,img,layout.theme,q,viewTime,X,Y,wide,s,glow);
- else if(rocket)drawRocket(img,X,Y,s,rocket);
+ else if(rocket)drawRocket(img,X,Y,s,rocket,threat);
  else drawSprite(img,X,Y,wide,s);
  if(weaponSlot&&s>22){
   // Keep the number attached to the gun and out of a fighter's way.
