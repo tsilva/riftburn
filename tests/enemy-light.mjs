@@ -137,7 +137,7 @@ test('enemy projection preserves turned rows, independent steps, wing lift and r
  }
 });
 
-test('all sixteen directions render complete strides, combat poses and five fall stages',()=>{
+test('all sixteen directions render complete strides, combat poses and 22 distinct fall poses',()=>{
  // Give each source tile an asymmetric texture. Compare the resulting
  // pixels so duplicate poses cannot pass by using different cache keys.
  function textured(w,h){
@@ -161,13 +161,17 @@ test('all sixteen directions render complete strides, combat poses and five fall
    const states=[
     ...Array.from({length:steps},(_,i)=>({anim:i*4/steps})),
     {burst:tier>=4?-.12:-.20},{hurt:-.03},{windup:.3},{burst:.095},{burst:tier>=4?-.02:-.08},{hurt:.1},
-    ...[0,.25,.4,.6,.75].map(age=>({lifetime:8,t:8-age}))
+    ...Array.from({length:22},(_,tick)=>({lifetime:8,t:8-tick/30}))
    ];
    const seen=new Set();
    for(let turn=0;turn<16;turn++)for(const [i,state] of states.entries()){
     const actor={x:0,y:0,angle:turn*Math.PI/8,anim:0,burst:-1,immune:0,...state};
     const img=art.enemy(actor,{x:1,y:0},tier);
-    assert.equal(img.frame,i<steps?Math.floor(i*8/steps):i-steps+8);
+    if(i<steps+6)assert.equal(img.frame,i<steps?Math.floor(i*8/steps):i-steps+8);
+    else{
+     assert.equal(img.sample,i-steps-6);
+     assert(img.frame>=14&&img.frame<=18&&!img.brow)
+    }
     if(i<steps)assert.equal(art.enemy(actor,{x:1,y:0},tier,0,actor.anim+4+3.99/steps),img);
     const {width,height,data}=draw.prepare(img,id);
     assert.equal(width,160);assert.equal(height,128);

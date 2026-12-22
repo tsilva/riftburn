@@ -354,12 +354,73 @@ function jointMotion(img,name,painted,edges){
  return articulate(pins)
 }
 
+// The torso follows the painted contours while lighter details trail the
+// impact. Use the second outermost band so a single spark or smoke plume
+// cannot lift the whole body. Give the supporting edge its own trajectory.
+function fallBounds(edges){
+ const top=[],bottom=[],left=[],right=[];
+ for(let i=0;i<edges.length;i+=2){
+  if(edges[i+1]<0)continue;
+  (i<20?top:left).push(edges[i]);
+  (i<20?bottom:right).push(edges[i+1])
+ }
+ const low=values=>values.sort((a,b)=>a-b)[1]??values[0];
+ const high=values=>values.sort((a,b)=>b-a)[1]??values[0];
+ if(!top.length||!left.length)return [80,80,40,120];
+ return [(low(left)+high(right))/2,max(32,high(right)-low(left)),low(top),high(bottom)]
+}
+
+function fallMotion(img,id,edges){
+ const {tier,column,view,motion:stage,travel}=img;
+ const flying=tier===4||id===1&&tier===3;
+ const heavy=tier===2||tier===5;
+ const side=sin(view*Math.PI/8);
+ const direction=side+.35*cos(view*Math.PI/8);
+ // Packed sheets already show the wreck at key two. The original
+ // paintings have one more airborne pose before contacting the floor.
+ const impact=id<3?3:2;
+ const descent=Math.min(stage/impact,1);
+ const settle=max(0,(stage-impact)/(4-impact));
+ // Pull back from the hit, then let the upper body overtake the knees.
+ // After contact, weight spreads at the base before a small rebound.
+ const recoil=sin(Math.PI*Math.min(1,stage));
+ const pitch=sin(descent*Math.PI);
+ const compression=sin(settle*Math.PI*2)*(1-settle);
+ const drive=direction*((heavy?11:8)*pitch*descent-5*recoil);
+ const drop=(column?8*max(0,1-stage):0)-3*recoil;
+ const spread=(heavy?6:4)*compression;
+ const slide=direction*sin(settle*Math.PI)*5;
+ const [cx,width,top,foot]=fallBounds(edges[0]);
+ const center=img.reverseWreck?159-cx:cx;
+ let dx=0,dw=0,dy=0,base=0;
+ if(edges[1]){
+  const [x,w,y,f]=fallBounds(edges[1]);
+  const reverse=img.neighbor.reverseWreck;
+  dx=((reverse?159-x:x)-center)*travel;dw=(w-width)*travel;
+  dy=(y-top)*travel;base=(f-foot)*travel
+ }
+ const height=max(16,foot-top);
+ return (x,y)=>{
+  const u=(x-80)/64;
+  const upper=Math.min(1,max(0,(foot-y)/height));
+  const edge=Math.min(1,abs(u));
+  const knee=4*upper*(1-upper);
+  const trail=flying?edge*(10*pitch-6*recoil):knee*side*6*pitch;
+  const tilt=u*direction*(pitch*6+compression*5);
+  const sink=upper*(heavy?8:6)*compression;
+  const offset=drive*upper+slide+knee*pitch*3*side;
+  const sx=center+(x-center-dx-offset)*width/max(24,width+dw+2*spread);
+  const sy=foot+(y-foot-base-drop*upper-sink-trail-tilt)*height/max(12,height+base-dy);
+  return [sx,sy]
+ }
+}
+
 // Evaluate the joint solver at 8-pixel intervals on a cache miss. Interpolate
 // source coordinates, never the colors of two drawings. One nearest-neighbor
 // sample per output pixel keeps tiny features crisp at native resolution.
 function animateRig(img,id,pixels,scratch,edges){
  const {width:w,height:h,tier,yaw,column}=img;
- const sample=jointMotion(img,rigNames[id][tier-1],id<3,edges);
+ const sample=img.frame>=14?fallMotion(img,id,edges):jointMotion(img,rigNames[id][tier-1],id<3,edges);
  const cols=w/8+1,rows=h/8+1;
  const grid=scratch.grid??=new Float32Array(cols*rows*2);
  const radius=[0,47,51,43,60,52][tier],depth=column===0||column===4?24:16;

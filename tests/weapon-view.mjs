@@ -113,9 +113,13 @@ test('enemy faces the target, shows its back to a pursuer and turns in sixteen s
      const firing=enemy({...actor,burst:.07},observer,tier);
      assert.equal(firing.flip,pose.flip);
      assert.notEqual(firing,pose);
-     const fallen=[0,.25,.4,.6,.75,7].map(age=>enemy({...actor,lifetime:8,t:8-age,hurt:1},observer,tier));
-     assert.equal(new Set(fallen).size,5);
-     assert.equal(fallen[4],fallen[5]);
+     const fall=age=>enemy({...actor,lifetime:8,t:8-age,hurt:1},observer,tier);
+     const fallen=Array.from({length:22},(_,i)=>fall(i/30));
+     assert.equal(new Set(fallen).size,22);
+     assert.equal(new Set(fallen.map(img=>img.pose)).size,5);
+     assert.equal(fall(.699),fallen[20]);
+     assert.equal(fall(.7),fallen[21]);
+     assert.equal(fall(7),fallen[21]);
      assert(fallen.every(frame=>frame.flip===pose.flip&&!frame.brow))
     }
    }

@@ -200,7 +200,8 @@ export function createEnemyLighting(surface){
   const key=((tier*9+view)*19+frame)*32+img.sample;
   if(cache.has(key))return cache.get(key);
   const c=surface(img.width,img.height),pixels=lightTile(c,img,id);
-  const edges=img.neighbor&&[outline(c,img,pixels.data),outline(c,img.neighbor)];
+  const edges=img.neighbor||frame>=14?
+   [outline(c,img,pixels.data),img.neighbor&&outline(c,img.neighbor)]:null;
   const project=poseEnemy(img,id,pixels.data,scratch,edges);
   const coords=lamps[id][tier-1][column],points=[];
   if(frame<14&&coords?.[pose*2]){
