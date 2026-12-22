@@ -176,11 +176,39 @@ test('recaps retain the canvas pixel density across resize and release the cache
  assert.deepEqual(sizes,[[1280,720],[1920,1080],[1920,1080]])
 });
 
+test('recap portraits use the full idle frame, reuse thumbnails and accept late pages',()=>{
+ const requests=[],crops=[],faces=[],g=recapContext(2),paint=['#123456','#abcdef'];
+ const previewPage=async page=>requests.push(page);
+ previewPage.peek=noop;
+ const portraitPage={peek:page=>page===0?()=>({width:352,height:80}):null};
+ const draw=createRecapView({
+  previewPage,portraitPage,recapArt:{peek:noop},rect:noop,gradient:noop,txt:noop,
+  surface:(width,height)=>({canvas:{width,height},scale:noop,fillRect:noop,
+   createLinearGradient:()=>({addColorStop:noop}),drawImage:(strip,...args)=>crops.push([strip.width,...args])})
+ });
+ g.drawImage=(img,x,y,w,h)=>{if(w<640)faces.push([img.width,img.height,w,h])};
+ const tick=()=>draw(g,640,360,arenas[0],arenas[1],{outcome:'DRAW'},
+  [0,35,null].map(avatar=>({name:'ACE',kills:4,deaths:2,avatar,paint})),3);
+ tick();tick();
+ assert.deepEqual(requests,[0,4]);
+ assert.deepEqual(crops,[[352,0,0,88,80,0,0,36,32]]);
+ previewPage.peek=page=>page===4?(color,index)=>{
+  assert.equal(color,paint);assert.equal(index,3);return {width:88,height:80}
+ }:null;
+ tick();tick();
+ assert.deepEqual(crops[1],[88,0,0,88,80,0,0,36,32]);
+ assert.equal(crops.length,2);
+ assert.deepEqual(faces,Array(6).fill([36,32,18,16]));
+ draw.release();tick();assert.equal(crops.length,4)
+});
+
 test('standings keep whole pixels and separate columns at every canvas density',()=>{
  for(const detail of [1,2,3]){
-  const calls=[],g=recapContext(detail);
+  const calls=[],faces=[],g=recapContext(detail);
+  g.drawImage=(img,x,y,w,h)=>{if(w<640)faces.push({img,x,y,w,h})};
   const draw=createRecapView({
-   surface:()=>({scale:noop,fillRect:noop,createLinearGradient:()=>({addColorStop:noop})}),
+   portraitPage:{peek:()=>()=>({width:352,height:80})},
+   surface:(width,height)=>({canvas:{width,height},drawImage:noop,scale:noop,fillRect:noop,createLinearGradient:()=>({addColorStop:noop})}),
    recapArt:{peek:noop},rect:noop,gradient:noop,
    txt(value,x,y,cell,color,align,bold,spacing){
     const n=String(value).length,advance=cell*(5+spacing)+bold;
@@ -191,13 +219,19 @@ test('standings keep whole pixels and separate columns at every canvas density',
    }
   });
   for(const n of [8,12,13,20,31,32]){
-   const rows=Array.from({length:n},(_,i)=>({name:'PLAYER'+String(i).padStart(2,'0'),kills:130-i,deaths:i,self:i===2}));
-   calls.length=0;
+   const rows=Array.from({length:n},(_,i)=>({name:'PLAYER'+String(i).padStart(2,'0'),kills:130-i,deaths:i,self:i===2,avatar:i,paint:['red','gold']}));
+   calls.length=faces.length=0;
    draw(g,640,360,arenas[0],arenas[1],{outcome:'WWWW8888 WINS'},rows,3);
    assert.equal(calls.length,n*3);
+   assert.equal(faces.length,n);
    const positions=new Set(),columns=new Set();
    for(const [i,row] of rows.entries()){
     const [[name,x,y,width],[kills,kx,ky,kw],[deaths,dx,dy,dw]]=calls.slice(i*3,i*3+3);
+    const face=faces[i];
+    assert.equal(face.img.width,face.w*Math.max(2,detail));
+    assert.equal(face.img.height,face.h*Math.max(2,detail));
+    assert.ok((face.x+face.w)*detail<x);
+    if(i&&face.x===faces[i-1].x)assert.ok(faces[i-1].y+faces[i-1].h<face.y);
     assert.equal(y,ky);assert.equal(y,dy);
     assert.ok(x+width<kx-kw/2&&kx+kw/2<dx-dw/2);
     assert.deepEqual([name,kills,deaths],[row.name,row.kills,row.deaths]);

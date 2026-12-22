@@ -74,7 +74,7 @@ If the arena service is unavailable after four connection attempts, choose **Try
 
 ## Personal records and match summary
 
-Between maps, the results screen shows the winner or draw, the final standings and a preview of the next arena. Find **YOU** to check your frags and deaths. With more than 12 pilots, read down the left column first, then the right. The five-second countdown follows the arena clock in both public and private matches.
+Between maps, the results screen shows the winner or draw, the final standings and a preview of the next arena. Each pilot's portrait appears beside their name in their assigned colors. Find **YOU** to check your frags and deaths. With more than 12 pilots, read down the left column first, then the right. The five-second countdown follows the arena clock in both public and private matches.
 
 Finish a round to see your longest streak, best multikill, airborne frags and revenges. If you join during the countdown, you see the standings and preview right away. Your personal highlights start with the next round.
 

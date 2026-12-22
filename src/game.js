@@ -6662,6 +6662,7 @@ function drawResults(count){
  const result=recap.result??{outcome:roundOutcome()};
  const rows=standings().map(p=>({
   name:p===me?'YOU':human(p)?seatName(p):seatName(p)+' '+combatName(p),self:p===me,
+  avatar:human(p)?p.suit??p.id:null,paint:palette(p),
   color:p===me?gold:palette(p)[1],kills:p.kills,deaths:p.deaths
  }));
  drawRecap(g,W,H,current,next,result,rows,count);
@@ -7536,7 +7537,8 @@ const match=matchLoader(async()=>{
  seed=savedSeed;
  recap=scenery.createRoundSummary();
  recapArt=pageCache(2,sheet=>playerImage(media(sheet+'-gate')));
- drawRecap=scenery.createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire,recapArt,breakSeconds,landmarks});
+ drawRecap=scenery.createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire,recapArt,breakSeconds,landmarks,
+  previewPage:offline?null:previewPage,portraitPage});
  drawEnemy=scenery.createEnemyLighting(surface);
  combatHint=scenery.combatHints(learnedMoves);
  portals=gatePixels;

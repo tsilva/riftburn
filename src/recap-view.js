@@ -38,8 +38,30 @@ for(const [ch,data] of Object.entries(arcade)){
 
 // Each arena supplies one square view. Blend the departing scene over the
 // destination, keeping names, scores and the clock out of the artwork.
-export function createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire,recapArt,breakSeconds,landmarks}){
+export function createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire,recapArt,breakSeconds,landmarks,previewPage,portraitPage}){
  let backdrop;
+ const requested=new Set(),faces=new Map();
+ // Cache the downsampled idle frame, independent of snapshot objects and rank.
+ function portrait(g,id,paint,x,y,w,h){
+  const scale=Math.max(2,backdrop.scale),key=[id,paint[0],paint[1],w,h,scale].join('/');
+  let face=faces.get(key);
+  if(!face){
+   const page=id>>3,idle=previewPage?.peek(page);
+   if(previewPage&&!idle&&!requested.has(page)){
+    requested.add(page);
+    previewPage(page).catch(()=>{})
+   }
+   // The HUD page can supply the same idle frame offline or during loading.
+   const strip=idle?idle(paint,id%8):portraitPage.peek(id>>2)?.(paint,id%4);
+   if(!strip)return;
+   const c=surface(w*scale,h*scale);
+   c.imageSmoothingQuality='high';
+   c.drawImage(strip,0,0,44*strip.height/40,strip.height,0,0,w*scale,h*scale);
+   face=c.canvas;
+   faces.set(key,face)
+  }
+  g.drawImage(face,x,y,w,h)
+ }
  function compose(w,h,from,to,scale,current,next){
   const c=surface(w*scale,h*scale),center=Math.round(w*.75);
   if(scale>1)c.scale(scale,scale);
@@ -123,6 +145,7 @@ export function createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire
   // Read down the left column first in rooms with up to 32 seats.
   const split=rows.length>12,perColumn=Math.ceil(rows.length/(split?2:1));
   const step=Math.min(19,Math.floor(166/Math.max(1,perColumn)));
+  const faceH=Math.min(step-2,split?12:16),faceW=Math.round(faceH*44/40);
   const x=Math.max(split?154:110,Math.round(w*(split?.25:.18))),gate=Math.round(w*.75);
   g.translate(0,Math.round((h-360)/2));
   caption(g,x,28,current.name);
@@ -136,7 +159,7 @@ export function createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire
    label(g,'FIGHTER',fighterX,99,1,bone,'left',58,spacing);
    label(g,'FRAGS',frags,99,1,bone,'center',split?32:42,spacing);
    label(g,'DEATHS',deathsX,99,1,bone,'center',split?38:46,spacing);
-   rows.slice(col*perColumn,(col+1)*perColumn).forEach(({name,kills,deaths,self,color},i)=>{
+   rows.slice(col*perColumn,(col+1)*perColumn).forEach(({name,kills,deaths,self,color,avatar,paint},i)=>{
     const y=110+i*step;
     if(self){
      rect(left,y,width,step,'#801909ae');
@@ -145,7 +168,9 @@ export function createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire
     rect(left,y+step,width,1,self?fire:'#63331f');
     const fighter=name.length>12?name.replace(/^BOT /,''):name;
     const size=split?1:step<17?1.25:1.4,middle=y+step/2;
-    label(g,fighter,fighterX,middle,size,color,'left',split?57:102,.3);
+    const inset=avatar==null?0:faceW+(split?2:4);
+    if(inset)portrait(g,avatar,paint,fighterX,Math.round(middle-faceH/2),faceW,faceH);
+    label(g,fighter,fighterX+inset,middle,size,color,'left',(split?62:102)-inset,.3);
     label(g,kills,frags,middle,size,bone,'center',32);
     label(g,deaths,deathsX,middle,size,bone,'center',32)
    })
@@ -173,6 +198,6 @@ export function createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire
   heading(g,count,gate,306,23,22,['#ffe781',gold]);
   g.restore()
  }
- draw.release=()=>{backdrop=null};
+ draw.release=()=>{backdrop=null;faces.clear();requested.clear()};
  return draw
 }
