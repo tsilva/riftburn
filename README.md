@@ -25,7 +25,7 @@ Choose **Join Public Arena** and pick a public nickname, character and armor col
 
 All three maps share [the same seven weapons](docs/playing.md#finding-weapons). Each has [its own enemies](docs/playing.md#enemy-tiers). You start with **Ghostlight** and 48 rounds. One hit stuns a swarm enemy. Shoot again to finish it, or move close and press **E** or tap **Melee**. Follow the gun icons on the minimap for dual pistols. Stronger weapons unlock as the round progresses.
 
-Find **Kingslayer**, the violet slot 5 rifle, and hold fire to charge it. Ride the violet Sky Lift, then tap **Shift** with **A** or **D** to dash sideways. Release at full charge for double damage. Line up three gold diamonds for a chance at [Triple Kill and Death From Above](docs/playing.md#streaks-and-revenge).
+Tap **Kingslayer**, the violet slot 5 railgun, to kill every exposed monster in its path. Hold fire to widen the shot. Ride the violet Sky Lift, then tap **Shift** with **A** or **D** to dash sideways. Full charge doubles damage against pilots. Line up three gold diamonds for a chance at [Triple Kill and Death From Above](docs/playing.md#streaks-and-revenge).
 
 Your last shot switches you to the next loaded gun. When all guns are empty, you draw the melee weapon in slot **0**.
 

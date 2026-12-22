@@ -3939,7 +3939,10 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
   }
   q.regen=clock+2;
  }
- if(lethal&&p!==q)value=q.hp+q.armor;
+ // Only the actual bolt skips a monster's Glory Kill opening. Keep
+ // pilot armor, spawn shields and Berserk independent of this rule.
+ const railKill=gun===3&&shot.owner===p&&human(p)&&!human(q);
+ if(railKill||lethal&&p!==q)value=q.hp+q.armor;
  // Limit sudden damage from a bot
  // against a player, including blasts that land after the bot has respawned.
  if(!human(p)&&human(q)){
@@ -3951,7 +3954,7 @@ function damage(q,p,value,lethal=empowered(p),shot=p){
  const raw=round(value),save=min(q.armor,round(raw*absorb));
  // A nonzero deadline records the one opening for this life, even after
  // recovery. Resolve armor first so overkill still breaks armor normally.
- const stun=!human(q)&&!q.stagger&&raw>0&&(q.id===impId||q.hp-raw+save<=q.spawnHealth*.25);
+ const stun=!railKill&&!human(q)&&!q.stagger&&raw>0&&(q.id===impId||q.hp-raw+save<=q.spawnHealth*.25);
  const v=stun?min(raw,q.hp+save-1):raw,dealt=min(v,q.hp+save);
  if(!lethal)earnRecovery(p,q,shot,dealt);
  if(dealt>0&&p!==q&&!p.dead&&(!shot.owner||shot.life===p.deaths)){
@@ -4082,10 +4085,20 @@ function launchRail(p,a,slope,charge){
  const dx=cos(a),dy=sin(a),z=p.z+.54,range=railRange(p,dx,dy,slope);
  rails.push({owner:p,sourceId:p.id,gun:3,life:p.deaths,air:p.air,frags:0,lethal:empowered(p),x:p.x,y:p.y,z,dx,dy,slope,range,age:0,charge,hits:new Set()})
 }
-// Use the same corridor for aiming and for the swept projectile.
-function railDistance(origin,dx,dy,slope,q){
+// Skirmisher lasers keep their narrow beam. Kingslayer's plasma grows
+// from 1.6 to 2.4 meters across as the pilot charges it.
+const plasmaRadius=charge=>.8+.4*charge;
+function railDistance(origin,dx,dy,slope,q,radius=.34){
  const x=q.x-origin.x,y=q.y-origin.y,d=x*dx+y*dy;
- return d>=0&&abs(y*dx-x*dy)<=.34&&abs(q.z+.54-origin.z-slope*d)<=.5?d:Infinity
+ return d>=0&&abs(y*dx-x*dy)<=radius&&abs(q.z+.54-origin.z-slope*d)<=.5?d:Infinity
+}
+// Check the short path from the bolt to the fighter too. A wide edge
+// must not reach through the wall beside a clear centerline.
+function plasmaDistance(origin,dx,dy,slope,q,charge){
+ const d=railDistance(origin,dx,dy,slope,q,plasmaRadius(charge));
+ if(d===Infinity)return d;
+ const center={x:origin.x+dx*d,y:origin.y+dy*d,z:origin.z+slope*d-.54};
+ return sight(center,q)?d:Infinity
 }
 // Preview the unassisted ray, with the same cover and shield checks as the shot.
 // Moving targets can still dodge before impact.
@@ -4094,7 +4107,7 @@ function railLineup(p,slope){
  let count=0,range;
  for(const q of players){
   if(q===p||q.dead||phantom(q)||empowered(q)||(q.immune>0&&!empowered(p)))continue;
-  const d=railDistance(muzzle,dx,dy,slope,q);
+  const d=plasmaDistance(muzzle,dx,dy,slope,q,railStrength(p));
   if(d===Infinity)continue;
   range??=railRange(p,dx,dy,slope);
   if(d<=range&&++count===3)break
@@ -4111,7 +4124,7 @@ function advanceRails(dt){
   const hits=[];
   for(const q of players){
    if(q===r.owner||q.dead||(q.immune>0&&!r.lethal)||r.hits.has(q))continue;
-   const d=railDistance(r,r.dx,r.dy,r.slope,q);
+   const d=plasmaDistance(r,r.dx,r.dy,r.slope,q,r.charge);
    if(d<from||d>to)continue;
    hits.push({q,d})
   }
@@ -4346,7 +4359,7 @@ function fireGun(p,a,k,charge){
   // Snapping to the center of a close target can bend a piercing shot
   // away from every fighter behind it. Assist only an otherwise empty ray.
   const muzzle={x:p.x,y:p.y,z:p.z+.54},dx=cos(a),dy=sin(a);
-  const assist=aim&&(!human(p)||!targets.some(q=>railDistance(muzzle,dx,dy,pitch,q)<Infinity));
+  const assist=aim&&(!human(p)||!targets.some(q=>plasmaDistance(muzzle,dx,dy,pitch,q,charge)<Infinity));
   if(assist)launchRail(p,atan2(aim.y-p.y,aim.x-p.x),(aim.z-p.z)/max(.3,dist(p,aim)),charge);
   else launchRail(p,a,pitch,charge);
   return
@@ -4600,7 +4613,7 @@ function railDischarge(r,ox,muzzle,tipX,tipY,scale){
  const t=r.age,fade=clamp(1-max(0,t-r.range/railSpeed)/railTail);
  const progress=clamp(t/min(.16,max(.04,r.range/railSpeed)));
  const x=ox+(tipX-ox)*progress,y=muzzle+(tipY-muzzle)*progress;
- const width=scale*(1+r.charge*.85),tail=clamp((t-.09)/.22);
+ const width=scale*plasmaRadius(r.charge)*2.25,tail=clamp((t-.09)/.22);
  const sx=ox+(x-ox)*tail,sy=muzzle+(y-muzzle)*tail;
  g.save();g.globalAlpha=fade;
  if(tail<1){
@@ -5751,7 +5764,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
      const px=floor((X+prev.x)/2),py=floor((Y+prev.y)/2);
      if(px>=0&&px<w&&py>=0&&py<h&&depthAt(px,py)>=d){
       prev.heat=heat;
-      list.push({X,Y,d,s:f*(.015+.023*heat)*(1+r.charge)/d,rail:prev})
+      list.push({X,Y,d,s:f*(.04+.065*heat)*plasmaRadius(r.charge)/d,rail:prev})
      }
     }
     prev={x:X,y:Y}
@@ -5759,7 +5772,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
    if(t===tail)break
   }
   const fade=1-(travel-head)/length;
-  project({x:r.x+r.dx*head,y:r.y+r.dy*head},height(head),.62*(1+r.charge)*fade,items.rail,{light:currentArt.flashes[5]+'83'})
+  project({x:r.x+r.dx*head,y:r.y+r.dy*head},height(head),2*plasmaRadius(r.charge)*fade,items.rail,{light:currentArt.flashes[5]+'83'})
  }
  if(!ice)for(let p of torches)project(p,(p.z??ground(p.x,p.y))+(p.z<0?.65:.96),.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});
  if(quality>=.4){
@@ -5791,7 +5804,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   continue
  }
  if(rail){
-  const {x,y,heat}=rail,size=clamp(s,1,4.5);
+  const {x,y,heat}=rail,size=clamp(s,1.8,9);
   g.globalAlpha=heat;
   if(quality>=.4)line(X,Y,x,y,currentArt.flashes[5]+'55',size*5);
   line(X,Y,x,y,currentArt.flashes[5],size*2.4);

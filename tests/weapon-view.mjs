@@ -149,6 +149,37 @@ test('wrist tint preserves transparent pixels, bright metal and saturated colors
  assert.deepEqual([...pixels.slice(12)],[80,80,80,0])
 });
 
+test('Kingslayer seats two gauntlets on the handles and frees only the loading hand',()=>{
+ const art=testMap(0),gloves=[],gun=3;
+ const draw=createWeaponView((width,height)=>({
+  canvas:{width,height},drawImage(src){this.canvas.src=src},
+  getImageData(){return {data:[]}},putImageData(){}
+ }));
+ let facing,body;
+ const g=new Proxy({
+  scale(x){facing=x},
+  drawImage(image,...args){
+   if(image===art.hands[5])body=image;
+   if(art.reload.includes(image.src))gloves.push([image.src,facing])
+  }
+ },{get:(target,key)=>target[key]??(()=>{})});
+ const frame=extra=>{
+  gloves.length=0;body=null;
+  const p={gun,ammo:Array(6).fill(2),mag:Array(6).fill(2),burst:-1,...extra};
+  draw(g,p,suit,158,0,320,313,1,()=>{},gun,null,1.3);
+  assert.equal(body,art.hands[5],'the metal housing uses the untinted sprite');
+  return gloves
+ };
+ const fist=art.reload[5];
+ for(const pose of [{},{charge:1.2},{burst:.095},{burst:-.1}]){
+  assert.deepEqual(frame(pose),[[fist,-1],[fist,1]])
+ }
+ const reload=frame({mag:Array(6).fill(0),cool:.28});
+ assert.deepEqual(reload.map(([source])=>source),[fist,art.reload[7]]);
+ assert.deepEqual(frame({hook:{},cable:{age:0,cast:.24}}),[[fist,-1]]);
+ assert.deepEqual(frame({}),[[fist,-1],[fist,1]])
+});
+
 test('the free hand takes the suit color on the glove and cuff throughout a reload',()=>{
  const art=testMap(0),painted=new Map();
  const steel=[80,70,72,255],red=[118,49,54,255],gold=[220,158,68,255];
@@ -207,7 +238,7 @@ test('first-person weapon poses follow map, suit, hand, shot and recovery',()=>{
    const before=reads;
    player.gun=gun;
    const rest=render(-1);
-   assert.equal(source,tier===0?art.cuts[0]:art.hands[tier]);
+   assert.equal(source,gun===3?art.reload[5]:tier===0?art.cuts[0]:art.hands[tier]);
    assert.equal(flashes,0);
    const shot=render(gun===5?.06:.095);
    assert.equal(flashes,tier===0?0:tier===6?2:1);assert.notDeepEqual(shot,rest);
@@ -268,7 +299,11 @@ test('timed magazines and legacy reloads animate on every map',()=>{
     layers.length=0;
     const player=Object.freeze({gun,ammo,burst:(gun===5?.06:.095)-age,...extra});
     draw(g,player,suit,158,swap,320,319,1,()=>{},gun,null,weapons[base].reload);
-    return layers.filter(image=>art.reload.includes(image))
+    const hands=layers.filter(image=>art.reload.includes(image));
+    if(gun!==3)return hands;
+    assert.equal(hands[0],art.reload[5],'right hand stays on the railgun');
+    // Count only the left hand while it is away from its grip.
+    return hands.slice(1).filter(image=>image!==art.reload[5])
    };
    if(gun===6){
     for(const [i,t] of [2,0,.12,.19,.32].entries()){
@@ -296,7 +331,7 @@ test('timed magazines and legacy reloads animate on every map',()=>{
    }
    render(0);
    if(gun===0)assert.deepEqual(render(.3),[art.reload[5]]);
-   assert.deepEqual(render(insert+(gun===5?.1:.18)),[art.reload[5]]);
+   assert.deepEqual(render(insert+(gun===5?.1:.18)),gun===3?[]:[art.reload[5]]);
    assert.deepEqual(render(2),[]);
    // Timed magazines only show the hand on an empty gun. Returning to a
    // holstered reload uses remaining time even if the last shot was unseen.
@@ -460,7 +495,7 @@ function switchView(){
   getImageData(){return {data:[]}},putImageData(){}
  }));
  const layers=[];
- const g=new Proxy({drawImage(image){layers.push(image.src)},createLinearGradient(){return {addColorStop(){}}}},
+ const g=new Proxy({drawImage(image){layers.push(image.src??image)},createLinearGradient(){return {addColorStop(){}}}},
   {get:(target,key)=>target[key]??(()=>{})});
  return (now,gun,extra={},motion=flightAt(now),swap=0)=>{
   layers.length=0;
@@ -581,7 +616,7 @@ test('all 126 switches lower the old sprite, clear the view and settle at the or
    assert.deepEqual(settled,switchView()(.5,b));
    assert(draw.tip.y>settled.tip.y);
    assert(catchGrip.tip.y<settled.tip.y);
-   assert.deepEqual(settled.layers,b===5?[art.spiteHand,sprite(b)]:[sprite(b)])
+   assert.deepEqual(settled.layers,b===5?[art.spiteHand,sprite(b)]:b===3?[sprite(b),art.reload[5]]:[sprite(b)])
   }
  }
 });
@@ -671,7 +706,7 @@ test('every weapon dips, banks in four directions, lands and settles without mov
    assert(render(.17,{vz:14}).y>idle.y+10);
    const apex=render(.46);
    assert.notDeepEqual(apex,idle);
-   assert.deepEqual(layers,gun===5?[]:[art.reload[gun===1||gun===6?0:5]]);
+   assert.deepEqual(layers,gun===5?[]:gun===3?[art.reload[5],art.reload[5]]:[art.reload[gun===1||gun===6?0:5]]);
    render(.47,{airJumped:true,vz:17.2});
    assert(render(.54,{airJumped:true,vz:14}).y>apex.y+10);
    render(1.3,{airJumped:true,vz:-23});
@@ -688,7 +723,7 @@ test('every weapon dips, banks in four directions, lands and settles without mov
    assert.notDeepEqual(dash(1,0),dash(-1,0));
    const shot={burst:gun===5?.06:.095};
    const moving=render(.47,shot);
-   assert.deepEqual(layers,[]);
+   assert.deepEqual(layers,gun===3?[art.reload[5],art.reload[5]]:[]);
    if(gun===0){
     render(.77,{burst:.095-.3});
     assert.deepEqual(layers,[art.reload[5]])
@@ -696,7 +731,7 @@ test('every weapon dips, banks in four directions, lands and settles without mov
    if(gun!==6){
     const age=[.91,.69,1.24,1.05,.89,.54][gun];
     render(.47+age,{burst:shot.burst-age});
-    assert.equal(layers.length,1)
+    assert.equal(layers.length,gun===3?2:1)
    }
    assert.deepEqual(moving,render(0,shot,null));
    assert.deepEqual(render(0,{},null),movementView(gun)(null))
@@ -1398,10 +1433,10 @@ test('grappling reuses the tinted open hand and fist without rendering a third h
   for(const gun of slots)for(const age of [.12,.45]){
    const player={gun,ammo:Array(6).fill(1),air:true,hook:{fixed:true},cable:{age,cast:.24},burst:-1};
    layers.length=0;
-   const tip=draw(g,player,suit,158,0,320,313,1,()=>{},gun,flightAt(2));
+   const tip=draw(g,player,suit,158,0,320,313,1,()=>{},gun,flightAt(2,gun));
    assert.equal(tip.glove.source,art.reload[age<.2?0:5]);
    assert(!layers.includes(art.spiteHand));
-   assert(!layers.some(sprite=>art.reload.includes(sprite)))
+   assert.deepEqual(layers.filter(sprite=>art.reload.includes(sprite)),gun===3?[art.reload[5]]:[])
   }
  }
 });

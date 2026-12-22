@@ -610,13 +610,34 @@ require('./simulation.cjs')(`
   target(front,2.5,1.8);target(middle,4.5,1.25);
   target(back,7.5,1.5);target(behindWall,18.5,1.5);
   shoot(me,0,charge);advanceRails(.03);
-  const remaining=300-110*(1+charge);
-  assert.equal(front.hp,remaining);assert.equal(middle.hp,300);
+  assert.equal(front.hp,0);assert.equal(middle.hp,300);
   advanceRails(.4);
   assert.equal(rails.length,0);
-  assert.deepEqual(players.slice(1).map(p=>p.hp),[remaining,remaining,remaining,300]);
+  assert.deepEqual(players.slice(1).map(p=>p.hp),[0,0,0,300]);
  }
- console.log('Tap and full charge pierce the whole line at full damage up to cover')
+ for(const charge of [0,.5,1]){
+  startMatch();clock=4;
+  const radius=.8+.4*charge;
+  const monsters=players.slice(1,6),outside=players[6],shielded=players[7];
+  spawn(me,{x:18.5,y:2.5});takeWeapon(me,3);
+  Object.assign(me,{angle:0,charge:.1+1.1*charge,cool:0});
+  for(const [i,q] of monsters.entries()){
+   q.id=byDifficulty[i];
+   spawn(q,{x:20.5+i*2,y:2.5+(i%2?.72:-.72)});
+   Object.assign(q,{hp:500,armor:200,immune:0})
+  }
+  monsters[4].y=2.5+radius-.01;
+  spawn(outside,{x:30.5,y:2.5+radius+.01});outside.immune=0;
+  spawn(shielded,{x:32.5,y:2.5});shielded.immune=1;
+  assert.equal(railLineup(me,0),3);
+  shoot(me,0,charge);
+  assert.equal(rails[0].dy,0);
+  me.gun=1;advanceRails(.5);
+  assert(monsters.every(q=>q.dead&&!q.stagger));
+  assert.equal(me.kills,5);
+  assert(!outside.dead&&!shielded.dead)
+ }
+ console.log('Plasma pierces all five monster tiers without a stun and respects charge width, shields and cover')
 `);
 
 require('./simulation.cjs')(`

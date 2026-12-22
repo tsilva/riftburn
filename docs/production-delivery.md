@@ -308,7 +308,7 @@ Other powers use the optional `power` object instead of `berserk`. Its `kind` na
 
 For a Berserk holder, `berserk.endsAt` gives the expiry time of the 12-second effect. The arena caps `berserk.until` at ten seconds ahead of the snapshot time so older clients keep accepting frames. When `endsAt` is absent, clients use the original ten-second timer and `until`. Drop warnings and unclaimed orbs still use `until` alone.
 
-The arena measures Kingslayer holds and fires once on release. Aim assist leaves a shot on its original line if it already intersects a fighter. A bolt damages each fighter on its path once, up to the first solid surface. The fire input uses 1 for held, 0 for released and -1 for cancellation. Stale input cancels the charge. Snapshots carry `charging` pairs of `[slot,seconds]` and a `railPower` fraction per bolt in `rails` order. Clients can omit these optional fields when reading older snapshots.
+The arena measures Kingslayer holds and fires once on release. Aim assist leaves a shot on its original line if it already intersects a fighter. A bolt hits each fighter once up to the first solid surface. Its horizontal radius grows from 0.8 to 1.2 meters with charge. Cover blocks hits from the sides of the bolt. Exposed monsters die without a stun, while pilots take charge-dependent damage. The fire input uses 1 for held, 0 for released and -1 for cancellation. Stale input cancels the charge. Snapshots carry `charging` pairs of `[slot,seconds]` and a `railPower` fraction per bolt in `rails` order. Clients can omit these optional fields when reading older snapshots.
 
 Bastion uses the same airborne representation during powered flight. Above the walls it sends the same safe fallback position.
 

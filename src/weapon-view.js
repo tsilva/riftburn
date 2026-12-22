@@ -78,7 +78,7 @@ function createStride(){
 }
 // Indexed by weapon ID. The heavier barrels trail each reversal, and
 // the two wrists move in opposite phases on each footfall.
-const weaponWeight=[.8,.26,1,.7,.58,.29,.78];
+const weaponWeight=[.8,.26,1,1,.58,.29,.78];
 function carryPose(gun,side,{phase,amp,run},strength){
  const heft=weaponWeight[gun],dual=gun===5,blade=gun===6;
  const p=phase-.22*heft,impact=.5+.4*Math.cos(2*p-.4)+.1*Math.cos(4*p-.8);
@@ -402,7 +402,7 @@ function applyFlight(g,weapon,gun,side,carry,flight,strength,support,paint){
 }
 // The held sprite changes below the HUD. Equip, ammo and cooldowns stay on
 // the simulation clock, even when a shot cuts the draw short.
-const lowerTime=.08,drawWeight=[.73,.06,1,.69,.51,.22,.48];
+const lowerTime=.08,drawWeight=[.73,.06,1,1,.51,.22,.48];
 const drawTime=gun=>.092+.048*drawWeight[gun];
 function createSwitchMotion(){
  let selected,round,deaths,art,change;
@@ -448,7 +448,7 @@ function applySwitch(g,weapon,gun,side,carry,{from,to,t},paint){
  carry.y+=((blade?156:dual?130:139)*travel-(6+6.6*heavy)*snap)/viewScale;
  carry.roll+=(out?1:-1)*twist*(blade?.48:dual?.33:.21+.11*heavy)+(blade?.071:.038)*snap;
  carry.depth*=1-(out?.12:.16)*travel+.036*snap;
- if(dual||to===5||carry.grappling)return;
+ if(dual||gun===3||to===5||carry.grappling)return;
  const draw=drawTime(to),long=to!==1&&to!==6;
  if(long&&(from===5||age>=draw*.36)){
   carry.release=motionRise(age-draw-.014,0,.096+.032*heavy);
@@ -532,7 +532,7 @@ function mechanism(g,gun,width,height,tip,age,charge,time,fire){
   const energy=Math.min(1,charge/1.2),gap=energy*(3+pulse)+hot*8;
   g.fillStyle=fire;g.globalAlpha=.4+energy*.5;
   for(const side of [-1,1]){
-   const x=side*gap,y=height*.21-tip;
+   const x=side*gap,y=height*.19-tip;
    g.beginPath();g.moveTo(x,y-8);g.lineTo(x+side*5,y);g.lineTo(x,y+8);g.fill()
   }
  }else if(gun===2){
@@ -597,6 +597,31 @@ function makeSleeve(surface,bronze){
  g.drawImage(bronze,700,201,142,144,-52,-18,104,104);
  return g.canvas
 }
+// Kingslayer's handles travel with the lower housing. Mirror the same
+// gauntlet about the bore, leaving the left grip free for other actions.
+function railGrips(g,weapon,paint,width,top,height,carry,t,bronze){
+ const fist=paint(weapon.reload[5]),size=height*.75;
+ const slip=carry.shock?.slip??0;
+ const release=motionRamp(t,0,5,28,30);
+ for(const side of [1,-1]){
+  const left=side<0;
+  if(left&&(carry.grappling||carry.pickup?.hand||release===1))continue;
+  const drop=left?release:0,loose=left?slip:0;
+  const glove=loose>.42?paint(weapon.reload[0]):fist;
+  g.save();g.scale(-side,1);
+  const x=-width*.426-size*(.68+drop*.28+loose*.72);
+  const y=top+height*.63+size*(drop+.37*loose);
+  const h=size*glove.height/glove.width;
+  if(bronze){
+   g.save();g.translate(x+size*.31,y+h*.83);
+   g.transform(1,0,-.52,1,0,0);
+   g.drawImage(bronze,720,260,102,45,-size*.24,0,size*.48,125);
+   g.restore()
+  }
+  g.drawImage(glove,x,y,size,h);
+  g.restore()
+ }
+}
 function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,charge,time,bronze){
  const {fire}=weapon,dual=gun===5,scatter=gun===0;
  const t=dual?(reload-(side===1?0:16))*1.65:reload;
@@ -610,7 +635,7 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
  const reachY=dual?dualHeight:Math.min(reach[gun],106);
  const height=reachY*gripScale*carry.depth;
  const width=reach[gun]*hand.width/hand.height*.78*carry.depth*heldScale;
- const split=dual||gun===1?.47:scatter?.57:gun===3?.46:.49;
+ const split=dual||gun===1?.47:scatter?.57:gun===3?.52:.49;
  const action=open*(gun===2?19:13)-slide*(gun===4?1:6)-pump*5;
  const collar=height*split,cut=hand.height*split;
  const tip=height*(gun===4?.22:muzzleInset);
@@ -639,8 +664,10 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
  g.save();g.translate(x,y);g.rotate(angle);
  // Extend the cuff below the HUD while the gun rises or tilts.
  const wrist=height-tip+action;
- if(bronze)bracer(g,bronze,36*carry.depth*heldScale,wrist,120);
- else g.drawImage(hand,0,hand.height-6,hand.width,6,-width/2,wrist-1,width,85);
+ if(gun!==3){
+  if(bronze)bracer(g,bronze,36*carry.depth*heldScale,wrist,120);
+  else g.drawImage(hand,0,hand.height-6,hand.width,6,-width/2,wrist-1,width,85)
+ }
  g.drawImage(hand,0,cut,hand.width,hand.height-cut,-width/2,seam,width,height-collar);
  const barrel=width*(1+slide*.055);
  if(gun===2&&age<6){
@@ -661,10 +688,16 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
  if(open>.12){
   g.save();g.translate(0,seam);breech(g,gun,width,action,fire,t>=18,glow);g.restore()
  }
+ if(gun===3)railGrips(g,weapon,paint,width,action-tip,height,carry,t,bronze);
  if(age<9)fireEffect(g,gun,age,fire,Math.hypot(x,y-aim),glow);
  g.restore();
  if(scatter||gun===1||dual)eject(g,gun,age);
  if(carry.grappling)return {x,y};
+ if(t>=5&&t<=28){
+  loadHand(g,weapon,gun,t,x-Math.sin(angle)*seam,y+Math.cos(angle)*seam,paint,glow);
+  return {x,y}
+ }
+ if(gun===3)return {x,y};
  if(arrival?.hand&&!dual&&gun!==1){
   const {hand:reach,lock}=arrival,loc=height*.68-tip;
   const gx=(1-lock)*(-163+48*reach)/viewScale+lock*(x-Math.sin(angle)*loc-40/viewScale);
@@ -693,7 +726,6 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
   angledGrip(g,paint(weapon.reload[5]),gx,gy,82*gloveScale*carry.depth,.1+angle*.65)
  }
  if(pump>0)grip(g,paint(weapon.reload[5]),-46,32-pump*48,92*heldScale);
- if(t>=5&&t<=28)loadHand(g,weapon,gun,t,x-Math.sin(angle)*seam,y+Math.cos(angle)*seam,paint,glow);
  return {x,y}
 }
 export function createWeaponView(surface,collectibles,bronze){
@@ -706,6 +738,7 @@ export function createWeaponView(surface,collectibles,bronze){
    color=palette[0];tinted=new WeakMap()
   }
   return function paint(source){
+   if(source===equipment[3].hand)return source;
    if(tinted.has(source))return tinted.get(source);
    const {width,height}=source,art=surface(width,height);
    art.drawImage(source,0,0);
@@ -763,7 +796,7 @@ export function createWeaponView(surface,collectibles,bronze){
    const draw=(layer,side,pose,weaponOnly)=>{
     const carry=carryPose(gun,side,stride,strength);
     applyBreathing(carry,gun,side,motion.now,idle,aim);
-    carry.pickup={depth:pose.depth,y:pose.y/viewScale};
+    carry.pickup={depth:pose.depth,y:pose.y/viewScale,hand:pose.hand};
     carry.x+=side*pose.x/viewScale;carry.y+=pose.y/viewScale;
     carry.roll+=side*pose.roll;carry.depth*=pose.depth;
     layer.save();layer.translate(0,3);layer.scale(side*viewScale,viewScale);
@@ -847,6 +880,7 @@ export function createWeaponView(surface,collectibles,bronze){
   const weapon=equipment[gun],paint=painter(weapon,palette);
   if(bronze)prepareSleeve();
   paint(weapon.hand);
+  if(gun===3)paint(weapon.reload[5]);
   if(gun===5)paint(weapon.leftHand);
   if(gun===1||weapon.blade)paint(weapon.reload[0])
  };

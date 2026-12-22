@@ -144,8 +144,8 @@ require('./simulation.cjs')(`
  state(hero,10.5,17.5);state(a,10.5,11.5);state(b,10.5,10.3);state(c,4.5,11.5);
  hero.gun=3;shoot(hero,-Math.PI/2);assert.equal(a.hp,100);assert.equal(b.hp,100);
  advanceRails(.1);assert.equal(a.hp,100);
- advanceRails(.03);assert(a.hp===1&&executable(a));assert.equal(b.hp,100);
- advanceRails(.05);assert(b.hp===1&&executable(b));assert.equal(c.hp,100);
+ advanceRails(.03);assert(a.dead&&!a.stagger);assert.equal(b.hp,100);
+ advanceRails(.05);assert(b.dead&&!b.stagger);assert.equal(c.hp,100);
  advanceRails(1);assert.equal(rails.length,0);
  state(a,10.5,11.5);state(b,11.7,11.5);hero.gun=4;hero.cool=0;shoot(hero,-Math.PI/2);
  assert.equal(a.hp,100);assert.equal(b.hp,100);
@@ -175,7 +175,7 @@ require('./simulation.cjs')(`
    assert.equal(railLineup(me,look),1);
    shoot(me,me.angle);
    assert.equal(rails[0].slope,look);
-   advanceRails(1);assert.equal(target.hp,90)
+   advanceRails(1);assert(target.dead&&!target.stagger)
   }
  }
  // A nearer opponent at ground level must not attract a shot aimed above them.

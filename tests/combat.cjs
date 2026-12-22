@@ -639,7 +639,7 @@ simulate(`
  startMatch();const q=players[1];players=[me,q];
  spawn(me,{x:18.5,y:2.5});spawn(q,{x:35.5,y:2.5});
  q.immune=0;me.ammo=capacities.slice();me.gun=3;me.cool=0;
- shoot(me,0);advanceRails(1);assert(executable(q)&&q.hp===1);
+ shoot(me,0);advanceRails(1);assert(q.dead&&!q.stagger);
  players=[me];me.gun=2;me.cool=0;shoot(me,0);
  const rocket=orbs[0];
  for(let i=0;i<150;i++)tick(1/90);
