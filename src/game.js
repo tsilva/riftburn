@@ -645,10 +645,12 @@ const items={
   poly('#d796ff',1,32,27,28,32,4,37,28,63,32,37,36,32,60,27,36);
   poly('#ffffff',20,32,32,21,44,32,32,43)
  }),
- rail:sprite(64,64,()=>{
-  glow(32,32,32,'#9b37ff');glow(32,32,21,'#f77aff');
-  circ(32,32,10,'#da9bff');circ(32,32,7,'#ffffff');
-  poly('#fff8ff',4,32,30,30,32,15,34,30,60,32,34,34,32,49,30,34)
+ rail:sprite(96,96,()=>{
+  const fire=g.createRadialGradient(48,48,0,48,48,48);
+  for(const [stop,color] of [[0,'#ffffff'],[.32,'#fffaff'],[.5,'#ffbaff'],[.72,'#e34aff'],[.9,'#841aff'],[.96,'#edacff'],[1,'#b655ff00']]){
+   fire.addColorStop(stop,color)
+  }
+  rect(0,0,96,96,fire)
  }),
 };
 function boltArt({halo,rim,edge,body,core,center}){
@@ -4164,17 +4166,18 @@ function launchRail(p,a,slope,charge){
  rails.push({owner:p,sourceId:p.id,gun:3,life:p.deaths,air:p.air,frags:0,lethal:empowered(p),x:p.x,y:p.y,z,dx,dy,slope,range,age:0,charge,hits:new Set()})
 }
 // Skirmisher lasers keep their narrow beam. Kingslayer's plasma grows
-// from 1.6 to 2.4 meters across as the pilot charges it.
-const plasmaRadius=charge=>.8+.4*charge;
-function railDistance(origin,dx,dy,slope,q,radius=.34){
+// from 1.6 to 4 meters across as the pilot charges it.
+const plasmaRadius=charge=>.8+1.2*charge;
+function railDistance(origin,dx,dy,slope,q){
  const x=q.x-origin.x,y=q.y-origin.y,d=x*dx+y*dy;
- return d>=0&&abs(y*dx-x*dy)<=radius&&abs(q.z+.54-origin.z-slope*d)<=.5?d:Infinity
+ return d>=0&&abs(y*dx-x*dy)<=.34&&abs(q.z+.54-origin.z-slope*d)<=.5?d:Infinity
 }
 // Check the short path from the bolt to the fighter too. A wide edge
 // must not reach through the wall beside a clear centerline.
 function plasmaDistance(origin,dx,dy,slope,q,charge){
- const d=railDistance(origin,dx,dy,slope,q,plasmaRadius(charge));
- if(d===Infinity)return d;
+ const x=q.x-origin.x,y=q.y-origin.y,d=x*dx+y*dy;
+ const side=y*dx-x*dy,rise=q.z+.54-origin.z-slope*d;
+ if(d<0||side*side+rise*rise>plasmaRadius(charge)**2)return Infinity;
  const center={x:origin.x+dx*d,y:origin.y+dy*d,z:origin.z+slope*d-.54};
  return sight(center,q)?d:Infinity
 }
@@ -4689,28 +4692,46 @@ function drawBadges(labels,width,height){
   poly(rim,tip-3,y+h,tip+3,y+h,tip,y+h+3)
  }
 }
+// Use the same muzzle diameter while charging and on the frame of release.
+function plasmaBall(x,y,r){
+ glow(x,y,r*1.65,currentArt.flashes[5]+'cf');
+ g.drawImage(items.rail,x-r,y-r,2*r,2*r);
+ for(let i=0;i<3;i++){
+  const a=clock*6+i*TAU/3;
+  g.beginPath();
+  for(let j=0;j<=12;j++){
+   const angle=a+j*.12,d=r*(.73+.09*sin(angle*5-clock*11)+.052*sin(j*4+a*7));
+   g.lineTo(x+d*cos(angle),y+d*sin(angle))
+  }
+  g.lineWidth=r*.065;g.strokeStyle='#fff0ff';g.stroke()
+ }
+}
+const muzzleRadius=(power,scale)=>14*scale*plasmaRadius(power);
 // A straight-on shot projects to a single pixel at the crosshair. Draw its
 // near end in weapon space, then converge on the projected world-space tip.
 function railDischarge(r,ox,muzzle,tipX,tipY,scale){
  const t=r.age,fade=clamp(1-max(0,t-r.range/railSpeed)/railTail);
  const progress=clamp(t/min(.16,max(.04,r.range/railSpeed)));
  const x=ox+(tipX-ox)*progress,y=muzzle+(tipY-muzzle)*progress;
- const width=scale*plasmaRadius(r.charge)*2.25,tail=clamp((t-.09)/.22);
+ const radius=muzzleRadius(r.charge,scale)*(1-.42*progress),tail=clamp((t-.09)/.22);
  const sx=ox+(x-ox)*tail,sy=muzzle+(y-muzzle)*tail;
  g.save();g.globalAlpha=fade;
- if(tail<1){
-  line(sx,sy,x,y,currentArt.flashes[5]+'66',width*12);
-  line(sx,sy,x,y,currentArt.flashes[5],width*6);
-  line(sx,sy,x,y,'#fffcff',width*2.7)
+ const length=hypot(x-sx,y-sy);
+ if(length>0){
+  const u=(y-sy)*radius/length,v=(sx-x)*radius/length;
+  const beam=g.createLinearGradient(x-u,y-v,x+u,y+v);
+  for(const [stop,color] of [[0,'#edacff'],[.07,'#841aff'],[.19,'#e34aff'],[.3,'#ffbaff'],[.4,'#fffaff']]){
+   beam.addColorStop(stop,color);beam.addColorStop(1-stop,color)
+  }
+  g.drawImage(items.rail,sx-radius,sy-radius,2*radius,2*radius);
+  line(sx,sy,x,y,beam,radius*2)
  }
- const size=width*(26-12*progress);
- glow(x,y,size*1.35,currentArt.flashes[5]+'cc');
- g.drawImage(items.rail,x-size,y-size,size*2,size*2);
+ plasmaBall(x,y,radius);
  // An expanding shock ring makes the bolt readable against bright walls.
- const radius=width*(6+progress*6+max(0,t-r.range/railSpeed)*58);
- g.beginPath();g.arc(x,y,radius,0,TAU);
- g.lineWidth=width*2.4;g.strokeStyle=currentArt.flashes[5];g.stroke();
- g.lineWidth=width;g.strokeStyle='#fff0ff';g.stroke();
+ const ring=radius*(1+progress*.18+(1-fade)*1.6);
+ g.beginPath();g.arc(x,y,ring,0,TAU);
+ g.lineWidth=scale*3;g.strokeStyle=currentArt.flashes[5];g.stroke();
+ g.lineWidth=scale;g.strokeStyle='#fff0ff';g.stroke();
  g.restore()
 }
 // Keep the bolt rooted in the first-person orb. Project other endpoints
@@ -4752,12 +4773,11 @@ function drawLightning(camera,m,cs,sn,eye,ox,muzzle,size){
 function chargeDisplay(p,ox,bottom,size,y){
  const power=railStrength(p);
  if(!power||p.gun!==3)return;
- const r=(3+power*7)*size;
- glow(ox,y,r*3.4,currentArt.flashes[5]+'cf');
- circ(ox,y,r,currentArt.flashes[5]);circ(ox,y,r*.58,'#fffaff');
+ const r=muzzleRadius(power,size);
+ plasmaBall(ox,y,r);
  for(let i=0;i<8;i++){
-  const a=i*TAU/8+clock*5,d=r*(1.2+1.6*((i/8-clock*1.7%1+1)%1));
-  line(ox+d*cos(a),y+d*sin(a),ox+d*.7*cos(a),y+d*.7*sin(a),'#ffd9ff',size)
+  const a=i*TAU/8+clock*5,d=r*(1.12+.4*((i/8-clock*1.7%1+1)%1));
+  line(ox+d*cos(a),y+d*sin(a),ox+d*.86*cos(a),y+d*.86*sin(a),'#ffd9ff',size)
  }
  const bar=round(58*size),top=bottom-70*size;
  rect(ox-bar/2-2,top-2,bar+4,8,'#10051f');
@@ -5859,30 +5879,14 @@ function renderView(m,look,quality,preparedCells,preview=false){
     }
    }
   }
-  let prev;
-  // Under sustained load spend fewer strokes on the fading beam. Keep
-  // both endpoints, the projectile itself and the hit test unchanged.
-  const tail=max(0,travel-length),step=quality<.4?.16:.07;
-  for(let t=head;t>=tail;t=max(tail,t-step)){
-   const x=r.x+r.dx*t-m.x,y=r.y+r.dy*t-m.y;
-   const tip=camera.project(x*cs+y*sn,y*cs-x*sn,height(t)-eye);
-   if(!tip){prev=null}
-   else{
-    const {X,Y,d}=tip;
-    if(prev){
-     const heat=1-(travel-t)/length;
-     const px=floor((X+prev.x)/2),py=floor((Y+prev.y)/2);
-     if(px>=0&&px<w&&py>=0&&py<h&&depthAt(px,py)>=d){
-      prev.heat=heat;
-      list.push({X,Y,d,s:f*(.04+.065*heat)*plasmaRadius(r.charge)/d,rail:prev})
-     }
-    }
-    prev={x:X,y:Y}
-   }
-   if(t===tail)break
+  // Overlap discs at the bolt's true diameter so even the edges of a wide
+  // trail use the sprite depth mask. Fade the tail without narrowing it.
+  const diameter=2*plasmaRadius(r.charge),step=diameter*(quality<.4?.32:.19);
+  for(let t=head;t>=0&&travel-t<length;t-=step){
+   const heat=1-(travel-t)/length;
+   project({x:r.x+r.dx*t,y:r.y+r.dy*t},height(t),diameter,items.rail,
+    {plasma:t===head?heat:heat*.62})
   }
-  const fade=1-(travel-head)/length;
-  project({x:r.x+r.dx*head,y:r.y+r.dy*head},height(head),2*plasmaRadius(r.charge)*fade,items.rail,{light:currentArt.flashes[5]+'83'})
  }
  if(!ice&&!mint)for(let p of torches)project(p,(p.z??ground(p.x,p.y))+(p.z<0?.65:.96),.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});
  if(quality>=.4){
@@ -5903,7 +5907,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  for(let p of particles)project(p,p.z,p.size,null,{color:p.c,fragment:true,blood:p.blood});
  list.sort((a,b)=>a.landmark?-1:b.landmark?1:b.d-a.d);
  g.save();g.beginPath();g.rect(0,0,w,H);g.clip();
- for(let {X,Y,s,d,img,q,corpse,half,light,pickup,spark,landmark,pillar,shadow,color,blood,aspect,baseY,rail,stroke,rocket,rift,blast} of list){
+ for(let {X,Y,s,d,img,q,corpse,half,light,pickup,spark,landmark,pillar,shadow,color,blood,aspect,baseY,plasma,stroke,rocket,rift,blast} of list){
  if(stroke){
   const {last,tint,alpha,core}=stroke,size=clamp(s,.7,5);
   g.globalAlpha=alpha;
@@ -5911,15 +5915,6 @@ function renderView(m,look,quality,preparedCells,preview=false){
   line(X,Y,last.X,last.Y,tint,size*2.35);
   line(X,Y,last.X,last.Y,core,size*.68);
   g.globalAlpha=1;
-  continue
- }
- if(rail){
-  const {x,y,heat}=rail,size=clamp(s,1.8,9);
-  g.globalAlpha=heat;
-  if(quality>=.4)line(X,Y,x,y,currentArt.flashes[5]+'55',size*5);
-  line(X,Y,x,y,currentArt.flashes[5],size*2.4);
-  line(X,Y,x,y,'#fffaff',size);
-  g.globalAlpha=1
   continue
  }
  const stunned=q?.stagger>clock;
@@ -5971,6 +5966,8 @@ function renderView(m,look,quality,preparedCells,preview=false){
   img=model(suitArt,visibleSuit(actor),angle,pose.anim??0,pose.air,shot,paint,gun,left?-1:1,actor,pose)
  }
  if(clip)g.clip();
+ // Fade out near the eye when the camera turns through its own trail.
+ if(plasma!=null)g.globalAlpha=plasma*clamp(h/s);
  if(landmark)g.globalAlpha=landmark;
  if(pillar)g.globalAlpha=clamp(d-.65);
  if(powerKind==='PHANTOM'){
@@ -6087,7 +6084,9 @@ function renderView(m,look,quality,preparedCells,preview=false){
  const lower=finish?clamp(min(age/.09,(gloryDuration-age)/.105)):0;
  const slashing=showingSlash(m);
  const motion=opts.shake?{walk,speed:velocity,now:viewTime,round:roundId,dashDuration,w,h}:null;
- const muzzle=drawWeapon(g,m,palette(m),h*.51,m.burst>0?0:swap,w/2,bottom+recoil+h*lower,size,glow,slashing?fang:visibleGun(m),motion,reloadTime(m),
+ // Settle the weight as the ball grows to keep the reticle clear.
+ const brace=m.gun===3?size*12*max(railStrength(m),discharge?discharge.r.charge*clamp(1-discharge.r.age/.22):0):0;
+ const muzzle=drawWeapon(g,m,palette(m),h*.51,m.burst>0?0:swap,w/2,bottom+recoil+brace+h*lower,size,glow,slashing?fang:visibleGun(m),motion,reloadTime(m),
   holdsPower(m)?powerDrop.pickup:null);
  pickupAge=muzzle.pickupAge;
  if(players.some(p=>p.arc))drawLightning(camera,m,cs,sn,eye,muzzle.x,muzzle.y,size);

@@ -640,6 +640,32 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
+ ${source.slice(source.indexOf('function plasmaBall('),source.indexOf('function drawLightning('))}
+ ${source.slice(source.indexOf('function chargeDisplay('),source.indexOf('let lavaSea,'))}
+ const items={rail:{}},currentArt={flashes:{5:'#c34aff'}},beam={addColorStop(){}};
+ let diameter,width;
+ const g={save(){},restore(){},beginPath(){},arc(){},stroke(){},lineTo(){},
+  createLinearGradient(){return beam},
+  drawImage(img,x,y,w,h){assert.equal(w,h);diameter=w}};
+ function glow(){}
+ function rect(){}
+ function line(x,y,u,v,color,w){if(color===beam)width=w}
+ for(const scale of [1,2]){
+  chargeDisplay({gun:3,charge:.65},320,310,scale,200);
+  const half=diameter;
+  chargeDisplay({gun:3,charge:1.2},320,310,scale,200);
+  assert(diameter>half&&diameter>=50*scale);
+  const full=diameter;
+  for(const age of [0,.08,.17]){
+   railDischarge({age,range:20,charge:1},320,200,330,160,scale);
+   if(age===0)assert.equal(diameter,full);
+   else assert.equal(width,diameter)
+  }
+ }
+ console.log('Kingslayer charge, launch and plasma trail diameters match')
+`);
+
+require('./simulation.cjs')(`
  ${source.slice(source.indexOf('function drawLightning('),source.indexOf('function chargeDisplay('))}
  const paths=[],tips=[],currentArt={flashes:{4:'#ff3529'}};
  const g={save(){},restore(){},beginPath(){paths.push([])},stroke(){},

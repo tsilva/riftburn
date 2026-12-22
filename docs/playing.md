@@ -298,7 +298,7 @@ For ranged kills, the extra medkit or ammo pack depends on the killer’s suppli
 
 For other monsters, at 20 health or less with full ammo, the chance of a medkit is 55%. With full health and all guns empty, the chance of a pistol cell is 52%. When you need both, the combined chance tops out at 65%. Ammo favors depleted guns you own, with extra weight for the one in your hands. Killing another player never produces a drop.
 
-The **slot 5 railgun** fires on release. Even a tap kills every exposed monster in the plasma path, including armored hunters, without stunning them first. Tap for a 1.6-meter-wide shot or hold for 1.2 seconds to widen it to 2.4 meters. Against pilots, charging raises damage from 110 to 220 before armor. Every shot costs one bolt. Solid terrain blocks the plasma, so line up groups in open lanes and lead moving targets.
+The **slot 5 railgun** fires on release. Even a tap kills every exposed monster in the plasma path, including armored hunters, without stunning them first. Tap for a 1.6-meter-wide shot or hold for 1.2 seconds to grow a fireball at the muzzle and sweep a 4-meter-wide path. Against pilots, charging raises damage from 110 to 220 before armor. Every shot costs one bolt. Solid terrain blocks the plasma, so line up groups in open lanes and lead moving targets.
 
 **Rocket jump** with the slot 6 launcher by looking sharply down and firing at the floor just in front of you. The blast launches you up and away from the impact. It costs ammo and deals splash damage, so check your health first.
 

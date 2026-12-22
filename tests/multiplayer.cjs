@@ -615,9 +615,8 @@ require('./simulation.cjs')(`
   assert.equal(rails.length,0);
   assert.deepEqual(players.slice(1).map(p=>p.hp),[0,0,0,300]);
  }
- for(const charge of [0,.5,1]){
+ for(const [charge,radius] of [[0,.8],[.5,1.4],[1,2]]){
   startMatch();clock=4;
-  const radius=.8+.4*charge;
   const monsters=players.slice(1,6),outside=players[6],shielded=players[7];
   spawn(me,{x:18.5,y:2.5});takeWeapon(me,3);
   Object.assign(me,{angle:0,charge:.1+1.1*charge,cool:0});
@@ -626,9 +625,11 @@ require('./simulation.cjs')(`
    spawn(q,{x:20.5+i*2,y:2.5+(i%2?.72:-.72)});
    Object.assign(q,{hp:500,armor:200,immune:0})
   }
-  monsters[4].y=2.5+radius-.01;
+  // Keep the edge probes in open space even at the full four-meter width.
+  Object.assign(monsters[4],{x:25.5,y:2.5+radius-.01});
   spawn(outside,{x:30.5,y:2.5+radius+.01});outside.immune=0;
   spawn(shielded,{x:32.5,y:2.5});shielded.immune=1;
+  assert(free(monsters[4].x,monsters[4].y)&&free(outside.x,outside.y));
   assert.equal(railLineup(me,0),3);
   shoot(me,0,charge);
   assert.equal(rails[0].dy,0);
@@ -637,6 +638,14 @@ require('./simulation.cjs')(`
   assert.equal(me.kills,5);
   assert(!outside.dead&&!shielded.dead)
  }
+ // The visible fireball also catches an airborne enemy. A target past
+ // its round edge is safe even if both offsets are less than the radius.
+ const muzzle={x:18.5,y:2.5,z:.54};
+ const distance=(side,z,charge)=>plasmaDistance(muzzle,1,0,0,{x:25.5,y:2.5+side,z},charge);
+ assert.equal(distance(0,1.9,.5),Infinity);
+ assert.equal(distance(0,1.9,1),7);
+ assert.equal(distance(1.5,1.5,1),Infinity);
+ assert.equal(distance(1.3,1.3,1),7);
  console.log('Plasma pierces all five monster tiers without a stun and respects charge width, shields and cover')
 `);
 
