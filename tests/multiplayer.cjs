@@ -254,6 +254,14 @@ require('./simulation.cjs')(`
   assert.equal(nextMap(),snap.m);
   assert(!arena.receive('two',{...snap,fixedMap:(snap.m+1)%layouts.length}));
   assert.equal(nextMap(),snap.m);
+  const upNext=(snap.m+2)%layouts.length;
+  assert(arena.receive('two',{...snap,upNext}));
+  assert.equal(nextMap(),upNext);
+  for(const bad of [snap.m,-1,layouts.length,1.5,'1',null]){
+   assert(!arena.receive('two',{...snap,upNext:bad}));
+   assert.equal(nextMap(),upNext)
+  }
+  assert(!arena.receive('two',{...snap,upNext,fixedMap:snap.m}));
   assert(arena.receive('two',snap));
   assert.equal(nextMap(),(snap.m+1)%layouts.length)
  }

@@ -266,7 +266,9 @@ The edge Worker allows three creation attempts per IP in a rolling 60-second win
 
 Private rooms expire five minutes after the first admission or the last valid gameplay action by any player. Movement, aiming, jumping, weapon changes and attacks count. Menu and stationary heartbeats, spectators, handshakes and map rotations do not. Expiration sends `ARENA IDLE`, closes primary sockets with code 4003, invalidates the invite and releases all seats. Public rooms keep their normal timeouts.
 
-Only the creator's nickname handshake can set `fixedMap`, a zero-based integer index into the arena list. Valid choices apply to every round. Missing or invalid values keep the random opening map and normal rotation. Fixed rooms include `fixedMap` in snapshots so all players can preview the correct map during intermission. The invite URL stays the same in both modes.
+Only the creator's nickname handshake can set the private rotation. A single selection uses `fixedMap`, a zero-based integer index into the arena list. Multiple selections use `mapPool`, an array of distinct valid indices. The host draws each selected map once per cycle and excludes the previous map from the first draw of the next cycle. Missing or invalid selections retain the legacy random opening and public rotation.
+
+Fixed rooms include `fixedMap` in snapshots. Shuffled rooms announce `upNext` from the start of each round so all players can load and preview the same destination. Joining and reconnecting use the unchanged invite URL and never reset the rotation.
 
 The host keeps invitations in memory with their rooms. A join requires a live player, and only the creator or a legacy client can open a room. The first round starts on the first gameplay input or when a second player joins. After the last player leaves, the host closes spectators and incomplete joins, clears the timer and simulation and removes the invite immediately. No directory lookup, release request or private storage write is needed. Legacy viewers are limited to eight per room and cannot play. Private results stay out of public scores.
 

@@ -160,19 +160,14 @@ aside button:hover,aside button:focus{background:#833c1d}
 #join [hidden]{display:none}
 #join:has(.map-picker:not([hidden])){width:min(740px,94vw)}
 #join .shuffle{
-  display:flex;align-items:center;gap:16px;padding:14px 40px 14px 18px;
-  letter-spacing:1px;background:linear-gradient(110deg,#49211a,#261315);
+  display:flex;align-items:center;gap:8px;margin-bottom:20px;letter-spacing:1px
 }
-#join .shuffle:has(:checked){background:linear-gradient(110deg,#79280f,#381411)}
-#join .shuffle svg{width:32px;flex:none;color:#ffbe69}
+#join .shuffle svg{width:32px;flex:none;color:#ffbe69;margin-right:6px}
+#join .shuffle div{flex:1}
+#join .shuffle button{min-height:42px;padding:0 14px;font-size:13px;color:#ffce86}
 #join .shuffle small{display:block;color:#ffdbaf;margin-top:4px;font:14px/1.35 system-ui;text-transform:none;letter-spacing:0}
-#join .shuffle:has(:checked):after{right:16px;inset-block:0;margin:auto}
-#join .map-divider{
-  display:flex;align-items:center;gap:14px;margin:20px 0 14px;color:#ffb964;
-  text-align:center;font-size:13px;letter-spacing:1.5px
-}
-#join .map-divider:before,#join .map-divider:after{content:"";flex:1;height:1px;background:#763c28}
-#join .map-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#join [type=submit]:disabled{filter:grayscale(.85);opacity:.55;cursor:default}
+#join .map-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 #join .map-grid label{height:clamp(92px,17dvh,142px);overflow:hidden;isolation:isolate}
 #join .map-grid canvas{position:absolute;inset:0;height:100%;object-fit:cover;z-index:-1;image-rendering:auto}
 #join .map-grid span{
@@ -180,7 +175,10 @@ aside button:hover,aside button:focus{background:#833c1d}
   background:linear-gradient(transparent 30%,#10040755 58%,#0d0306 100%);
   font-size:clamp(12px,1.9vw,15px);text-shadow:0 2px 3px #000,0 0 6px #000
 }
-#join .map-grid label:has(:checked):after{top:6px;right:6px}
+#join .map-grid label:after{content:"";position:absolute;top:8px;right:8px;width:18px;height:18px;
+  background:#100609b0;box-shadow:0 0 0 2px #ffe4b9ae,0 1px 5px #000;pointer-events:none}
+#join .map-grid label:has(:checked):after{top:8px;right:8px}
+#join .map-grid label:not(:has(:checked),:hover) canvas{filter:brightness(.7) saturate(.72)}
 #join .map-grid label:has(:checked) span{color:#ffdf89}
 #join .map-picker input{z-index:1}
 #join .map-picker label:has(:focus-visible){outline-offset:2px;outline-width:1px}
@@ -191,10 +189,11 @@ aside button:hover,aside button:focus{background:#833c1d}
 @media(max-width:600px){
   #join .map-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
   #join .map-grid label{height:clamp(80px,14dvh,116px)}
-  #join .shuffle{gap:10px;padding:12px 32px 12px 10px;font-size:14px}
-  #join .shuffle:has(:checked):after{right:8px}
+  #join .shuffle{gap:6px;font-size:14px;flex-wrap:wrap;margin-bottom:12px}
+  #join .shuffle div{flex-basis:100%}
+  #join .shuffle svg{display:none}
+  #join .shuffle button{flex:1;padding:0 8px;min-height:38px}
   #join .shuffle small{font-size:12px}
-  #join .map-divider{letter-spacing:.5px;font-size:12px}
   #join .join-buttons{gap:6px}
   #join .join-buttons button{font-size:13px;letter-spacing:0;padding:0 9px;gap:6px}
 }
@@ -202,9 +201,11 @@ aside button:hover,aside button:focus{background:#833c1d}
   #join .map-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   #join .map-grid label{height:clamp(50px,50dvh - 130px,98px)}
   #join .map-grid span{font-size:12px;padding-bottom:5px}
-  #join .shuffle{padding-block:6px;min-height:44px;font-size:14px}
+  #join .shuffle{flex-wrap:nowrap;min-height:44px;font-size:14px;margin-bottom:8px}
+  #join .shuffle div{flex:1}
+  #join .shuffle button{flex:none;padding:0 9px;font-size:12px}
   #join .shuffle small{margin:0;font-size:12px}
-  #join .map-divider{font-size:11px;margin:8px 0}
+  #join .map-grid label:after,#join .map-grid label:has(:checked):after{top:4px;right:4px;width:16px;height:16px}
   #join:has(.map-picker:not([hidden])) header{margin-bottom:8px;padding-block:8px}
   #join:has(.map-picker:not([hidden])) .join-buttons{margin-top:10px}
   #join:has(.map-picker:not([hidden])) form{padding-bottom:12px}

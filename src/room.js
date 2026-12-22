@@ -86,8 +86,10 @@ function inputChannel(primary,key,Socket,deferred,hidden){
 }
 
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,fixedMap,onInvite,onUnavailable,jitter=Math.random}={}){
+export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,fixedMap,mapPool,onInvite,onUnavailable,jitter=Math.random}={}){
   let creating=invite==='create';
+  // Keep the original single-map handshake compatible with older hosts.
+  const selection=mapPool?.length===1?{fixedMap:mapPool[0]}:mapPool?{mapPool}:{fixedMap};
   const code=creating?Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>alphabet[b%32]).join(''):invite;
   let channel;
   let socket,closed=false,ready=false,label='CONNECTING',failures=0,fullAttempts=0,timer;
@@ -139,7 +141,7 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,f
         if(typeof state?.id!=='string'||!state.id)return timeout();
         self=state.id;
         key=state.input;
-        if(nickname)ws.send(JSON.stringify({nickname,random,color,impSeats:true,fixedMap:creating?fixedMap:undefined}));
+        if(nickname)ws.send(JSON.stringify({nickname,random,color,impSeats:true,...(creating&&selection)}));
         return;
       }
       if(!api.receive(self,state))return;

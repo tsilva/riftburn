@@ -18,7 +18,7 @@
 
 Choose **Join Public Arena** and pick a public nickname, character and armor color, or select the die to reroll all three. Press **Enter** to play. Your browser remembers your picks. Each elimination earns a frag. Watch the leaderboard in the upper right to see who leads. The pilot with the most frags wins. Fewer deaths break a tie.
 
-**Playing with friends?** Select **Start Private Arena**, then keep **Shuffle all maps** or pick one map to repeat every round. Confirm your character and [share the invite link](docs/playing.md#play-with-friends). Private arenas have no monsters or AI pilots. The link expires when everyone leaves.
+**Playing with friends?** Select **Start Private Arena**, then pick one map to repeat or several to shuffle. All six are selected by default. Confirm your character and [share the invite link](docs/playing.md#play-with-friends). Private arenas have no monsters or AI pilots. The link expires when everyone leaves.
 
 - **Desktop** Move with WASD, aim with the mouse and left-click to fire. Press Space to jump and again in midair to reach rooftops. Hold Shift to sprint and scroll to switch weapons.
 - **Touch** Move with the left stick. Drag the target button to aim. Tap the up arrow to jump, then tap again in midair for extra height. Use the paired arrows to switch weapons.

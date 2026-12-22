@@ -84,9 +84,11 @@ Personal records stay in this browser and are shared across nicknames. They have
 
 ## Play with friends
 
-Choose **Start Private Arena**. Leave **Shuffle all maps** selected to start on a random map and cycle through the same six maps in public arena order. To play every round on one map, select its picture instead. Scores and gear reset after each two-minute round in both modes.
+Choose **Start Private Arena**. All six maps start checked. Select a picture to include or remove that map. Use **Clear** to start with an empty selection or **Select all** to restore all six.
 
-Select **Choose character**, pick your nickname, character and armor color, then select **Start private arena**. Use **Back** to change the map before starting. Your choice applies to everyone for the lifetime of the arena, even if you leave first.
+Pick one map to repeat it every round. Pick two or more to play each selected map once in random order before the game reshuffles. You’ll never play the same map twice in a row when shuffling. Scores and gear reset after each two-minute round.
+
+Select **Choose character**, pick your nickname, character and armor color, then select **Start private arena**. Use **Back** to change the selection before starting. Your choice applies to everyone for the lifetime of the arena, even if you leave first.
 
 Press **C** or select **Copy link** on the **Invite Friends** banner, then paste the link into a message to your friends. Once you start moving or another player joins, the banner shrinks to a button above the crosshair.
 

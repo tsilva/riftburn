@@ -5,7 +5,7 @@ import {DurableObject,RpcTarget} from 'cloudflare:workers';
 // ACTIVITY_HISTORY
 
 // The build inlines the same rules as Solo Match without the rendering loop.
-export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,scoreFloor=()=>0,roomIndex=0,report=()=>{},fixedMap){
+export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,scoreFloor=()=>0,roomIndex=0,report=()=>{},fixedMap,mapPool){
   const gold='#ffb549',fire='#ff4a21',sound=()=>{};
   // GAME_SIMULATION
   // Use a neutral listener for spatial effects. Every human is remote.
@@ -18,14 +18,29 @@ export function createMatch(now=Date.now,onFinish=()=>{},publicArena=false,score
     report(entry);
   }
   if(publicArena)room.onFrag=(p,q)=>event('frag',p,q);
-  if(!publicArena&&Number.isInteger(fixedMap)&&fixedMap>=0&&fixedMap<layouts.length)room.fixedMap=fixedMap;
-  const openingMap=publicArena?undefined:room.fixedMap??floor(rand()*layouts.length);
+  const validMap=id=>Number.isInteger(id)&&id>=0&&id<layouts.length;
+  const pool=!publicArena&&Array.isArray(mapPool)&&mapPool.length>0&&mapPool.length<=layouts.length&&
+    mapPool.every(validMap)&&new Set(mapPool).size===mapPool.length?mapPool.slice():null;
+  if(pool?.length===1)room.fixedMap=pool[0];
+  else if(!publicArena&&!pool&&validMap(fixedMap))room.fixedMap=fixedMap;
+  const remaining=[];
+  function drawMap(previous){
+    if(!remaining.length)remaining.push(...pool);
+    // At a cycle boundary, keep the last map in the bag for a later round.
+    const options=remaining.filter(id=>id!==previous);
+    const id=choice(options);
+    remaining.splice(remaining.indexOf(id),1);
+    return id
+  }
+  const openingMap=publicArena?undefined:room.fixedMap??(pool?drawMap():floor(rand()*layouts.length));
   const visitors=publicArena?pilotVisits(roomIndex):null;
   const period=(roundSeconds+breakSeconds)*1000;
   // Wall time drives the deadline even when physics has to skip a slow frame.
   let deadline,mixed=false;
   function begin(time,map,elapsed=0){
     resetArena(map,elapsed);
+    // Reserve the next map once, so every client previews the same destination.
+    if(pool?.length>1)room.upNext=drawMap(mapId);
     for(const p of players)if(aiPilot(p))p.idleMs=0;
     mixed=false;
     deadline=time+roundSeconds*1000;
@@ -548,7 +563,8 @@ class Arena {
         saved=this.ctx.storage.kv.get(this.scoreKey)
       }
       this.match=createMatch(Date.now,privateMatch?undefined:(scores,category)=>this.publishScores(scores,category),
-        !privateMatch,()=>this.host.floor??0,active[0].room,event=>this.host.recordEvent(event),active[0].fixedMap);
+        !privateMatch,()=>this.host.floor??0,active[0].room,event=>this.host.recordEvent(event),
+        active[0].fixedMap,active[0].mapPool);
       this.last=Date.now();
       if(privateMatch)this.lastActivity=this.last;
     }
@@ -648,7 +664,10 @@ class Arena {
     }
     if(c.pending){
       c.nickname=command?.nickname;
-      if(c.creator)c.fixedMap=command?.fixedMap;
+      if(c.creator){
+        c.fixedMap=command?.fixedMap;
+        c.mapPool=command?.mapPool;
+      }
       if(Number.isInteger(command?.color)&&command.color>=0&&command.color<32)c.color=command.color;
       c.random=command?.random===true;
       c.impSeats=!c.privateMatch&&command?.impSeats===true;

@@ -1034,6 +1034,55 @@ test('only the creator selects a fixed map and it survives a change of players',
   }
 });
 
+test('private shuffles preview each pick once per cycle and survive creator departure',t=>{
+  t.mock.timers.enable({apis:['Date','setInterval'],now:100});
+  const host=new Crucible({});
+  for(const mapPool of [[0,3],[1,2,5],[...maps.keys()]]){
+    const owner=host.findSeat('friends',false,'create');
+    const room=host.rooms.get(owner.room);
+    room.attach(owner.id,receiver(),true,0);
+    room.control(owner.id,JSON.stringify({nickname:'ACE',mapPool}));
+    const opening=room.match.step(.05,true);
+    const guest=host.findSeat('friends',false,'join');
+    room.attach(guest.id,receiver(),true,1);
+    room.control(guest.id,JSON.stringify({nickname:'RAY',mapPool:[4]}));
+    room.remove(owner.id);
+    let expected=opening.m;
+    for(let cycle=0;cycle<4;cycle++){
+      const played=[];
+      for(let i=0;i<mapPool.length;i++){
+        const start=Date.now(),state=room.match.step(.05);
+        assert.equal(state.m,expected);
+        if(!cycle&&!i)assert.equal(state.upNext,opening.upNext);
+        assert.notEqual(state.m,state.upNext);
+        assert(mapPool.includes(state.upNext));
+        played.push(state.m);
+        expected=state.upNext;
+        t.mock.timers.setTime(start+120000);
+        const end=room.match.step(.05);
+        assert.deepEqual([end.nextIn,end.m,end.upNext],[5,state.m,expected]);
+        t.mock.timers.setTime(start+125000)
+      }
+      assert.deepEqual(new Set(played),new Set(mapPool))
+    }
+    room.remove(guest.id)
+  }
+});
+
+test('invalid pools cannot change rotation and public rooms ignore private selections',()=>{
+  const invalid=[[],[1,1],[0,-1],[0,maps.length],[0,1.5],[0,'1'],'01',null,[...maps.keys(),0]];
+  for(const [isPublic,mapPool] of [...invalid.map(ids=>[false,ids]),[true,[0,1]]]){
+    let now=0;
+    const match=createMatch(()=>now,undefined,isPublic,undefined,0,undefined,undefined,mapPool);
+    match.roster([['a',{suit:0,nickname:'ACE'}]]);
+    const first=match.step(.05);
+    assert.equal(first.fixedMap,undefined);
+    assert.equal(first.upNext,undefined);
+    now=125000;
+    assert.equal(match.step(.05).m,(first.m+1)%maps.length)
+  }
+});
+
 test('invalid map choices and public rooms retain normal rotation',()=>{
   for(const [isPublic,id] of [[false,-1],[false,maps.length],[false,1.5],[false,'0'],[true,0]]){
     let now=0;
@@ -1525,7 +1574,8 @@ test('moderation applies to assigned names, legacy scores and new records',async
   assert.deepEqual(await readHighScores(async()=>Response.json([blocked,clean])),[clean])
 });
 
-test('one private link survives reconnects and stays out of WebSocket URLs',t=>{
+for(const mapPool of [[0],[0,2,4]])
+test('private link sends '+mapPool.length+' map choices on creation only and stays out of WebSocket URLs',t=>{
   t.mock.timers.enable({apis:['setTimeout']});
   let ws,shown=0,error;
   class Socket{
@@ -1533,7 +1583,7 @@ test('one private link survives reconnects and stays out of WebSocket URLs',t=>{
     send(data){this.handshake=JSON.parse(data)}
     close(){}
   }
-  const link=connectRoom({suit:()=>1,receive:()=>true},{Socket,invite:'create',nickname:'ACE',fixedMap:0,
+  const link=connectRoom({suit:()=>1,receive:()=>true},{Socket,invite:'create',nickname:'ACE',mapPool,
     onInvite:code=>{assert.equal(code,link.code);shown++},onUnavailable:r=>error=r});
   assert.equal(inviteCode('#room/'+link.code),link.code);
   for(const hash of ['#room/',' #room/'+link.code,'#room/'+link.code+'!','#room/<script>'])assert.equal(inviteCode(hash),null);
@@ -1541,7 +1591,8 @@ test('one private link survives reconnects and stays out of WebSocket URLs',t=>{
     assert.equal(ws.protocol,'riftburn-'+link.code);
     assert.equal(ws.url,endpoint.replace('/ws','/friends')+'?suit=1&join=1&action='+action);
     ws.onmessage({data:'{"id":"a"}'});ws.onmessage({data:'{}'});
-    assert.equal(ws.handshake.fixedMap,action==='create'?0:undefined);
+    const selection=mapPool.length===1?{fixedMap:0}:{mapPool};
+    assert.deepEqual(ws.handshake,{nickname:'ACE',impSeats:true,...(action==='create'?selection:{})});
     assert.equal(shown,1);
     ws.onclose();t.mock.timers.tick(1000)
   }

@@ -144,7 +144,7 @@ const D=N*2,indexAt=(x,y)=>floor(x*2)+D*floor(y*2);
 // Terrain remains the default layer for spawns, pickups and launch plates.
 const bodyHeight=.92;
 let mapId,activeLevel,map,terrain,steps,levelNames,locations,drops,caches,legacyDropCount;
-const nextMap=(id=mapId)=>room?.fixedMap??(id+1)%layouts.length;
+const nextMap=(id=mapId)=>room?.fixedMap??room?.upNext??(id+1)%layouts.length;
 const wall=(x,y,tiles=map)=>'#BPWT'.includes(tiles[floor(y)]?.[floor(x)]||'#');
 // Treads run along y (1) or x (2). Both physics and rendering sample this grid.
 function elevations(id,tiles=layouts[id].tiles){
@@ -1324,12 +1324,12 @@ function updateActivity(self,next,peers){
  changes(players,peers,'LEFT');
  changes(next,new Set(players.map(p=>p.peer)),'JOINED')
 }
-function online(nickname,random,avatar,color,motion,fixedMap){
+function online(nickname,random,avatar,color,motion,mapPool){
  // Only the server knows which map and fighters we are joining.
  // Keep the pointer free for the host's Copy link button until they click the arena.
  disconnect();preparePlayer(0,avatar);play(invitation!=='create');
  unavailableReason='ARENA UNAVAILABLE';
- room=connectRoom(arena,{nickname,random,color,invite:invitation,fixedMap,onInvite(code){
+ room=connectRoom(arena,{nickname,random,color,invite:invitation,mapPool,onInvite(code){
   invitation=code;
   setRoomAddress(code);
   prepareInviteBanner(code)
@@ -1621,7 +1621,7 @@ const arena={
  },
  snapshot(){
   const elevated=[],magazines=[];
-  return {r:roundId,t:quant(clock),m:mapId,fixedMap:room?.fixedMap,left:secondsLeft,nextIn,champion,elevated,
+  return {r:roundId,t:quant(clock),m:mapId,fixedMap:room?.fixedMap,upNext:room?.upNext,left:secondsLeft,nextIn,champion,elevated,
     manualPickup:true,steepAim:true,arcView:true,crowded:activeLevel.crowded,
     magazines,
     // Keep these optional so an older browser can keep playing mid-round.
@@ -1756,6 +1756,8 @@ const arena={
   const id=s?.m??0,left=s?.left??roundSeconds,wait=s?.nextIn??0;
   if(!Number.isInteger(id)||id<0||id>=layouts.length||
     (s?.fixedMap!==undefined&&s.fixedMap!==id)||
+    (s?.upNext!==undefined&&(!Number.isInteger(s.upNext)||s.upNext<0||s.upNext>=layouts.length||
+      s.upNext===id||s.fixedMap!==undefined))||
     !Number.isInteger(left)||left<0||left>roundSeconds||
     !Number.isInteger(wait)||wait<0||wait>breakSeconds||((left===0)!==(wait>0))||
     (s?.champion!=null&&s.champion!=='BOT'&&!validName(s.champion)))return false;
@@ -2160,7 +2162,7 @@ const arena={
    }
   }
   const first=me.peer!==self||me.slot!==local.slot||roundId!==s.r||activeLevel!==level||!me.synced;
-  if(room)room.fixedMap=s.fixedMap;
+  if(room){room.fixedMap=s.fixedMap;room.upNext=s.upNext}
   if(first){
    lostLife();
    recap?.start(room?.code?'private':'public',id);
@@ -7297,11 +7299,11 @@ function rollPlayer(previous){
  }
 }
 const joinForm=joinDialog.querySelector('form');
-function addChoice(group,name,value,title){
- const label=document.createElement('label'),radio=document.createElement('input');
- radio.type='radio';radio.name=name;radio.value=value;
- radio.setAttribute('aria-label',title);label.title=title;
- label.append(radio);joinForm.querySelector(group).append(label);
+function addChoice(group,name,value,title,type='radio'){
+ const label=document.createElement('label'),input=document.createElement('input');
+ input.type=type;input.name=name;input.value=value;
+ input.setAttribute('aria-label',title);label.title=title;
+ label.append(input);joinForm.querySelector(group).append(label);
  return label
 }
 const previews=new Map();
@@ -7685,20 +7687,36 @@ function askName(target=null){
  invitation=target;
  match.warm();
  release();
- if(target==='create'){
-  if(page!=='unavailable')joinForm.querySelector('.shuffle input').checked=true;
-  chooseMap();
- }else choosePlayer()
+ if(target==='create')chooseMap(page!=='unavailable');
+ else choosePlayer()
 }
 const mapPicker=joinForm.querySelector('.map-picker');
 const mapBack=joinForm.querySelector('[data-maps]');
 const playerOptions=joinForm.querySelector('.join-options');
 const joinLabel=joinDialog.querySelector('.arena-label');
 const joinAction=joinForm.querySelector('[type=submit] span');
-function chooseMap(){
+const mapInputs=mapPicker.getElementsByTagName('input');
+const selectedMaps=()=>Array.from(mapInputs).filter(input=>input.checked).map(input=>Number(input.value));
+const mapSummary=mapPicker.querySelector('strong');
+const submitJoin=joinForm.querySelector('[type=submit]');
+function updateMaps(){
+ const ids=selectedMaps(),n=ids.length;
+ mapSummary.textContent=n>1?'Shuffle '+n+' maps':n?'Single map':'Choose a map';
+ mapPicker.querySelector('small').textContent=n>1?'Play each map once before reshuffling.':
+  n?layouts[ids[0]].name+' repeats every round.':'Pick one to repeat or several to shuffle.';
+ submitJoin.disabled=!n
+}
+function setMaps(checked){
+ for(const input of mapInputs)input.checked=checked;
+ updateMaps()
+}
+mapPicker.querySelector('[data-all]').onclick=()=>setMaps(true);
+mapPicker.querySelector('[data-clear]').onclick=()=>setMaps(false);
+mapPicker.onchange=updateMaps;
+function chooseMap(reset=false){
  if(!mapPicker.querySelector('.map-grid label')){
   for(const [id,{name,sheet}] of layouts.entries()){
-   const tile=addChoice('.map-grid','arenaMap',id,name);
+   const tile=addChoice('.map-grid','arenaMap',id,name,'checkbox');
    const title=document.createElement('span');
    title.textContent=name;
    tile.append(title);
@@ -7711,22 +7729,25 @@ function chooseMap(){
   }
  }
  mapPicker.hidden=false;
+ if(reset)setMaps(true);
+ else updateMaps();
  playerOptions.hidden=mapBack.hidden=true;
  joinLabel.textContent='Private arena';
- arenaHeading(joinDialog,'CHOOSE MAP');
+ arenaHeading(joinDialog,'CHOOSE MAPS');
  joinAction.textContent='Choose character';
  if(!joinDialog.open)joinDialog.showModal();
  joinForm.scrollTop=0;
- mapPicker.querySelector(':checked').focus()
+ mapPicker.querySelector(':checked')?.focus()
 }
 function choosePlayer(restore=false){
  const create=invitation==='create';
  mapPicker.hidden=true;
+ submitJoin.disabled=false;
  mapBack.hidden=!create;
  playerOptions.hidden=false;
  arenaHeading(joinDialog,create?'START ARENA':'JOIN ARENA');
- const selected=joinForm.elements.arenaMap.value;
- joinLabel.textContent=create?(selected===''?'Shuffle all maps':layouts[selected].name):invitation?'Private arena':'Public arena';
+ const selected=selectedMaps();
+ joinLabel.textContent=create?(selected.length===1?layouts[selected[0]].name:mapSummary.textContent):invitation?'Private arena':'Public arena';
  joinAction.textContent=create?'Start private arena':invitation?'Join private arena':'Enter arena';
  if(pad.enabled){
   nameInput.removeAttribute('autofocus');
@@ -7754,12 +7775,11 @@ nameInput.oninput=updateName;
 joinForm.onsubmit=e=>{
  e.preventDefault();
  if(pad.blocked)return;
- if(!mapPicker.hidden){choosePlayer(editingPlayer);return}
+ if(!mapPicker.hidden){if(selectedMaps().length)choosePlayer(editingPlayer);return}
  if(!updateName()){nameInput.focus();return}
  audioInit();
  const profile=playerSelection(),name=profile.nickname,random=name===suggested;
- const selected=joinForm.elements.arenaMap.value;
- const fixedMap=invitation==='create'&&selected!==''?Number(selected):undefined;
+ const mapPool=invitation==='create'?selectedMaps():undefined;
  portraitPage(profile.suit>>2).catch(()=>{});
  joinDialog.close();
  // The device may have rotated again while the nickname form was open.
@@ -7767,7 +7787,7 @@ joinForm.onsubmit=e=>{
   if(pad.enabled&&!invitation)pad.fullscreen(true);
   startPrepared(()=>{
    savePlayer(profile);
-   online(name,random,profile.suit,profile.color,createPilotMotion(),fixedMap);
+   online(name,random,profile.suit,profile.color,createPilotMotion(),mapPool);
    screenEl.focus()
   })
  })
