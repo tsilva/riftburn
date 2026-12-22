@@ -7735,30 +7735,29 @@ function trophy(x,y,scale=1){
  rect(-7,1,14,2,'#fff2a1');rect(-4,3,2,5,'#ffeb85');rect(4,3,2,5,'#dd6815');
  g.restore();
 }
-// Keep the far edge of the strip dark enough for the unit and the
-// eight-character names, even over the brightest parts of the armor.
+// Keep eight-character names legible over the brightest parts of the armor.
 function scoreStrip(rows,message,w,h){
  const shade=g.createLinearGradient(0,0,w,0);
  shade.addColorStop(0,'#10030700');shade.addColorStop(.06,'#100307eb');
  shade.addColorStop(.94,'#100307eb');shade.addColorStop(1,'#10030766');
  rect(0,0,w,h,shade);
- for(const x of [23,w/2+68])rect(x,9,w/2-91,1,'#b96328');
- trophy(w/2-55,2,.65);
- txt('HIGH SCORES',w/2+10,5,1,bone,'center',1,2,1.3);
+ const center=w/2;
+ for(const x of [18,center+64])rect(x,9,center-82,1,'#b96328');
+ trophy(center-50,2,.65);
+ txt('HIGH SCORES',center+10,5,1,bone,'center',1,2,1.3);
  if(!rows?.length){
   skull(w/2,32,1.35,gold,'#70200c');
   heavy(message||'SET THE RECORD',w/2,46,2,bone,'center');
-  if(!message)txt('FINISH A ROUND WITH A FRAG',w/2,68,1,gold,'center',0,2);
+  if(!message)txt('FINISH A ROUND WITH A KILL',w/2,68,1,gold,'center',0,2);
   return
  }
  for(let i=0;i<5;i++){
-  const row=rows[i],x=43+60*i;
-  rect(x+30,22,1,51,'#854221');
+  const row=rows[i],x=center+(i-2)*60;
+  if(i<4)rect(x+30,22,1,51,'#854221');
   recordPortrait(row,x,35,true);
   txt(row?.name??'OPEN',x,54,1,row?bone:dim,'center');
   if(row)heavy(row.kills,x,64,2,i===0?'#fff4b8':bone,'center')
  }
- txt('FRAGS',w-29,43,1,gold,'center',1)
 }
 function phoneScores(rows,message,w,h){
  rect(0,0,w,h,'#090407d9');
@@ -7780,26 +7779,24 @@ function phoneScores(rows,message,w,h){
    const row=rows[i],first=i===0;
    const metal=row?[gold,'#dce4ee','#ed975b',dim,dim][i]:'#79564b';
    const nameColor=first?'#fff5b0':bone,scoreColor=first?'#fff39b':'#ffb057';
-   const unit=row?.kills===1?'FRAG':'FRAGS';
    const y=51+i*44;
    rect(8,y-21,w-16,42,first?gradient(y-21,42,'#71330c','#371809'):'#211418');
    txt(i+1,23,y-7,2,metal,'center',1);
    recordPortrait(row,60,y);
    if(!row){txt('OPEN',94,y-4,1,'#a5816f','left',0,2);continue}
    txt(row.name,94,y-7,2,nameColor);
-   heavy(row.kills,228,y-13,2,scoreColor,'center');
-   txt(unit,228,y+6,1,metal,'center',0,2);
+   heavy(row.kills,228,y-7,2,scoreColor,'center')
   }
  }else{
   skull(w/2,65,2.1,gold,'#70200c');
   heavy(message||'SET THE RECORD',w/2,87,2,bone,'center');
-  if(!message)txt('FINISH A ROUND WITH A FRAG',w/2,109,1,gold,'center',0,2);
+  if(!message)txt('FINISH A ROUND WITH A KILL',w/2,109,1,gold,'center',0,2);
   rect(7,127,w-14,1,'#883d24');
   txt('ONLINE  /  ALL-TIME BEST',w/2,132,1,'#ffca73','center',1,1.4);
  }
 }
 function recordsPanel(rows,message,phone=false){
- const previous=g,w=phone?264:366,h=phone?(rows?.length?258:150):82;
+ const previous=g,w=phone?264:310,h=phone?(rows?.length?258:150):82;
  g=surface(w,h);
  if(phone)phoneScores(rows,message,w,h);
  else scoreStrip(rows,message,w,h);
@@ -7814,7 +7811,7 @@ function showRecords(rows,message){
  const mobile=recordsPanel(rows,message,true);
  mobileHome.querySelector('.home-scores').replaceChildren(mobile);
  const description=message||'All-time online high scores. '+rows.map((p,i)=>
-  (i+1)+'. '+p.name+', '+p.kills+(p.kills===1?' frag.':' frags.')).join(' ');
+  (i+1)+'. '+p.name+', '+p.kills+(p.kills===1?' kill.':' kills.')).join(' ');
  screenEl.setAttribute('aria-description',description);
  mobile.setAttribute('aria-description',description);
 }
