@@ -133,7 +133,7 @@ export function createEnemyLighting(surface){
  // Cache at native resolution, independent of distance and mirror direction.
  // Keep 64 final poses and at most 12 lit source tiles for one arena.
  let sheet;
- const cache=new Map(),litTiles=new Map();
+ const cache=new Map(),litTiles=new Map(),outlines=new Map();
  const scratch={source:new Uint32Array(160*128),body:new Float32Array(161),
   waist:new Float32Array(161),sole:new Float32Array(161)};
  // Reuse the projection buffer while lighting the source artwork.
@@ -169,13 +169,39 @@ export function createEnemyLighting(surface){
   litTiles.set(key,a.slice());
   return pixels
  }
+ // Track the outer contour in bands across each axis.
+ // Sample each painting once, even across turns and mirrored views.
+ function outline(c,img,data){
+  const {x,y,width:w,height:h}=img;
+  const key=y*sheet.width+x;
+  if(outlines.has(key))return outlines.get(key);
+  if(!data){
+   data=litTiles.get(key);
+   if(!data){
+    c.clearRect(0,0,w,h);
+    c.drawImage(sheet,x,y,w,h,0,0,w,h);
+    data=c.getImageData(0,0,w,h).data
+   }
+  }
+  const edges=new Int16Array((w+h)/8);
+  for(let i=0;i<edges.length;i+=2){edges[i]=160;edges[i+1]=-1}
+  for(let v=0;v<h;v+=2)for(let u=0;u<w;u+=2){
+   if(data[(v*w+u)*4+3]<128)continue;
+   const i=(u>>4)*2,j=w/8+(v>>4)*2;
+   edges[i]=Math.min(edges[i],v);edges[i+1]=v;
+   edges[j]=Math.min(edges[j],u);edges[j+1]=Math.max(edges[j+1],u)
+  }
+  outlines.set(key,edges);
+  return edges
+ }
  function shade(img,id){
-  if(img.sheet!==sheet){cache.clear();litTiles.clear();sheet=img.sheet}
+  if(img.sheet!==sheet){cache.clear();litTiles.clear();outlines.clear();sheet=img.sheet}
   const {tier,column,pose,view,frame}=img;
-  const key=((tier*9+view)*19+frame)*16+img.sample;
+  const key=((tier*9+view)*19+frame)*32+img.sample;
   if(cache.has(key))return cache.get(key);
   const c=surface(img.width,img.height),pixels=lightTile(c,img,id);
-  const project=poseEnemy(img,id,pixels.data,scratch);
+  const edges=img.neighbor&&[outline(c,img,pixels.data),outline(c,img.neighbor)];
+  const project=poseEnemy(img,id,pixels.data,scratch,edges);
   const coords=lamps[id][tier-1][column],points=[];
   if(frame<14&&coords?.[pose*2]){
    const u=coords[pose*2],v=coords[pose*2+1],spacing=features[id][tier-1][2];
@@ -188,7 +214,7 @@ export function createEnemyLighting(surface){
   const light=strikeLights[id][tier],glints=[];
   let muzzle;
   if(light&&frame>=10&&frame<=12){
-   const wind=id===2&&tier===2&&!column?pose===7:frame===10;
+   const wind=frame===10;
    const coords=light[wind?2:3][column];
    if(id===2&&tier===5&&coords)muzzle=project(...rotaryMuzzle[wind?0:1][column]);
    if(coords)for(let i=0;i<coords.length;i+=2)glints.push(project(coords[i],coords[i+1]))

@@ -94,7 +94,7 @@ test('enemy faces the target, shows its back to a pursuer and turns in sixteen s
   const {enemy}=testMap(id);
   // The newer rigs start at the first key in every column. Legacy
   // angled cycles start at the third key (the passing pose).
-  const start=id>=3?15:17,steps=id>=3?16:8;
+  const start=id>=3?15:17,steps=16;
   const actor={x:5,y:2,angle:Math.PI,burst:-1,anim:0,immune:0};
   for(let view=0;view<16;view++){
    const facing=Math.min(view,16-view),column=[0,0,1,1,2,3,3,4,4][facing];
@@ -130,18 +130,20 @@ test('enemy faces the target, shows its back to a pursuer and turns in sixteen s
 test('movement, hit recovery, windup and volleys use the simulation timeline',()=>{
  const {enemy}=testMap(0);
  const frame=(overrides,tier=5)=>enemy({x:0,y:0,angle:0,burst:-1,anim:0,immune:0,...overrides},{x:1,y:0},tier,2);
- const walk=Array.from({length:9},(_,i)=>frame({anim:i/2}));
- assert.equal(new Set(walk).size,8);
- assert.equal(walk[0],walk[8]);
+ const walk=Array.from({length:17},(_,i)=>frame({anim:i/4}));
+ assert.equal(new Set(walk).size,16);
+ assert.equal(walk[0],walk[16]);
  const hit=frame({hurt:.12}),shot=frame({burst:.095}),charged=frame({charging:2.1});
- assert.equal(frame({windup:.3}),charged);
+ assert.equal(frame({windup:.3}).frame,charged.frame);
+ assert(frame({windup:.3}).motion<charged.motion);
  assert.equal(frame({charging:1.9}),walk[0]);
  assert.equal(frame({burst:.095,hurt:.1}),hit);
  assert.equal(frame({stagger:2.2}),hit);
  assert.equal(frame({burst:.095,immune:1}),walk[0]);
  assert.equal(frame({hurt:-.07}),walk[0]);
  assert.equal(new Set([walk[0],hit,charged,shot,frame({burst:.005}),frame({hurt:-.03})]).size,6);
- assert.equal(frame({burst:.005},2),frame({burst:.095},2));
+ assert.equal(frame({burst:.005},2).frame,frame({burst:.095},2).frame);
+ assert(frame({burst:.005},2).motion>frame({burst:.095},2).motion);
  assert.notEqual(frame({burst:.005},4),frame({burst:.095},4));
 });
 

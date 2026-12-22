@@ -1,9 +1,9 @@
 // Skin the painted tile at native resolution on a cache miss. Project the
 // torso around the vertical axis, with separate hip, knee and toe motion.
 // The same mapping takes the painted light and weak point into the new pose.
-export function poseEnemy(img,id,pixels,scratch){
+export function poseEnemy(img,id,pixels,scratch,edges){
  const {width:w,height:h,tier,column,view,yaw,frame}=img;
- if(img.motion!=null)return animateRig(img,id,pixels,scratch);
+ if(img.motion!=null)return animateRig(img,id,pixels,scratch,edges);
  const halfStep=frame<8&&frame%2;
  const angledAction=column&&(frame===8||frame===9||frame===12||frame===14);
  if(!yaw&&!halfStep&&!angledAction)return (x,y)=>[x,y];
@@ -111,6 +111,21 @@ const stride=[0,1,0,-1];
 // Head pivot in the five painted views, shoulder height, wrist or wingtip
 // positions, and toe spacing. Small crawlers use the mandibles as wrists.
 export const rigs={
+ wick:        [[82,94,97,88,80],83,88, [43,105],[114,103],26],
+ penitent:    [[82,92,98,86,80],38,54, [47,79],[118,74],21],
+ cantor:      [[83,92,95,84,80],46,56, [47,66],[118,78],20],
+ thurible:    [[80,97,98,89,80],75,60, [28,37],[132,37],22],
+ 'high-judge':[[81,92,88,86,80],34,49, [55,64],[111,62],25],
+ skitter:     [[81,97,106,88,80],82,78,[43,97],[119,97],29],
+ tusk:        [[83,105,123,94,80],74,63,[49,93],[112,93],24],
+ mirror:      [[83,93,98,87,80],40,55, [44,71],[108,40],25],
+ manta:       [[82,101,118,92,80],42,50,[29,41],[131,41],18],
+ whiteout:    [[84,93,104,89,80],42,54,[47,73],[114,62],24],
+ clamp:       [[80,90,97,86,80],74,84, [51,100],[109,100],28],
+ piston:      [[82,91,96,87,80],53,61, [54,76],[105,76],24],
+ welder:      [[84,94,98,86,80],46,56, [58,72],[110,80],22],
+ bellows:     [[83,90,96,85,80],55,50, [37,48],[123,48],22],
+ foreman:     [[83,89,87,84,80],55,50, [42,80],[116,76],24],
  clink:       [[80,98,103,84,80],86,77, [39,108],[121,108],28],
  striker:     [[83,99,114,89,80],32,48, [52,71],[120,73],31],
  scrivener:   [[86,92,96,92,80],48,53, [46,69],[123,59],23],
@@ -222,11 +237,65 @@ export function joints(name,tier,col,key,phase){
 // Work from the closest baked stride key. Subtract the joint travel already
 // present in that drawing so changing keys never restarts the motion.
 const rigNames=[
+ ['wick','penitent','cantor','thurible','high-judge'],
+ ['skitter','tusk','mirror','manta','whiteout'],
+ ['clamp','piston','welder','bellows','foreman'],
  ['clink','striker','scrivener','tally','mintmaster'],
  ['pip','tine','grafter','vesper','the-widow'],
  ['tick','pendulum','parallax','orrery','the-astronomer']
 ];
-function jointMotion({tier,column,frame,pose,motion:t},name){
+// These paintings already include the major weight shifts. Only add the
+// travel between the nearest painted beat and the current stride angle.
+// The passing foot lifts while the opposite toe stays on the floor.
+function paintedStride(name,{tier,column,motion:t,travel},edges){
+ const [heads,face,shoulder,left,right,stance]=rigs[name];
+ const side=sin(column*Math.PI/4),front=cos(column*Math.PI/4);
+ const lift=sin(2*t),rise=lift*lift;
+ const pins=[];
+ function pin(x,y,dx,dy,weight=1){pins.push({x:x+dx,y:y+dy,dx,dy,weight})}
+ const air=tier===4||name==='mirror';
+ if(edges){
+  const [a,b]=edges;
+  // Match corresponding contour bands. Ignore gaps and large changes
+  // where a limb appears or disappears behind the body.
+  for(let i=0;i<a.length;i++){
+   const delta=b[i]-a[i],horizontal=i>=20;
+   if(Math.min(a[i],b[i])<0||Math.max(a[i],b[i])>=160||abs(delta)>36)continue;
+   if(horizontal)pin(a[i],((i-20)>>1)*16+8,delta*travel,0,1.5);
+   else pin((i>>1)*16+8,a[i],0,delta*travel,air?2:1.5)
+  }
+ }
+ if(air){
+  // Bellows rolls on a rigid axle. The Mirror's robe trails the lens.
+  const roll=name==='bellows',drift=name==='mirror';
+  pin(heads[column],face,lift*2,-rise*3);
+  for(const sign of [-1,1]){
+   const [x,y]=sign<0?left:right;
+   pin(x,y,sign*lift*4,roll?sign*lift*4:drift?lift*3:-rise*5);
+   pin(80+sign*stance,100,lift*5,-rise*2)
+  }
+ }else{
+  const small=tier===1,hip=small?96:81;
+  const rock=lift*2;
+  pin(heads[column],face,rock,-rise*(small?2:3),3);
+  pin(80,shoulder,rock*.8,-rise*3);
+  pin(80,hip,rock*.45,-rise*2);
+  for(const sign of [-1,1]){
+   const [x,y]=sign<0?left:right;
+   const step=sign*(column===4?-1:1);
+   const heel=max(0,step*sin(t))*(small?5:8);
+   const reach=step*(sin(t)*4+lift*2),span=1-.36*side;
+   pin(80+(x-80)*span,y,rock+reach*(.45+side),-rise*2+reach*front);
+   const foot=80+sign*stance*span;
+   pin(foot,hip+10,side*(heel-reach),-heel*.65);
+   pin(foot,121,-reach*side,-heel,3)
+  }
+ }
+ return articulate(pins)
+}
+
+function jointMotion(img,name,painted,edges){
+ const {tier,column,frame,pose,motion:t}=img;
  const [heads,face,shoulder,left,right,stance]=rigs[name];
  const head=heads[column],walking=frame<8;
  if(name==='orrery'){
@@ -238,6 +307,7 @@ function jointMotion({tier,column,frame,pose,motion:t},name){
   return (x,y)=>[head+(x-head)*c+(y-face+lift)*s,face+(y-face+lift)*c-(x-head)*s]
  }
  if(walking){
+  if(painted)return paintedStride(name,img,edges);
   const base=joints(name,tier,column,pose);
   const target=joints(name,tier,column,pose,t);
   for(const [i,p] of target.entries()){
@@ -253,8 +323,21 @@ function jointMotion({tier,column,frame,pose,motion:t},name){
  const side=Math.sin(column*Math.PI/4),front=Math.cos(column*Math.PI/4);
  const arc=Math.sin(t*Math.PI);
  const reach=wind?.7-1.6*t:hit?.65*Math.sin(2*Math.PI*t)-t:frame===12?t-1:(1-t)*.45;
- const bend=wind?7*t-4:hit?5*arc:frame===12?-4*(1-t):2*(1-t);
- const lean=reach*(side*8+front*2);
+ // Angled recovery and recoil share the passing drawing. Keep the
+ // body braced until the stride actually resumes.
+ const brace=painted&&column?(frame===12?-3:frame===8?2:0):0;
+ const bend=brace+(wind?7*t-4:hit?5*arc:frame===12?-4*(1-t):2*(1-t));
+ const lean=reach*(side*8+front*2)+brace*side;
+ if(name==='piston'&&(wind||hit)){
+  // Lift the ram between the guides, then let the housing spring back.
+  const ram=wind?(1-t)*17:-arc*9;
+  pin(head,face,lean,bend,4);
+  for(const sign of [-1,1]){
+   pin(80+sign*15,wind?60:102,0,ram,3);
+   pin(80+sign*stance,121,0,0,4)
+  }
+  return articulate(pins)
+ }
  pin(head,face,lean,bend,5);
  pin(80,shoulder,lean*.8,bend*.8);
  pin(80,94,lean*.25,bend*.35);
@@ -264,6 +347,8 @@ function jointMotion({tier,column,frame,pose,motion:t},name){
   pin(x,y,swing*10,bend+reach*7+(air?sign*9*arc:0));
   pin(80+sign*stance,air?100:121,air?lean:0,air?bend:0,3)
  }
+ if(name==='tusk')for(const sign of [-1,1])pin(head+sign*16,93,lean,reach*8);
+ if(name==='welder')pin(column?112:88,83,reach*6,-bend,3);
  if(name==='pendulum')pin(column>=3?111:51,105,reach*13,-arc*10);
  if(name==='tine')for(const sign of [-1,1])pin(head+sign*25,17,lean,bend+arc*6);
  return articulate(pins)
@@ -272,9 +357,9 @@ function jointMotion({tier,column,frame,pose,motion:t},name){
 // Evaluate the joint solver at 8-pixel intervals on a cache miss. Interpolate
 // source coordinates, never the colors of two drawings. One nearest-neighbor
 // sample per output pixel keeps tiny features crisp at native resolution.
-function animateRig(img,id,pixels,scratch){
+function animateRig(img,id,pixels,scratch,edges){
  const {width:w,height:h,tier,yaw,column}=img;
- const sample=jointMotion(img,rigNames[id-3][tier-1]);
+ const sample=jointMotion(img,rigNames[id][tier-1],id<3,edges);
  const cols=w/8+1,rows=h/8+1;
  const grid=scratch.grid??=new Float32Array(cols*rows*2);
  const radius=[0,47,51,43,60,52][tier],depth=column===0||column===4?24:16;

@@ -28,7 +28,7 @@ test('all newer enemies have 59 distinct silhouettes in the shipped WebPs',t=>{
 });
 
 function surface(width,height){
- return {canvas:{width,height},drawImage(){},putImageData(){},
+ return {canvas:{width,height},drawImage(){},clearRect(){},putImageData(){},
   createImageData(){return {data:new Uint8ClampedArray(width*height*4)}},
   getImageData(){return this.createImageData()}}
 }
@@ -79,7 +79,7 @@ test('native shading reuses a tile across mirrored views and sizes, never across
  }
 });
 
-test('half steps reuse the lit atlas cell without modifying the original pose',()=>{
+test('quarter steps cache contour pairs without modifying the original pose',()=>{
  let reads=0;
  const draw=createEnemyLighting((w,h)=>{
   const c=surface(w,h);
@@ -94,14 +94,14 @@ test('half steps reuse the lit atlas cell without modifying the original pose',(
  });
  const art=mapSprites(0,{width:3200},{},surface);
  const frame=anim=>art.enemy({x:0,y:0,angle:0,anim,burst:-1,immune:0},{x:1,y:0},1);
- const half=draw.prepare(frame(.5),0);
+ const half=draw.prepare(frame(.25),0);
  const full=draw.prepare(frame(0),0);
- assert.equal(reads,1);
+ assert.equal(reads,2);
  assert.notEqual(half.data,full.data);
  assert(full.data.every((v,i)=>i%4!==3||v===255));
  assert(half.data.some((v,i)=>i%4===3&&v===0));
  draw.prepare(frame(2),0);
- assert.equal(reads,2)
+ assert.equal(reads,3)
 });
 
 test('enemy projection preserves turned rows, independent steps, wing lift and recoil',()=>{
@@ -157,7 +157,7 @@ test('all sixteen directions render complete strides, combat poses and five fall
  for(const id of [0,1,2,3,4,5]){
   const art=mapSprites(id,{width:3200},{},surface);
   for(let tier=1;tier<=5;tier++){
-   const steps=id>=3?16:8;
+   const steps=16;
    const states=[
     ...Array.from({length:steps},(_,i)=>({anim:i*4/steps})),
     {burst:tier>=4?-.12:-.20},{hurt:-.03},{windup:.3},{burst:.095},{burst:tier>=4?-.02:-.08},{hurt:.1},
@@ -207,9 +207,10 @@ test('windups and contact use painted weapons with glints only on visible faces'
  }
 });
 
-test('new attack poses track windup, impact, repeated shots and recovery',()=>{
+test('attack poses track windup, impact, repeated shots and recovery',()=>{
  const viewer={x:1,y:0};
- for(const [id,kind,wind,hit,laser] of [[3,'striker',.5,.8,.65],[4,'tine',.65,.9,.6],[5,'pendulum',.65,.32,.75]]){
+ for(const [id,kind,wind,hit,laser] of [[0,'penitent',.39,.2,.7],[1,'tusk',.48,.88,.7],[2,'piston',.54,.26,.7],
+  [3,'striker',.5,.8,.65],[4,'tine',.65,.9,.6],[5,'pendulum',.65,.32,.75]]){
   const art=mapSprites(id,{width:3200},{},surface);
   function pose(tier,state){
    return art.enemy({x:0,y:0,angle:0,anim:0,burst:-1,immune:0,...state},viewer,tier,2)
@@ -229,7 +230,22 @@ test('new attack poses track windup, impact, repeated shots and recovery',()=>{
    sequence(12,4,t=>pose(tier,{burst:.095-strike-t*recoil}));
    sequence(8,3,t=>pose(tier,{burst:.095-strike-recoil-t*(.2-recoil)}))
   }
-  if(id===3)continue;
+  if(id===2){
+   for(const [phase,frame,start,length,count] of [['prime',10,-.5,.5,12],['burn',11,0,1.2,12],['vent',12,1.2,.85,4]]){
+    sequence(frame,count,t=>pose(3,{torch:{phase,at:2-start-t*length}}))
+   }
+   assert.equal(pose(2,{strike:{kind,age:-.01}}).pose,7);
+   assert.equal(pose(2,{strike:{kind,age:0}}).pose,8);
+   assert.equal(pose(2,{burst:.095}).pose,7)
+  }
+  if(id===0||id===2){
+   for(const [kind,interval] of id===0?[['high-judge',.39]]:[['foreman',.33],['rotary',.09]]){
+    const kick=age=>pose(5,{strike:{kind,age}});
+    assert.equal(kick(0),kick(interval));
+    assert.notEqual(kick(interval-.01),kick(interval))
+   }
+  }
+  if(id<4)continue;
   const volley=age=>pose(id===4?5:4,{strike:{kind:id===4?'the-widow':'orrery',age}});
   for(const time of id===4?[.5]:[.22,.44]){
    assert.notEqual(volley(time-.01),volley(0));
