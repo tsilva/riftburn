@@ -6039,9 +6039,9 @@ async function playerImage(source){
  return image
 }
 const playerSheet=async(source,height)=>tintedSprites(await playerImage(source),surface,height);
-// Preview pages contain just the idle frame. Only the local HUD ever needs
-// the four expressions. Remote heads are fetched on first visible pose.
-const previewPage=pageCache(8,i=>playerSheet(media('preview-'+i),40));
+// Double-resolution idle pages use live IDs, including the original four.
+// The HUD and remote heads retain their separate 40px expression and pose rows.
+const previewPage=pageCache(8,i=>playerSheet(media('preview-'+i),80));
 const portraitPage=pageCache(2,i=>playerSheet(media('portraits-'+i),40));
 const headPage=pageCache(32,async i=>{
  const image=await playerImage(media('faces-'+i));
@@ -6065,7 +6065,11 @@ function visibleSuit(actor){
 function loadPilots(){
  return pilotLoad??=playerSheet(import('./pilots.webp?inline'),40).then(base=>{
   pilotRow=(paint,id,preview=false)=>{
-   const page=id>=4&&(preview?previewPage:portraitPage).peek((id-4)>>3);
+   if(preview){
+    const idle=previewPage.peek(id>>3);
+    if(idle)return idle(paint,id%8)
+   }
+   const page=id>=4&&portraitPage.peek((id-4)>>3);
    return page?page(paint,(id-4)%8):base(paint,id%4)
   }
  }).catch(()=>{pilotLoad=null})
@@ -6883,11 +6887,11 @@ const visibleTiles=new IntersectionObserver(entries=>{
   }
   if(previews.has(id))continue;
   const canvas=document.createElement('canvas');
-  canvas.width=44;canvas.height=40;canvas.setAttribute('aria-hidden','true');
+  canvas.width=88;canvas.height=80;canvas.setAttribute('aria-hidden','true');
   target.append(canvas);
   previews.set(id,canvas.getContext('2d'));
   drawPreview(id);
-  if(id>=4)previewPage((id-4)>>3).then(()=>drawPreview(id)).catch(()=>{})
+  previewPage(id>>3).then(()=>drawPreview(id)).catch(()=>{})
  }
 },{root:portraitGrid});
 function setupChoices(){
@@ -6902,11 +6906,14 @@ function drawPreview(id){
  const preview=previews.get(id);
  if(!preview)return;
  const paint=humanColors[joinForm.elements.color.value];
- preview.clearRect(0,0,44,40);
- if(pilotRow&&(id<4||previewPage.peek((id-4)>>3))){
-  preview.drawImage(pilotRow(paint,id,true),0,0,44,40,0,0,44,40)
+ const idle=previewPage.peek(id>>3);
+ preview.clearRect(0,0,88,80);
+ if(idle){
+  preview.drawImage(idle(paint,id%8),0,0)
+ }else if(id<4&&pilotRow){
+  preview.drawImage(pilotRow(paint,id),0,0,44,40,0,0,88,80)
  }else{
-  preview.fillStyle=paint[1];preview.font='bold 16px monospace';preview.fillText(id+1,12,26)
+  preview.fillStyle=paint[1];preview.font='bold 32px monospace';preview.fillText(id+1,24,52)
  }
 }
 function drawPreviews(){
@@ -7168,7 +7175,7 @@ function hideInviteBanner(){
 function prepareInviteBanner(code){
  arenaHeading(inviteBanner,'INVITE FRIENDS');
  if(pilotRow)inviteBanner.querySelectorAll('.pilot').forEach((canvas,i)=>{
-  const image=pilotRow(humanColors[i?16:17],i?3:0,true);
+  const image=pilotRow(humanColors[i?16:17],i?3:0);
   canvas.getContext('2d').drawImage(image,0,0,44,40,0,0,44,40)
  });
  inviteBanner.querySelector('code span').textContent=location.host+location.pathname;
@@ -7325,8 +7332,10 @@ function recordPortrait(row,x,y,compact=false){
  const paint=row&&(humanColors[row.color]??colors[row.suit]);
  const w=compact?34:44,h=compact?30:40;
  bevel(x-w/2-1,y-h/2-1,w+2,h+2,paint?.[1]??'#59372f',ink,paint?.[2]??'#301a19');
- if(paint&&pilotRow)g.drawImage(pilotRow(paint,row.avatar??row.suit,true),0,0,44,40,x-w/2,y-h/2,w,h);
- else skull(x,y,compact?1:1.4,paint?.[1]??'#533635')
+ if(paint&&pilotRow){
+  const strip=pilotRow(paint,row.avatar??row.suit,true);
+  g.drawImage(strip,0,0,44*strip.height/40,strip.height,x-w/2,y-h/2,w,h)
+ }else skull(x,y,compact?1:1.4,paint?.[1]??'#533635')
 }
 function trophy(x,y,scale=1){
  // A little two-handled gold cup.
@@ -7429,7 +7438,7 @@ async function loadRecords(){
  try{
   const rows=await readHighScores();
   if(rows.length){
-   const pages=new Set(rows.filter(p=>p.avatar>=4).map(p=>(p.avatar-4)>>3));
+   const pages=new Set(rows.map(p=>(p.avatar??p.suit)>>3));
    await Promise.allSettled([loadPilots(),...Array.from(pages,previewPage)])
   }
   showRecords(rows);

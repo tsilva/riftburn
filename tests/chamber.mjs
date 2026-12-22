@@ -163,12 +163,13 @@ test('the bronze frame is reused while health and armor drain on the same baseli
 });
 
 test('the coronation follows the countdown, uses winner colors and never crowns a draw',()=>{
- const noop=()=>{},portraits=[],lights=[],g={save:noop,restore:noop,translate:noop,scale:noop,beginPath:noop,rect:noop,clip:noop,drawImage:noop};
- const panel=matchPanel({sprite:noop,rect:noop,bevel:noop,glow:(...args)=>lights.push(args),pilotRow:()=>true,human:()=>true,
+ const noop=()=>{},portraits=[],lights=[],crops=[],g={save:noop,restore:noop,translate:noop,scale:noop,beginPath:noop,rect:noop,clip:noop,drawImage:(_, ...args)=>crops.push(args)};
+ const panel=matchPanel({sprite:noop,rect:noop,bevel:noop,glow:(...args)=>lights.push(args),pilotRow:()=>({height:80}),human:()=>true,
   palette:()=>['#000000','#12aabc'],king:(...args)=>portraits.push(args),breakSeconds:5});
  const recap={result:{}};
  const paint=(time,left,winner)=>panel.throne(g,320,310,640,false,time,recap,0,0,left,winner,null,{});
  paint(0,5,{});assert.deepEqual(portraits,[]);
+ assert.deepEqual(crops,[[0,0,88,80,-22,-20,44,40]]);
  paint(1.1,4,{});paint(3.1,2,{});assert.deepEqual(portraits,[[g],[g]]);
  assert.deepEqual(lights,[[0,1,29,'#12aabc82'],[0,1,29,'#12aabc82']]);
  paint(3.5,2,null);assert.equal(portraits.length,2)

@@ -76,7 +76,7 @@ body.stats{
 .stats ol{list-style:none;padding:0;margin:0;max-height:600px;overflow:auto;scrollbar-width:thin;scrollbar-color:#45424b transparent}
 .stats li{display:flex;align-items:center;gap:13px;min-height:75px;padding:10px 21px}
 .portrait{width:44px;height:40px;position:relative;flex:none;overflow:hidden;border-radius:5px;background:#312730;box-shadow:0 0 0 1px #49414a}
-.portrait img{image-rendering:pixelated;position:absolute;left:0;height:auto}
+.portrait img{width:100%;position:absolute;left:0;height:auto}
 .message{font-size:14px;color:#b3b0bb}
 .message strong{font-weight:700;color:#faf7f1;letter-spacing:.2px}
 .detail{gap:6px;font-size:12px;color:var(--muted);margin-top:5px}

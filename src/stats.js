@@ -207,14 +207,11 @@ if(matchMedia('(max-width: 900px)').matches)buttons[1].click();
 
 const portraits=new Map();
 async function portrait(img,id){
- const page=id<4?-1:(id-4)>>3;
- if(!portraits.has(page)){
-  const source=page<0?import('./pilots.webp?inline'):import('./media.js').then(m=>m.media('preview-'+page));
-  portraits.set(page,source)
- }
+ const page=id>>3;
+ if(!portraits.has(page))portraits.set(page,import('./media.js').then(m=>m.media('preview-'+page)));
  try{
   img.src=(await portraits.get(page)).default;
-  img.style.top=-100*(id<4?id:(id-4)%8)+'%'
+  img.style.top=-100*(id%8)+'%'
  }catch{portraits.delete(page);img.src=skull}
 }
 function renderFeed(){

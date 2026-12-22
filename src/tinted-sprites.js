@@ -66,7 +66,7 @@ export function tintedSprites(image,surface,height=image.height,width=image.widt
    for(let j=0;j<3;j++)data[i+j]=original[i+j]+(tones[base+j]-original[i+j])*mix
   }
   row.putImageData(pixels,0,0);
-  if(sheets.size>=(height===40?16:96))sheets.delete(sheets.keys().next().value);
+  if(sheets.size>=(height===128?96:16))sheets.delete(sheets.keys().next().value);
   sheets.set(key,row.canvas);
   return row.canvas
  }

@@ -826,6 +826,17 @@ test('shot timing follows the arena countdown through the pump stroke',()=>{
  assert.equal(pumpTravel(-1),0)
 });
 
+test('idle preview pages cover every live ID at twice the HUD resolution',()=>{
+ const {characters}=JSON.parse(readFileSync('image-assets/avatars/roster.json','utf8'));
+ const total=characters.length+4;
+ for(let i=0;i<total;i+=8){
+  const page=readFileSync('src/avatars/preview-'+i/8+'.webp');
+  assert.equal(page.toString('ascii',8,16),'WEBPVP8 ');
+  assert.equal(page.readUInt16LE(26)&0x3fff,88);
+  assert.equal(page.readUInt16LE(28)&0x3fff,80*Math.min(8,total-i))
+ }
+});
+
 test('lossless pilot, suit and head sheets cover the full roster',()=>{
  const folder='image-assets/avatars/';
  const {characters,rowHeight}=JSON.parse(readFileSync(folder+'roster.json','utf8'));
@@ -833,7 +844,7 @@ test('lossless pilot, suit and head sheets cover the full roster',()=>{
  const pages=[['src/avatars/originals.webp',120,160,true]];
  for(let i=0;i<characters.length;i+=8){
   const height=Math.min(8,characters.length-i)*rowHeight;
-  for(const [kind,width] of [['preview',44],['portraits',176],['faces',200]]){
+  for(const [kind,width] of [['portraits',176],['faces',200]]){
    pages.push(['src/avatars/'+kind+'-'+i/8+'.webp',width,height,kind==='faces'])
   }
  }
@@ -844,7 +855,8 @@ test('lossless pilot, suit and head sheets cover the full roster',()=>{
  for(const [file,width,height,alpha] of [
   ...pages,['src/pilots.webp',176,160,false],['src/suits.webp',5*160,40+16*128,true],
   [folder+'portraits.webp',4*44,rosterHeight,false],[folder+'heads.webp',2*40,rosterHeight,true],
-  [folder+'turns.webp',3*40,rosterHeight+4*rowHeight,true]
+  [folder+'turns.webp',3*40,rosterHeight+4*rowHeight,true],
+  [folder+'previews.webp',88,(characters.length+4)*80,false]
  ]){
   const data=readFileSync(file);
   assert.equal(data.toString('ascii',8,16),'WEBPVP8L');

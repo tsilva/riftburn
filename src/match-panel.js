@@ -224,7 +224,10 @@ function throne(g,center,h,W,solo,tNow,recap,roundId,mapId,nextIn,winner,champio
  const k=clamp((age-.48)*2.1),height=round(40*k);
  g.save();g.translate(round(center),y);
  const strip=winner&&pilotRow&&human(winner)&&pilotRow(paint,winner.suit??winner.id,true);
- if(strip&&height<40)g.drawImage(strip,0,height,44,40-height,-22,height-20,44,40-height);
+ if(strip&&height<40){
+  const scale=strip.height/40;
+  g.drawImage(strip,0,height*scale,44*scale,(40-height)*scale,-22,height-20,44,40-height)
+ }
  if(height||!strip){
   g.save();g.beginPath();g.rect(-30,-20,60,strip?height:40);g.clip();
   glow(0,1,29,accent+'82');
