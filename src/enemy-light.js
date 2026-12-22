@@ -228,11 +228,20 @@ export function createEnemyLighting(surface){
  }
 
  // The caller has already applied the wall mask, mirroring and status effects.
- function draw(g,img,id,actor,time,X,Y,wide,size,glow){
+ function draw(g,img,id,actor,time,X,Y,wide,size,glow,blur=0){
   const w=Math.max(1,Math.round(wide)),h=Math.max(1,Math.round(size));
   const left=Math.round(X-wide*.5),top=Math.round(Y-size*.5);
-  const {canvas,points,brow,glints,muzzle}=shade(img,id);
-  g.drawImage(canvas,left,top,w,h);
+  const pose=actor.peer?null:shade(img,id);
+  // Cast from the final pose once. Keep the paint, eye lights and hit effects sharp.
+  if(blur){
+   g.save();
+   g.shadowColor=actor.peer?'#9aeaff4d':'#ffdbb04d';
+   g.shadowBlur=blur
+  }
+  g.drawImage(pose?pose.canvas:img,left,top,w,h);
+  if(blur)g.restore();
+  if(!pose)return;
+  const {points,brow,glints,muzzle}=pose;
   const strike=actor.strike,light=glints.length&&strike&&strikeLights[id][img.tier];
   if((!points.length&&!light)||actor.immune>0&&!actor.threat)return brow;
   const [radius,aspect]=features[id][img.tier-1];

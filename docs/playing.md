@@ -104,7 +104,7 @@ Private arenas are for human players only. With two or three players, respawns f
 
 ## Enemy tiers
 
-Monsters have a thin ivory outline. Rival pilots have a pale blue outline and a name badge. Pickups, lift arrows, torches and steam fade when they would hide a fighter. A gold glow marks targets in Chainbreaker Blast range. Pulsing orange marks a stunned monster you can finish with a Glory Kill.
+Monsters have a soft ivory glow. Rival pilots have a pale blue glow and a name badge. Pickups, lift arrows, torches and steam fade when they would hide a fighter. A gold glow marks targets in Chainbreaker Blast range. Pulsing orange marks a stunned monster you can finish with a Glory Kill.
 
 Enemy bolts, blades, coins and rockets have a red-orange edge. A short streak trails each shot as it crosses your view. If the shot grows larger and the streak disappears, it may be heading straight at you. Strafe to dodge.
 

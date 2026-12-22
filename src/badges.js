@@ -60,8 +60,7 @@ export function markerOpacity(X,Y,wide,s,fighters,depthAt,w,h){
  }
  return 1-.64*min(1,overlap)
 }
-// Trace the silhouette inside the same depth clip as the sprite.
-// One scratch mask also works for pilots, whose pose canvases are recycled.
+// Keep a crisp edge on hostile projectiles inside their depth clip.
 let spriteMask;
 export function traceSprite(g,pose,X,Y,wide,s,color){
  const {min,max,round}=Math;

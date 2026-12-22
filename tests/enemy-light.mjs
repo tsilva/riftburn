@@ -62,6 +62,35 @@ test('all 30 enemies brighten their own features before an attack',()=>{
  }
 });
 
+test('fighter auras follow a single sprite draw and leave feature lights unchanged',()=>{
+ const draw=createEnemyLighting(surface);
+ const art=mapSprites(0,{width:3200},{},surface);
+ const actor={slot:1,x:0,y:0,angle:0,anim:0,burst:-1,immune:0};
+ const monster=art.enemy(actor,{x:1,y:0},1);
+ const pilot={width:192,height:128};
+ const stack=[],sprites=[];
+ const g={
+  shadowColor:'transparent',shadowBlur:0,
+  save(){stack.push([this.shadowColor,this.shadowBlur])},
+  restore(){[this.shadowColor,this.shadowBlur]=stack.pop()},
+  drawImage(sprite){sprites.push([sprite,this.shadowColor,this.shadowBlur])},
+  fillRect(){assert.equal(this.shadowBlur,0)}
+ };
+ let lights=0;
+ function glow(){lights++;assert.equal(g.shadowBlur,0)}
+ draw(g,monster,0,actor,1,80,64,160,128,glow,10);
+ assert(lights>0);
+ const rival={...actor,peer:'pilot'};
+ draw(g,pilot,0,rival,1,80,64,96,64,glow,5);
+ draw(g,pilot,0,rival,1,80,64,96,64,glow,0);
+ assert.deepEqual(sprites,[
+  [draw.prepare(monster,0),'#ffdbb04d',10],
+  [pilot,'#9aeaff4d',5],
+  [pilot,'transparent',0]
+ ]);
+ assert.equal(stack.length,0)
+});
+
 test('native shading reuses a tile across mirrored views and sizes, never across sheets',()=>{
  let shaded=0;
  const draw=createEnemyLighting((w,h)=>{shaded++;return surface(w,h)});

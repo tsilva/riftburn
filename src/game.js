@@ -4820,7 +4820,7 @@ let reduced,depthAt,displayWidth,displayHeight;
 let bearingKeys,skyRows,cachedPitch,cachedMid,cachedF;
 const backdrop={};
 // Art follows activation, never speculative preparation of the next map.
-let drawEnemy,model,modelAspect,createPilotMotion,mapSprites;
+let drawFighter,model,modelAspect,createPilotMotion,mapSprites;
 // Feet stay on the projected floor. Body collision and weapon traces are unchanged.
 const actorHeights=[1.1,.78*1.14,1.02*1.08,1.04*1.1,.91*1.17,1.1*1.08];
 let pickupSprites,plates,fieldArt,portals,equipArt,pickupFrames;
@@ -5378,7 +5378,7 @@ function drawRocket(img,X,Y,s,view,threat){
 }
 function drawSprite(img,X,Y,wide,s){
  const x=round(X-wide*.5),y=round(Y-s*.5),w=max(1,round(wide)),h=max(1,round(s));
- g.drawImage(img.sheet?drawEnemy.prepare(img,currentArt.id):img,x,y,w,h)
+ g.drawImage(img.sheet?drawFighter.prepare(img,currentArt.id):img,x,y,w,h)
 }
 // Each start is centered on a flat tile. Sample the opening in that tile's
 // world coordinates so it shares the floor's perspective and occlusion.
@@ -6249,7 +6249,9 @@ function renderView(m,look,quality,preparedCells,preview=false){
  }
  const stunned=q?.stagger>clock;
  const powerKind=holdsPower(q)?powerDrop.kind:null;
- const aura=threat?2+(trail?.length??0):pickup?s*.72:powerKind?min(32,max(4,s*.2)):blast||stunned?min(26,max(5,s*.16)):0;
+ // Leave room for the soft falloff inside the fighter's wall and floor mask.
+ const blur=q&&q.immune<=0&&!powerKind&&!blast&&!stunned?clamp(s*.28,9,38):0;
+ const aura=threat?2+(trail?.length??0):pickup?s*.72:powerKind?min(32,max(4,s*.2)):blast||stunned?min(26,max(5,s*.16)):blur*1.5;
  let wide=s*(aspect||(img?img.width/img.height:1)),l=max(0,floor(X-wide*.5-aura)),r=min(w,Math.ceil(X+wide*.5+aura));
  if(l>=r)continue;
  if(color){
@@ -6334,16 +6336,12 @@ function renderView(m,look,quality,preparedCells,preview=false){
   g.filter=scenery.highlightEnemy(g,glow,drawSprite,img,X,Y,wide,s,viewTime,blast,stunned,q===focus);
  }
  if(!blast&&!stunned){
-  if(q&&q.immune<=0&&!powerKind){
-   const pose=q.peer?img:drawEnemy.prepare(img,layout.theme);
-   scenery.traceSprite(g,pose,X,Y,wide,s,q.peer?'#9aeaff':'#ffdbb0')
-  }
   if(chilled(q))g.filter='grayscale(1) sepia(1) hue-rotate(155deg) saturate(4)';
   else if(q?.windup>0)g.filter='brightness(180%) saturate(180%)';
   else if(q&&q.hurt>(q.peer?0:.07))g.filter='brightness(180%)';
  }
  let brow;
- if(q&&!q.peer)brow=drawEnemy(g,img,layout.theme,q,viewTime,X,Y,wide,s,glow);
+ if(q)brow=drawFighter(g,img,layout.theme,q,viewTime,X,Y,wide,s,glow,blur);
  else if(rocket)drawRocket(img,X,Y,s,rocket,threat);
  else drawSprite(img,X,Y,wide,s);
  if(weaponSlot&&s>22){
@@ -7512,7 +7510,7 @@ async function prepareView(level,cells,sprites){
  if(room?.ready){
   let began=performance.now();
   for(const p of players)if(!p.peer&&!p.dead){
-   drawEnemy.prepare(sprites.enemy(p,me,botRoles[p.id].tier,clock),theme);
+   drawFighter.prepare(sprites.enemy(p,me,botRoles[p.id].tier,clock),theme);
    if(performance.now()-began>4){
     await yieldPaint();
     if(activeLevel!==level||!room?.ready)return;
@@ -7522,7 +7520,7 @@ async function prepareView(level,cells,sprites){
  }else if(offline){
   // The solo roster is rolled only after loading.
   const actor={x:0,y:0,angle:0,anim:0,burst:-1,immune:0};
-  drawEnemy.prepare(sprites.enemy(actor,{x:1,y:0},1),theme)
+  drawFighter.prepare(sprites.enemy(actor,{x:1,y:0},1),theme)
  }
 }
 async function prepareScenery(level){
@@ -7595,7 +7593,7 @@ const match=matchLoader(async()=>{
  recapArt=pageCache(2,sheet=>playerImage(media(sheet+'-gate')));
  drawRecap=scenery.createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire,recapArt,breakSeconds,landmarks,
   previewPage:offline?null:previewPage,portraitPage});
- drawEnemy=scenery.createEnemyLighting(surface);
+ drawFighter=scenery.createEnemyLighting(surface);
  combatHint=scenery.combatHints(learnedMoves);
  portals=gatePixels;
  await yieldPaint();
