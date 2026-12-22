@@ -227,8 +227,24 @@ export function createEnemyLighting(surface){
   return result
  }
 
- // The caller has already applied the wall mask, mirroring and status effects.
- function draw(g,img,id,actor,time,X,Y,wide,size,glow,blur=0){
+ // Bake the orange palette once per stunned pose. Preserve transparent edges
+ // and map the painted shadows and highlights onto the same ramp on every map.
+ function stunSprite(canvas){
+  const {width:w,height:h}=canvas,c=surface(w,h);
+  const pixels=canvas.getContext('2d').getImageData(0,0,w,h),a=pixels.data;
+  for(let i=0;i<a.length;i+=4){
+   if(!a[i+3])continue;
+   const l=a[i]*.29+a[i+1]*.6+a[i+2]*.11;
+   a[i]=165+l*1.6;
+   a[i+1]=39+l*.7;
+   a[i+2]=Math.max(0,l-145)*.65
+  }
+  c.putImageData(pixels,0,0);
+  return c.canvas
+ }
+
+ // The caller has already applied the wall mask and mirroring.
+ function draw(g,img,id,actor,time,X,Y,wide,size,glow,blur=0,stunAlpha=0){
   const w=Math.max(1,Math.round(wide)),h=Math.max(1,Math.round(size));
   const left=Math.round(X-wide*.5),top=Math.round(Y-size*.5);
   const pose=actor.peer?null:shade(img,id);
@@ -241,6 +257,12 @@ export function createEnemyLighting(surface){
   g.drawImage(pose?pose.canvas:img,left,top,w,h);
   if(blur)g.restore();
   if(!pose)return;
+  if(stunAlpha){
+   g.save();
+   g.globalAlpha=stunAlpha;
+   g.drawImage(pose.stun??=stunSprite(pose.canvas),left,top,w,h);
+   g.restore()
+  }
   const {points,brow,glints,muzzle}=pose;
   const strike=actor.strike,light=glints.length&&strike&&strikeLights[id][img.tier];
   if((!points.length&&!light)||actor.immune>0&&!actor.threat)return brow;

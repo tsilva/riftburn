@@ -114,7 +114,7 @@ export function highlightEnemy(g,glow,sprite,img,x,y,w,h,time,blast,stunned,focu
  const tint=stunned?'#ff590b':'#ffb518';
  const radius=Math.min(18,Math.max(4,h*.1))*(stunned?.65+.7*pulse:1);
  g.save();
- if(stunned)g.globalAlpha=.55+.45*pulse;
+ if(stunned)g.globalAlpha=.35+.65*pulse;
  glow(x,y,h*(.66+.08*pulse),(stunned?tint:'#ff8b0a')+'c9');
  if(blast&&stunned)glow(x,y+h*.32,h*.44,'#ffb208f5');
  g.shadowColor=tint;g.shadowBlur=radius;
@@ -135,8 +135,8 @@ export function highlightEnemy(g,glow,sprite,img,x,y,w,h,time,blast,stunned,focu
    }
   }
  }
- return stunned?'sepia(100%) saturate(550%) hue-rotate(-24deg) brightness('+Math.round(115+90*pulse)+'%)':
-  'brightness(123%) saturate(135%)'
+ // Keep some orange between peaks, even on dark or cool-colored enemies.
+ return stunned?.38+.62*pulse:0
 }
 
 // Fixed trajectories keep the center clear at the moment of impact.

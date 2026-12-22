@@ -91,6 +91,33 @@ test('fighter auras follow a single sprite draw and leave feature lights unchang
  assert.equal(stack.length,0)
 });
 
+test('stun pulses reuse an orange pose without recoloring the normal sprite',()=>{
+ const draw=createEnemyLighting((w,h)=>{
+  const c=surface(w,h);
+  c.canvas.getContext=()=>c;
+  c.canvas.data=c.createImageData().data;
+  c.getImageData=()=>({data:c.canvas.data.slice()});
+  c.putImageData=({data})=>{c.canvas.data=data};
+  return c
+ });
+ const img=mapSprites(1,{width:3200},{},surface).hurt(1);
+ const normal=draw.prepare(img,1);
+ // Sample the finished pose, independently of how the rig moves source pixels.
+ normal.data.set([0,0,45,255,170,215,255,128,0,0,0,0]);
+ const original=normal.data.slice();
+ const layers=[],stack=[],g={
+  globalAlpha:1,save(){stack.push(this.globalAlpha)},restore(){this.globalAlpha=stack.pop()},
+  drawImage(sprite){layers.push([sprite,this.globalAlpha])},fillRect(){}
+ };
+ for(const alpha of [1,.38,0])draw(g,img,1,{slot:1},0,80,64,160,128,()=>{},0,alpha);
+ const orange=layers[1][0],a=orange.data;
+ assert.deepEqual(layers,[[normal,1],[orange,1],[normal,1],[orange,.38],[normal,1]]);
+ assert.deepEqual(normal.data,original);
+ for(const i of [0,4])assert(a[i]>a[i+1]&&a[i+1]>a[i+2]&&a[i]>=160);
+ assert(a[5]>a[1]);
+ assert.deepEqual([a[3],a[7],a[11]],[255,128,0])
+});
+
 test('native shading reuses a tile across mirrored views and sizes, never across sheets',()=>{
  let shaded=0;
  const draw=createEnemyLighting((w,h)=>{shaded++;return surface(w,h)});

@@ -6433,6 +6433,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  }
  if(shadow){g.beginPath();g.ellipse(X,baseY,wide*.45,wide*.1,0,0,TAU);g.fillStyle='#10091496';g.fill()}
  if(q&&q.immune>0)g.globalAlpha=.5+sin(clock*24)*.25;
+ let stunAlpha=0;
  if(pickup){
   // Leave the painted face clear. Keep the halo inside the wall mask.
   if(orb)glow(X,Y,s*.91,pickup+'91');
@@ -6442,7 +6443,8 @@ function renderView(m,look,quality,preparedCells,preview=false){
   if(icon&&s<13)img=icon;
   else if(s<img.height){g.imageSmoothingEnabled=true;g.imageSmoothingQuality='medium'}
  }else if(blast||stunned){
-  g.filter=scenery.highlightEnemy(g,glow,drawSprite,img,X,Y,wide,s,viewTime,blast,stunned,q===focus);
+  stunAlpha=scenery.highlightEnemy(g,glow,drawSprite,img,X,Y,wide,s,viewTime,blast,stunned,q===focus);
+  if(!stunned)g.filter='brightness(123%) saturate(135%)';
  }
  if(!blast&&!stunned){
   if(chilled(q))g.filter='grayscale(1) sepia(1) hue-rotate(155deg) saturate(4)';
@@ -6450,7 +6452,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   else if(q&&q.hurt>(q.peer?0:.07))g.filter='brightness(180%)';
  }
  let brow;
- if(q)brow=drawFighter(g,img,layout.theme,q,viewTime,X,Y,wide,s,glow,blur);
+ if(q)brow=drawFighter(g,img,layout.theme,q,viewTime,X,Y,wide,s,glow,blur,stunAlpha);
  else if(rocket)drawRocket(img,X,Y,s,rocket,threat);
  else drawSprite(img,X,Y,wide,s);
  if(weaponSlot&&s>22){

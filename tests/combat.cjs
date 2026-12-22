@@ -914,9 +914,10 @@ simulate(`
  highlight(true,false,false);assert.equal(shades[0],'#ffb518');assert(!marks.length);
  highlight(false,true,false);assert.equal(shades[2],'#ff590b');assert(!marks.length);
  highlight(true,true,true);assert.equal(shades.at(-1),'#ff9b27');assert(marks.length&&glows.includes('#ffb208f5'));
- const stunFilter=t=>highlight(false,true,false,t);
- assert.notEqual(stunFilter(.125),stunFilter(.375));
- assert.equal(stunFilter(.125),stunFilter(.625));
+ const peak=highlight(false,true,false,.125),low=highlight(false,true,false,.375);
+ assert.equal(peak,1);assert(low>0&&low<.5);
+ assert.equal(peak,highlight(true,true,true,.625));
+ assert.equal(highlight(true,false,false,.125),0);
  for(const [w,h] of [[640,310],[551,363],[1280,620]]){
   const pixel=Math.max(2,Math.round(h/96));
   marks.length=0;bloodSplash(g,w,h,.4,ink);assert.equal(g.fillStyle,ink.glint);
