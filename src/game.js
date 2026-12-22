@@ -666,7 +666,11 @@ function lightCombat(m,heights){
   add(pose,color,182*min(1,p.burst/(gun===5?.06:.095)),pose.z+.54)
  }
  for(const o of zones){
-  if(o.age<-.3||o.kind==='piston')continue;
+  if(o.kind==='piston'){
+   if(o.age<.2)add(o,ember,220*(1-o.age/.2),o.z+.2);
+   continue
+  }
+  if(o.age<-.3)continue;
   const color=o.kind==='whiteout'?cyan:o.kind==='high-judge'?amber:ember;
   add(o,color,o.age<0?66:145,o.z+.34)
  }
@@ -710,13 +714,6 @@ const items={
   glow(32,32,32,'#942aff');glow(32,32,19,'#eb86ff');
   poly('#d796ff',1,32,27,28,32,4,37,28,63,32,37,36,32,60,27,36);
   poly('#ffffff',20,32,32,21,44,32,32,43)
- }),
- rail:sprite(96,96,()=>{
-  const fire=g.createRadialGradient(48,48,0,48,48,48);
-  for(const [stop,color] of [[0,'#ffffff'],[.32,'#fffaff'],[.5,'#ffbaff'],[.72,'#e34aff'],[.9,'#841aff'],[.96,'#edacff'],[1,'#b655ff00']]){
-   fire.addColorStop(stop,color)
-  }
-  rect(0,0,96,96,fire)
  }),
 };
 function boltArt({halo,rim,edge,body,core,center}){
@@ -4861,45 +4858,44 @@ function drawBadges(labels,width,height){
  }
 }
 // Use the same muzzle diameter while charging and on the frame of release.
-function plasmaBall(x,y,r){
- glow(x,y,r*1.65,currentArt.flashes[5]+'cf');
- g.drawImage(items.rail,x-r,y-r,2*r,2*r);
- for(let i=0;i<3;i++){
-  const a=clock*6+i*TAU/3;
-  g.beginPath();
-  for(let j=0;j<=12;j++){
-   const angle=a+j*.12,d=r*(.73+.09*sin(angle*5-clock*11)+.052*sin(j*4+a*7));
-   g.lineTo(x+d*cos(angle),y+d*sin(angle))
-  }
-  g.lineWidth=r*.065;g.strokeStyle='#fff0ff';g.stroke()
- }
+function plasmaBall(x,y,r,time){
+ glow(x,y,r*1.85,'#9317ffda');
+ g.drawImage(powerArt.plasmaFrame(time),x-r,y-r,2*r,2*r);
+ glow(x,y,r*.54,'#ffffff')
 }
 const muzzleRadius=(power,scale)=>14*scale*plasmaRadius(power);
 // A straight-on shot projects to a single pixel at the crosshair. Draw its
 // near end in weapon space, then converge on the projected world-space tip.
 function railDischarge(r,ox,muzzle,tipX,tipY,scale){
- const t=r.age,fade=clamp(1-max(0,t-r.range/railSpeed)/railTail);
- const progress=clamp(t/min(.16,max(.04,r.range/railSpeed)));
+ const t=r.age,impact=t-r.range/railSpeed,fade=clamp(1-max(0,impact)/railTail);
+ const progress=1-(1-clamp(t/min(.16,max(.04,r.range/railSpeed))))**2;
  const x=ox+(tipX-ox)*progress,y=muzzle+(tipY-muzzle)*progress;
- const radius=muzzleRadius(r.charge,scale)*(1-.42*progress),tail=clamp((t-.09)/.22);
+ const size=muzzleRadius(r.charge,scale),radius=size*(1-.42*progress);
+ const tail=clamp((t-.14)/.19);
  const sx=ox+(x-ox)*tail,sy=muzzle+(y-muzzle)*tail;
  g.save();g.globalAlpha=fade;
  const length=hypot(x-sx,y-sy);
- if(length>0){
+ if(length>scale&&fade>0){
   const u=(y-sy)*radius/length,v=(sx-x)*radius/length;
   const beam=g.createLinearGradient(x-u,y-v,x+u,y+v);
-  for(const [stop,color] of [[0,'#edacff'],[.07,'#841aff'],[.19,'#e34aff'],[.3,'#ffbaff'],[.4,'#fffaff']]){
+  for(const [stop,color] of [[0,'#6a00ff00'],[.08,'#9b00ffc0'],[.23,'#5411f9'],[.36,'#868aff'],[.46,'#ebffff']]){
    beam.addColorStop(stop,color);beam.addColorStop(1-stop,color)
   }
-  g.drawImage(items.rail,sx-radius,sy-radius,2*radius,2*radius);
-  line(sx,sy,x,y,beam,radius*2)
+  glow(sx,sy,radius*2.7,'#a32cffda');
+  line(sx,sy,x,y,beam,radius*2);
+  g.drawImage(powerArt.plasmaFrame(t+.2),sx-radius*.68,sy-radius*.68,radius*1.36,radius*1.36);
+  glow(sx,sy,radius,'#affaff');
+  powerArt.filaments(g,sx,sy,x-sx,y-sy,radius,t)
  }
- plasmaBall(x,y,radius);
- // An expanding shock ring makes the bolt readable against bright walls.
- const ring=radius*(1+progress*.18+(1-fade)*1.6);
- g.beginPath();g.arc(x,y,ring,0,TAU);
- g.lineWidth=scale*3;g.strokeStyle=currentArt.flashes[5];g.stroke();
- g.lineWidth=scale;g.strokeStyle='#fff0ff';g.stroke();
+ plasmaBall(x,y,radius,t);
+ powerArt.plasmaBurst(g,ox,muzzle,size,t);
+ if(impact>=0){
+  powerArt.plasmaBurst(g,x,y,radius*1.6,impact);
+  const wave=radius*(1+3*(1-fade*fade));
+  g.beginPath();g.arc(x,y,wave,0,TAU);
+  g.lineWidth=scale*5*fade;g.strokeStyle='#841affaa';g.stroke();
+  g.lineWidth=scale;g.strokeStyle='#b8ffff';g.stroke()
+ }
  g.restore()
 }
 // Keep the bolt rooted in the first-person orb. Project other endpoints
@@ -4942,7 +4938,7 @@ function chargeDisplay(p,ox,bottom,size,y){
  const power=railStrength(p);
  if(!power||p.gun!==3)return;
  const r=muzzleRadius(power,size);
- plasmaBall(ox,y,r);
+ plasmaBall(ox,y,r,viewTime);
  for(let i=0;i<8;i++){
   const a=i*TAU/8+clock*5,d=r*(1.12+.4*((i/8-clock*1.7%1+1)%1));
   line(ox+d*cos(a),y+d*sin(a),ox+d*.86*cos(a),y+d*.86*sin(a),'#ffd9ff',size)
@@ -5145,13 +5141,7 @@ function projectRocketBurst(o,segment,project,compact){
 }
 function projectZone(o,segment,project,compact){
  const {kind,age,x,y,z}=o,rule=hazards[kind],n=compact?16:32;
- if(kind==='piston'){
-  const r=age*5;
-  floorArc(o,r,0,TAU,'#ff5100',.18,segment,n,.118);
-  floorArc(o,r+.045,0,TAU,'#fff487',.054,segment,n,.19);
-  if(r>.23)floorArc(o,r-.22,0,TAU,'#ffad18',.04,segment,n);
-  return
- }
+ if(kind==='piston')return powerArt.projectStomp(o,rule,segment,project,compact,sight);
  const r=rule.radius;
  if(kind==='the-astronomer'){
   const a=meridianAngle(o),dx=cos(a),dy=sin(a);
@@ -5248,8 +5238,16 @@ function projectStrike(p,segment,project,compact){
  // The floor renderer paints the windup. Exhaust follows the moving tusks.
  if(kind==='tusk'){
   if(age>=0)for(const side of [-1,1])project(at(-.4,.31*side),z+.21,.58,items.steam,{jet:true})
- }else if(kind==='piston'){
-  if(age<0)floorArc(p,.72-.23*clamp(1+age/attacks.piston[0]),0,TAU,'#ff9522',.025,segment,20)
+ }else if(kind==='piston'&&age<0){
+  const u=clamp(1+age/attacks.piston[0]),r=.87-.42*u*u;
+  floorArc(p,r,0,TAU,'#ff650b',.012+.015*u,segment,24);
+  // Eight teeth pull in towards the point of impact.
+  for(let i=0;i<8;i++){
+   const a=i*TAU/8,outer=r+.22-.12*u;
+   const tip=segment(null,p.x+r*cos(a),p.y+r*sin(a),z+.05);
+   for(const b of [a-.11,a+.11])
+    segment(tip,p.x+outer*cos(b),p.y+outer*sin(b),z+.05,'#ff4a0b',.024,.9,'#ffda5c')
+  }
  }else if(kind==='bellows'&&age>=0){
   for(let i=0;i<(compact?20:46);i++){
    const d=.32+5.4*((i*.618+viewTime*2.7)%1),point=at(d,d*.51*sin(2.4*i));
@@ -6165,8 +6163,15 @@ function renderView(m,look,quality,preparedCells,preview=false){
   const diameter=2*plasmaRadius(r.charge),step=diameter*(quality<.4?.32:.19);
   for(let t=head;t>=0&&travel-t<length;t-=step){
    const heat=1-(travel-t)/length;
-   project({x:r.x+r.dx*t,y:r.y+r.dy*t},height(t),diameter,items.rail,
-    {plasma:t===head?heat:heat*.62})
+   const img=powerArt.plasmaFrame(r.age+(head-t)*.14);
+   const x=r.x+r.dx*t,y=r.y+r.dy*t;
+   project({x,y},height(t),diameter,img,{plasma:t===head?heat:heat*.62});
+   // Give the orbiting sparks the same wall and floor mask as the core.
+   if(quality>=.4){
+    const a=2*t-r.age*23,orbit=diameter*(.53+.09*sin(11*t));
+    const side=orbit*cos(a);
+    project({x:x-r.dy*side,y:y+r.dx*side},height(t)+orbit*sin(a),diameter*.14,items.prism,{plasma:heat})
+   }
   }
  }
  if(!ice&&!mint&&!orchard&&!meridian)for(let p of torches)project(p,(p.z??ground(p.x,p.y))+(p.z<0?.65:.96),.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});

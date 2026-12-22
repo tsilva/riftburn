@@ -539,6 +539,39 @@ require('./simulation.cjs')(`
  console.log('Painted windups preserve the charge lane and slam warning without floating weapons')
 `);
 
+require('./simulation.cjs')(`
+ ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
+ ${source.slice(source.indexOf('function projectZone('),source.indexOf('function projectStrike('))}
+ const powerArt=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers);
+ const origin={kind:'piston',x:3,y:4,z:0};
+ // Block the east half of the wave. No stroke should bridge that gap.
+ sight=(o,p,h)=>{assert.equal(h,.18);return p.x<=o.x+1e-8};
+ for(const compact of [false,true])for(const age of [.08,.32,.72,.91]){
+  let edge=0,crests=0,chips=0;
+  const check=p=>{
+   assert(p.x<=origin.x+1e-8);
+   assert(dist(origin,p)<=age*5+1e-8)
+  };
+  function segment(last,x,y,z){
+   const point={x,y,z};check(point);
+   if(last){
+    assert(dist(last,point)<1,'A shockwave must break at cover');
+    edge=max(edge,dist(origin,point))
+   }
+   return point
+  }
+  function project(p,z,size,img,options){
+   check(p);assert(size>0&&z>origin.z);
+   if(options.jet){assert(abs(dist(origin,p)-age*5)<1e-8);crests++}
+   if(options.fragment&&img)chips++
+  }
+  projectZone({...origin,age},segment,project,compact);
+  assert(abs(edge-age*5)<1e-8&&crests>0);
+  assert.equal(chips>0,age<.64)
+ }
+ console.log('Piston shockwaves track the damaging edge and stop at cover in both quality modes')
+`);
+
 // Tag the four corners and a gold chevron to check the sheet's orientation
 // and the illumination of a stationary plate across the animation cycle.
 {
@@ -642,9 +675,14 @@ require('./simulation.cjs')(`
 require('./simulation.cjs')(`
  ${source.slice(source.indexOf('function plasmaBall('),source.indexOf('function drawLightning('))}
  ${source.slice(source.indexOf('function chargeDisplay('),source.indexOf('let lavaSea,'))}
- const items={rail:{}},currentArt={flashes:{5:'#c34aff'}},beam={addColorStop(){}};
- let diameter,width;
- const g={save(){},restore(){},beginPath(){},arc(){},stroke(){},lineTo(){},
+ ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
+ const powerArt=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers);
+ const viewTime=3,currentArt={flashes:{5:'#c34aff'}},beam={addColorStop(){}};
+ assert.notEqual(powerArt.plasmaFrame(0),powerArt.plasmaFrame(.05));
+ assert.equal(powerArt.plasmaFrame(0),powerArt.plasmaFrame(10/24));
+ let diameter,width,rings=0,strokes=0,depth=0;
+ const g={save(){depth++},restore(){depth--},beginPath(){},arc(){rings++},stroke(){strokes++},
+  moveTo(){},lineTo(){},fill(){},fillRect(){},
   createLinearGradient(){return beam},
   drawImage(img,x,y,w,h){assert.equal(w,h);diameter=w}};
  function glow(){}
@@ -662,7 +700,10 @@ require('./simulation.cjs')(`
    else assert.equal(width,diameter)
   }
  }
- console.log('Kingslayer charge, launch and plasma trail diameters match')
+ assert(strokes>0);assert.equal(rings,0);
+ railDischarge({age:.25,range:10,charge:1},320,200,330,160,1);
+ assert.equal(rings,1);assert.equal(depth,0);
+ console.log('Kingslayer matches charge and trail diameters and sends a shockwave only on impact')
 `);
 
 require('./simulation.cjs')(`

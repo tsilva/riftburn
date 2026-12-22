@@ -190,6 +190,86 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
   }
   if(hot)project({x:p.x+dx*range,y:p.y+dy*range},p.z+.54+slope*range,.64*fade,prism)
  }
+ // One looping field for the charged core, flying bolt and world-space wake.
+ // Distort the radial bands at several scales to break up the silhouette.
+ const plasma=[],violet=['#5612fe25','#6515ff60','#901affaa','#d736ffda','#8025fe',
+  '#4b27ea','#7f58ff','#6bbaff','#88faff','#e9ffff','#ffffff'];
+ for(let frame=0;frame<10;frame++){
+  const image=surface(64,64),phase=tau*frame/10;
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+   const u=(x-31.5)/32,v=(y-31.5)/32,r=hypot(u,v);
+   if(r>1)continue;
+   const twist=sin(9*u+4*v+phase)+cos(11*v-7*u-phase);
+   const eddy=sin(20*v+twist*2+phase)*cos(16*u-twist*2+phase);
+   const ridge=sin(26*r+twist*3+eddy+phase*2);
+   const heat=1.14-1.17*r+.12*twist+.16*eddy+.17*ridge;
+   const k=Math.floor(min(10,heat*10,(1-r)*46));
+   if(k<0)continue;
+   image.fillStyle=violet[k];image.fillRect(x,y,1,1)
+  }
+  plasma.push(image.canvas)
+ }
+ function plasmaFrame(time){
+  return plasma[Math.floor(time*24)%plasma.length]
+ }
+ // Jagged strands coil around the shot. Use elapsed time for the phase so
+ // frame rate and skipped network updates cannot change the path.
+ function filaments(g,x,y,dx,dy,r,t){
+  const length=hypot(dx,dy);
+  if(!length)return;
+  const nx=-dy/length,ny=dx/length;
+  const steps=min(48,max(12,Math.ceil(length/3)));
+  g.lineJoin='round';
+  for(let i=0;i<6;i++){
+   const phase=i*2.4-t*36,edge=i<4;
+   g.beginPath();
+   for(let j=0;j<=steps;j++){
+    const u=j/steps,wave=phase+u*5;
+    const noise=sin(89*u+7*i+t*47)*.12+cos(31*u+i-t*38)*.17;
+    const offset=r*(edge?sin(wave)+noise:noise*.6)*min(1,length/r)*(.35+.65*sin(PI*u)**.5);
+    g.lineTo(x+dx*u+nx*offset,y+dy*u+ny*offset)
+   }
+   g.lineWidth=r*(edge?.23:.39);g.strokeStyle=edge?'#b23bff96':'#95eeffae';g.stroke();
+   g.lineWidth=max(.7,r*(edge?.045:.12));g.strokeStyle=i%2?'#abffff':'#fff4ff';g.stroke()
+  }
+  for(let i=0;i<18;i++){
+   const u=(i*.618+t*3)%1;
+   const offset=(i%2?1:-1)*r*(.8+.7*sin(i*7+u*2));
+   const px=x+u*dx+nx*offset,py=y+u*dy+ny*offset;
+   const size=r*.12*sin(PI*u);
+   g.fillStyle=i%3?'#feabff':'#8cffff';
+   g.fillRect(px,py,size,size)
+  }
+ }
+ // A split-second horizontal flare, followed by hot fragments that fan out
+ // and decelerate. The muzzle and the wall impact have independent ages.
+ function plasmaBurst(g,x,y,r,age){
+  const t=clamp(age/.25),fade=1-t;
+  if(!fade)return;
+  g.save();
+  const alpha=g.globalAlpha;
+  g.globalCompositeOperation='lighter';
+  g.globalAlpha=alpha*fade*fade;
+  const span=r*(2+t*3);
+  for(let i=0;i<3;i++){
+   const h=r*[.36,.1,.028][i];
+   g.fillStyle=['#7b29ff99','#46bcffcc','#ffffff'][i];
+   g.beginPath();g.moveTo(x-span,y);g.lineTo(x,y-h);
+   g.lineTo(x+span,y);g.lineTo(x,y+h);g.fill()
+  }
+  g.globalAlpha=alpha*fade;
+  for(let i=0;i<28;i++){
+   const a=i*2.4+.24*sin(i*7),speed=1.7+1.25*sin(i*13.4);
+   const d=r*(.45+speed*(1-fade**3)),tail=d-r*speed*fade*.45;
+   const u=cos(a),v=sin(a);
+   const w=r*fade*(.04+.02*cos(i));
+   g.beginPath();g.moveTo(x+u*tail,y+v*tail);
+   g.lineTo(x+u*d-v*w,y+v*d+u*w);
+   g.lineTo(x+u*d+v*w,y+v*d-u*w);
+   g.fillStyle=i%3?'#ac59ff':'#8defff';g.fill()
+  }
+  g.restore()
+ }
  // Bake a short loop at sprite resolution. Hot gas travels up through
  // slower swirls, breaking into separate tongues and escaping sparks.
  const fire=[],judgment=[],embers=[];
@@ -227,6 +307,70 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
  const fireFrame=(time,index)=>(Math.floor(time*18)+index*5)%fire.length;
  function cinder(time,index=0,holy=false){
   return (holy?judgment:fire)[fireFrame(time,index)]
+ }
+ // Churning slag lit from below. Keep the hot seam at the same height
+ // in every frame so adjacent pieces of the advancing front join up.
+ const crests=fire.map((_,frame)=>{
+  const g=surface(36,20),t=frame*tau/fire.length;
+  const colors=['#521f2866','#802619bd','#ce3211','#ff5714','#ff9815','#ffdc4a','#fffbb7'];
+  for(let x=0;x<36;x++){
+   const u=(x-17.5)/18,edge=1-u*u;
+   const roll=sin(12*u+t)+.6*sin(27*u-2*t)+.35*cos(41*u+t);
+   const peak=(6+1.9*roll)*edge;
+   for(let y=0;y<20;y++){
+    const h=16-y,heat=edge*1.38-Math.abs(h)/(h<0?4:peak+1)+.06*sin(4*y+x+t);
+    if(heat>0){g.fillStyle=colors[min(6,Math.floor(heat*6))];g.fillRect(x,y,1,1)}
+   }
+  }
+  return g.canvas
+ });
+ const slag=[
+  ['..333..','.32113.','3221113','3211114','.41114.','..445..','...5...'],
+  ['....33.','..3321.','.32211.','321114.','41114..','.445...','..5....']
+ ].map(rows=>{
+  const g=surface(7,7),colors=['','#211821','#4a3339','#96716a','#ff6c14','#ffe963'];
+  rows.forEach((row,y)=>[...row].forEach((v,x)=>{
+   if(v!=='.'){g.fillStyle=colors[v];g.fillRect(x,y,1,1)}
+  }));
+  return g.canvas
+ });
+ function projectStomp(o,rule,segment,project,compact,sight){
+  const {x,y,z,age}=o,r=rule.radius*clamp(age/rule.duration);
+  const flash=clamp(1-age/.2),fade=clamp((rule.duration-age)*9);
+  const count=compact?40:64,stride=r<.6?4:r<1.6?2:1;
+  let last;
+  for(let i=0;i<=count;i++){
+   const a=tau*i/count,dx=cos(a),dy=sin(a);
+   const point={x:x+r*dx,y:y+r*dy,z};
+   // Use the damage ray, including its clearance above the floor.
+   if(!sight(o,point,.18)){last=null;continue}
+   last=segment(last,point.x,point.y,z+.047,'#ff4409',.029,.55+.45*fade,'#fff797');
+   if(i===count||i%stride)continue;
+   const size=(.285+.21*flash+.047*sin(i*8+age*18))*fade;
+   project(point,z+.39*size,size,crests[fireFrame(age,i)],{jet:true,aspect:compact?3.5:2.4});
+   const u=(age*3.8+i*.618)%1,back=min(r,.48*u);
+   project({x:point.x-back*dx,y:point.y-back*dy},z+.07+u*(1-u)*(.8+.55*sin(i*7)),
+    (.012+.023*(1-u))*fade,null,{color:i%3?'#ff8b16':'#fff79a',fragment:true})
+  }
+  // The floor splits behind the wave. Eject hot chips at impact and
+  // let gravity bring them down while the cracks cool in place.
+  if(age>=.64)return;
+  const heat=1-age/.64;
+  for(let i=0;i<(compact?8:15);i++){
+   const a=i*2.4,dx=cos(a),dy=sin(a),reach=1.35+.47*sin(i*11);
+   let start=segment(null,x,y,z+.03);
+   for(let j=1;j<=4;j++){
+    const d=min(r,reach*j/4),b=a+.15*sin(i*14+j*4);
+    const p={x:x+d*cos(b),y:y+d*sin(b),z};
+    if(!sight(o,p,.18))break;
+    start=segment(start,p.x,p.y,z+.03,'#c1270a',.031-.005*j,heat,flash?'#ffec68':'#ff7514');
+    if(d===r)break
+   }
+   const d=age*(1.9+reach),lift=age*(3.6+1.4*cos(7*i)-8*age);
+   const p={x:x+d*dx,y:y+d*dy,z};
+   if(lift>0&&sight(o,p,.18))
+    project(p,z+lift,.12*heat+.03,i%3?sparks[i%3]:slag[(i+Math.floor(age*12))%2],{fragment:true})
+  }
  }
  function projectFire(o,rule,segment,project,compact,time){
   const {kind,x,y,z,age}=o,holy=kind==='high-judge',bomb=kind==='thurible';
@@ -282,5 +426,6 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
    }
   }
  }
- return {marks,aura,cloak,overlay,windup,projectWave,projectLaser,projectFire,cinder}
+ return {marks,aura,cloak,overlay,windup,projectWave,projectLaser,projectFire,projectStomp,cinder,
+  plasmaFrame,filaments,plasmaBurst}
 }
