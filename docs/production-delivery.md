@@ -91,11 +91,12 @@ draws level, upward and downward views offscreen at 30% of each canvas
 dimension. It estimates scenery cost from the median of those three passes
 and the pixel count at each candidate resolution. It chooses the highest
 scale within an 8 ms scenery budget, starting at 40% on coarse pointers
-and two-thirds elsewhere, with a 30% floor during warmup. A final offscreen
-pass prepares the selected buffers. The multiplayer client also prepares
-the score panel, current weapon tint, a pilot pose when another pilot is
-present and the opening monster poses. It yields between batches of monster
-poses when the work exceeds 4 ms.
+and two-thirds elsewhere. The warmup floor is 30%, or 25% when all three
+passes exceed 16.7 ms. The final offscreen pass in a live match draws the
+opening scene through the depth test, including visible poses and badges.
+It stops before advancing weapon animations or combat hints. The client
+also prepares the score panel, current weapon tint and opening monster
+poses, yielding between batches of monster poses after 4 ms of work.
 
 Above 20% scale, three consecutive frames taking over 33.3 ms each lower
 scenery resolution immediately. On touch screens, three costly frames in a
@@ -108,6 +109,9 @@ Below 40%, it draws fewer weather particles and trail segments and skips
 some cosmetic glow. It keeps projectile positions and collision rules.
 Fast devices can restore detail during startup. After a slowdown, touch
 screens require ten groups of spare frame time to raise detail one step.
+After two intervals under 13 ms in a sample window, the renderer uses
+a 7.5 ms work budget above 20% scale for the rest of that window. It
+estimates the cost at the next pixel count before increasing detail.
 With level aim, the renderer draws consecutive pixels of the same surface
 in a single pass down the column. Looking up or down uses the general
 projection for each pixel. The renderer reuses screen bearings and sky
@@ -116,8 +120,12 @@ the scenery and its depth buffer until lighting or visible surfaces change.
 Actors and the HUD always retain their original resolution.
 The renderer checks wall cover before composing multiplayer sprites.
 Adjacent columns with identical depth samples share a visibility test.
-The renderer caches one badge per seat, up to 16 source masks, 96 tinted
-body tiles and 160 complete poses with character heads and weapons.
+The renderer caches one badge per seat, up to 16 source masks and 96 tinted
+body tiles. It reuses the least recently drawn canvas once the 160 pilot
+poses are full. Monster poses share up to 12 lit source tiles per active
+sheet, separate from the 64 final poses. The map title and timer share a
+single cached panel that updates when the displayed text, color or pixel
+alignment changes.
 
 When measuring startup, record the first 30 seconds separately. Compare
 fresh navigations with and without a browser tool actively attached.

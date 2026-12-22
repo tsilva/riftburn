@@ -2,25 +2,32 @@
 // before raising it again to avoid bouncing between two resolutions.
 export function renderScale(touch=false){
  const sizes=[1,.8,2/3,.55,.4,.3,.25,.2,.15];
- let level=touch?4:2,count=0,slow=0,fast=0,headroom=0,starting=true,stalls=0;
+ let level=touch?4:2,count=0,slow=0,fast=0,headroom=0,starting=true,stalls=0,rapid=0;
  return {
   get value(){return sizes[level]},
   // The three probes trace scenery at 30%. Use their median to ignore
   // one compilation stall. Reserve half the frame for actors and UI.
   warmup(times){
    const median=[...times].sort((a,b)=>a-b)[1];
-   while(sizes[level]>.3&&median*(sizes[level]/.3)**2>8)level++
+   const floor=times.every(ms=>ms>1000/60)?.25:.3;
+   while(sizes[level]>floor&&median*(sizes[level]/.3)**2>8)level++
   },
   sample(work,interval){
-   const highRefresh=interval>0&&interval<13;
+   // A missed 120 Hz refresh looks like a normal 60 Hz frame. After
+   // two fast intervals keep the shorter budget for this sample window.
+   if(interval>0&&interval<13)rapid++;
+   const highRefresh=rapid>=2&&sizes[level]>.2;
    // Leave time for composition, input and 20 Hz server snapshots. A slow
    // background timer alone should neither downgrade nor restore detail.
    const late=interval>19&&work>(touch?6:8.5);
    // Only spend time below 20% if a full window shows sustained pressure.
    const emergency=sizes[level]===.2;
-   const budget=emergency?12:touch?10.5:level>=2?15:highRefresh?9:12;
+   const budget=emergency?12:highRefresh?7.5:touch?10.5:level>=2?15:12;
    if(work>budget||late)slow++;
-   const spare=sizes[level]===.15?7:touch?6:level===4?9:highRefresh?5.5:7;
+   // Don't jump from 40% to 55% (almost twice as many pixels) when
+   // the previous size already uses most of an 8.3 ms frame.
+   const spare=highRefresh&&level?7.5*(sizes[level]/sizes[level-1])**2:
+    sizes[level]===.15?7:touch?6:level===4?9:7;
    if(work<spare&&interval>0&&interval<19)fast++;
    count++;
    // Three consecutive frames over two refreshes at 60 Hz already cost
@@ -40,7 +47,7 @@ export function renderScale(touch=false){
     }
     starting=starting&&level>0&&clear
    }
-   count=slow=fast=0
+   count=slow=fast=rapid=0
   }
  }
 }

@@ -81,20 +81,23 @@ const rotaryMuzzle=[[[40,91],[65,97],[139,65]],[[43,75],[74,79],[120,73]]];
 
 export function createEnemyLighting(surface){
  // Cache at native resolution, independent of distance and mirror direction.
- // Only shade visible sprites. Bound storage to 5 MiB of RGBA for one arena.
+ // Keep 64 final poses and at most 12 lit source tiles for one arena.
  let sheet;
- const cache=new Map();
+ const cache=new Map(),litTiles=new Map();
  const scratch={source:new Uint32Array(160*128),body:new Float32Array(161),
   waist:new Float32Array(161),sole:new Float32Array(161)};
  // Reuse the projection buffer while lighting the source artwork.
  const luma=new Uint8ClampedArray(scratch.source.buffer);
- function shade(img,id){
-  const {x,y,width:w,height:h}=img;
-  if(img.sheet!==sheet){cache.clear();sheet=img.sheet}
-  const {tier,column,pose,view,frame}=img;
-  const key=(tier*9+view)*19+frame;
-  if(cache.has(key))return cache.get(key);
-  const c=surface(w,h),tint=lightingColors[id].tint;
+ function lightTile(c,{x,y,width:w,height:h},id){
+  // Half steps and adjacent view angles often use the same atlas cell.
+  // The projection mutates its input, so start each pose with a fresh copy.
+  const key=y*sheet.width+x,lit=litTiles.get(key);
+  if(lit){
+   const pixels=c.createImageData(w,h);
+   pixels.data.set(lit);
+   return pixels
+  }
+  const tint=lightingColors[id].tint;
   c.drawImage(sheet,x,y,w,h,0,0,w,h);
   const pixels=c.getImageData(0,0,w,h),a=pixels.data;
   for(let i=0;i<a.length;i+=4)luma[i/4]=a[i+3]<220?0:a[i]*.29+a[i+1]*.6+a[i+2]*.11;
@@ -112,7 +115,17 @@ export function createEnemyLighting(surface){
    const light=(high*66-14)*4*l*(1-l)+(rim?68:0);
    for(let j=0;j<3;j++)a[i+j]+=(a[i+j]-112)*.125+light*tint[j]+detail
   }
-  const project=poseEnemy(img,id,a,scratch);
+  if(litTiles.size>=12)litTiles.delete(litTiles.keys().next().value);
+  litTiles.set(key,a.slice());
+  return pixels
+ }
+ function shade(img,id){
+  if(img.sheet!==sheet){cache.clear();litTiles.clear();sheet=img.sheet}
+  const {tier,column,pose,view,frame}=img;
+  const key=(tier*9+view)*19+frame;
+  if(cache.has(key))return cache.get(key);
+  const c=surface(img.width,img.height),pixels=lightTile(c,img,id);
+  const project=poseEnemy(img,id,pixels.data,scratch);
   const coords=lamps[id][tier-1][column],points=[];
   if(frame<14&&coords?.[pose*2]){
    const u=coords[pose*2],v=coords[pose*2+1],spacing=features[id][tier-1][2];

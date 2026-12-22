@@ -880,6 +880,12 @@ function playerCanvas(t){
  function surface(width,height){
   const canvas={width,height,layers:[],positions:[],getContext:()=>context};
   const context=new Proxy({
+   clearRect(x,y,w,h){
+    assert.deepEqual([x,y,w,h],[0,0,canvas.width,canvas.height]);
+    canvas.layers=[];canvas.positions=[];
+    for(const k of ['bodyParts','headParts','face','turnPaint','tile','headScale'])delete canvas[k];
+    this.angle=0;this.scaleX=1
+   },
    canvas,translate(x){this.x=x},scale(x){this.scaleX=x},
    rotate(angle){this.angle=angle},
    drawImage(image,x,y,...crop){
@@ -905,6 +911,21 @@ function playerCanvas(t){
  globalThis.document={createElement:()=>surface().canvas};
  return {model,surface}
 }
+
+test('crowded fights reuse a bounded pool of pose canvases and retain a frequently drawn pilot',t=>{
+ const {model}=playerCanvas(t);
+ testMap(0);
+ const draw=id=>model(id,0,0,false,-1,suit);
+ const first=draw(0),surfaces=new Set([first]);
+ for(let i=1;i<=360;i++){
+  const c=draw(i);
+  surfaces.add(c);
+  assert.equal(c.headParts.length,1);
+  assert.equal(c.headParts[0][0],i<4?-1:i-4);
+  assert.equal(draw(0),first)
+ }
+ assert.equal(surfaces.size,160)
+});
 
 test('all avatars have 16 distinct armor and helmet views independent of the weapon',t=>{
  const {model}=playerCanvas(t);

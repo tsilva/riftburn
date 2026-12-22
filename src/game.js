@@ -5118,8 +5118,9 @@ function world(){
  room?.motion?.frame();
  return renderView(m,look,resolution.value)
 }
-function renderView(m,look,quality,warmCells){
- const w=W,h=H-50,cells=warmCells??activeLevel.cells;
+function renderView(m,look,quality,preparedCells,preview=false){
+ const w=W,h=H-50,cells=preparedCells??activeLevel.cells;
+ const warmCells=preparedCells&&!preview;
  const stains=warmCells||arenaWaiting()?null:bloodArt;
  const layout=layouts[mapId],{floor:floorLight,walls,horizon:shadowLine,heights:surfaceHeights,torches}=activeLevel.lighting;
  const flashes=warmCells?combatLights.paint(surfaceHeights):lightCombat(m,surfaceHeights);
@@ -5484,6 +5485,11 @@ function renderView(m,look,quality,warmCells){
  }
  if(warmCells)return;
  g=scene;
+ // At 1x the scene normally draws directly to the screen. Keep the
+ // opening preview offscreen at every density, including on phones.
+ if(preview&&scene===ctx){
+  g=surface(w,H);g.imageSmoothingEnabled=false
+ }
  if(reduced){
   if(!cached)reduced.putImageData(frame,0,0);
   g.drawImage(reduced.canvas,0,0,w,H)
@@ -5869,6 +5875,8 @@ function renderView(m,look,quality,warmCells){
  }
  if(labels.length)drawBadges(labels,w,h);
  g.restore();
+ // Don't advance the weapon draw, combat hints or any visible HUD state.
+ if(preview)return;
  presentScene();
  g.save();
  let pickupAge,ready;
@@ -6029,8 +6037,23 @@ function paintStandings(order,perColumn,width,columns){
   })
  }
 }
-// Keep the match clock legible against bright skies without covering the arena.
+// The timer and map title change once per second at most. Keep the
+// half-pixel origin when centering glyphs on odd-width canvases.
+let clockPanel,clockKey;
 function drawClock(center,title,timer,accent){
+ const offset=center-floor(center);
+ const key=title+'|'+timer+'|'+accent+'|'+offset;
+ if(clockKey!==key){
+  const previous=g;
+  clockPanel??=surface(180,60);
+  g=clockPanel;
+  g.clearRect(0,0,180,60);
+  paintClock(90+offset,title,timer,accent);
+  g=previous;clockKey=key
+ }
+ g.drawImage(clockPanel.canvas,floor(center)-90,0)
+}
+function paintClock(center,title,timer,accent){
  g.save();g.translate(round(center),0);
  g.scale(2,1);glow(0,23,36,'#0b0607fc');g.restore();
  heavy(title,center,7,1,bone,'center',1);
@@ -6900,21 +6923,16 @@ async function prepareView(level,cells,sprites){
    times.push(performance.now()-began)
   }
   resolution.warmup(times);
-  // Allocate the chosen buffers and prime the level view before play.
   await yieldPaint();
   if(activeLevel!==level)return;
-  renderView(room?.ready?me:camera,0,resolution.value,cells);
-  // Warm the first armor tint and pose without fetching hidden avatars.
-  // The actual view still resolves custom heads only after depth clipping.
-  if(room?.ready&&suitArt){
-   await yieldPaint();
-   if(activeLevel!==level)return;
-   const peer=players.find(p=>p!==me&&p.peer&&!p.dead);
-   if(peer){
-    const theta=peer.angle-atan2(me.y-peer.y,me.x-peer.x);
-    model(suitArt,(peer.suit??peer.id)%4,theta,peer.anim??0,peer.air,-1,palette(peer),heldWeapon(peer),1,peer)
-   }
-  }
+  if(room?.ready&&!nextIn){
+   // Run the real depth test before preparing visible poses and badges.
+   // Keep cells unpublished so another frame cannot enter play mid-load.
+   room.motion?.frame();
+   const previous=g;
+   try{renderView(me,look,resolution.value,cells,true)}
+   finally{g=previous}
+  }else renderView(camera,0,resolution.value,cells);
   viewPrepared=true
  }
  // The first atlas readback and armor tint can cost more than a frame.

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {matchLoader} from '../src/match-loader.js';
 
 function setup(){
@@ -98,6 +99,46 @@ test('warmup budgets for the projected scenery pixel count and ignores one cold 
   assert.equal(scale.value,.3);
   for(let i=0;i<12;i++)scale.sample(4,16);
   assert.equal(scale.value,.4)
+ }
+});
+
+test('opening preview uses the latest live camera and never publishes partial cells',async()=>{
+ const source=readFileSync('src/game.js','utf8');
+ const prepare=source.slice(source.indexOf('let viewPrepared='),source.indexOf('async function prepareScenery('));
+ const run=new Function('assert','leave',`
+  const level={id:0,starts:[{x:1,y:2}]},cells=[],me={peer:'local'},players=[me],layouts=[{theme:0}];
+  const canvas={},ground=()=>0,spawnAngle=()=>0,look=.15,visibleGun=()=>1,palette=()=>[];
+  let g=canvas,activeLevel=level,probes=0,previews=0,framed=false,nextIn=0;
+  const resolution={value:.4,warmup(times){assert.equal(times.length,3)}};
+  const room={ready:true,motion:{frame(){framed=true}}};
+  const standings=()=>players,leaderboard=()=>{},drawWeapon={prepare(){}};
+  const yieldPaint=async()=>{if(leave&&probes===3)activeLevel={}};
+  function renderView(actor,pitch,scale,geometry,preview){
+   assert.equal(level.cells,undefined);
+   assert.equal(geometry,cells);
+   if(!preview){assert.equal(scale,.3);probes++;return}
+   assert(framed);assert.equal(actor,me);assert.equal(pitch,look);
+   assert.equal(scale,resolution.value);previews++;g={}
+  }
+  ${prepare}
+  return prepareView(level,cells,{}).then(()=>{
+   assert.equal(g,canvas);assert.equal(probes,3);assert.equal(previews,leave?0:1)
+  })
+ `);
+ await run(assert,false);
+ await run(assert,true)
+});
+
+test('only three slow startup probes lower the initial floor to 25%',async()=>{
+ const {renderScale}=await import('../src/render-scale.js');
+ for(const touch of [false,true]){
+  const scale=renderScale(touch);
+  scale.warmup([50,27,15]);
+  assert.equal(scale.value,.3);
+  scale.warmup([50,27,19]);
+  assert.equal(scale.value,.25);
+  for(let i=0;i<12;i++)scale.sample(3,16);
+  assert.equal(scale.value,.3)
  }
 });
 
@@ -260,8 +301,28 @@ test('spare a missed refresh on fast displays without downscaling idle tabs',asy
  assert.equal(scale.value,.55);
  run(12,22,25);
  assert.equal(scale.value,.4);
- run(12,8,120);
+ run(12,6,120);
+ assert.equal(scale.value,.4,'A nearly doubled pixel count would miss the next refresh');
+ run(12,3,120);
  assert.equal(scale.value,.55)
+});
+
+test('a missed refresh stays in the fast display budget for the rest of the window',async()=>{
+ const {renderScale}=await import('../src/render-scale.js');
+ const scale=renderScale();
+ for(let i=0;i<12;i++)scale.sample(9,i%3?16.67:8.33);
+ assert.equal(scale.value,.55);
+ for(let i=0;i<24;i++)scale.sample(9,16.67);
+ assert.equal(scale.value,.55)
+});
+
+test('high refresh displays can leave emergency resolution without reaching 120 FPS',async()=>{
+ const {renderScale}=await import('../src/render-scale.js');
+ const scale=renderScale();
+ for(let i=0;i<27;i++)scale.sample(50,50);
+ assert.equal(scale.value,.15);
+ for(let i=0;i<120;i++)scale.sample(6,8.33);
+ assert.equal(scale.value,.2)
 });
 
 test('hundreds of avatar pages stay lazy and a stale rejection cannot evict a retry',async()=>{

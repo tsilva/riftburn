@@ -6,7 +6,8 @@ import {mapSprites} from '../src/map-art.js';
 
 function surface(width,height){
  return {canvas:{width,height},drawImage(){},putImageData(){},
-  getImageData(){return {data:new Uint8ClampedArray(width*height*4)}}}
+  createImageData(){return {data:new Uint8ClampedArray(width*height*4)}},
+  getImageData(){return this.createImageData()}}
 }
 
 test('all fifteen enemies brighten their own features before an attack',()=>{
@@ -53,6 +54,31 @@ test('native shading reuses a tile across mirrored views and sizes, never across
   }
   assert.equal(shaded,id+1)
  }
+});
+
+test('half steps reuse the lit atlas cell without modifying the original pose',()=>{
+ let reads=0;
+ const draw=createEnemyLighting((w,h)=>{
+  const c=surface(w,h);
+  c.getImageData=()=>{
+   reads++;
+   const pixels=c.createImageData();
+   pixels.data.fill(255);
+   return pixels
+  };
+  c.putImageData=({data})=>{c.canvas.data=data};
+  return c
+ });
+ const art=mapSprites(0,{width:3200},{},surface);
+ const frame=anim=>art.enemy({x:0,y:0,angle:0,anim,burst:-1,immune:0},{x:1,y:0},1);
+ const half=draw.prepare(frame(.5),0);
+ const full=draw.prepare(frame(0),0);
+ assert.equal(reads,1);
+ assert.notEqual(half.data,full.data);
+ assert(full.data.every((v,i)=>i%4!==3||v===255));
+ assert(half.data.some((v,i)=>i%4===3&&v===0));
+ draw.prepare(frame(2),0);
+ assert.equal(reads,2)
 });
 
 test('each monster renders eight steps, six combat poses and five fall stages in all sixteen directions',()=>{

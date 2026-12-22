@@ -187,10 +187,24 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor,
  // Positive theta points toward screen left, the atlas points right.
  const flip=lateral?(actor.hitAngle>0)!==(column===4):mirror;
  const key=[equipment[gun].theme,suit,palette[0],turn,flip,pose,fallen,gun,shot,dual&&shot>=0?hand:0].join('/');
- if(cache.has(key))return cache.get(key);
- const c=document.createElement('canvas');
- c.width=poseWidth;c.height=poseHeight;
+ const hit=cache.get(key);
+ if(hit){
+  cache.delete(key);cache.set(key,hit);
+  return hit
+ }
+ // The scene copies each pose immediately. Repaint the least recently
+ // used canvas instead of allocating a new backing store on every miss.
+ let c;
+ const recycle=cache.size>=160;
+ if(recycle){
+  const oldest=cache.keys().next().value;
+  c=cache.get(oldest);cache.delete(oldest)
+ }else{
+  c=document.createElement('canvas');
+  c.width=poseWidth;c.height=poseHeight
+ }
  const g=c.getContext('2d'),layers=[];
+ if(recycle)g.clearRect(0,0,poseWidth,poseHeight);
  g.imageSmoothingEnabled=false;
  const [heads,grips]=suitPoses[row],dir=flip?-1:1;
  // Anchors are x,y pairs spaced 45 degrees apart in the painted sheet.
@@ -368,7 +382,6 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor,
  for(const layer of layers.sort((a,b)=>a.z-b.z)){
   g.save();g.translate(layer.x,layer.y);layer.draw();g.restore()
  }
- if(cache.size>=160)cache.delete(cache.keys().next().value);
  cache.set(key,c);
  return c
 }

@@ -547,6 +547,25 @@ require('./simulation.cjs')(`
  console.log('Preparing future maps preserves active geometry, lighting and RNG')
 `);
 
+// The clock is composed once per displayed second, even when the center
+// moves as a second player column appears.
+require('./simulation.cjs')(`
+ let paints=0,draws=0;
+ const gScreen={drawImage(canvas,x,y){draws++;assert.equal(x%1,0);assert.equal(y,0)}};
+ let g=gScreen;
+ const surface=()=>({canvas:{},clearRect(){}});
+ ${source.slice(source.indexOf('let clockPanel,clockKey'),source.indexOf('function paintClock('))}
+ function paintClock(x){paints++;assert(g!==gScreen);assert(x===90||x===90.5)}
+ drawClock(320,'Arena','1:01','gold');
+ drawClock(300,'Arena','1:01','gold');
+ assert.equal(paints,1);
+ drawClock(300.5,'Arena','1:01','gold');
+ drawClock(300.5,'Arena','1:00','gold');
+ drawClock(300.5,'Arena','1:00','red');
+ drawClock(300.5,'Next','1:00','red');
+ assert.equal(paints,5);assert.equal(draws,6);assert.equal(g,gScreen)
+`);
+
 // A snapshot can replace every player without changing any visible score.
 // Repaint on a visible change, including identity, order or local highlight.
 require('./simulation.cjs')(`
