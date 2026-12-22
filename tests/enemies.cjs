@@ -289,7 +289,7 @@ require('./simulation.cjs')(`
  for(let map=0;map<layouts.length;map++){
   startMatch(map);
   // Keep the entire encounter on a flat lane outside the new stairwells.
-  const x=[18.5,11.5,19.5,17.5][map],y=map===3?7.5:26.5;
+  const x=[18.5,11.5,19.5,17.5,13.5][map],y=map===3?7.5:26.5;
   const [pilot,a,b]=players;
   players=[a,b,pilot];
   for(const first of byDifficulty)for(const second of byDifficulty){
@@ -1177,12 +1177,12 @@ require('./simulation.cjs')(`
   }
   seed=230;opts.skill=1;startMatch(m);clock=4;
   nextGunship=clock+21; // Isolate walking routes so a gunship cannot score the first hit.
-  const [x,y]=[[11.5,18.5],[20.5,17.5],[25.5,20.5],[27.5,15.5]][m];
+  const [x,y]=[[11.5,18.5],[20.5,17.5],[25.5,20.5],[27.5,15.5],[18.5,18.5]][m];
   spawn(me,{x,y});me.immune=0;
   const height=me.z;
   for(let f=0;f<900&&me.armor===25;f++)tick(1/45);
   assert(me.armor<25&&me.z===height);
-  assert(players.some(p=>p!==me&&p.id===impId&&(!p.air||p.strike?.kind==='skitter')&&abs(p.z-height)<.56&&dist(p,me)<1))
+  assert(players.some(p=>p!==me&&p.id===impId&&(!p.air||['skitter','pip'].includes(p.strike?.kind))&&abs(p.z-height)<.56&&dist(p,me)<1))
  }
  console.log('Tiered jumps clear every legal ledge and swarm patrols reach all upper decks')
 `);
@@ -1291,7 +1291,7 @@ require('./simulation.cjs')(`
   room=null;startMatch(id);
   if(online){room={ready:true};arena.roster('pilot',[])}
   clock=5;
-  const x=id===1?8.5:20.5,y=id===1&&tier===4?3.5:2.5;
+  const x=id===1?8.5:id===4?3.5:20.5,y=id===1&&tier===4?3.5:2.5;
   const p=players[1];players=[me,p];p.id=byDifficulty[tier-1];
   spawn(p,{x,y});spawn(me,{x:x+d,y});
   Object.assign(p,{react:0,cool:0,immune:0,target:me,think:2,specialAt:special?1:0});
@@ -1327,9 +1327,9 @@ require('./simulation.cjs')(`
   run(40);assert.equal(health(),125);
   if(dodge)me.y+=.7;
   run(20);assert.equal(health()===125,dodge);
-  for(const id of [0,1,2,3]){
-   const p=duel(id,1,[1.45,2.7,.8,.8][id]);
-   assert.equal(p.strike.kind,['wick','skitter','clamp','clink'][id]);
+  for(const id of [0,1,2,3,4]){
+   const p=duel(id,1,[1.45,2.7,.8,.8,1.45][id]);
+   assert.equal(p.strike.kind,['wick','skitter','clamp','clink','pip'][id]);
    const x=p.x;run(16);assert.equal(p.x,x);assert.equal(health(),125);
    if(dodge){
     if(id===1)me.y+=1.15;
@@ -1397,10 +1397,29 @@ require('./simulation.cjs')(`
  duel(3,5,4,true);run(55);
  assert.equal(zones.length,2);assert(zones.every(z=>z.kind==='mintmaster'));
  assert.equal(zones[0].age,zones[1].age);
+ const shears=duel(4,3,3);
+ assert(abs(shears.laser.at-clock-.6)<.001);
+ for(const dodge of [false,true]){
+  const stag=duel(4,2,2.6);
+  assert.equal(stag.strike.kind,'tine');
+  run(56);assert.equal(health(),125);
+  if(dodge)me.y+=.75;
+  run(14);assert.equal(health()===125,dodge);
+  duel(4,4,4);assert.equal(zones[0].kind,'vesper');
+  if(!dodge)me.x+=1.4;
+  run(93);assert.equal(health()===125,dodge)
+ }
+ duel(4,5,4);assert.equal(orbs.length,2);
+ assert(orbs.every(o=>o.shape==='the-widow'&&o.curve));
+ duel(4,5,4,true);run(44);
+ assert.equal(zones.length,1);const first=me.x;
+ me.x+=1.5;run(51);
+ assert.equal(zones.length,2);assert.equal(zones[0].x,first);assert.equal(zones[1].x,me.x);
+ assert(abs(zones[0].age-zones[1].age)<.001);
  const clerk=duel(3,3,3);
  assert(abs(clerk.laser.at-clock-.65)<.001);
  for(let id=0;id<layouts.length;id++)for(const [tier,d,special] of [
-  [1,[1.45,2.7,.8,.8][id]],[2,[.94,3,3,.94][id]],[4,4],[5,4],[5,4,true]
+  [1,[1.45,2.7,.8,.8,1.45][id]],[2,[.94,3,3,.94,2.6][id]],[4,4],[5,4],[5,4,true]
  ]){
   const p=duel(id,tier,d,special,true);
   if(special||tier===2&&id===2)run(60);

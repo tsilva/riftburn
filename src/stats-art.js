@@ -11,7 +11,8 @@ export function landscape(theme='banner'){
   ctx.fillStyle=color;
   ctx.fillRect(Math.floor(x),Math.floor(y),Math.floor(width),Math.floor(height))
  }
- const palette=ice?['#080e21','#111f38','#174771','#267baa','#5bc3ec','#b5ffff','#fff']:
+ const palette=theme==='orchard'?['#140f21','#112626','#2c4525','#839324','#c0d528','#ffe893','#fffdb3']:
+  ice?['#080e21','#111f38','#174771','#267baa','#5bc3ec','#b5ffff','#fff']:
   mint?['#131528','#23354b','#503b65','#ad667e','#ed9762','#ffc665','#ffebac']:
   spire?['#150d22','#301532','#67234b','#bc3861','#f56568','#ffab79','#ffebac']:
   ['#100e15','#28121c','#531723','#a92a1b','#ef511a','#ff9e26','#ffe58c'];
@@ -93,6 +94,17 @@ export function landscape(theme='banner'){
   }
  }
  for(let i=0;i<w*.55;i++)rect(random()>.5?fire:light,random()*w,random()*h,1,random()>.88?2:1);
+ if(theme==='orchard'){
+  for(let i=0;i<27;i++)for(const side of [-1,1]){
+   const x=40+side*(4+Math.sqrt(i)*3);
+   rect('#331421',x-3,i,7,5);rect('#e4b795',x-1,i,3,4)
+  }
+  rect(dark,15,28,50,4);
+  for(let y=-7;y<9;y++){
+   const a=8-Math.max(0,y,-y-4);
+   rect('#96102c',40-a,13+y,a*2);rect('#ff5536',39-y*.36,13+y,2)
+  }
+ }
  if(mint){
   for(const x of [37,57])for(let y=0;y<13;y+=2)rect(y%4?light:night,x,y,2,2);
   for(let y=-10;y<=10;y++)for(let x=-10;x<=10;x++){

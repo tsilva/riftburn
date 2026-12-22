@@ -12,7 +12,7 @@
   <a href="https://github.com/tsilva/riftburn/blob/main/docs/playing.md"><img src="https://img.shields.io/badge/Node.js-24%2B-blue" alt="Node.js 24+" /></a>
 </p>
 
-[Play Riftburn](https://riftburn.tsilva.eu/) with your keyboard and mouse or rotate your phone to landscape. No account or installation needed. Play across four rotating maps with up to 20 people in public arenas or 32 in a private arena.
+[Play Riftburn](https://riftburn.tsilva.eu/) with your keyboard and mouse or rotate your phone to landscape. No account or installation needed. Play across five rotating maps with up to 20 people in public arenas or 32 in a private arena.
 
 ## Play
 
@@ -23,7 +23,7 @@ Choose **Join Public Arena** and pick a public nickname, character and armor col
 - **Desktop** Move with WASD, aim with the mouse and left-click to fire. Press Space to jump and again in midair to reach rooftops. Hold Shift to sprint and scroll to switch weapons.
 - **Touch** Move with the left stick. Drag the target button to aim. Tap the up arrow to jump, then tap again in midair for extra height. Use the paired arrows to switch weapons.
 
-All four maps share [the same seven weapons](docs/playing.md#finding-weapons). Each has [its own enemies](docs/playing.md#enemy-tiers). You start with **Ghostlight** and 48 rounds. One hit stuns a swarm enemy. Shoot again to finish it, or move close and press **E** or tap **Melee**. Follow the gun icons on the minimap for dual pistols. Stronger weapons unlock as the round progresses.
+All five maps share [the same seven weapons](docs/playing.md#finding-weapons). Each has [its own enemies](docs/playing.md#enemy-tiers). You start with **Ghostlight** and 48 rounds. One hit stuns a swarm enemy. Shoot again to finish it, or move close and press **E** or tap **Melee**. Follow the gun icons on the minimap for dual pistols. Stronger weapons unlock as the round progresses.
 
 Tap **Kingslayer**, the violet slot 5 railgun, to kill every exposed monster in its path. Hold fire to widen the shot. Ride the violet Sky Lift, then tap **Shift** with **A** or **D** to dash sideways. Full charge doubles damage against pilots. Line up three gold diamonds for a chance at [Triple Kill and Death From Above](docs/playing.md#streaks-and-revenge).
 

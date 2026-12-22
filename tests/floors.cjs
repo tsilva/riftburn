@@ -216,7 +216,9 @@ require('./simulation.cjs')(`
     assert(!me.airJumped);
     for(let i=0;i<120&&me.air;i++)advance(me,action==='coast'?0:1,action==='sprint');
     assert(!me.air&&!me.boost);
-    if(layouts[id].theme===3){
+    if(layouts[id].theme===4){
+     assert.equal(me.z,2.16);assert(me.y>=17&&me.y<=20)
+    }else if(layouts[id].theme===3){
      assert(me.x>=14&&me.x<=23&&me.z===.54,'Mint ramps must land inside the court');
      assert(dx>0?me.z>startZ:me.z<startZ)
     }else assert(me.z>startZ,'ramp missed its raised landing on '+layouts[id].name);
@@ -255,7 +257,7 @@ require('./simulation.cjs')(`
    assert.equal(me.ammo[2],2);assert(!me.air&&!me.boost);
   }
  }
- console.log('Eight ramps, two-way portals and Nova self-blast jumps passed on every map')
+ console.log('Ten ramps, two-way portals and Nova self-blast jumps passed on every map')
 `);
 
 require('./simulation.cjs')(`
@@ -268,7 +270,8 @@ require('./simulation.cjs')(`
   for(const field of fields){
    assert(free(field.x,field.y));
    assert(!steps[indexAt(field.x,field.y)]);
-   const dx=[-1,1].find(i=>free(field.x+i,field.y));
+   // A lift can border a drop from the bridge. Approach on its own level.
+   const dx=[-1,1].find(i=>free(field.x+i,field.y)&&ground(field.x+i,field.y)===ground(field.x,field.y));
    const dy=dx?0:[-1,1].find(i=>free(field.x,field.y+i));
    spawn(me,{x:field.x+(dx||0),y:field.y+dy});
    // Strafe or backpedal into a lift. Camera yaw must not set the launch.

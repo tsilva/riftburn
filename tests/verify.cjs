@@ -768,7 +768,8 @@ require('./simulation.cjs')(`
     [3.5,14,0,0],[12.25,11.5,.18,-1.5],[29.5,22.5,0,-1.4]],
    [[17.5,17.5,-1.44,-1.57],[12.5,17.5,1.44,0],[15.5,11.5,-1.44,0],[29,14.5,0,.4]],
    [[10.5,19.5,.72,-1.57],[15.5,15.5,2.16,0],[23.5,20.5,5.04,3.14],[21,22.5,0,3.14]],
-   [[18.5,25.5,.54,-1.57],[8.5,13.5,0,1.57],[27.5,21.5,1.62,-2.4],[18.5,9.5,.54,1.57]]
+   [[18.5,25.5,.54,-1.57],[8.5,13.5,0,1.57],[27.5,21.5,1.62,-2.4],[18.5,9.5,.54,1.57]],
+   [[18.5,25.5,0,-1.57],[18.5,19.5,0,-1.57],[11.5,18.5,2.16,0],[33.5,12.5,0,1.57]]
   ];
   for(const [x,y,z,angle] of views[id]){
    Object.assign(me,{x,y,z,angle});cameraZ=z;
@@ -825,7 +826,8 @@ require('./simulation.cjs')(`
   }
   // Enemy portals still fit on a single level floor tile.
   for(const {x,y} of starts)for(const u of [-.49,.49])for(const v of [-.49,.49]){
-   assert.equal(surfaceZ(x+u,y+v),ground(x,y));
+   // Arcade starts use the lower surface beneath a solid roof.
+   assert.equal(surfaceZ(x+u,y+v,activeLevel,ground(x,y)),ground(x,y));
    assert(!travel[floor(x)+N*floor(y)])
   }
  }

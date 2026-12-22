@@ -393,3 +393,53 @@ export function createMint(sheet,surface){
  });
  return {theme:3,tex,horizon,outlets,relic:Array(8).fill(die.canvas),coin:coin.canvas}
 }
+
+// The top strip spans one quarter turn. The lower atlas holds the nine
+// Orchard materials at left and the transparent crown at right.
+export function createOrchard(sheet,surface){
+ function sample(w,h,draw){
+  const g=surface(w,h);
+  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  draw(g);
+  return new Uint32Array(g.getImageData(0,0,w,h).data.buffer)
+ }
+ const horizon=sample(1536,256,g=>{
+  g.fillStyle='#484e19';g.fillRect(0,0,1536,54);
+  for(let i=-1;i<4;i++)g.drawImage(sheet,0,0,1536,384,192+i*384,53,384,203)
+ });
+ function tile(x,y,h=64){
+  return sample(64,h,g=>g.drawImage(sheet,x*128+1,385+y*128,126,126,0,0,64,h))
+ }
+ const stone=tile(0,0),bark=tile(1,0,128),chest=tile(2,0,128);
+ const tex={'#':new Uint32Array([...stone,...stone]),P:new Uint32Array([...stone,...stone]),
+  T:bark,B:chest,W:tile(1,2,128),f:tile(0,1),d:tile(1,1),'~':tile(2,1)};
+ const strap=chest.slice(19*64,28*64);
+ for(const wall of [tex.P,tex['#']])wall.set(strap);
+ tex.P.set(strap,119*64);
+ tex.banner=sample(64,128,g=>g.drawImage(sheet,0,768,96,192,0,0,64,128));
+ tex.harvest=sample(64,128,g=>{
+  g.drawImage(sheet,0,384,128,128,0,0,64,128);
+  g.drawImage(sheet,96,768,96,192,0,25,64,79)
+ });
+ // Break up the rows of identical staples on the great trees.
+ tex.trunk=sample(64,128,g=>{
+  g.drawImage(sheet,130,385,124,126,0,0,64,128);
+  g.drawImage(sheet,130,385,124,39,0,37,64,52)
+ });
+ const tree=surface(768,384);
+ tree.drawImage(sheet,384,384,1152,576,0,0,768,384);
+ // Mirror the leafy outer bough to make freestanding trees on each side.
+ const ash=surface(360,384);
+ for(let i=0;i<2;i++){
+  ash.save();
+  if(i){ash.translate(360,0);ash.scale(-1,1)}
+  ash.drawImage(tree.canvas,0,0,180,384,0,0,180,384);
+  ash.restore()
+ }
+ const roots=[0,1].map(side=>{
+  const g=surface(244,256);
+  g.drawImage(tree.canvas,side?524:0,128,244,256,0,0,244,256);
+  return g.canvas
+ });
+ return {theme:4,tex,horizon,tree:tree.canvas,ash:ash.canvas,roots}
+}

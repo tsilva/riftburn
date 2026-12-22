@@ -43,26 +43,38 @@ const lamps=[
 ];
 // Mint eyes stay at the same anchor through the four stride poses.
 // The two separate front paintings move the face during an attack.
-lamps.push([
+function addAnchors(rows){
+ lamps.push(rows.map(([front,angle,side,wind,hit])=>[front,angle,side].map((point,i)=>
+  Array.from({length:10},(_,pose)=>!i&&pose===7?hit:!i&&(pose===6||pose===8)?wind:point).flat())))
+}
+addAnchors([
  [[80,86],[98,90],[103,91],[80,86],[80,83]],
  [[83,32],[99,35],[114,37],[86,35],[100,39]],
  [[86,48],[92,47],[96,47],[85,65],[85,54]],
  [[80,58],[93,58],[102,59],[80,55],[80,55]],
  [[71,22],[85,22],[89,22],[78,23],[76,23]]
-].map(([front,angle,side,wind,hit])=>[front,angle,side].map((point,i)=>
- Array.from({length:10},(_,pose)=>!i&&pose===7?hit:!i&&(pose===6||pose===8)?wind:point).flat())));
+]);
+addAnchors([
+ [[80,96],[89,97],[95,97],[80,97],[80,96]],
+ [[82,60],[96,60],[114,62],[83,75],[82,61]],
+ [[83,50],[86,49],[89,48],[88,57],[84,53]],
+ [[80,71],[84,72],[88,72],[81,72],[80,72]],
+ [[78,33],[87,31],[95,29],[78,33],[82,35]]
+]);
 const lightingColors=[
  {tint:[1,.77,.39],glow:'#ff470c',core:'#fff2a1'},
  {tint:[.64,.8,1],glow:'#ff209c',core:'#fff4ff'},
  {tint:[.97,.87,.56],glow:'#04ffd4',core:'#dbffea'},
- {tint:[1,.94,.68],glow:'#ffe421',core:'#ffffad'}
+ {tint:[1,.94,.68],glow:'#ffe421',core:'#ffffad'},
+ {tint:[1,.92,.79],glow:'#d7fa28',core:'#ffffaa'}
 ];
 // Radius, horizontal stretch, optional half-spacing of paired eyes.
 const features=[
  [[3.8,1.25,6],[3.5,2.1,7],[3,1.6],[9.5,1.3],[3,1.4,4]],
  [[9,1],[4.2,1.3,8],[7.5,.75],[8,1.5],[7,1]],
  [[5.8,1,21],[5.5,3],[5.3,3.1],[5,2.2],[7,1.6]],
- [[3,1,22],[7,1],[2,1.4,3],[8,1],[2,1,3]]
+ [[3,1,22],[7,1],[2,1.4,3],[8,1],[2,1,3]],
+ [[6,1.8],[2,1,6],[3,2],[6,1.2],[2,1,3]]
 ];
 
 // Glints on the actual weapons, in atlas pixels like the eye lights above.
@@ -91,6 +103,12 @@ strikeLights.push({
  1:['#ffdf31',9,[[80,88]],[[80,97]]],
  2:['#ffcb41',16,[[56,71]],[[55,62]]],
  5:['#fff043',16,[[119,70]],[[120,62]]]
+});
+
+strikeLights.push({
+ 1:['#ff5a14',8,[[80,97]],[[80,96]]],
+ 2:['#ffd638',9,[[47,19,116,19]],[[44,12,112,12]]],
+ 5:['#ff2247',14,[[77,54]],[[87,66]]]
 });
 
 // The Foreman's spin-up and mortar attack use the same poses. The

@@ -1478,5 +1478,5 @@ simulate(`
   clock=until;assert(!finishTarget(me));damage(q,me,999);
   assert(q.dead&&!q.executed&&me.kills===2)
  }
- console.log('All 20 monsters offer one stun per life in solo and arena, even on lethal melee')
+ console.log('All 25 monsters offer one stun per life in solo and arena, even on lethal melee')
 `);

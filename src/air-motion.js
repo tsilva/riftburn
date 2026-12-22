@@ -83,7 +83,7 @@ export function airEffects(g,flight,w,h,theme){
  const dashActive=dash>=0&&dash<.26;
  const dust=landed>0&&landed<.32&&impact>0;
  if(!dashActive&&!dust)return;
- const ink=['#ff983a','#68eaff','#ffaf50','#ffda67'][theme];
+ const ink=['#ff983a','#68eaff','#ffaf50','#ffda67','#f99185'][theme];
  const x=w/2,y=h*.51,scale=h/248;
  g.save();
  if(dashActive){

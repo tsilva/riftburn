@@ -1,6 +1,7 @@
 // Seven-bit rows, nine pixels high. The large arcade face has its own
 // diagonals and open counters so it doesn't need a faux-bold overprint.
 const arcade={
+ '’':'1c1c08100000000000',
  A:'1c3e63637f7f636363',B:'7e7f63637e63637f7e',C:'3e7f63606060637f3e',
  D:'7c7e67636363677e7c',E:'7f7f60607e60607f7f',F:'7f7f60607e60606060',
  G:'3e7f63606f67637f3e',H:'636363637f7f636363',I:'3e3e1c1c1c1c1c3e3e',
@@ -152,7 +153,7 @@ export function createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire
    lines.forEach((s,i)=>label(g,s,x-95,303+i*15,1.25,'#ffce75','left',194,.8))
   }
   caption(g,gate,241,'UP NEXT');
-  const tint=next.theme===3?'#75e4c4':next.theme===1?'#74cdff':next.theme===2?'#ffaf30':fire;
+  const tint=next.theme===4?'#efbb53':next.theme===3?'#75e4c4':next.theme===1?'#74cdff':next.theme===2?'#ffaf30':fire;
   heading(g,next.name,gate,269,30,w*.41,['#fffdf0',tint]);
   for(const s of [-1,1])rect(gate+s*34-12,306,24,1,gold);
   heading(g,count,gate,306,23,22,['#ffe781',gold]);

@@ -13,7 +13,8 @@ const fluids=[
  red, // The Crucible
  fluid('#092752','#0b4d91','#128fdb','#46caff','#b5f3ff'), // Frost Vault
  fluid('#073830','#086150','#0daf86','#32f9bb','#b7ffe6'), // Cinder Spire coolant
- fluid('#512240','#792744','#ad3846','#f75b47','#ffb96a') // The Drowned Mint
+ fluid('#512240','#792744','#ad3846','#f75b47','#ffb96a'), // The Drowned Mint
+ fluid('#3b0922','#750c34','#b91634','#fb3835','#ff9772') // The Widow’s Orchard
 ];
 
 // One 8 x 8 patch per stained half-tile. The second layer belongs to

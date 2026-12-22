@@ -10,7 +10,7 @@ export function preview(mode){
   const firstEnd=start+[94,27,71,48,110,16][i]*1000;
   const round=Math.max(0,Math.ceil((now-firstEnd-5000)/125000));
   const endsAt=firstEnd+round*125000;
-  return {humans,map:([0,1,2,3,0,2][i]+round)%4,endsAt,results:now>=endsAt}
+  return {humans,map:([0,1,2,3,4,2][i]+round)%5,endsAt,results:now>=endsAt}
  });
  const events=empty?[]:['frag','join','win','frag','leave','join','frag','join','frag','win','join','leave'].map((type,i)=>{
   const [name,avatar]=players[i%players.length],arena=[0,1,2,0,3,4,1,2,3,1,5,0][i];

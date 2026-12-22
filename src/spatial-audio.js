@@ -109,6 +109,7 @@ export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
     if(arenaId===1)v+=accent*(noise-air)*.67*(.6+.4*sin(TAU*63*t));
     if(arenaId===2)v+=tap(t-.032)*(.85*air+.44*sin(TAU*526*t))
    }
+   if(arenaId===4&&tier)v+=tier===4?.54*air*sin(TAU*23*t):.52*thud(t,164)+air*tap(t-.07);
    if(arenaId===3&&!tier){
     v+=air*1.6*sin(Math.PI*u)**2+tap(t-.045)*.37*sin(TAU*(680+1340*t)*t)
    }
@@ -121,7 +122,7 @@ export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
  function monsterVoice(map,tier,stun){
   const rate=22050,duration=stun?.19:[0,.32,.49,.42,.55,.47][tier];
   const buffer=ac.createBuffer(1,round(rate*duration),rate),out=buffer.getChannelData(0);
-  const base=[0,371,96,259,173,128][tier]*[1,1.21,.81,1.07][map]*(stun?1.23:1);
+  const base=[0,371,96,259,173,128][tier]*[1,1.21,.81,1.07,.92][map]*(stun?1.23:1);
   let seed=127*map+37*tier,air=0,low=0,phase=0;
   for(let i=0;i<out.length;i++){
    const t=i/rate,u=i/out.length;
@@ -199,7 +200,7 @@ export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
    const {stride,volume}=movementProfiles[tier];
    s.last=clock;s.left=max(stride*.5,s.left+stride);
    s.alternate=!s.alternate;
-   const pitch=(tier?[1,1.12,.87,1.04][mapId]:1)*(s.alternate?1:.94);
+   const pitch=(tier?[1,1.12,.87,1.04,.95][mapId]:1)*(s.alternate?1:.94);
    const splash=mapId===3&&p.z<.18&&tier!==4&&activeLevel.map[Math.floor(p.y)][Math.floor(p.x)]==='~';
    sound(splash?'splash':tier?'move'+mapId+'-'+tier:'boots',volume,p,me,pitch)
   }

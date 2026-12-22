@@ -16,7 +16,7 @@ The dashboard checks for updates every five seconds while visible. **Public play
 
 Enemies appear only when the live arena is ready. During connection retries, fighters and minimap markers stay hidden.
 
-Each public arena follows its own clock. Two-minute rounds cycle through **The Crucible**, **Frost Vault**, **Cinder Spire** and **The Drowned Mint**, with five seconds between maps. You can join partway through a round or during the countdown, even if you are the first person back.
+Each public arena follows its own clock. Two-minute rounds cycle through **The Crucible**, **Frost Vault**, **Cinder Spire**, **The Drowned Mint** and **The Widow’s Orchard**, with five seconds between maps. You can join partway through a round or during the countdown, even if you are the first person back.
 
 You keep your avatar and assigned color across respawns and maps. The map name and clock sit at the top center. The leaderboard in the upper right ranks pilots by frags and highlights your row in gold. A crown replaces the marker for a sole leader with at least one frag. Hold Tab to see deaths as well. Both tables include human and AI pilots. Only the pilots on the scoreboard can win an online round. Eliminating a monster still earns a frag. The kill feed shows eliminations involving a pilot. Frag messages identify monsters by type and pilots by nickname.
 
@@ -94,17 +94,17 @@ Private arenas are for human players only. With two or three players, respawns f
 
 ## Enemy tiers
 
-Watch for glowing eyes and flames in The Crucible, pink crystals in Frost Vault, turquoise sensors in Cinder Spire and gold glints in The Drowned Mint. These lights brighten as an enemy closes in for a bite, winds up a rush or gets ready to fire. A brighter light can also mean the enemy is attacking another fighter.
+Watch for glowing eyes and flames in The Crucible, pink crystals in Frost Vault, turquoise sensors in Cinder Spire, gold glints in The Drowned Mint and yellow-green eyes in The Widow’s Orchard. These lights brighten as an enemy closes in for a bite, winds up a rush or gets ready to fire. A brighter light can also mean the enemy is attacking another fighter.
 
 In a fresh public round, every monster starts in the map’s tier 1 swarm. The [offline race](#play-offline) also uses score milestones to bring in tougher enemies earlier. Online, monsters fight at close range for the first 20 seconds unless a player [holds high ground](#movement-and-kill-rewards) long enough to attract a gunship. Up to four extra seats are reserved for swarm enemies in arenas with fewer than five players. The other bot seats use these chances once all tiers unlock.
 
-| Tier | The Crucible | Frost Vault | Cinder Spire | The Drowned Mint | Attack | Normal unlock | Base chance | Last 10 seconds |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Wick | Skitter | Clamp | Clink | Bite, leap or jaw snap | Start | 45% | 30% |
-| 2 | Penitent | Tusk | Piston | Striker | Punch, charge or shockwave | 8 seconds | 28% | 26% |
-| 3 | Cantor | Mirror | Welder | Scrivener | Sound wave, laser or torch sweep within 4 m | 20 seconds | 16% | 23% |
-| 4 | Thurible | Manta | Bellows | Tally | Bomb, blades, exhaust or paired marks | 40 seconds | 8% | 14% |
-| 5 | High Judge | Whiteout | Foreman | Mintmaster | Bolts, shards, rotary fire or coins plus a special attack | 60 seconds | 3% | 7% |
+| Tier | The Crucible | Frost Vault | Cinder Spire | The Drowned Mint | The Widow’s Orchard | Attack | Normal unlock | Base chance | Last 10 seconds |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Wick | Skitter | Clamp | Clink | Pip | Bite, leap or jaw snap | Start | 45% | 30% |
+| 2 | Penitent | Tusk | Piston | Striker | Tine | Punch, charge, shockwave or antlers | 8 seconds | 28% | 26% |
+| 3 | Cantor | Mirror | Welder | Scrivener | Grafter | Sound wave, laser or torch sweep within 4 m | 20 seconds | 16% | 23% |
+| 4 | Thurible | Manta | Bellows | Tally | Vesper | Bomb, blades, exhaust, seals or ring | 40 seconds | 8% | 14% |
+| 5 | High Judge | Whiteout | Foreman | Mintmaster | The Widow | Bolts, shards, rotary fire, coins or seeds plus a special attack | 60 seconds | 3% | 7% |
 
 From 1:00 remaining to 0:10, each new enemy is gradually more likely to be a shooter. Swarm enemies return in 1.25 seconds at the start and 0.75 seconds at the end. Other bots take 2.65 to 1.65 seconds.
 
@@ -129,26 +129,31 @@ In solo and online play, enemies go after a visible player whose spawn shield is
   - **Skitter** zigzags, crouches and leaps claws first. Sidestep when it crouches.
   - **Clamp** opens its metal jaws, then snaps them shut. Step back before the crunch.
   - **Clink** snaps its coin purse shut after a short windup. Back away as the teeth spread.
+  - **Pip** hops straight at you. Sidestep as its jaws open.
 - **Charger (2)** hits hard and leaves a short opening to fight back. Swarms and chargers leave guns and ammo alone.
   - **Penitent** rushes into reach and draws back a glowing fist. Back out of arm’s reach to avoid the wide swing.
   - **Tusk** lowers its horns. When the tips flare, sidestep beyond the glowing pink edges on the ice. The chevrons point along the charge. If Tusk hits a wall, it stuns itself for just over a second, long enough for a Glory Kill.
   - **Piston** raises both arms and pounds the floor. Jump as the orange ring reaches you.
   - **Striker** punches straight ahead with a heavy die. Sidestep the fist, then fire during recovery.
+  - **Tine** lowers its antlers and draws two red strips. Step into the gap, then fire during its recovery.
 - **Skirmisher (3)** closes to within four meters and sidesteps after firing. Each map has a different attack.
   - **Cantor** plays a double note and sends expanding red rings toward you. Strafe as soon as the first ring appears. The whole area inside that ring can hit you once. The smaller rings are echoes.
   - **Mirror** holds still and aims a dotted purple line. Step sideways while the purple circle shrinks. After 0.7 seconds, the laser fires along the original line.
   - **Welder** hisses and spits sparks for half a second, then sweeps a blue-white flame across a 60-degree arc. Jump as the flame reaches you, back out of range or take cover. The longer you stay in the flame, the more damage you take. Attack when the nozzle turns orange and vents steam.
   - **Scrivener** draws a gold line and fires along it after 0.65 seconds. Step across the line before the shot.
+  - **Grafter** closes a green pair of shears over a fixed line in 0.6 seconds. Step off the line before the blades meet.
 - **Gunship (4)** follows you over walls. Fly or run underneath to make it back off before its next attack.
   - **Thurible** lobs a burning incense bomb. Leave the orange circle before impact and stay clear of the flames for about 2.5 seconds.
   - **Manta** launches a crystal blade from each wing. They curve together where you were standing. Move through the gap toward Manta before they meet.
   - **Bellows** rises, dives and blasts a cone of hot exhaust that knocks you back. Move sideways during the dive and keep away from ledges.
   - **Tally** marks two circles across your path. Run toward or away from it to clear both. The second strike lands 0.4 seconds after the first.
+  - **Vesper** marks a ring beneath you. Stay inside the small circle or sprint past the outer edge before the thorns rise.
 - **Hunter (5)** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Hunters can also pick up rockets and aim ahead of you, so change direction when they fire one.
   - **High Judge** fires four golden bolts in quick succession. During **Judgment**, keep moving through all three gold marks. Each erupts into a pillar of fire.
   - **Whiteout** fires a fan of five ice shards that can pass through other fighters. Slip between the shards. Step sideways when **Glacial Rupture** sends a line of ice spikes across the floor.
   - **Foreman** spins up a rotary cannon. Get behind cover before it fires. When **Artillery Barrage** starts, keep moving out of the four red mortar circles.
   - **Mintmaster** fires a fan of three coins. When two seals appear in front of and behind you, strafe sideways. Both fall at once.
+  - **The Widow** fires two seeds that hook inward. Move off their crossing point. When she marks your feet, keep running. She plants a second mark half a second later and both burst together.
 
 Swarm patrols climb the upper decks even when they lose sight of you. Watch the ledges. Swarm enemies can jump up 0.72 m, chargers 1.44 m, skirmishers 2.16 m and hunters 3.6 m. They need a clear takeoff and landing. Gunships can fly over cover.
 
@@ -227,12 +232,13 @@ With stereo audio, turn toward the louder ear to face the source. Movement, gunf
 - **Frost Vault** splits around a frozen ravine. A violet shard encased in fractured ice marks its eastern side. Cross the narrow Ice Knife from the western ridge, or drop into the channel and go north under the bridge. Beneath the ice shelf, turn west for the hidden staircase behind the ridge, north to reach the outer caves or east to climb into the crystal chamber. Watch for shots through the two openings beside the hidden stairs. Jump onto the suspended prisms in the east for a second route above the cave floor.
 - **Cinder Spire** climbs clockwise around twin furnace stacks. The forge hammer rises above the Crown. From the western loading dock, head north to the freight depot, east to the gantry and south to the Crown. All three flights connect on foot. For a shortcut, follow the striped crane arm from the depot, then jump and air dash east across the gap. The first **Black Halo** appears on the Crown when slot 4 unlocks. Drop off its striped western lip to reach the Sky Lift or turn south into the maintenance passage back to the dock.
 - **The Drowned Mint** faces a broken gold die suspended above the north gate. Wade through the western Sluice under the bridges, or use the stairs at either end of the eastern Gallery to shoot across the Court. The opposing launch ramps meet over the violet Sky Lift. Use the brass blocks to break sightlines before you cross.
+- **The Widow’s Orchard** grows around a beating red heart. Follow the violet lift on South Walk into Root Vault for cover, or take either ramp to Heart Bridge for the first Black Halo. The stairs behind each nursery lead back to the perimeter. Look for red banners and fruit stalls in the eastern Graft House. Kingslayer appears just outside its north entrance.
 
-On all four maps the minimap highlights the lower routes when you duck under a crossing. A solid deck protects you from shots through the floor, but the openings at either end leave you exposed.
+On all five maps the minimap highlights the lower routes when you duck under a crossing. A solid deck protects you from shots through the floor, but the openings at either end leave you exposed.
 
 ## Finding weapons
 
-All four maps share the same seven weapons. You start each life with **Chainbreaker** in slot 0 and **Ghostlight** in slot 1 with 48 rounds. Find the violet **Kingslayer** pickup to unlock slot 5 and get three bolts. Violet ammo packs add two bolts, up to five.
+All five maps share the same seven weapons. You start each life with **Chainbreaker** in slot 0 and **Ghostlight** in slot 1 with 48 rounds. Find the violet **Kingslayer** pickup to unlock slot 5 and get three bolts. Violet ammo packs add two bolts, up to five.
 
 The large ammo number shows rounds loaded. The smaller number after the slash shows your reserve. Your starting pistol holds **12 / 36**. When the magazine empties, **RELOAD** and a gold bar show how long until you can fire again. You can move, slash or switch guns while it fills. Switching back early leaves the remaining wait in place.
 
@@ -308,7 +314,7 @@ The bronze HUD sits along the bottom edge of the screen. Ammo appears in gold on
 
 Shots can leave marks on walls. Look for scattered brass, broken armor, ice chips and rocket burns. These effects are local to your view and reset between rounds.
 
-Each arena uses one blood color for monsters and pilots. The Crucible uses crimson, Frost Vault uses ice blue, Cinder Spire uses green coolant and The Drowned Mint uses copper red. Kills near a wall can splatter it. A pool spreads beneath each body or piece where it comes to rest. On bridges, the blood stays on the deck where it lands. Floor and wall stains last until the round ends. Online, you see stains from kills that happen while you’re connected.
+Each arena uses one blood color for monsters and pilots. The Crucible uses crimson, Frost Vault uses ice blue, Cinder Spire uses green coolant, The Drowned Mint uses copper red and The Widow’s Orchard uses pomegranate red. Kills near a wall can splatter it. A pool spreads beneath each body or piece where it comes to rest. On bridges, the blood stays on the deck where it lands. Floor and wall stains last until the round ends. Online, you see stains from kills that happen while you’re connected.
 
 A punch sends a swarm monster tumbling sideways. A stab under the jaw tips a charger backward. A hunter drops to its knees after a chest stab, then collapses. An uppercut launches the monster into the air before it crashes down. Intact bodies stay where they land for the rest of the round.
 
@@ -379,7 +385,7 @@ With Node.js 24 or newer, run this from the repository root.
 node scripts/offline.mjs
 ```
 
-Open `offline/Riftburn.html` in a browser and select **Play** to race seven bots to **20 frags**. Use **Options → Bot Skill** to choose the difficulty. After a win or loss, the results screen shows the upcoming arena. The next race starts automatically after five seconds. Press **Esc** during the countdown to return to the main menu. To start on The Drowned Mint, append `#mint` to the file’s address and reload before selecting **Play**. The next race takes you to The Crucible. The file includes all four maps, title art, sound effects and music. You can copy it to another computer and play without an internet connection or a server.
+Open `offline/Riftburn.html` in a browser and select **Play** to race seven bots to **20 frags**. Use **Options → Bot Skill** to choose the difficulty. After a win or loss, the results screen shows the upcoming arena. The next race starts automatically after five seconds. Press **Esc** during the countdown to return to the main menu. Append `#mint` or `#orchard` to the file’s address and reload before selecting **Play** to start on The Drowned Mint or The Widow’s Orchard. The rotation returns to The Crucible after the Orchard. The file includes all five maps, title art, sound effects and music. You can copy it to another computer and play without an internet connection or a server.
 
 All seven bots start as swarm enemies. Shoot once to stun, then press **E** in range for a Glory Kill or fire again to finish them. Once the leader reaches five frags, some enemies return as chargers. At eight frags, tougher settings also bring back skirmishers. Three bots always return as swarm enemies, so you can still chain quick kills and recover health with glory kills. Watch for an incoming gunship on Normal or a hunter on Hard once the leader reaches seven frags.
 
@@ -412,7 +418,7 @@ Rotating to portrait blocks input and freezes solo play. Online rounds continue 
 
 **Iron Vespers** starts quietly when the main menu opens. If your browser blocks autoplay, click or tap anywhere on the page to start it. The theme keeps playing while you browse Controls, adjust Options or choose your pilot. **Options → Music** controls both menu and match music independently of sound effects. The menu plays about 8 dB quieter than the match at the same setting.
 
-Each map has its own looping heavy metal track. The Crucible plays **Black Foundry**, Frost Vault plays **Whiteout**, Cinder Spire plays **Slagstorm** and The Drowned Mint plays **Short Change**. Music stays at the selected volume through firefights and respawns. Opening the pause menu silences the track until you resume.
+Each map has its own looping heavy metal track. The Crucible plays **Black Foundry**, Frost Vault plays **Whiteout**, Cinder Spire plays **Slagstorm**, The Drowned Mint plays **Short Change** and The Widow’s Orchard plays **Five Seconds of Spring**. Music stays at the selected volume through firefights and respawns. Opening the pause menu silences the track until you resume.
 
 Turn on **CRT Scanlines** in **Options** for a subtle striped display. It starts off. Your browser remembers all **Options** settings, including aim sensitivity, sound effects, music, screen shake, announcer, Auto Equip, Tooltips and offline Bot Skill. It also remembers whether you left the minimap visible. If local storage is blocked, changes last until you reload the game.
 

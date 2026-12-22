@@ -71,7 +71,7 @@ function gradient(y,h,...cs){let a=g.createLinearGradient(0,y,0,y+h);cs.forEach(
 const letters={
  A:'0e11111f111111',B:'1e11111e11111e',C:'0f10101010100f',D:'1e11111111111e',E:'1f10101e10101f',F:'1f10101e101010',G:'0f10101711110f',H:'1111111f111111',I:'0e04040404040e',J:'0702020212120c',K:'11121418141211',L:'1010101010101f',M:'111b1515111111',N:'11191915131311',O:'0e11111111110e',P:'1e11111e101010',Q:'0e11111115120d',R:'1e11111e141211',S:'0f10100e01011e',T:'1f040404040404',U:'1111111111110e',V:'11111111110a04',W:'1111111515150a',X:'11110a040a1111',Y:'11110a04040404',Z:'1f01020408101f',
  0:'0e11111111110e',1:'040c040404040e',2:'1e01010e10101f',3:'1e01010e01011e',4:'02060a121f0202',5:'1f10101e01011e',6:'0e10101e11110e',7:'1f010204080808',8:'0e11110e11110e',9:'0e11110f01010e',
- '&':'0c12140815120d','-':'0000001f000000','+':'0004041f040400',':':'00040400040400','.':'00000000000606','/':'01010204081010','%':'19190204081313','>':'00100804081000','<':'00010204020100','!':'04040404040004','[':'0e08080808080e',']':'0e02020202020e','?':'0e110204040004','=':'00001f001f0000'
+ '’':'06060408000000','&':'0c12140815120d','-':'0000001f000000','+':'0004041f040400',':':'00040400040400','.':'00000000000606','/':'01010204081010','%':'19190204081313','>':'00100804081000','<':'00010204020100','!':'04040404040004','[':'0e08080808080e',']':'0e02020202020e','?':'0e110204040004','=':'00001f001f0000'
 };
 for(let l in letters)letters[l]=letters[l].match(/../g).map(a=>parseInt(a,16));
 const bone='#ffe7bc',gold='#ffb549',fire='#ff4a21',dim='#b09c91',ink='#110c10';
@@ -179,7 +179,25 @@ function elevations(id,tiles=layouts[id].tiles){
  function stairs(x,y,w,h,direction,lowest,suspended=false){
   floorBox(x,y,w,h,lowest,suspended?'flight':null,direction)
  }
- if(id===3){
+ if(id===4){
+  for(const y of [4,29]){
+   floorBox(15,y,7,4,1.08);
+   stairs(12,y,3,4,'E',.18);
+   stairs(22,y,3,4,'W',.18)
+  }
+  stairs(17,8,3,3,'N',.18);
+  stairs(17,26,3,3,'S',.18);
+  for(const x of [8,25]){
+   stairs(x,11,4,6,'S',.18);
+   stairs(x,20,4,6,'N',.18)
+  }
+  // Loot sits on Heart Bridge. The Graft House stocks the arcade below its roof.
+  floorBox(7,17,8,3,2.16);
+  floorBox(22,17,8,3,2.16);
+  floorBox(15,17,7,3,2.16,'bridge');
+  floorBox(31,10,5,17,3,'arch');
+  for(const span of spans)if(span)span.bottom=span.top-.30
+ }else if(id===3){
   // The same half-tile treads carry both pilots and ground monsters.
   floorBox(0,0,N,N,.54);
   floorBox(7,10,5,17,0);
@@ -305,6 +323,13 @@ function elevations(id,tiles=layouts[id].tiles){
 function ground(x,y){return terrain[indexAt(x,y)]||0}
 function wallHeight(kind,x,y,id=mapId){
  id=layouts[id].theme;
+ if(id===4){
+  if(kind==='B')return .96;
+  if(kind==='T')return x===15||x===21?1.52:2.26;
+  if(x===29&&y>=10&&y<=26)return .76;
+  if(x>=30&&y>=10&&y<=26)return 3;
+  return kind==='W'?2.32:kind==='P'?2.08:1.75
+ }
  if(id===3){
   if(kind==='B')return 1.12;
   if(x===25&&y>=12&&y<=24)return 2.16;
@@ -486,7 +511,8 @@ const boltPalettes=[
  {halo:'#ff3800',rim:'#bd1c06',edge:'#ff4908',body:'#ff9412',core:'#ffe43b',center:'#fffde1'},
  {halo:'#9d18ff',rim:'#480697',edge:'#ab2cff',body:'#f475ff',core:'#ffc6ff',center:'#ffffff'},
  {halo:'#00d9bb',rim:'#006683',edge:'#00cbbd',body:'#39fff2',core:'#acfff7',center:'#ffffff'},
- {halo:'#ffd227',rim:'#9c5510',edge:'#ffae20',body:'#ffdc30',core:'#fff367',center:'#ffffed'}
+ {halo:'#ffd227',rim:'#9c5510',edge:'#ffae20',body:'#ffdc30',core:'#fff367',center:'#ffffed'},
+ {halo:'#ee1b3d',rim:'#9b052e',edge:'#ff3c22',body:'#ff713d',core:'#ffe36c',center:'#ffffdf'}
 ];
 const rgb=(r,g,b)=>'rgb('+r+','+g+','+b+')';
 function grain(c,k=20){
@@ -531,7 +557,7 @@ function lighting(level){
  const heights=Float32Array.from(level.terrain,(_,i)=>surfaceZ((i%D+.5)/2,(floor(i/D)+.5)/2,level));
  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
   const k=map[y][x],tile=travel[x+y*N],cx=x+.5,cy=y+.5;
-  if(k==='T'){
+  if(k==='T'&&id!==4){
    const dx=Math.sign(centerTile-x),dy=Math.sign(centerTile-y);
    for(const [a,b] of [[0,dy],[dx,0],[0,-dy],[-dx,0]]){
     if(wall(x+a,y+b,map))continue;
@@ -570,7 +596,7 @@ function lighting(level){
 
 
 const violet=[.79,.28,1],amber=[1,.52,.16],cyan=[.17,.82,1],ember=[1,.29,.06],emerald=[.14,1,.36];
-const boltLights=[amber,violet,cyan,[1,.87,.15]];
+const boltLights=[amber,violet,cyan,[1,.87,.15],[1,.17,.12]];
 const waveLight=[1,.07,.12];
 function lightCombat(m,heights){
  const blast=ember,boltLight=boltLights[layouts[mapId].theme];
@@ -785,7 +811,7 @@ function prepareMap(id,crowded=false){
   const pt={x:x+.5,y:y+.5},k=tiles[y][x];
   if('ha'.includes(k))drops.push({...pt,k,t:0});
   if(ammoTile(k))drops.push({...pt,k:'i',gun:slots[+k],t:0});
-  if(('.n'.includes(k)||layout.theme===3&&'=~'.includes(k))&&!steps[indexAt(pt.x,pt.y)]&&starts.every(s=>dist(s,pt)>1.65))locations.push(pt)
+  if(('.n'.includes(k)||layout.theme>=3&&'=~'.includes(k))&&!steps[indexAt(pt.x,pt.y)]&&starts.every(s=>dist(s,pt)>1.65))locations.push(pt)
  }
  const cacheSites=new Uint8Array(N*N);
  for(const {x,y} of locations)cacheSites[floor(x)+floor(y)*N]=1;
@@ -962,6 +988,14 @@ function resetLoot(){
  for(const d of drops)d.t=0;
  lastUnlocked=0;
  for(const d of caches){d.x=0;d.y=0}
+ if(layouts[mapId].theme===4){
+  // The ten-second shotgun blocks the solo opening lane if used as a
+  // spacing constraint. Reserve the visible starter upgrade first.
+  if(!room)Object.assign(caches[0],{x:17.5,y:23.5,gun:slots[2],t:0});
+  for(const [i,x,y] of [[1,17,20],[2,18,18],[4,3,27],[5,33,9]]){
+   if(activeLevel.validSite(x+.5,y+.5))Object.assign(caches[i],{x:x+.5,y:y+.5})
+  }
+ }
  // Place the tier-four cache first so the others respect its spacing.
  if(layouts[mapId].theme===2)Object.assign(caches[2],{x:23.5,y:20.5});
  if(layouts[mapId].theme===3){
@@ -1327,9 +1361,9 @@ function traverse(p,tile,dx=p.vx,dy=p.vy){
   p.x=tile.exit.x;p.y=tile.exit.y;p.z=ground(p.x,p.y);
   if(p===me){cameraZ=p.z;flash=.2;sound('respawn');notify('RIFT CROSSING')}
  }else{
-  // The opposing Mint ramps span the court from different elevations.
-  const launch=layouts[mapId].theme===3?17:7.4;
-  p.z=ground(p.x,p.y);p.air=p.boost=true;p.vz=7.5;p.vx=tile.dx*launch;p.vy=tile.dy*launch;
+  // Mint ramps cross the court. Orchard ramps land on the raised deck.
+  const theme=layouts[mapId].theme,launch=theme===4?16.9:theme===3?17:7.4;
+  p.z=ground(p.x,p.y);p.air=p.boost=true;p.vz=theme===4?8.7:7.5;p.vx=tile.dx*launch;p.vy=tile.dy*launch;
   if(p===me){sound('jump');notify('JUMP RAMP')}
  }
 }
@@ -1983,14 +2017,14 @@ const arena={
   for(const row of areas){
    if(!finiteList(row,9))return false;
    const [slot,i,age,x,y,z,fromX,fromY,fromZ]=row,kind=zoneKinds[i],owner=bySlot(slot);
-   if(!owner||owner.peer||!kind||!Object.values(roles).some(r=>r.key===kind)||age< -1.31||age>hazards[kind].duration||
+   if(!owner||owner.peer||!kind||!Object.values(roles).some(r=>r.key===kind)||age< -(kind==='the-widow'?hazards[kind].delay:1.31)||age>hazards[kind].duration||
       min(x,y,fromX,fromY)<0||max(x,y,fromX,fromY)>N||min(z,fromZ)<-4||max(z,fromZ)>16)return false;
    pending.push({owner,kind,age,x,y,z,fromX,fromY,fromZ})
   }
   for(const row of shapes){
    if(!finiteList(row,3))return false;
    const [j,i,wing]=row,kind=shotKinds[i];
-   if(kind==='manta'?abs(wing)!==1:wing!==0)return false;
+   if((kind==='manta'||kind==='the-widow')?abs(wing)!==1:wing!==0)return false;
    if(!kind||!bolts.includes(j)||waves.includes(j)||styles[j]||!Object.values(roles).some(r=>r.key===kind))return false;
    styles[j]={shape:kind,wing}
   }
@@ -2546,7 +2580,7 @@ function spawnAngle(pos){
  // Corner spawns look along the staircase, clear of the corner buttresses.
  if(layouts[mapId].theme===0&&abs(pos.x-N/2)===8&&abs(pos.y-N/2)===8)return pos.y<N/2?Math.PI/2:-Math.PI/2;
  const angle=atan2(N/2-pos.y,N/2-pos.x);
- if(layouts[mapId].theme===3){
+ if(layouts[mapId].theme>=3){
   // Turn out from behind the wing buttresses, toward the closest lane.
   for(const offset of [0,.4,-.4,.79,-.79,1.57,-1.57,Math.PI]){
    const a=angle+offset;
@@ -3256,7 +3290,8 @@ const attacks={
  wick:[.22,.19],skitter:[.32,.56],clamp:[.28,.14],
  bellows:[.62,.45],rotary:[.57,.79],
  'high-judge':[.32,.82],whiteout:[.38,.26],foreman:[.38,1.04],
- clink:[.26,.14],striker:[.5,.8],mintmaster:[.45,.24]
+ clink:[.26,.14],striker:[.5,.8],mintmaster:[.45,.24],
+ pip:[.26,.16],tine:[.65,.9],'the-widow':[.36,.55]
 };
 const hazards={
  piston:{radius:4.6,duration:.92,height:.32,damage:30},
@@ -3265,10 +3300,12 @@ const hazards={
  whiteout:{radius:.65,duration:.45,height:1.32,damage:26,delay:.36},
  foreman:{radius:1.46,duration:.33,height:1.65,damage:38,delay:.9},
  tally:{radius:1.04,duration:.23,height:1.24,damage:23,delay:.82},
- mintmaster:{radius:1.18,duration:.32,height:1.56,damage:34,delay:.78}
+ mintmaster:{radius:1.18,duration:.32,height:1.56,damage:34,delay:.78},
+ vesper:{inner:1,radius:2.2,duration:.16,height:1.04,damage:26,delay:.9},
+ 'the-widow':{radius:1.2,duration:.25,height:1.45,damage:32,delay:1.35}
 };
 const strikeKinds=Object.keys(attacks),zoneKinds=Object.keys(hazards);
-const shotKinds=['manta','high-judge','whiteout','foreman','mintmaster'];
+const shotKinds=['manta','high-judge','whiteout','foreman','mintmaster','the-widow'];
 function beginStrike(p,kind,a){
  if(!Object.hasOwn(attacks,kind))return swipe(p,p.target);
  p.angle=a;
@@ -3284,9 +3321,9 @@ function markFloor(p,kind,x,y,z,delay=0){
  zones.push({kind,x,y,z,age:-delay,owner:p,life:p.deaths,sourceId:p.id,gun:1,hit:new Set(),
   fromX:p.x,fromY:p.y,fromZ:p.z+.67})
 }
-function markTarget(p,t,kind){
+function markTarget(p,t,kind,delay=hazards[kind].delay){
  const z=surfaceZ(t.x,t.y,activeLevel,t.z);
- if(sight(p,{x:t.x,y:t.y,z}))markFloor(p,kind,t.x,t.y,z,hazards[kind].delay)
+ if(sight(p,{x:t.x,y:t.y,z}))markFloor(p,kind,t.x,t.y,z,delay)
 }
 // Tally tips its scales across the lane. The Mintmaster stamps both
 // seals together along the direction of fire. Never follow the victim.
@@ -3331,7 +3368,7 @@ function advanceZones(dt){
   for(const q of players){
    if(q.dead||q.immune>0||q===o.owner||o.hit.has(q)||!hostile(o.owner,q,o.sourceId))continue;
    const d=dist(q,o),h=q.z-o.z;
-   if(d>radius||wave&&(d<before*5-.22||d>o.age*5+.22))continue;
+   if(d>radius||d<(rule.inner??0)||wave&&(d<before*5-.22||d>o.age*5+.22))continue;
    if(h<-.35||h>rule.height||!sight(o,q,wave?.18:.54))continue;
    o.hit.add(q);
    damage(q,o.owner,pool&&o.age>.15?6:rule.damage,false,o)
@@ -3367,6 +3404,10 @@ function advanceStrike(p,dt){
    s.hit.add(q);damage(q,p,32);
    if(!q.dead&&!q.finish)q.shove={x:(q.x-p.x)/max(.1,d),y:(q.y-p.y)/max(.1,d),t:.23}
   }
+ }else if(kind==='the-widow'){
+  // Both seeds open on the same beat, even when a tick crosses the second tell.
+  if((first||before<.5&&s.age>=.5)&&t&&!t.dead&&!cloaked(t)&&sight(p,t)&&dist(p,t)<=12)
+   markTarget(p,t,kind,hazards[kind].delay-s.age)
  }else if(kind==='mintmaster'){
   if(first&&t&&!t.dead&&!cloaked(t)&&sight(p,t)&&dist(p,t)<=12)mintMarks(p,t,kind,p.angle)
  }else if(kind==='whiteout'){
@@ -3384,9 +3425,9 @@ function advanceStrike(p,dt){
    p.cool=0;shoot(p,p.angle+(rand()-.5)*.064);p.cool=.72
   }
  }else if(p.id===impId){
-  if(kind==='skitter'&&first){p.air=true;p.vz=4.05}
+  if((kind==='skitter'||kind==='pip')&&first){p.air=true;p.vz=kind==='pip'?1.65:4.05}
   if(kind!=='clamp'&&kind!=='clink'&&!s.bit){
-   const speed=kind==='wick'?5:max(0,s.distance-.48)/duration;
+   const speed=kind==='wick'||kind==='pip'?5:max(0,s.distance-.48)/duration;
    move(p,dx*step*speed,dy*step*speed)
   }
   if(!s.bit&&(kind!=='clamp'&&kind!=='clink'||first)){
@@ -3397,11 +3438,13 @@ function advanceStrike(p,dt){
   }
  }else if(kind==='piston'){
   if(first)markFloor(p,kind,p.x,p.y,surfaceZ(p.x,p.y,activeLevel,p.z))
- }else if(kind==='striker'){
+ }else if(kind==='striker'||kind==='tine'){
   if(first)for(const q of players){
    const x=q.x-p.x,y=q.y-p.y,along=x*dx+y*dy;
    if(q===p||q.dead||!hostile(p,q)||abs(q.z-p.z)>=.65)continue;
-   if(along>=0&&along<1.38&&abs(x*dy-y*dx)<.46&&sight(p,q))damage(q,p,botRoles[p.id].damage)
+   const side=abs(x*dy-y*dx);
+   const hit=kind==='tine'?along<=3&&abs(side-.75)<=.25:along<1.38&&side<.46;
+   if(along>=0&&hit&&sight(p,q))damage(q,p,botRoles[p.id].damage)
   }
  }else if(kind==='penitent'){
   if(first)for(const q of players){
@@ -3519,7 +3562,7 @@ function impBrain(p,dt){
   // The leap locks its bearing when Skitter crouches.
   const approach=p.angle+(botRoles[p.id].key==='skitter'&&d>1.2?.38*sin(p.anim*1.6):0);
   move(p,step*cos(approach),step*sin(approach));
-  const kind=botRoles[p.id].key,reach=kind==='skitter'?2.9:kind==='wick'?1.52:botRoles[p.id].range;
+  const kind=botRoles[p.id].key,reach=kind==='skitter'?2.9:kind==='wick'||kind==='pip'?1.52:botRoles[p.id].range;
   if(abs(p.z-t.z)<.56){
    if(!p.air&&p.cool<=0&&clock>1.3&&dist(p,t)<=reach)return beginStrike(p,kind,p.angle);
    warnAttack(p,(dist(p,t)-reach)/speed)
@@ -3705,7 +3748,7 @@ function fireAtTarget(p,t,d,a,approach=0){
   if(!needsCharge)warnAttack(p,0);
   return
  }
- if(role.key==='thurible'||role.key==='tally'){
+ if(role.key==='thurible'||role.key==='tally'||role.key==='vesper'){
   if(role.key==='tally')mintMarks(p,t,role.key,a);
   else markTarget(p,t,role.key);
   p.angle=a;p.burst=.095;p.cool=1.86+skill.pause;p.immune=0;
@@ -3733,7 +3776,7 @@ function fireAtTarget(p,t,d,a,approach=0){
  if(laser){
   // Commit to one ray. Stepping out of it never redirects the shot.
   const dx=cos(a),dy=sin(a),slope=(t.z-p.z)/max(.1,d);
-  p.laser={dx,dy,slope,range:railRange(p,dx,dy,slope,role.range),at:clock+(role.key==='scrivener'?.65:skirmisherCharge)};
+  p.laser={dx,dy,slope,range:railRange(p,dx,dy,slope,role.range),at:clock+(role.key==='grafter'?.6:role.key==='scrivener'?.65:skirmisherCharge)};
   p.charging=p.laser.at;
   return
  }
@@ -3756,7 +3799,7 @@ function fireEnemyShot(p,t,a){
  p.charging=0;p.charged=!room&&p.id===veilId&&p.fired;
  shoot(p,a);p.fired=true;p.charged=false;
  if(king&&p.gun===primary){
-  if(['whiteout','mintmaster'].includes(botRoles[p.id].key)){p.cool=1.03+skill.pause;return}
+  if(['whiteout','mintmaster','the-widow'].includes(botRoles[p.id].key)){p.cool=1.03+skill.pause;return}
   p.salvo=(p.salvo+1)%4;
   p.cool=p.ammo[p.gun]?(p.salvo ? .115 : .44)+skill.pause*.6:.8;
   return
@@ -3885,12 +3928,13 @@ function bot(p,dt){
   if(!free(p.x-sin(a)*p.strafe*.45,p.y+cos(a)*p.strafe*.45))p.strafe*=-1;
   u=p.strafe*(p.dodge>.28?1.5:finish ? .38 : .77)
  }else if(p.id===ravagerId){
-  const kind=role.key,reach=kind==='tusk'?6.8:kind==='piston'?3.65:role.range;
+  const kind=role.key,reach=kind==='tusk'?6.8:kind==='piston'?3.65:kind==='tine'?3:role.range;
   if(!p.air&&p.cool<=0&&p.react<=0&&clock>1.3&&t.immune<=0&&d<=reach&&abs(p.z-t.z)<.56){
    if(kind==='tusk'&&human(t))p.rushLine={x:p.x,y:p.y,angle:a,near:true,pilot:t};
    else p.rushLine=null;
    p.rush=0;
-   return beginStrike(p,kind,a)
+   // Aim one antler at the current position. The gap stays safe after commitment.
+   return beginStrike(p,kind,kind==='tine'?a+Math.asin(.75/max(.8,d)):a)
   }
   // Penitent closes the gap before pulling back his fist.
   if(kind==='penitent'&&!p.rush&&p.react<=0&&d>2.6){
@@ -4391,11 +4435,11 @@ function fireGun(p,a,k,charge){
  }
  if((role?.delivery==='projectile'||role?.delivery==='wave')&&k===1){
   const slope=p.target?(p.target.z-p.z)/max(.1,dist(p,p.target)):0;
-  if(role.key==='manta'&&p.target){
+  if((role.key==='manta'||role.key==='the-widow'&&!p.broken)&&p.target){
    const d=max(.2,dist(p,p.target));
    for(const wing of [-1,1]){
     const o=launchOrb(p,k,a,slope,role.boltSpeed,range);
-    o.shape='manta';o.wing=wing;o.curve={wing,angle:a,time:d*hypot(1,slope)/role.boltSpeed,age:0};
+    o.shape=role.key;o.wing=wing;o.curve={wing,angle:a,time:d*hypot(1,slope)/role.boltSpeed,age:0};
     o.x-=sin(a)*wing*.43;o.y+=cos(a)*wing*.43
    }
    return
@@ -4840,7 +4884,7 @@ function renderCells(level){
   highest=max(highest,top);
   const tile=travel[bx+by*N];
   const plateArt=tile?.tier?fieldArt[tile.tier].pixels:tile&&!tile.exit?plates[tile.dx===1?0:tile.dy===1?1:tile.dx===-1?2:3]:null;
-  const grate=theme===3?!solid&&top>1.08:ice?top>.36:mill?top>.36&&(bx===inset+17||by===inset+3||top<1):!solid&&((abs(bx-centerTile)<2&&abs(by-centerTile)<2)||(abs(by-centerTile)<2&&abs(bx-centerTile)===4));
+  const grate=theme===4?!solid&&top>=2.16:theme===3?!solid&&top>1.08:ice?top>.36:mill?top>.36&&(bx===inset+17||by===inset+3||top<1):!solid&&((abs(bx-centerTile)<2&&abs(by-centerTile)<2)||(abs(by-centerTile)<2&&abs(bx-centerTile)===4));
   // Classify static trim once per map. Live effects still get first pass on every tile.
   const runner=!theme&&((by>=13&&by<=14&&bx>=4&&bx<=13)||(by>=15&&by<=17&&bx>=12&&bx<=13));
   const plain=!(theme===3&&base===0)&&!plateArt&&kind!=='~'&&!span&&!runner&&!steps[idx]&&kind!=='='&&(!!theme||top<=1.08);
@@ -4857,7 +4901,7 @@ function renderCells(level){
   if(span){
    cell.lower={...cell,top:span.low,base:span.low,under:true,plateArt:null,grate:false};
    cell.soffit={...cell.lower,top:span.bottom,ceiling:true};
-   if(span.kind!=='crypt')cell.grate=ice||mill||span.kind==='choir'
+   if(span.kind!=='crypt')cell.grate=ice||mill||span.kind==='choir'||theme===4
   }
   return cell
  });
@@ -5003,6 +5047,17 @@ function projectZone(o,segment,project,compact){
   return
  }
  const r=rule.radius;
+ if(kind==='vesper'||kind==='the-widow'){
+  const inner=rule.inner||0,tint=inner?'#ceff38':'#ff2a42';
+  if(inner)floorArc(o,inner,0,TAU,tint,.05,segment,n);
+  floorArc(o,r,0,TAU,tint,.05,segment,n);
+  floorArc(o,inner+(r-inner)*clamp(1+age/rule.delay),0,TAU,'#fff797',.04,segment,n);
+  if(age>=0)for(let i=0;i<n;i++){
+   const a=TAU*i/n,d=inner+(r-inner)*((i*7)%n)/n;
+   project({x:x+d*cos(a),y:y+d*sin(a)},z+.4,.85,items.spires[i%3])
+  }
+  return
+ }
  if(kind==='tally'||kind==='mintmaster'){
   const u=clamp(1+age/rule.delay);
   floorArc(o,r,0,TAU,'#ffc01b',.05,segment,n);
@@ -5041,9 +5096,17 @@ function projectZone(o,segment,project,compact){
 }
 function projectStrike(p,segment,project,compact){
  const {kind,age}=p.strike;
- if(kind!=='piston'&&kind!=='tusk'&&kind!=='bellows')return;
+ if(kind!=='tine'&&kind!=='piston'&&kind!=='tusk'&&kind!=='bellows')return;
  const a=p.angle,dx=cos(a),dy=sin(a),z=p.z;
  const at=(d,b=0)=>({x:p.x+d*dx-b*dy,y:p.y+d*dy+b*dx});
+ if(kind==='tine'&&age<.1)for(const edge of [-1,-.5,.5,1]){
+  let last;
+  for(let i=0;i<=30;i++){
+   const {x,y}=at(i*.1,edge);
+   if(blocksShot(x,y,z+.12))break;
+   last=segment(last,x,y,z+.08,'#ff3344',age<0?.024:.085,1)
+  }
+ }
  // The attack poses already include the claws, jaws, gauntlets and horns.
  // The floor renderer paints the windup. Exhaust follows the moving tusks.
  if(kind==='tusk'){
@@ -5294,7 +5357,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   const rift=riftSurface(p),{x,y}=rift.point;
   floorRifts[floor(x)+floor(y)*N]=rift
  }
- const ice=layout.theme===1,mill=layout.theme===2,mint=layout.theme===3;
+ const ice=layout.theme===1,mill=layout.theme===2,mint=layout.theme===3,orchard=layout.theme===4;
  let lanes;
  if(ice&&!warmCells&&!arenaWaiting())for(const p of players){
   if(p.dead||p.strike?.kind!=='tusk'||p.strike.age>=0)continue;
@@ -5347,7 +5410,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  function background(ray,rise,elevation,ax,ay,at){
   if(eye>2&&rise<0){
    const t=-(eye+3)/rise,u=viewX+t*ax,v=viewY+t*ay;
-   if(ice||mint){
+   if(ice||mint||orchard){
     const color=pool[((floor(v*9)&63)<<6)+(floor(u*9)&63)];
     return shade(color,.65/(1+t*f*.055)/128,iceLight)
    }else{dynamic=true;return lavaSea(u,v,t*f,clock)}
@@ -5386,18 +5449,27 @@ function renderView(m,look,quality,preparedCells,preview=false){
   ray.base=surfaceHeights[(y>>2)*D+(x>>2)];
   // Leeward faces already get the reduced directional term.
   ray.shadow=facing<0?ray.base:shadowLine[k];
-  ray.v=mint?(facing<0?1.14:side?1.22:1.33)/(1+d*.043)/128:
+  ray.v=orchard||mint?(facing<0?1.14:side?1.22:1.33)/(1+d*.043)/128:
    (facing<0?.59:side?.82:1.04)/(1+d*.092)/128;
   // At touch resolution the light bands alone supply distance contrast.
   // Reserve the extra color blend for larger scenery buffers.
-  ray.fade=!mint&&d>7&&quality>.4?(d>13?2:1):0;
-  if(!mint&&d>7){
+  ray.fade=!orchard&&!mint&&d>7&&quality>.4?(d>13?2:1):0;
+  if(!orchard&&!mint&&d>7){
    // Fade long walls toward the local skylight in two distinct bands.
    ray.lt=((ray.lt&0x3feffbfe)>>>1)+(d>13?0x0380bc2a:0x0430fc3c)
   }
   // Alternate adjacent foundry bays without changing collision or map IDs.
   const bay=mill&&kind==='B'?(bx+by*3)&3:0;
   ray.col=bay===2?tex.valve:bay?tex.vent:tex[kind];
+  if(orchard&&cell.solid){
+   if(kind==='T'){
+    if((bx+by)%2&&tex.trunk)ray.col=tex.trunk;
+    ray.v*=.86
+   }else if(bx>=35&&by>=10&&by<=26){
+    ray.col=(by%4?tex.harvest:tex.banner)||ray.col;
+    ray.v*=1.6
+   }
+  }
   if(mint&&cell.solid&&layout.art.outlets&&
      ((bx===6||bx===12)&&(by===14||by===23)||(bx===13||bx===23)&&by===10)){
    ray.col=layout.art.outlets[beat&7];
@@ -5446,6 +5518,10 @@ function renderView(m,look,quality,preparedCells,preview=false){
   if(ramp&&drop<.16){
    if(ray.riser)return 0xff000000|(((ray.riser&0xfefefe)>>1)+((ray.riser&0xfcfcfc)>>2));
    return j===0?0xff468bd6:j===2&&u%16<10?0xff12489b:0xff171119
+  }
+  if(orchard){
+   if(lip>1.1)return shade(tex.d[((j&63)<<6)+u],v,lt);
+   return shade(tex.P[(j<<6)+u],v,lt)
   }
   if(mint&&j>=6){
    if(lip>2&&j<18&&tex.lintel)return shade(tex.lintel[((j-6)<<6)+u],v,lt);
@@ -5504,6 +5580,10 @@ function renderView(m,look,quality,preparedCells,preview=false){
   const v=1/(1+t*f*.113)/128;
   let c=(cell.grate?grateArt:floorArt)[j];
   if(cell.under){
+   if(orchard){
+    const wood=cell.ceiling,roots=cell.span.kind==='bridge';
+    return shade((wood?grateArt:roots?pool:floorArt)[j],v*(wood?.83:1.28),l)
+   }
    if(mint)return shade(cell.ceiling?tex.P[j]:c,v*.87,l);
    if(ice){
     // Glowing seams break up the hanging ice and mark the buried turns.
@@ -5547,7 +5627,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
    const edge=cell.reverse?mask-(along&mask):along&mask;
    if(edge<3)c=ice?0x00ffffce:mill?0x0021a2ed:0x007eaddc;else if(edge<5)c=0x0015151d;
    if(((horizontal?r:u)&63)<3)c=0x002b2630
-  }else if(kind==='='&&(mint?cell.bx===25&&(u&63)<7:(u&63)<4||(r&63)<4))c=0x001eabff;
+  }else if(!orchard&&kind==='='&&(mint?cell.bx===25&&(u&63)<7:(u&63)<4||(r&63)<4))c=0x001eabff;
   else if(!layout.theme&&top>1.08&&!runner)c=(c&0xfefefe)+0x00180c00;
   return shade(c,v,l)
  }
@@ -5747,6 +5827,26 @@ function renderView(m,look,quality,preparedCells,preview=false){
  }
  // Position the landmark beyond the central lift, above the playing lanes.
  // Draw it before the fighters even when a pilot jumps behind it.
+ if(orchard&&layout.art.tree){
+  const pos={x:18.5,y:18.5},d=dist(pos,m);
+  const along=clamp((abs(pos.x-m.x)-abs(pos.y-m.y)+2)/4);
+  const pulse=.035*sin(viewTime*TAU*2.4);
+  if(d>1.5){
+   // From the deck the crown rises to leave the firing lane open.
+   pos.y+=1.5*clamp((18.5-m.y)/2,-1,1)*(1-along);
+   project(pos,3.32+along,5.62+pulse,layout.art.tree,{aspect:2.55,landmark:clamp(d-1.5)})
+  }
+  // Roots curl over both abutments and the ends of the bark walls.
+  for(const y of [14.5,22.5])for(const x of [14.2,22.8]){
+   const tree={x,y};
+   if(dist(tree,m)>1.75)project(tree,2.52,5.25,layout.art.ash,{landmark:clamp(dist(tree,m)-1.75)})
+  }
+  for(const y of [17.12,19.88])for(const side of [0,1]){
+   const root={x:side?20.84:16.16,y};
+   const distance=dist(root,m);
+   if(distance>1.1&&m.z<1.96)project(root,1.02,2.14,layout.art.roots[side],{landmark:clamp(distance-1.1)})
+  }
+ }
  if(relic){
   const pos=mint?{x:18.5,y:8.8}:ice?{x:23.5,y:16.65}:mill?{x:23.5,y:20.5}:{x:18.5,y:12.5};
   const distance=dist(pos,m);
@@ -5845,7 +5945,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  for(const [x,y,tier] of layout.fields){
   // Keep the central lift's three chevrons below the king's face.
   const altar=layout.theme===0&&tier===3;
-  const field=travel[x+y*N],height=altar?1.46:1+tier*.28;
+  const field=travel[x+y*N],height=orchard&&tier===3?.65:altar?1.46:1+tier*.28;
   if(dist(m,field)>.48)project(field,ground(field.x,field.y)+height/2,height,
     fieldArt[tier].frames[launchFrame],{light:lifts[tier].color+'44',aspect:altar?.72:undefined})
  }
@@ -5860,7 +5960,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   return point
  }
  for(const p of players)if(!p.dead){
-  if(p.laser)powerArt.projectLaser(p,segment,project,clock,mint?'#ffe442':undefined);
+  if(p.laser)powerArt.projectLaser(p,segment,project,clock,orchard?'#d8ff3b':mint?'#ffe442':undefined,orchard);
   if(p.torch)projectTorch(p,segment,project,quality<.4);
   if(p.strike)projectStrike(p,segment,project,quality<.4)
  }
@@ -5873,7 +5973,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
     project(o,o.z,.38,layout.art.coin,{aspect:.45+.55*abs(sin(viewTime*12)),light:'#ffbe2066'});
     continue
    }
-   const blade=o.shape==='manta',shard=o.shape==='whiteout',round=o.shape==='foreman';
+   const blade=o.shape==='manta'||o.shape==='the-widow',shard=o.shape==='whiteout',round=o.shape==='foreman';
    project(o,o.z,blade?.59:shard?.38:round?.21:.46,blade?items.crescent[+(o.wing<0)]:shard?items.iceShard:round?items.nozzle:items.sun);
    for(let i=1;i<=4;i++){
     const t=.013*i;
@@ -5906,7 +6006,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
     {plasma:t===head?heat:heat*.62})
   }
  }
- if(!ice&&!mint)for(let p of torches)project(p,(p.z??ground(p.x,p.y))+(p.z<0?.65:.96),.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});
+ if(!ice&&!mint&&!orchard)for(let p of torches)project(p,(p.z??ground(p.x,p.y))+(p.z<0?.65:.96),.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});
  if(quality>=.4){
   const vents=mill?torches:layout.art.vents;
   for(let i=0;i<vents.length;i++){
@@ -5918,8 +6018,8 @@ function renderView(m,look,quality,preparedCells,preview=false){
  }
  for(let i=0;i<(mint?0:ice?470:240);i+=quality<=.4?3:1){
   const x=1+(i*79.34)%(N-2),y=1+(i*21.127)%(N-2);
-  const z=ice?4-(i*.478+clock*.79)%4:(i*.478+clock*.33)%3;
-  if(abs(m.x-x)<7&&abs(m.y-y)<7)project({x:x+(ice?.38:.14)*sin(clock+i),y},z,ice?.022:.012,null,{color:ice?'#d7faffdb':i%2?'#ff8b38bc':'#ff421c9f'})
+  const z=orchard?5-(i*.478+clock*.61)%5:ice?4-(i*.478+clock*.79)%4:(i*.478+clock*.33)%3;
+  if(abs(m.x-x)<7&&abs(m.y-y)<7)project({x:x+(ice?.38:.14)*sin(clock+i),y},z,orchard?.046:ice?.022:.012,null,{color:orchard?i%2?'#ff3a22':'#b30a28':ice?'#d7faffdb':i%2?'#ff8b38bc':'#ff421c9f'})
  }
  // Keep close-up fragments from covering the reward as they pass the eye.
  for(let p of particles)project(p,p.z,p.size,null,{color:p.c,fragment:true,blood:p.blood});
@@ -6552,7 +6652,7 @@ function stamp(icon,x,y,size=.75){
 function mapFloor(level,lower=false){
  const {id:mapId,map,terrain,steps}=level;
  const theme=layouts[mapId].theme;
- const floors=[['#483239','#956036','#326376'],['#1a3355','#376a92','#7495af'],['#393640','#8c4532','#ac6a21'],['#185566','#4a5967','#95633d']][theme];
+ const floors=[['#483239','#956036','#326376'],['#1a3355','#376a92','#7495af'],['#393640','#8c4532','#ac6a21'],['#185566','#4a5967','#95633d'],['#62273a','#97503c','#dac291']][theme];
  const previous=g;g=surface(mapPixels,mapPixels);
  rect(0,0,mapPixels,mapPixels,'#140f17');
  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
@@ -6783,7 +6883,7 @@ function loadVoices(calls){
 function loadEffects({bakeSpatialSounds,calls,samples,forgeShot}){
  loadVoices(calls);
  loadSamples(samples);
- spatialAudio=bakeSpatialSounds(ac,soundBank,4,sound);
+ spatialAudio=bakeSpatialSounds(ac,soundBank,5,sound);
  soundBank.set('shatter',soundBank.get('blast'));
  for(const name of weaponSounds)soundBank.set(name,forgeShot(ac,name,soundBank.get(name)));
  for(const name of ['fracture','thump']){
@@ -7199,16 +7299,16 @@ async function prepareScenery(level){
  await yieldPaint();
  if(!layout.art){
   const rotation=layout.theme?await import('./rotation-art.js'):null;
-  const mint=layout.theme===3?await decodeSheet((await media('mint-scene')).default):null;
+  const sheet=layout.theme>=3?await decodeSheet((await media(layout.sheet+'-scene')).default):null;
   if(!residentMaps.has(id))return;
-  layout.art=mint?rotation.createMint(mint,surface):environment(layout.theme,rotation?.createEnvironment);
+  layout.art=layout.theme===4?rotation.createOrchard(sheet,surface):sheet?rotation.createMint(sheet,surface):environment(layout.theme,rotation?.createEnvironment);
   const vents=layout.art.vents=[];
   for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
-   if(!mint&&level.map[y][x]==='~'&&(x+y)%3===0)vents.push({x:x+.5,y:y+.5})
+   if(!sheet&&level.map[y][x]==='~'&&(x+y)%3===0)vents.push({x:x+.5,y:y+.5})
   }
   await yieldPaint()
  }
- if(layout.theme!==1&&layout.theme!==3&&!lavaSea){
+ if(layout.theme!==1&&layout.theme<3&&!lavaSea){
   lavaBake??=scenery.createLava(yieldPaint);
   lavaSea=await lavaBake;
   await yieldPaint()
