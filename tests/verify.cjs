@@ -583,6 +583,42 @@ require('./simulation.cjs')(`
  ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
  ${source.slice(source.indexOf('function projectZone('),source.indexOf('function projectStrike('))}
  const powerArt=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers);
+ // Verify the visible footprint and the underfoot cue with the same rules.
+ const center={x:5,y:5,z:0};
+ const cells=Array.from({length:D*D},()=>({top:0,lower:{top:-2}}));
+ const zone=(kind,age=-.2)=>({...center,kind,age,fromX:0,fromY:5});
+ function warning(areas,x=0,y=0,actors=[],clear=()=>true){
+  return powerArt.groundWarnings(areas,actors,{x:5+x,y:5+y,z:0},hazards,attacks,cells,D,clear)
+ }
+ const ring=zone('vesper');
+ assert(!warning([ring]).inside);
+ assert(warning([ring],1.3).inside);
+ assert(!warning([ring],2.3).inside);
+ const i=indexAt(6.3,5);
+ const single=warning([ring],1.3).marked;
+ assert(!single[i+D*D]?.length);
+ const ink=0xff606060;
+ assert.equal(powerArt.warningPixel(single[indexAt(5,5)],5,5,ink),ink);
+ const red=powerArt.warningPixel(single[i],6.3,5,ink);
+ assert.notEqual(red,ink);
+ assert.equal(powerArt.warningPixel(warning([ring,ring]).marked[i],6.3,5,ink),red);
+ const covered=warning([ring],1.3,0,[],(o,p)=>p.x<6);
+ assert(!covered.inside&&!covered.marked[i]?.length);
+ assert(!warning([zone('the-astronomer')]).inside);
+ assert(warning([zone('the-astronomer')],0,1.2).inside);
+ assert(warning([zone('the-astronomer',.1)]).inside);
+ assert(!warning([zone('the-astronomer',.1)],0,1.2).inside);
+ assert(!warning([zone('the-astronomer',.6)]));
+ assert(warning([zone('thurible',.3)]).inside);
+ assert(!warning([zone('foreman',.1)]));
+ assert(!warning([zone('piston',.4)]).inside);
+ assert(warning([zone('piston',.4)],2).inside);
+ const tine={...center,angle:0,strike:{kind:'tine',age:-.3}};
+ assert(!warning([],2,0,[tine]).inside);
+ assert(warning([],2,.75,[tine]).inside);
+ assert(!warning([],3.1,.75,[tine]).inside);
+ assert(!warning([]));
+ console.log('Danger zones preserve cover, lower decks, timing, safe centers and gaps')
  const origin={kind:'piston',x:3,y:4,z:0};
  // Block the east half of the wave. No stroke should bridge that gap.
  sight=(o,p,h)=>{assert.equal(h,.18);return p.x<=o.x+1e-8};
@@ -781,6 +817,8 @@ require('./simulation.cjs')(`
 // An infinitesimal tilt selects the general projection without moving a
 // sampled texel. Compare both color and occlusion across camera changes.
 require('./simulation.cjs')(`
+ ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
+ const powerArt=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers);
  const W=550,H=360,ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})};
  let g;
  const tile=Uint32Array.from({length:8192},(_,i)=>0xff103000+i);
@@ -823,6 +861,11 @@ require('./simulation.cjs')(`
   for(const pitch of [0,-.24]){
    look=pitch;world();
    const bare=pixels.slice(),distances=depth.slice(),beforeSeed=seed;
+   zones=[{...site,kind:'the-widow',age:-.3}];
+   world();
+   assert.notDeepEqual(pixels,bare);
+   assert.deepEqual(depth,distances);
+   zones=[];world();assert.deepEqual(pixels,bare);
    bloodArt.stain(site,activeLevel);
    world();
    assert.equal(seed,beforeSeed);

@@ -251,9 +251,17 @@ export function createEnemyLighting(surface){
     g.globalAlpha=warning*strength;
     glow(px,py,reach*1.55,color.core+'a0')
    }
-   const core=a*(1+warning*.45);
+   const core=a*(1+warning*.72);
    g.globalCompositeOperation='source-over';g.globalAlpha=1;
-   g.fillStyle=color.core;
+   // The existing eye or weapon light sharpens just before the strike.
+   if(warning>.55){
+    g.globalAlpha=(warning-.55)*2;
+    g.fillStyle='#45101c';
+    g.fillRect(px-Math.floor(core*stretch/2)-1,py-Math.floor(core/2)-1,
+     Math.round(core*stretch)+2,Math.round(core)+2);
+    g.globalAlpha=1
+   }
+   g.fillStyle=warning>.55?'#fffbd1':color.core;
    g.fillRect(px-Math.floor(core*stretch/2),py-Math.floor(core/2),
     Math.max(1,Math.round(core*stretch)),Math.max(1,Math.round(core)))
   }

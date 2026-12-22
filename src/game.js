@@ -5115,11 +5115,11 @@ function profileCell(cells,idx){
 // Draw in the plane normal to travel, so a side view shows the spacing
 // between pulses and a head-on view shows the full width of the attack.
 // All edges use the world depth buffer, including the far side of a ring.
-function floorArc(o,r,start,arc,color,width,segment,n,z=.046){
+function floorArc(o,r,start,arc,color,width,segment,n,z=.025){
  let last;
  for(let i=0;i<=n;i++){
   const a=start+arc*i/n;
-  last=segment(last,o.x+cos(a)*r,o.y+sin(a)*r,o.z+z,color,width,.94)
+  last=segment(last,o.x+cos(a)*r,o.y+sin(a)*r,o.z+z,color,width,width<.02?.72:1)
  }
 }
 function projectRocketBurst(o,segment,project,compact){
@@ -5169,13 +5169,13 @@ function projectZone(o,segment,project,compact){
    const phase=offset?age:age-.55;
    if(phase<-.9||phase>=.1||!offset&&age<0)continue;
    const color=phase>=0?'#fffbd9':phase>-.19?'#ff6020':'#ffb52e';
-   for(const edge of [-.25,0,.25]){
+   for(const edge of phase<0?[-.25,.25]:[-.25,0,.25]){
     let last;
     for(let i=0;i<=24;i++){
      const along=i*.25-3,b=offset+edge;
      const pt={x:x+along*dx-b*dy,y:y+along*dy+b*dx,z};
      if(pt.x<0||pt.y<0||pt.x>=N||pt.y>=N||!sight(o,pt,.1)||abs(surfaceZ(pt.x,pt.y,activeLevel,z)-z)>.18){last=null;continue}
-     last=segment(last,pt.x,pt.y,z+.06,color,phase>=0?.16:edge?.035:.055,1);
+     last=segment(last,pt.x,pt.y,z+.025,color,phase>=0?.16:.04,1);
      if(!edge&&phase>=0&&i%2===0)project(pt,z+.64,1.28,items.fireball,{jet:true})
     }
    }
@@ -5186,7 +5186,7 @@ function projectZone(o,segment,project,compact){
   const inner=rule.inner||0,tint=inner?'#ceff38':'#ff2a42';
   if(inner)floorArc(o,inner,0,TAU,tint,.05,segment,n);
   floorArc(o,r,0,TAU,tint,.05,segment,n);
-  floorArc(o,inner+(r-inner)*clamp(1+age/rule.delay),0,TAU,'#fff797',.04,segment,n);
+  if(age<0)floorArc(o,inner+(r-inner)*clamp(-age/rule.delay),0,TAU,'#fff797',.014,segment,n);
   if(age>=0)for(let i=0;i<n;i++){
    const a=TAU*i/n,d=inner+(r-inner)*((i*7)%n)/n;
    project({x:x+d*cos(a),y:y+d*sin(a)},z+.4,.85,items.spires[i%3])
@@ -5196,7 +5196,7 @@ function projectZone(o,segment,project,compact){
  if(kind==='tally'||kind==='mintmaster'){
   const u=clamp(1+age/rule.delay);
   floorArc(o,r,0,TAU,'#ffc01b',.05,segment,n);
-  floorArc(o,r*(age<0?u:1-age/rule.duration),0,TAU,'#fff797',.034,segment,n);
+  if(age<0&&u>0)floorArc(o,r*(1-u),0,TAU,'#fff797',.014,segment,n);
   const height=age<0?.21+2.7*(1-u*u):.21;
   project(o,z+height,age<0?.65:1.3,activeLevel.art.coin,{aspect:age<0?1:1.6});
   return
@@ -5204,7 +5204,7 @@ function projectZone(o,segment,project,compact){
  if(kind==='whiteout'){
   if(age<0){
    const u=clamp(1+age/rule.delay);
-   floorArc(o,r,0,TAU,'#47dbff',.024,segment,10);
+   floorArc(o,r,0,TAU,'#47dbff',.032,segment,compact?12:20);
    for(let i=0;i<3;i++){
     const a=i*TAU/3,X=x+cos(a)*r,Y=y+sin(a)*r;
     project({x:X,y:Y},z+.29+.11*u,.19+.1*u,items.spires[i],{jet:true})
@@ -5249,7 +5249,7 @@ function projectStrike(p,segment,project,compact){
   for(let i=0;i<=30;i++){
    const {x,y}=at(i*.1,edge);
    if(blocksShot(x,y,z+.12))break;
-   last=segment(last,x,y,z+.08,'#ff3344',age<0?.024:.085,1)
+   last=segment(last,x,y,z+.025,'#ff3344',age<0?.04:.085,1)
   }
  }
  // The attack poses already include the claws, jaws, gauntlets and horns.
@@ -5531,6 +5531,8 @@ function renderView(m,look,quality,preparedCells,preview=false){
   (lanes??=[]).push(layout.art.tuskLane(p,wind,8*(duration-slow*(1-frostSpeed)),chargeClear));
   dynamic=true
  }
+ const danger=warmCells||arenaWaiting()?null:powerArt.groundWarnings(zones,players,m,hazards,attacks,cells,D,sight);
+ if(danger)dynamic=true;
  const {cycle,horizon,relic}=layout.art;
  const tick=floor(clock*8),beat=quality<.4?tick-(tick%2):tick;
  const wallMarks=stains?.walls.size?stains.walls:null;
@@ -5729,8 +5731,13 @@ function renderView(m,look,quality,preparedCells,preview=false){
   return shade(art[j],1/(1+t*f*.113)/128,floorLight[k]+flashes[k])
  }
  function floorPixel(cell,idx,t,ax,ay){
+  const x=viewX+t*ax,y=viewY+t*ay;
+  const color=surfacePixel(cell,idx,t,x,y),marks=danger&&danger.marked[idx];
+  return marks?.length?powerArt.warningPixel(marks,x,y,color):color
+ }
+ function surfacePixel(cell,idx,t,x,y){
   const {kind,top,plateArt}=cell;
-  const x=viewX+t*ax,y=viewY+t*ay,rift=floorRifts[cell.tileIndex];
+  const rift=floorRifts[cell.tileIndex];
   if(lanes&&!cell.ceiling)for(let i=0;i<lanes.length;i++){
    const pixel=lanes[i](x,y,top);
    if(pixel)return pixel
@@ -5890,7 +5897,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
       const height=cell.top-eye;
       // Resolve the texture once per run only when no overlay can
       // replace it. Stains, portals and attack lanes keep their full pass.
-      const bare=cell.plain&&!lanes&&!floorRifts[cell.tileIndex]&&!stains?.tiles[idx];
+      const bare=cell.plain&&!lanes&&!danger?.marked[idx]?.length&&!floorRifts[cell.tileIndex]&&!stains?.tiles[idx];
       const art=cell.floorArt??(cell.grate?grateArt:floorArt);
       do{
        const t=height/rises[y];
@@ -6142,22 +6149,28 @@ function renderView(m,look,quality,preparedCells,preview=false){
   if(dist(m,field)>.48)project(field,ground(field.x,field.y)+height/2,height,
     fieldArt[tier].frames[launchFrame],{lift:true,light:lifts[tier].color+'44',aspect:altar?.72:undefined})
  }
- function segment(last,x,y,z,tint,width,alpha,core='#fff5ff'){
+ function segment(last,x,y,z,tint,width,alpha,core='#fff5ff',warning=false){
   const point=camera.project((x-m.x)*cs+(y-m.y)*sn,(y-m.y)*cs-(x-m.x)*sn,z-eye);
   if(last&&point){
    const {X,Y,d}=point,px=floor((X+last.X)/2),py=floor((Y+last.Y)/2);
-   if(px>=0&&px<w&&py>=0&&py<h&&depthAt(px,py)>=d){
-    list.push({X,Y,d,s:f*width/d,stroke:{last,tint,alpha,core}})
+   // Test the depth at the screen midpoint. The far endpoint of a
+   // receding arc can lie behind the floor at its midpoint.
+   const middle=warning?2*d*last.d/(d+last.d):d;
+   if(px>=0&&px<w&&py>=0&&py<h&&depthAt(px,py)>=middle){
+    list.push({X,Y,d,s:f*width/d,stroke:{last,tint,alpha,core,warning}})
    }
   }
   return point
  }
+ function warningLine(last,x,y,z,tint,width,alpha,core){
+  return segment(last,x,y,z,tint,width,alpha,core,true)
+ }
  for(const p of players)if(!p.dead){
   if(p.laser)powerArt.projectLaser(p,segment,project,clock,meridian?'#4efbff':orchard?'#d8ff3b':mint?'#ffe442':undefined,orchard);
   if(p.torch)projectTorch(p,segment,project,quality<.4);
-  if(p.strike)projectStrike(p,segment,project,quality<.4)
+  if(p.strike)projectStrike(p,warningLine,project,quality<.4)
  }
- for(const o of zones)projectZone(o,segment,project,quality<.4);
+ for(const o of zones)projectZone(o,warningLine,project,quality<.4);
  for(const o of rocketBursts)projectRocketBurst(o,segment,project,quality<.4);
  for(const o of orbs){
   if(o.wave)powerArt.projectWave(o,segment,quality<.4,botRoles[veilId],waveRadius(o));
@@ -6220,6 +6233,14 @@ function renderView(m,look,quality,preparedCells,preview=false){
  if(stroke){
   const {last,tint,alpha,core}=stroke,size=clamp(s,.7,5);
   g.globalAlpha=alpha;
+  if(stroke.warning){
+   const width=clamp(s,1.9,3.8);
+   line(X,Y,last.X,last.Y,'#200c19',width+2);
+   line(X,Y,last.X,last.Y,tint,width);
+   if(width>=2.4)line(X,Y,last.X,last.Y,core,1);
+   g.globalAlpha=1;
+   continue
+  }
   if(quality>=.4)line(X,Y,last.X,last.Y,tint+'44',size*5);
   line(X,Y,last.X,last.Y,tint,size*2.35);
   line(X,Y,last.X,last.Y,core,size*.68);
@@ -6443,6 +6464,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   burn.addColorStop(0,'#ff00001e');burn.addColorStop(1,'#da0014ad');
   rect(0,0,w,H,burn);g.restore()
  }
+ if(!finish&&(danger?.inside||lanes?.some(lane=>lane(m.x,m.y,m.z,true))))powerArt.groundAlert(g,w/2,h*.51);
  if(!finish&&(!room||canGrapple))ready=hookTarget(m,look);
  if(!finish)reticle(w,h,hit>0&&(m.marker||'#ff3e1b'));
  if(!finish&&m.air&&m.gun===3&&m.charge>.1){

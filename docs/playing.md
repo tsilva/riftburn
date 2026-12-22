@@ -176,6 +176,8 @@ In solo and online play, enemies go after a visible player whose spawn shield is
 
 Swarm patrols climb the upper decks even when they lose sight of you. Watch the ledges. Swarm enemies can jump up 0.72 m, chargers 1.44 m, skirmishers 2.16 m and hunters 3.6 m. They need a clear takeoff and landing. Gunships can fly over cover.
 
+**Watch your footing.** Red shading shows where a ground attack can hit. A thin ring shrinks toward impact inside marked circles. Vesper’s center stays clear. A small warning triangle below the crosshair appears when you’re in the marked area, even if your weapon hides the floor.
+
 **Keep moving.** Running or strafing faster than 3 m/s reduces monster damage by 20%, with a brief grace period through turns. Stay within a meter of the same spot for 1.6 seconds and you lose that protection. Enemies close faster and shooters aim more tightly. Jumping straight up in place won’t shake them. This protection applies only to hits from monsters.
 
 Your spawn shield lasts 2.5 seconds or until you fire or swing your melee weapon. Bots give you time to react, and a single bot hit cannot defeat you at full health.

@@ -223,10 +223,11 @@ export function tuskLane(p,wind,range,clear){
   end=d
  }
  const crest=(1+p.strike.age/wind)*(end+1);
- return (u,v,height)=>{
+ return (u,v,height,inside=false)=>{
   if(Math.abs(height-z)>.66)return 0;
   const d=(u-x)*dx+(v-y)*dy,b=Math.abs((v-y)*dx-(u-x)*dy);
   if(d<.18||d>end||b>.7)return 0;
+  if(inside)return 1;
   const pulse=d<=crest&&d>crest-1?4096:0;
   const column=end-d<.08?42:Math.floor(b*64);
   return frostMarks[pulse+((d*64&63)<<6)+column]

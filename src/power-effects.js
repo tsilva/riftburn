@@ -215,7 +215,7 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
   for(let i=0;i<=steps;i++){
    const t=range*i/steps;
    last=segment(hot||i%3?last:null,p.x+dx*t,p.y+dy*t,p.z+.54+slope*t,tint,
-    hot?.047*fade:.006,hot?fade:.38+.42*charge)
+    hot?.047*fade:.012,hot?fade:.65+.35*charge,'#fff5ff',!hot)
   }
   if(hot)project({x:p.x+dx*range,y:p.y+dy*range},p.z+.54+slope*range,.64*fade,prism)
  }
@@ -363,6 +363,103 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
   }));
   return g.canvas
  });
+ // Index only the floor cells touched by an attack. The same coordinates
+ // drive both camera angles, including the floor underneath a bridge.
+ const marked=[],touched=[];
+ function groundWarnings(zones,players,viewer,hazards,attacks,cells,D,sight){
+  for(const i of touched)marked[i].length=0;
+  touched.length=0;
+  let inside=false;
+  function stamp(o,reach,low,high,clearance,heat,contains){
+   function exposed(p){
+    const h=p.z-o.z;
+    return h>=low&&h<=high&&sight(o,p,clearance)
+   }
+   if(!inside&&viewer!==o&&viewer!==o.owner&&!viewer.dead&&
+      contains(viewer.x-o.x,viewer.y-o.y)&&exposed(viewer))inside=true;
+   const left=max(0,Math.floor((o.x-reach)*2)),right=min(D-1,Math.floor((o.x+reach)*2));
+   const top=max(0,Math.floor((o.y-reach)*2)),bottom=min(D-1,Math.floor((o.y+reach)*2));
+   const area={x:o.x,y:o.y,heat,contains};
+   for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
+    const i=x+y*D,cell=cells[i];
+    for(let layer=0;layer<=(cell.lower?1:0);layer++){
+     const z=layer?cell.lower.top:cell.top;
+     if(!exposed({x:x*.5+.25,y:y*.5+.25,z}))continue;
+     const index=i+layer*D*D,list=marked[index]??=[];
+     if(!list.length)touched.push(index);
+     list.push(area)
+    }
+   }
+  }
+  for(const o of zones){
+   const {kind,age}=o,rule=hazards[kind],r=rule.radius;
+   if(kind==='the-astronomer'){
+    const a=Math.atan2(o.y-o.fromY,o.x-o.fromX),dx=cos(a),dy=sin(a);
+    const outer=age<0,phase=outer?age:age-.55;
+    if(phase<-.9||phase>=0)continue;
+    stamp(o,r,-.18,.18,.1,clamp(1+phase/(outer?.9:.55)),(x,y)=>
+     Math.abs(x*dx+y*dy)<=3&&Math.abs(Math.abs(x*dy-y*dx)-(outer?1.2:0))<=.25);
+    continue
+   }
+   if(kind==='piston'){
+    const front=r*age/rule.duration;
+    stamp(o,min(r,front+.22),-.35,rule.height,.18,1,(x,y)=>
+     Math.abs(Math.sqrt(x*x+y*y)-front)<=.22&&x*x+y*y<=r*r);
+    continue
+   }
+   // Only burning ground continues to hurt after a stationary strike lands.
+   if(age>=0&&kind!=='thurible')continue;
+   const inner=rule.inner||0;
+   stamp(o,r,-.35,rule.height,.54,clamp(1+age/rule.delay),(x,y)=>{
+    const d=x*x+y*y;
+    return d>=inner*inner&&d<=r*r
+   })
+  }
+  for(const p of players){
+   if(p.dead||!p.strike||p.strike.age>=0)continue;
+   const {kind,age}=p.strike;
+   if(kind!=='tine'&&kind!=='striker'&&kind!=='pendulum'&&kind!=='penitent'&&kind!=='bellows')continue;
+   const dx=cos(p.angle),dy=sin(p.angle),heat=clamp(1+age/attacks[kind][0]);
+   if(kind==='tine'||kind==='striker'){
+    const tine=kind==='tine',length=tine?3:1.38;
+    stamp(p,length+1,-.65,.65,.54,heat,(x,y)=>{
+     const along=x*dx+y*dy,side=Math.abs(x*dy-y*dx);
+     return along>=0&&along<=length&&(tine?Math.abs(side-.75)<=.25:side<.46)
+    })
+   }else{
+    const sweep=kind==='pendulum',blast=kind==='bellows';
+    const radius=sweep?2.4:blast?5.8:1.1,limit=sweep?.5:blast?.86:.24;
+    stamp(p,radius,blast?-2.3:sweep?-.57:-.65,sweep?.35:blast?.18:.65,sweep?.35:.54,heat,(x,y)=>{
+     const d=x*x+y*y;
+     return d<=radius*radius&&x*dx+y*dy>=Math.sqrt(d)*limit
+    })
+   }
+  }
+  return touched.length||inside?{marked,inside}:null
+ }
+ // Blend once even in overlapping volleys. Keep the floor relief visible
+ // and give the nearest deadline priority without pulsing the whole scene.
+ function warningPixel(list,x,y,color){
+  let heat=-1;
+  for(let i=0;i<list.length;i++){
+   const a=list[i];
+   if(a.heat>heat&&a.contains(x-a.x,y-a.y))heat=a.heat
+  }
+  if(heat<0)return color;
+  const amount=.24+.19*heat,keep=1-amount;
+  return 0xff000000|((color&255)*keep+255*amount)|
+   ((((color>>8)&255)*keep+31*amount)<<8)|((((color>>16)&255)*keep+52*amount)<<16)
+ }
+ function groundAlert(g,x,y){
+  // Keep the underfoot warning distinct from directional hit arrows.
+  g.save();g.translate(Math.round(x),Math.round(y)+22);
+  for(const [color,r] of [['#210c17',9],['#ff532d',7.5],['#ffea96',6]]){
+   g.beginPath();g.moveTo(0,-r);g.lineTo(r,r*.68);g.lineTo(-r,r*.68);
+   g.fillStyle=color;g.fill()
+  }
+  g.fillStyle='#280e1a';g.fillRect(-1,-3,2,4);g.fillRect(-1,2,2,1);
+  g.restore()
+ }
  function projectStomp(o,rule,segment,project,compact,sight){
   const {x,y,z,age}=o,r=rule.radius*clamp(age/rule.duration);
   const flash=clamp(1-age/.2),fade=clamp((rule.duration-age)*9);
@@ -411,23 +508,18 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
   let edge,inner;
   for(let i=0;i<=count;i++){
    const a=tau*i/count,dx=r*cos(a),dy=r*sin(a);
-   const heat=.5+.5*sin(i*7-time*16);
-   edge=segment(edge,x+dx,y+dy,z+.04,tint,.018+.014*heat,.9,'#ffdd77');
+   edge=segment(edge,x+dx,y+dy,z+.025,tint,.04,1,'#fff4be');
    if(warning){
-    if(i<count&&i%(count/16)===0){
+    if(i<count&&i%(count/4)===0){
      const height=.36+.14*fuse+.072*sin(a*7+time*8);
      project({x:x+dx,y:y+dy},z+height,.1+.07*fuse+.033*cos(a*5-time*12),sparks[holy?1:bomb?0:2],{jet:true})
     }
-    inner=segment(inner,x+dx*(1-fuse),y+dy*(1-fuse),z+.04,'#ffde82',.014,.86,'#fff2bb');
-    if(holy&&i%(count/8)===0&&i<count){
-     const start=segment(null,x+dx,y+dy,z+.04);
-     segment(start,x+r*cos(a+3*tau/8),y+r*sin(a+3*tau/8),z+.04,tint,.012,.76,'#ffdd77')
-    }
+    inner=segment(inner,x+dx*(1-fuse),y+dy*(1-fuse),z+.025,'#ffde82',.014,.68,'#fff2bb');
    }
   }
   // The floor can be below the view. Lift embers to eye level along
   // the perimeter so someone standing inside still sees the warning.
-  for(let i=0;i<count;i++){
+  for(let i=0;i<count;i+=warning?4:2){
    const u=(time*1.65+i*.618)%1,a=tau*i/count+.07*sin(i*7)+.035*sin(i+u*5);
    const h=.05+u*(warning?.42+.28*fuse:holy?2.8:.94);
    project({x:x+r*cos(a),y:y+r*sin(a)},z+h,.012+.025*sin(PI*u),null,
@@ -455,6 +547,6 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
    }
   }
  }
- return {marks,aura,cloak,overlay,windup,shotTrail,drawTrail,projectWave,projectLaser,projectFire,projectStomp,cinder,
+ return {groundWarnings,warningPixel,groundAlert,marks,aura,cloak,overlay,windup,shotTrail,drawTrail,projectWave,projectLaser,projectFire,projectStomp,cinder,
   plasmaFrame,filaments,plasmaBurst}
 }
