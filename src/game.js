@@ -5,7 +5,7 @@ import {renderScale,depthLookup} from './render-scale.js';
 import {enemyTiers,weaponTiers,combatRoster,collection} from './combat-catalog.js';
 import {touchControls} from './touch.js';
 import {drawControlPrompt} from './control-prompt.js';
-import {connectRoom,readHighScores,inviteCode} from './room.js';
+import {readHighScores,inviteCode} from './lobby.js';
 import {tintedSprites} from './tinted-sprites.js';
 import {rosterLoader,decodeSheet} from './match-art.js';
 import {matchLoader} from './match-loader.js';
@@ -7501,11 +7501,12 @@ async function prepareScenery(level){
 }
 // A standalone link can start on a named arena without changing rotation.
 const openingMap=offline?Math.max(0,layouts.findIndex(layout=>location.hash==='#'+layout.sheet)):0;
-let drawRecap;
+let drawRecap,connectRoom;
 const match=matchLoader(async()=>{
  const view=import('./weapon-view.js');
  // Warm the address book in parallel with shared art, before matchmaking.
  const index=offline?null:import('./media.js');
+ const network=offline?null:import('./room.js');
  const audio=window.AudioContext?import('./match-audio.js'):null;
  const art=import('./power-effects.js');
  // Restore the compact atlas to the mockup's coordinates once, before
@@ -7521,9 +7522,10 @@ const match=matchLoader(async()=>{
  const gates=playerImage(import('./portals.webp?inline')).then(portalPixels);
  const suits=offline?null:import('./suits-play.webp?inline').then(m=>decodeSheet(m.default));
  const angles=offline?null:playerSheet(import('./avatars/originals.webp?inline'),40);
- const [effects,body,turns,renderer,visuals,sheet,gatePixels,launchSheet,environmentArt,relicSheet,bronze]=await Promise.all([
-  audio,suits,angles,view,art,loot,gates,launch,import('./environments.js'),relics,bronzeArt,loadPilots(),loadRoster.arsenal(),index
+ const [effects,body,turns,renderer,visuals,sheet,gatePixels,launchSheet,environmentArt,relicSheet,bronze,transport]=await Promise.all([
+  audio,suits,angles,view,art,loot,gates,launch,import('./environments.js'),relics,bronzeArt,network,loadPilots(),loadRoster.arsenal(),index
  ]);
+ connectRoom=transport?.connectRoom;
  scenery=environmentArt;
  Object.assign(items,scenery.attackArt(surface));
  ({rocketNose,rocketMotor}=items);
@@ -7981,7 +7983,7 @@ function drawHomePanel(){
 function drawMenu(){
  // A direct invitation can go straight into a private match without ever
  // showing the leaderboard or loading its character portraits.
- if(connectRoom&&!records&&page==='home'&&!joinDialog.open&&!loading.open)loadRecords();
+ if(!offline&&!records&&page==='home'&&!joinDialog.open&&!loading.open)loadRecords();
  buttons=[];g=ctx;menuTransform=null;
  if(page==='end')return drawResults(max(1,Math.ceil(recapTime)));
  if(page==='pause'||((page==='options'||page==='controls')&&from==='pause')){world();rect(0,0,W,H,'#0e060ade')}

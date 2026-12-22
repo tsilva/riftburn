@@ -53,7 +53,7 @@ with full transfer. Never fall back to an older workflow without a purge.
 The menu fetches its confirmation sample on first audible cursor movement or selection. The offline build embeds it.
 The menu preloads one WebP cover. The preload and game use the same
 800 CSS pixel breakpoint. The game starts with the opening layout and a
-small index of the rotation. Opening the player setup dialog prepares the weapon
+small index of the rotation. Opening the map or player setup dialog loads the multiplayer connection code and prepares the weapon
 renderer, arsenal, suits, scenery generators, effects, audio and media index. Only visible
 character choices need preview canvases. High scores reuse the idle previews
 on double-resolution canvases, separate from the main menu's pixel grid.

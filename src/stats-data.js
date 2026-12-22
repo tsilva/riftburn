@@ -1,4 +1,4 @@
-import {endpoint} from './room.js';
+import {endpoint} from './lobby.js';
 import {allowedName} from './nicknames.js';
 import roster from '../image-assets/avatars/roster.json' with {type:'json'};
 

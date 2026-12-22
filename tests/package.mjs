@@ -48,7 +48,7 @@ const sheets=[...new Set(arenas.flatMap(a=>[a.sheet+'-art',a.sheet+'-gate'])),'f
 const layouts=[];
 for(let i=1;i<arenas.length;i+=8)layouts.push('virtual_riftburn-layouts-'+i);
 const shared=['pilots','suits-play','kings-arsenal','collectibles','portals','launch','landmarks','bronze-hud'];
-const lazy=['stats','media','menu',...shared,...players,...sheets,...tracks,...layouts,'weapon-view','match-audio','countdown','rotation-art','power-effects','environments','prod'];
+const lazy=['stats','room','media','menu',...shared,...players,...sheets,...tracks,...layouts,'weapon-view','match-audio','countdown','rotation-art','power-effects','environments','prod'];
 const assetCount=5+lazy.length;
 for (const n of [assetCount,0]){
  const receipt=await publishSiteAssets(pub,project,digest,fake,async()=>'fixture',{mode:'storage'});
@@ -128,7 +128,7 @@ const bytesFor=async names=>{
  }
  return size
 };
-const matchBytes=await bytesFor([...shared,'media','originals','match-audio','weapon-view','power-effects','environments']);
+const matchBytes=await bytesFor([...shared,'room','media','originals','match-audio','weapon-view','power-effects','environments']);
 assert(matchBytes<1600000,'Keep shared match transfers below 1.6 MB');
 console.log('Shared match bytes',matchBytes);
 assert(!/user-scalable=no|maximum-scale=1/.test(html));
