@@ -8,7 +8,7 @@ export {createBlood} from './blood.js';
 export {drawCable} from './grapple-view.js';
 export {createEnemyLighting} from './enemy-light.js';
 export {combatHints,drawCombatHud,drawMeters,highlightEnemy,bloodSplash} from './combat-hints.js';
-export {badgeAnchor,badgeBoxes,badgeLoadout} from './badges.js';
+export {badgeAnchor,badgeBoxes,badgeLoadout,markerOpacity,traceFighter} from './badges.js';
 export {launchArt} from './launch-art.js';
 
 export function createCathedral({paint,rect,poly,gradient,line,bevel,glow,circ,stud,rng,skull,rgb,clamp}){

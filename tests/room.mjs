@@ -1094,6 +1094,18 @@ test('private arenas keep only connected players across late joins, departures a
   }
 });
 
+test('foreground markers fade for visible fighters without revealing anyone behind cover',async()=>{
+  const {markerOpacity}=await import('../src/badges.js');
+  const fighter={X:100,Y:90,s:50,d:8};
+  const sample=(x,depth=Infinity,actors=[fighter])=>markerOpacity(x,90,40,30,actors,()=>depth,320,180);
+  assert.equal(sample(100,5),1);
+  assert.equal(sample(100,Infinity,[]),1);
+  assert.equal(sample(150),1);
+  assert(sample(100)>0&&sample(100)<.5);
+  assert(sample(100)<sample(130)&&sample(130)<1);
+  assert.equal(sample(100,Infinity,[fighter,{...fighter,X:130}]),sample(100))
+});
+
 test('badges stay legible at range, stack and disappear behind cover',async()=>{
   const {badgeAnchor,badgeBoxes}=await import('../src/badges.js');
   const w=640,h=310,depth=new Float32Array(w*h).fill(100);

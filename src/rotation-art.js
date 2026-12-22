@@ -306,11 +306,24 @@ export function createMint(sheet,surface){
 // The top strip spans one quarter turn. The lower atlas holds the nine
 // Orchard materials at left and the transparent crown at right.
 export function createOrchard(sheet,surface){
+ // Keep the bright bone and saturated reds for the living monsters. Grade
+ // bark, tiles and sky once at load time, preserving canopy transparency.
+ function sceneryPixels(g){
+  const {width,height}=g.canvas;
+  const data=g.getImageData(0,0,width,height).data;
+  for(let i=0;i<data.length;i+=4){
+   const gray=(data[i]+2*data[i+1]+data[i+2])*.25;
+   data[i]=data[i]*.43+gray*.19+15;
+   data[i+1]=data[i+1]*.43+gray*.19+12;
+   data[i+2]=data[i+2]*.43+gray*.19+24
+  }
+  return new Uint32Array(data.buffer)
+ }
  function sample(w,h,draw){
   const g=surface(w,h);
   g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   draw(g);
-  return new Uint32Array(g.getImageData(0,0,w,h).data.buffer)
+  return sceneryPixels(g)
  }
  const horizon=sample(1536,256,g=>{
   g.fillStyle='#484e19';g.fillRect(0,0,1536,54);
@@ -353,7 +366,7 @@ export function createOrchard(sheet,surface){
  const trees=[];
  function planter(g,base,width,height){
   const {width:w,height:h}=g.canvas;
-  const pixels=new Uint32Array(g.getImageData(0,0,w,h).data.buffer);
+  const pixels=sceneryPixels(g);
   return (x,y,axis)=>trees.push({x,y,base,width,height,axis,w,h,pixels})
  }
  // Two fixed arches meet at the heart, one over each approach.

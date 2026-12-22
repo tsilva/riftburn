@@ -45,3 +45,43 @@ export function badgeLoadout(g,x,y,w,actor,paint,armor,art,tier,avatar=actor.sui
   g.drawImage(gun,x+w-19,y+7,17,9)
  }else g.drawImage(gun,x+w-24,y+3,22,12)
 }
+
+// The list is drawn back to front. Let a fighter show through a nearer
+// pickup or lift, with a soft transition as the two silhouettes cross.
+export function markerOpacity(X,Y,wide,s,fighters,depthAt,w,h){
+ const {abs,min,max}=Math;
+ let overlap=0;
+ for(const p of fighters){
+  const across=wide*.5+p.s*.33-abs(X-p.X),down=s*.5+p.s*.4-abs(Y-p.Y);
+  const amount=min(across,down)/max(1,min(s,p.s)*.45);
+  if(amount<=overlap||!badgeAnchor(p.X,p.Y,p.s,p.d,depthAt,w,h))continue;
+  overlap=amount;
+  if(overlap>=1)break
+ }
+ return 1-.64*min(1,overlap)
+}
+// Trace the posed silhouette inside the same depth clip as the fighter.
+// One scratch mask also works for pilots, whose pose canvases are recycled.
+let fighterMask;
+export function traceFighter(g,pose,X,Y,wide,s,pilot){
+ const {min,max,round}=Math;
+ const x=round(X-wide*.5),y=round(Y-s*.5),w=max(1,round(wide)),h=max(1,round(s));
+ const mask=fighterMask??=document.createElement('canvas').getContext('2d');
+ if(mask.canvas.width<pose.width)mask.canvas.width=pose.width;
+ if(mask.canvas.height<pose.height)mask.canvas.height=pose.height;
+ const mw=min(w,pose.width),mh=min(h,pose.height);
+ mask.globalCompositeOperation='copy';
+ mask.imageSmoothingEnabled=false;
+ mask.drawImage(pose,0,0,mw,mh);
+ mask.globalCompositeOperation='source-in';
+ function edge(color,r){
+  mask.fillStyle=color;
+  mask.fillRect(0,0,mw,mh);
+  g.drawImage(mask.canvas,0,0,mw,mh,x-r,y,w,h);
+  g.drawImage(mask.canvas,0,0,mw,mh,x+r,y,w,h);
+  g.drawImage(mask.canvas,0,0,mw,mh,x,y-r,w,h);
+  g.drawImage(mask.canvas,0,0,mw,mh,x,y+r,w,h)
+ }
+ edge('#200f21',2);
+ edge(pilot?'#9aeaff':'#ffdbb0',1)
+}

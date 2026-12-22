@@ -5507,6 +5507,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   floorRifts[floor(x)+floor(y)*N]=rift
  }
  const ice=layout.theme===1,mill=layout.theme===2,mint=layout.theme===3,orchard=layout.theme===4,meridian=layout.theme===5;
+ const detailed=mint||orchard||meridian;
  let lanes;
  if(ice&&!warmCells&&!arenaWaiting())for(const p of players){
   if(p.dead||p.strike?.kind!=='tusk'||p.strike.age>=0)continue;
@@ -5598,12 +5599,12 @@ function renderView(m,look,quality,preparedCells,preview=false){
   ray.base=surfaceHeights[(y>>2)*D+(x>>2)];
   // Leeward faces already get the reduced directional term.
   ray.shadow=facing<0?ray.base:shadowLine[k];
-  ray.v=meridian||orchard||mint?(facing<0?1.14:side?1.22:1.33)/(1+d*.043)/128:
+  ray.v=detailed?(facing<0?.95:side?1.04:1.15)/(1+d*.079)/128:
    (facing<0?.59:side?.82:1.04)/(1+d*.092)/128;
   // At touch resolution the light bands alone supply distance contrast.
   // Reserve the extra color blend for larger scenery buffers.
-  ray.fade=!meridian&&!orchard&&!mint&&d>7&&quality>.4?(d>13?2:1):0;
-  if(!meridian&&!orchard&&!mint&&d>7){
+  ray.fade=!detailed&&d>7&&quality>.4?(d>13?2:1):0;
+  if(!detailed&&d>7){
    // Fade long walls toward the local skylight in two distinct bands.
    ray.lt=((ray.lt&0x3feffbfe)>>>1)+(d>13?0x0380bc2a:0x0430fc3c)
   }
@@ -5658,7 +5659,11 @@ function renderView(m,look,quality,preparedCells,preview=false){
   let c=ray.col[at];
   if(ray.damage)c=ray.damage[at]||c;
   if(ray.blood)c=bloodTints[(ray.blood[at>>2]>>((at&3)*2))&3]||c;
-  if(cell.emissive&&(ice?((c>>8)&255)>210:(c&255)>178&&((c>>16)&255)<94))return c;
+  if(cell.emissive&&(ice?((c>>8)&255)>210:(c&255)>178&&((c>>16)&255)<94)){
+   // Keep the windows self-lit but below the highlights on living actors.
+   // Portal pixels above retain their full brightness.
+   return detailed?c:shade(c,.74/128,neutralLight)
+  }
   if(ray.fade){
    const gray=(((c&255)+2*((c>>8)&255)+((c>>16)&255))>>2)*0x010101;
    const mix=((c&0xfefefe)+(gray&0xfefefe))>>>1;
@@ -6056,7 +6061,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  }
  if(powerDrop?.x!=null){
   const d=powerDrop;
-  project(d,ground(d.x,d.y)+.65+.09*sin(clock*3.6),.82+.035*sin(clock*5),collectibles.orbs[d.kind],{pickup:powers[d.kind].color,spark:2,shadow:true})
+  project(d,ground(d.x,d.y)+.65+.09*sin(clock*3.6),.82+.035*sin(clock*5),collectibles.orbs[d.kind],{pickup:powers[d.kind].color,orb:true,shadow:true})
  }
  // Hand the close-up back to the world over the same fade interval.
  if(stains)for(const p of stains.launched){
@@ -6102,21 +6107,24 @@ function renderView(m,look,quality,preparedCells,preview=false){
   if(d.until&&d.until-clock<2&&floor(clock*6)%2)continue;
   const z=d.z??ground(d.x,d.y);
   if(d.k==='w'){
-   project(d,z+.41+.045*sin(clock*3+d.x),.56,pickupSprites[d.gun][floor(clock*10+d.x)&7],{pickup:tierColors[rank(d.gun)-1],spark:1,shadow:true});
+   const weaponSlot=rank(d.gun);
+   project(d,z+.41+.045*sin(clock*3+d.x),.56,pickupSprites[d.gun][floor(clock*10+d.x)&7],{pickup:tierColors[weaponSlot-1],weaponSlot,shadow:true});
    continue
   }
   const ammo=d.k==='i',image=ammo?collectibles.ammo[d.gun]:collectibles[d.k];
   const pickup=ammo?ammoColors[d.gun]:supplyColors[d.k];
   const age=d.until?enemyDropLife+clock-d.until:1;
   const pop=age<.45 ? .34*sin(age*Math.PI/.45) : 0;
-  project(d,z+.22+pop+.035*sin(clock*3+d.x),d.until ? .27 : ammo ? .35 : .31,image,{pickup,shadow:true})
+  const icon=ammo?mapAmmo[d.gun]:mapItems[d.k];
+  const useful=ammo?needsAmmo(m,d.gun):d.k==='h'?m.hp<100:m.armor<armorCap;
+  project(d,z+.22+pop+.035*sin(clock*3+d.x),d.until ? .27 : ammo ? .35 : .31,image,{pickup,icon,useful,shadow:true})
  }
  for(const [x,y,tier] of layout.fields){
   // Keep the central lift's three chevrons below the king's face.
   const altar=layout.theme===0&&tier===3;
   const field=travel[x+y*N],height=orchard&&tier===3?.65:altar?1.46:1+tier*.28;
   if(dist(m,field)>.48)project(field,ground(field.x,field.y)+height/2,height,
-    fieldArt[tier].frames[launchFrame],{light:lifts[tier].color+'44',aspect:altar?.72:undefined})
+    fieldArt[tier].frames[launchFrame],{lift:true,light:lifts[tier].color+'44',aspect:altar?.72:undefined})
  }
  function segment(last,x,y,z,tint,width,alpha,core='#fff5ff'){
   const point=camera.project((x-m.x)*cs+(y-m.y)*sn,(y-m.y)*cs-(x-m.x)*sn,z-eye);
@@ -6182,26 +6190,29 @@ function renderView(m,look,quality,preparedCells,preview=false){
    }
   }
  }
- if(!ice&&!mint&&!orchard&&!meridian)for(let p of torches)project(p,(p.z??ground(p.x,p.y))+(p.z<0?.65:.96),.78,flames[floor(clock*9+p.y)%6],{light:'#ff68167a'});
+ if(!ice&&!detailed)for(let p of torches)project(p,(p.z??ground(p.x,p.y))+(p.z<0?.65:.96),.65,flames[floor(clock*9+p.y)%6],{decoration:true,light:'#ff68164a'});
  if(quality>=.4){
   const vents=mill?torches:layout.art.vents;
   for(let i=0;i<vents.length;i++){
    const p=vents[i],d=(p.x-m.x)**2+(p.y-m.y)**2;
    if(d<2||d>(quality<=.4?25:64))continue;
    const size=ice?.6:mill?1.12:.45;
-   project(p,ground(p.x,p.y)+size*.5,size,layout.art.plumes[(beat+i)&7],{aspect:ice?3:1.33})
+   project(p,ground(p.x,p.y)+size*.5,size,layout.art.plumes[(beat+i)&7],{decoration:true,aspect:ice?3:1.33})
   }
  }
- for(let i=0;i<(mint?0:ice?470:240);i+=quality<=.4?3:1){
+ // Keep weather specks out of the near field where they resemble shots.
+ for(let i=0;i<(mint?0:ice?210:orchard?100:120);i+=quality<=.4?3:1){
   const x=1+(i*79.34)%(N-2),y=1+(i*21.127)%(N-2);
+  if(abs(m.x-x)>=7||abs(m.y-y)>=7||(m.x-x)**2+(m.y-y)**2<4)continue;
   const z=orchard?5-(i*.478+clock*.61)%5:ice?4-(i*.478+clock*.79)%4:(i*.478+clock*.33)%3;
-  if(abs(m.x-x)<7&&abs(m.y-y)<7)project({x:x+(ice?.38:.14)*sin(clock+i),y},z,orchard?.046:ice?.022:.012,null,{color:meridian?'#ffcd68':orchard?i%2?'#ff3a22':'#b30a28':ice?'#d7faffdb':i%2?'#ff8b38bc':'#ff421c9f'})
+  const color=meridian?'#ffcd6888':orchard?i%2?'#ea69478c':'#b30a288c':ice?'#d7faff88':i%2?'#ff8b3880':'#ff421c70';
+  project({x:x+(ice?.38:.14)*sin(clock+i),y},z,orchard?.024:ice?.017:.012,null,{color})
  }
  // Keep close-up fragments from covering the reward as they pass the eye.
  for(let p of particles)project(p,p.z,p.size,null,{color:p.c,fragment:true,blood:p.blood});
  list.sort((a,b)=>a.landmark?-1:b.landmark?1:b.d-a.d);
  g.save();g.beginPath();g.rect(0,0,w,H);g.clip();
- for(let {X,Y,s,d,img,q,corpse,half,light,pickup,spark,landmark,pillar,shadow,color,blood,aspect,baseY,plasma,stroke,rocket,rift,blast} of list){
+ for(let {X,Y,s,d,img,q,corpse,half,light,pickup,lift,decoration,orb,weaponSlot,icon,useful,landmark,pillar,shadow,color,blood,aspect,baseY,plasma,stroke,rocket,rift,blast} of list){
  if(stroke){
   const {last,tint,alpha,core}=stroke,size=clamp(s,.7,5);
   g.globalAlpha=alpha;
@@ -6260,6 +6271,8 @@ function renderView(m,look,quality,preparedCells,preview=false){
   img=model(suitArt,visibleSuit(actor),angle,pose.anim??0,pose.air,shot,paint,gun,left?-1:1,actor,pose)
  }
  if(clip)g.clip();
+ const opacity=pickup||lift||decoration?scenery.markerOpacity(X,Y,wide,s,fighters,depthAt,w,H):1;
+ if(opacity<1)g.globalAlpha=opacity;
  // Fade out near the eye when the camera turns through its own trail.
  if(plasma!=null)g.globalAlpha=plasma*clamp(h/s);
  if(landmark)g.globalAlpha=landmark;
@@ -6284,22 +6297,20 @@ function renderView(m,look,quality,preparedCells,preview=false){
  if(q&&q.immune>0)g.globalAlpha=.5+sin(clock*24)*.25;
  if(pickup){
   // Leave the painted face clear. Keep the halo inside the wall mask.
-  if(spark===2)glow(X,Y,s*1.15,pickup+'ba');
+  if(orb)glow(X,Y,s*.91,pickup+'91');
+  else if(useful===false)g.globalAlpha*=.64;
   else if(s>9&&quality>=.4)glow(X,Y,s*.74,pickup+'65');
-  if(spark&&s>8){
-   const dot=max(1,round(s*.045));
-   for(let i=0;i<spark*3;i++){
-    const t=(i*.382+beat*.0625)%1;
-    const x=X+cos(t*TAU)*wide*.52,y=Y+s*(.54-t);
-    rect(x,y,dot,dot,pickup);
-    if(t>.42&&t<.62){rect(x-dot,y,3*dot,dot,bone);rect(x,y-dot,dot,3*dot,bone)}
-   }
-  }
-  if(s<img.height){g.imageSmoothingEnabled=true;g.imageSmoothingQuality='medium'}
+  // Use the minimap silhouette in place of unreadably small painted art.
+  if(icon&&s<13)img=icon;
+  else if(s<img.height){g.imageSmoothingEnabled=true;g.imageSmoothingQuality='medium'}
  }else if(blast||stunned){
   g.filter=scenery.highlightEnemy(g,glow,drawSprite,img,X,Y,wide,s,viewTime,blast,stunned,q===focus);
  }
  if(!blast&&!stunned){
+  if(q&&q.immune<=0&&!powerKind){
+   const pose=q.peer?img:drawEnemy.prepare(img,layout.theme);
+   scenery.traceFighter(g,pose,X,Y,wide,s,q.peer)
+  }
   if(chilled(q))g.filter='grayscale(1) sepia(1) hue-rotate(155deg) saturate(4)';
   else if(q?.windup>0)g.filter='brightness(180%) saturate(180%)';
   else if(q&&q.hurt>(q.peer?0:.07))g.filter='brightness(180%)';
@@ -6308,6 +6319,14 @@ function renderView(m,look,quality,preparedCells,preview=false){
  if(q&&!q.peer)brow=drawEnemy(g,img,layout.theme,q,viewTime,X,Y,wide,s,glow);
  else if(rocket)drawRocket(img,X,Y,s,rocket);
  else drawSprite(img,X,Y,wide,s);
+ if(weaponSlot&&s>22){
+  // Keep the number attached to the gun and out of a fighter's way.
+  const x=round(X+wide*.31),y=round(Y+s*.25);
+  g.globalAlpha=clamp((s-22)/10)*clamp((opacity-.6)/.4);
+  rect(x-5,y-6,11,13,ink);
+  rect(x-4,y+5,9,1,pickup);
+  txt(weaponSlot,x,y-4,1,bone,'center',1)
+ }
  if(powerKind)powerArt.aura(g,img,powerKind,X,Y,wide,s,viewTime);
  if(q&&!room){
   // Damage accumulates on the visible sprite, inside the wall mask.
@@ -6330,7 +6349,11 @@ function renderView(m,look,quality,preparedCells,preview=false){
  let center=depthAt(floor(X),floor(Y));
  if(q)fighters.push({X,Y,s,d,q});
  if(X>=0&&X<w&&Y>=0&&Y<h&&center>=d){
-  if(light&&(quality>=.4||q||s>=16))glow(X,Y-s*.1,min(s*1.1,h*.54),light);
+  if(light&&(quality>=.4||q||s>=16)){
+   g.globalAlpha=opacity;
+   glow(X,Y-s*.1,min(s*1.1,h*.54),light);
+   g.globalAlpha=1
+  }
   if(q&&(!room||q.stagger>clock||q.exposed>clock)){
    const label=stunned?'STUNNED':q.charging>clock?weaponNames[1]+' TO CANCEL':q.exposed>clock?'EXPOSED':'';
    if(label)heavy(label,X,max(1,Y-s*.6-10),1,gold,'center');
@@ -6594,11 +6617,14 @@ function drawDrop(p,h){
  // Stay below the map and clear the crosshair when facing the drop.
  const edge=clamp((178-min(x,W-x))/31);
  const y=round(h*.51-53+edge*53);
- const accent=powers[powerDrop.kind].color,paper='#fff6d7';
- rect(x-26,y-11,52,22,'#1b0309ee');
- rect(x-26,y-11,52,1,accent);
- txt(distance+'M',x+6,y-5,1.5,paper,'center',1);
- const u=x-17;
+ const {kind}=powerDrop,accent=powers[kind].color,paper='#fff6d7';
+ // Use the existing compass marker. Keep it compact near the edge arrows.
+ const extra=side||edge?0:kind.length*6+5,half=26+round(extra/2);
+ rect(x-half,y-11,half*2,22,'#1b0309ee');
+ rect(x-half,y-11,half*2,1,accent);
+ if(extra)txt(kind,x-half+19,y-3,1,paper);
+ txt(distance+'M',x+half-20,y-5,1.5,paper,'center',1);
+ const u=x-half+9;
  poly(accent,u,y-7,u+6,y,u,y+7,u-6,y);
  poly(paper,u,y-3,u+3,y,u,y+3,u-3,y);
  const dx=side,dy=side?0:z>1?-1:1;
@@ -6817,10 +6843,8 @@ const mapAmmo=[
 ].map((rows,k)=>mapIcon(rows,ammoColors[k]));
 const mapGuns=tierColors.map(c=>mapIcon(['######','#####.','.#....','.#....'],c));
 const mapLifts=lifts.map(lift=>lift&&mapIcon(['..#..','.###.','#.#.#','..#..','#####'],lift.color));
-function mapEnemy(color,human){
- return mapIcon([human?'.***.':'.###.','#####','#.#.#','.###.','.#.#.'],color)
-}
-const mapBots=colors.map(c=>mapEnemy(c[1],false)),mapHumans=humanColors.map(c=>mapEnemy(c[1],true));
+const mapBots=colors.map(c=>mapIcon(['.###.','#####','#.#.#','.###.','.#.#.'],c[1]));
+const mapHumans=humanColors.map(c=>mapIcon(['.###.','#####','#***#','#...#','.###.'],c[1],'#9aeaff'));
 function stamp(icon,x,y,size=.75){
  const w=round(icon.width*size),h=round(icon.height*size);
  g.drawImage(icon,x-floor(w/2),y-floor(h/2),w,h)

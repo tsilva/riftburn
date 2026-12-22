@@ -162,7 +162,7 @@ export function animateChamber({tex,horizon},theme){
  }
  // Pulse a sparse set of samples around the braziers, without writing
  // over the baked base or affecting the six combat-light slots.
- const pulse=[1,.94,1.08,.96,1.04,.92,1.02,1.09];
+ const pulse=[1,.97,1.04,.98,1.02,.96,1.01,1.045];
  function flicker(lighting,tick,scale){
   if(lighting.tick===tick)return;
   lighting.tick=tick;

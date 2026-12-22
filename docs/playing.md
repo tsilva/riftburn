@@ -102,6 +102,8 @@ Private arenas are for human players only. With two or three players, respawns f
 
 ## Enemy tiers
 
+Monsters have a thin ivory outline. Rival pilots have a pale blue outline and a name badge. Pickups, lift arrows, torches and steam fade when they would hide a fighter. A gold glow marks targets in Chainbreaker Blast range. Pulsing orange marks a stunned monster you can finish with a Glory Kill.
+
 Watch for glowing eyes and flames in The Crucible, pink crystals in Frost Vault, turquoise sensors in Cinder Spire, gold glints in The Drowned Mint, yellow-green eyes in The Widow’s Orchard and cyan lenses in The Last Meridian. These lights brighten as an enemy closes in for a bite, winds up a rush or gets ready to fire. A brighter light can also mean the enemy is attacking another fighter.
 
 In a fresh public round, every monster starts in the map’s tier 1 swarm. The [offline race](#play-offline) also uses score milestones to bring in tougher enemies earlier. Online, monsters fight at close range for the first 20 seconds unless a player [holds high ground](#movement-and-kill-rewards) long enough to attract a gunship. Up to four extra seats are reserved for swarm enemies in arenas with fewer than five players. The other bot seats use these chances once all tiers unlock.
@@ -192,7 +194,7 @@ A full online round normally has three scheduled power drops. Listen for warning
 
 Killing a gunship can also drop **Haste**. Killing a hunter can drop **Overdrive**. These bonus orbs appear immediately near the kill. If a scheduled warning comes due during a bonus orb or its effect, it waits until the power clears.
 
-The announcer calls “Drop inbound in three seconds!” When it lands, follow the colored diamond and distance on your screen. A side arrow tells you which way to turn, even with the minimap hidden. The distance is a straight line in meters, counting one map tile as one meter. The marker disappears when the orb expires or someone takes it. Run into the floating orb to claim it. Only pilots can collect it. The orb disappears after 20 seconds if nobody takes it. In solo play, the orb favors a visible spot four to nine meters away. In private matches with two or three pilots, it favors a spot within eleven meters of at least two living pilots and at least four meters from everyone alive. If no such spot is available, the arena uses the usual random placement.
+The announcer calls “Drop inbound in three seconds!” When it lands, follow the colored diamond and distance on your screen. Turn toward the drop to see the power’s name beside the distance. A side arrow tells you which way to turn, even with the minimap hidden. The distance is a straight line in meters, counting one map tile as one meter. The marker disappears when the orb expires or someone takes it. Run into the floating orb to claim it. Only pilots can collect it. The orb disappears after 20 seconds if nobody takes it. In solo play, the orb favors a visible spot four to nine meters away. In private matches with two or three pilots, it favors a spot within eleven meters of at least two living pilots and at least four meters from everyone alive. If no such spot is available, the arena uses the usual random placement.
 
 Look for the aura around a pilot to identify their power. Human and AI pilots glow red for Berserk, orange for Overdrive, purple for Vampire, teal for Phantom, gold for Haste and ice blue for Frostbite. Only the collector gets a pickup callout and timer.
 
@@ -235,7 +237,7 @@ Step into a glowing **gravity field** to jump in the direction you're moving. St
 
 The Sky Lift takes you above the walls. Look down to see the arena, aim and shoot as usual. Release movement to coast, steer with the movement keys or left stick, and push back to slow down. Sprint for the longest jumps.
 
-The white arrow on the minimap shows your position and facing. Supply icons dim beyond nine meters. Skulls mark opponents. Look for crosses to heal, shields for armor and colored ammo icons for guns you own that need a refill.
+The white arrow on the minimap shows your position and facing. Supply icons dim beyond nine meters. Skulls mark monsters and helmets mark rival pilots. Look for crosses to heal, shields for armor and colored ammo icons for guns you own that need a refill. Distant supplies use the same symbols in the arena. Supplies you can’t currently use appear dimmer.
 
 Listen for movement outside your view. Other players wear heavy boots. Swarms make quick pairs of claw taps, chargers thud, skirmishers scuff, gunships hum in pulses and hunters clank as their armor settles. Each map gives these sounds a different texture.
 
@@ -273,7 +275,7 @@ The crosshair flashes blue on armor hits, red on flesh and gold on kills.
 
 Press **E** or tap **Melee** for a quick slash in any mode. Press **0** to draw your melee weapon at any time. Face an opponent at arm’s length and press fire to slash. Each swing deals 45 damage before armor to the nearest opponent in front of you. Hold fire to keep swinging. Melee attacks never need ammo.
 
-Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. A fresh map has six **Spite & Malice** pickups. Each new stage adds one guaranteed pickup, even if nobody has collected the earlier guns.
+Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. A small number on a nearby gun shows its weapon slot. A fresh map has six **Spite & Malice** pickups. Each new stage adds one guaranteed pickup, even if nobody has collected the earlier guns.
 
 | Weapon | First location | Time into round | Offline shortcut |
 | --- | --- | ---: | ---: |
