@@ -163,3 +163,21 @@ export function bloodSplash(g,w,h,t,ink){
  }
  g.restore()
 }
+
+export function drawAttackChevron(g,poly,w,h,angle,kind,remaining){
+ const clamp=x=>Math.max(0,Math.min(1,x));
+ const heavy=kind==='heavy',close=kind==='close';
+ // Rear chevrons tuck above the action prompt at 65% of view height.
+ const rear=clamp((-Math.cos(angle)-.32)/.34),size=h/310;
+ const reach=(54+12*clamp(remaining/.4))*(1-rear)+rear*(heavy?28:34);
+ g.save();g.translate(w/2,h*.51);g.rotate(angle);g.scale(size,size);
+ g.translate(0,-reach);
+ for(let i=0;i<(heavy?2:1);i++){
+  const span=close?8:11;
+  poly('#180d08',-span,3,0,-6,span,3,span,8,0,1,-span,8);
+  poly(heavy?'#ff842f':'#ffdc52',1-span,3,0,-4,span-1,3,span-1,6,0,-1,1-span,6);
+  poly('#fff7cd',-3,-1,0,-4,3,-1,0,-2);
+  g.translate(0,-7)
+ }
+ g.restore();
+}

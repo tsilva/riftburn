@@ -1,3 +1,4 @@
+export {renderScale,depthLookup} from './render-scale.js';
 export {attackArt} from './attack-art.js';
 export {matchPanel} from './match-panel.js';
 export {lightScale,bakeLights,weaponLights} from './lighting.js';
@@ -7,7 +8,7 @@ export {createRoundSummary} from './round-summary.js';
 export {createBlood} from './blood.js';
 export {drawCable} from './grapple-view.js';
 export {createEnemyLighting} from './enemy-light.js';
-export {combatHints,drawCombatHud,drawMeters,highlightEnemy,bloodSplash} from './combat-hints.js';
+export {combatHints,drawAttackChevron,drawCombatHud,drawMeters,highlightEnemy,bloodSplash} from './combat-hints.js';
 export {badgeAnchor,badgeBoxes,badgeLoadout,markerOpacity,traceSprite} from './badges.js';
 export {launchArt} from './launch-art.js';
 

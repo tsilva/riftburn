@@ -1,7 +1,6 @@
 import {validName,allowedName} from './nicknames.js';
 import {loadLayout} from 'virtual:riftburn-maps';
 import {pageCache} from './page-cache.js';
-import {renderScale,depthLookup} from './render-scale.js';
 import {enemyTiers,weaponTiers,combatRoster,collection} from './combat-catalog.js';
 import {touchControls} from './touch.js';
 import {drawControlPrompt} from './control-prompt.js';
@@ -4919,7 +4918,7 @@ let frame,depth,pixels,rises,slopes,fw,fh,viewId=0;
 // The per-frame stamp invalidates old bearings even when a scale change
 // assigns a different ray to a slot. Keep the scratch buffers across resizes.
 const viewProfiles=[];
-const resolution=renderScale(typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches);
+let resolution;
 let reduced,depthAt,displayWidth,displayHeight;
 let bearingKeys,skyRows,cachedPitch,cachedMid,cachedF;
 const backdrop={};
@@ -5568,20 +5567,7 @@ function attackWarnings(m){
 function drawAttackWarnings(m,w,h){
  const cues=attackWarnings(m);
  for(const {angle,kind,remaining,owner,source} of cues){
-  const heavy=kind==='heavy',close=kind==='close';
-  // Rear chevrons tuck above the action prompt at 65% of view height.
-  const rear=clamp((-cos(angle)-.32)/.34),size=h/310;
-  const reach=(54+12*clamp(remaining/.4))*(1-rear)+rear*(heavy?28:34);
-  g.save();g.translate(w/2,h*.51);g.rotate(angle);g.scale(size,size);
-  g.translate(0,-reach);
-  for(let i=0;i<(heavy?2:1);i++){
-   const span=close?8:11;
-   poly('#180d08',-span,3,0,-6,span,3,span,8,0,1,-span,8);
-   poly(heavy?'#ff842f':'#ffdc52',1-span,3,0,-4,span-1,3,span-1,6,0,-1,1-span,6);
-   poly('#fff7cd',-3,-1,0,-4,3,-1,0,-2);
-   g.translate(0,-7)
-  }
-  g.restore();
+  scenery.drawAttackChevron(g,poly,w,h,angle,kind,remaining);
   // One warning per attack, including repeated frames and the projectile
   // that follows a windup. A rear threat gets a lower tone in mono.
   const key=owner.slot,previous=warningVoices.get(key);
@@ -5729,7 +5715,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   fw=rw;fh=rh;displayWidth=w;displayHeight=h;
   reduced=quality===1?null:surface(rw,rh);
   frame=ctx.createImageData(rw,rh);depth=new Float32Array(rw*rh);
-  depthAt=depthLookup(depth,rw,rh,w,H);
+  depthAt=scenery.depthLookup(depth,rw,rh,w,H);
   pixels=new Uint32Array(frame.data.buffer);
   bearingKeys=new Uint16Array(rw*rh);skyRows=new Uint8Array(rw*rh);cachedPitch=null;
   rises=new Float64Array(rh);slopes=new Float64Array(rh)
@@ -7744,6 +7730,7 @@ const match=matchLoader(async()=>{
  ]);
  connectRoom=transport?.connectRoom;
  scenery=environmentArt;
+ resolution=scenery.renderScale(matchMedia('(pointer: coarse)').matches);
  Object.assign(items,scenery.attackArt(surface));
  ({rocketNose,rocketMotor}=items);
  landmarks=relicSheet;

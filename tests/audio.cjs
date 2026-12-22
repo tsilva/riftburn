@@ -621,6 +621,7 @@ simulate(mixer+`
  spawn(me,{x:6.5,y:1.5});spawn(enemy,{x:3.5,y:1.5});
  me.immune=0;me.angle=0;events.length=0;
  assert(commitAttack(enemy,me,'heavy',.4));
+ const scenery={drawAttackChevron:${require('../src/combat-hints.js').drawAttackChevron}};
  const draw=()=>drawAttackWarnings(me,640,310);
  draw();assert.equal(abs(rotations[0]),Math.PI);
  assert.equal(colors.filter(c=>c==='#ff842f').length,2);

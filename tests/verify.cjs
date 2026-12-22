@@ -827,9 +827,10 @@ require('./simulation.cjs')(`
  const tex=new Proxy({}, {get:()=>tile});
  const horizon=Uint32Array.from({length:1536*256},(_,i)=>0xff000000+i);
  for(const layout of layouts)layout.art={tex,horizon,paintTrees(){}};
- const surface=()=>({}),renderScale=()=>({value:.4}),depthLookup=()=>null;
+ const surface=()=>({}),scenery={depthLookup:()=>null};
  ${lightingSource}
  ${source.slice(source.indexOf('let frame,depth'),source.indexOf('// Art follows activation'))}
+ resolution={value:.4};
  ${source.slice(source.indexOf('const testColor='),source.indexOf('function drawBadges'))}
  ${source.slice(source.indexOf('let lavaSea,'),source.indexOf(' g=scene;'))}
  }
