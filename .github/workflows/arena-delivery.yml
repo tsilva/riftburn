@@ -15,4 +15,4 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/riftburn/.github/workflows/arena-upload.yml@cffafe2844a440a019e9f801070a10cd8cea16f4
+    uses: tsilva/riftburn/.github/workflows/arena-upload.yml@b9cd584bdaf2de396f02b270854387ebe938a062
