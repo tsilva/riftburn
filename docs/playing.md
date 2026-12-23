@@ -160,11 +160,11 @@ In solo and online play, enemies go after a visible player whose spawn shield is
   - **Pip** hops straight at you. Sidestep as its jaws open.
   - **Tick** clicks its jaws and dashes 1.1 meters. Sidestep and shoot while it recovers.
 - **Charger (2)** hits hard and leaves a short opening to fight back. Swarms and chargers leave guns and ammo alone.
-  - **Penitent** rushes into reach and draws back a glowing fist. Back out of arm’s reach to avoid the wide swing.
-  - **Tusk** lowers its horns. When the tips flare, sidestep beyond the glowing pink edges on the ice. The chevrons point along the charge. If Tusk hits a wall, it stuns itself for just over a second, long enough for a Glory Kill.
+  - **Penitent** rushes into reach and draws back a glowing fist. Sidestep the red track before the punch lands.
+  - **Tusk** lowers its horns. When the tips flare, sidestep beyond the pink track on the ice. If Tusk hits a wall, it stuns itself for just over a second, long enough for a Glory Kill.
   - **Piston** raises both arms and pounds the floor. Jump as the orange ring reaches you.
-  - **Striker** punches straight ahead with a heavy die. Sidestep the fist, then fire during recovery.
-  - **Tine** lowers its antlers and marks two cyan strips with bright edges and moving chevrons. Step into the unmarked gap between them, then fire during its recovery.
+  - **Striker** punches straight ahead with a heavy die. Sidestep the gold track, then fire during recovery.
+  - **Tine** lowers its antlers and marks a single cyan track. Sidestep the track before the horns strike, then fire during recovery.
   - **Pendulum** swings its chain low across a 120° arc. Jump as the hourglass empties or back out of its 2.4-meter reach.
 - **Skirmisher (3)** closes to within four meters and sidesteps after firing. Each map has a different attack.
   - **Cantor** plays a double note and sends expanding red rings toward you. Strafe as soon as the first ring appears. The whole area inside that ring can hit you once. The smaller rings are echoes.
@@ -190,7 +190,7 @@ In solo and online play, enemies go after a visible player whose spawn shield is
 
 Swarm patrols climb the upper decks even when they lose sight of you. Watch the ledges. Swarm enemies can jump up 0.72 m, chargers 1.44 m, skirmishers 2.16 m and hunters 3.6 m. They need a clear takeoff and landing. Gunships can fly over cover.
 
-**Watch your footing.** Striped ground and outlined charge lanes show where attacks can hit. The stripes change from light to dark on bright floors. A thin ring shrinks toward impact inside marked circles. Vesper’s center stays clear. A small warning triangle below the crosshair appears when you’re in the marked area, even if your weapon hides the floor.
+**Watch your footing.** The moving chevrons show which way the enemy will attack. The pointed end of the track marks how far it can reach. Sidestep the full width of the track, including the faint corners beside the tip. Striped ground also marks danger. The stripes change from light to dark on bright floors. A thin ring shrinks toward impact inside marked circles. Vesper’s center stays clear. A small warning triangle below the crosshair appears when you’re in the marked area, even if your weapon hides the floor.
 
 **Keep moving.** Running or strafing faster than 3 m/s reduces monster damage by 20%, with a brief grace period through turns. Stay within a meter of the same spot for 1.6 seconds and you lose that protection. Enemies close faster and shooters aim more tightly. Jumping straight up in place won’t shake them. This protection applies only to hits from monsters.
 

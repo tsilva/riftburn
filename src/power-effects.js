@@ -1,5 +1,5 @@
 // Match-only art. All motion is deterministic and independent of simulation RNG.
-export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmisherCharge,laserFade}={}){
+export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmisherCharge,laserFade,chargeTrack}={}){
  const {PI,sin,cos,min,max,hypot}=Math,tau=2*PI;
  const icons={
   OVERDRIVE:['..##.','.##..','#####','..##.','.##..'],
@@ -412,6 +412,89 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
   }));
   return g.canvas
  });
+ // Forward attack warnings share a mirrored tile. The raised arrow,
+ // inset tail and diamond stud move together inside fixed rails.
+ const chevron=new Uint8Array(64*32);
+ for(let y=0;y<32;y++)for(let x=0;x<64;x++){
+  const cut=(x+y+Math.floor(y/3))&63;
+  const grain=(x*13+y*23+x*y)%17;
+  const diamond=Math.abs(x-58)+y;
+  let tone;
+  if(diamond<6)tone=diamond<2?11:diamond<4?8:diamond===4?5:0;
+  else if(cut<4||cut>56)tone=1;
+  else if(cut<12)tone=cut<6?4:cut<9?7:3;
+  else if(cut<19)tone=0;
+  else if(cut<25)tone=cut<21?5:cut<23?8:6;
+  else if(cut<40){
+   // Chip only the broad faces, leaving the hot leading edge unbroken.
+   tone=(cut<31?5:6)+(y<2?2:grain<3?-1:grain>14?1:0)
+  }else if(cut<47)tone=cut<42?8:cut<45?11:9;
+  else tone=cut<50?5:cut<53?3:2;
+  chevron[y*64+x]=tone
+ }
+ // RGB ramps from cut shadow to white-hot edge. Pack in floor buffer
+ // order once, with a second, brighter ramp for the traveling crest.
+ function enamel(colors){
+  const ramp=colors.map(c=>0xff000000|((c&255)<<16)|(c&0xff00)|(c>>16));
+  return Uint32Array.from([...ramp,...ramp.map((color,i)=>i<2?color:ramp[min(i+2,11)])])
+ }
+ const tracks={
+  tusk:enamel([0x100b23,0x211038,0x37144e,0x561b70,0x84218e,0xaf31b7,0xd947df,0xfa6af6,0xff9aff,0xffbffd,0xffdbff,0xfff6ff]),
+  tine:enamel([0x050e22,0x081d38,0x0b3456,0x115076,0x116c9c,0x098ebd,0x06bbe2,0x24e6fc,0x82fbff,0xadffff,0xcfffff,0xf1ffff]),
+  striker:enamel([0x190b12,0x311518,0x592015,0x843414,0xad480e,0xdd680e,0xff9519,0xffbf32,0xffdc68,0xffec94,0xfff3bc,0xffffee]),
+  penitent:enamel([0x190816,0x340b1c,0x591021,0x861420,0xaf1029,0xdc1328,0xff2533,0xff5244,0xff8363,0xffb594,0xffdfca,0xffffee])
+ };
+ // One tile every .72 m and one tile of travel per windup. Fit its
+ // mirrored halves between the rails of the actual damage area.
+ const rail=.12,columnsPerMeter=64/.72;
+ function track(kind,length,heat,start=0){
+  // Follow the tile's diagonal (four columns per three rows) to the tip.
+  const rowsPerMeter=32/(chargeTrack.half-rail);
+  const slope=min(rowsPerMeter*4/(3*columnsPerMeter),(length-start)/chargeTrack.half);
+  return {colors:tracks[kind],length,start,slope,rowsPerMeter,
+   offset:Math.floor(heat*64),crest:heat*(length+1)}
+ }
+ // Mix over the lit surface, including its stains and moving reflections.
+ // Weights sum to 256 so the red and blue products stay in separate words.
+ function tint(base,ink,alpha){
+  const keep=256-alpha;
+  return 0xff000000|(((base&0xff00ff)*keep+(ink&0xff00ff)*alpha)>>>8&0xff00ff)|
+   (((base&0xff00)*keep+(ink&0xff00)*alpha)>>>8&0xff00)
+ }
+ function trackPixel({colors,rowsPerMeter,offset,crest,length,start,slope},along,across,base){
+  const pulse=along<=crest&&along>crest-1?12:0;
+  // Clip the same moving pattern to a point at maximum reach. Leave a
+  // faint tint in the corners, which are still part of the damage area.
+  const remaining=length-along,front=remaining-across*slope;
+  if(front<0)return tint(base,colors[6],Math.floor(48*remaining/(chargeTrack.half*slope)));
+  const edge=min(along-start,chargeTrack.half-across,front);
+  if(edge<.04)return tint(base,colors[0],248);
+  if(edge<.08)return tint(base,colors[10+pulse],236);
+  const column=Math.floor(along*columnsPerMeter);
+  if(edge<.105)return tint(base,colors[((column&15)<3?8:5)+pulse],168);
+  if(edge<rail)return tint(base,colors[1],152);
+  const x=(column-offset)&63;
+  const y=min(31,Math.floor(across*rowsPerMeter));
+  const tone=chevron[y*64+x];
+  return tint(base,colors[tone+pulse],tone>=8?178:118)
+ }
+ function tuskLane(p,wind,range,clear){
+  const {x,y,z}=p,dx=Math.cos(p.angle),dy=Math.sin(p.angle);
+  let end=0;
+  while(end<range){
+   const d=min(end+.08,range);
+   if(!clear(x+d*dx,y+d*dy,z))break;
+   end=d
+  }
+  const paint=track('tusk',end,clamp(1+p.strike.age/wind),.18);
+  return (u,v,height,base=0,inside=false)=>{
+   if(Math.abs(height-z)>.66)return 0;
+   const d=(u-x)*dx+(v-y)*dy,b=Math.abs((v-y)*dx-(u-x)*dy);
+   if(d<paint.start||d>end||b>chargeTrack.half)return 0;
+   if(inside)return 1;
+   return trackPixel(paint,d,b,base)
+  }
+ }
  // Index only the floor cells touched by an attack. The same coordinates
  // drive both camera angles, including the floor underneath a bridge.
  const marked=[],touched=[];
@@ -467,18 +550,17 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
   for(const p of players){
    if(p.dead||!p.strike||p.strike.age>=0)continue;
    const {kind,age}=p.strike;
-   if(kind!=='tine'&&kind!=='striker'&&kind!=='pendulum'&&kind!=='penitent'&&kind!=='bellows')continue;
+   const length=chargeTrack.reach[kind];
+   if(!length&&kind!=='pendulum'&&kind!=='bellows')continue;
    const dx=cos(p.angle),dy=sin(p.angle),heat=clamp(1+age/attacks[kind][0]);
-   if(kind==='tine'||kind==='striker'){
-    const tine=kind==='tine',length=tine?3:1.38;
+   if(length){
     stamp(p,length+1,-.65,.65,.54,heat,(x,y)=>{
      const along=x*dx+y*dy,side=Math.abs(x*dy-y*dx);
-     return along>=0&&along<=length&&(tine?Math.abs(side-.75)<=.25:side<.46)
-    },{dx,dy,tine,length})
+     return along>=0&&along<=length&&side<=chargeTrack.half
+    },{dx,dy,paint:track(kind,length,heat)})
    }else{
-    const sweep=kind==='pendulum',blast=kind==='bellows';
-    const radius=sweep?2.4:blast?5.8:1.1,limit=sweep?.5:blast?.86:.24;
-    stamp(p,radius,blast?-2.3:sweep?-.57:-.65,sweep?.35:blast?.18:.65,sweep?.35:.54,heat,(x,y)=>{
+    const sweep=kind==='pendulum',radius=sweep?2.4:5.8,limit=sweep?.5:.86;
+    stamp(p,radius,sweep?-.57:-2.3,sweep?.35:.18,sweep?.35:.54,heat,(x,y)=>{
      const d=x*x+y*y;
      return d<=radius*radius&&x*dx+y*dy>=Math.sqrt(d)*limit
     },null,{inner:0,r:radius})
@@ -498,21 +580,9 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
   if(!mark)return color;
   const {heat,lane,ring,step}=mark,u=x-mark.x,v=y-mark.y;
   if(lane){
-   // A bright rail inside a dark cut keeps both edges readable on
-   // snow. The chevrons move along the attack without filling its gap.
-   const {dx,dy,tine,length}=lane;
-   const along=u*dx+v*dy,b=Math.abs(Math.abs(u*dy-v*dx)-(tine?.75:0));
-   const edge=min(along,length-along,(tine?.25:.46)-b);
-   if(edge<.045)return 0xff211005;
-   if(edge<.08)return 0xfffeffff;
-   if(edge<.11)return tine?0xffeda124:0xff2b76dd;
-   const phase=(along+b*.92)*1.55-step*.2;
-   const stripe=phase-Math.floor(phase);
-   if(stripe<.16)return 0xff231108;
-   if(stripe<.25)return tine?0xffa75828:0xff173dab;
-   if(stripe<.39)return 0xffc9ffff;
-   if(stripe<.47||b<.025&&stripe<.79)return tine?0xffffed24:0xff37acff;
-   return tine?stripe<.8?0xff966420:0xff59341d:stripe<.8?0xff1453cc:0xff19216f
+   const {dx,dy,paint}=lane;
+   const along=u*dx+v*dy,b=Math.abs(u*dy-v*dx);
+   return trackPixel(paint,along,b,color)
   }
   // Heat the engraved outer and inner rims. All details are clipped by
   // contains above, including the safe center of the Orchard ring.
@@ -642,6 +712,6 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
    }
   }
  }
- return {groundWarnings,warningPixel,groundAlert,marks,aura,cloak,overlay,windup,shotTrail,drawTrail,projectWave,projectParallax,laserOrigin,projectLaser,projectFire,projectStomp,cinder,slamFlame,
+ return {tuskLane,groundWarnings,warningPixel,groundAlert,marks,aura,cloak,overlay,windup,shotTrail,drawTrail,projectWave,projectParallax,laserOrigin,projectLaser,projectFire,projectStomp,cinder,slamFlame,
   plasmaFrame,filaments,plasmaBurst}
 }

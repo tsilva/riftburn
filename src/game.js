@@ -3523,6 +3523,9 @@ function warnAttack(p,seconds){
  const reaction=p.id===impId?0:p.react;
  p.threat=clamp(1-max(seconds,p.cool,reaction,1.3-clock)/.3)
 }
+// The floor warning and the hit test share the same width. Tusk's reach
+// depends on its movement speed and the first obstacle in its path.
+const chargeTrack={half:.6,ramSpeed:8,reach:{penitent:1.1,striker:1.38,tine:3}};
 // Ages are relative to impact. Facing locks as soon as the windup begins.
 const attacks={
  penitent:[.39,.2],tusk:[.48,.88],piston:[.54,.26],
@@ -3703,13 +3706,12 @@ function advanceStrike(p,dt){
   }
  }else if(kind==='piston'){
   if(first)markFloor(p,kind,p.x,p.y,surfaceZ(p.x,p.y,activeLevel,p.z))
- }else if(kind==='striker'||kind==='tine'){
+ }else if(chargeTrack.reach[kind]){
   if(first)for(const q of players){
    const x=q.x-p.x,y=q.y-p.y,along=x*dx+y*dy;
    if(q===p||q.dead||!hostile(p,q)||abs(q.z-p.z)>=.65)continue;
    const side=abs(x*dy-y*dx);
-   const hit=kind==='tine'?along<=3&&abs(side-.75)<=.25:along<1.38&&side<.46;
-   if(along>=0&&hit&&sight(p,q))damage(q,p,botRoles[p.id].damage)
+   if(along>=0&&along<=chargeTrack.reach[kind]&&side<=chargeTrack.half&&sight(p,q))damage(q,p,botRoles[p.id].damage)
   }
  }else if(kind==='pendulum'){
   if(first)for(const q of players){
@@ -3717,13 +3719,8 @@ function advanceStrike(p,dt){
    const d=dist(p,q);
    if(d<=2.4&&(q.x-p.x)*dx+(q.y-p.y)*dy>=d*.5&&sight(p,q,.35))damage(q,p,30)
   }
- }else if(kind==='penitent'){
-  if(first)for(const q of players){
-   if(q===p||q.dead||!hostile(p,q)||abs(q.z-p.z)>=.65||dist(p,q)>1.1)continue;
-   if((q.x-p.x)*dx+(q.y-p.y)*dy>=dist(p,q)*.24&&sight(p,q))damage(q,p,botRoles[p.id].damage)
-  }
  }else if(kind==='tusk'){
-  const stride=step*8*(chilled(p)?frostSpeed:1),x=p.x+stride*dx,y=p.y+stride*dy;
+  const stride=step*chargeTrack.ramSpeed*(chilled(p)?frostSpeed:1),x=p.x+stride*dx,y=p.y+stride*dy;
   // A committed ram must never slide along the wall or turn to reacquire.
   if(!ramClear(p,x,y)){
    p.stagger=clock+1.05;p.strike=null;p.rush=0;finishRush(p);
@@ -3731,7 +3728,7 @@ function advanceStrike(p,dt){
   }
   p.x=x;p.y=y;p.anim+=step*19;
   for(const q of players){
-   if(q===p||q.dead||!hostile(p,q)||abs(q.z-p.z)>.66||dist(p,q)>.7||!sight(p,q))continue;
+   if(q===p||q.dead||!hostile(p,q)||abs(q.z-p.z)>.66||dist(p,q)>chargeTrack.half||!sight(p,q))continue;
    damage(q,p,botRoles[p.id].damage);
    p.rushLine=p.strike=null;p.cool=.95;return
   }
@@ -4237,10 +4234,9 @@ function bot(p,dt){
   if(!free(p.x-sin(a)*p.strafe*.45,p.y+cos(a)*p.strafe*.45))p.strafe*=-1;
   u=p.strafe*(p.dodge>.28?1.5:finish ? .38 : .77)
  }else if(p.id===ravagerId){
-  const kind=role.key,reach=kind==='tusk'?6.8:kind==='piston'?3.65:kind==='pendulum'?2.4:kind==='tine'?3:role.range;
+  const kind=role.key,reach=kind==='tusk'?6.8:kind==='piston'?3.65:kind==='pendulum'?2.4:kind==='tine'?chargeTrack.reach.tine:role.range;
   if(!p.air&&p.cool<=0&&p.react<=0&&clock>1.3&&t.immune<=0&&d<=reach&&abs(p.z-t.z)<.56){
-   // Aim one antler at the current position. The gap stays safe after commitment.
-   if(beginStrike(p,kind,kind==='tine'?a+Math.asin(.75/max(.8,d)):a)){
+   if(beginStrike(p,kind,a)){
     p.rushLine=kind==='tusk'&&human(t)?{x:p.x,y:p.y,angle:a,near:true,pilot:t}:null;
     p.rush=0
    }
@@ -5472,13 +5468,14 @@ function projectStrike(p,segment,project,compact){
  if(kind!=='tine'&&kind!=='piston'&&kind!=='tusk'&&kind!=='bellows')return;
  const a=p.angle,dx=cos(a),dy=sin(a),z=p.z;
  const at=(d,b=0)=>({x:p.x+d*dx-b*dy,y:p.y+d*dy+b*dx});
- if(kind==='tine'&&age<.1)for(const edge of [-1,-.5,.5,1]){
+ // The shared track supplies the outline until the antlers hit.
+ if(kind==='tine'&&age>=0&&age<.1)for(const edge of [-chargeTrack.half,chargeTrack.half]){
   let last;
   for(let i=0;i<=30;i++){
    const {x,y}=at(i*.1,edge);
    const floorZ=surfaceZ(x,y,activeLevel,z+.65);
    if(abs(floorZ-z)>=.65||!sight(p,{x,y,z:floorZ})){last=null;continue}
-   last=segment(last,x,y,floorZ+.035,'#24edff',age<0?.046:.085,1,'#fffeba')
+   last=segment(last,x,y,floorZ+.035,'#24edff',.085,1,'#fffeba')
   }
  }
  // The attack poses already include the claws, jaws, gauntlets and horns.
@@ -5807,7 +5804,8 @@ function renderView(m,look,quality,preparedCells,preview=false){
   if(p.dead||p.strike?.kind!=='tusk'||p.strike.age>=0)continue;
   const [wind,duration]=attacks.tusk;
   const slow=clamp((p.frostUntil??0)-clock+p.strike.age,0,duration);
-  (lanes??=[]).push(layout.art.tuskLane(p,wind,8*(duration-slow*(1-frostSpeed)),(x,y)=>ramClear(p,x,y)));
+  const range=chargeTrack.ramSpeed*(duration-slow*(1-frostSpeed));
+  (lanes??=[]).push(powerArt.tuskLane(p,wind,range,(x,y)=>ramClear(p,x,y)));
   dynamic=true
  }
  const danger=warmCells||arenaWaiting()?null:powerArt.groundWarnings(zones,players,m,hazards,attacks,cells,D,sight);
@@ -6028,16 +6026,17 @@ function renderView(m,look,quality,preparedCells,preview=false){
  }
  function floorPixel(cell,idx,t,ax,ay){
   const x=viewX+t*ax,y=viewY+t*ay;
-  const color=surfacePixel(cell,idx,t,x,y),marks=danger&&danger.marked[idx];
+  let color=surfacePixel(cell,idx,t,x,y);
+  if(lanes&&!cell.ceiling)for(let i=0;i<lanes.length;i++){
+   const pixel=lanes[i](x,y,cell.top,color);
+   if(pixel){color=pixel;break}
+  }
+  const marks=danger&&danger.marked[idx];
   return marks?.length?powerArt.warningPixel(marks,x,y,color):color
  }
  function surfacePixel(cell,idx,t,x,y){
   const {top}=cell;
   const rift=floorRifts[cell.tileIndex];
-  if(lanes&&!cell.ceiling)for(let i=0;i<lanes.length;i++){
-   const pixel=lanes[i](x,y,top);
-   if(pixel)return pixel
-  }
   if(rift&&!cell.ceiling&&top===terrain[idx%(D*D)]){
    const pixel=riftPixel(rift,x,y);
    if(pixel)return pixel
@@ -6763,7 +6762,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  // Draw sights and captions above the weapon effects at HUD resolution.
  g=overlay;
  if(!m.dead){
- if(!finish&&(danger?.inside||lanes?.some(lane=>lane(m.x,m.y,m.z,true))))powerArt.groundAlert(g,w/2,h*.51);
+ if(!finish&&(danger?.inside||lanes?.some(lane=>lane(m.x,m.y,m.z,0,true))))powerArt.groundAlert(g,w/2,h*.51);
  if(!finish&&(!room||canGrapple))ready=hookTarget(m,look);
  if(!finish&&!warmCells)drawAttackWarnings(m,w,h);
  if(!finish)reticle(w,h,hit>0&&(m.marker||'#ff3e1b'));
@@ -7794,7 +7793,7 @@ const match=matchLoader(async()=>{
  items.grapple=hookSheet;
  await yieldPaint();
  ({plates,fieldArt}=scenery.launchArt(launchSheet,surface,lifts));
- powerArt=visuals.createPowerEffects(surface,powers,{prism:items.prism,parallaxSight:items.parallaxSight,skirmisherCharge,laserFade});
+ powerArt=visuals.createPowerEffects(surface,powers,{prism:items.prism,parallaxSight:items.parallaxSight,skirmisherCharge,laserFade,chargeTrack});
  ({equipArt,pickupFrames}=renderer);
  collectibles=renderer.collectibleArt(surface,sheet,ammoColors,powers,supplyColors);
  drawWeapon=renderer.createWeaponView(surface,collectibles,bronze,powerArt.slamFlame);

@@ -687,7 +687,88 @@ require('./simulation.cjs')(`
  ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
  ${source.slice(source.indexOf('function floorArc('),source.indexOf('function projectRocketBurst('))}
  ${source.slice(source.indexOf('function projectZone('),source.indexOf('function projectStrike('))}
- const powerArt=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers);
+ const powerArt=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers,{chargeTrack});
+ {
+  // Forward warnings repeat the same moving pattern in four palettes.
+  const {tuskLane,groundWarnings,warningPixel}=powerArt;
+  const D=40,cells=Array.from({length:D*D},()=>({top:0}));
+  function sample(kind,age){
+   const p={x:5,y:5,z:0,angle:0,strike:{kind,age}};
+   if(kind==='tusk')return tuskLane(p,1,chargeTrack.ramSpeed*attacks.tusk[1],()=>true);
+   const {marked}=groundWarnings([],[p],p,{}, {[kind]:[1]},cells,D,()=>true);
+   return (x,y,z,base=0)=>warningPixel(marked[Math.floor(x*2)+D*Math.floor(y*2)]||[],x,y,base)
+  }
+  // Compare the entire track width before and after the crest.
+  // Number colors in order of appearance to compare the art without its tint.
+  const colors=new Set();
+  for(const age of [-1,-.05]){
+   let reference;
+   for(const kind of ['tusk','tine','striker','penitent']){
+    const pixel=sample(kind,age),palette=new Map();
+    // Sample the shaft shared by even the shortest punch.
+    const pattern=Array.from({length:18*60},(_,i)=>{
+     const color=pixel(5.31+(i%18)/100,4.41+Math.floor(i/18)*.02,0);
+     assert.ok(color);
+     if(!palette.has(color))palette.set(color,palette.size);
+     return palette.get(color)
+    });
+    assert.ok(palette.size>=6);
+    if(age===-1)colors.add([...palette.keys()].join());
+    reference??=pattern;
+    assert.deepEqual(pattern,reference,kind)
+   }
+  }
+  assert.equal(colors.size,4);
+  for(const [kind,length] of Object.entries({tusk:7.04,...chargeTrack.reach})){
+   const pixel=sample(kind,-.5),end=5+length;
+   const dark=0xff121212,light=0xffeeeeee;
+   // The floor shows through the shaft and tip. The point has stronger
+   // color than its flanks and never extends past the attack.
+   for(const x of [5.4,end-.12]){
+    const a=pixel(x,5,0,dark)>>>0,b=pixel(x,5,0,light)>>>0;
+    assert.notEqual(a,dark,kind);
+    assert.notEqual(b,light,kind);
+    assert.notEqual(a,b,kind)
+   }
+   const tip=pixel(end-.06,5,0,dark)&255;
+   for(const side of [-.4,.4])assert(tip>(pixel(end-.06,5+side,0,dark)&255),kind);
+   assert.equal(pixel(end+.001,5,0),0,kind)
+  }
+  // The pointed end is a crop of the moving tile, with no separate emblem.
+  for(const age of [-1,-.75,-.05]){
+   const pixel=sample('tine',age);
+   for(const side of [-.16,0,.16])for(let i=0;i<18;i++){
+    const x=8-.31-i*.01;
+    assert.equal(pixel(x,5+side,0),pixel(x-.72,5+side,0))
+   }
+  }
+ }
+
+ {
+  // Tusk paints the swept width only up to the first blocker on its own level
+  const {tuskLane}=powerArt;
+  const p={x:2,y:3,z:0,angle:0,strike:{age:-.48}};
+  const sample=()=>tuskLane(p,.48,7.04,x=>x<5);
+  const mark=sample();
+  assert(mark(3.75,3,0));
+  assert(mark(3.75,3.59,0));
+  assert.equal(mark(3.75,3.61,0),0);
+  assert.equal(mark(3.75,3,1),0);
+  assert.equal(mark(1.75,3,0),0);
+  assert.equal(mark(5.75,3,0),0);
+  const slowRange=chargeTrack.ramSpeed*attacks.tusk[1]*frostSpeed;
+  const slowed=tuskLane(p,.48,slowRange,()=>true);
+  assert(slowed(2+slowRange-.001,3,0));
+  assert.equal(slowed(2+slowRange+.001,3,0),0);
+  // A moving highlight can revisit a single color. Compare a whole row.
+  const row=paint=>Array.from({length:72},(_,i)=>paint(3.4+i/100,3,0));
+  p.strike.age=-.2;
+  assert.notDeepEqual(row(sample()),row(mark));
+  p.angle=Math.PI/2;
+  const turned=tuskLane(p,.48,2,()=>true);
+  assert(turned(2,4.75,0));assert.equal(turned(2,5.75,0),0)
+ }
+
  // Verify the visible footprint and the underfoot cue with the same rules.
  const center={x:5,y:5,z:0};
  const cells=Array.from({length:D*D},()=>({top:0,lower:{top:-2}}));
@@ -719,9 +800,13 @@ require('./simulation.cjs')(`
  assert(!warning([zone('piston',.4)]).inside);
  assert(warning([zone('piston',.4)],2).inside);
  const tine={...center,angle:0,strike:{kind:'tine',age:-.3}};
- assert(!warning([],2,0,[tine]).inside);
- assert(warning([],2,.75,[tine]).inside);
- assert(!warning([],3.1,.75,[tine]).inside);
+ assert(warning([],2,0,[tine]).inside);
+ assert(!warning([],3.1,0,[tine]).inside);
+ for(const side of [-1,1]){
+  assert(warning([],2,side*.59,[tine]).inside);
+  assert(!warning([],2,side*.61,[tine]).inside);
+  assert(!warning([],2,side*.75,[tine]).inside)
+ }
  const luminance=c=>{
   const channel=n=>n<=10?n/3294.6:((n/255+.055)/1.055)**2.4;
   return .2126*channel(c&255)+.7152*channel(c>>8&255)+.0722*channel(c>>16&255)
@@ -730,14 +815,15 @@ require('./simulation.cjs')(`
  for(const floorColor of [0xff000000,0xff2712aa,0xff4433ff,0xff857962,0xffffffbb,0xffffffff]){
   for(const age of [-.65,-.32,-.001]){
    tine.strike.age=age;
-   const marks=warning([],2,.75,[tine]).marked;
+   const marks=warning([],2,0,[tine]).marked;
    const sample=(x,y)=>powerArt.warningPixel(marks[indexAt(x,y)]||[],x,y,floorColor);
-   assert.equal(sample(7,5),floorColor);
+   assert.notEqual(sample(7,5),floorColor);
    for(const side of [-1,1]){
-    const edge=luminance(sample(7,5+side*.51)),core=luminance(sample(7,5+side*.57));
+    assert.equal(sample(7,5+side*.75),floorColor);
+    const edge=luminance(sample(7,5+side*.59)),core=luminance(sample(7,5+side*.53));
     assert(contrast(edge,core)>10);
     assert(max(contrast(edge,luminance(floorColor)),contrast(core,luminance(floorColor)))>4);
-    const strip=new Set(Array.from({length:24},(_,k)=>sample(5.1+k*.12,5+side*.75)));
+    const strip=new Set(Array.from({length:24},(_,k)=>sample(5.1+k*.12,5+side*.25)));
     assert(strip.size>=3,'Keep the chevrons distinct from the lane')
    }
   }
@@ -902,7 +988,7 @@ require('./simulation.cjs')(`
  ${source.slice(source.indexOf('function plasmaBall('),source.indexOf('function drawLightning('))}
  ${source.slice(source.indexOf('function chargeDisplay('),source.indexOf('let lavaSea,'))}
  ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
- const powerArt=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers);
+ const powerArt=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers,{chargeTrack});
  const viewTime=3,currentArt={flashes:{5:'#c34aff'}},beam={addColorStop(){}};
  assert.notEqual(powerArt.plasmaFrame(0),powerArt.plasmaFrame(.05));
  assert.equal(powerArt.plasmaFrame(0),powerArt.plasmaFrame(10/24));
@@ -968,7 +1054,7 @@ require('./simulation.cjs')(`
 // sampled texel. Compare both color and occlusion across camera changes.
 require('./simulation.cjs')(`
  ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
- const powerArt=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers);
+ const powerArt=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers,{chargeTrack});
  const W=550,H=360,ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})};
  let g,overlay=ctx;
  const tile=Uint32Array.from({length:8192},(_,i)=>0xff103000+i);
@@ -1129,8 +1215,8 @@ require('./simulation.cjs')(`
    portals.fill(0)
   }
   if(layouts[id].theme===4){
-   // Look down the safe gap on the orchard's north path. The two strips
-   // must survive even the smallest world buffer, without changing depth.
+   // The centered antler track must stay visible even in the smallest
+   // world buffer, without changing depth.
    Object.assign(me,{x:2.5,y:2.5,z:0,angle:0});cameraZ=0;
    const stag=players[1];
    Object.assign(stag,{x:7.5,y:2.5,z:0,angle:Math.PI,id:ravagerId,dead:0});
@@ -1139,13 +1225,12 @@ require('./simulation.cjs')(`
     const bare=pixels.slice(),distances=depth.slice();
     stag.strike={kind:'tine',age:-.57};renderView(me,pitch,density);
     assert.deepEqual(depth,distances);
-    const halves=[0,0];
+    const spans=[0,0,0];
     for(let k=0;k<pixels.length;k++)if(bare[k]!==pixels[k]){
      const u=(k%fw+.5)/fw-.5;
-     assert(abs(u)>.025,'Keep the center open');
-     halves[+(u>0)]++
+     spans[abs(u)<=.025?1:u<0?0:2]++
     }
-    assert(halves.every(n=>n>8),'Both antler lanes must be visible')
+    assert(spans.every(n=>n>8),'The antler lane must cover the center and both sides')
    }
   }
   // Enemy portals still fit on a single level floor tile.

@@ -26,7 +26,7 @@ export function createFrost(sheet,surface){
   const material=ceiling||deck?glass:kind==='~'?ice:tread||top<0?stone:grate||cell.solid?snow:ice;
   cell.floorArt=material[(bx&1)+2*(by&1)]
  }
- return {tex,horizon,tuskLane,dressCell}
+ return {tex,horizon,dressCell}
 }
 
 export function createFoundry(draw){
@@ -192,46 +192,6 @@ export function createFoundry(draw){
  const tex={};
  for(const k of [...'#PWBTfd~','valve','vent'])tex[k]=paint(64,128,()=>millTile(k),10);
  return {tex,horizon:paint(1536,256,factorySky,5)}
-}
-
-// One mirrored meter of faceted ice, in the floor buffer's ABGR format.
-// Bake a second, brighter row of colors for the traveling crest.
-const frostMarks=new Uint32Array(2*64*64);
-for(let y=0;y<64;y++)for(let x=0;x<45;x++){
- const edge=44-x,tip=y+x*.77,grain=(x*13+y*23+x*y)%17;
- const vein=(x*2+y+Math.round(2*Math.sin(y*.6)))%21;
- const pale=vein<3||grain>14;
- let cut=0;
- if(edge<3)cut=1;
- else if(edge<7)cut=6;
- else if(edge<10)cut=pale?5:3;
- else if(edge<17-(y%32)*.56)cut=vein<7?4:2;
- else if(x<26&&tip>32&&tip<56-x*.21){
-  const bevel=56-x*.21-tip;
-  cut=bevel<3?6:tip<35?1:bevel<8?pale?6:5:tip<41?2:pale?4:3
- }
- if(!cut)cut=2;
- const i=y*64+x;
- frostMarks[i]=[0,0xff200917,0xff591448,0xffcc36c6,0xffe455ee,0xffff8dfb,0xffffeaff][cut];
- frostMarks[i+4096]=[0,0xff200917,0xff8d1b78,0xfff788ea,0xffffc5ff,0xffffecff,0xffffffff][cut]
-}
-export function tuskLane(p,wind,range,clear){
- const {x,y,z}=p,dx=Math.cos(p.angle),dy=Math.sin(p.angle);
- let end=0;
- for(let d=.08;d<=range+.001;d+=.08){
-  if(!clear(x+d*dx,y+d*dy,z))break;
-  end=d
- }
- const crest=(1+p.strike.age/wind)*(end+1);
- return (u,v,height,inside=false)=>{
-  if(Math.abs(height-z)>.66)return 0;
-  const d=(u-x)*dx+(v-y)*dy,b=Math.abs((v-y)*dx-(u-x)*dy);
-  if(d<.18||d>end||b>.7)return 0;
-  if(inside)return 1;
-  const pulse=d<=crest&&d>crest-1?4096:0;
-  const column=end-d<.08?39:Math.floor(b*64);
-  return frostMarks[pulse+((d*64&63)<<6)+column]
- }
 }
 
 function mintAttacks(surface){

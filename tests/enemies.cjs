@@ -1470,12 +1470,19 @@ require('./simulation.cjs')(`
  for(const dodge of [false,true]){
   const stag=duel(4,2,2.6);
   assert.equal(stag.strike.kind,'tine');
+  assert(abs(stag.angle)<.001,'Tine centers the lane on its target');
   run(56);assert.equal(health(),125);
   if(dodge)me.y+=.75;
   run(14);assert.equal(health()===125,dodge);
   duel(4,4,4);assert.equal(zones[0].kind,'vesper');
   if(!dodge)me.x+=1.4;
   run(93);assert.equal(health()===125,dodge)
+ }
+ for(const [id,distance] of [[0,.85],[1,3],[3,.95],[4,2.6]])for(const offset of [-.61,-.59,.59,.61]){
+  duel(id,2,distance);
+  me.y+=offset;
+  run(id===1?95:70);
+  assert.equal(health()<125,abs(offset)<.6,'Charger lane on map '+id+' at offset '+offset)
  }
  duel(4,5,4);assert.equal(orbs.length,2);
  assert(orbs.every(o=>o.shape==='the-widow'&&o.curve));

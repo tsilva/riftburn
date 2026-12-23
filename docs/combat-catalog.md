@@ -35,9 +35,11 @@ The catalog derives `band` from delivery and maximum range. Melee has its own ba
 | Tier | Crucible | Frost Vault | Cinder Spire | The Drowned Mint | The Widow’s Orchard | The Last Meridian |
 | --- | --- | --- | --- | --- | --- | --- |
 | Swarm | Wick lunges after 0.22 s | Skitter leaps after 0.32 s | Clamp snaps after 0.28 s | Clink snaps after 0.26 s | Pip hops 0.8 m after 0.26 s | Tick dashes 1.1 m after 0.24 s |
-| Charger | Penitent swings across a 1.1 m arc | Tusk charges at 8 m/s and stuns itself on a wall | Piston sends a 5 m/s ring out to 4.6 m | Striker punches a 1.38 m lane after 0.5 s | Tine strikes two 3 m strips with a 1 m gap after 0.65 s | Pendulum sweeps low after 0.65 s |
+| Charger | Penitent punches straight ahead for 1.1 m | Tusk charges at 8 m/s and stuns itself on a wall | Piston sends a 5 m/s ring out to 4.6 m | Striker punches a 1.38 m lane after 0.5 s | Tine strikes a 3 m lane after 0.65 s | Pendulum sweeps low after 0.65 s |
 | Gunship | Thurible marks a bomb landing and leaves fire for 2.45 s | Manta’s blades converge on the original target point | Bellows dives and damages fighters in a 5.8 m cone | Tally strikes across the lane at 0.82 s and 1.22 s | Vesper strikes a ring from 1 to 2.2 m after 0.9 s | Orrery fires center, left and right at 0.22 s intervals |
 | Hunter | High Judge fires four bolts or marks three pillars | Whiteout fires five piercing shards or raises a line of spikes | Foreman spins up for 0.57 s or launches four mortars | Mintmaster fires three spinning blades or drops two iron presses together after 0.78 s | The Widow fires hooked seeds or marks two sites 0.5 s apart that burst 1.35 s after the first mark | The Astronomer fires paired bolts or hits two outer lanes at 0.9 s and the center at 1.45 s |
+
+Penitent, Tusk, Striker and Tine mark a single 1.2 m wide lane with translucent chevrons. The track follows the angle of the chevrons to a point at maximum reach. Tusk’s preview accounts for slowing and stops at the first obstacle. The faint corners beside the tip remain part of the damage area.
 
 When targeting a human, monsters and AI pilots share two attack openings. Space starts by at least 160 ms and check planned release times for a 120 ms gap. Keep each opening through the attack and at least 320 ms after release. These checks happen before the attack begins. Existing projectiles, floor hazards and human inputs continue independently.
 
