@@ -271,9 +271,7 @@ export function createEnemyLighting(surface,palette){
  function shade(img,id,actor){
   // A half-health swarm enemy is already one Ghostlight hit from death.
   const hp=img.frame>=14?0:actor?.hp/actor?.spawnHealth;
-  return bake(img,id,hp<.3||img.tier===1&&hp<=.5?3:hp<.65?2:hp<1?1:0)
- }
- function bake(img,id,damage){
+  const damage=hp<.3||img.tier===1&&hp<=.5?3:hp<.65?2:hp<1?1:0;
   if(img.sheet!==sheet){cache.clear();litTiles.clear();sheet=img.sheet}
   const {tier,column,view,frame}=img,source=img.aimPose??img,{pose}=source;
   const key=(((tier*9+view)*19+frame)*32+img.sample)*4+damage;
@@ -309,24 +307,19 @@ export function createEnemyLighting(surface,palette){
    if(id===2&&tier===5&&coords)muzzle=project(...(img.muzzle??rotaryMuzzle[wind?0:1][column]));
    if(coords)for(let i=0;i<coords.length;i+=2)glints.push(project(coords[i],coords[i+1]))
   }
-  const result={canvas:c.canvas,points,brow,glints,muzzle,wounded:!!ink};
+  const result={canvas:c.canvas,points,brow,glints,muzzle};
   c.putImageData(pixels,0,0);
   if(cache.size>=64)cache.delete(cache.keys().next().value);
   cache.set(key,result);
   return result
  }
 
- // Bake the orange palette once per stunned pose. Preserve transparent edges
- // and map the painted shadows and highlights onto the same ramp on every map.
- function stunSprite(canvas,clean){
+ // Tint the finished pose so blood pulses with the body and keeps its shading.
+ function stunSprite(canvas){
   const {width:w,height:h}=canvas,c=surface(w,h);
   const pixels=canvas.getContext('2d').getImageData(0,0,w,h),a=pixels.data;
-  // Blended wounds have no fixed RGB. Compare the same projected pose
-  // without damage, once per flash sprite, to keep just the stains intact.
-  const base=clean&&new Uint32Array(clean.getContext('2d').getImageData(0,0,w,h).data.buffer);
-  const normal=new Uint32Array(a.buffer);
   for(let i=0;i<a.length;i+=4){
-   if(!a[i+3]||base&&normal[i>>2]!==base[i>>2])continue;
+   if(!a[i+3])continue;
    const l=a[i]*.29+a[i+1]*.6+a[i+2]*.11;
    a[i]=165+l*1.6;
    a[i+1]=39+l*.7;
@@ -353,7 +346,7 @@ export function createEnemyLighting(surface,palette){
   if(stunAlpha){
    g.save();
    g.globalAlpha=stunAlpha;
-   g.drawImage(pose.stun??=stunSprite(pose.canvas,pose.wounded&&bake(img,id,0).canvas),left,top,w,h);
+   g.drawImage(pose.stun??=stunSprite(pose.canvas),left,top,w,h);
    g.restore()
   }
   const {points,brow,glints,muzzle}=pose;

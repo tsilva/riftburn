@@ -114,6 +114,7 @@ require('./simulation.cjs')(`
   return {settings,change,toggleMap}
  }
  const first=load(true);
+ assert.equal(opts.crt,1,'Subtle is the default');
  assert.deepEqual(opts,{...defaults,tooltips:0});
  const expected={skill:2,sens:0,sound:0,music:0,shake:0,voice:0,autoEquip:0,tooltips:1,crt:1};
  for(const [i,[key]] of first.settings.entries()){
@@ -127,12 +128,13 @@ require('./simulation.cjs')(`
  sel=publicMenu.settings.findIndex(([key])=>key==='crt');
  let display;
  screenEl.setAttribute=(key,value)=>{if(key==='data-crt')display=value};
- for(const [delta,mode] of [[1,2],[1,3],[1,0],[-1,3]]){
+ for(const [delta,mode] of [[1,2],[1,0],[-1,2]]){
   publicMenu.change(delta);
   assert.equal(display,mode);assert.equal(saved.get('riftburn.crt'),String(mode));
  }
- display=null;load(true);assert.equal(display,3);
- saved.set('riftburn.crt','4');load(false);assert.equal(display,0);
+ display=null;load(true);assert.equal(display,2);
+ saved.set('riftburn.crt','0');load(false);assert.equal(display,0);
+ saved.set('riftburn.crt','3');load(false);assert.equal(display,1,'Retired Split falls back to Subtle');
  saved.set('riftburn.crt','1');
  publicMenu.toggleMap();
  saved.set('riftburn.sens','6');saved.set('riftburn.sound','-1');

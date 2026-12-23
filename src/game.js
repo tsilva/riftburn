@@ -797,7 +797,7 @@ const flames=Array.from({length:6},()=>sprite(32,56,()=>{
 let drawWeapon,firingFrame,powerArt;
 
 let cameraZ=0,land=0,look=0,showMap=true,mode='menu',page='home',sel=0,keys={},mouse=false,held=false,players=[],me,clock=0,feed=[],particles=[],orbs=[],zones=[],rails=[],corpses=[],flash=0,ouch=0,hit=0,kick=0,swap=0,notice='',noteTime=0,walk=0,winner=null,deathBy='',yawHit=0;
-const opts={skill:1,sens:3,sound:4,music:2,shake:1,voice:1,autoEquip:1,crt:0},limit=20;
+const opts={skill:1,sens:3,sound:4,music:2,shake:1,voice:1,autoEquip:1,crt:1},limit=20;
 let starts,travel;
 const defaultStarts=[[10,17],[10,3],[3,10],[17,10],[2,2],[18,2],[18,18],[2,18],[10,5],[10,15],[6,10],[14,10]];
 // Tier order is independent of the original sprite and network IDs.
@@ -7401,7 +7401,7 @@ roundEvent=event=>{
 const sparks=Array.from({length:94},()=>[rng(),rng(),rng(),rng()]);
 let tNow=0,from='home',buttons=[];
 // The first two indices preserve the original off/on preference.
-const crtModes=['OFF','SUBTLE','’90S CRT','SPLIT'];
+const crtModes=['OFF','SUBTLE','’90S CRT'];
 const settings=[
  ...(offline?[['skill','BOT SKILL',3]]:[]),
  ['sens','MOUSE SPEED',6],['sound','SOUND FX',6],['music','MUSIC',6],

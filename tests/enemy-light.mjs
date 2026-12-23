@@ -303,7 +303,7 @@ test('fighter auras follow a single sprite draw and leave feature lights unchang
  assert.equal(stack.length,0)
 });
 
-test('wounds follow enemy health without leaking into fresh spawns, gaps or stun flashes',()=>{
+test('wounds follow health and pulse orange with the monster without filling gaps',()=>{
  const {palette}=createBlood(1,()=>0);
  let reads=0;
  const draw=createEnemyLighting((w,h)=>{
@@ -348,9 +348,14 @@ test('wounds follow enemy health without leaking into fresh spawns, gaps or stun
    const layers=[],g={drawImage(c){layers.push(c)},save(){},restore(){},fillRect(){}};
    draw(g,img,id,{slot:0,hp:1,spawnHealth},0,80,64,160,128,()=>{},0,1);
    assert.equal(layers[0],critical);
-   const orange=new Uint32Array(layers[1].data.buffer),normal=new Uint32Array(critical.data.buffer);
-   assert.ok(orange.some((color,i)=>color!==normal[i]));
-   for(let i=0;i<normal.length;i++)if(normal[i]!==base[i])assert.equal(orange[i],normal[i])
+   const orange=layers[1].data,normal=new Uint32Array(critical.data.buffer);
+   for(let i=0;i<normal.length;i++){
+    const k=i*4;
+    assert.equal(orange[k+3],normal[i]>>>24);
+    if(normal[i]===base[i])continue;
+    assert.ok(orange[k]>=165&&orange[k]>orange[k+1]&&orange[k+1]>orange[k+2],
+     'Glory Kill pulse must cover blood on map '+id+', tier '+tier)
+   }
   }
  }
  assert.equal(reads,30)
