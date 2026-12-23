@@ -126,17 +126,18 @@ export function createSupplyMotion(collectibles){
   const armor=kind==='armor',health=kind==='health';
   const ink=armor?'#57e6ff':health?'#ff595e':ammoColor;
   const image=paint(reload[armor?5:health?0:ammoHands[item]]);
-  const w=(armor?118:health?124:127)*size,h=w*image.height/image.width;
-  const co=Math.cos(tilt),si=Math.sin(tilt);
-  const y=Math.max(gy,3-co*h*.5+Math.min(0,si*w*.38));
+  const w=armor?146:health?124:127,h=w*image.height/image.width;
+  const x=Math.round(gx+tilt*24);
+  const y=Math.max(gy-(size-1)*20,3-h*.5);
   const dx=w*(armor?-.036:.19),dy=h*(armor?.022:-.16);
-  const px=gx+dx*co-dy*si,py=y+dx*si+dy*co;
+  const px=x+dx,py=y+dy;
   if(hand>0){
-   g.save();g.translate(gx,y);g.rotate(tilt);
+   g.save();g.translate(x,y);
    if(armor){
-    // Continue the cuff below the frame as the wrist turns sideways.
-    g.save();g.translate(0,h*.46);g.transform(1,0,-.54*w/h,1,0,0);
-    g.drawImage(image,0,image.height*.962,image.width,3,-w/2,0,w,h);g.restore()
+    // Layer solid bands behind the painted cuff, with no stretched texels.
+    g.fillStyle='#241c23';g.fillRect(-w*.36,h*.4,w*.58,h);
+    g.fillStyle='#6b4531';g.fillRect(-w*.32,h*.4,w*.49,h);
+    g.fillStyle='#c58846';g.fillRect(-w*.34,h*.51,w*.54,4)
    }
    g.drawImage(image,-w/2,-h/2,w,h);
    if(health){
@@ -149,7 +150,7 @@ export function createSupplyMotion(collectibles){
    g.restore();
    if(armor){
     const slide=1-motionRise(t,.074,.179);
-    g.save();g.translate(px-35*slide,py+26*slide);g.rotate(tilt-.57+.44*slide);
+    g.save();g.translate(px-35*slide,py+26*slide);g.rotate(-.18);
     g.drawImage(plate,-31,-35,62,73);
     if(flash){
      g.globalCompositeOperation='lighter';g.globalAlpha=.6*flash;

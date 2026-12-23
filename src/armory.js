@@ -13,6 +13,8 @@ export const equipment=[
 export function swing(frame){
  return [0,.28,.68,.94,1,1,.97,.92,.84,.73,.60,.46,.32,.19,.08,.02][frame]??0
 }
+const bladeFrames=[1,1,1,2,2,2,3,3,3,3,4,4,4,4,0,0];
+export function bladeFrame(shot){return bladeFrames[shot]??0}
 const profiles=new Map();
 export function pumpTravel(frame){
  return frame<0?0:[0,0,0,0,0,1,3,6,9,10,10,3,0,0,0,0][frame];

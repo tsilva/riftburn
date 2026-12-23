@@ -1,5 +1,5 @@
 import {actorFacings,actorFacing,strideFrame,fallFrame,fallTicks} from './actor-frames.js';
-import {equipment,sideWeapon,swing} from './armory.js';
+import {equipment,sideWeapon,swing,bladeFrame} from './armory.js';
 // Leave space outside the 160 x 128 body tile for barrels and muzzle flashes.
 const poseWidth=192,poseHeight=128;
 export const modelAspect=poseWidth/poseHeight;
@@ -37,55 +37,57 @@ const runFrames=[
  {row:12,back:13},{row:1,pass:12,push:true},{row:1},{row:1,pass:13},
  {row:13,back:12},{row:2,pass:13,push:true},{row:2},{row:2,pass:12}
 ];
-// Hip split, rear and forward knee centers, then the projected hip-to-sole
-// lengths at push-off and landing for each three-quarter/profile tile.
-const legJoints=[
- [[80,63,84,104,77,59,63],[83,62,84,112,78,62,64],[84,65,84,104,78,64,61]],
- [[79,63,84,100,79,54,61],[82,63,84,107,79,54,63],[80,62,84,100,81,53,60]]
+// Keep each boot and shin in its painted pose. The planted leg from
+// the passing drawing moves under the hips while the other leg reaches.
+// [split on the extended stride, inside of planted leg, push, landing]
+const legCuts=[
+ [[80,73,-13,6],[82,73,-15,6],[81,72,-12,7]],
+ [[79,72,-11,6],[81,73,-14,5],[80,72,-11,6]]
 ];
-function drawStride(g,armor,paint,{row,push=false},column){
+function drawStride(g,armor,paint,{row,pass,push=false},column,upper){
  const tile=armor.body(paint,row*5+column);
- function crop(x,y,w,h){g.drawImage(tile,x,y,w,h,x,y,w,h)}
  g.save();
  g.translate(-80,0);
  if(column===0||column===4){
-  // Lift each boot as a unit. The passing leg supports the push-off.
   const left=(row===1)===(column===0),lead=left?0:80,trail=80-lead;
-  const pass=left?12:13;
-  const support=push?armor.body(paint,pass*5+column):tile;
+  const support=push?armor.body(paint,(left?12:13)*5+column):tile;
   g.drawImage(support,trail,60,80,68,trail,push?61:54,80,68);
-  g.drawImage(tile,lead,60,80,68,lead,push?49:61,80,68);
+  g.drawImage(tile,lead,60,80,68,lead,push?49:61,80,68)
  }else{
-  const [split,bx,by,fx,fy,toe,heel]=legJoints[row-1][column-1];
-  // Each shin rotates with its thigh, then bends around its own knee.
-  // Overlap the armor at the joint to keep light out of the seams.
-  function leg(hip,kx,ky,swing,bend,rear){
-   g.save();
-   g.translate(hip,64);
-   // Keep the planted sole at pixel 121 as the torso rises one pixel.
-   if(rear===push)g.translate(0,59-(push?toe:heel));
-   g.rotate(swing);g.translate(-hip,-64);
-   if(rear)crop(kx-5,61,split-kx+5,43);
-   else crop(split,63,160-split,ky-58);
-   g.translate(kx,ky);g.rotate(bend);g.translate(-kx,-ky);
-   if(rear)crop(0,ky-12,kx+4,140-ky);
-   else crop(split,ky-4,160-split,132-ky);
-   g.restore()
-  }
-  const toeBend=row===2?-.58:column===3?-.12:-.26;
-  leg(split-10,bx,by,push?-.48:-.22,push?toeBend:.59,true);
-  leg(split+10,fx,fy,push?-.14:.42,push?.83:-.08,false)
+  const [split,inside,start,end]=legCuts[row-1][column-1];
+  const support=armor.body(paint,pass*5+column);
+  const x=push?split:0,width=push?160-split:split;
+  g.drawImage(tile,x,62,width,66,x+(push?-4:7),push?54:58,width,66);
+  g.drawImage(support,inside,62,160-inside,66,inside+(push?start:end),63,160-inside,66)
  }
- crop(0,0,160,65);
+ g.drawImage(upper===row?tile:armor.body(paint,upper*5+column),0,0,160,68,0,0,160,68);
  g.restore()
 }
-// Keep the collar and helmet on the same drawing all the way down.
-// The prone frame includes its own head. Roll the whole suit around
-// the boots, then bounce it two pixels on contact.
+// Keep each torso and helmet together. The knees take the weight,
+// then the legs kick forward before the torso lands. Row 11 already
+// contains the prone head.
 const pilotFalls=fallTicks.map((tick,i)=>({
  tick,row:[6,7,8,8,9,9,10,11,11][i],
- roll:[0,0,0,-.12,0,-.16,0,.035,0][i],lift:tick===18?2:0
+ knees:i===3,extend:i===5,lift:i===7?3:0
 }));
+
+function drawFall(g,armor,paint,fall,column){
+ const {row,knees,extend,lift}=fall;
+ const body=armor.body(paint,row*5+column);
+ if(!knees&&!extend){
+  g.drawImage(body,0,0,160,128,-80,-lift,160,128);
+  return
+ }
+ // Cover the belt with the chest plate. The upper and lower halves
+ // stay at native resolution even on the first frame of the bounce.
+ const split=knees?91:87;
+ const legs=extend?armor.body(paint,10*5+column):body;
+ // The seated drawing has both palms on the ground. Leave those
+ // hands out until the arms actually come down in the next pose.
+ const [x,width]=extend?[[56,48],[63,66],[64,75],[70,63],[53,54]][column]:[0,160];
+ g.drawImage(legs,x,split,width,128-split,x-80,split,width,128-split);
+ g.drawImage(body,0,0,160,split+3,-80,knees?6:3,160,split+3)
+}
 
 function suitPose(actor,step,air,shot,blade,motion){
  if(actor&&(actor.immune??0)<=0){
@@ -93,7 +95,11 @@ function suitPose(actor,step,air,shot,blade,motion){
   if(actor.hitAngle!=null&&actor.hurt>-.14)return actor.hurt>-.07?7:15
  }
  if(air)return 3;
- if(blade&&swing(shot)>.55)return 5;
+ if(blade&&shot>=0){
+  if(shot<2)return 4;
+  if(shot<=9)return 5;
+  if(shot<=12)return 15
+ }
  if(motion?Math.hypot(motion.vx,motion.vy)>.15:step!==0)return suitPoses.length+strideFrame(step);
  return shot>=0&&shot<4?4:0
 }
@@ -167,25 +173,32 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor,
  const g=c.getContext('2d'),layers=[];
  if(recycle)g.clearRect(0,0,poseWidth,poseHeight);
  g.imageSmoothingEnabled=false;
- const [heads,grips]=suitPoses[row],dir=flip?-1:1;
+ const firingRun=run&&!blade&&shot>=0&&shot<4;
+ const upper=firingRun?4:row;
+ const [heads,grips]=suitPoses[upper],dir=flip?-1:1;
  // Anchors are x,y pairs spaced 45 degrees apart in the painted sheet.
  const lo=Math.floor(view/2)*2,hi=Math.ceil(view/2)*2;
  const anchor=(points,axis)=>Math.round((points[lo+axis]+points[hi+axis])/2);
  // Move helmet, body and weapon together halfway toward the passing pose.
  const rise=run?.pass?-1:0;
- const lean=run?.pass?dir*Math.round((anchor(suitPoses[run.pass][0],0)-anchor(heads,0))/2):0;
+ const lean=run?.pass&&!firingRun?dir*Math.round((anchor(suitPoses[run.pass][0],0)-anchor(heads,0))/2):0;
  layers.push({x:poseWidth/2+lean,y:rise,z:0,draw(){
   g.scale(dir,1);
-  if(fallen){
-   g.translate(0,121-fallen.lift);g.rotate(fallen.roll);g.translate(0,-121)
-  }
-  if(run?.pass){
+  if(fallen||run?.pass||firingRun){
    g.save();g.translate(between.offset,0);g.scale(between.width/160,1);
-   drawStride(g,armor,palette,run,column);g.restore()
+   if(fallen)drawFall(g,armor,palette,fallen,column);
+   else if(run.pass)drawStride(g,armor,palette,run,column,upper);
+   else{
+    // Keep the stride phase under the firing shoulders.
+    g.drawImage(armor.body(palette,row*5+column),0,62,160,66,-80,62,160,66);
+    g.drawImage(armor.body(palette,upper*5+column),0,0,160,68,-80,0,160,68)
+   }
+   g.restore()
   }else g.drawImage(armor.body(palette,row*5+column),0,0,160,128,between.offset-between.width/2,0,between.width,128);
   if(!heads)return;
-  g.translate(between.project(heads[column*2]-80),heads[column*2+1]);
-  drawHead(g,armor,suit,palette,row,column,between)
+  const sink=fallen?.knees?6:fallen?.extend?3:0;
+  g.translate(between.project(heads[column*2]-80),heads[column*2+1]+sink);
+  drawHead(g,armor,suit,palette,upper,column,between)
  }});
  // Keep the weapon's 16 aim angles, including depth ordering behind the
  // shoulders, while its grip follows the hand painted into this frame.
@@ -229,7 +242,7 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor,
   const spread=stagger?32:openHands?41:15;
   const x=dual?side*spread:(openHands?spread:4)-t*.15;
   const drop=stagger?5-dir*side*10:0;
-  return [x+cross,down+drop-t*(.055+.036*kick),t-kick]
+  return [x+cross,down+drop-t*.055-kick,t-kick]
  }
  if(fallen){
   // Release from the impact grip, independently of the collapsing body.
@@ -243,33 +256,58 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor,
    const x=poseWidth/2+start+(s*39-start)*slide*(2-slide);
    const y=112-(117-anchor(releaseGrip,1))*(1-drop*drop)-7*bounce;
    layers.push({x,y,z:1,draw(){
-    g.rotate(s*(.55*(1-drop)-.18*bounce));
-    g.scale(-s*.5,.45);g.drawImage(sideWeapon(gun,-1,0,s),-grip,-20)
+    if(age>=11&&age<18){
+     const t=age-11;
+     for(const sign of [-1,1]){
+      rect(sign*(12+t*2),6-t,3,2,steel);
+      rect(sign*(8+t),3-t,2,1,white)
+     }
+    }
+    g.scale(-s*.5,.5);g.drawImage(sideWeapon(gun,-1,0,s),-grip,-20)
    }})
   }
  }else if(blade){
+  // The striking arm uses the same four painted axe poses as the
+  // first-person swing. Register the knuckles on the suit's grip.
+  const phase=bladeFrame(shot);
   const cut=swing(shot);
-  // Carry the axe outboard of the helmet until the swing crosses the chest.
-  const offset=column===1?dir*11:15-32*cut;
-  part([offset,Math.max(0,43-originY),0],()=>{
-   const across=column===1?dir*(.8+cut*.4):(.42-1.6*cut)*cs-.68*sn;
-   g.rotate(Math.atan2(-.9+cut*.6,across));
-   g.scale(.49,across>0?.52:-.52);
-   g.drawImage(sideWeapon(gun),-grip,-20)
-  },4)
+  const forward=column===0||column===4?(cut>.55?-1:1):dir;
+  const x=originX+forward*(column===0||column===4?12:3);
+  const y=originY+(phase===1?-4:phase===3?4:0);
+  layers.push({x,y,z:column===4?-1:4,draw(){
+   if(!phase){
+    g.scale(forward,1);g.rotate(-.97);
+    g.drawImage(sideWeapon(gun),-grip*.5,-10,44,22);
+    return
+   }
+   const image=equipment[gun].cuts[phase];
+   // The cuff is painted on the body. Stop the crop inside the glove.
+   const [u,v]=[[0,0],[104,94],[111,102],[141,63],[107,94]][phase];
+   g.scale(-forward,1);
+   g.drawImage(image,0,0,u+25,v+22,-Math.round(u*.29),-Math.round(v*.29),
+    Math.round((u+25)*.29),Math.round((v+22)*.29));
+   if(phase===3){
+    const t=shot-6;
+    poly('#fff3bc',-42,0,-36+t*2,4,-21+t*3,11,-36+t*2,7)
+   }
+  }})
  }
  if(!blade&&!fallen)for(const side of dual?[-1,1]:[1]){
   const frame=active(side)?shot:-1;
   const at=(t,x=0,y=0)=>mount(side,t,x,y);
-  const [gx,gy]=project(at(0)),[mx,my]=project(at(reach));
-  const dx=(mx-gx)/(bore-grip),dy=(my-gy)/(bore-grip);
+  // Only facing determines perspective. Recoil translates the whole
+  // grip and muzzle together, so straight barrels never shear.
+  const dx=-reach*(sn+.15*cs),dy=reach*(.105*(cs-.15*sn)-.055);
+  const length=Math.hypot(dx,dy)/(bore-grip);
+  const facing=dx<0?-1:1;
   const height=dual||gun===1 ? .63 : .72;
   const front=dual?cs:cs-.2*sn;
   // Anchor the profile to the projected hand. The muzzle is a separate
   // layer so a rear view never puts it in front of the player's back.
   part(at(0),()=>{
    g.imageSmoothingEnabled=false;
-   g.transform(dx,dy,0,height,0,0);
+   g.rotate(Math.atan2(dy*facing,Math.abs(dx)));
+   g.scale(facing*length,height);
    g.drawImage(sideWeapon(gun,frame,0,side),-grip,-20)
   },4);
   // At shallow angles the long side collapses. Show the top of the

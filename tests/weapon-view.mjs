@@ -406,6 +406,34 @@ test('recoil moves the upper barrel without changing its width',()=>{
  assert.equal(new Set(widths).size,1)
 });
 
+test('first-person reloads move the action without rolling or resizing the gun',()=>{
+ const art=testMap(0);
+ for(const gun of slots.slice(1)){
+  const draw=createWeaponView((width,height)=>({
+   canvas:{width,height},drawImage(src){this.canvas.src=src},
+   getImageData(){return {data:[]}},putImageData(){}
+  }));
+  const hand=art.hands[slots.indexOf(gun)];
+  const widths=new Set(),offsets=new Set(),angles=[];
+  const g=new Proxy({
+   rotate(a){angles.push(a)},
+   drawImage(image,sx,sy,sw,sh,x,y,w,h){
+    if((image.src??image)!==hand)return;
+    widths.add(w);
+    if(sy>0)offsets.add(y)
+   }
+  },{get:(target,key)=>target[key]??(()=>{})});
+  for(let i=0;i<36;i++){
+   const player={gun,burst:-2,mag:Array(7).fill(0),cool:1.04*(1-i/35)};
+   draw(g,player,suit,158,0,320,313,1,()=>{},gun,null,2)
+  }
+  assert.equal(widths.size,1);
+  assert(offsets.size>=4);
+  // Dual guns still aim independently toward the reticle.
+  if(gun!==5)assert(angles.every(a=>a===0))
+ }
+});
+
 test('the starting pistol rests low with part of its bracer visible and keeps its scale during recoil',()=>{
  testMap(0);
  const bronze={},draw=createWeaponView((width,height)=>({
@@ -1053,7 +1081,10 @@ function playerCanvas(t){
  const model=(...args)=>playerModel(sheets,...args);
  function surface(width,height){
   const canvas={width,height,layers:[],positions:[],getContext:()=>context};
+  const rotations=[];
   const context=new Proxy({
+   save(){rotations.push(this.angle)},
+   restore(){this.angle=rotations.pop()},
    clearRect(x,y,w,h){
     assert.deepEqual([x,y,w,h],[0,0,canvas.width,canvas.height]);
     canvas.layers=[];canvas.positions=[];canvas.transforms=[];canvas.heights=[];
@@ -1169,14 +1200,34 @@ test('human and AI pilots run through eight poses per cycle in every direction',
    for(const [i,frame] of frames.entries()){
     assert.equal(draw(4+i/2),frame);
     assert.equal(draw(i/2+.499),frame);
-    const axial=view<=1||view>=15||Math.abs(view-8)<=1;
-    assert.equal(frame.bodyParts.length,i%2===0?1:axial?3:5);
+    assert.equal(frame.bodyParts.length,i%2===0?1:3);
+    for(const [,angle,,,w,h,,,dw,dh] of frame.bodyParts){
+     assert.equal(angle??0,0);
+     // A full tile includes the fixed half-facing projection. Cutout
+     // poses apply the same projection once around the assembled body.
+     assert.equal(dw,i%2===0&&view%2?148:w);
+     assert.equal(h,dh)
+    }
     assert.deepEqual(frame.face,frames[0].face)
    }
    assert.equal(draw(.5,true),draw(1.5,true));
    actor.vx=0;
    assert.equal(draw(.5),draw(1.5));
    assert.ok(!frames.includes(draw(.5)))
+  }
+ }
+});
+
+test('running shots preserve the stride below the firing chest and never skew the gun',t=>{
+ const {model}=playerCanvas(t);
+ testMap(0);
+ for(let turn=0;turn<16;turn++){
+  const pose=(step,shot)=>model(1,turn*Math.PI/8,step,false,shot,suit,0,1,{vx:5,vy:0});
+  for(let i=0;i<8;i++){
+   const shot=pose(i/2,1),walk=pose(i/2,-1);
+   assert.equal(Math.floor(shot.tile/5),4);
+   assert.equal(shot.bodyParts[0][0],walk.bodyParts[0][0]);
+   assert.equal(shot.transforms?.length??0,0)
   }
  }
 });
@@ -1225,10 +1276,16 @@ test('pickups and projected players use the same weapon art and alternate the du
  assert.ok(firingX(left)<left.width/2);
  assert.ok(firingX(right)>right.width/2);
 
- // The same blade crosses the body in both views without reading the gun atlas.
+ // The windup, strike, extension and return have different drawings.
  const blade=sideWeapon(6);
  const ready=model(2,0,1,false,-1,suit,6),cut=model(2,0,1,false,4,suit,6);
- assert.deepEqual(ready.layers,[blade]);assert.deepEqual(cut.layers,[blade]);
+ assert.deepEqual(ready.layers,[blade]);
+ for(let turn=0;turn<16;turn++){
+  const swing=shot=>model(2,turn*Math.PI/8,1,false,shot,suit,6);
+  assert.deepEqual([0,4,7,11].map(shot=>swing(shot).layers[0]),art.cuts.slice(1));
+  assert.deepEqual([0,4,7,11].map(shot=>Math.floor(swing(shot).tile/5)),[4,5,5,15]);
+  assert.deepEqual(swing(15).layers,[blade])
+ }
  assert.equal(cut.tile,25);
  assert.ok(ready.positions[0]>cut.positions[0]);
  const prior=walk(0);
@@ -1267,7 +1324,13 @@ test('players face their target, flinch, recover and collapse across all 16 aim 
   const poses=sequence.map(c=>JSON.stringify(c.bodyParts));
   assert.equal(new Set(poses).size,9);
   for(const [j,c] of sequence.entries()){
-   assert.equal(c.bodyParts.length,1);
+   assert.equal(c.bodyParts.length,j===3||j===5?2:1);
+   for(const [,angle,x,y,w,h,dx,dy,dw,dh] of c.bodyParts){
+    assert.equal(angle??0,0,'The pilot must not roll as a single sprite');
+    assert.equal(w,dw);
+    assert.equal(h,dh)
+   }
+   if(j===5)assert.deepEqual(c.bodyParts.map(([tile])=>Math.floor(tile/5)),[10,9]);
    assert.equal(c.transforms?.length??0,0);
    assert.equal(fall((fallTicks[j]+1)/30),c)
   }
@@ -1647,6 +1710,9 @@ test('both Glory Kill cuts split the frontal sprite on every map and tier',()=>{
     assert.equal(impact.blade,at(.4),'Camera shake must not drive the swing');
     assert.notDeepEqual(impact.poses,windup.poses);
     assert(impact.layers.includes(art.reload[5]));
+    const sweep=[.18,.28,.4,.48,.5,.56].flatMap(t=>render(tier,t,move).layers)
+     .filter(layer=>art.cuts.includes(layer));
+    assert(new Set(sweep).size>=3,'A close-up cut must change the weapon drawing');
     assert(impact.jolt&&!render(tier,.4,move,true,false).jolt);
     assert(impact.debris.length>50);
     assert.notDeepEqual(impact.poses,render(tier,.5,move).poses);

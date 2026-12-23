@@ -76,9 +76,9 @@ export function drawCable(g,w,h,point,c,glow,glove){
  // Position the cable between the fingers. Keep the cuff below the HUD
  // even on the widest reach, using the same atlas scale as the weapons.
  if(glove){
-  const open=cast<.78,width=s*(146-12*wind+10*brace);
+  const open=cast<.78,width=s*(open?146:140);
   const height=width*glove.height/glove.width;
-  g.translate(x,y);g.rotate(-.08+.13*brace);
+  g.translate(x,y);
   g.drawImage(glove,-width*(open ? .68 : .75),-height*(open ? .31 : .24),width,height)
  }
  g.restore()

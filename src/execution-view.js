@@ -130,7 +130,7 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
   const left=-width*.63,top=-height*.26;
   const wrist=top+height-12*width/image.width;
   const center=left+width*(gauntlet?.30:.78);
-  const span=gauntlet?width*.56:height*.35;
+  const span=gauntlet?width*.56:Math.max(52,height*.35);
   g.save();g.translate(center,wrist);g.rotate(gauntlet?.36:-.27);
   if(sleeve)sleeve(g,span);
   else g.drawImage(image,0,image.height-12,image.width,5,left-center,0,width,360);
@@ -155,8 +155,10 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
   const recover=rise(.505+.5*delay,.595);
   const x=travel*Math.cos(angle)+38+85*recover;
   const y=travel*Math.sin(angle)+20+(1-grab)*290+245*recover;
-  const wrist=angle*.55+.32*(wind-drive)+.09*bite+.13*pressure-.29*through;
-  arm(paint(art.cuts[slice?2:1]),x,y,184,wrist)
+  // Hold the contact drawing against the cut plane, then change
+  // the blade, chain and knuckles together on the way out.
+  const pose=through>.7?4:through>0?3:drive>.4?(slice?2:1):wind>.5?1:4;
+  arm(paint(art.cuts[pose]),x,y,pose===3?202:184,angle*.55)
  }
  if(burst){
   const flash=1-rise(.45+delay,.515+.4*delay);

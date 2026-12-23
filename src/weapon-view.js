@@ -3,7 +3,7 @@ export {model,modelAspect} from './models.js';
 export {mapSprites} from './map-art.js';
 export {createPilotMotion} from './pilot-motion.js';
 export {pickupFrames,equipArt,collectibleArt} from './armory.js';
-import {equipment,pumpTravel} from './armory.js';
+import {equipment,pumpTravel,bladeFrame} from './armory.js';
 import {createAirMotion,airPose,airEffects} from './air-motion.js';
 import {motionRise,motionRamp,poseTime,createPowerMotion} from './power-motion.js';
 import {ammoHands,createSupplyMotion} from './supply-motion.js';
@@ -75,7 +75,7 @@ function createStride(){
   previous=walk;time=now;
   // Sixteen holds per stride. Quantize the blend as well so the
   // weapon stays still between footfalls at high refresh rates.
-  return {phase:poseTime(phase/(2*Math.PI),16)*2*Math.PI,
+  return {phase:(poseTime(phase/(2*Math.PI),16)%1)*2*Math.PI,
    amp:Math.round(amp*16)/16,run:Math.round(run*16)/16}
  }
 }
@@ -361,26 +361,24 @@ function drawCut(g,cuts,frame,paint,glow,carry,player,slamFlame){
  if((player?.pound||player?.slam)&&frame>=0){
   // Drive the raised chain down the center, then recoil into the usual grip.
   const drop=motionRise(frame,0,3),bounce=motionRise(frame,3,9);
-  const hand=paint(cuts[frame<2?1:frame<7?3:4]);
-  const w=(frame<2?162:frame<7?248:142)*carry.depth*heldScale,h=w*hand.height/hand.width;
+  const pose=frame<1?1:frame<2.8?2:frame<7?3:4;
+  const hand=paint(cuts[pose]);
+  const w=[0,162,183,248,142][pose]*heldScale,h=w*hand.height/hand.width;
   const lift=player.pound?motionRise(10-Math.round(player.vz),0,9)*(1-drop):0;
   const x=86-66*drop+32*bounce,y=12+68*drop-62*bounce-44*lift;
-  // The blade and gauntlet occlude the trail, shockwave and sparks.
   if(frame<10)slamFire(g,frame,glow,slamFlame);
-  g.save();g.translate(x,y);
-  g.rotate(.8-.69*drop+.07*bounce);
-  g.drawImage(hand,-w*.64,-h,w,h);g.restore();
+  g.drawImage(hand,Math.round(x-w*.64),Math.round(y-h),w,h);
   return {x,y:y-h*.78}
  }
- const pose=[1,1,1,2,2,2,3,3,3,3,4,4,4,4,0,0][frame]??0;
- const hand=paint(cuts[pose]),w=[92,137,176,224,129][pose]*carry.depth*heldScale,h=w*hand.height/hand.width;
- const angle=carry.roll*1.38+([.08,.16,.22,.32,.25,.19,.15,.12,.08,.04,.18,.13,.09,.04,0,0][frame]??0);
- const x=[66,103+4*frame,6-18*(frame-4),-30+3*(frame-6),49][pose]+carry.x+Math.sin(angle)*h*.45;
- const y=20+carry.y-h/2;
- // Anchor the trailing edge of the gauntlet below the HUD even at full extension.
- const edge=23-Math.cos(angle)*h*.5-Math.min(0,Math.sin(angle)*w*.49);
- g.save();g.translate(x,Math.max(y,edge));g.rotate(angle);
- g.drawImage(hand,-w/2,-h/2,w,h);g.restore();
+ // Change the drawing at the shoulder, contact and recovery. The
+ // painted chain and wrist already describe the changing angle.
+ const pose=bladeFrame(frame),hand=paint(cuts[pose]);
+ const w=[92,137,176,224,129][pose]*heldScale,h=w*hand.height/hand.width;
+ const travel=[102,115,119,72,34,-8,-28,-48,-55,-49,5,27,45,58,65,66];
+ const lift=[8,2,-3,-5,-2,4,8,11,13,16,14,9,4,0,1,0];
+ const x=(travel[frame]??66)+carry.x+carry.roll*38;
+ const y=23+carry.y+(lift[frame]??0)-76*(carry.depth-1);
+ g.drawImage(hand,Math.round(x-w/2),Math.round(Math.max(19,y)-h),w,h);
  if(frame>=3&&frame<10){
   g.save();g.globalAlpha=(10-frame)/7;
   g.beginPath();g.moveTo(143,-153);
@@ -389,20 +387,18 @@ function drawCut(g,cuts,frame,paint,glow,carry,player,slamFlame){
   glow(12-(frame-3)*5,-116,44,'#99c6eb75');
   weaponSparks(g,0,-116,frame-3,16,10,'#d7f0ff')
  }
- return {x,y:20+carry.y-h*.7}
+ return {x,y:y-h*.7}
 }
 function grip(g,image,x,y,w){
  const h=w*image.height/image.width;
  g.drawImage(image,x-w/2,y-h/2,w,h)
 }
 // The free hand balances a pistol or blade. Long guns brace at the fore-end.
-function angledGrip(g,image,x,y,w,angle){
- // The cuff fills the left half of the sprite, with a transparent bottom margin.
- // Keep its higher corner behind the status bar when the hand rolls.
+function reachGrip(g,image,x,y,w,sweep){
+ // Reach with the wrist. The fingers keep their painted silhouette.
  w*=heldScale;
  const h=w*image.height/image.width;
- const edge=23-Math.cos(angle)*h*.47+Math.max(0,Math.sin(angle)*w*.48);
- g.save();g.translate(x,Math.max(y,edge));g.rotate(angle);grip(g,image,0,0,w);g.restore()
+ grip(g,image,Math.round(x+sweep*w*.22),Math.round(Math.max(y,23-h*.47)),w)
 }
 const gloveScale=310/248/viewScale;
 function applyFlight(g,weapon,gun,side,carry,flight,strength,support,paint){
@@ -416,7 +412,7 @@ function applyFlight(g,weapon,gun,side,carry,flight,strength,support,paint){
  if(weapon.blade||gun===1){
   const x=-143+55*reach-34*air.sideways;
   const y=74-104*reach+air.kick*12+air.hit*22+12*air.sweep;
-  angledGrip(g,paint(weapon.reload[0]),x*gloveScale,y*gloveScale,109*gloveScale,
+  reachGrip(g,paint(weapon.reload[0]),x*gloveScale,y*gloveScale,109*gloveScale,
    -.29+.24*reach-.38*air.sideways)
  }else{
   carry.brace=motionRise(reach,0,1);
@@ -485,17 +481,21 @@ function applySwitch(g,weapon,gun,side,carry,{from,to,t,out},paint){
  const pull=motionRise(age,0,draw),close=motionRise(age,-.028,draw*.36);
  const x=-132+reach*(44+(long?48:0)*close);
  const y=62-reach*(long?65:85)-pull*reach*15+(long?19*close:0);
- angledGrip(g,paint(weapon.reload[0]),x*gloveScale,y*gloveScale,(102-9*close)*gloveScale,
+ reachGrip(g,paint(weapon.reload[0]),x*gloveScale,y*gloveScale,(102-9*close)*gloveScale,
   -.45+.53*reach+.15*pull)
 }
 function breech(g,gun,width,gap,fire,inserted,glow){
  const r=Math.min(28,width*.29);
  g.fillStyle='#241e28';g.fillRect(-r,-gap,2*r,gap+1);
+ // Expose the guide rails one tooth at a time as the bolt opens.
+ for(let y=2;y<gap;y+=3){
+  g.fillStyle='#73503d';g.fillRect(-r,-y,2*r,1)
+ }
  g.fillStyle='#ab8063';
  for(const side of [-1,1])g.fillRect(side*r*.84-2,-gap,4,gap+1);
  const twin=gun===0;
  for(const x of twin?[-8,8]:[0]){
-  const radius=twin?7:10;
+  const radius=Math.min(twin?7:10,gap*.62);
   g.fillStyle=inserted?fire:'#190e21';g.strokeStyle='#ffdfac';g.lineWidth=2;
   g.beginPath();g.ellipse(x,-gap*.55,radius,radius*.72,0,0,Math.PI*2);g.fill();g.stroke()
  }
@@ -506,7 +506,7 @@ function loadHand(g,weapon,gun,t,cx,cy,paint,glow){
  const lift=motionRamp(t,5,12,21,28),push=motionRamp(t,12,17,22,27);
  const item=ammoHands[gun];
  const hand=paint(reload[t<18?item:t<22?5:0]);
- const w=(gun===2?120:gun===5?94:gun===0?111:105)*(1-.11*push)*heldScale;
+ const w=(gun===2?120:gun===5?94:gun===0?111:105)*heldScale;
  const x=cx-23-55*(1-lift)-44*(1-push);
  const y=69-lift*(46-cy)-8*Math.sin(lift*Math.PI)+push*2-8*Math.sin(push*Math.PI);
  grip(g,hand,x,y,w);
@@ -639,7 +639,7 @@ function railGrips(g,weapon,paint,width,top,height,carry,t,bronze){
   const h=size*glove.height/glove.width;
   if(bronze){
    g.save();g.translate(x+size*.31,y+h*.83);
-   g.transform(1,0,-.52,1,0,0);
+   g.rotate(.48);
    g.drawImage(bronze,720,260,102,45,-size*.24,0,size*.48,125);
    g.restore()
   }
@@ -652,7 +652,7 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
  // Each pistol starts its own loading sequence sixteen frames apart.
  const t=Math.floor((dual?(reload-(side===1?0:16))*1.65:reload)+1e-8);
  reload=Math.floor(reload+1e-8);
- const tilt=motionRamp(t,0,7,23,30),open=motionRamp(t,4,10,19,23);
+ const shift=motionRamp(t,0,7,23,30),open=motionRamp(t,4,10,19,23);
  const close=motionRamp(t,17,20,20,23);
  const dip=dual?(side===1?motionRamp(reload,15,19,30,35):motionRamp(reload,0,3,14,18)):0;
  const kick=[0,.78,1,.75,.44,.17,0,-.08,-.06][pose]??0;
@@ -660,39 +660,32 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
  const pump=scatter?pumpTravel(pose)/10:0;
  // Keep the weapon scale consistent through firing, reloads and transitions.
  const reachY=dual?dualHeight:Math.min(reach[gun],106);
- const height=reachY*gripScale*carry.depth;
- const width=reach[gun]*hand.width/hand.height*.78*carry.depth*heldScale;
+ const height=reachY*gripScale;
+ const width=reach[gun]*hand.width/hand.height*.78*heldScale;
  const split=dual||gun===1?.47:scatter?.57:gun===3?.52:.49;
  const action=open*(gun===2?19:13)-slide*(gun===4?1:6)-pump*5;
  const collar=height*split,cut=hand.height*split;
  const tip=height*(gun===4?.22:muzzleInset);
  const spread=(dual?dualSpread:0)+(carry.sight??0);
- const offset=spread+tilt*[47,47,54,48,39,2][gun];
- const top=(dual?dualGripY:gripY)-height-(gun===1?2:0)+tilt*4+dip*120+close*7+open*8-kick*[11,12,11,11,10,12][gun]+pump*9;
+ const offset=spread+shift*[20,22,23,17,20,3][gun];
+ const top=(dual?dualGripY:gripY)-height-(gun===1?2:0)+shift*4+dip*120+close*7+open*8-kick*[11,12,11,11,10,12][gun]+pump*9;
  // Recoil and the open breech must clear the dot even at peak kick.
  let y=Math.max(top+tip-action,aim+13/viewScale)+carry.y;
- // Project each moving sight through the fixed reticle.
- const {shock,arrival,pickup}=carry,pivot=pickup??arrival??shock;
- const sight=y-aim+(pivot?(height-tip)*(pivot.depth-1)/pivot.depth-pivot.y:0);
- const angle=(spread?-Math.atan2(spread,sight):0)-tilt*[.41,.59,.47,.34,.26,.19][gun]+carry.roll;
- let x=offset+Math.sin(angle)*tilt*(height-tip)+carry.x;
- if(pickup||arrival||shock?.turn!=null){
-  const arm=height*((pickup||arrival) ? .65 : .48+.24*shock.turn),rest=angle-carry.roll;
-  x+=arm*(Math.sin(angle)-Math.sin(rest));
-  y+=arm*(Math.cos(rest)-Math.cos(angle))
- }else x+=carry.roll*height*.48;
- if(pickup){
-  // Clear the reticle even when the broad end of a tilted barrel rises.
-  const extent=Math.min(width*.5*Math.abs(Math.sin(angle)),
-   Math.max(0,x*Math.tan(angle)+12/viewScale*Math.abs(Math.tan(angle))));
-  y=Math.max(y,aim+13/viewScale+tip/Math.max(.5,Math.cos(angle))+extent)
- }
+ // Carry the weight through the wrists, without stretching or
+ // spinning the whole weapon. Only the sight line aims the barrel.
+ const {shock,arrival,pickup}=carry;
+ y-=(carry.depth-1)*height*.78;
+ const sight=y-aim-(pickup?.y??arrival?.y??shock?.y??0);
+ const angle=spread?-Math.atan2(spread,sight):0;
+ const x=offset+carry.x+carry.roll*height*.43;
+
+ if(pickup)y=Math.max(y,aim+13/viewScale+tip/Math.max(.5,Math.cos(angle)));
  const seam=collar-tip+action;
  g.save();g.translate(x,y);g.rotate(angle);
  // Extend the cuff below the HUD while the gun rises or tilts.
  const wrist=height-tip+action;
  if(gun!==3){
-  if(bronze)bracer(g,bronze,36*carry.depth*heldScale,wrist,120);
+  if(bronze)bracer(g,bronze,36*heldScale,wrist,120);
   else g.drawImage(hand,0,hand.height-6,hand.width,6,-width/2,wrist-1,width,85)
  }
  g.drawImage(hand,0,cut,hand.width,hand.height-cut,-width/2,seam,width,height-collar);
@@ -710,8 +703,8 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
   g.drawImage(hand,0,0,hand.width,hand.height*.18,-width/2,-tip-jaw,width,hinge+.5);
   g.drawImage(hand,0,hand.height*.18,hand.width,cut-hand.height*.18,-width/2,hinge-tip,width,collar-hinge+.5)
  }else g.drawImage(hand,0,0,hand.width,cut,-width/2,-tip,width,collar+.5);
- mechanism(g,gun,width,height,tip,age,charge,time,fire);
- if(open>.12){
+ mechanism(g,gun,width,height,tip,age,charge,poseTime(time,16),fire);
+ if(open>.12&&action>0){
   g.save();g.translate(0,seam);breech(g,gun,width,action,fire,t>=18,glow);g.restore()
  }
  if(gun===3)railGrips(g,weapon,paint,width,action-tip,height,carry,t,bronze);
@@ -729,7 +722,7 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
   const gx=(1-lock)*(-163+48*reach)/viewScale+lock*(x-Math.sin(angle)*loc-40/viewScale);
   const gy=(1-lock)*(69-122*reach)/viewScale+lock*(y+Math.cos(angle)*loc+11/viewScale);
   const tilt=(.12+angle*.66)*lock+(-.57+reach*.53)*(1-lock);
-  angledGrip(g,paint(weapon.reload[lock>.53?5:0]),gx,gy,(111-12*lock)*carry.depth/viewScale,tilt)
+  reachGrip(g,paint(weapon.reload[lock>.53?5:0]),gx,gy,105/viewScale,tilt)
  }else if(shock?.brace&&gun!==1){
   const {brace,front,hit}=shock,loc=height*.68-tip;
   const gx=x-Math.sin(angle)*loc-(41+60*(1-brace))/viewScale;
@@ -738,18 +731,18 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
   const freeX=(-82-58*right-54*sweep-36*turn)/viewScale;
   const freeY=(-65+20*front+1420*Math.max(0,age-.245+.038*right)**2)/viewScale;
   const twist=(.1+angle*.68)*(1-slip)+slip*(-.15-.28*right-.68*turn);
-  angledGrip(g,paint(weapon.reload[slip<.42?5:0]),gx+(freeX-gx)*slip,gy+(freeY-gy)*slip,
-   (98*carry.depth+12*slip)/viewScale,twist)
+  reachGrip(g,paint(weapon.reload[slip<.42?5:0]),gx+(freeX-gx)*slip,gy+(freeY-gy)*slip,
+   100/viewScale,twist)
  }else if(carry.release!=null&&carry.release<1){
   const loc=height*.68-tip,leave=carry.release;
   const gx=x-Math.sin(angle)*loc-(34+37*leave)*gloveScale;
   const gy=y+Math.cos(angle)*loc+(18+73*leave)*gloveScale;
-  angledGrip(g,paint(weapon.reload[5]),gx,gy,82*gloveScale*carry.depth,.1+angle*.65-.23*leave)
+  reachGrip(g,paint(weapon.reload[5]),gx,gy,82*gloveScale,.1+angle*.65-.23*leave)
  }else if(carry.brace){
   const loc=height*.68-tip;
   const gx=x-Math.sin(angle)*loc-(34+42*(1-carry.brace)+carry.kick*4)*gloveScale;
   const gy=47*gloveScale+(y+Math.cos(angle)*loc-29*gloveScale)*carry.brace;
-  angledGrip(g,paint(weapon.reload[5]),gx,gy,82*gloveScale*carry.depth,.1+angle*.65)
+  reachGrip(g,paint(weapon.reload[5]),gx,gy,82*gloveScale,.1+angle*.65)
  }
  if(pump>0)grip(g,paint(weapon.reload[5]),-46,32-pump*48,92*heldScale);
  return {x,y}
@@ -832,7 +825,7 @@ export function createWeaponView(surface,collectibles,bronze,slamFlame){
     carry.roll+=side*pose.roll;carry.depth*=pose.depth;
     layer.save();layer.translate(0,3);layer.scale(side*viewScale,viewScale);
     const grip=()=>{
-     if(!weaponOnly&&pose.hand)angledGrip(layer,paint(weapon.reload[pose.fist>=.55?5:0]),
+     if(!weaponOnly&&pose.hand)reachGrip(layer,paint(weapon.reload[pose.fist>=.55?5:0]),
       pose.gx/viewScale,(pose.gy-3)/viewScale,110*pose.size/viewScale,pose.tilt)
     };
     const behind=weapon.blade||power&&pickup.kind==='PHANTOM';
@@ -869,7 +862,7 @@ export function createWeaponView(surface,collectibles,bronze,slamFlame){
     if(!grappling&&hand&&(weapon.blade||gun===1)){
      const {respawn}=arrival,cross=gun===1?hand*(respawn?43:53)+14*lock:0;
      const width=equipment[5].leftHand?107:117;
-     angledGrip(g,paint(weapon.reload[0]),(-164+54*hand+cross+(respawn?10:0))/viewScale,
+     reachGrip(g,paint(weapon.reload[0]),(-164+54*hand+cross+(respawn?10:0))/viewScale,
       (69-(respawn?118:133)*hand)/viewScale,width*(.94+.06*hand)/viewScale,
       -.58+hand*(respawn?.48:.76)-.2*lock)
     }
@@ -883,7 +876,7 @@ export function createWeaponView(surface,collectibles,bronze,slamFlame){
     if(!grappling&&brace&&(weapon.blade||gun===1)){
      const {sweep=0,turn=0}=shock;
      const drop=fatal?1290*Math.max(0,shock.age-.255+.052*right)**2:0;
-     angledGrip(g,paint(weapon.reload[0]),(-143+42*brace-24*hit*right-(42+52*right)*sweep-28*turn)/viewScale,
+     reachGrip(g,paint(weapon.reload[0]),(-143+42*brace-24*hit*right-(42+52*right)*sweep-28*turn)/viewScale,
       (71-111*brace+6*hit*front-14*sweep+drop)/viewScale,119*(fatal?1+.07*hit*front:1)/viewScale,
       -.42+.52*brace-.26*hit*right-(.83+.41*right)*turn)
     }
