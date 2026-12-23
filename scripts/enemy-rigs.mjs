@@ -98,9 +98,10 @@ function pose(cells,name,col,key){
   function wing(x,y){
    if(scales)return y<58&&abs(x-pivot)>18;
    const near=col===2||col===3;
-   if(!near&&y<39&&abs(x-pivot)<=23)return false;
+   // Follow the sloping gap between the antennae and the wings.
+   if(y<41&&abs(x-pivot)<(46-y)*1.2)return false;
    if(near)return x<pivot-5&&y<65-.7*(x-70);
-   return y<83&&abs(x-pivot)>(y<35?15:7+max(0,y-54)*.35)
+   return y<83&&abs(x-pivot)>(7+max(0,y-54)*.35)
   }
   for(const sign of [-1,1]){
    const root=pivot+sign*(scales?19:8);
