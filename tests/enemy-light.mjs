@@ -1,6 +1,7 @@
 import test from 'node:test';
 import {crc32} from 'node:zlib';
 import {execFileSync} from 'node:child_process';
+import {paintCell} from '../scripts/enemy-rigs.mjs';
 import {checkSilhouettes} from '../scripts/silhouettes.mjs';
 import arenas from '../src/arenas.json' with {type:'json'};
 import assert from 'node:assert/strict';
@@ -160,24 +161,56 @@ test('half steps reuse one lit drawing without modifying the original pose',()=>
  assert.equal(reads,2)
 });
 
-test('stride, attack and fall frames keep every part of a drawing rigid',()=>{
+test('enemy frames keep painted axes fixed and lift only the leading foot',()=>{
  const width=160,height=128,scratch={source:new Uint32Array(width*height)};
  const tile=new Uint32Array(width*height);
  for(let y=16;y<120;y++)for(let x=28;x<132;x++)tile[y*width+x]=0xff000000+y*width+x;
- for(const facing of actorFacings.slice(0,9))for(const tier of [1,2,4,5]){
+ for(const facing of actorFacings.slice(0,9))for(const tier of [1,2,3,4,5]){
   for(const [frame,motion] of [[0,0],[1,0],[5,0],[10,4],[11,1],[12,0],[14,1],[15,1],[17,1],[18,0]]){
    const pixels=tile.slice();
    const project=poseEnemy({width,height,tier,...facing,frame,motion},2,pixels,scratch);
-   const distance=([x,y],[u,v])=>Math.hypot(u-x,v-y);
-   for(const [x,y] of [[35,26],[80,48],[58,93]]){
-    const p=project(x,y),q=project(x+34,y),r=project(x,y+21);
-    assert(Math.abs(distance(p,q)-34*Math.cos(facing.yaw*Math.PI/8))<1e-6);
-    assert(Math.abs(distance(p,r)-21)<1e-6);
-    const color=pixels[Math.round(p[1])*width+Math.round(p[0])]&0xffffff;
-    assert(distance([x,y],[color%width,Math.floor(color/width)])<=Math.SQRT2)
+   const shift=project(80,48)[1]-48;
+   for(const [x,y] of [[35,26],[80,48],[58,93],[110,74],[50,114],[108,114]]){
+    const [u,v]=project(x,y);
+    const lift=tier!==4&&y===114&&(frame===1&&x<80||frame===5&&x>80)?4:0;
+    assert.equal(u,79.5+(x-79.5)*Math.cos(facing.yaw*Math.PI/8)+facing.yaw*5);
+    assert.equal(v,y+shift-lift);
+    const color=pixels[v*width+Math.round(u)]&0xffffff;
+    assert.equal(Math.floor(color/width),y);
+    assert(Math.abs(color%width-x)<=1)
    }
    if(!facing.yaw&&(frame===0||frame===18))assert.deepEqual(pixels,tile)
   }
+ }
+});
+
+test('baked strides move parts independently of the chest and leave the wreck intact',()=>{
+ const body=new Uint32Array(160*128),wreck=new Uint32Array(body.length);
+ for(let y=12;y<120;y++)for(let x=27;x<=133;x++)body[y*160+x]=0xff000000+y*160+x;
+ wreck.fill(0xffaa3322,160*102);
+ const cells=[...Array(7).fill(body),wreck];
+ for(const {enemies} of arenas.slice(3))for(const name of enemies){
+  const first=paintCell(cells,name,0,0),passing=paintCell(cells,name,0,2);
+  // A wing or staff can cross the chest. Most of the central panel
+  // must still match the source texels exactly in both passing poses.
+  for(const pose of [first,passing]){
+   let fixed=0;
+   for(let y=24;y<64;y++)for(let x=76;x<84;x++){
+    if(pose[y*160+x]===body[y*160+x])fixed++
+   }
+   assert(fixed>160,name)
+  }
+  assert.notDeepEqual(first,passing,name);
+  assert.deepEqual(paintCell(cells,name,0,14),wreck,name)
+ }
+});
+
+test('long attacks bracket contact with ready and recoil art in each direction',()=>{
+ for(const [id,kind] of [[1,'tusk'],[3,'striker'],[4,'tine']])for(let turn=0;turn<16;turn++){
+  const {enemy}=mapSprites(id,{}, {},surface);
+  const at=age=>enemy({x:0,y:0,angle:turn*Math.PI/8,strike:{age,kind}},{x:1,y:0},2);
+  const poses=[-.65,-.06,0,.89].map(age=>at(age).pose);
+  assert.deepEqual(poses,at(0).column?[2,4,5,2]:[4,6,7,8])
  }
 });
 

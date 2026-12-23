@@ -1,4 +1,4 @@
-import {poseEnemy} from './enemy-motion.js';
+import {poseEnemy,chestDrop} from './enemy-motion.js';
 
 // Pixel anchors follow the actual atlas cells, including the shared side poses.
 // Per tier: ten frontal frames, six three-quarter frames, then six profiles.
@@ -41,7 +41,7 @@ const lamps=[
    [86,61,88,62,88,61,89,59,89,77,88,61],[87,63,86,62,0,0,0,0,87,70]]
  ]
 ];
-// The newer rigs pin the eyes through the stride. Recoil follows the
+// Base eye locations before the baked chest drop. Recoil follows the
 // extended attack painting, including its new face position.
 function addAnchors(rows){
  lamps.push(rows.map(([front,angle,side,wind,hit])=>[front,angle,side].map((point,i)=>
@@ -176,17 +176,18 @@ export function createEnemyLighting(surface){
   const c=surface(img.width,img.height),pixels=lightTile(c,img,id);
   const project=poseEnemy(img,id,pixels.data,scratch);
   const coords=lamps[id][tier-1][column],points=[];
+  const drop=id<3||id===5&&tier===4?0:chestDrop(column,pose);
   if(frame<14&&coords?.[pose*2]){
-   const u=coords[pose*2],v=coords[pose*2+1],spacing=features[id][tier-1][2];
+   const u=coords[pose*2],v=coords[pose*2+1]+drop,spacing=features[id][tier-1][2];
    if(spacing&&!column)points.push(project(u-spacing,v),project(u+spacing,v));
    else points.push(project(u,v));
    if(!id&&tier===1&&!column&&pose<4)points.push([...project(u,v-25),7,1,.65])
   }
-  const brow=img.brow&&project(...img.brow);
+  const brow=img.brow&&project(img.brow[0],img.brow[1]+drop);
   // The projection scratch space belongs to the next pose after this bake.
   const light=strikeLights[id][tier],glints=[];
   let muzzle;
-  if(light&&frame>=10&&frame<=12){
+  if(light&&!img.transition&&frame>=10&&frame<=12){
    const wind=frame===10;
    const coords=light[wind?2:3][column];
    if(id===2&&tier===5&&coords)muzzle=project(...rotaryMuzzle[wind?0:1][column]);

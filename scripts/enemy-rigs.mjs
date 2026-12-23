@@ -1,109 +1,181 @@
-const {abs,cos,sin,max,sqrt}=Math;
-const stride=[0,1,0,-1];
+import {chestDrop} from '../src/enemy-motion.js';
 
-// Head pivot in the five painted views, shoulder height, wrist or wingtip
-// positions, and toe spacing. Small crawlers use the mandibles as wrists.
-export const rigs={
- clink:       [[80,98,103,84,80],86,77, [39,108],[121,108],28],
- striker:     [[83,99,114,89,80],32,48, [52,71],[120,73],31],
- scrivener:   [[86,92,96,92,80],48,53, [46,69],[123,59],23],
- tally:       [[80,93,102,88,80],58,53, [27,35],[133,35],25],
- mintmaster:  [[71,85,89,83,80],22,40, [43,80],[115,79],31],
- pip:         [[80,89,95,85,80],96,90, [54,110],[106,110],21],
- tine:        [[82,96,114,89,80],60,58, [53,104],[109,104],27],
- grafter:     [[83,86,89,80,80],50,62, [54,75],[110,56],23],
- vesper:      [[80,84,88,83,80],71,58, [38,42],[122,42],16],
- 'the-widow': [[78,87,95,83,80],33,53, [48,82],[118,64],31],
- tick:        [[80,91,104,86,80],102,91,[39,107],[121,107],29],
- pendulum:    [[85,97,104,84,80],54,44, [46,64],[122,83],19],
- parallax:    [[76,88,89,80,80],48,57, [54,84],[107,58],19],
- orrery:      [[80,88,94,83,80],66,62, [47,86],[113,86],17],
- 'the-astronomer':[[80,85,87,84,80],32,51,[61,72],[104,83],28]
+// Each part is a hard cut from a painting. The hip line separates the
+// planted and swinging feet. The other cuts start at the shoulder and
+// follow the inside edges of the two arms, tools or wings in each view.
+// [hip, shoulder, left edges, right edges, lower limit of the sleeve]
+const cuts={
+ clink:           [107,94,[60,62,63,59,61],[100,112,118,101,99],122],
+ striker:         [84,44,[65,70,72,61,58],[102,111,113,99,99],94],
+ scrivener:       [91,53,[57,63,62,58,56],[88,90,90,89,93],79],
+ tally:           [75,58,[64,74,78,72,64],[96,108,106,94,96],68],
+ mintmaster:      [96,46,[53,62,67,61,56],[94,96,98,93,97],89],
+ pip:             [108,99,[61,66,72,65,63],[99,101,99,99,97],122],
+ tine:            [86,67,[63,65,64,60,62],[98,103,103,105,98],123],
+ grafter:         [91,59,[64,63,67,66,63],[94,94,94,94,96],86],
+ vesper:          [83,56,[76,78,84,86,76],[84,92,102,104,84],83],
+ 'the-widow':     [92,48,[59,60,63,60,59],[94,98,98,96,99],89],
+ tick:            [104,90,[64,67,65,65,65],[100,109,115,98,98],122],
+ pendulum:        [79,42,[60,73,81,62,57],[108,108,106,97,96],76],
+ parallax:        [94,56,[64,64,67,65,65],[81,83,83,84,85],74],
+ orrery:          [80,62,[60,60,60,60,60],[100,100,100,100,100],90],
+ 'the-astronomer':[90,53,[61,62,63,63,62],[97,99,97,99,98],87]
 };
+const W=160,H=128;
+const {sin,cos,round,min,max,abs}=Math;
+const blank=()=>new Uint32Array(W*H);
+const visible=p=>(p>>>24)>=30;
 
-// Pin the face for the eye lights. Drive shoulders, hands and feet with
-// separate joints. Fit a local rigid transform to nearby bones, so armor
-// and weapons rotate with the wrist without stretching through the elbow.
-export function articulate(points){
- return (x,y)=>{
-  let sum=0,u=0,v=0,X=0,Y=0,dot=0,cross=0;
-  for(const p of points){
-   const a=p.x-x,b=p.y-y,d=a*a+b*b+100,k=p.weight/(d*sqrt(d));
-   sum+=k;u+=k*p.dx;v+=k*p.dy;X+=k*a;Y+=k*b;
-   dot+=k*(a*(a-p.dx)+b*(b-p.dy));
-   cross+=k*(b*p.dx-a*p.dy)
+// Draw one rigid part about its own attachment, with integer pixels and
+// no interpolation. Limit travel before painting, never crop a wingtip.
+function stamp(dst,src,mask,x0,y0,angle,dx,dy){
+ const c=cos(angle),s=sin(angle);
+ let left=W,right=0,top=H,bottom=0;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  if(!visible(src[y*W+x])||!mask(x,y))continue;
+  const u=x0+c*(x-x0)-s*(y-y0),v=y0+s*(x-x0)+c*(y-y0);
+  left=min(left,u);right=max(right,u);top=min(top,v);bottom=max(bottom,v)
+ }
+ if(left>right)return;
+ dx=round(max(2-left,min(157-right,dx)));
+ dy=round(max(2-top,min(125-bottom,dy)));
+ for(let y=max(1,Math.floor(top)+dy-1);y<=min(126,bottom+dy+1);y++)
+  for(let x=max(1,Math.floor(left)+dx-1);x<=min(158,right+dx+1);x++){
+   const u=round(x0+c*(x-dx-x0)+s*(y-dy-y0)),v=round(y0+c*(y-dy-y0)-s*(x-dx-x0));
+   if(u<0||u>=W||v<0||v>=H||!mask(u,v))continue;
+   const p=src[v*W+u];
+   if(visible(p))dst[y*W+x]=p
   }
-  X/=sum;Y/=sum;
-  dot-=X*(X*sum-u)+Y*(Y*sum-v);
-  cross-=Y*u-X*v;
-  const length=sqrt(dot*dot+cross*cross);
-  return [x-u/sum+X-(X*dot-Y*cross)/length,y-v/sum+Y-(Y*dot+X*cross)/length]
+}
+
+// Each orb follows a different track around the fixed brass casing.
+// The stepped glints mark the far and near halves of the orbit.
+function satellites(dst,phase,col){
+ for(let i=0;i<3;i++){
+  const t=phase+i*2*Math.PI/3+col*.25;
+  const x=round(80+(49-col%3*5)*cos(t)),y=round(65+25*sin(t)+13*cos(t));
+  const r=sin(t)>0?6:4;
+  for(let v=-r;v<=r;v++)for(let u=-r;u<=r;u++){
+   const d=u*u+v*v;
+   if(d>r*r)continue;
+   dst[(y+v)*W+x+u]=d>(r-1)**2?0xff100c25:d>(r-2)**2?0xff1366d9:
+    (u+1)**2+(v+1)**2<5?0xffe6ffff:v<1?0xff18ccff:0xff013ec2
+  }
  }
 }
 
-export function joints(name,tier,col,key){
- const [heads,face,shoulder,left,right,stance]=rigs[name];
- const head=heads[col],flight=tier===4,small=tier===1;
- const wind=key===(col?4:6),strike=key===(col?5:7),hurt=key===(col?6:9);
- const recoil=!col&&key===8,recover=!col&&key===5;
- const walking=key<4;
- const beat=walking?stride[key]:0;
- const side=sin(col*Math.PI/4),front=cos(col*Math.PI/4);
- const pins=[];
- function pin(x,y,dx=0,dy=0,weight=1){pins.push({x:x+dx,y:y+dy,dx,dy,weight})}
- if(name==='the-widow'){
-  // Keep the spreading crown inside the tile when the sickle comes up.
-  pin(50,5,0,1,3);pin(110,5,0,1,3)
+function pose(cells,name,col,key){
+ const [hip,shoulder,left,right,end]=cuts[name];
+ const wind=key===(col?4:6),strike=key===(col?5:7),recoil=!col&&key===8;
+ if(!col&&(wind||strike))return cells[strike?6:5];
+ const src=cells[recoil?6:col],dst=blank();
+ const flight=name==='tally'||name==='vesper',crawl=hip>=104;
+ const walk=key<4,beat=[0,1,0,-1][key];
+ // Pass, plant, pass, plant. In profile the far leg travels behind
+ // the cloak. In front the raised boot breaks the line of the hem.
+ const swing=walk?[.25,1,-.25,-1][key]:wind?-.85:strike?1.32:recoil?-.7:key===4?.54:key===5?-.4:-1.15;
+ const open=walk?[-.15,.42,.16,.48][key]:wind?-.52:strike?1:recoil?.28:key===4?.68:key===5?-.45:.85;
+ if(name==='orrery'){
+  dst.set(src);
+  satellites(dst,[0,.49,1.04,1.57,1.86,.24,.83,1.31,1.73,.74][key],col);
+  return dst
  }
- const load=wind?-1:strike?1:hurt||recover?-.62:0;
- const lean=load*side*(small?7:10);
- const bend=wind?5:strike?-2:recover?6:hurt?4:0;
- const swing=beat||(!walking?0:key===2?-.55:.55);
- const hip=small?104:91;
- if(recoil){
-  // Follow through from the extended weapon, keeping the feet planted.
-  pin(head,face,0,0,5);pin(80,hip,0,3);
-  pin(left[0],left[1],8,-6);pin(right[0],right[1],-10,-7);
-  pin(80-stance,121);pin(80+stance,121)
+ const chain=name==='pendulum'?[47,55,71,113,116][col]:0;
+ const wing=flight?(walk?[-.24,-.65,.18,.62][key]:swing*.77):0;
+ const split=col===2&&name==='parallax'?77:80;
+ const rear=col===2||col===3;
+ const sleeve=rear&&!flight&&!crawl&&name!=='tine';
+ const armL=sleeve?left[col]-12:left[col],armR=right[col];
+ const rifle=name==='parallax'||name==='scrivener';
+ const start=flight?20:rifle?45:shoulder;
+ const robe=hip>=90&&!crawl;
+ function part(x,y){
+  if(chain&&col===2&&x<74&&y>=88)return 3;
+  if(chain&&((x-chain)**2+(y-104)**2<=14**2||y>69&&y<=94&&abs(x-chain)<5))return 3;
+  if(y>=start&&y<end){
+   if(x<armL)return -1;
+   if(x>armR)return 1
+  }
+  if(y>=hip)return x<split?-2:2;
+  return 0
+ }
+ const side=col===2?1:col%2?.67:0;
+ const crouch=chestDrop(col,key);
+ // Leave an overlap at the joints. The chest covers the tops of the
+ // boots and the sleeves cover their attachment to the chest.
+ for(const sign of [-1,1]){
+  const lead=sign*swing,up=walk&&lead>0;
+  const lift=up?(beat?3:8):0;
+  const dx=flight?sign*open*5:sign*(open*3+side*swing*4)*(robe?.56:1);
+  stamp(dst,src,(x,y)=>part(x,max(y,hip))===2*sign&&part(x,y)!==3&&y>=hip-7,split+sign*16,hip,
+   flight?sign*swing*.26:-sign*open*.13,dx,flight?-4+lead*4:-lift)
+ }
+ // Keep a backing layer under the moving joints. Take the apron,
+ // shoulder caps and inner sleeves from the same unmodified drawing.
+ stamp(dst,src,(x,y)=>{
+  if(chain&&part(x,y)===3&&y>78)return false;
+  if(y>=hip+7)return robe&&y<111&&abs(x-80)<13;
+  if(y<start||y>=end||part(x,y)===0)return true;
+  if(rifle&&x>armR)return x<=armR+4;
+  if(flight)return x>armL-4&&x<armR+4;
+  return y<start+6||y>=end-4||x>armL-10&&x<armR+10
+ },0,0,0,0,crouch);
+ for(const sign of [-1,1]){
+  const pivot=sign<0?armL:armR,lead=sign*swing;
+  const angle=flight?sign*wing:crawl?-sign*(open*.32+lead*.21):
+   -sign*(open*.16+lead*.17);
+  const lift=flight?0:crawl?max(0,lead)*6:lead*3+open*3;
+  stamp(dst,src,(x,y)=>part(x,y)===sign,pivot,shoulder,angle,
+   -sign*2+side*(strike?3:wind?-3:0),crouch-lift)
+ }
+ // Vesper folds both wings behind its narrow thorax. Preserve the
+ // antennae and face even when the tips meet above the head.
+ if(name==='vesper')stamp(dst,src,(x,y)=>x>=armL&&x<=armR&&y<hip,0,0,0,0,crouch);
+ if(chain){
+  // The weight hides part of the near shin in profile.
+  if(col===2)stamp(dst,src,(x,y)=>x>=86&&y>=78,0,0,0,-12,0);
+  stamp(dst,src,(x,y)=>part(x,y)===3,chain,69,-.59*swing,0,crouch)
+ }
+ return dst
+}
+
+// Knees give way, the upper body drops behind the wreck, then chunks
+// separate from the shell and land. The last exposure is the painting.
+function collapse(cells,name,col,stage){
+ const body=cells[col],wreck=cells[7],dst=blank();
+ if(stage===4)return wreck;
+ const hip=cuts[name][0],height=122-hip;
+ const offset=[0,5,9,-6,-3][col];
+ if(stage===0){
+  stamp(dst,body,(x,y)=>y>=hip,0,0,0,0,0);
+  stamp(dst,body,(x,y)=>y<hip,0,0,0,offset,round(height*.55))
  }else{
-  pin(head,face,0,0,5);
-  if(tier===5)pin(head,24,0,0,4);
-  pin(80,shoulder,lean*.45,bend*.55);
-  pin(80,hip,lean*.45+swing*3,bend);
-  for(const sign of [-1,1]){
-   const [wx,wy]=sign<0?left:right;
-   // Foreshorten the reach in profile, maintaining the far shoulder
-   // behind the torso. Reverse the lead on the rear-facing drawing.
-   const span=.62+.38*abs(front);
-   const elbow=80+(wx-80)*span;
-   const lift=flight?(key===4?8:beat*13+swing*sign*6):swing*sign*4;
-   const reach=load*(flight?9:small?7:12);
-   const pump=swing*sign*(side*5+2);
-   const ready=!col&&key===4;
-   pin(80+sign*20*span,shoulder,lean*.6+sign*load*2,-lift*.28+bend*.55);
-   pin(elbow,wy,lean+sign*(reach*front+abs(beat)*2+(ready?5:0))+pump,
-    bend-lift-(wind?10:strike||ready?6:0)*(flight?sign:1));
-   if(!flight){
-    // Knee bend precedes heel lift. The opposite sole stays grounded.
-    const toe=80+sign*stance*span,step=beat*sign;
-    const spread=walking?(key===2?4:key===0?-3:0):strike?6:wind?3:hurt?-4:2;
-    const high=max(0,step)*(small?5:9);
-    pin(toe,hip+9,lean*.6+sign*spread+side*high,bend-high*.6);
-    pin(toe,121,sign*spread+step*side*6,-high)
-   }else{
-    // Counter-swing the scales, abdomen or orbiting brass weights.
-    pin(80+sign*stance,100,beat*6+sign*load*7,beat*sign*5+load*4)
-   }
-  }
-  if(name==='pendulum'){
-   // The ball trails its shackle and swings through on contact.
-   const end=col>=3?111:51;
-   pin(end,105,load*16+beat*6,-abs(load)*11-abs(beat)*3)
-  }
-  if(name==='tine'){
-   for(const sign of [-1,1])pin(head+sign*25,17,lean*.8+sign*beat*3,max(0,load*11)+abs(beat)*4)
-  }
-  if(name==='vesper')pin(80,89,-beat*6,bend+abs(beat)*4)
+  // Discard the lower body on contact. Its replacement covers the cut.
+  if(stage===1)stamp(dst,body,(x,y)=>y<hip-12,0,0,0,offset,round(height*.94));
+  stamp(dst,wreck,()=>true,0,0,0,0,0)
  }
- return pins
+ // Sample actual material so the fragments carry each monster's trim.
+ // A fixed spread makes the same death reproducible from every angle.
+ const debris=[];
+ for(let y=8;y<113;y+=10)for(let x=22;x<140;x+=11){
+  if(body[y*W+x]>>>24>=200)debris.push([x,y])
+ }
+ for(let i=0;i<10;i++){
+  const [u,v]=debris[(i*7+col*3)%debris.length],sign=i%2?1:-1;
+  const t=stage,reach=18+(i*11+col*7)%29+t*8;
+  const x=80+sign*reach,y=col&&stage===3?119+(i+col)%3:
+   [80,55,72,98][t]-((i*23+col*9)%29);
+  const size=[3,5,6,4][stage]-(i%3);
+  for(let b=-size;b<=size;b++)for(let a=-size;a<=size;a++){
+   if(abs(a)+abs(b)>size+1)continue;
+   const p=body[(v+b)*W+u+a];
+   if(visible(p))dst[(y+b)*W+x+a]=p
+  }
+ }
+ return dst
+}
+
+export function paintCell(cells,name,col,key){
+ const stage=key-(col?7:10);
+ return stage<0?pose(cells,name,col,key):collapse(cells,name,col,stage)
 }

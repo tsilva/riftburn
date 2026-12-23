@@ -113,20 +113,32 @@ function enemyViews(sheet,id){
      width:cellWidth,height:cellHeight}
    })
   })
+  // Lead into a long windup from ready, and release a sustained
+  // attack into recoil. Keep short strikes on their contact painting.
+  function transition(frame,from,to){
+   const {x,y,pose}=views[to][0];
+   return {...views[frame][from],x,y,pose,sample:10,transition:true}
+  }
+  const brace=transition(10,0,8),release=transition(11,4,12);
   // Alternate a painted stage with its follow-through.
   const falls=fallTicks.map((_,i)=>({
    ...views[14+(i>>1)][0],sample:i,motion:i%2
   }));
-  return {views,falls}
+  return {views,falls,brace,release}
  }));
  return (actor,viewer,tier,clock=0,phase=actor.anim)=>{
   const bearing=Math.atan2(viewer.y-actor.y,viewer.x-actor.x);
   const {turn}=actorFacing(actor.angle-bearing);
-  const {views,falls}=poses[tier-1][turn];
+  const {views,falls,brace,release}=poses[tier-1][turn];
   if(actor.lifetime!=null)return falls[fallFrame(actor.lifetime-actor.t)];
   const frame=enemyFrame(actor,tier,clock,phase);
   const variants=views[frame];
   const sample=motionSample(actor,id,tier,frame,clock);
+  if(actor.strike){
+   const [wind,hit,repeat]=strikeWindows[actor.strike.kind];
+   if(frame===10&&sample===0&&wind>=.32)return brace;
+   if(frame===11&&sample===4&&hit>=.5&&!repeat)return release
+  }
   return variants[variants.length>samples[frame]&&actor.strike?sample+samples[frame]:sample]
  }
 }
