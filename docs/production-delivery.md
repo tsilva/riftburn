@@ -56,7 +56,9 @@ The menu preloads one WebP cover. The preload and game use the same
 small index of the rotation. Opening the map or player setup dialog loads the multiplayer connection code and prepares the weapon
 renderer, arsenal, suits, scenery generators, effects, audio and media index. Only visible
 character choices need preview canvases. High scores reuse the idle previews
-on double-resolution canvases, separate from the main menu's pixel grid.
+on separate canvases at a minimum of twice their logical resolution. The menu
+and HUD adapt to display density independently of the scenery. Resizing can
+refresh the cached lettering and scores without another network request.
 The local HUD requests one page of four players on selection. Each player
 has four 88 × 80 expressions. The browser uses the original 44 × 40 portraits
 until the page arrives. Offline play embeds the first high-resolution page.
@@ -126,7 +128,7 @@ in a single pass down the column. Looking up or down uses the general
 projection for each pixel. The renderer reuses screen bearings and sky
 rows while pitch and projection stay fixed. Stationary views can reuse
 the scenery and its depth buffer until lighting or visible surfaces change.
-Actors and the HUD always retain their original resolution.
+Scenery adjustments leave the actor and HUD resolutions unchanged.
 The renderer checks wall cover before composing multiplayer sprites.
 Adjacent columns with identical depth samples share a visibility test.
 The renderer caches one badge per seat, up to 16 source masks and 96 tinted

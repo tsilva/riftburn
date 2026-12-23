@@ -160,8 +160,10 @@ require('./simulation.cjs')(`
 const resize=source.slice(source.indexOf('let g=ctx,'),source.indexOf('resize();addEventListener'));
 const point=source.slice(source.indexOf('function point(e)'),source.indexOf('function locate(e)'));
 require('./simulation.cjs')(`
- const ctx={scale(x,y){assert.equal(x,y);this.detail=x}};
- document.createElement=()=>({getContext(){return {canvas:this}}});
+ const ctx={scale(x,y){this.detail=x;this.sy=y}};
+ const layer={setTransform(...args){this.transform=args}};
+ document.getElementById=id=>{assert.equal(id,'hud');return {getContext:()=>layer}};
+ document.createElement=()=>({getContext(){return {canvas:this,scale(x,y){this.scaleXY=[x,y]}}}});
  let devicePixelRatio=1;
  ${resize}
  ${point}
@@ -172,7 +174,9 @@ require('./simulation.cjs')(`
    menuCanvas=menu;resize();
    assert.equal(ctx.imageSmoothingEnabled,false);
    if(menu){
-    assert.equal(scene,ctx);assert.equal(ctx.detail,1);
+    assert.deepEqual([screenEl.width,screenEl.height],[width,height]);
+    assert.equal(ctx.detail,width/W);assert.equal(ctx.sy,height/H);
+    assert(hudCanvas.hidden);assert.equal(overlay,ctx);
     assert(W>=640&&H>=360);
     assert(Number.isInteger(OX)&&Number.isInteger(OY));
     const [x,y]=point({clientX:(OX+120)*width/W,clientY:(OY+171)*height/H});
@@ -196,21 +200,70 @@ require('./simulation.cjs')(`
   assert.equal(scene===ctx,density===1);
   assert.equal(W,640);assert.equal(H,360)
  }
+ // The weapon pass stays capped as the display changes underneath it.
+ screenEl.clientWidth=1512;screenEl.clientHeight=982;
+ for(const dpr of [2,1.5,2,1]){
+  devicePixelRatio=dpr;resize();
+  const width=round(1512*dpr),height=round(982*dpr);
+  assert.equal(ctx.detail,3);
+  assert.equal(statusWidth,max(2111,width));
+  assert.equal(hudCanvas.hidden,dpr===1);
+  if(dpr===1){assert.equal(overlay,ctx);assert.equal(hudCanvas.width,1);continue}
+  assert.equal(overlay,layer);
+  assert.deepEqual([hudCanvas.width,hudCanvas.height],[width,height]);
+  assert.deepEqual(layer.transform,[width/W,0,0,height/H,0,0]);
+  const clock=uiSurface(180,60);
+  assert(clock.canvas.width>=180*width/W&&clock.canvas.height>=60*height/H);
+  assert.deepEqual(clock.scaleXY,[uiDetail,uiDetail])
+ }
+ devicePixelRatio=2;screenEl.clientWidth=2560;screenEl.clientHeight=1440;resize();
+ assert.deepEqual([hudCanvas.width,hudCanvas.height,statusWidth],[5120,2880,5120]);
+ showingRecap=true;resize();assert(hudCanvas.hidden);assert.equal(overlay,ctx);
+ showingRecap=false;devicePixelRatio=4;resize();
+ assert(hudCanvas.width*hudCanvas.height<=15000000&&statusWidth<=6144);
+ menuCanvas=true;
+ screenEl.clientWidth=1728;screenEl.clientHeight=900;
+ screenEl.getBoundingClientRect=()=>({left:11,top:21,width:1728,height:900});
+ for(const dpr of [2,1.25,1]){
+  devicePixelRatio=dpr;resize();
+  assert.deepEqual([screenEl.width,screenEl.height],[1728*dpr,900*dpr]);
+  assert.equal(overlay,ctx);assert(hudCanvas.hidden);
+  const left=OX-round(OX/2);
+  menuTransform={transformPoint:({x,y})=>({x:x/ctx.detail-left,y:y/ctx.sy-OY})};
+  const [x,y]=point({clientX:11+(left+75)*1728/W,clientY:21+(OY+210)*900/H});
+  assert(abs(x-75)<1e-6&&abs(y-210)<1e-6)
+ }
  console.log('Whole-pixel menus, pointer mapping and gameplay resolution passed')
+`);
+
+// A five-cell stroke must be contiguous even on translated, fractional scales.
+require('./simulation.cjs')(`
+ const letters={'-':[0,0,0,31,0,0,0]},edges=[];
+ const a=3024/2111,d=288/201,e=.4,f=.8;
+ const g={getTransform:()=>({a,d,e,f}),fillRect(x,y,w,h){
+  const box=[x*a+e,y*d+f,(x+w)*a+e,(y+h)*d+f];
+  assert(box.every(v=>abs(v-round(v))<1e-8));
+  edges.push(box.map(round))
+ }};
+ const pixelText=new WeakSet([g]);
+ ${source.slice(source.indexOf('function txt('),source.indexOf('function heavy('))}
+ txt('-',12,15,2.8,'gold');
+ assert.equal(edges.length,5);
+ for(let i=1;i<edges.length;i++)assert.equal(edges[i-1][2],edges[i][0])
 `);
 
 require('./simulation.cjs')(`
  const ctx={},OX=0,OY=0,narrowScreen={matches:false};
- let g=ctx,records,desktop,phonePanel;
+ let g=ctx,records,desktop,phonePanel,uiDetail=2,density=1;
  const mobileHome={hidden:true,querySelector:()=>({replaceChildren(c){phonePanel=c}})};
  screenEl.after=c=>{assert(!desktop);desktop=c};
- function surface(width,height){
-  return {canvas:{width,height,style:{},setAttribute(){},remove(){desktop=null}},
-   scale(x,y){this.sx=x;this.sy=y}}
+ function uiSurface(w,h,width,height){
+  return {canvas:{width,height,style:{},setAttribute(){},remove(){desktop=null}},sx:width/w,sy:height/h}
  }
  function checkScale(rows,message,w,h){
-  assert.equal(g.sx,2);assert.equal(g.sy,2);
-  assert.equal(g.canvas.width,w*2);assert.equal(g.canvas.height,h*2)
+  const scale=recordScale(w===264);
+  assert.equal(g.sx,scale);assert.equal(g.sy,scale);
+  assert.equal(g.canvas.width,w*scale);assert.equal(g.canvas.height,h*scale)
  }
  const scoreStrip=checkScale,phoneScores=checkScale;
  ${source.slice(source.indexOf('function showHome('),source.indexOf('function change(delta)'))}
@@ -223,6 +276,10 @@ require('./simulation.cjs')(`
  assert(!desktop.hidden);assert.equal(desktop.width,620);assert.equal(desktop.height,164);
  assert.equal(parseFloat(desktop.style.width)*W/100,310);
  assert.equal(phonePanel.width,528);assert.equal(phonePanel.height,516);
+ uiDetail=5;density=2;layoutRecords();
+ assert.equal(desktop.width,1550);assert.equal(desktop.height,410);
+ assert.equal(parseFloat(desktop.style.width)*W/100,310);
+ assert.equal(phonePanel.width,792);assert.equal(phonePanel.height,774);
  showHome(true);assert(desktop.hidden);assert(!mobileHome.hidden)
 `);
 
@@ -267,7 +324,7 @@ require('./simulation.cjs')(`
  }};
  const scenery={drawMeters(_ctx,p,t,delay,danger,showHeat){gauges.push(showHeat)}};
  function drawStatus(p,showHeat){
-  ${source.slice(source.indexOf(' if(showHeat||arenaWaiting()'),source.indexOf(' g=previous;',source.indexOf(' if(showHeat||arenaWaiting()')))}
+  ${source.slice(source.indexOf(' if(showHeat||arenaWaiting()'),source.indexOf(' g.restore();g=previous;',source.indexOf(' if(showHeat||arenaWaiting()')))}
  }
  function status(){
   ${source.slice(source.indexOf(' const p=me,showHeat='),source.indexOf(' // Keep the grab clear'))}
@@ -284,9 +341,13 @@ require('./simulation.cjs')(`
 require('./simulation.cjs')(`
  startMatch();room={ready:true};activeLevel.cells=[];
  let g={drawImage(){composites++}},frames=0,composites=0,menuCanvas=false,restore,portraitReady=false;
- const portraitPage={peek:page=>page===0||portraitReady},surface=()=>({canvas:{}});
- const bar={clearRect(){frames++},drawImage(){}};
- const statusCanvas={addEventListener(type,fn){assert.equal(type,'contextrestored');restore=fn},getContext:()=>bar};
+ let statusWidth=2111;
+ const portraitPage={peek:page=>page===0||portraitReady};
+ const uiSurface=(w,h,width,height)=>({canvas:{width,height},sx:width/w,sy:height/h});
+ const bar={clearRect(){frames++},drawImage(){},save(){},restore(){},scale(x,y){
+  assert.equal(x,statusStrip.sx);assert.equal(y,statusStrip.sy)
+ }};
+ const statusCanvas={width:2111,height:201,addEventListener(type,fn){assert.equal(type,'contextrestored');restore=fn},getContext:()=>bar};
  const statusHeight=()=>50,collectibles={},rect=()=>{},glow=()=>{},scenery={drawMeters(){}};
  ${source.slice(source.indexOf('let statusStrip,'),source.indexOf('function drawResults('))}
  panel={paintStatus(){},portrait(){},grapnel:[]};
@@ -296,6 +357,9 @@ require('./simulation.cjs')(`
  };
  Object.assign(me,{suit:0,burst:0,angle:0,gun:1,mag:[0,5]});
  draws();draws(0);
+ statusWidth=3024;draws();draws(0);
+ assert.deepEqual(statusStrip.canvas,{width:3024,height:288});
+ statusWidth=2111;draws();draws(0);
  me.angle=.01;draws(0);
  me.burst=.02;draws();me.burst=0;draws();
  smirk=.2;draws();smirk=0;draws();
@@ -710,7 +774,8 @@ require('./simulation.cjs')(`
  let paints=0,draws=0;
  const gScreen={drawImage(canvas,x,y){draws++;assert.equal(x%1,0);assert.equal(y,0)}};
  let g=gScreen;
- const surface=()=>({canvas:{},clearRect(){}});
+ let uiDetail=1;
+ const uiSurface=(w,h)=>({canvas:{width:w*uiDetail,height:h*uiDetail},clearRect(){}});
  ${source.slice(source.indexOf('let clockPanel,clockKey'),source.indexOf('function paintClock('))}
  function paintClock(x){paints++;assert(g!==gScreen);assert(x===90||x===90.5)}
  drawClock(320,'Arena','1:01','gold');
@@ -720,7 +785,9 @@ require('./simulation.cjs')(`
  drawClock(300.5,'Arena','1:00','gold');
  drawClock(300.5,'Arena','1:00','red');
  drawClock(300.5,'Next','1:00','red');
- assert.equal(paints,5);assert.equal(draws,6);assert.equal(g,gScreen)
+ assert.equal(paints,5);assert.equal(draws,6);assert.equal(g,gScreen);
+ uiDetail=5;drawClock(300.5,'Next','1:00','red');
+ assert.equal(paints,6);assert.equal(clockPanel.canvas.width,900)
 `);
 
 // A snapshot can replace every player without changing any visible score.
@@ -728,7 +795,8 @@ require('./simulation.cjs')(`
 require('./simulation.cjs')(`
  ${source.slice(source.indexOf('let scorePanel,scoreKey;'),source.indexOf('function paintStandings('))}
  let paints=0,draws=0,W=640,g={drawImage(){draws++}};
- const surface=(width,height)=>({canvas:{width,height},clearRect(){}});
+ let uiDetail=1;
+ const uiSurface=(w,h)=>({canvas:{width:w*uiDetail,height:h*uiDetail},clearRect(){}});
  function paintStandings(){paints++}
  room={ready:true};
  let order=Array.from({length:20},(_,slot)=>({slot,peer:'p'+slot,name:'P'+slot,kills:0}));
@@ -745,7 +813,9 @@ require('./simulation.cjs')(`
  assert.equal(paints,5);
  leaderboard(order.slice(0,5));
  assert.equal(scorePanel.canvas.width,103);
- assert.equal(scorePanel.canvas.height,75)
+ assert.equal(scorePanel.canvas.height,75);
+ uiDetail=5;leaderboard(order.slice(0,5));
+ assert.equal(scorePanel.canvas.width,515);assert.equal(scorePanel.canvas.height,375)
 `);
 
 require('./simulation.cjs')(`
@@ -820,7 +890,7 @@ require('./simulation.cjs')(`
  ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
  const powerArt=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers);
  const W=550,H=360,ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})};
- let g;
+ let g,overlay=ctx;
  const tile=Uint32Array.from({length:8192},(_,i)=>0xff103000+i);
  const plates=Array(4).fill(Array(12).fill(new Uint32Array(128*128).fill(0xff001122))),fieldArt=plates.map(pixels=>({pixels}));
  const portals=new Uint32Array(768*736);

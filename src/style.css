@@ -493,10 +493,11 @@ html,body{overscroll-behavior:none}
   #invite .arena-label{display:none}
   #invite h2{margin:0}
 }
-/* The transparent bronze strip scales as one unit, including its type. */
+#hud{position:absolute;inset:0;pointer-events:none;image-rendering:auto}
+/* Keep the strip's layout independent of rounding its backing dimensions. */
 #status{position:absolute;inset:auto 0 0;margin:auto;pointer-events:none;
-  width:100%;height:auto;max-height:19%;object-fit:fill;object-position:bottom;image-rendering:auto}
-#status[hidden],#screen[data-recap] ~ #status{display:none}
+  width:100%;height:auto;aspect-ratio:2111/201;max-height:19%;object-fit:fill;object-position:bottom;image-rendering:auto}
+#hud[hidden],#status[hidden],#screen[data-recap] ~ #status{display:none}
 #screen[data-crt="1"] ~ .scanlines {
   position:absolute;inset:0;pointer-events:none;
   background:repeating-linear-gradient(transparent 0 2px,#0b060e30 2px 3px)

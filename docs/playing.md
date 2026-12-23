@@ -458,6 +458,8 @@ The game measures rendering time while loading the first arena and adjusts scene
 
 Your hands and weapons render separately from the scenery, with up to three times the detail along each axis on larger or high-density screens. Glory Kills keep the same pixelated monster artwork as regular play and the same glove proportions as reloads. Changes in scenery detail leave players, names, sights and the HUD unaffected.
 
+Menus and the HUD adjust automatically to your display's pixel density, including when you move the game between screens. The lettering, scores, aiming reticle and status counters keep their pixel-art style. To limit memory use, the menu and HUD canvases support up to 15 million pixels and 6,144 pixels along either edge.
+
 ## Development
 
 The [combat catalog guide](combat-catalog.md) lists enemy and weapon classifications and shows how to assign enemy variants to individual maps.

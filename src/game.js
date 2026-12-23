@@ -33,7 +33,42 @@ const rand=()=>Math.random();
 const choice=arr=>arr[floor(rand()*arr.length)];
 function surface(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true})}
 let g=ctx,scene=ctx,W,H,OX,OY,menuTransform,menuCanvas=true,showingRecap=false;
+const hudCanvas=document.getElementById('hud'),pixelText=new WeakSet();
+let overlay=ctx,uiDetail=1,statusWidth=2111,density;
 let records;
+function uiSurface(w,h,width=w*uiDetail,height=h*uiDetail){
+ const canvas=document.createElement('canvas');
+ canvas.width=width;canvas.height=height;
+ const layer=canvas.getContext('2d');
+ layer.scale(width/w,height/h);
+ pixelText.add(layer);
+ return layer
+}
+function resizeUI(w,h,detail){
+ density=devicePixelRatio;
+ const width=max(1,round(screenEl.clientWidth*density)),height=max(1,round(screenEl.clientHeight*density));
+ statusWidth=clamp(width,2111,6144);
+ // Only allocate a separate transparent layer when the weapon pass would
+ // enlarge the HUD. Bound the allocation at roughly a 5K display.
+ const scale=min(1,6144/max(width,height),sqrt(15000000/(width*height)));
+ const wide=max(1,floor(width*scale)),high=max(1,floor(height*scale));
+ const menu=menuCanvas&&!showingRecap;
+ const separate=!menuCanvas&&!showingRecap&&(wide>w*detail||high>h*detail);
+ hudCanvas.hidden=!separate;
+ const x=separate?wide:1,y=separate?high:1;
+ if(hudCanvas.width!==x)hudCanvas.width=x;
+ if(hudCanvas.height!==y)hudCanvas.height=y;
+ overlay=separate?hudCanvas.getContext('2d'):ctx;
+ uiDetail=menu||separate?Math.ceil(max(wide/w,high/h)):detail;
+ if(separate){
+  overlay.setTransform(x/w,0,0,y/h,0,0);
+  overlay.imageSmoothingEnabled=false;overlay.lineJoin='round';
+  pixelText.add(overlay)
+ }
+ // The menu owns the main canvas. Keep pause backgrounds on the scene grid.
+ if(menu)pixelText.add(ctx);else pixelText.delete(ctx);
+ return menu?[max(w,wide),max(h,high)]:[w*detail,h*detail]
+}
 function resize(){
  const a=max(1,screenEl.clientWidth)/max(1,screenEl.clientHeight);
  // Keep every one-pixel glyph stroke.
@@ -44,13 +79,14 @@ function resize(){
  // logical height. Bound the final pass on wide and high-density screens.
  const detail=menuCanvas&&!showingRecap?1:max(1,min(3,Math.ceil(screenEl.clientHeight*devicePixelRatio/h),
   floor(sqrt(2600000/(w*h)))));
- if(W===w&&H===h&&screenEl.width===w*detail)return;
+ const [width,height]=resizeUI(w,h,detail);
+ if(W===w&&H===h&&screenEl.width===width&&screenEl.height===height)return;
  W=w;H=h;
- screenEl.width=w*detail;screenEl.height=h*detail;
- ctx.scale(detail,detail);
+ screenEl.width=width;screenEl.height=height;
+ ctx.scale(width/w,height/h);
  // Keep depth tests, cloak sampling and the adaptive scenery pass on
  // the original grid. Only composite at display resolution after actors.
- if(detail===1)scene=ctx;
+ if(width===w&&height===h)scene=ctx;
  else{
   const layer=document.createElement('canvas');
   layer.width=w;layer.height=h;
@@ -79,7 +115,19 @@ const bone='#ffe7bc',gold='#ffb549',fire='#ff4a21',dim='#b09c91',ink='#110c10';
 function txt(str,x,y,size=1,color=bone,align='left',thick=0,space=1,sy=size){
  str=String(str).toUpperCase();let adv=size*(5+space)+thick,w=str.length*adv-space*size;
  x=round(x-(align=='center'?w/2:align=='right'?w:0));y=round(y);g.fillStyle=color;
- for(let l of str){let a=letters[l];if(a)for(let j=0;j<7;j++)for(let i=0;i<5;i++)if(a[j]&(16>>i))g.fillRect(round(x+i*size),round(y+j*sy),round(x+(i+1)*size)-round(x+i*size)+thick,round((j+1)*sy)-round(j*sy));x+=adv}
+ // Snap shared glyph edges in backing pixels so fractional UI scales
+ // keep even strokes without hairline gaps between neighboring cells.
+ const transform=pixelText.has(g)&&g.getTransform();
+ const px=transform?v=>(round(v*transform.a+transform.e)-transform.e)/transform.a:round;
+ const py=transform?v=>(round(v*transform.d+transform.f)-transform.f)/transform.d:round;
+ for(const l of str){
+  const a=letters[l];
+  if(a)for(let j=0;j<7;j++)for(let i=0;i<5;i++)if(a[j]&(16>>i)){
+   const left=px(x+i*size),top=py(y+j*sy);
+   g.fillRect(left,top,px(x+(i+1)*size+thick)-left,py(y+(j+1)*sy)-top)
+  }
+  x+=adv
+ }
 }
 function heavy(str,x,y,s,c,align='left',space=1.5){txt(str,x+1,y+2,s,'#090507',align,1,space);txt(str,x,y,s,c,align,1,space)}
 // Draw split, chiseled letterforms for the title.
@@ -5584,7 +5632,9 @@ function deathView(m,w,h,age){
  }
  if(m.flinch?.power&&m.flinch.age<.31)damageCue(w,h,m.flinch);
  g.globalAlpha=deathFade(age,.14,.66);
- rect(0,0,w,H,'#42000a7f');
+ rect(0,0,w,H,'#42000a7f')
+}
+function deathCaption(m,w,h,age){
  g.globalAlpha=deathFade(age,.485,.675);
  heavy('FRAGGED BY '+deathBy,w/2,h/2-18,2,bone,'center');
  txt(m.dead===awaitingResume?'WAITING TO RESPAWN':'RESPAWN IN '+Math.ceil(m.dead),w/2,h/2+10,1,gold,'center',0,2);
@@ -5605,6 +5655,7 @@ function reticle(w,h,marked){
 }
 function world(){
  g=ctx;
+ if(overlay!==ctx)overlay.clearRect(0,0,W,H);
  if(room?.ready&&nextIn){
   drawResults(nextIn);
   if(keys.Tab)tabScores(H,standings());
@@ -6568,6 +6619,11 @@ function renderView(m,look,quality,preparedCells,preview=false){
   burn.addColorStop(0,'#ff00001e');burn.addColorStop(1,'#da0014ad');
   rect(0,0,w,H,burn);g.restore()
  }
+ }else if(!nextIn)deathView(m,w,h,fall);
+ g.restore();
+ // Draw sights and captions above the weapon effects at HUD resolution.
+ g=overlay;
+ if(!m.dead){
  if(!finish&&(danger?.inside||lanes?.some(lane=>lane(m.x,m.y,m.z,true))))powerArt.groundAlert(g,w/2,h*.51);
  if(!finish&&(!room||canGrapple))ready=hookTarget(m,look);
  if(!finish&&!warmCells)drawAttackWarnings(m,w,h);
@@ -6580,10 +6636,8 @@ function renderView(m,look,quality,preparedCells,preview=false){
    poly(count>i?count>=3?'#ffe569':'#ed9cff':'#603f72',x-4,y,x,y-4,x+4,y,x,y+4)
   }
  }
- }else if(!nextIn){
- deathView(m,w,h,fall)
- }
- g.restore();hud(h,pickupAge,ready,meleeReady,focus,close);return !cached
+ }else if(!nextIn)deathCaption(m,w,h,fall);
+ hud(h,pickupAge,ready,meleeReady,focus,close);return !cached
 }
 function presentScene(){
  g=ctx;
@@ -6640,11 +6694,12 @@ function leaderboard(order,prepareOnly=false){
  const perColumn=16,width=scoreColumnWidth,columns=Math.ceil(order.length/perColumn);
  const top=13,rows=min(order.length,perColumn),bottom=top+4+rows*15;
  if(!columns)return bottom;
- let key=room?'online':'limit'+limit;
+ let key=(room?'online':'limit'+limit)+'|'+uiDetail;
  for(const q of order)key+='|'+seatName(q)+':'+q.kills+':'+palette(q)[1]+(q===me?'*':'');
  if(key!==scoreKey){
   const w=columns*width,h=rows*15;
-  if(scorePanel?.canvas.width!==w||scorePanel.canvas.height!==h)scorePanel=surface(w,h);
+  if(scorePanel?.canvas.width!==w*uiDetail||scorePanel.canvas.height!==h*uiDetail)
+   scorePanel=uiSurface(w,h);
   const previous=g;
   g=scorePanel;
   g.clearRect(0,0,w,h);
@@ -6653,7 +6708,7 @@ function leaderboard(order,prepareOnly=false){
  }
  if(prepareOnly)return;
  const left=W-scoreInset-columns*width;
- g.drawImage(scorePanel.canvas,left,top);
+ g.drawImage(scorePanel.canvas,left,top,columns*width,rows*15);
  const [first,second]=order;
  if(first.kills>0&&(!second||first.kills>second.kills||first.deaths<second.deaths)){
   const y=top+4+floor(tNow*3)%2;
@@ -6684,16 +6739,16 @@ function paintStandings(order,perColumn,width,columns){
 let clockPanel,clockKey;
 function drawClock(center,title,timer,accent){
  const offset=center-floor(center);
- const key=title+'|'+timer+'|'+accent+'|'+offset;
+ const key=title+'|'+timer+'|'+accent+'|'+offset+'|'+uiDetail;
  if(clockKey!==key){
   const previous=g;
-  clockPanel??=surface(180,60);
+  if(clockPanel?.canvas.width!==180*uiDetail)clockPanel=uiSurface(180,60);
   g=clockPanel;
   g.clearRect(0,0,180,60);
   paintClock(90+offset,title,timer,accent);
   g=previous;clockKey=key
  }
- g.drawImage(clockPanel.canvas,floor(center)-90,0)
+ g.drawImage(clockPanel.canvas,floor(center)-90,0,180,60)
 }
 function paintClock(center,title,timer,accent){
  g.save();g.translate(round(center),0);
@@ -6776,6 +6831,10 @@ let statusStrip,statusKey,panel;
 let statusFrame;
 statusCanvas.addEventListener('contextrestored',()=>{statusFrame=null});
 function drawStatus(p,showHeat){
+ if(statusCanvas.width!==statusWidth){
+  statusCanvas.width=statusWidth;statusCanvas.height=round(statusWidth*201/2111);
+  statusStrip=statusFrame=statusKey=null
+ }
  const capacity=p.spawnHealth??(100+2*round(25*crowdPressure(32)));
  const key=[mapId,p.gun,p.ammo,p.mag?.[p.gun],boosted(p),p.owned,p.hp,capacity,p.armor,p.kills,streak].join('|');
  const avatar=p.suit??p.id;
@@ -6789,7 +6848,7 @@ function drawStatus(p,showHeat){
   statusFrame.heat===showHeat&&statusFrame.hook===p.hookReady)return;
  const previous=g;
  if(key!==statusKey){
-  statusStrip??=surface(statusCanvas.width,statusCanvas.height);
+  statusStrip??=uiSurface(2111,201,statusCanvas.width,statusCanvas.height);
   g=statusStrip;
   panel.paintStatus(g,p,capacity,streak,collectibles.ammo);
   statusKey=key
@@ -6797,6 +6856,7 @@ function drawStatus(p,showHeat){
  g=statusCanvas.getContext('2d');
  g.clearRect(0,0,statusCanvas.width,statusCanvas.height);
  g.drawImage(statusStrip.canvas,0,0);
+ g.save();g.scale(statusCanvas.width/2111,statusCanvas.height/201);
  if(reload>=0){
   rect(166,146,198,5,'#451719');
   rect(166,146,reload,5,gold)
@@ -6810,7 +6870,7 @@ function drawStatus(p,showHeat){
   scenery.drawMeters({rect,glow},p,clock,hookDelay,room?p.danger:underPressure(p),showHeat);
   g.drawImage(panel.grapnel[+((p.hookReady??0)<=clock)],1748,103,46,47)
  }
- g=previous;
+ g.restore();g=previous;
  statusFrame=reusable?{player:p,reload,side,firing,grinning,heat:showHeat,hook:p.hookReady}:null;
  // A paused match is composited below the menu dimmer.
  if(menuCanvas){
@@ -6839,6 +6899,7 @@ function drawResults(count){
  if(screenEl.getAttribute('aria-label')!==label)screenEl.setAttribute('aria-label',label)
 }
 function hud(h,pickupAge,ready,meleeReady,focus,close){
+ g=overlay;
  const p=me,showHeat=p.heat!=null&&!p.dead&&!arenaWaiting();
  drawStatus(p,showHeat);
  // Keep the grab clear of combat banners and pickup markers.
@@ -7403,9 +7464,12 @@ const hint=joinDialog.querySelector('#hint');
 // Use the same pixel lettering and shaded edges as the menu.
 function arenaHeading(dialog,title){
  const previous=g,canvas=dialog.querySelector('header canvas');
- canvas.width=title.length*19-2;
+ // Dialog headings can stretch to 1.5 times their design width.
+ const scale=Math.ceil(1.5*clamp(devicePixelRatio,2,4));
+ canvas.width=(title.length*19-2)*scale;canvas.height=32*scale;
  canvas.textContent=title;
  g=canvas.getContext('2d');
+ g.scale(scale,scale);
  txt(title,0,4,3,'#681805','left',1,1,4);
  txt(title,0,0,3,gradient(0,28,'#fffbe6','#ffe5ac','#ff9038'),'left',1,1,4);
  g=previous
@@ -8017,28 +8081,33 @@ function phoneScores(rows,message,w,h){
   txt('ONLINE  /  ALL-TIME BEST',w/2,132,1,'#ffca73','center',1,1.4);
  }
 }
-const recordScale=2;
+const recordScale=phone=>phone?max(2,Math.ceil(360/264*min(density,4))):max(2,uiDetail);
 function recordsPanel(rows,message,phone=false){
  const previous=g,w=phone?264:310,h=phone?(rows?.length?258:150):82;
- g=surface(w*recordScale,h*recordScale);
- g.scale(recordScale,recordScale);
+ const scale=recordScale(phone);
+ g=uiSurface(w,h,w*scale,h*scale);
+ g.imageSmoothingEnabled=false;
  if(phone)phoneScores(rows,message,w,h);
  else scoreStrip(rows,message,w,h);
  const panel=g.canvas;g=previous;
  panel.setAttribute('aria-label',message||'High scores');
  return panel;
 }
-// Keep the portraits off the 1x menu canvas so they reach the display at 2x.
+// Repaint cached scores on density changes without fetching them again.
+let recordData;
 function layoutRecords(){
  records.hidden=mode!=='menu'||page!=='home'||!mobileHome.hidden;
+ if(mode==='menu'&&page==='home'&&(recordData.desktop!==recordScale(false)||recordData.phone!==recordScale(true)))
+  return showRecords(recordData.rows,recordData.message);
  if(records.hidden)return;
- const w=records.width/recordScale,h=records.height/recordScale;
+ const w=records.width/recordData.desktop,h=records.height/recordData.desktop;
  Object.assign(records.style,{
   left:100*(620+2*OX-w)/W+'%',top:100*(348+2*OY-h)/H+'%',
   width:100*w/W+'%',height:100*h/H+'%'
  })
 }
 function showRecords(rows,message){
+ recordData={rows,message,desktop:recordScale(false),phone:recordScale(true)};
  records?.remove();
  records=recordsPanel(rows,message);
  records.id='home-records';
@@ -8078,7 +8147,7 @@ function homeRow(label,i){
   band.addColorStop(.8,'#720b03e6');band.addColorStop(1,'#60040000');
   rect(x,y,w,27,band);
   g.save();
-  g.shadowColor='#ff4400';g.shadowBlur=5;
+  g.shadowColor='#ff4400';g.shadowBlur=5*uiDetail;
   for(const edge of [y,y+26]){
    rect(x,edge,w-24,1,'#ff760e');
    rect(x+12,edge,w-60,1,'#ffdf81')
@@ -8097,14 +8166,16 @@ function homeRow(label,i){
 // The background sparks and score strip update independently.
 let homePanel;
 function drawHomePanel(){
- if(homePanel?.selection!==sel){
+ // Only cache the left column. Keep the buttons in logical coordinates.
+ const w=352,h=348;
+ if(homePanel?.selection!==sel||homePanel.detail!==uiDetail){
   const previous=g;
-  g=homePanel?.layer??surface(640,360);
-  g.clearRect(0,0,640,360);
+  g=homePanel?.detail===uiDetail?homePanel.layer:uiSurface(w,h);
+  g.clearRect(0,0,w,h);
   g.imageSmoothingEnabled=false;
   g.lineJoin='round';
   g.save();
-  g.shadowColor='#080305';g.shadowBlur=6;g.shadowOffsetY=3;g.drawImage(logo.canvas,28,36,286,82);g.restore();
+  g.shadowColor='#080305';g.shadowBlur=6*uiDetail;g.shadowOffsetY=3*uiDetail;g.drawImage(logo.canvas,28,36,286,82);g.restore();
   for(let side of [-1,1]){
    let x=165+side*87;
    rect(side<0?38:x,116,40,1,'#b5471b');
@@ -8115,11 +8186,11 @@ function drawHomePanel(){
   if(offline)txt('FIRST TO '+limit+' FRAGS.',43,294,1,bone,'left',1);
   const select=drawControlPrompt({rect,txt},71,322,[[{key:'< >'}],'SELECT'],true);
   const confirm=drawControlPrompt({rect,txt},178,322,[[{key:'ENTER'}],'CONFIRM'],true);
-  homePanel={layer:g,selection:sel,buttons,select,confirm};
+  homePanel={layer:g,detail:uiDetail,selection:sel,buttons,select,confirm};
   g=previous
  }
  buttons=homePanel.buttons;
- g.drawImage(homePanel.layer.canvas,0,0)
+ g.drawImage(homePanel.layer.canvas,0,0,w,h)
 }
 function drawMenu(){
  // A direct invitation can go straight into a private match without ever
@@ -8180,7 +8251,7 @@ function drawMenu(){
  rows.forEach(([a,b],i)=>{txt(a,40,78+i*12,1,dim,'left',1,2);txt(b,308,78+i*12,1,bone,'right',1,2)});
  txt('WALL KICK / DOUBLE JUMP THEN JUMP BY A WALL',40,259,1,gold);
  txt('HOOK AN EDGE, SURFACE OR ENEMY',40,270,1,'#7efaff');
- txt('GOLD RAMP  /  CYAN PORTAL  /  SLOT 6 DOWN TO JUMP',40,280,1,bone);
+ txt('GOLD RAMP / CYAN PORTAL / SLOT 6 DOWN TO JUMP',40,280,1,bone);
  row(0,34,292,200,'BACK')
  }else{
  txt('SOUND FX / FREEDOOM 0.13.0',41,73-extra,1,dim);
@@ -8202,7 +8273,8 @@ function drawMenu(){
 function point(e){
  const box=screenEl.getBoundingClientRect();
  const x=(e.clientX-box.left)*W/box.width,y=(e.clientY-box.top)*H/box.height;
- const p=menuTransform?.transformPoint({x,y});
+ // The inverse canvas transform takes backing pixels, including on Retina.
+ const p=menuTransform?.transformPoint({x:x*screenEl.width/W,y:y*screenEl.height/H});
  return p?[p.x,p.y]:[x-OX,y-OY]
 }
 function locate(e){
@@ -8366,6 +8438,7 @@ if(!offline){
 }
 let last=0,lastMenu=-99,viewTime=0;
 function loop(time){
+ if(density!==devicePixelRatio)resize();
  const began=performance.now(),interval=time-last;
  stepWheel(time);
  let delta=min(.09,interval/1000);last=time;tNow=time/1000;
@@ -8409,6 +8482,7 @@ function loop(time){
  }
  if(menuCanvas!==(mode==='menu')){
   menuCanvas=mode==='menu';statusCanvas.hidden=menuCanvas;resize();lastMenu=-99
+  if(!menuCanvas)homePanel=null;
   if(menuCanvas&&invitePending)inviteBanner.hidden=true
  }
  if(menuCanvas){if(time-lastMenu>=32){drawMenu();lastMenu=time}}
