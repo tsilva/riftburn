@@ -144,10 +144,7 @@ async function renderer(device,onPrepare){
   for(const [i,tile] of cells.entries()){
    const {solid,kind,span,bx,by,gate}=tile;
    let col=tile.wallArt??tex[kind],gain=1;
-   if(theme===2&&kind==='B'){
-    const bay=(bx+by*3)&3;
-    if(bay)col=bay===2?tex.valve:tex.vent
-   }else if(theme===3&&solid&&((bx===6||bx===12)&&(by===14||by===22)||(bx===13||bx===23)&&by===10)){
+   if(theme===3&&solid&&((bx===6||bx===12)&&(by===14||by===22)||(bx===13||bx===23)&&by===10)){
     col=outlets[0]
    }else if(theme===4&&solid){
     if(kind==='T'){

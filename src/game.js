@@ -663,7 +663,7 @@ function environment(theme,rotation,sheet){
  }
  try{
   const draw={paint,rect,poly,gradient,line,bevel,glow,circ,stud,txt,rng,skull,rgb,clamp};
-  const art=theme===0?scenery.createCathedral(draw):theme===1?rotation.createFrost(sheet,surface):rotation.createFoundry(draw);
+  const art=theme===0?scenery.createCathedral(draw):theme===1?rotation.createFrost(sheet,surface):rotation.createFoundry(sheet,surface);
   art.theme=theme;
   art.cycle=scenery.animateChamber(art,theme);
   art.relic=scenery.relicFrames(theme,landmarks,surface);
@@ -5981,7 +5981,7 @@ function renderView(m,look,quality,preparedCells,preview){
   floorRifts[floor(x)+floor(y)*N]=rift
  }
  const ice=layout.theme===1,mill=layout.theme===2,mint=layout.theme===3,orchard=layout.theme===4,meridian=layout.theme===5;
- const detailed=mint||orchard||meridian;
+ const detailed=mill||mint||orchard||meridian;
  let lanes;
  if(ice&&!warmCells&&!arenaWaiting())for(const p of players){
   if(p.dead||p.strike?.kind!=='tusk'||p.strike.age>=0)continue;
@@ -6102,9 +6102,7 @@ function renderView(m,look,quality,preparedCells,preview){
    // Fade long walls toward the local skylight in two distinct bands.
    ray.lt=((ray.lt&0x3feffbfe)>>>1)+(d>13?0x0380bc2a:0x0430fc3c)
   }
-  // Alternate adjacent foundry bays without changing collision or map IDs.
-  const bay=mill&&kind==='B'?(bx+by*3)&3:0;
-  ray.col=bay===2?tex.valve:bay?tex.vent:cell.wallArt??tex[kind];
+  ray.col=cell.wallArt??tex[kind];
   if(meridian&&cell.solid){
    if(bx>=30&&bx<=31&&by>=17&&by<=19)ray.col=tex.gear||ray.col;
    if(kind==='W'||kind==='T')ray.v*=1.22
@@ -8051,7 +8049,7 @@ async function prepareScenery(level){
  await yieldPaint();
  if(!layout.art){
   const rotation=layout.theme?await import('./rotation-art.js'):null;
-  const sheet=layout.theme===1||layout.theme>=3?await decodeSheet((await media(layout.sheet+'-scene')).default):null;
+  const sheet=layout.theme?await decodeSheet((await media(layout.sheet+'-scene')).default):null;
   if(!residentMaps.has(id))return;
   layout.art=layout.theme===5?rotation.createMeridian(sheet,surface):layout.theme===4?rotation.createOrchard(sheet,surface):layout.theme===3?rotation.createMint(sheet,surface):environment(layout.theme,rotation,sheet);
   const vents=layout.art.vents=[];

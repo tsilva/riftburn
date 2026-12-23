@@ -36,6 +36,7 @@ export function mediaPacks(){
  add('reconnect','src/reconnect.webp');
  add('orchard-scene','src/orchard-scene.webp');
  add('meridian-scene','src/meridian-scene.webp');
+ add('cinder-scene','src/cinder-scene.webp');
  add('frost-scene','src/frost-scene.webp');
  add('mint-scene','src/mint-scene.webp');
  // Append after the arena songs to preserve their numbered cache slots.

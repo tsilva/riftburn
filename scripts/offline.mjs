@@ -17,6 +17,7 @@ for(const {sheet,track} of arenas){
 media['portraits-0']='data:image/webp;base64,'+readFileSync('src/avatars/portraits-0.webp','base64');
 media['orchard-scene']='data:image/webp;base64,'+readFileSync('src/orchard-scene.webp','base64');
 media['meridian-scene']='data:image/webp;base64,'+readFileSync('src/meridian-scene.webp','base64');
+media['cinder-scene']='data:image/webp;base64,'+readFileSync('src/cinder-scene.webp','base64');
 media['frost-scene']='data:image/webp;base64,'+readFileSync('src/frost-scene.webp','base64');
 media['mint-scene']='data:image/webp;base64,'+readFileSync('src/mint-scene.webp','base64');
 const art = read('src/match-art.js').replaceAll('export ', '')

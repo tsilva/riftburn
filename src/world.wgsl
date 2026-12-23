@@ -197,7 +197,7 @@ fn wall(cell:Cell,tile:vec2i,dir:vec2f,d:f32,z:f32,side:bool,lower:bool)->vec3f 
  let base=cells[(k.x/4)+(k.y/4)*i32(cam.side)].surface;
  let shadow=select(bitcast<f32>(light[index+2*size]),base,facing<0.);
  let gap=z-base;
- let detailed=cam.theme>=3.;
+ let detailed=cam.theme>=2.;
  let slope=select(select(select(1.04,.82,side),.59,facing<0.),select(select(1.15,1.04,side),.95,facing<0.),detailed);
  var v=slope/(1.+d*select(.092,.079,detailed))*cell.gain
        *select(1.,.55,z<shadow)*select(select(1.,.8,gap<.24),.58,gap<.1);

@@ -4,7 +4,36 @@ import {createBlood} from '../src/blood.js';
 import {animateChamber,king,relicFrames,plumeFrames} from '../src/relics.js';
 import {matchPanel} from '../src/match-panel.js';
 import {attackArt} from '../src/attack-art.js';
-import {createMint,createFrost,orchardCanopy} from '../src/rotation-art.js';
+import {createMint,createFrost,createFoundry,orchardCanopy} from '../src/rotation-art.js';
+
+test('Cinder Spire separates the twin stacks, moving pistons, lava and walkable decks',()=>{
+ const sheet={width:1536,height:384};
+ const {tex,horizon,dressCell}=createFoundry(sheet,(w,h)=>({
+  drawImage(src){assert.equal(src,sheet)},
+  getImageData(x,y,width,height){
+   assert(x+width<=w&&y+height<=h);
+   return {data:new Uint32Array(width*height).fill(y*w+x)}
+  }
+ }));
+ assert.equal(horizon.length,1536*256);
+ for(const kind of '#PBWT')assert.equal(tex[kind].length,64*128);
+ const cell=extra=>{
+  const tile={bx:0,by:0,base:0,kind:'.',...extra};
+  dressCell(tile);
+  return tile
+ };
+ const tower=top=>cell({kind:'T',solid:true,top}).wallArt??tex.T;
+ assert.notEqual(tower(5.76),tower(3.85));
+ assert.equal(cell({kind:'P',solid:true}).wallArt,undefined);
+ assert.equal(cell({kind:'~'}).floorArt,undefined);
+ assert.equal(tex['~'].length,4096);
+ const deck={span:{kind:'crane'},grate:true};
+ assert.equal(cell({}).floorArt,tex.f);
+ assert.equal(cell({grate:true}).floorArt,tex.d);
+ assert.notEqual(cell(deck).floorArt,tex.d);
+ assert.equal(cell({...deck,under:true,grate:false}).floorArt,tex.f);
+ assert.equal(cell({bx:1,by:1}).floorArt[0],tex.f[0]+64+64*sheet.width)
+});
 
 test('Frost Vault wraps the panorama and keeps the crossing distinct from the floor underneath',()=>{
  // Tag each texel with its source coordinate in the packed scene.

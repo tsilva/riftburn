@@ -29,169 +29,39 @@ export function createFrost(sheet,surface){
  return {tex,horizon,dressCell}
 }
 
-export function createFoundry(draw){
- const {paint,rect,poly,gradient,line,bevel,glow,circ,stud,txt,rng}=draw;
- const {floor,sin,cos,abs}=Math;
- const pick=n=>floor(rng()*n);
- function caution(y){
-  rect(0,y,64,10,'#16161a');
-  for(let x=-8;x<64;x+=16)poly('#d69135',x,y+9,x+6,y+1,x+14,y+1,x+8,y+9);
-  rect(0,y+9,64,1,'#070d15')
+// The skyline spans the top of the atlas. Below it, 64 × 128 wall faces
+// flank four two-meter floor patterns. The last column holds lava and steel.
+export function createFoundry(sheet,surface){
+ const g=surface(1536,384);
+ g.drawImage(sheet,0,0);
+ const pixels=(x,y,w,h)=>new Uint32Array(g.getImageData(x,y,w,h).data.buffer);
+ const horizon=pixels(0,0,1536,256);
+ const face=i=>pixels(i*64,256,64,128);
+ const [brace,piston,kiln,gear,furnace,gauge,vent,plating,pipes,chain,hammer,frame]=
+  Array.from({length:12},(_,i)=>face(i));
+ const stack=face(20),burner=face(21),duct=face(22);
+ const [steel,coals,tread,grid]=Array.from({length:4},(_,i)=>
+  Array.from({length:4},(_,q)=>pixels(768+i*128+(q&1)*64,256+(q>>1)*64,64,64)));
+ const roof=pixels(1472,320,64,64);
+ const tex={'#':brace,P:piston,T:kiln,B:gear,W:furnace,f:steel[0],d:coals[0],'~':pixels(1472,256,64,64)};
+ const panels=[brace,plating,frame,hammer,plating];
+ const bays=[gear,vent,gauge,chain];
+ function dressCell(cell){
+  const {bx,by,kind,span,under,solid,grate}=cell;
+  // Pick once per world tile so the half-cells and both renderers agree.
+  // Leave piston faces on tex.P so they follow the animation clock.
+  const variant=bx*7+by*11+bx*by%5;
+  if(kind==='#')cell.wallArt=panels[variant%panels.length];
+  if(kind==='B')cell.wallArt=bays[(bx+3*by)&3];
+  if(kind==='P'&&variant%3)cell.wallArt=variant%2?pipes:duct;
+  if(kind==='T'&&cell.top-cell.base>5)cell.wallArt=stack;
+  if(kind==='W'&&variant%4===0)cell.wallArt=burner;
+  if(solid){cell.floorArt=roof;return}
+  if(kind==='~'&&!cell.ceiling)return;
+  const floor=cell.tread?tread:span&&!under?grid:grate?coals:steel;
+  cell.floorArt=floor[(bx&1)+2*(by&1)]
  }
- function millTile(k){
-  const grey='#343c47',rim='#848b89',iron='#10121c';
-  if(k==='~'){
-   rect(0,0,64,64,'#df380a');
-   for(let i=0;i<120;i++){
-    const x=pick(72)-7,y=pick(64),l=3+pick(19);
-    poly(['#ff8515','#ffad31','#ffc454','#b82b08'][pick(4)],x,y,x+l,y-3,x+l-4,y,x+2,y+2)
-   }
-   return
-  }
-  bevel(0,0,64,128,rim,grey,iron);
-  if(k==='f'||k==='d'){
-   // Broader, darker grate openings keep the stair trim and crane stripe visible.
-   bevel(0,0,64,64,'#69717a','#394556','#20232c');
-   if(k==='d'){
-    rect(5,5,54,54,'#221d26');
-    for(let j=7;j<58;j+=9){
-     rect(6,j,52,4,gradient(j,4,'#602223','#c45521','#782b19'));
-     bevel(6,j+4,52,5,'#625252','#3c343b','#201a24')
-    }
-    for(let j=6;j<60;j+=16)bevel(j,4,4,56,'#696a70',grey,'#22232d')
-   }else{
-    for(let j=7;j<60;j+=9)for(let i=4;i<55;i+=10){
-     const x=i+(j%18===7?0:5);
-     line(x,j+2,x+3,j-1,'#252c37',2);line(x,j+1,x+3,j-2,'#59616b')
-    }
-   }
-   for(const x of [3,60])for(const y of [3,60])stud(x,y);
-   return
-  }
-  for(let j=4;j<128;j+=40){
-   bevel(3,j,58,38,'#a17154','#613d35','#190f18');
-   for(let i=0;i<27;i++)rect(4+pick(55),j+3,1+pick(3),pick(29),'#210e0918');
-   for(const x of [6,57])for(const y of [j+3,j+34])stud(x,y)
-  }
-  if(k==='P'){
-   rect(0,10,64,108,gradient(10,108,'#131622','#442224','#171320'));
-   for(const x of [1,22,43]){
-    for(let j=0;j<20;j++){
-     const t=sin(Math.PI*j/20)**2;
-     rect(x+j,0,1,128,'rgb('+(24+95*t)+','+(23+83*t)+','+(33+76*t)+')')
-    }
-    rect(x+4,0,2,128,'#ffb36b88');rect(x+11,0,1,128,'#ceddec99');
-    for(const y of [18,94]){
-     bevel(x-1,y,21,11,'#cc9060','#50454a',iron);
-     rect(x,y+6,19,2,'#241e29');stud(x+3,y+3);stud(x+15,y+3)
-    }
-   }
-  }else if(k==='B'||k==='valve'||k==='vent'){
-   for(let i=6;i<60;i+=8)bevel(i,13,5,102,'#ad6846','#783825','#281821');
-   bevel(4,38,56,48,'#ae805e','#29232b','#120f19');
-   if(k==='B'){
-    bevel(8,42,48,40,'#b77046','#8f4129','#451e19');
-    txt('07',32,47,2.5,'#ffdd9e','center',2);
-    txt('CINDER',32,70,1,'#e1ae76','center',1)
-   }else if(k==='valve'){
-    for(const [r,c] of [[22,iron],[20,rim],[18,'#42383c'],[15,iron],[13,'#c7a275']])circ(32,62,r,c);
-    for(let i=-4;i<=4;i++){
-     const a=i*.55;
-     line(32+sin(a)*10,62-cos(a)*10,32+sin(a)*13,62-cos(a)*13,i>2?'#bb2813':iron,2)
-    }
-    line(32,62,39,55,'#ac1709',2);circ(32,62,3,iron)
-   }else{
-    for(let j=43;j<80;j+=6)bevel(10,j,44,5,'#736360','#38373f',iron)
-   }
-   for(const x of [7,56])for(const y of [41,82])stud(x,y)
-  }else if(k==='W'||k==='T'){
-   bevel(2,10,60,108,rim,iron,'#05080f');
-   // Keep the glow inside the renderer's emissive range even after grain.
-   const stack=k==='T',y=stack?16:28,h=stack?88:72;
-   // A furnace throat behind a heavy arch. Keep the hottest colors
-   // inside the aperture so the silhouette survives at long range.
-   const lip=y+h-7;
-   for(const [r,c] of [[28,'#865041'],[26,'#492d2d'],[23,'#1c1521'],[21,'#aa381d']]){
-    circ(32,y+26,r,c);rect(32-r,y+26,2*r,h-26,c)
-   }
-   for(let i=-4;i<=4;i++){
-    const a=i*.36;
-    line(32+sin(a)*23,y+26-cos(a)*23,32+sin(a)*28,y+26-cos(a)*28,iron,2)
-   }
-   for(let x=13;x<51;x++){
-    const edge=abs(x-31.5)/19;
-    const top=y+25-floor(18*Math.sqrt(1-edge*edge));
-    rect(x,top,1,lip-top,gradient(top,lip-top,'#551122','#ce3014','#ff8014',stack?'#fff469':'#ffb329'));
-    const flame=4+floor(8*(1+sin(x*.48)+.45*cos(x*1.35))*(1-edge));
-    rect(x,lip-flame,1,flame,gradient(lip-flame,flame,'#ffc03500','#ffed68'))
-   }
-   for(let x=17;x<50;x+=10)bevel(x,y+12,4,h-16,'#9b5540','#34212a',iron);
-   for(const j of [y+27,lip-14,lip])bevel(8,j,48,6,'#ad6242','#4d3534',iron);
-   for(const x of [6,53])bevel(x,y+25,5,h-25,rim,grey,iron);
-   if(stack){caution(12);caution(100)}
-  }else{
-   for(let j=0;j<2;j++)for(const s of [-1,1]){
-    line(32+29*s,10+j*53,32-29*s,63+j*53,iron,10);
-    line(32+29*s,10+j*53,32-29*s,63+j*53,'#505363',6);
-    line(32+29*s,8+j*53,32-29*s,61+j*53,'#99827b',1)
-   }
-   for(const y of [36,89]){bevel(25,y-7,14,14,rim,grey,iron);stud(32,y)}
-   caution(57)
-  }
-  for(const y of [0,118]){
-   bevel(0,y,64,10,rim,grey,iron);
-   for(let x=5;x<64;x+=18)stud(x,y+5)
-  }
- }
- function factorySky(){
-  rect(0,0,1536,256,gradient(32,183,'#0c111d','#22263a','#714459','#df5f33','#ffca62'));
-  for(let i=0;i<1500;i++){
-   const x=pick(1536),y=pick(164),w=6+pick(90);
-   poly(i%2?'#140e2238':'#e7806225',x,y,x+w,y-4,x+w+25,y-3,x+12,y+pick(5))
-  }
-  for(let x=0;x<1536;x+=35+pick(55)){
-   const y=143+pick(56);
-   rect(x,y,76,110,'#673544');
-   for(let i=0;i<6;i++){
-    const u=x+pick(66),v=y-pick(46),w=3+pick(8);
-    rect(u,v,w,65,'#673544');rect(u,v,1,45,'#ac5344');rect(u-1,v,w+2,2,'#482937')
-   }
-   for(let i=0;i<24;i++)rect(x+pick(52),y+pick(42),3,2,'#b36648')
-  }
-  for(let base=-68;base<1536;base+=192){
-   const y=89+pick(41);
-   // Steel truss cranes, hanging hook and cables.
-   for(let i=0;i<10;i++){
-    const x=base+i*12;
-    line(x,y,x+12,y+10,'#191725',2);line(x,y+10,x+12,y,'#191725',2);
-    line(base+24,y+12*i,base+36,y+12*i+12,'#191725',2)
-   }
-   for(const h of [0,10])rect(base,y+h,124,3,'#211b25');
-   for(const x of [24,36])rect(base+x,y-18,4,162,'#211b25');
-   line(base+27,y-17,base+113,y,'#211b25',2);rect(base+94,y+12,1,29,'#171725');
-   rect(base+92,y+41,5,7,'#171725');rect(base+23,y-20,5,3,'#ff4536');
-   const x=base+148,t=98+pick(51);
-   for(let i=0;i<19;i++)circ(x-i*3,t-i*4,4+pick(6)+i*.55,'#23192965');
-   rect(x-10,t,20,135,'#281921');
-   for(let i=1;i<6;i++)rect(x-10,t+i*16,20,6,'#673633');
-   rect(x-12,t,24,5,'#120e1c');rect(x-8,t-2,16,2,'#ffffac');
-   glow(x,t,32,'#ff5417c9');
-   for(let i=0;i<3;i++){
-    const u=base+i*61,h=159+pick(42);
-    rect(u,h,62,100,'#191722');rect(u,h-4,62,2,'#191722');
-    for(let j=0;j<60;j+=7)rect(u+j,h-4,1,6,'#191722');
-    // Sawtooth roofs and runs of clerestory lights behind the playable walls.
-    for(let j=0;j<60;j+=20)poly('#191722',u+j,h,u+j+19,h-12,u+j+19,h);
-    for(let j=0;j<60;j+=6){
-     if(pick(4))rect(u+j,h+5,4,5,pick(3)?'#9c4530':'#e17b39');
-     rect(u+j,h+15,4,2,'#673437')
-    }
-   }
-  }
- }
- const tex={};
- for(const k of [...'#PWBTfd~','valve','vent'])tex[k]=paint(64,128,()=>millTile(k),10);
- return {tex,horizon:paint(1536,256,factorySky,5)}
+ return {tex,horizon,dressCell}
 }
 
 function mintAttacks(surface){
