@@ -50,12 +50,13 @@ export function relicFrames(theme,sheet,surface){
    // In the third cell the ram occupies columns 35..92. Keep the
    // guides and anvil fixed. Only the polished shaft changes length.
    const travel=[10,4,0,-4,-7,-6,3,15][i];
-   const part=(x,y,w,h,top=y,height=h)=>g.drawImage(sheet,320+x,y,w,h,x,top,w,height);
+   const part=(x,y,w,h,top=y)=>g.drawImage(sheet,320+x,y,w,h,x,top,w,h);
    part(0,0,128,29);
    part(0,29,35,66);
    part(93,29,35,66);
    part(0,95,128,33);
-   part(35,29,58,8,29,8+travel);
+   // Reveal full bands of metal behind the ram as the shaft descends.
+   for(let top=29;top<37+travel;top+=8)part(35,29,58,Math.min(8,37+travel-top),top);
    part(35,37,58,44,37+travel);
    light(64,95,30,travel>=10?'#ff720087':'#ff400044');
    if(i===7||i<2){
@@ -73,16 +74,20 @@ export function relicFrames(theme,sheet,surface){
  })
 }
 
-// Shift the cloth hem, drive the foundry pistons and animate the molten
+// Light the cloth folds, drive the foundry pistons and animate the molten
 // surface at texture resolution. Only the changing tiles get extra frames.
 export function animateChamber({tex,horizon},theme){
  const frames=Array.from({length:8},(_,i)=>{
   const phase=Math.sin(i*Math.PI/4),tiles={...tex};
   if(!theme){
    const b=tiles.B=tex.B.slice();
+   // Cast the moving firelight along the folds. Keep the crest intact.
    for(let y=1;y<108;y++){
-    const dx=Math.round(3*y/108*Math.sin(i*Math.PI/4+y*.06));
-    for(let x=6;x<58;x++)b[y*64+x]=tex.B[y*64+x+dx]
+    const ridge=12+((i*6+Math.floor(y/9))%42);
+    for(let x=6;x<58;x++){
+     const k=y*64+x,c=tex.B[k],d=Math.abs(x-ridge);
+     if(d<5)b[k]=(c&0xffff0000)|(Math.min(255,((c>>8)&255)+5-d)<<8)|Math.min(255,(c&255)+15-d*3)
+    }
    }
   }else if(theme===2){
    const p=tiles.P=tex.P.slice();

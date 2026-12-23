@@ -197,9 +197,32 @@ export function mapSprites(id,monsters,gear,surface){
    left=Math.min(left,u);right=Math.max(right,u);
    top=Math.min(top,v);bottom=Math.max(bottom,v)
   }
-  const crop=surface(right-left+1,bottom-top+1);
+  const width=right-left+1,height=bottom-top+1;
+  const crop=surface(width,height);
   crop.putImageData(data,-left,-top);
-  return crop.canvas
+  // Let broken armor separate in clumps. Stagger the short fall of
+  // each piece onto the pile, retaining the native size of every chip.
+  // Keep only the current exposure and release the source upon landing.
+  let last=0,image=crop.canvas;
+  const sample=progress=>{
+   const step=Math.min(7,Math.floor(progress*8));
+   if(step===last)return image;
+   last=step;
+   const fall=[0,0,1,2,4,7,9,10][step];
+   const block=Math.max(5,Math.ceil(height/5));
+   const drop=Math.floor((height-block)*fall/12);
+   const out=surface(width+block*2,height-drop);
+   for(let y=0;y<height;y+=block)for(let x=0;x<width;x+=block){
+    const j=(x/block*7+y/block*13+side+7)%5;
+    const dx=Math.round((j-2)*block*step/16);
+    const dy=Math.round((height-block-y)*fall/12)-drop;
+    const w=Math.min(block,width-x),h=Math.min(block,height-y);
+    out.drawImage(crop.canvas,x,y,w,h,x+block+dx,y+dy,w,h)
+   }
+   image=out.canvas;
+   return image
+  };
+  return sample
  }
  return {id,enemy,hurt,half,torsos:torsos[id],...sharedGear(gear,surface)}
 }

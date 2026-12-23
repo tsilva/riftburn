@@ -747,26 +747,7 @@ const black='#0d0911',steel='#817c7a',iron='#3c3740';
 const colors=[['#c46e1c','#ffdc78','#782917','#ff3300'],['#e42b1b','#ff9763','#891322','#ffff68'],['#119aab','#6ffdfc','#154169','#48ffee'],['#9742d1','#f491ff','#531c7b','#ffcf22'],['#80be29','#c0ff64','#28723e','#ffff86']];
 let currentArt;
 let rocketNose,rocketMotor;
-const items={
- jet:sprite(32,32,()=>{
-  glow(16,16,16,'#115cff7f');glow(16,16,10,'#34caffda');
-  glow(16,16,7,'#cfffffff');circ(16,16,4,'#ffffff')
- }),
- plume:sprite(32,32,()=>{
-  glow(16,16,16,'#176cffa8');glow(16,16,10,'#41e8ffa0')
- }),
- nozzle:sprite(32,32,()=>{
-  glow(16,16,16,'#ff4400');circ(16,16,5,'#ff6a0a');circ(16,16,3,'#ffda45')
- }),
- steam:sprite(32,32,()=>{
-  glow(16,17,15,'#cbe6ff77');glow(11,12,10,'#f1ffff55');glow(21,15,9,'#defaff44')
- }),
- prism:sprite(64,64,()=>{
-  glow(32,32,32,'#942aff');glow(32,32,19,'#eb86ff');
-  poly('#d796ff',1,32,27,28,32,4,37,28,63,32,37,36,32,60,27,36);
-  poly('#ffffff',20,32,32,21,44,32,32,43)
- }),
-};
+const items={};
 function boltArt({halo,rim,edge,body,core,center}){
  const frames=Array.from({length:6},(_,i)=>sprite(32,32,()=>{
   const phase=i*TAU/6;
@@ -5258,7 +5239,7 @@ function projectRocketBurst(o,segment,project,compact){
   last=sight(origin,edge,0)?segment(last,edge.x,edge.y,ringZ,'#ff650b',.035*fade,fade):null
  }
  // Throw burning fragments into the same sphere, including above floor hits.
- const count=compact?12:24;
+ const count=compact?12:24,frame=min(10,floor(t*11));
  for(let i=0;i<count;i++){
   const a=i*2.4,h=1-(2*i+1)/count,r=sqrt(1-h*h);
   const reach=radius*(.72+.28*sin(i*7)**2);
@@ -5266,20 +5247,22 @@ function projectRocketBurst(o,segment,project,compact){
   if(!sight(origin,p,0))continue;
   const tail=segment(null,x+(p.x-x)*.74,y+(p.y-y)*.74,z+(p.z-z)*.74);
   segment(tail,p.x,p.y,p.z,'#ff8b14',.024,fade);
-  project(p,p.z,.32*fade,items.nozzle,{jet:true})
+  if(frame<7||i%4>frame-7)project(p,p.z,.27,items.nozzle[(frame+i)&7],{jet:true})
  }
- const core=(.8+radius*.65)*(1-t);
- project(o,z,core,items.fireball,{jet:true,light:'#ff6800bb'});
+ const core=2.1;
+ project(o,z,core,items.fireball[frame],{jet:true,light:frame<6?'#ff6800bb':null});
  for(let i=0;i<(compact?5:10);i++){
   const a=i*2.4,r=radius*(.17+.28*t),h=radius*(.19*sin(i*4.6)+.32*t);
   const p={x:x+r*cos(a),y:y+r*sin(a),z:z+h};
-  if(sight(origin,p,0))project(p,p.z,core*(.44+.16*cos(i*4+t*9)),items.fireball,{jet:true})
+  if(sight(origin,p,0))project(p,p.z,core*(.34+.055*(i%4)),items.fireball[min(10,frame+i%3)],{jet:true})
  }
 }
 function projectZone(o,segment,project,compact){
  const {kind,age,x,y,z}=o,rule=hazards[kind],n=compact?16:32;
  if(kind==='piston')return powerArt.projectStomp(o,rule,segment,project,compact,sight);
  const r=rule.radius;
+ // A shared set of eight drawings, with the full spike held during contact.
+ const spike=age<.075?max(0,floor(age*40)):max(3,7-floor(max(0,rule.duration-age)*40));
  if(kind==='the-astronomer'){
   const a=meridianAngle(o),dx=cos(a),dy=sin(a);
   for(const offset of [-1.2,0,1.2]){
@@ -5293,7 +5276,7 @@ function projectZone(o,segment,project,compact){
      const pt={x:x+along*dx-b*dy,y:y+along*dy+b*dx,z};
      if(pt.x<0||pt.y<0||pt.x>=N||pt.y>=N||!sight(o,pt,.1)||abs(surfaceZ(pt.x,pt.y,activeLevel,z)-z)>.18){last=null;continue}
      last=segment(last,pt.x,pt.y,z+.025,color,phase>=0?.16:.04,1);
-     if(!edge&&phase>=0&&i%2===0)project(pt,z+.64,1.28,items.fireball,{jet:true})
+     if(!edge&&phase>=0&&i%2===0)project(pt,z+.64,1.28,items.fireball[floor(phase*70)+i%3],{jet:true})
     }
    }
   }
@@ -5306,7 +5289,7 @@ function projectZone(o,segment,project,compact){
   if(age<0)floorArc(o,inner+(r-inner)*clamp(-age/rule.delay),0,TAU,'#fff797',.014,segment,n);
   if(age>=0)for(let i=0;i<n;i++){
    const a=TAU*i/n,d=inner+(r-inner)*((i*7)%n)/n;
-   project({x:x+d*cos(a),y:y+d*sin(a)},z+.4,.85,items.spires[i%3])
+   project({x:x+d*cos(a),y:y+d*sin(a)},z+.4,.85,items.spires[i%3][spike])
   }
   return
  }
@@ -5315,7 +5298,8 @@ function projectZone(o,segment,project,compact){
   floorArc(o,r,0,TAU,'#ffc01b',.05,segment,n);
   if(age<0&&u>0)floorArc(o,r*(1-u),0,TAU,'#fff797',.014,segment,n);
   const height=age<0?.21+2.7*(1-u*u):.21;
-  project(o,z+height,age<0?.65:1.3,activeLevel.art.coin,{aspect:age<0?1:1.6});
+  const {turn,strike}=activeLevel.art.coin;
+  project(o,z+height,age<0?.65:1.3,age<0?turn[floor(u*12)&7]:strike[min(4,floor(age*30))]);
   return
  }
  if(kind==='whiteout'){
@@ -5324,13 +5308,12 @@ function projectZone(o,segment,project,compact){
    floorArc(o,r,0,TAU,'#47dbff',.032,segment,compact?12:20);
    for(let i=0;i<3;i++){
     const a=i*TAU/3,X=x+cos(a)*r,Y=y+sin(a)*r;
-    project({x:X,y:Y},z+.29+.11*u,.19+.1*u,items.spires[i],{jet:true})
+    project({x:X,y:Y},z+.29+.11*u,.19+.1*u,items.spires[i][3],{jet:true})
    }
   }else{
-   const height=clamp(age*15)*clamp((rule.duration-age)*6);
    for(let i=-1;i<=1;i++){
-    const h=height*(i?.84:1.55);
-    project({x:x+i*.24,y:y-i*.18},z+h*.46,h,items.spires[i+1])
+    const h=i?.84:1.55;
+    project({x:x+i*.24,y:y-i*.18},z+h*.46,h,items.spires[i+1][spike])
    }
   }
   return
@@ -5341,7 +5324,7 @@ function projectZone(o,segment,project,compact){
   const arc=bomb?1.14:3.4,dx=x-o.fromX,dy=y-o.fromY,dz=z-o.fromZ;
   const q={x:o.fromX+dx*u,y:o.fromY+dy*u};
   const threat={vx:dx/rule.delay,vy:dy/rule.delay,vz:(dz+4*arc*(1-2*u))/rule.delay};
-  project(q,o.fromZ+dz*u+4*u*(1-u)*arc,.42,bomb?powerArt.cinder(viewTime):currentArt.rocket,{jet:true,threat})
+  project(q,o.fromZ+dz*u+4*u*(1-u)*arc,.42,bomb?powerArt.cinder(viewTime):currentArt.rocket,{jet:true,threat,rocket:!bomb})
  }
 }
 function projectStrike(p,segment,project,compact){
@@ -5354,7 +5337,7 @@ function projectStrike(p,segment,project,compact){
    const end={x:p.x+2.4*cos(a),y:p.y+2.4*sin(a)};
    const start=segment(null,p.x,p.y,p.z+.66,'#ffca50',.04,1);
    segment(start,end.x,end.y,p.z+.35,'#ffca50',.04,1);
-   project(end,p.z+.35,.36,items.sun)
+   project(end,p.z+.35,.36,items.sun[floor(viewTime*16)&7])
   }
   return
  }
@@ -5372,7 +5355,7 @@ function projectStrike(p,segment,project,compact){
  // The attack poses already include the claws, jaws, gauntlets and horns.
  // The floor renderer paints the windup. Exhaust follows the moving tusks.
  if(kind==='tusk'){
-  if(age>=0)for(const side of [-1,1])project(at(-.4,.31*side),z+.21,.58,items.steam,{jet:true})
+  if(age>=0)for(const side of [-1,1])project(at(-.4,.31*side),z+.21,.58,items.steam[floor(age*16)&7],{jet:true})
  }else if(kind==='piston'&&age<0){
   const u=clamp(1+age/attacks.piston[0]),r=.87-.42*u*u;
   floorArc(p,r,0,TAU,'#ff650b',.012+.015*u,segment,24);
@@ -5387,7 +5370,7 @@ function projectStrike(p,segment,project,compact){
   for(let i=0;i<(compact?20:46);i++){
    const d=.32+5.4*((i*.618+viewTime*2.7)%1),point=at(d,d*.51*sin(2.4*i));
    const h=z+.38-.085*d;
-   if(!blocksShot(point.x,point.y,h))project(point,h,.4+d*.17,i%3?powerArt.cinder(viewTime,i):items.nozzle,{jet:true})
+   if(!blocksShot(point.x,point.y,h))project(point,h,.4+d*.17,i%3?powerArt.cinder(viewTime,i):items.nozzle[(floor(viewTime*16)+i)&7],{jet:true})
   }
  }
 }
@@ -5395,10 +5378,11 @@ function projectTorch(p,segment,project,compact){
  const {at,phase,slope,range}=p.torch,age=clock-at;
  const dx=cos(p.angle),dy=sin(p.angle),z=p.z+.54;
  // Start on the painted nozzle, then converge on the damaging axis.
+ const frame=floor(viewTime*20)&7;
  const muzzle={x:p.x+.35*dx+.15*dy,y:p.y+.35*dy-.15*dx};
  if(phase==='prime'){
   const heat=clamp(1+age/torchPrime);
-  project(muzzle,z-.14,.24+.4*heat,items.jet);
+  project(muzzle,z-.14,.24+.4*heat,items.torch[frame]);
   for(let i=0;i<9;i++){
    const t=(viewTime*4+i*.38)%1,a=i*2.4,r=t*(.18+.26*heat);
    const x=muzzle.x+r*cos(a),y=muzzle.y+r*sin(a),h=z-.14+r*(i%3)-t*t*.29;
@@ -5409,13 +5393,13 @@ function projectTorch(p,segment,project,compact){
  }
  if(phase==='vent'){
   const t=(age-torchBurn)/torchVent;
-  project(muzzle,z-.16,.44*(1-t),items.nozzle);
+  project(muzzle,z-.16,.44*(1-t),items.nozzle[frame]);
   for(let i=0;i<7;i++){
    const rise=t*1.6-i*.12;
    if(rise<0||rise>1)continue;
    const drift=rise*.14*sin(i*7+rise*4);
    project({x:muzzle.x+drift,y:muzzle.y+rise*.08},z-.13+rise*.72,
-    (.16+rise*.34)*(1-t*t),items.steam)
+    (.16+rise*.34)*(1-t*t),items.steam[(frame+i)&7])
   }
   return
  }
@@ -5424,27 +5408,27 @@ function projectTorch(p,segment,project,compact){
  let last;
  for(let i=0;i<=steps;i++){
   const d=range*i/steps,r=torchRadius(d),base=clamp(1-d/.85);
-  const pulse=8*d-viewTime*36;
+  const pulse=8*d-floor(viewTime*20)*1.8;
   const x=p.x+dx*d+base*(muzzle.x-p.x),y=p.y+dy*d+base*(muzzle.y-p.y);
   const h=z+slope*d-.14*base;
-  project({x,y},h,r*(1.9+.43*sin(pulse)),items.jet,{jet:true});
+  project({x,y},h,r*2,items.torch[(frame+i)&7],{jet:true});
   last=segment(last,x,y,h,'#5aefff',r*.52,.96);
   // Moving wisps soften the edge of the white core without changing its path.
   if(!compact){
    const side=r*sin(pulse)*.55,rise=r*(.2+.49*cos(pulse));
-   project({x:x+dy*side,y:y-dx*side},h+rise,r*(1.7+.55*cos(pulse*1.6)),items.plume,{jet:true})
+   project({x:x+dy*side,y:y-dx*side},h+rise,r*1.5,items.torch[(frame+i+3)&7],{jet:true})
   }
  }
 }
 function projectOrb(o,project,viewer,compact=false){
- const threat=o.owner===viewer?null:o.travel??o;
+ const threat=o.owner===viewer?null:o.travel??o,frame=floor(viewTime*16)&7;
  if(o.shape==='mintmaster'){
-  project(o,o.z,.38,layouts[mapId].art.coin,{aspect:.45+.55*abs(sin(viewTime*12)),light:'#ffbe2066',threat});
+  project(o,o.z,.38,layouts[mapId].art.coin.turn[frame],{light:'#ffbe2066',threat});
   return
  }
  if(o.shape&&o.shape!=='foreman'){
   const blade=o.shape==='manta'||o.shape==='the-widow',shard=o.shape==='whiteout';
-  project(o,o.z,blade?.59:shard?.38:.46,blade?items.crescent[+(o.wing<0)]:shard?items.iceShard:items.sun,{threat});
+  project(o,o.z,blade?.59:shard?.38:.46,(blade?items.crescent[+(o.wing<0)]:shard?items.iceShard:items.sun)[frame],{threat});
   return
  }
  if(o.gun===1){
@@ -5456,10 +5440,10 @@ function projectOrb(o,project,viewer,compact=false){
  const tint=currentArt.flashes[6];
  const shot=project(o,o.z,.34,currentArt.rocket,{light:tint+'77',rocket:true,threat});
  // Only the viewer's own rocket needs separate exhaust sprites.
- if(threat||shot?.rocket.blend===1)return;
+ if(threat||shot?.rocket.exposure===0)return;
  for(let i=1;i<=4;i+=compact?2:1){
   const t=.019*(i+1);
-  project({x:o.x-o.vx*t,y:o.y-o.vy*t},o.z-o.vz*t,.22-i*.034,items.nozzle)
+  project({x:o.x-o.vx*t,y:o.y-o.vy*t},o.z-o.vz*t,.22-i*.034,items.nozzle[(frame+i)&7])
  }
 }
 function rocketView(o,cs,sn,camera,forward,right,rise,aspect){
@@ -5471,28 +5455,13 @@ function rocketView(o,cs,sn,camera,forward,right,rise,aspect){
  const side=sqrt(1-along*along);
  const dx=camera.c*(vr*forward-vf*right)+camera.s*(vr*rise-o.vz*right);
  const dy=vf*rise-o.vz*forward;
- const angle=side<.1?0:atan2(dy,dx);
- const length=1+(aspect-1)*clamp((side-.1)/.9),x=abs(cos(angle)),y=abs(sin(angle));
+ const exposure=round(side*4);
+ const angle=exposure?atan2(dy,dx):0;
+ const length=1+(aspect-1)*exposure/4,x=abs(cos(angle)),y=abs(sin(angle));
  return {angle,length,width:length*x+y,height:length*y+x,
-  end:along<0?rocketNose:rocketMotor,blend:clamp((.55-side)/.45)}
+  end:along<0?rocketNose:rocketMotor,exposure}
 }
 const shotRim='#ff6745';
-function drawRocket(img,X,Y,s,view,threat){
- const {angle,length,end,blend}=view,w=s*length;
- g.translate(X,Y);g.rotate(angle);
- if(blend<1){
-  g.globalAlpha=min(1,(1-blend)*3);
-  if(threat)scenery.traceSprite(g,img,0,0,w,s,shotRim);
-  g.drawImage(img,-w/2,-s/2,w,s)
- }
- if(blend){
-  const cap=s*(.55+.45*blend);
-  g.globalAlpha=blend;
-  const x=end===rocketNose?w/2-cap:-w/2;
-  if(threat)scenery.traceSprite(g,end,x+cap*.5,0,cap,s,shotRim);
-  g.drawImage(end,x,-s/2,cap,s)
- }
-}
 function drawSprite(img,X,Y,wide,s){
  const x=round(X-wide*.5),y=round(Y-s*.5),w=max(1,round(wide)),h=max(1,round(s));
  g.drawImage(img.sheet?drawFighter.prepare(img,currentArt.id):img,x,y,w,h)
@@ -6189,7 +6158,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  if(extra.pillar&&d<.65)return;
  if(extra.threat)extra.trail=powerArt.shotTrail(extra.threat,camera,cs,sn,forward,right,z-eye,point,s);
  if(extra.rocket){
-  const rocket=rocketView(p,cs,sn,camera,forward,right,z-eye,img.width/img.height);
+  const rocket=rocketView(extra.threat??p,cs,sn,camera,forward,right,z-eye,img.width/img.height);
   const rx=s*rocket.width/2,ry=s*rocket.height/2;
   const shot={X,Y,s,d,img,baseY:Y,...extra,rocket,aspect:rocket.width};
   if(X+rx>=0&&X-rx<w&&Y+ry>=0&&Y-ry<H)list.push(shot);
@@ -6251,22 +6220,22 @@ function renderView(m,look,quality,preparedCells,preview=false){
   const pose=renderPose(q);
   project(pose,pose.z+height*.5+hover,height,sprite,{q,blast,aspect:q.peer?modelAspect:undefined,shadow:true})
  }
+ const beatTime=floor(clock*12)/12;
  if(powerDrop?.x!=null){
   const d=powerDrop;
-  project(d,ground(d.x,d.y)+.65+.09*sin(clock*3.6),.82+.035*sin(clock*5),collectibles.orbs[d.kind],{pickup:powers[d.kind].color,orb:true,shadow:true})
+  project(d,ground(d.x,d.y)+.65+.09*sin(beatTime*3.6),.82,collectibles.orbs[d.kind],{pickup:powers[d.kind].color,orb:true,shadow:true})
  }
  // Hand the close-up back to the world over the same fade interval.
  if(stains)for(const part of stains.halves){
   if(part.age<=.125)continue;
-  const img=part.img??=currentArt.half(part);
-  const u=floor(part.progress*10)/10,unit=heights[part.tier]/128;
-  const flip=img.width>img.height*1.25;
-  const turn=part.side*u*(flip?Math.PI:Math.PI/2);
-  const c=abs(cos(turn)),s=abs(sin(turn));
-  const width=img.width*c+img.height*s,height=img.width*s+img.height*c;
+  if(!part.img){
+   part.frame??=currentArt.half(part);
+   if(part.progress===1){part.img=part.frame(1);part.frame=null}
+  }
+  const img=part.img??part.frame(part.progress);
+  const unit=heights[part.tier]/128;
   const alpha=clamp((part.age-.125)/.065)*clamp(10-part.age);
-  project(part,part.z+part.lift+height*unit/2,height*unit,img,
-   {shadow:true,aspect:width/height,half:{turn,height,alpha}})
+  project(part,part.z+part.lift+img.height*unit/2,img.height*unit,img,{shadow:true,half:alpha})
  }
  for(const p of corpses){
   // Keep the living scale throughout the collapse. Airborne bodies
@@ -6281,16 +6250,16 @@ function renderView(m,look,quality,preparedCells,preview=false){
   const z=d.z??ground(d.x,d.y);
   if(d.k==='w'){
    const weaponSlot=rank(d.gun);
-   project(d,z+.41+.045*sin(clock*3+d.x),.56,pickupSprites[d.gun][floor(clock*10+d.x)&7],{pickup:tierColors[weaponSlot-1],weaponSlot,shadow:true});
+   project(d,z+.41+.045*sin(beatTime*3+d.x),.56,pickupSprites[d.gun][floor(clock*10+d.x)&7],{pickup:tierColors[weaponSlot-1],weaponSlot,shadow:true});
    continue
   }
   const ammo=d.k==='i',image=ammo?collectibles.ammo[d.gun]:collectibles[d.k];
   const pickup=ammo?ammoColors[d.gun]:supplyColors[d.k];
   const age=d.until?enemyDropLife+clock-d.until:1;
-  const pop=age<.45 ? .34*sin(age*Math.PI/.45) : 0;
+  const pop=age<.45 ? .34*sin(floor(age*20)*Math.PI/9) : 0;
   const icon=ammo?minimap.mapAmmo[d.gun]:minimap.mapItems[d.k];
   const useful=ammo?needsAmmo(m,d.gun):d.k==='h'?m.hp<100:m.armor<armorCap;
-  project(d,z+.22+pop+.035*sin(clock*3+d.x),d.until ? .27 : ammo ? .35 : .31,image,{pickup,icon,useful,shadow:true})
+  project(d,z+.22+pop+.035*sin(beatTime*3+d.x),d.until ? .27 : ammo ? .35 : .31,image,{pickup,icon,useful,shadow:true})
  }
  for(const [x,y,tier] of layout.fields){
   // Keep the central lift's three chevrons below the king's face.
@@ -6353,7 +6322,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
    if(quality>=.4){
     const a=2*t-r.age*23,orbit=diameter*(.53+.09*sin(11*t));
     const side=orbit*cos(a);
-    project({x:x-r.dy*side,y:y+r.dx*side},height(t)+orbit*sin(a),diameter*.14,items.prism,{plasma:heat})
+    project({x:x-r.dy*side,y:y+r.dx*side},height(t)+orbit*sin(a),diameter*.14,items.prism[floor(r.age*16+t*3)&7],{plasma:heat})
    }
   }
  }
@@ -6469,14 +6438,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  if(threat&&!rocket)scenery.traceSprite(g,img,X,Y,wide,s,shotRim);
  if(img.flip){g.translate(2*X,0);g.scale(-1,1)}
  if(rift!=null){drawRift(img,X,Y,s,baseY,rift);g.restore();continue}
- if(half){
-  g.globalAlpha=half.alpha;
-  g.beginPath();g.ellipse(X,baseY,wide*.42,wide*.075,0,0,TAU);g.fillStyle='#10091496';g.fill();
-  const scale=s/half.height;
-  g.translate(X,Y);g.scale(scale,scale);g.rotate(half.turn);
-  drawSprite(img,0,0,img.width,img.height);
-  g.restore();continue
- }
+ if(half!=null)g.globalAlpha=half;
  if(shadow){g.beginPath();g.ellipse(X,baseY,wide*.45,wide*.1,0,0,TAU);g.fillStyle='#10091496';g.fill()}
  if(q&&q.immune>0)g.globalAlpha=.5+sin(clock*24)*.25;
  let stunAlpha=0;
@@ -6499,8 +6461,9 @@ function renderView(m,look,quality,preparedCells,preview=false){
  }
  let brow;
  if(q)brow=drawFighter(g,img,layout.theme,q,viewTime,X,Y,wide,s,glow,blur,stunAlpha);
- else if(rocket)drawRocket(img,X,Y,s,rocket,threat);
+ else if(rocket)items.drawRocket(g,img,X,Y,s,rocket,threat,scenery.traceSprite,floor(viewTime*16)&7);
  else drawSprite(img,X,Y,wide,s);
+ if(pickup&&useful!==false&&s>=13)collectibles.sparkle(g,X,Y,wide,s,pickup,orb,clock);
  if(weaponSlot&&s>22){
   // Keep the number attached to the gun and out of a fighter's way.
   const x=round(X+wide*.31),y=round(Y+s*.25);

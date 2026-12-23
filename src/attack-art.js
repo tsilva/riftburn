@@ -35,6 +35,21 @@ export function attackArt(surface){
    return shade(ice,facet+shine+1.6*grain+1.6*cos(9*t+u*.17))
   })
  }
+ // Expose the tip first, then chip away at the ridge as the ice breaks.
+ const spires=[-11,2,10].map(lean=>{
+  const base=shard(lean);
+  return [12,34,53,64,58,39,19,6].map((h,i)=>{
+   if(i===3)return base;
+   const g=surface(36,64);
+   g.drawImage(base,0,0,36,h,0,64-h,36,h);
+   for(let j=0;j<7;j++){
+    const x=2+j*5,y=63-((j*11+i*7)%(i>3?54:15));
+    g.fillStyle=ice[5+j%4];g.fillRect(x,y,2,3);
+    if(i>3)g.fillRect(x-1,y+1,4,1)
+   }
+   return g.canvas
+  })
+ });
  // Manta's wing blades share a sharpened cyan edge over violet facets.
  const crescent=[1,-1].map(side=>sprite(48,64,(x,y,grain)=>{
   const t=abs(y)/31;
@@ -50,30 +65,95 @@ export function attackArt(surface){
   return shade(ice,3+1.4*grain+2*cos(facet*.25)+1.4*sin(edge*.58)-edge*.04)
  }));
 
- // The Judge fires a white-hot sun with long cardinal rays and a broken
- // gold corona. The rocket flash has a much wider, turbulent orange rim.
- const sun=sprite(48,48,(x,y,grain)=>{
+ // The crest lights one facet at a time. Chips split from the trailing
+ // edge and disappear before the next wave reaches the tip.
+ function loop(draw){
+  return Array.from({length:8},(_,i)=>draw(i))
+ }
+ function frost(base,side){
+  const w=base.width;
+  return loop(i=>{
+   const g=surface(w,64),y=55-i*7;
+   g.drawImage(base,0,0);
+   g.globalCompositeOperation='source-atop';
+   g.fillStyle='#54edff77';g.fillRect(0,y-3,w,8);
+   g.fillStyle='#ffffff';g.fillRect(0,y,w,2);
+   g.globalCompositeOperation='source-over';
+   for(let j=0;j<4;j++){
+    const t=(i+3*j)&7;
+    const x=side?24-side*(2+t*2):18+(j%2?1:-1)*(6+t);
+    const v=side?32+(j%2?1:-1)*(5+t*2):48-j*9+t*2;
+    g.fillStyle=t<5?ice[6]:ice[4];
+    g.fillRect(x-1,v-1,3,3);
+    if(t<5){
+     g.fillStyle=ice[8];g.fillRect(x,v-3,1,6);g.fillRect(x-2,v,5,1)
+    }
+   }
+   return g.canvas
+  })
+ }
+ // A new flare breaks through between each pair of long cardinal rays.
+ const raysA=[11,10,7,6,9,10,8,7],raysB=[3,6,10,8,5,4,3,2];
+ const sun=loop(i=>sprite(48,48,(x,y,grain)=>{
   const r=hypot(x,y),a=atan2(y,x);
-  const rays=max(0,cos(4*a))**14*11+max(0,-cos(4*a))**9*5;
+  const sector=floor(a*4/Math.PI+8.5)&7,t=(i+sector*3)&7;
+  const rays=max(0,cos(4*a))**14*raysA[t]+
+   max(0,-cos(4*a))**9*raysB[t];
   const rim=12+sin(a*16)*1.3+rays+grain*2-r;
   if(rim<0){
-   const haze=floor(7-r*.3);
-   return haze>0?'#ff8b00'+(haze*15).toString(16).padStart(2,'0'):null
+   if(abs(r-15-t)<1.4&&cos(8*a)>.64)return heat[7-(t>>1)];
+   return r<19?'#ff8b0033':null
   }
-  if(r<6||min(abs(x),abs(y))<1&&r<19)return heat[8];
-  return shade(heat,3+rim*.45+cos(r*1.3+a*2)+grain*3)
- });
- const fireball=sprite(64,64,(x,y,grain)=>{
-  const r=hypot(x,y),a=atan2(y,x);
-  const billow=sin(a*7+r*.29)*2+sin(a*13-r*.19)*1.5+cos(x*.63+y*.4)*1.8;
-  const depth=25-r+billow+grain*3;
-  if(depth<0)return depth> -3?'#fb430056':null;
-  return shade(heat,depth*.58+grain*2+sin(r*.73+billow))
- });
+  if(r<6||min(abs(x),abs(y))<1&&r<16)return heat[8];
+  return shade(heat,3+rim*.45+cos(r*1.3+a*2-i*1.57)+grain*3)
+ }));
 
+ // Eleven exposures over 440 ms. A hard flash splits into rising lobes.
+ // Dark pockets open between them, leaving only ash and escaping embers.
+ const soot=['#5942573a','#62485663','#75485098','#8d403dbb','#a53120dd'];
+ const fireball=Array.from({length:11},(_,i)=>{
+  const size=[9,16,22,22,20,16,13,9,5,0,0][i];
+  const lobes=Array.from({length:9},(_,j)=>{
+   const a=j*2.4,r=(5+j%3*3)*min(1,i*.4)+i*.96;
+   return [cos(a)*r,sin(a)*r-i*.63,[1,5,8,11,12,12,11,10,8,6,3][i]+2*cos(j*7)]
+  });
+  const g=surface(64,64);
+  for(let y=-32;y<32;y++)for(let x=-32;x<32;x++){
+   const grain=((x*43+y*71+x*y*13)&31)/10;
+   let d=size-hypot(x,y+i);
+   for(const [u,v,r] of lobes){
+    const dx=u-x,dy=v-y;
+    if(abs(dx)<r+3&&abs(dy)<r+3)d=max(d,r-hypot(dx,dy))
+   }
+   d+=grain-2+sin(x*.65+y*.51+i)*1.4;
+   if(d<0)continue;
+   const hot=d+2*cos(x*.34-y*.65+i)+6-i*2;
+   g.fillStyle=hot>0?shade(heat,hot*.7):shade(soot,5+hot*.34-i*.13);
+   g.fillRect(x+32,y+32,1,1)
+  }
+  for(let j=0;j<23;j++){
+   const a=j*2.4,r=3+j%7+i*(1.9+(j%5)*.49);
+   const x=32+Math.round(r*cos(a)),y=32+Math.round(r*sin(a))-i;
+   if(i>6&&j%4<i-6)continue;
+   g.fillStyle=heat[i>7?3:5];g.fillRect(x-1,y-1,3,3);
+   g.fillStyle=heat[i>7?6:8];g.fillRect(x,y,1,2)
+  }
+  return g.canvas
+ });
+ // Short, broken jets for exhaust, venting gas and the blue torch.
+ function jet(palette,smoke=false){
+  return loop(i=>sprite(32,32,(x,y,grain)=>{
+   const r=hypot(x,y),a=atan2(y,x);
+   const t=i*Math.PI/4,b=sin(a*5+t+r*.4)+cos(a*3-2*t)+sin(y*.7+t*2);
+   const depth=10+b*1.7-r+grain*2;
+   if(depth<0)return r<15?palette[0]+'26':null;
+   const color=shade(palette,depth*.83+sin(t+y*.46)*2);
+   return smoke?color+'63':color
+  }))
+ }
  // The end-on views carry the side sprite's bronze fins, riveted collar,
  // scorched steel and the cracks in the tip of the warhead.
- function rocketEnd(motor){
+ function rocketEnd(motor,i){
   return sprite(64,64,(x,y,grain)=>{
    const r=hypot(x,y),a=atan2(y,x),edge=min(abs(x),abs(y));
    const light=cos(a+2.25),stud=cos(a*8);
@@ -88,13 +168,50 @@ export function attackArt(surface){
    }
    if(motor){
     if(r>13)return shade(metal,1+stud+grain+light);
-    return shade(heat,12-r*.85+stud*.65+grain)
+    return shade(heat,12-r*.85+stud*.65+grain+2*sin(r*.57-i*Math.PI/4+a*3))
    }
    const crack=cos(a*8+sin(r*1.7)*.4+grain);
-   if(r<5||crack>.86&&r<15)return shade(heat,9-r*.37);
+   if(r<5||crack>.86&&r<15)return shade(heat,9-r*.37+1.6*cos(i*.785+r*.5));
    return shade(metal,1+light+crack+grain*2+r*.05)
   })
  }
- return {iceShard:shard(4),spires:[shard(-11),shard(2),shard(10)],crescent,sun,fireball,
-  rocketNose:rocketEnd(false),rocketMotor:rocketEnd(true)}
+ const rocketNose=loop(i=>rocketEnd(false,i)),rocketMotor=loop(i=>rocketEnd(true,i));
+ const nozzle=jet(heat),torch=jet(ice);
+ const reach=[17,22,18,14,16,19,23,20];
+ const prism=loop(i=>sprite(48,48,(x,y,grain)=>{
+  const u=abs(x),v=abs(y),r=hypot(x,y);
+  if(u+v<8||min(u,v)<1&&r<14)return '#ffffff';
+  if(u+v*5<reach[i]||v+u*5<reach[(i+3)&7])return '#da97ff';
+  if(abs(r-9-i*2)<1&&abs(u-v)<4)return '#b396ff';
+  return r+grain<14?'#992aff99':r<21?'#8424ff40':null
+ }));
+ const steam=jet(['#536482','#849db9','#accee1','#d1edff','#efffff'],true);
+ // The axis follows the shot. Use fixed exposures for the body, with
+ // the end cap hiding more of the cylinder as it turns towards us.
+ function drawRocket(g,img,x,y,s,view,threat,trace,frame){
+  const {angle,length,end,exposure}=view;
+  g.translate(x,y);
+  const nose=end===rocketNose;
+  if(exposure){
+   g.rotate(angle);
+   const w=s*length,full=s*img.width/img.height;
+   g.save();g.beginPath();g.rect(-w/2,-s/2,w,s);g.clip();
+   const center=(nose?1:-1)*(full-w)/2;
+   if(threat)trace(g,img,center,0,full,s,'#ff6745');
+   g.drawImage(img,center-full/2,-s/2,full,s);
+   g.restore();
+   if(nose||exposure===4){
+    const flame=s*.65;
+    g.drawImage(nozzle[frame],-w/2-flame*.57,-flame/2,flame,flame)
+   }
+  }
+  if(exposure<4){
+   const cap=end[frame],offset=(nose?1:-1)*(length-1)*s*.5;
+   if(threat)trace(g,cap,offset,0,s,s,'#ff6745');
+   g.drawImage(cap,offset-s/2,-s/2,s,s)
+  }
+ }
+ return {iceShard:frost(shard(4),0),spires,
+  crescent:crescent.map((blade,i)=>frost(blade,i?-1:1)),sun,fireball,
+  nozzle,torch,steam,prism,rocketNose,rocketMotor,drawRocket}
 }

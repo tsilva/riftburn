@@ -487,7 +487,9 @@ require('./simulation.cjs')(`
  function circ(){}
  ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
  const effects=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers);
- const currentArt={rocket:'rocket',flashes:[]},items={nozzle:'exhaust',crescent:['left','right'],iceShard:'ice',sun:'sun'};
+ const loop=key=>Array.from({length:8},(_,i)=>key+i);
+ const currentArt={rocket:'rocket',flashes:[]};
+ const items={nozzle:loop('exhaust'),crescent:[loop('left'),loop('right')],iceShard:loop('ice'),sun:loop('sun')};
  let viewTime=0;
  function images(gun,owner=players[1],shape){
   const shots=[];
@@ -508,9 +510,21 @@ require('./simulation.cjs')(`
   viewTime=.08;
   assert.deepEqual(images(1),[frames[1]]);
   assert.deepEqual(images(2),['rocket']);
-  assert.deepEqual(images(2,me),['rocket',...Array(4).fill('exhaust')]);
-  layouts[map].art={coin:'coin'};
-  for(const shape of shotKinds)assert.equal(images(1,players[1],shape).length,1)
+  assert.deepEqual(images(2,me),['rocket',...items.nozzle.slice(2,6)]);
+  layouts[map].art={coin:{turn:loop('coin')}};
+  for(const shape of shotKinds){
+   const seen=new Set();
+   for(let i=0;i<8;i++){
+    viewTime=i/16;
+    const shots=images(1,players[1],shape);
+    assert.equal(shots.length,1);assert(shots[0]);seen.add(shots[0]);
+    if(shape!=='foreman'){
+     viewTime+=.06;
+     assert.equal(images(1,players[1],shape)[0],shots[0])
+    }
+   }
+   assert.equal(seen.size,shape==='foreman'?6:8)
+  }
  }
  console.log('Each hostile projectile has one head, with separate exhaust only for the viewer')
  const rocketNose={},rocketMotor={},aspect=354/150;
@@ -519,13 +533,13 @@ require('./simulation.cjs')(`
  for(const sign of [-1,1]){
   const end=view(sign*10,0,0);
   assert.equal(end.end,sign<0?rocketNose:rocketMotor);
-  assert.equal(end.blend,1);assert.equal(end.width,1);
+  assert.equal(end.exposure,0);assert.equal(end.width,1);
   const vertical=view(0,0,sign*10);
   assert.equal(vertical.angle,-sign*Math.PI/2);
   assert.equal(vertical.height,aspect);
   const cross=view(0,sign*10,0);
   assert.equal(cos(cross.angle),sign);assert.equal(cross.width,aspect);
-  assert.equal(cross.blend,0)
+  assert.equal(cross.exposure,4)
  }
  // Compare with two points on a moving rocket, off-center and at steep pitch.
  for(const pitch of [-6,-.5,0,.5,6]){
@@ -535,7 +549,7 @@ require('./simulation.cjs')(`
   const a=lensView.project(f,r,h),b=lensView.project(f+.04,r+.03,h+.05);
   assert(abs(wrap(pose.angle-atan2(b.Y-a.Y,b.X-a.X)))<1e-8);
   const incoming=rocketView({vx:r,vy:-f,vz:-h},0,1,lensView,f,r,h,aspect);
-  assert.equal(incoming.end,rocketNose);assert.equal(incoming.blend,1);
+  assert.equal(incoming.end,rocketNose);assert.equal(incoming.exposure,0);
   const trail=o=>effects.shotTrail(o,lensView,0,1,f,r,h,a,24);
   assert.equal(trail({vx:r,vy:-f,vz:-h}),undefined);
   const t=trail(shot);
@@ -595,12 +609,17 @@ require('./simulation.cjs')(`
 require('./simulation.cjs')(`
  ${source.slice(source.indexOf('function projectRocketBurst('),source.indexOf('function projectZone('))}
  startMatch();
- const items={fireball:{},nozzle:{}};
+ const items={fireball:Array.from({length:11},()=>({})),nozzle:Array(8).fill({})};
  const origin={x:4.4,y:3.75,z:.54};
- for(const compact of [false,true])for(const age of [.03,.12,.32]){
+ for(const compact of [false,true])for(const age of Array.from({length:11},(_,i)=>.02+i*.04)){
   let core=false,edge=0;
   const project=(p,z,size,img)=>{
-   if(img===items.fireball&&dist(p,origin)===0&&z===origin.z&&size>0)core=true
+   assert(img);
+   if(dist(p,origin)===0&&z===origin.z){
+    assert.equal(img,items.fireball[floor(age/.04)]);
+    assert.equal(size,2.1);
+    core=true
+   }
   };
   const segment=(last,x,y,z,tint)=>{
    const point={x,y,z};

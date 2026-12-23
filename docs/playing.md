@@ -202,7 +202,7 @@ Second Wind restores up to 75 health in a full arena. It cannot exceed your star
 
 Health packs restore up to 40 health, capped at 100. They cannot replenish the extra spawn health. Packs return faster as the round progresses, from eight seconds down to five. Blue vests add 50 armor, up to 200, and return after 11 seconds at the start and nine near the end. You can run or jump over a vest to collect it. At full armor the vest stays available for others.
 
-In solo and multiplayer, your free hand pulls in a medkit, locks an armor plate onto your wrist or stows ammo for the gun shown on the pack. Ammo for another weapon shows the pack and the amount collected while your weapon stays in position. With dual pistols, you lower the left pistol only when you need a free hand. Firing interrupts the motion immediately. Turn off **Shake** to skip these gestures.
+In solo and multiplayer, your free hand pulls in a medkit, locks an armor plate onto your wrist or stows ammo for the gun shown on the pack. Ammo for another weapon drops into your belt pouch. The amount collected appears while your weapon stays in position. With dual pistols, you lower the left pistol only when you need a free hand. Firing interrupts the motion immediately. Turn off **Shake** to skip these gestures.
 
 ## Power drops
 

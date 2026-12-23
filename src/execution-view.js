@@ -106,13 +106,12 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
    for(const side of [-1,1]){
     g.save();
     g.translate(-8*penetration*(1-follow)-(slice?36-side*26:18)*follow,side*(1+5*penetration+65*follow));
-    g.rotate(side*(slice?.19:.36)*follow);
     g.beginPath();g.rect(-400,side<0?-400:0,800,400);g.clip();
     g.save();g.rotate(-angle);g.scale(size,size);drawPart();g.restore();
     // Short, broken strips of exposed fluid stay on the cut faces.
     for(let i=-6;i<6;i++){
      g.fillStyle=i%3?ink.dark:ink.body;
-     g.fillRect(i*6,0,6,side*(3+(i*i)%8))
+     g.fillRect(i*6,0,6,side*(3+(i*i+Math.floor(follow*6))%8))
     }
     g.restore()
    }

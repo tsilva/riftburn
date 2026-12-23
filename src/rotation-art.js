@@ -234,6 +234,53 @@ export function tuskLane(p,wind,range,clear){
  }
 }
 
+// Alternate the crowned face and a stamped diamond. Leave all eight
+// drawings on the same square so the reticle stays over the shot.
+function mintCoins(surface,face){
+ const gold=['#271321','#663323','#a05223','#d69033','#ffcd60','#fff2ab'];
+ const turn=Array.from({length:8},(_,i)=>{
+  const g=surface(64,64),reverse=i>=3&&i<=5;
+  const radius=[30,21,0,21,30,21,0,21][i],rim=radius===30?0:radius?9:14;
+  const side=i%4<2?1:-1,cx=32-side*rim/2;
+  for(let y=-30;y<=30;y++){
+   const w=Math.round(radius*Math.sqrt(1-(y/31)**2));
+   const x=Math.round(cx+side*w);
+   if(rim){
+    const u=side>0?x:x-rim;
+    g.fillStyle=gold[0];g.fillRect(u-1,y+32,rim+2,1);
+    g.fillStyle=gold[y%4===0?1:y<0?4:3];g.fillRect(u,y+32,rim,1);
+    g.fillStyle=gold[y%4===0?2:5];g.fillRect(u+(i===6?8:2),y+32,3,1)
+   }
+   if(!radius)continue;
+   if(reverse){
+    for(let dx=-w;dx<w;dx++){
+     const u=dx*30/radius,r=Math.hypot(u,y),diamond=Math.abs(u)+Math.abs(y)*.78;
+     const light=u+y<0?1:0,grain=((dx*19+y*13)&7)<2?1:0;
+     const stud=r>19&&r<22&&Math.cos(Math.atan2(y,u)*16)>.55;
+     const color=r>29?1:r>26?3+light+grain:r>23?1:stud?5:
+      diamond>16?1+grain+light:diamond>12?4+light:diamond>9?1:u<0?3+grain:2+grain;
+     g.fillStyle=gold[color];g.fillRect(Math.floor(cx)+dx,y+32,1,1)
+    }
+   }else g.drawImage(face,0,y+32,64,1,Math.floor(cx)-radius,y+32,2*radius,1)
+  }
+  g.globalCompositeOperation='source-atop';
+  g.fillStyle='#ffdd7770';g.fillRect([5,13,28,40,52,43,32,21][i],0,6,64);
+  return g.canvas
+ });
+ // At impact the die hits flat, ejecting two fans of hot metal.
+ const strike=Array.from({length:5},(_,i)=>{
+  const g=surface(96,64);
+  g.drawImage(face,32,16,32,32);
+  for(const side of [-1,1])for(let n=0;n<9;n++){
+   const x=48+side*(13+i*(3+n%4)+n*7%9),y=Math.round(43-(6+n*13%17)*(i+1)*.59+1.6*i*i);
+   g.fillStyle=gold[2+n%3];g.fillRect(x-2,y-2,5,5);
+   g.fillStyle=gold[5];g.fillRect(x-1,y-2,3,2)
+  }
+  return g.canvas
+ });
+ return {turn,strike}
+}
+
 // The mint sheet packs a sunset above a three-column material atlas and
 // the chipped die. Decode only on a visit, then keep the native ray textures.
 export function createMint(sheet,surface){
@@ -301,7 +348,7 @@ export function createMint(sheet,surface){
   }
   return pixels
  });
- return {theme:3,tex,horizon,outlets,relic:Array(8).fill(die.canvas),coin:coin.canvas}
+ return {theme:3,tex,horizon,outlets,relic:Array(8).fill(die.canvas),coin:mintCoins(surface,coin.canvas)}
 }
 
 // The top strip spans one quarter turn. The lower atlas holds the nine

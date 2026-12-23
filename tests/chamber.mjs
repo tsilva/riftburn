@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {createBlood} from '../src/blood.js';
 import {animateChamber,king,relicFrames,plumeFrames} from '../src/relics.js';
 import {matchPanel} from '../src/match-panel.js';
-import {createFrost,orchardCanopy,tuskLane} from '../src/rotation-art.js';
+import {attackArt} from '../src/attack-art.js';
+import {createMint,createFrost,orchardCanopy,tuskLane} from '../src/rotation-art.js';
 
 test('Frost Vault wraps the panorama and keeps the crossing distinct from the floor underneath',()=>{
  // Tag each texel with its source coordinate in the packed scene.
@@ -143,9 +144,15 @@ test('the landmark atlas keeps each chamber within its cell and the ram strikes 
   if(theme===1)assert.notDeepEqual(frames[0].lights,frames[2].lights);
   if(theme===2){
    const bottoms=frames.map(frame=>{
-    const piston=frame.parts.find(([x,y])=>x===355&&y===29);
+    const shaft=frame.parts.filter(([x,y])=>x===355&&y===29);
     const head=frame.parts.find(([x,y])=>x===355&&y===37);
-    assert.equal(piston[5]+piston[7],head[5]);
+    let top=29;
+    for(const part of shaft){
+     assert.equal(part[5],top);
+     assert.equal(part[3],part[7]);
+     top+=part[7]
+    }
+    assert.equal(top,head[5]);
     return head[5]+head[7]
    });
    assert.equal(Math.max(...bottoms),96);
@@ -284,4 +291,57 @@ test('HUD expressions use the full source frame and keep the same overlay coordi
    assert.equal(wounds.pop(),70)
   }
  }
+});
+
+test('projectile cycles and explosions have distinct drawings on a fixed grid',()=>{
+ function surface(width,height){
+  const canvas={width,height,marks:[]};
+  return {canvas,fillRect(...rect){canvas.marks.push([this.fillStyle,...rect])},
+   drawImage(){canvas.marks.push(['base'])}}
+ }
+ const art=attackArt(surface);
+ for(const frames of [art.sun,...art.crescent,...art.spires,art.iceShard,art.prism,art.rocketMotor,art.rocketNose,
+   art.torch,art.steam,art.nozzle,art.fireball]){
+  assert.equal(frames.length,frames===art.fireball?11:8);
+  assert.equal(new Set(frames.map(f=>JSON.stringify(f.marks))).size,frames.length);
+  for(const frame of frames){
+   assert.equal(frame.width,frames[0].width);assert.equal(frame.height,frames[0].height);
+   assert(frame.marks.length>0)
+  }
+ }
+ const area=art.fireball.map(f=>f.marks.length);
+ assert(area[3]>area[0]*2&&area[10]<area[3]/3);
+ const img={width:354,height:150};
+ for(const end of [art.rocketMotor,art.rocketNose])for(let exposure=0;exposure<=4;exposure++){
+  const drawn=[],noop=()=>{};
+  const g={translate:noop,rotate:noop,save:noop,restore:noop,beginPath:noop,rect:noop,clip:noop,
+   drawImage(image,x,y,w,h){
+    if(image===img)assert.equal(w/h,img.width/img.height);
+    drawn.push(image)
+   }};
+  const view={end,exposure,angle:0,length:1+1.36*exposure/4};
+  art.drawRocket(g,img,0,0,50,view,true,noop,3);
+  assert.equal(drawn.includes(img),exposure>0);
+  assert.equal(drawn.includes(end[3]),exposure<4);
+  assert(drawn.some(frame=>frame!==img))
+ }
+});
+
+test('Mint coins reveal a milled edge and a reverse, then throw chips on impact',()=>{
+ function surface(width,height){
+  const canvas={width,height,marks:[]};
+  return new Proxy({canvas,
+   getImageData(){return {data:new Uint8Array(0)}},
+   drawImage(image,...args){canvas.marks.push(args)},
+   fillRect(...rect){canvas.marks.push([this.fillStyle,...rect])}
+  },{get:(g,k)=>g[k]??(()=>{})})
+ }
+ const {turn,strike}=createMint({},surface).coin;
+ for(const frames of [turn,strike]){
+  assert.equal(new Set(frames.map(f=>JSON.stringify(f.marks))).size,frames.length);
+  assert(frames.every(f=>f.width===frames[0].width&&f.height===frames[0].height))
+ }
+ assert.equal(turn.length,8);assert.equal(strike.length,5);
+ assert(turn[0].marks.some(mark=>mark.length===8));
+ for(const i of [2,4,6])assert(turn[i].marks.every(mark=>mark.length===5))
 });

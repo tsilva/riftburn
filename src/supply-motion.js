@@ -105,15 +105,36 @@ function supplyEffects(g,kind,ink,pose,x,y){
 // A pack for a holstered gun drops into the belt on its own. Leave both
 // hands and the muzzle on the normal movement path, even with dual pistols.
 function packMotion(image,age){
- const lift=motionRise(age,0,.115),stow=motionRise(age,.15,duration.ammo);
+ // The belt catches the pack. Close the brass clasp over it on
+ // the last two frames instead of rotating the pack out of view.
+ const i=Math.min(7,Math.round(age*20));
+ const dx=[135,135,137,142,151,164,173,175][i];
+ const lift=[-18,54,94,105,95,67,43,32][i];
  return (g,x,bottom,scale)=>{
-  const size=44*(.76+.24*lift-.45*stow)/Math.max(image.width,image.height);
+  const size=44/Math.max(image.width,image.height);
+  const w=Math.round(image.width*size),h=Math.round(image.height*size);
   g.save();
-  g.translate(x-Math.min(135+40*stow,.72*x/scale)*scale,bottom-(43+60*lift-90*stow)*scale);
-  g.rotate(-.29+.35*lift-.45*stow);
-  g.globalAlpha=lift*(1-stow);
-  g.scale(scale*size,scale*size);
-  g.drawImage(image,-image.width/2,-image.height/2);
+  g.translate(x-Math.min(dx*scale,.72*x),bottom-lift*scale);
+  g.scale(scale,scale);
+  g.drawImage(image,-w/2,-h/2,w,h);
+  if(i>=4){
+   g.fillStyle='#220e19';g.fillRect(-25,lift-46,50,48);
+   g.fillStyle='#642d24';g.fillRect(-23,lift-42,46,42);
+   g.fillStyle='#391b1b';g.fillRect(-18,lift-37,36,36);
+   g.fillStyle='#863d26';g.fillRect(-16,lift-36,32,34);
+   for(let j=0;j<6;j++){
+    g.fillStyle=j%2?'#a3502f':'#733120';g.fillRect(-14,lift-34+j*5,28,2)
+   }
+   g.fillStyle='#29131c';g.fillRect(-7,lift-42,14,25);
+   g.fillStyle='#ae6431';g.fillRect(-5,lift-42,10,23);
+   g.fillStyle='#ffd684';g.fillRect(-4,lift-28,8,4);
+   g.fillStyle='#e99f52';g.fillRect(-23,lift-44,46,3);
+   g.fillStyle='#ffe2a1';g.fillRect(-5,lift-46,10,i===7?11:4);
+   for(const side of [-1,1]){
+    g.fillStyle='#ffcb6e';g.fillRect(22*side,lift-46,3,3);
+    if(i===6)g.fillRect(27*side,lift-52,2,4)
+   }
+  }
   g.restore()
  }
 }

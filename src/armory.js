@@ -69,6 +69,32 @@ function outlined(surface,image,color,r){
  return out.canvas
 }
 
+// Paint in a 48-pixel grid. The enamel stays fixed while the stones
+// shed sparks and the light catches the raised metal edges.
+function sparkle(g,x,y,w,h,color,orb,time){
+ const frame=Math.floor(time*12)&7;
+ const unit=Math.max(1,Math.round(h/68));
+ function star(u,v,r){
+  r=Math.min(r,Math.ceil(h/14));
+  const px=Math.round(x+w*u),py=Math.round(y+h*v);
+  g.fillStyle=color;
+  g.fillRect(px-unit,py-r*unit,unit*3,unit*(2*r+1));
+  g.fillRect(px-r*unit,py-unit,unit*(2*r+1),unit*3);
+  g.fillStyle='#fffee6';
+  g.fillRect(px,py-(r-1)*unit,unit,unit*(2*r-1));
+  g.fillRect(px-(r-1)*unit,py,unit*(2*r-1),unit)
+ }
+ const r=[1,2,4,3,2,1,0,0][frame];
+ if(r)star(-.22,-.31,r);
+ if(orb){
+  for(let i=0;i<5;i++){
+   const k=(i*3+frame)&7;
+   const u=(i&1?1:-1)*(.46+.06*Math.sin(i+k));
+   star(u,.39-k*.125,k===3?3:1)
+  }
+ }else if(frame>4)star(.29,.2,frame===6?3:1)
+}
+
 // Tight crop rectangles in the 768px sheet. Ammo follows internal weapon
 // IDs, not keyboard slots. Keep orb names independent of spawn order.
 export function collectibleArt(surface,sheet,ammoColors,powers,supplyColors){
@@ -90,7 +116,7 @@ export function collectibleArt(surface,sheet,ammoColors,powers,supplyColors){
  return {
   h:outlined(surface,crop(14,18,166,165),supplyColors.h,7),
   a:outlined(surface,crop(197,9,180,180),supplyColors.a,7),
-  ammo,orbs,plate:crop(401,578,158,184),kit:crop(579,596,184,144)
+  ammo,orbs,sparkle,plate:crop(401,578,158,184),kit:crop(579,596,184,144)
  }
 }
 

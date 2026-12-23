@@ -4,6 +4,7 @@ import {createWeaponView,tintArmor,firingFrame} from '../src/weapon-view.js';
 import {createBlood} from '../src/blood.js';
 import arenas from '../src/arenas.json' with {type:'json'};
 import {fallTicks} from '../src/actor-frames.js';
+import {createSupplyMotion} from '../src/supply-motion.js';
 import {createAirMotion} from '../src/air-motion.js';
 
 import {model as playerModel,modelAspect,tintedSprites} from '../src/models.js';
@@ -1751,4 +1752,16 @@ test('both Glory Kill cuts split the frontal sprite on every map and tier',()=>{
    assert(positions(.54).every((x,i)=>contact[i]-x>150),'Both cuts clear even the largest target')
   }
  }
+});
+
+test('reserve ammo drops into the belt at a fixed size without turning',()=>{
+ const image={width:120,height:160},motion=createSupplyMotion({ammo:[image]});
+ const cue={gun:1,item:0,kind:'ammo',elapsed:0},positions=[],marks=[],widths=[];
+ const g={save(){},restore(){},translate(x,y){positions.push([x,y])},
+  scale(x,y){assert.deepEqual([x,y],[1,1])},
+  drawImage(pack,x,y,w,h){assert.equal(pack,image);widths.push(w)},
+  fillRect(...rect){marks.push(rect)}};
+ for(let i=0;i<8;i++)motion(cue,{now:i/20},false,1).pack(g,320,313,1);
+ assert.equal(new Set(widths).size,1);assert.equal(new Set(positions.map(String)).size,8);
+ assert(marks.length>0);assert.equal(motion(cue,{now:.39},false,1),null)
 });

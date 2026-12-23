@@ -193,7 +193,8 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
   const hot=left<=0,charge=clamp(1-left/skirmisherCharge),fade=hot?clamp(1+left/laserFade):1;
   const unit=1/hypot(1,slope);
   const x=p.x+dx*.08*unit,y=p.y+dy*.08*unit,z=p.z+.54+slope*.08*unit;
-  project({x,y},z,(hot?1.12*fade:.24+.46*charge),prism);
+  const frame=Math.floor(clock*16)&7;
+  project({x,y},z,hot?1.12*fade:.24+.46*charge,prism[frame]);
   if(!hot)attackRing(x,y,z,dx*unit,dy*unit,slope*unit,.36-.26*charge,32,
    (last,x,y,z)=>segment(last,x,y,z,tint,.009+.01*charge,.7+.3*charge));
   if(shears&&!hot){
@@ -214,7 +215,7 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
    last=segment(hot||i%3?last:null,p.x+dx*t,p.y+dy*t,p.z+.54+slope*t,tint,
     hot?.047*fade:.012,hot?fade:.65+.35*charge,'#fff5ff',!hot)
   }
-  if(hot)project({x:p.x+dx*range,y:p.y+dy*range},p.z+.54+slope*range,.64*fade,prism)
+  if(hot)project({x:p.x+dx*range,y:p.y+dy*range},p.z+.54+slope*range,.64*fade,prism[(frame+3)&7])
  }
  // One looping field for the charged core, flying bolt and world-space wake.
  // Distort the radial bands at several scales to break up the silhouette.
