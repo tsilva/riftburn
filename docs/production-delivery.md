@@ -95,7 +95,9 @@ separately from shared match audio. Each call follows the accepted seconds
 remaining in the current round. Late snapshots skip missed numbers.
 The offline race has no time limit and omits the countdown clips.
 
-Attack chevrons, adaptive resolution and depth lookup load with the match scenery.
+The minimap, pickup icons, attack chevrons, adaptive resolution and depth lookup
+load with the match scenery. Run the package fixture with the CI version of
+Node because gzip sizes can differ between versions.
 The Crucible and Cinder Spire share one lava texture bake. It yields between
 row groups when work exceeds 5 ms. During the first load, the renderer
 draws level, upward and downward views offscreen at 30% of each canvas

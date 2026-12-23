@@ -258,5 +258,130 @@ function throne(g,center,h,W,solo,tNow,recap,roundId,mapId,nextIn,winner,champio
  }
  g.restore()
 }
-return {portrait,throne,paintStatus,grapnel}
+// Construct the minimap and world pickup icons together on match entry.
+function createMinimap({N,layouts,lifts,ammoColors,humanColors,black,wall,indexAt,levelOf,
+ needsAmmo,rank,phantom,renderPose,powers,free,poly}){
+const {abs,atan2}=Math,TAU=Math.PI*2;
+const tilePixels=2,mapPixels=N*tilePixels;
+// A dark outline separates minimap icons from both ice and lava.
+function mapIcon(rows,color,accent=bone){
+ const ctx=surface(rows[0].length+2,rows.length+2);
+ for(const outline of [true,false]){
+  rows.forEach((row,y)=>[...row].forEach((pixel,x)=>{
+   if(pixel==='.')return;
+   ctx.fillStyle=outline?black:pixel==='*'?accent:color;
+   if(outline){
+    ctx.fillRect(x,y+1,3,1);ctx.fillRect(x+1,y,1,3)
+   }else ctx.fillRect(x+1,y+1,1,1)
+  }))
+ }
+ return ctx.canvas
+}
+const mapItems={
+ berserk:mapIcon(['..###..','.#####.','#*###*#','#**#**#','#######','.#####.','..###..'],'#ff1428','#fff'),
+ h:mapIcon(['..#..','..#..','#####','..#..','..#..'],'#ff6565'),
+ a:mapIcon(['#####','#...#','##.##','.###.','..#..'],'#60eeff'),
+ portal:mapIcon(['.###.','#.*.#','#***#','#.*.#','.###.'],'#45ffff','#ca78ff'),
+ ramp:mapIcon(['#..#..','.#..#.','..#..#','.#..#.','#..#..'],'#ffcf36')
+};
+const mapAmmo=[
+ ['#.#.#','#.#.#','#.#.#','*.*.*'],['.*.*.','#####','#*#*#','#####'],
+ ['..*..','.###.','.###.','#####','#...#'],['.*.*.','.#.#.','.#.#.','#####'],
+ ['.###.','..*..','#####','..*..','.###.'],['.#.#.','##.##','*#.#*','##.##']
+].map((rows,k)=>mapIcon(rows,ammoColors[k]));
+const mapGuns=tierColors.map(c=>mapIcon(['######','#####.','.#....','.#....'],c));
+const mapLifts=lifts.map(lift=>lift&&mapIcon(['..#..','.###.','#.#.#','..#..','#####'],lift.color));
+const mapBots=colors.map(c=>mapIcon(['.###.','#####','#.#.#','.###.','.#.#.'],c[1]));
+const mapHumans=humanColors.map(c=>mapIcon(['.###.','#####','#***#','#...#','.###.'],c[1],'#9aeaff'));
+function stamp(g,icon,x,y,size=.75){
+ const w=round(icon.width*size),h=round(icon.height*size);
+ g.drawImage(icon,x-floor(w/2),y-floor(h/2),w,h)
+}
+function mapFloor(level,lower=false){
+ const {id:mapId,map,terrain,steps}=level;
+ const theme=layouts[mapId].theme;
+ const floors=[['#483239','#956036','#326376'],['#1a3355','#376a92','#7495af'],['#393640','#8c4532','#ac6a21'],['#185566','#4a5967','#95633d'],['#62273a','#97503c','#dac291'],['#25396f','#396cb3','#ce8a42']][theme];
+ const g=surface(mapPixels,mapPixels);
+ function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}
+ rect(0,0,mapPixels,mapPixels,'#140f17');
+ for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
+  const px=x*tilePixels,py=y*tilePixels;
+  if(wall(x,y,map)){
+   if(!wall(x,y+1,map))rect(px,py+tilePixels-1,tilePixels,1,'#856955');
+   continue
+  }
+  const i=indexAt(x+.5,y+.5),span=level.spans[i],under=lower&&span;
+  const z=under?span.low:span?.top??terrain[i];
+  const tint=theme===1?'#45bada':'#932e1a';
+  const color=theme===5&&z>2.16?'#239997':z<0?tint:theme===2&&z>=5?'#ffcd61':floors[levelOf(z)];
+  rect(px,py,tilePixels,tilePixels,map[y][x]==='~'?(theme===3?'#23758b':theme===1?'#67cfe4':'#d34412'):color);
+  if(under){
+   rect(px,py,tilePixels,tilePixels,theme===5?'#44c4c8':theme===1?'#77e4f2':'#cd6736');
+   continue
+  }
+  if(span&&span.kind!=='crypt')rect(px,py+1,tilePixels,1,'#93d1dc');
+  if(steps[i]===2)rect(px+1,py,1,tilePixels,'#ffcb71');
+  if(steps[i]===1)rect(px,py+1,tilePixels,1,'#ffcb71')
+ }
+ for(const [x,y,dx,dy] of layouts[mapId].portals)stamp(g,mapItems.portal,x*tilePixels+1+dx,y*tilePixels+1+dy);
+ for(const [x,y,tier] of layouts[mapId].fields)stamp(g,mapLifts[tier],x*tilePixels+1,y*tilePixels+1);
+ for(const [x,y,dx,dy] of layouts[mapId].ramps){
+  g.save();g.translate(x*tilePixels+1,y*tilePixels+1);g.rotate(atan2(dy,dx));
+  stamp(g,mapItems.ramp,0,0);g.restore()
+ }
+ return g.canvas
+}
+function draw(g,activeLevel,me,players,enemyDrops,powerDrop,powerArt,clock){
+ const {id:mapId,terrain,steps,levelNames,drops}=activeLevel;
+ const scale=tilePixels;
+ g.save();g.translate(16,12);
+ rect(-2,-2,mapPixels+4,mapPixels+16,'#0e0a0cbf');
+ const index=indexAt(me.x,me.y),span=activeLevel.spans[index];
+ const theme=layouts[mapId].theme,crypt=me.z<0&&theme===0;
+ const under=span&&me.z<span.top,ravine=theme===1&&me.z<0;
+ g.drawImage(theme&&(under||ravine)?activeLevel.lowerMini:activeLevel.mini,0,0);
+ g.imageSmoothingEnabled=true;
+ if(crypt){
+  rect(16*scale,16*scale,5*scale,5*scale,'#140f17');
+  for(let y=16;y<=20;y++)for(let x=16;x<=20;x++){
+   if(activeLevel.spans[indexAt(x,y)])rect(x*scale,y*scale,scale,scale,'#ae4930')
+  }
+ }
+ for(const group of [drops,enemyDrops])for(const d of group)if(d.t<=0){
+  const x=floor(d.x*scale),y=floor(d.y*scale);
+  g.globalAlpha=(d.x-me.x)**2+(d.y-me.y)**2>81?(d.k==='w'?.68:.4):1;
+  if(d.k==='i'){
+   if(needsAmmo(me,d.gun))stamp(g,mapAmmo[d.gun],x,y)
+  }else stamp(g,d.k==='w'?mapGuns[rank(d.gun)-1]:mapItems[d.k],x,y)
+ }
+ g.globalAlpha=1;
+ for(const q of players)if(q!==me&&!q.dead&&!phantom(q)){
+  const pose=renderPose(q),x=floor(pose.x*scale),y=floor(pose.y*scale);
+  stamp(g,q.peer?mapHumans[q.color??q.slot]:mapBots[q.id],x,y);
+  if(abs(pose.z-me.z)>.48)rect(x-1,y+(pose.z>me.z?-4:4),3,1,bone)
+ }
+ if(powerDrop?.x!=null){
+  const x=floor(powerDrop.x*scale),y=floor(powerDrop.y*scale),pulse=clock%1;
+  const tint=powers[powerDrop.kind].color;
+  glow(x,y,12+4*sin(clock*TAU),tint+'ee');
+  g.save();g.globalAlpha=1-pulse;g.strokeStyle=tint;g.lineWidth=1.5;
+  g.beginPath();g.arc(x,y,6+8*pulse,0,TAU);g.stroke();g.restore();
+  stamp(g,powerArt.marks[powerDrop.kind]??mapItems.berserk,x,y)
+ }
+ const above=span&&me.z>=span.top;
+ const z=under?span.low:above?span.top:terrain[index],layer=levelOf(z);
+ const pulpit=!theme&&terrain[index]>2&&!steps[index];
+ const name=crypt?'CRYPT':ravine?(under?'VAULT':'RAVINE'):
+  under&&theme===5?'PASSAGE':under&&theme===2?'SERVICE':!under&&steps[index]?'STAIRS':pulpit?'PULPIT':
+  above&&span.kind==='service'?'CATWALK':
+  above&&!['crypt','slit','window','arch'].includes(span.kind)?span.kind.toUpperCase():levelNames[layer];
+ const floorName=theme===5&&z>2.16?'L4':crypt||ravine?'B1':pulpit?'L4':theme===2&&z>2.16?(z>3.6?'L5':'L4'):'L'+(layer+1);
+ txt(name,1,mapPixels+4,1,bone,'left',1);
+ txt(me.air?'AIR':!free(me.x,me.y)?'ROOF':floorName,mapPixels-1,mapPixels+4,1,layer===2?'#9cf6ff':gold,'right',1);
+ g.translate(me.x*scale,me.y*scale);g.rotate(me.angle);
+ poly(black,7,0,-5,-5,-3,0,-5,5);poly('#fffef3',5,0,-3,-3,-2,0,-3,3);g.restore()
+}
+return {mapAmmo,mapItems,mapFloor,draw}
+}
+return {portrait,throne,paintStatus,grapnel,createMinimap}
 }

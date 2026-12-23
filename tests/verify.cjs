@@ -63,7 +63,7 @@ const source=require('node:fs').readFileSync('src/game.js','utf8');
   const txt=label=>names.push(label),heavy=txt;
   ${source.slice(source.indexOf('const seatName='),source.indexOf('const standings='))}
   ${source.slice(source.indexOf('let scorePanel,'),source.indexOf('function drawMedal('))}
-  ${source.slice(source.indexOf('function scores('),source.indexOf('const tilePixels='))}
+  ${source.slice(source.indexOf('function scores('),source.indexOf('let minimap;'))}
   paintStandings(rows,16,scoreColumnWidth,1);
   scores(0,rows);
   return names.filter(label=>typeof label==='string'&&/ACE|OWL/.test(label))

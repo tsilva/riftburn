@@ -210,6 +210,26 @@ test('split bodies fade independently of floor and wall blood, including after w
  marks.clear();assert(!marks.wallBlood.size&&!marks.tiles.some(Boolean))
 });
 
+test('match preparation shares pickup icons with the minimap and draws the lower floor',()=>{
+ const noop=()=>{},drawn=[],labels=[];
+ const surface=(width,height)=>({canvas:{width,height},fillRect:noop,drawImage:noop});
+ const panel=matchPanel({surface,sprite:noop,rect:noop,txt:text=>labels.push(text),colors:[],tierColors:[]});
+ const map=panel.createMinimap({
+  N:4,layouts:[{theme:1,portals:[],ramps:[],fields:[]}],lifts:[],humanColors:[],ammoColors:[],
+  indexAt:()=>0,levelOf:()=>0,wall:()=>false,free:()=>true,poly:noop,needsAmmo:()=>true
+ });
+ const level={id:0,map:Array(4).fill('....'),spans:[{low:-1,top:2}],steps:[0],terrain:[2],
+  drops:[{x:1,y:2,k:'h',t:0},{x:2,y:2,k:'i',gun:0,t:0}]};
+ level.mini=map.mapFloor(level);
+ level.lowerMini=map.mapFloor(level,true);
+ const g={save:noop,restore:noop,translate:noop,rotate:noop,drawImage:icon=>drawn.push(icon)};
+ map.draw(g,level,{x:2,y:2,z:-1,angle:0},[],[],null,null,0);
+ assert.deepEqual(labels,['VAULT','B1']);
+ assert.equal(drawn[0],level.lowerMini);
+ assert.equal(drawn[1],map.mapItems.h);
+ assert.equal(drawn[2],map.mapAmmo[0])
+});
+
 test('the bronze frame is reused while health and armor drain on the same baseline',()=>{
  const noop=()=>{},bronze={},frame={},fills=[],labels=[];
  let builds=0;
