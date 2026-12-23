@@ -509,23 +509,24 @@ html,body{overscroll-behavior:none}
 #status{position:absolute;inset:auto 0 0;margin:auto;pointer-events:none;
   width:100%;height:auto;aspect-ratio:2111/201;max-height:19%;object-fit:fill;object-position:bottom;image-rendering:auto}
 #hud[hidden],#status[hidden],#screen:is([data-recap],[data-connecting]) ~ #status{display:none}
-.scanlines{position:absolute;inset:0;pointer-events:none}
-#screen[data-crt="1"] ~ .scanlines {
-  background:repeating-linear-gradient(transparent 0 2px,#0b060e30 2px 3px)
-}
-/* Blend highlights from the rendered scene underneath the scanlines. */
-#screen[data-crt="2"] ~ .scanlines::before,
-#screen[data-crt="2"] ~ .scanlines::after {
-  content:"";position:absolute;inset:0
-}
-.scanlines::before {
-  backdrop-filter:contrast(1.6) blur(4px);
-  mix-blend-mode:screen;opacity:.31
-}
-.scanlines::after {
-  backdrop-filter:brightness(1.13) contrast(1.055) saturate(1.12);
-  background:
-    radial-gradient(ellipse closest-side,transparent 58%,rgb(7 2 10 / .05) 100%,rgb(7 2 10 / .34) 142%),
-    repeating-linear-gradient(transparent 0 .75px,rgb(8 3 14 / .12) 1.5px,rgb(5 1 11 / .48) 2.45px,rgb(5 1 11 / .32) 2.9px,transparent 3px),
-    repeating-linear-gradient(90deg,rgb(255 60 30 / .045) 0 1px,rgb(32 255 86 / .032) 1px 2px,rgb(37 76 255 / .045) 2px 3px)
+/* Native modals paint above the page. Move the viewport overlay to the dialog
+   while it's open so the backdrop and controls share the same scanlines. */
+:is(body:not(:has(dialog:modal)),dialog:modal) {
+  &::before,&::after {
+    position:fixed;inset:0;z-index:4;pointer-events:none
+  }
+  html:has(#screen[data-crt="1"]) &::after {
+    content:"";background:repeating-linear-gradient(transparent 0 2px,#0b060e30 2px 3px)
+  }
+  html:has(#screen[data-crt="2"]) &::before {
+    content:"";backdrop-filter:contrast(1.6) blur(4px);
+    mix-blend-mode:screen;opacity:.31
+  }
+  html:has(#screen[data-crt="2"]) &::after {
+    content:"";backdrop-filter:brightness(1.13) contrast(1.055) saturate(1.12);
+    background:
+      radial-gradient(ellipse closest-side,transparent 58%,rgb(7 2 10 / .05) 100%,rgb(7 2 10 / .34) 142%),
+      repeating-linear-gradient(transparent 0 .75px,rgb(8 3 14 / .12) 1.5px,rgb(5 1 11 / .48) 2.45px,rgb(5 1 11 / .32) 2.9px,transparent 3px),
+      repeating-linear-gradient(90deg,rgb(255 60 30 / .045) 0 1px,rgb(32 255 86 / .032) 1px 2px,rgb(37 76 255 / .045) 2px 3px)
+  }
 }
