@@ -1717,15 +1717,17 @@ const arena={
     manualPickup:true,steepAim:true,arcView:true,crowded:activeLevel.crowded,
     magazines,
     // Keep these optional so an older browser can keep playing mid-round.
-    // Reserve the two former ledge offsets for older clients.
+    // Older clients reject cast durations under 220 ms. Send the original
+    // duration in both row types and let updated clients apply the speedup.
+    fastCast:true,
     cables:players.filter(p=>p.peer&&!p.dead&&p.hook&&!p.hook.dead&&!p.hook.tow&&p.cable)
-     .map(({slot,cable:c,air})=>[slot,quant(c.age),quant(c.cast),quant(c.reel),0,0,+air]),
+     .map(({slot,cable:c,air})=>[slot,quant(c.age),quant(c.cast*castSpeed),quant(c.reel),0,0,+air]),
     anchors:players.filter(p=>p.peer&&!p.dead&&p.hook?.fixed&&!p.hook.tow)
      .map(({slot,hook:q})=>[slot,q.x,q.y,quant(q.z)]),
     // Keep face-only pulls out of legacy arrays that require a walkable top.
     lines:players.filter(p=>p.peer&&!p.dead&&p.hook?.fixed).map(({slot,hook:q,cable:c,air})=>{
      const a=q.pin||q,row=[slot,quant(a.x),quant(a.y),quant(a.z)];
-     if(q.tow)row.push(quant(c.age),quant(c.cast),quant(c.reel),+air);
+     if(q.tow)row.push(quant(c.age),quant(c.cast*castSpeed),quant(c.reel),+air);
      return row
     }),
     combat:players.flatMap(p=>{
@@ -2016,8 +2018,9 @@ const arena={
   }
   for(const row of cables.concat(pulls)){
    if(!finiteList(row,7))return false;
-   const [slot,age,cast,reel,dx,dy,air]=row,p=bySlot(slot);
-   if(!p?.hook||p.cable||age<0||cast<.22||cast>.35||reel<.43||reel>.91||
+   const [slot,age,duration,reel,dx,dy,air]=row,p=bySlot(slot);
+   const cast=s.fastCast===true?duration/castSpeed:duration;
+   if(!p?.hook||p.cable||age<0||duration<.22||duration>.35||reel<.43||reel>.91||
       age>cast+reel+.182||![0,1].includes(air)||![0,1].includes(abs(dx)+abs(dy))||
       !Number.isInteger(dx)||(!p.hook.fixed&&(dx||dy)))return false;
    p.cable={age,cast,reel};p.air=!!air
@@ -2927,7 +2930,7 @@ function hookTarget(p,pitch){
  }
  return best||((!room||p!==me||canAnchor)&&hookSurface(p,pitch))
 }
-const hookDelay=2.5;
+const hookDelay=2.5,castSpeed=1.5;
 function grapple(p,pitch){
  const q=hookTarget(p,pitch);
  if(!q)return;
@@ -2935,7 +2938,7 @@ function grapple(p,pitch){
  p.grappleExit=null;
  p.hookReady=clock+hookDelay;
  const range=hypot(dist(p,q),q.z-p.z);
- const cast=.22+min(1,range/20)*.08,reel=.43+min(1,range/20)*.48;
+ const cast=(.22+min(1,range/20)*.08)/castSpeed,reel=.43+min(1,range/20)*.48;
  p.cable={age:0,cast,reel};
  p.hook=q;p.hookEnd=clock+cast+reel+.18;
  if(p===me)sound('jump',.65);
@@ -6625,7 +6628,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  if(m.hook&&m.cable){
   const {x,y,z}=m.hook.pin||renderPose(m.hook),dx=x-viewX,dy=y-viewY;
   const target=camera.project(dx*cs+dy*sn,dy*cs-dx*sn,z+(m.hook.fixed?0:.54)-eye);
-  scenery.drawCable(g,w,h,target,m.cable,glow,muzzle.glove)
+  scenery.drawCable(g,w,h,target,m.cable,glow,muzzle.glove,items.grapple)
  }
  }
  g.restore();
@@ -7651,8 +7654,9 @@ const match=matchLoader(async()=>{
  const gates=playerImage(import('./portals.webp?inline')).then(portalPixels);
  const suits=offline?null:import('./suits-play.webp?inline').then(m=>decodeSheet(m.default));
  const angles=offline?null:playerSheet(import('./avatars/originals.webp?inline'),40);
- const [effects,body,turns,renderer,visuals,sheet,gatePixels,launchSheet,environmentArt,relicSheet,bronze,transport]=await Promise.all([
-  audio,suits,angles,view,powerEffects,loot,gates,launch,import('./environments.js'),relics,bronzeArt,network,loadPilots(),loadRoster.arsenal(),index
+ const [effects,body,turns,renderer,visuals,sheet,gatePixels,launchSheet,environmentArt,relicSheet,bronze,transport,hookSheet]=await Promise.all([
+  audio,suits,angles,view,powerEffects,loot,gates,launch,import('./environments.js'),relics,bronzeArt,network,
+  playerImage(import('./grapple.webp?inline')),loadPilots(),loadRoster.arsenal(),index
  ]);
  connectRoom=transport?.connectRoom;
  scenery=environmentArt;
@@ -7680,6 +7684,7 @@ const match=matchLoader(async()=>{
  drawFighter=scenery.createEnemyLighting(surface);
  combatHint=scenery.combatHints(learnedMoves);
  portals=gatePixels;
+ items.grapple=hookSheet;
  await yieldPaint();
  ({plates,fieldArt}=scenery.launchArt(launchSheet,surface,lifts));
  powerArt=visuals.createPowerEffects(surface,powers,{prism:items.prism,parallaxSight:items.parallaxSight,skirmisherCharge,laserFade});

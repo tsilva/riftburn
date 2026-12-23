@@ -44,6 +44,8 @@ const code = read('src/game.js')
     'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/launch.webp','base64') + '"})')
   .replace("import('./portals.webp?inline')", () =>
     'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/portals.webp','base64') + '"})')
+  .replace("import('./grapple.webp?inline')", () =>
+    'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/grapple.webp','base64') + '"})')
   .replace("import('./collectibles.webp?inline')", () =>
     'Promise.resolve({default:"data:image/webp;base64,' + readFileSync('src/collectibles.webp','base64') + '"})')
   .replace("import('./pilots.webp?inline')", 'null')

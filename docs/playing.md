@@ -387,7 +387,7 @@ In offline play, interrupt a **skirmisher** with your starter pistol when its ch
 
 ### Grappling
 
-Aim and **press R**, **middle-click**, or **tap Hook** once. The hook pulls you in automatically and the reel clicks steadily until the pull ends. Use any of those controls again to release early and coast. Small wheel movements around a middle-click are ignored to prevent accidental weapon swaps.
+Aim and **press R**, **middle-click**, or **tap Hook** once. The hook reaches its target in about 0.15 to 0.20 seconds, depending on distance. The hook’s blades snap open on contact and a gold pulse runs back down the cable as the pull starts. The reel clicks steadily until the pull ends. Use any of those controls again to release early and coast. Small wheel movements around a middle-click are ignored to prevent accidental weapon swaps.
 
 - **Cyan brackets** mark a reachable surface within 20 meters or an enemy within 14 meters. Enemies take priority. Aim at or just above an edge to land on top automatically.
 - **Gold brackets** mean the hook can pull you toward the surface but the climb is blocked.

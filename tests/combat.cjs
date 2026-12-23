@@ -847,12 +847,16 @@ simulate(`
   startMatch(id);players=[me];spawn(me,{x,y});me.angle=angle;look=pitch;clock=2;
   const marked=hookTarget(me,look);clickHook();const q=me.hook;
   assert.deepEqual(marked,q);assert(!hookTarget(me,look));
-  assert(hookHeld&&me.cable.cast>=.22&&me.cable.reel>=.43);
+  const reach=Math.min(1,hypot(dist(me,q),q.z-me.z)/20);
+  const cast=(.22+reach*.08)/1.5;
+  assert(hookHeld&&me.cable.cast===cast);
+  assert.equal(me.cable.reel,.43+reach*.48);
   assert(q?.fixed);assert.equal(q.z,top);
   assert.equal(me.hookReady,4.5);
   for(let n=0;n<144;n++){
    clock+=1/90;drive(me,1/90,0,0,false);gravity(me,1/90);
-   if(n<18)assert(me.x===x&&me.y===y&&!me.air);
+   if((n+1)/90<cast)assert(me.x===x&&me.y===y&&!me.air);
+   if(n===Math.floor(cast*90))assert(me.air);
    if(n===38)assert(me.hook&&me.air&&dist(me,q)<hypot(q.x-x,q.y-y));
    assert(me.z<=headroom(me.x,me.y,me.z)+.001)
   }
@@ -1118,6 +1122,7 @@ simulate(`
  assert.deepEqual(arena.controls().slice(3,6),sample.slice(3,6));
  assert.deepEqual(arena.controls().slice(3,5),[1,1]);
  assert(arena.receive('one',pulling));assert(me.hook.tow);
+ assert(pulling.lines[0][5]>=.22&&Math.abs(me.cable.cast-p.cable.cast)<.001);
  const row=pulling.lines[0];
  for(const lines of [[row,row],[[p.slot,-2,...row.slice(2)]],[row.slice(0,5)],[[...row.slice(0,7),8]]]){
   assert(!arena.receive('one',{...pulling,lines}))
@@ -1148,8 +1153,9 @@ simulate(`
   const run=n=>{
    for(let i=0;i<n;i++){tick(.01);states.push(JSON.parse(JSON.stringify(arena.snapshot())))}
   };
-  input(hookBit);run(20);
+  input(hookBit);run(14);
   assert(p.hook&&p.cable.age<p.cable.cast&&!p.air);
+  run(6);assert(p.air&&p.cable.age>=p.cable.cast);
   run(100);assert(!p.air&&!p.hook);assert.equal(p.z,1.44);
   assert(p.x>19.75&&p.y<9.5&&p.y>9,'Coast onto the bridge without running off it');
   input(0);run(20);
@@ -1160,6 +1166,12 @@ simulate(`
   assert(!arena.receive('one',{...landing,grappleExits:[[p.slot,landing.t+.3,0,0]]}));
   assert(!arena.receive('one',{...landing,grappleExits:[[p.slot,landing.t+.1,20,0]]}));
   assert.deepEqual(first.cables[0].slice(4,6),[0,0]);
+  const duration=first.cables[0][2];
+  assert(duration>=.22&&duration<=.30);
+  assert(arena.receive('one',{...first,fastCast:undefined}));
+  assert.equal(me.cable.cast,duration);
+  assert(arena.receive('one',first));
+  assert.equal(me.cable.cast,duration/1.5);
   assert(!arena.receive('one',{...first,cables:[first.cables[0],first.cables[0]]}));
   for(const s of states){
    assert(arena.receive('one',s),'Rejected movement at '+s.t);
@@ -1210,26 +1222,33 @@ simulate(`
  assert(cues({fixed:true,tow:true}).includes('#ffe89a'));
  assert(!cues(null).length&&!cues({fixed:true},0,{fixed:true}).length);
  assert(!cues({fixed:true},1.22).length);
- const tips=[],poses=[],glove={width:223,height:212};
+ const hook={width:128,height:176},shots=[];
+ const tips=[],poses=[],glove={width:223,height:212},sparks=[],pulse=[];
  let saves=0;
  const noop=()=>{};
- let angle;
+ let angle,cord;
  const g={save(){saves++},restore(){saves--},translate(...args){poses.push(args)},
-  drawImage(frame){assert.equal(frame,glove)},rotate(a){angle=a},scale:noop,fillRect:noop,stroke:noop,closePath:noop,fill:noop,
-  beginPath:noop,moveTo:noop,lineTo:noop,bezierCurveTo(a,b,c,d,length){
-   if(tips.length===frame){
-    const [x,y]=poses[0];
-    tips.push([Math.round(x+length*Math.cos(angle)),Math.round(y+length*Math.sin(angle))])
-   }
-  }};
+  drawImage(image,...rect){
+   if(image!==hook)return assert.equal(image,glove);
+   const [[x,y],[length]]=poses;
+   assert(cord>=0&&cord<length);
+   tips.push([Math.round(x+length*Math.cos(angle)),Math.round(y+length*Math.sin(angle))]);
+   shots.push(rect)
+  },rotate(a){angle=a},scale:noop,fillRect:noop,
+  stroke(){if(this.strokeStyle==='#fffbd4')pulse.push(frame)},
+  beginPath:noop,moveTo:noop,lineTo:noop,bezierCurveTo(a,b,c,d,length){cord=length}};
  let frame=0;
- for(const age of [.05,.14,.25,.6,.81]){
+ for(const age of [.04,.09,.16,.27,.54,.71]){
   poses.length=0;
-  drawCable(g,640,310,{X:320,Y:120},{age,cast:.25,reel:.6},noop,glove);
+  drawCable(g,640,310,{X:320,Y:120},{age,cast:.16,reel:.6},(x,y)=>sparks.push([frame,x,y]),glove,hook);
   frame++
  }
  assert(tips[0][1]>tips[1][1]&&tips[1][1]>tips[2][1]);
- assert.deepEqual(tips.slice(2),[[320,120],[320,120],[320,120]]);
+ assert(tips.slice(2).every(([x,y])=>x===320&&y===120));
+ assert.deepEqual(shots,[0,0,88,88,88,88].map(y=>[0,y,128,88,-126,-44,128,88]));
+ assert.deepEqual(sparks.map(([i])=>i),[1,2,3]);
+ assert.deepEqual(sparks.slice(1),[[2,320,120],[3,320,120]]);
+ assert.deepEqual(pulse,[2,3]);
  assert.equal(saves,0);
  console.log('Grapple reticle corners and cable flight passed')
 }
