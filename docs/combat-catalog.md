@@ -73,9 +73,23 @@ The optional `strikes` list carries slot, attack index and time since release. N
 
 Optional skirmisher lists let players joining mid-attack see the same path as the arena simulation. The `waves` list identifies Cantor shots by index in the existing projectile rows. The `lasers` list carries the Mirror or Scrivener slot, horizontal direction, slope, unobstructed distance and time to fire. Negative time indicates the fading beam. The `torches` rows carry the Welder's slot, time since ignition, slope and unobstructed distance. Negative time indicates the windup. The packed facing supplies the current sweep direction.
 
+The optional `monsterCues` list carries the monster slot, event index, simulation time and sound source slot. The source is the victim for contact sounds. Keep the indices in `monsterEvents` stable. The server repeats each kind for up to 240 ms so a windup, release and contact can arrive together. Clients ignore repeats and skip past events on join or reconnect. Stagger and death use the existing state transitions. Older arenas still supply strike poses and muzzle flashes.
+
 The arena repeats each player's latest shot for up to 240 ms in the optional `discharges` list. Each row carries the player's slot, shot time, weapon ID and left-pistol flag. A newer shot replaces the previous one. Observers use the shot time to play the animation and positional sound once, even if they missed the muzzle flash or the shooter ran out of ammo and switched weapons. Joining mid-shot does not replay the sound. Older arenas still use the flash and cooldown timers.
 
 The optional `shotAngles` list pairs each shooter's slot with the horizontal firing angle in radians. Pilots hold this angle for the three muzzle flash frames, even when a turn arrives in the same update. Monsters use it during the shot and early recoil. Lasers follow their own ray and sweeping attacks keep their live direction. Older arenas omit the list, so the flash uses the latest reported facing.
+
+## Monster sounds
+
+[Enemy audio](../src/enemy-audio.js) gives each monster a lead voice, a physical accent, a strained voice, playback speed and timing. For a new monster, choose a distinctive combination from the [sample bank](../src/enemy-samples.json) using the [chamber sound palettes](lore.md#1-give-each-chamber-a-recognizable-craft). Each cue has two variations in speed, timing or articulation. Test both against music and gunfire. The web and standalone builds share the same recordings.
+
+The bank contains 36 original effects generated with OpenAI Sound. The animal calls, human exertions and material impacts were trimmed, filtered and levelled before packing. Each value is base64 for mono 16 kHz audio. Encode each sample `x` in the range [−1, 1] as a signed byte using `round(127 * sign(x) * log1p(255 * abs(x)) / log(256))`. Fade the edges before encoding. Keep source recordings and continuation files out of the web bundle.
+
+Alerts, pursuit calls, windups and releases carry farther than pain and death sounds within the same 14 m cutoff. Audible alerts, pursuit calls and windups briefly lower the music to 72% of its selected gain. Each new cue refreshes the 290 ms window. Music returns smoothly without restarting the track. Muting effects disables the dip.
+
+Play the windup when the attack commits and the release when the attack starts, even if it misses. For marked gunship attacks, play the release at the marked position. Only damage produces a flesh or armor accent. A wall stops Tusk with a separate crash. Use a separate random sequence for calls and pain so the audio never changes the fight.
+
+An ordinary hit that costs health can trigger pain once every 360 ms at most. The chances are 80% for swarms, 58% for chargers, 67% for skirmishers, 40% for gunships and 29% for hunters. Stagger and death take precedence. Calls, attacks and damage reactions have separate volume limits on each side of the listener. Run `node tests/audio.cjs` to check the mixer, hit and miss timing, and arena playback.
 
 ## Sprite sheets
 

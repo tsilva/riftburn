@@ -118,41 +118,6 @@ export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
   }
   return {buffer,level:1,tail:buffer.duration,last:-1}
  }
- // A stagger is a short catch in the same voice that winds down on death.
- // Bake once per species so a crowded fight only schedules buffer playback.
- function monsterVoice(map,tier,stun){
-  const rate=22050,duration=stun?.19:[0,.32,.49,.42,.55,.47][tier];
-  const buffer=ac.createBuffer(1,round(rate*duration),rate),out=buffer.getChannelData(0);
-  const base=[0,371,96,259,173,128][tier]*[1,1.21,.81,1.07,.92,1.14][map]*(stun?1.23:1);
-  let seed=127*map+37*tier,air=0,low=0,phase=0;
-  for(let i=0;i<out.length;i++){
-   const t=i/rate,u=i/out.length;
-   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-   const noise=seed/2147483648-1;
-   air+=.39*(noise-air);low+=.075*(air-low);
-   const bend=stun?1+.24*sin(TAU*u*.65):1.23-.84*u;
-   phase+=TAU*base*bend*(1+.042*sin(TAU*32*t)+.06*air)/rate;
-   const p=phase,click=Math.exp(-90*t);
-   let voice;
-   switch(tier){
-    case 1: // Chittering mandibles, two fast snaps over a rasp.
-     voice=(.32*sin(p+1.6*sin(2.4*p))+.85*air)*(.62+.38*sin(TAU*23*t))+
-      noise*(click+(t>.055?.72*Math.exp(-86*(t-.055)):0));break;
-    case 2: // A rough, subharmonic bellow.
-     voice=(.52*sin(p)+.31*sin(1.51*p)+.24*sin(3*p+air)+1.4*low)*(.76+.24*sin(.24*p));break;
-    case 3: // Split, breathy whistle.
-     voice=.28*sin(p+.9*sin(p*3.1))+.22*sin(1.047*p)+.85*(air-low);break;
-    case 4: // Turbine spinning down, with intermittent exhaust.
-     voice=(.42*sin(p)+.2*sin(4.17*p)+1.1*air)*(.7+.3*sin(.18*p))+click*noise;break;
-    case 5: // Resonant plates rattling loose.
-     voice=.31*sin(p)+.21*sin(p*2.71)+(.37*sin(p*5.13)+air)*(.5+.5*sin(TAU*14*t))**4;break
-   }
-   // Embers, ice splinters and metal chatter follow the atlas theme.
-   const accent=map===0?1.25*low:map===1?.47*(noise-air):.29*sin(6.7*p+sin(2.8*p));
-   out[i]=Math.tanh(voice+accent*Math.exp(-10*t))*min(1,t*500)*(1-u*u)**2
-  }
-  return {buffer,level:1,tail:buffer.duration,last:-1}
- }
  // Player boots first, then enemy tiers in combat catalog order.
  const movementProfiles=[
   {duration:.17,stride:1.36,volume:.57},
@@ -164,7 +129,7 @@ export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
  ];
  const strides=[];
  let strideTime=-1,strideRound,strideMap;
- function reset(){strides.length=0;strideTime=-1}
+ function reset(){strides.length=0;strideTime=-1;foregroundUntil=0}
  function update(players,me,botRoles,mapId,activeLevel,roundId,clock){
   // Only sample new simulation positions. Online snapshots rebuild each
   // player, and several render frames can share a single snapshot.
@@ -211,6 +176,9 @@ export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
  // Soften overlapping cues on the same side without turning down the other
  // flank, weapon sounds, or the portal warning under a crowd of footsteps.
  const movementMix={gain:.32,limit:.22,release:.105,sides:[{},{}]};
+ let foregroundUntil=0;
+ const callMix={gain:1.04,limit:1.1,release:.31,sides:[{},{}]};
+ const attackMix={gain:.96,limit:1.55,release:.115,sides:[{},{}]};
  const monsterMix={gain:.89,limit:1.55,release:.11,sides:[{},{}]};
  const portalMix={gain:.55,limit:.72,release:.18,sides:[{},{}]};
  function mixCue(mix,volume,pan,time){
@@ -221,7 +189,13 @@ export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
   return level
  }
  function mix(name,volume,pan,time){
-  if(name.startsWith('stun')||name.startsWith('death'))return mixCue(monsterMix,volume,pan,time);
+  if(name.startsWith('enemy/')){
+   const group=/\/(alert|chase|wounded|recover)$/.test(name)?callMix:
+    /\/(wind|release|impact|armor|crash)$/.test(name)?attackMix:monsterMix;
+   const level=mixCue(group,volume,pan,time);
+   if(level>.23&&/\/(alert|chase|wind)$/.test(name))foregroundUntil=time+.29;
+   return level
+  }
   if(name==='rift'||name==='riftRear')return mixCue(portalMix,volume,pan,time);
   if(name==='boots'||name==='jump'||name==='land'||name.startsWith('move')){
    return mixCue(movementMix,volume,pan,time)
@@ -307,8 +281,6 @@ export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
  if(mapCount>3)soundBank.set('splash',makeMovementSound(ac,0,3));
  for(let id=0;id<mapCount;id++)for(let tier=1;tier<movementProfiles.length;tier++){
   soundBank.set('move'+id+'-'+tier,makeMovementSound(ac,tier,id))
-  soundBank.set('stun'+id+'-'+tier,monsterVoice(id,tier,true));
-  soundBank.set('death'+id+'-'+tier,monsterVoice(id,tier,false))
  }
- return {update,reset,mix,reel}
+ return {update,reset,mix,reel,foreground:time=>time<foregroundUntil}
 }

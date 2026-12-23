@@ -84,10 +84,12 @@ if(begin<0||end<=begin)throw Error('Missing audio mixer');
 
 // Capture the scheduled Web Audio envelope and routing without a sound device.
 const mixer=`
+ const recordings=${fs.readFileSync('src/enemy-samples.json','utf8')};
  ${fs.readFileSync('src/weapon-audio.js','utf8').replace('export ','')}
  ${source.slice(begin,end)}
  const bus={},muffled={},events=[];
  const soundBank=new Map([...weaponSounds,'begin','thump'].map(key=>[key,{level:1,tail:1,buffer:{duration:1}}]));
+ ${fs.readFileSync('src/enemy-audio.js','utf8').replace('export ','')}
  ${fs.readFileSync('src/spatial-audio.js','utf8').replace('export ','')}
  ${source.slice(source.indexOf('let spatialAudio;'),begin)}
  function loadSamples(){
@@ -139,7 +141,7 @@ simulate(mixer+`
  const before=events.length;
  shot(23.5);shot(25.5);opts.sound=0;shot(11.5);opts.sound=4;
  assert.equal(events.length,before);
- loadEffects({bakeSpatialSounds,calls:{},samples:{},forgeShot});
+ loadEffects({bakeSpatialSounds,createEnemyAudio,recordings,calls:{},samples:{},forgeShot});
  const layers=weaponSounds.map(name=>soundBank.get(name).buffer.getChannelData(0));
  assert.equal(layers.length,7);
  for(const clip of layers){
@@ -197,7 +199,7 @@ simulate(mixer+`
 `);
 
 simulate(mixer+`
- loadEffects({bakeSpatialSounds,calls:{},samples:{},forgeShot});
+ loadEffects({bakeSpatialSounds,createEnemyAudio,recordings,calls:{},samples:{},forgeShot});
  const fire='orange',boots=soundBank.get('boots').buffer;
  for(const {theme} of layouts)for(let tier=1;tier<=5;tier++){
   assert(soundBank.has('move'+theme+'-'+tier),'Missing movement cue for theme '+theme)
@@ -275,11 +277,11 @@ simulate(mixer+`
  other[3][9]=0;opts.sound=0;frame(13.5);frame(13);
  opts.sound=4;frame(12.5);snap.r++;frame(12);
  assert.equal(events.filter(e=>e.buffer===boots).length,2);
- console.log('All 15 enemy movement sounds, approach distance, stereo turns and online bootsteps passed')
+ console.log('All 30 enemy movement sounds, approach distance, stereo turns and online bootsteps passed')
 `);
 
 simulate(mixer+`
- startMatch();loadEffects({bakeSpatialSounds,calls:{},samples:{},forgeShot});
+ startMatch();loadEffects({bakeSpatialSounds,createEnemyAudio,recordings,calls:{},samples:{},forgeShot});
  Object.assign(me,{x:11.5,y:9.5,z:0,angle:-Math.PI/2});
  const left={x:10.5,y:9.5,z:0},right={x:12.5,y:9.5,z:0};
  function playAt(name,volume,p){
@@ -345,7 +347,7 @@ simulate(mixer+`
  function updateScore(){}
  function browsing(){return false}
  pad={blocked:false,reset(){},sync(){}};
- loadEffects({bakeSpatialSounds,calls:{},samples:{},forgeShot});
+ loadEffects({bakeSpatialSounds,createEnemyAudio,recordings,calls:{},samples:{},forgeShot});
  for(const name of ['jump','pick','land'])soundBank.set(name,{level:1,tail:1,buffer:{duration:1}});
  startMatch();players=[me];spawn(me,{x:18.5,y:2.5});me.angle=look=0;clock=2;
  clickHook();events.length=0;
@@ -561,7 +563,7 @@ async function testTrackCache(){
 testTrackCache().catch(error=>{console.error(error);process.exitCode=1});
 
 simulate(mixer+`
- startMatch();loadEffects({bakeSpatialSounds,calls:{},samples:{},forgeShot});
+ startMatch();loadEffects({bakeSpatialSounds,createEnemyAudio,recordings,calls:{},samples:{},forgeShot});
  const crush=soundBank.get('crush').buffer.getChannelData(0);
  assert(crush.every(v=>Number.isFinite(v)&&abs(v)<=1));
  assert(crush.slice(0,600).some(v=>abs(v)>.4));
@@ -569,7 +571,7 @@ simulate(mixer+`
  const voices=new Set();
  for(let map=0;map<layouts.length;map++)for(let tier=1;tier<=5;tier++){
   for(const event of ['stun','death']){
-   const data=soundBank.get(event+map+'-'+tier).buffer.getChannelData(0);
+   const data=enemyAudio.clip(layouts[map].enemies[tier-1],event).buffer.getChannelData(0);
    assert(data.every(v=>Number.isFinite(v)&&abs(v)<=1));
    assert(data.some(v=>abs(v)>.2)&&abs(data.at(-1))<.001);
    voices.add(data.slice(0,200).join(','))
@@ -582,18 +584,18 @@ simulate(mixer+`
 simulate(`
  const heard=[];
  function sound(name){
-  if(/^(stun|death|fall|gib|hurt)/.test(name))heard.push(name)
+  if(/^(enemy|fall|gib|hurt)/.test(name))heard.push(name)
  }
  for(let map=0;map<layouts.length;map++)for(const id of byDifficulty){
   startMatch(map);clock=5;
   const q=players[1];players=[me,q];q.id=id;
   spawn(q,starts[1]);q.immune=0;heard.length=0;
-  const key=layouts[map].theme+'-'+botRoles[id].tier;
+  const key='enemy/'+botRoles[id].key+'/';
   damage(q,me,500,false,{gun:2});
-  assert.deepEqual(heard,['death'+key]);
+  assert.deepEqual(heard,[key+'rupture',key+'death']);
   spawn(q,starts[1]);q.immune=q.armor=0;heard.length=0;
   damage(q,me,q.hp-1);damage(q,me,1);
-  assert.deepEqual(heard,['stun'+key,'death'+key])
+  assert.deepEqual(heard,[key+'stun',key+'death'])
  }
  startMatch(0);clock=5;room={ready:true};arena.roster('host',[]);
  const q=players.find(p=>!human(p));q.id=impId;
@@ -603,13 +605,13 @@ simulate(`
  quickStrike(me);clock+=.4;advanceFinish(me,.02);assert(q.executed);
  const after=snap();heard.length=0;
  for(const s of [before,stun,stun,after,after])assert(arena.receive('host',s));
- assert.deepEqual(heard,['stun0-1','death0-1']);
+ assert.deepEqual(heard,['enemy/wick/stun','enemy/wick/rupture','enemy/wick/death']);
  console.log('Every monster uses its own voice, including a single impact on repeated arena frames')
 `);
 
 simulate(mixer+`
  ${source.slice(source.indexOf('const warningVoices='),source.indexOf('function damageCue('))}
- startMatch();loadEffects({bakeSpatialSounds,calls:{},samples:{},forgeShot});
+ startMatch();loadEffects({bakeSpatialSounds,createEnemyAudio,recordings,calls:{},samples:{},forgeShot});
  const voicesByKind=warningKinds.map(kind=>soundBank.get('warn-'+kind).buffer.getChannelData(0));
  assert.equal(new Set(voicesByKind.map(data=>data.slice(0,512).join())).size,3);
  for(const data of voicesByKind){
@@ -645,4 +647,116 @@ simulate(mixer+`
  projectile.vx=10;projectile.owner=me;assert(!attackWarnings(me).length);
  projectile.owner=enemy;me.immune=1;assert(!attackWarnings(me).length);
  console.log('Incoming chevrons rotate with aim, distinguish heavy shots, reject outgoing rockets and pan once per threat')
+`);
+
+simulate(`
+ const heard=[];
+ function sound(name,volume,source){
+  if(name.startsWith('enemy/')||name==='hit')heard.push([name,source?.slot])
+ }
+ for(const map of layouts.keys()){
+  startMatch(map);clock=5;
+  const p=players[1];players=[me,p];p.id=impId;
+  const key='enemy/'+botRoles[p.id].key+'/';
+  for(const miss of [true,false]){
+   spawn(p,{x:3.5,y:2.5});spawn(me,{x:4.15,y:2.5});
+   p.target=me;p.cool=p.react=p.immune=me.immune=me.armor=0;
+   heard.length=0;assert(beginStrike(p,botRoles[p.id].key,0));
+   if(miss)me.y+=6;
+   for(let i=0;i<80&&p.strike;i++){clock+=.016;advanceStrike(p,.016)}
+   const expected=[[key+'wind',p.slot],[key+'release',p.slot]];
+   if(!miss)expected.push([key+'impact',me.slot]);
+   assert.deepEqual(heard,expected,key)
+  }
+ }
+ startMatch();clock=5;
+ const q=players[1];players=[me,q];q.id=ravagerId;
+ spawn(q,{x:3.5,y:2.5});spawn(me,{x:4.15,y:2.5});
+ q.immune=me.immune=q.armor=0;heard.length=0;
+ const name=event=>'enemy/penitent/'+event;
+ q.target=me;monsterBreath(q);monsterBreath(q);
+ q.target=null;monsterBreath(q);q.target=me;monsterBreath(q);
+ assert.deepEqual(heard.splice(0),[[name('alert'),q.slot]]);
+ clock+=5;q.hurt=-1;monsterBreath(q);
+ assert.deepEqual(heard.splice(0),[[name('chase'),q.slot]]);
+ const before=seed;voiceRoll(q);
+ assert.equal(seed,before,'audio must not advance the simulation RNG');
+ q.voiceSeed=1;
+ damage(q,me,1);damage(q,me,1);
+ assert.equal(heard.filter(([n])=>n===name('pain')).length,1);
+ heard.length=0;damage(q,me,q.hp-1);
+ assert.deepEqual(heard.filter(([n])=>n.startsWith('enemy/')),[[name('stun'),q.slot]]);
+ heard.length=0;clock=q.stagger+.01;q.hurt=-1;monsterBreath(q);monsterBreath(q);
+ clock+=3;monsterBreath(q);
+ assert.deepEqual(heard.splice(0),[[name('recover'),q.slot],[name('wounded'),q.slot]]);
+ damage(me,q,12);assert.deepEqual(heard,[[name('armor'),me.slot]]);
+ console.log('Six swarm lunges distinguish evasion, flesh and armor. Calls respect cooldowns and stagger recovery')
+`);
+
+simulate(`
+ const heard=[];
+ function sound(name,volume,source){
+  if(name.startsWith('enemy/'))heard.push([name,source.slot])
+ }
+ startMatch();clock=5;room={ready:true};arena.roster('host',[]);
+ const q=players.find(p=>!human(p));q.id=impId;
+ spawn(me,{x:4.15,y:2.5});spawn(q,{x:3.5,y:2.5});
+ me.immune=me.armor=q.immune=q.cool=q.react=0;q.target=me;
+ const snap=()=>JSON.parse(JSON.stringify(arena.snapshot()));
+ const before=snap();assert(beginStrike(q,'wick',0));const wind=snap();
+ clock+=.23;advanceStrike(q,.23);
+ const landed=snap();assert.equal(landed.monsterCues.length,3);
+ assert(arena.receive('host',before));heard.length=0;
+ const [row]=wind.monsterCues;
+ for(const invalid of [[row,row],[[q.slot,42,clock,q.slot]],[[q.slot,0,-1,q.slot]],[[me.slot,0,5,q.slot]],[[q.slot,0,5,33]]]){
+  assert(!arena.receive('host',{...wind,monsterCues:invalid}))
+ }
+ for(const frame of [wind,wind,landed,landed])assert(arena.receive('host',frame));
+ assert.deepEqual(heard,[['enemy/wick/wind',q.slot],['enemy/wick/release',q.slot],['enemy/wick/impact',me.slot]]);
+ heard.length=0;
+ assert(arena.receive('host',landed,true));assert(arena.receive('host',landed));
+ assert.equal(heard.length,0);
+ console.log('Monster calls survive repeated snapshots without repeating on reconnect')
+`);
+
+simulate(mixer+`
+ startMatch();loadEffects({bakeSpatialSounds,createEnemyAudio,recordings,calls:{},samples:{},forgeShot});
+ Object.assign(me,{x:11.5,y:9.5,z:0,angle:-Math.PI/2});
+ const p=players[1];Object.assign(p,{id:impId,x:10.5,y:9.5,z:0});
+ events.length=0;monsterSound(p,me,'alert');monsterSound(p,me,'alert');
+ assert(events[0].pan<-.7&&events[1].peak<events[0].peak*.3);
+ assert.notEqual(events[0].buffer,events[1].buffer);
+ monsterSound(p,me,'wind');assert(events[2].peak>events[1].peak);
+ p.x=12.5;monsterSound(p,me,'alert');assert(events[3].pan>.7);
+ assert.equal(events[3].buffer,events[0].buffer);
+ p.x+=16;monsterSound(p,me,'pain');
+ p.x-=16;opts.sound=0;monsterSound(p,me,'death');
+ opts.sound=4;document.hidden=true;monsterSound(p,me,'death');
+ assert.equal(events.length,4)
+`);
+
+simulate(mixer+`
+ ${source.slice(end,source.indexOf('let track=()=>'))}
+ let score;
+ function updateScore(context,output,volume,id){score=volume}
+ function browsing(){return false}
+ pad={blocked:false,reset(){},sync(){}};
+ startMatch();loadEffects({bakeSpatialSounds,createEnemyAudio,recordings,calls:{},samples:{},forgeShot});
+ activeLevel.cells={};opts.music=2;opts.sound=4;
+ const q=players[1];
+ Object.assign(me,{x:3.5,y:2.5,z:0});
+ Object.assign(q,{x:9.5,y:2.5,z:0,id:ravagerId});
+ function sight(){return true}
+ const check=volume=>{music();assert.equal(score,volume)};
+ check(2);
+ monsterSound(q,me,'death');const death=events.at(-1).peak;check(2);
+ monsterSound(q,me,'alert');check(1.44);
+ assert(events.at(-1).peak>death*2,'A distant alert carries farther than a death');
+ ac.currentTime+=.25;monsterSound(q,me,'wind');
+ ac.currentTime+=.15;check(1.44);
+ opts.sound=0;check(2);opts.sound=4;
+ ac.currentTime+=.15;check(2);
+ q.x+=10;monsterSound(q,me,'alert');check(2);
+ q.x-=10;monsterSound(q,me,'alert');spatialAudio.reset();check(2);
+ console.log('Monster calls carry over combat and briefly lower the score without affecting mute or distant sources')
 `);

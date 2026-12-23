@@ -263,6 +263,10 @@ The white arrow on the minimap shows your position and facing. Supply icons dim 
 
 Listen for movement outside your view. Other players wear heavy boots. Swarms make quick pairs of claw taps, chargers thud, skirmishers scuff, gunships hum in pulses and hunters clank as their armor settles. Each map gives these sounds a different texture.
 
+Listen for a monster’s first call when it spots a pilot. During a chase you might hear it call again, or breathe heavily when wounded. Each of the 30 monsters has its own voice. Listen for Wick’s rough bark, Skitter’s rapid chatter and Tusk’s low bellow. The music softens briefly to help you hear a nearby call or attack windup.
+
+A swing or lunge can miss. Listen for a second sound at contact, a thud on flesh or a ring on armor. A brief cry means a hit hurt the monster. The longer stagger sound and white brackets signal a Glory Kill opening. If the monster survives the stun, it makes a recovery sound. Monster sounds follow **Sound FX**, independently of the announcer.
+
 With stereo audio, turn toward the louder ear to face the source. Movement, gunfire and portal sounds get louder as you get closer. Walls muffle them. When several footsteps overlap on one side, they soften so you can still hear a portal or someone approaching from the other side.
 
 - **The Crucible** has a cathedral above a crypt. Look for the chained king north of the altar. Follow the red carpet up the west staircase, turn right on the landing and fire down from the pulpit. To flank the altar, take the firelit steps on either side and follow the tunnel around the stone pier beneath the Sky Lift. The minimap shows the bend when you descend. In the north, cross the narrow choir bridge, slip underneath it or cut through the open windows. In the east, drop from the broken balcony and follow the gold-edged passage to the southeast portal.

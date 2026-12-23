@@ -80,7 +80,7 @@ const code = read('src/game.js')
   .replace("import {rosterLoader,decodeSheet} from './match-art.js';", () => art)
   .replace("import('./countdown.json')", 'Promise.resolve({default:{}})')
   .replace("import('./power-effects.js')", () => 'Promise.resolve({createPowerEffects:'+read('src/power-effects.js').replace('export ', '')+'})')
-  .replace("import('./match-audio.js')", () => 'Promise.resolve({bakeSpatialSounds:'+read('src/spatial-audio.js').replace('export ', '')+',forgeShot:'+read('src/weapon-audio.js').replace('export ', '')+',calls:'+read('src/announcer.json')+',samples:'+JSON.stringify(sounds)+'})')
+  .replace("import('./match-audio.js')", () => 'Promise.resolve({recordings:'+read('src/enemy-samples.json')+',createEnemyAudio:'+read('src/enemy-audio.js').replace('export ', '')+',bakeSpatialSounds:'+read('src/spatial-audio.js').replace('export ', '')+',forgeShot:'+read('src/weapon-audio.js').replace('export ', '')+',calls:'+read('src/announcer.json')+',samples:'+JSON.stringify(sounds)+'})')
   .replace("import {tintedSprites} from './tinted-sprites.js';", () => read('src/tinted-sprites.js').replaceAll('export ', ''))
   .replace("import('./rotation-art.js')", () => 'Promise.resolve((()=>{'+read('src/rotation-art.js').replaceAll('export ', '')+'\nreturn {createFrost,createFoundry,createMint,createOrchard,createMeridian}})())')
   .replace("import('./environments.js')", () => 'Promise.resolve((()=>{'+read('src/environments.js')
@@ -106,6 +106,7 @@ const code = read('src/game.js')
   .replace(/^if \(import\.meta\.env\.PROD\) offerMonitoring.*$/m, '')
   .replace(/const coverArt=[\s\S]*?\.catch\(\(\)=>\{\}\);/, () => 'cover.src="data:image/webp;base64,' + cover + '";')
   .replace("import('./menu.json')", () => '/* ' + read('public/Freedoom.txt') + '*/\nPromise.resolve({default:' + JSON.stringify(menuSound) + '})');
+assert(code.includes('createScore(offline?media:undefined)'), 'The standalone score needs the in-game media loader');
 assert(code.includes('const offline=true;') && !code.includes('import('));
 new Script(code);
 const page = read('index.html')

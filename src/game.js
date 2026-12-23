@@ -820,10 +820,11 @@ const visibleGun=p=>p.burst>0&&p.lastGun!=null?p.lastGun:p.gun;
 const showingSlash=p=>!!p.pound||p.lastGun===fang&&p.burst>-.17;
 const heldWeapon=p=>showingSlash(p)?fang:visibleGun(p);
 const flashTime=k=>k===5?.06:.095;
-function shotSound(p,listener,remaining=p.mag?.[5]??p.ammo?.[5],k=visibleGun(p)){
+function shotSound(p,listener,remaining=p.mag?.[5]??p.ammo?.[5],k=visibleGun(p),received=false){
  const attack=!human(p)&&botRoles[p.id]?.delivery;
  const key=attack&&botRoles[p.id].key;
- if(key==='clamp'||key==='clink'||key==='striker')return sound('crush',.77,p,listener,1.4);
+ if(attack&&!received&&attack!=='torch')monsterCue(p,marksFloor(key)?'wind':'release');
+ if(melee(p)&&key!=='piston')return;
  if(key==='piston'||key==='bellows')return sound('explode',.62,p,listener,.78);
  if(key==='manta'||key==='whiteout')return sound('shatter',.43,p,listener,1.26);
  if(key==='thurible'||key==='tally'||key==='mintmaster')return sound('thump',.65,p,listener,.74);
@@ -831,7 +832,7 @@ function shotSound(p,listener,remaining=p.mag?.[5]??p.ammo?.[5],k=visibleGun(p))
  if(attack==='torch')return; // Spatial audio follows the entire sweep.
  if(attack==='wave'||attack==='laser')return sound(attack,.58,p,listener);
  const pitch=k===5&&remaining%2?1.189:1;
- sound(melee(p)?'hit':weaponSounds[k],p===listener?1:.36,p,listener,pitch)
+ sound(weaponSounds[k],p===listener?1:.36,p,listener,pitch)
 }
 const arcDuration=.18;
 const armorCap=200,legacySlots=3,spawnShield=2.5,riftTime=.7;
@@ -1770,6 +1771,10 @@ const arena={
      .map(p=>[p.slot,p.airFrag.score,p.airFrag.pierced]),
     // The existing death timer drives the reveal, including for late joins.
     rifts:players.filter(p=>p.rift).map(p=>[p.slot,starts.indexOf(p.rift.point),p.rift.id]),
+    // Repeat short cues across dropped frames. Each kind has its own stamp
+    // so a lunge and a bite in one simulation tick both survive.
+    monsterCues:players.flatMap(p=>p.peer||!p.voiceEvents?[]:p.voiceEvents.flatMap((e,i)=>
+     clock-e.at<.24?[[p.slot,i,e.at,e.source]]:[])),
     strikes:players.filter(p=>p.strike&&!p.dead).map(p=>[p.slot,strikeKinds.indexOf(p.strike.kind),quant(p.strike.age)]),
     zones:zones.map(o=>[o.owner.slot,zoneKinds.indexOf(o.kind),...['age','x','y','z','fromX','fromY','fromZ'].map(k=>quant(o[k]))]),
     shapes:orbs.flatMap((o,i)=>shotKinds.includes(o.shape)?[[i,shotKinds.indexOf(o.shape),o.wing??0]]:[]),
@@ -2052,6 +2057,15 @@ const arena={
    if(!p||p.peer||p.dead||p.stagger!=null||min(stagger,exposed)<0||max(stagger,exposed)<s.t||
       stagger>s.t+1.601||exposed>s.t+1.251)return false;
    Object.assign(p,{stagger,exposed})
+  }
+  const cues=s.monsterCues??[];
+  if(!Array.isArray(cues)||cues.length>next.length*monsterEvents.length)return false;
+  for(const row of cues){
+   if(!finiteList(row,4))return false;
+   const [slot,i,at,source]=row,p=bySlot(slot);
+   if(!p||p.peer||!Number.isInteger(i)||!monsterEvents[i]||p.voiceEvents?.[i]||
+      at<0||at>s.t||s.t-at>.241||!Number.isInteger(source)||source<0||source>=32)return false;
+   (p.voiceEvents??=[])[i]={at,source}
   }
   const discharges=s.discharges??[];
   if(!Array.isArray(discharges)||discharges.length>next.length)return false;
@@ -2378,15 +2392,26 @@ const arena={
     bloodArt?.debris(p,activeLevel,'armor');
     spray(p.x,p.y,p.z+.6,'#72deff',16,4);sound('fracture',.7,p,local)
    }
-   if(p.stagger>s.t&&!(old.stagger>clock))monsterSound(p,local,true);
+   if(!p.peer&&p.id===old.id){
+    p.voiceEvents?.forEach(({at,source},i)=>{
+     const event=monsterEvents[i];
+     if(at===old.voiceEvents?.[i]?.at||p.dead&&event!=='rupture'&&event!=='impact'&&event!=='armor')return;
+     if(p.stagger>s.t&&['pain','wind','chase','alert','wounded'].includes(event))return;
+     monsterSound(p,local,event,bySlot(source)??p)
+    });
+    if(p.stagger>s.t&&!(old.stagger>clock))monsterSound(p,local,'stun')
+   }
    if(!old.dead&&p.dead&&(!p.rift||p.deaths>old.deaths)){
     leaveRemains(p);
     killSpray(p,local);
     if(p.peer)sound('fall',.42,p,local);
-    else monsterSound(p,local,false)
+    else monsterSound(p,local,'death')
    }
-   if(p.strike?.age<0&&!old.strike)strikeCue(p,local);
-   if(old.strike?.kind==='tusk'&&p.stagger>s.t)sound('crush',.8,p,local);
+   if(p.strike?.age<0&&!old.strike){
+    if(!s.monsterCues)monsterSound(p,local,'wind');
+    if(p.strike.kind==='rotary')sound('spin',.55,p,local,.84)
+   }
+   if(!s.monsterCues&&old.strike?.kind==='tusk'&&p.stagger>s.t)monsterSound(p,local,'crash');
    const d=p.discharge;
    let fired;
    if(d){
@@ -2412,7 +2437,8 @@ const arena={
    if(fired!=null){
     if(fired!==2&&fired!==fang&&p.peer&&dist(p,local)<12)
      bloodArt?.shot(p,activeLevel,activeLevel.art,p.shotAngle??p.angle,p===local?look:p.pitch||0,fired,weaponRange[fired]);
-    shotSound(p,local,d?.left,fired);
+    if(!p.peer&&!s.monsterCues)monsterSound(p,local,marksFloor(botRoles[p.id].key)?'wind':'release');
+    shotSound(p,local,d?.left,fired,true);
     if(p.slam)slamEffect(p,local);
     if(p===local&&fired!==fang){
      kick=arsenal[fired].recoil;if([0,2,3].includes(fired))sound('thump')
@@ -2848,6 +2874,9 @@ function spawn(p,start,population=populationSize()){
  Object.assign(p,pos,{z:ground(pos.x,pos.y),vz:0,air:false,hp,armor,salvo:0,rush:0,dodge:0,vx:0,vy:0,dead:0,angle:spawnAngle(pos),cool:.28,immune,gun:1,owned:1<<1,ammo,pressed:false,cmd:null,lastJump:undefined,previousRequest:undefined,hurt:0,anim:0,target:null,path:[],roam:0,burst:-1,lastGun:null,think:0,strafe:1,react:.6});
  if(!player){
   p.quietSince=clock;p.windup=p.threat=0;
+  p.voiceEvents=null;p.heardTarget=null;
+  p.nextCall=p.nextPain=p.nextImpact=p.nextAlert=p.recoverAt=0;
+  p.voiceSeed=(p.slot+1)*7919+p.deaths*293+round(clock*1000);
   if(investigator===p)investigator=null;
   if(!room&&botRoles[p.id]?.unique&&!introduced.has(p.id)&&!matchPoint)alertFight(combatName(p)+' INBOUND');
   introduced.add(p.id)
@@ -3060,10 +3089,44 @@ function finishTarget(p){
  }
  return best
 }
-function monsterSound(q,listener,stun){
- const close=listener.finish?.target===q;
- sound((stun?'stun':'death')+layouts[mapId].theme+'-'+botRoles[q.id].tier,
-  stun?.62:1,close?null:q,listener)
+// Append only. The arena sends these indices, never audio or arbitrary names.
+// Stagger and death already have persistent, unambiguous snapshot transitions.
+const monsterEvents=['alert','chase','wounded','recover','wind','release','impact','armor','crash','pain','rupture'];
+function monsterSound(p,listener,event,source=p){
+ const close=listener.finish?.target===p;
+ const level=event==='death'?1:event==='chase'||event==='wounded'?.52:
+  event==='alert'?1.02:event==='wind'?.97:event==='release'&&!melee(p)?.54:.79;
+ sound('enemy/'+botRoles[p.id].key+'/'+event,level,close?null:source,listener)
+}
+function monsterCue(p,event,source=p){
+ if(!room)return monsterSound(p,me,event,source);
+ (p.voiceEvents??=[])[monsterEvents.indexOf(event)]={at:quant(clock),source:source.slot}
+}
+// Audio never consumes the random sequence that drives movement, aim or loot.
+function voiceRoll(p){
+ p.voiceSeed=(Math.imul(p.voiceSeed,1664525)+1013904223)>>>0;
+ return p.voiceSeed/4294967296
+}
+function monsterBreath(p){
+ if(p.dead||p.stagger>clock||p.grounded>clock)return;
+ const t=p.target,tracking=t&&!t.dead&&human(t)&&!cloaked(t)&&t.immune<=0;
+ if(p.recoverAt&&clock>=p.recoverAt){
+  p.recoverAt=0;p.nextCall=clock+2;
+  monsterCue(p,'recover')
+ }
+ if(!tracking)p.heardTarget=null;
+ else if(p.heardTarget!==t&&dist(p,t)<=11&&sight(p,t)){
+  p.heardTarget=t;
+  if(clock>=p.nextAlert){
+   p.nextAlert=clock+2.6;p.nextCall=clock+2+voiceRoll(p)*2;
+   if(!p.strike&&!p.aimLock&&!p.charging)monsterCue(p,'alert')
+  }
+ }
+ if(clock<p.nextCall||p.strike||p.aimLock||p.charging||p.torch||p.burst>-.32||p.hurt>-.4)return;
+ const wounded=p.hp<=p.spawnHealth*.4;
+ if(!wounded&&!p.heardTarget)return;
+ p.nextCall=clock+3.1+voiceRoll(p)*3.4;
+ monsterCue(p,wounded?'wounded':'chase')
 }
 // Alternate the cuts only after a confirmed kill, even across monster types.
 let lastFinishMove;
@@ -3548,6 +3611,7 @@ const hazards={
  'the-widow':{radius:1.2,duration:.25,height:1.45,damage:32,delay:1.35},
  'the-astronomer':{radius:3.5,duration:.65,height:1.45,damage:34,delay:.9}
 };
+const marksFloor=key=>key==='thurible'||key==='tally'||key==='vesper';
 const strikeKinds=Object.keys(attacks),zoneKinds=Object.keys(hazards);
 const shotKinds=['manta','high-judge','whiteout','foreman','mintmaster','the-widow','orrery','the-astronomer'];
 function beginStrike(p,kind,a){
@@ -3557,11 +3621,9 @@ function beginStrike(p,kind,a){
  p.angle=a;
  p.strike={kind,age:-delay,distance:dist(p,p.target),base:p.z,slope:(p.target.z-p.z)/max(.1,dist(p,p.target))};
  p.threat=.12;p.windup=0;
- strikeCue(p,me);return true
-}
-function strikeCue(p,listener){
- const kind=p.strike.kind;
- sound(kind==='rotary'?'spin':kind==='skitter'?'jump':kind==='clamp'?'crush':'thump',.55,p,listener,kind==='clamp'?.68:.84)
+ monsterCue(p,'wind');
+ if(kind==='rotary')sound('spin',.55,p,me,.84);
+ return true
 }
 function markFloor(p,kind,x,y,z,delay=0){
  zones.push({kind,x,y,z,age:-delay,owner:p,life:p.deaths,sourceId:p.id,gun:1,hit:new Set(),
@@ -3600,6 +3662,9 @@ function rupture(p,dx,dy){
  }
 }
 function zoneSound(o,listener){
+ // The launch marks a fixed point. The release belongs to that point even
+ // if the gunship has since moved away or respawned as another creature.
+ if(marksFloor(o.kind))sound('enemy/'+o.kind+'/release',.72,o,listener);
  if(o.kind!=='piston')sound(o.kind==='whiteout'?'shatter':o.kind==='high-judge'?'wave':'explode',
   o.kind==='whiteout'?.17:.56,o,listener)
 }
@@ -3724,7 +3789,9 @@ function advanceStrike(p,dt){
   // A committed ram must never slide along the wall or turn to reacquire.
   if(!ramClear(p,x,y)){
    p.stagger=clock+1.05;p.strike=null;p.rush=0;finishRush(p);
-   sound('crush',.8,p);return
+   p.recoverAt=p.stagger;monsterCue(p,'crash');
+   if(!room)monsterSound(p,me,'stun');
+   return
   }
   p.x=x;p.y=y;p.anim+=step*19;
   for(const q of players){
@@ -3976,7 +4043,7 @@ function sweepTorch(p){
  if(age<0){warnAttack(p,-age);return}
  if(age>=torchBurn){t.range=0;return}
  if(p.charging){
-  p.charging=0;p.immune=0;p.ammo[p.gun]--;
+  p.charging=0;p.immune=0;p.ammo[p.gun]--;monsterCue(p,'release');
   p.burst=flashTime(p.gun);p.cool=torchBurn+torchVent
  }
  // Keep the original elevation and bearing. The jet never follows a jump.
@@ -4013,7 +4080,7 @@ function fireAtTarget(p,t,d,a,approach=0){
   if(!needsCharge)warnAttack(p,0);
   return
  }
- if(role.key==='thurible'||role.key==='tally'||role.key==='vesper'){
+ if(marksFloor(role.key)){
   if(!commitAttack(p,t,'heavy',hazards[role.key].delay,role.key==='tally'?.4:0))return;
   if(role.key==='tally')mintMarks(p,t,role.key,a);
   else markTarget(p,t,role.key);
@@ -4034,7 +4101,7 @@ function fireAtTarget(p,t,d,a,approach=0){
  }
  if(role.delivery==='torch'){
   if(!commitAttack(p,t,'heavy',torchPrime,torchBurn))return;
-  p.charging=clock+torchPrime;
+  monsterCue(p,'wind');p.charging=clock+torchPrime;
   p.torch={at:p.charging,phase:'prime',aim:a,slope:(t.z-p.z)/max(.1,d),range:0,next:0};
   p.angle=wrap(a-torchArc*.5);
   return
@@ -4044,6 +4111,7 @@ function fireAtTarget(p,t,d,a,approach=0){
   const dx=cos(a),dy=sin(a),slope=(t.z-p.z)/max(.1,d);
   const delay=role.key==='parallax'?.75:role.key==='grafter'?.6:role.key==='scrivener'?.65:skirmisherCharge;
   if(!commitAttack(p,t,'heavy',delay))return;
+  monsterCue(p,'wind');
   p.laser={dx,dy,slope,range:railRange(p,dx,dy,slope,role.range),at:clock+delay};
   p.charging=p.laser.at;
   return
@@ -4059,6 +4127,7 @@ function fireAtTarget(p,t,d,a,approach=0){
   a=atan2(t.y-p.y+t.vy*lead,t.x-p.x+t.vx*lead)
  }
  if(playerTarget(t)){
+  monsterCue(p,'wind');
   p.angle=wrap(a+err);
   p.aimLock={angle:p.angle,slope:(t.z-p.z)/max(.1,d),distance:d};
   if(needsCharge)p.charging=p.intent.at;
@@ -4070,7 +4139,7 @@ function fireAtTarget(p,t,d,a,approach=0){
 function startOrrery(p,angle,slope,d){
  p.angle=angle;p.strike={kind:'orrery',age:0,slope,spread:atan2(1,d),next:0,distance:d,base:p.z};
  p.ammo[p.gun]--;p.immune=0;p.cool=1.28+challenge[difficulty()].pause;
- strikeCue(p,me);advanceStrike(p,0)
+ advanceStrike(p,0)
 }
 function holdEnemyAim(p){
  const lock=p.aimLock,t=p.intent.target;
@@ -4411,6 +4480,11 @@ function damage(q,p,value,berserkShot=empowered(p),shot=p){
   if(q===me){reactToHit(q,event);if(q.hp>0)sound('hurt')}
  }
  if(p===me&&p!==q){hit=.17;if(q.hp>0)sound('hit')}
+ // A swing can miss. Emit contact only after protection and damage checks.
+ // Limit continuous jets and simultaneous pellets to one accent per beat.
+ if(!human(p)&&p!==q&&v>0&&clock>=p.nextImpact&&(!shot.owner||shot.life===p.deaths)){
+  p.nextImpact=clock+.17;monsterCue(p,save?'armor':'impact',q)
+ }
  if(p.peer&&p!==q&&!p.dead){
   p.markerKind=q.hp<=0?2:save?1:0;p.markerUntil=clock+(q.hp<=0 ? .3 : .17)
  }
@@ -4422,7 +4496,13 @@ function damage(q,p,value,berserkShot=empowered(p),shot=p){
  // this monster's one damage-triggered opening for the current life.
  if(!human(q)&&!q.stagger&&v>save&&q.hp>0&&q.hp<=q.spawnHealth*(q.id===impId?.5:.25)){
   q.stagger=clock+1.6;q.intent=q.aimLock=q.strike=q.torch=q.laser=q.rushLine=null;q.windup=q.charging=q.rush=q.threat=0;
-  if(!room)monsterSound(q,me,true)
+  q.recoverAt=q.stagger;
+  if(!room)monsterSound(q,me,'stun')
+ }else if(!human(q)&&q.hp>0&&v>save&&!(q.stagger>clock)&&clock>=q.nextPain){
+  const chance=[0,.8,.58,.67,.4,.29][botRoles[q.id].tier];
+  if(voiceRoll(q)<chance){
+   q.nextPain=clock+.36;monsterCue(q,'pain')
+  }
  }
  const count=local?min(16,4+floor(v/10)):5;
  if(save)spray(q.x,q.y,q.z+.52,'#71cfff',count,1.9);
@@ -4472,7 +4552,10 @@ function damage(q,p,value,berserkShot=empowered(p),shot=p){
  dropFromEnemy(p,q,{gear,supplies:gun!==fang,glory});
  leaveRemains(q);
  if(human(q))sound(gun===2?'gib':'fall',1,q);
- else if(!room)monsterSound(q,me,false);
+ else{
+  if(execution||gun===2||railKill||berserkShot||raw-dealt>=30)monsterCue(q,'rupture');
+  if(!room)monsterSound(q,me,'death')
+ }
  if(!room&&p.kills>=limit){
   winner=p;recap?.finish(me,standings(),roundOutcome());menu('end');sound('begin')
  }
@@ -4945,7 +5028,7 @@ function tick(dt){
  p.angle=wrap(p.angle+dt*2.7*(+!!keys.ArrowRight-!!keys.ArrowLeft));
  drive(p,dt,f,l,keys.ShiftLeft||keys.ShiftRight);
  trigger(p,dt,mouse||keys.KeyJ,held);held=false
- }else if(p.peer)remote(p,dt);else bot(p,dt);
+ }else if(p.peer)remote(p,dt);else{bot(p,dt);monsterBreath(p)}
  if(human(p)||botRoles[p.id].movement!=='flying')gravity(p,dt);
  if(p.pound&&!p.air)landPound(p);
  if(p.finish||p.pound)continue;
@@ -7142,7 +7225,7 @@ function scores(y,order=standings(),center=W/2,height=H-77-y){
 let minimap;
 
 let ac,bus,muffled;
-const updateScore=createScore();
+const updateScore=createScore(offline?media:undefined);
 // A piston hits a stop, then the latch settles. Keep the low-rate, 8-bit
 // sound separate from both confirmation and the lazy combat sound bank.
 function makeCursorSound(context){
@@ -7274,6 +7357,7 @@ function loadSamples(samples){
  }
 }
 let spatialAudio;
+let enemyAudio;
 function movementSounds(){
  if(!spatialAudio)return;
  if(ac.state!=='running'||!opts.sound||mode!=='play'||!me||me.dead||
@@ -7289,11 +7373,13 @@ function loadVoices(calls){
   ac.decodeAudioData(bytes.buffer).then(clip=>voices.set(title,clip)).catch(()=>{})
  }
 }
-function loadEffects({bakeSpatialSounds,calls,samples,forgeShot}){
+function loadEffects({bakeSpatialSounds,createEnemyAudio,recordings,calls,samples,forgeShot}){
  loadVoices(calls);
  loadSamples(samples);
  const themes=1+max(...layouts.map(layout=>layout.theme));
  spatialAudio=bakeSpatialSounds(ac,soundBank,themes,sound);
+ enemyAudio=createEnemyAudio(ac,recordings);
+ enemyAudio.warm(botRoles);
  soundBank.set('shatter',soundBank.get('blast'));
  for(const name of weaponSounds)soundBank.set(name,forgeShot(ac,name,soundBank.get(name)));
  for(const name of ['fracture','thump']){
@@ -7337,12 +7423,19 @@ function sound(name,vol=1,where=null,listener=me,pitch=1){
   const rift=name==='rift',warning=name.startsWith('warn-'),range2=rift?18*18:14*14;
   if(!warning&&d2>=range2)return;
   if(rift&&dx*cos(listener.angle)+dy*sin(listener.angle)<0)name='riftRear';
-  vol*=warning?.7+.3*clamp(1-d2/range2):(1-d2/range2)**2/(1+d2/(rift?60:20));
+  // A creature's approach has to carry farther than incidental damage and
+  // debris. Keep the same cutoff, wall filter and pan as other world sounds.
+  const approach=name.startsWith('enemy/')&&/\/(alert|chase|wind|release)$/.test(name);
+  if(warning)vol*=.7+.3*clamp(1-d2/range2);
+  else if(approach)vol*=(1-d2/range2)/(1+d2/95);
+  else vol*=(1-d2/range2)**2/(1+d2/(rift?60:20));
   if(!sight(listener,where)){vol*=.35;output=muffled}
   balance=.78*sin(atan2(dy,dx)-listener.angle);
   if(spatialAudio)vol=spatialAudio.mix(name,vol,balance,t)
  }
- const clip=soundBank.get(name);
+ const enemy=name.startsWith('enemy/');
+ if(enemy&&(vol<=.001||!enemyAudio||document.hidden||ac.state!=='running'))return;
+ const clip=enemy?enemyAudio.clip(...name.split('/').slice(1)):soundBank.get(name);
  if(name==='hurt'&&t-clip.last<.24)return;
  clip.last=t;
  const src=ac.createBufferSource(),gain=ac.createGain();
@@ -7381,7 +7474,11 @@ function music(){
   else{tone.stop(now+.06);chargingTone=null}
  }
  if(browsing())updateScore(ac,ac.destination,audible?opts.music*.4:0,'iron-vespers');
- else updateScore(ac,ac.destination,active&&activeLevel.cells?opts.music:0,layouts[mapId].track)
+ else{
+  // The score's gain ramp smooths the short dip without restarting the song.
+  const duck=opts.sound&&spatialAudio?.foreground(ac.currentTime)?.72:1;
+  updateScore(ac,ac.destination,active&&activeLevel.cells?opts.music*duck:0,layouts[mapId].track)
+ }
 }
 let track=()=>{},completed=false,countdownAudio;
 roundEvent=event=>{
@@ -7632,6 +7729,7 @@ requestLayout=id=>{
  }).catch(()=>{layout.retryAt=performance.now()+2000}).finally(()=>{layout.loading=null})
 };
 showRoster=id=>{
+ enemyAudio?.warm(botRoles);
  if(layouts[id].sprites)showArt(layouts[id].sprites)
 };
 function prepareScene(level){
