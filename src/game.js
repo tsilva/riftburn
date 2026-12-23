@@ -1328,6 +1328,7 @@ function roundOutcome(){
 const difficulty=()=>opts.skill;
 let streak=0,chain=0,lastFrag=-Infinity,revengeTarget=null,medal=null;
 function lostLife(killer){
+ railUp=null;
  streak=chain=0;lastFrag=-Infinity;medal=null;
  revengeTarget=killer?identity(killer):null
 }
@@ -1511,8 +1512,18 @@ function drive(p,dt,f,l,sprint){
 // Only the simulation measures hold time. A tap can begin and end between ticks.
 const railChargeTime=1.2;
 const railStrength=p=>clamp((p.charge-.1)/(railChargeTime-.1));
-let cancelFire=false;
+let cancelFire=false,railUp;
+// Keep the release and its aim even if the player presses again between
+// network samples. A tap still needs a press before its release.
+function releaseRail(){
+ if(room?.ready&&mode==='play'&&me.gun===3&&!me.dead&&!nextIn&&!mouse&&!keys.KeyJ&&!railUp){
+  railUp={angle:me.angle,pitch:look,press:held};
+  held=false
+ }
+}
 function resetTrigger(p){
+ if(p===me)railUp=null;
+ p.railRelease=null;
  p.charge=0;p.queuedRail=null;p.pressed=false
 }
 function trigger(p,dt,down,tapped){
@@ -1612,6 +1623,14 @@ function remote(p,dt){
   p.angle=p.quick[3];p.quick=false;quickStrike(p);p.angle=angle;p.pressed=false;return
  }
  if(fire<0)resetTrigger(p);
+ else if(p.railRelease&&p.gun===3){
+  // Two commands can arrive in one arena tick. Use the first release
+  // for the shot, then resume steering with the latest command.
+  p.angle=p.railRelease[3];p.pitch=p.railRelease[4];
+  trigger(p,dt,false,p.pressed);
+  if(p.queuedRail==null)p.railRelease=null;
+  p.angle=angle;p.pitch=pitch
+ }
  else trigger(p,dt,fire,p.pressed);
  p.pressed=false
 }
@@ -1688,6 +1707,11 @@ const arena={
  },
  }:{}),
  sent(sequence,input){room?.motion?.sent(sequence,input)},
+ railEdge(previous){
+  if(me.gun!==3||me.dead||nextIn||mode!=='play')return false;
+  const down=!!previous&&(previous[5]&7)===3&&previous[6]===1;
+  return !!railUp||!!(mouse||held||keys.KeyJ)!==down
+ },
  controls(){
   // Older arenas reject the entire movement and fire command above this range.
   const pitch=canAimSteep?look:clamp(look,-.52,.4);
@@ -1700,7 +1724,13 @@ const arena={
   }
   // Only the coil needs the shooter's viewport. Older arenas require eight fields.
   if(canSendArcView&&me.gun===4)data.push(W,H-50);
-  held=cancelFire=dashPressed=fangPressed=false;return data
+  if(railUp&&me.gun===3&&!me.dead&&!nextIn&&!cancelFire){
+   data[3]=railUp.angle;data[4]=canAimSteep?railUp.pitch:clamp(railUp.pitch,-.52,.4);
+   data[6]=+railUp.press;
+   if(railUp.press)railUp.press=false;
+   else railUp=null
+  }else{held=false;railUp=null}
+  cancelFire=dashPressed=fangPressed=false;return data
  },
  ...(arenaHost?{
  input(peer,data){
@@ -1723,6 +1753,8 @@ const arena={
    p.paused=data[2]===4;
    if(p.paused){p.cmd=p.dashRequest=null;p.quick=false;resetTrigger(p);return}
    p.cmd=data;p.at=Date.now();
+   if(data[5]===3&&data[6]===0&&previous?.[5]===3&&previous[6]===1&&!p.dead&&!nextIn&&!aiPilot(p))
+    p.railRelease??=data;
    if(data[2]&2)p.dashRequest=data;
    if(data[6]<0)resetTrigger(p);else p.pressed=p.pressed||!!data[6];
    // Report play to the private room only after validation. A spawn resets
@@ -2504,7 +2536,7 @@ const arena={
   }
   if(first){
    cameraZ=local.z;look=land=smirk=pain=ouch=kick=hit=walk=swap=flash=0;
-   particles=[];corpses=[];bloodArt?.clear();held=dashPressed=false;
+   particles=[];corpses=[];bloodArt?.clear();held=dashPressed=false;railUp=null;
    if(!me.synced&&!nextIn)sound('begin');
    notify(me.synced?'MOST FRAGS WINS':'YOU ARE '+local.name)
   }
@@ -5112,6 +5144,15 @@ let resolution;
 let reduced,depthAt,displayWidth,displayHeight;
 let bearingKeys,skyRows,cachedPitch,cachedMid,cachedF;
 const backdrop={};
+// Neighbouring sky pixels usually sample the same panorama row. Invert
+// the row boundaries once and keep the original rounding near each edge.
+const skyLimits=Float64Array.from({length:257},(_,i)=>
+ i===0?Infinity:i===256?-Infinity:Math.tan((216-i)/138));
+let skyIndex=0;
+function skyRow(altitude){
+ if(altitude>skyLimits[skyIndex+1]+1e-12&&altitude<skyLimits[skyIndex]-1e-12)return skyIndex;
+ return skyIndex=clamp(floor(216-138*Math.atan(altitude)),0,255)
+}
 // Art follows activation, never speculative preparation of the next map.
 let drawFighter,model,modelAspect,createPilotMotion,mapSprites;
 // Feet stay on the projected floor. Body collision and weapon traces are unchanged.
@@ -5297,6 +5338,7 @@ function rayProfile(){
  return {dx:0,dy:0,cursor:0,low:0,high:0,faceDepth:0,index:0,
   top:0,masonryBase:Infinity,texScale:0,sky:0,scale:0,stamp:0,u:0,portal:-1,riser:0,
   lt:0,base:0,shadow:0,v:0,col:null,damage:null,blood:null,fade:0,overlays:[],
+  surface:null,plainArt:null,
   slope:new Float64Array(length),cell:new Int16Array(length),
   front:new Float32Array(length)}
 }
@@ -5872,7 +5914,7 @@ function world(){
   return false
  }
  room?.motion?.frame();
- return renderView(me,look,resolution.value)
+ return renderView(me,look,resolution.forView(look!==0||!!me.finish))
 }
 function renderView(m,look,quality,preparedCells,preview=false){
  const w=W,h=H-50,cells=preparedCells??activeLevel.cells;
@@ -5965,7 +6007,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   }else{
    // At the same pitch the distance to the horizon depends only on
    // screen position. Yaw changes the panorama column, never its row.
-   if(!skyRows[at])skyRows[at]=clamp(floor(216-138*Math.atan(elevation*ray.scale)),0,255);
+   if(!skyRows[at])skyRows[at]=skyRow(elevation*ray.scale);
    return horizon[skyRows[at]*1536+ray.sky]
   }
  }
@@ -6242,6 +6284,10 @@ function renderView(m,look,quality,preparedCells,preview=false){
   cachedPitch=look;cachedMid=mid;cachedF=f;
   if(!s)levelView();else tiltedView();
   if(orchard)layout.art.paintTrees(buf,depth,rw,rh,dx,dy,w,camera,viewX,viewY,eye,cs,sn);
+  // Only bypass the overlay pass on undecorated floor spans.
+  function bareFloor(cell,idx){
+   return cell.plain&&!lanes&&!danger?.marked[idx]?.length&&!floorRifts[cell.tileIndex]&&!stains?.tiles[idx]&&!stains?.debrisTiles[idx]
+  }
   // With a level camera the bearing is constant down each column.
   // Walk the profile once and shade a whole visible span at a time.
   function levelView(){
@@ -6290,7 +6336,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
       const height=cell.top-eye;
       // Resolve the texture once per run only when no overlay can
       // replace it. Stains, portals and attack lanes keep their full pass.
-      const bare=cell.plain&&!lanes&&!danger?.marked[idx]?.length&&!floorRifts[cell.tileIndex]&&!stains?.tiles[idx]&&!stains?.debrisTiles[idx];
+      const bare=bareFloor(cell,idx);
       const art=cell.floorArt??(cell.grate?grateArt:floorArt);
       do{
        const t=height/rises[y];
@@ -6307,6 +6353,9 @@ function renderView(m,look,quality,preparedCells,preview=false){
    // smaller horizontal component, so the poles never stretch a column.
    // Yaw, walking, recoil-free firing and head bob do not affect the
    // screen-to-bearing projection. Reuse its indices across those frames.
+   // Keep the lookup dense even when the first ray is in a side sector.
+   // The much larger profile buffers are still allocated only on demand.
+   while(viewProfiles.length<stride*4)viewProfiles.push(null);
    for(let y=rh-1;y>=0;y--){
     const down=(y+.5)*dy-mid,forward=f*c+down*s,rise=f*s-down*c;
     const row=y*rw,straight=abs(forward)>=w/2;
@@ -6347,14 +6396,19 @@ function renderView(m,look,quality,preparedCells,preview=false){
       ray.cursor=n;
       ray.low=n?ray.slope[n-1]:-Infinity;
       ray.high=ray.slope[n];
-      ray.index=ray.cell[n];
+      const idx=ray.index=ray.cell[n];
       const face=ray.front[n];
       ray.faceDepth=abs(face);
+      // Resolve the cell and its floor material once for the whole
+      // slope interval. A fresh trace invalidates the interval each frame.
+      const cell=ray.surface=idx<0?null:profileCell(cells,idx);
       if(face){
-       const cell=profileCell(cells,ray.index);
        faceLight(ray,face,ray.faceDepth,cell);
        ray.top=cell.top;ray.texScale=cell.texScale
-      }else ray.masonryBase=Infinity
+      }else{
+       ray.masonryBase=Infinity;
+       ray.plainArt=cell&&bareFloor(cell,idx)?cell.floorArt??(cell.grate?grateArt:floorArt):null
+      }
      }
      const d=ray.faceDepth,z=eye+elevation*d;
      if(z>=ray.masonryBase){
@@ -6368,7 +6422,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
       buf[at]=background(ray,rise,elevation,across-sn*right,along+cs*right,at);
       continue
      }
-     const cell=profileCell(cells,idx);
+     const cell=ray.surface;
      if(d){
       buf[at]=wallPixel(ray,cell,z);
       depth[at]=sideways?d*f/abs(right):d*rowDepth;
@@ -6377,7 +6431,8 @@ function renderView(m,look,quality,preparedCells,preview=false){
      const top=cell.top;
      if(top!==lastHeight){lastHeight=top;t=(top-eye)/rise}
      depth[at]=t*f;
-     buf[at]=floorPixel(cell,idx,t,across-sn*right,along+cs*right)
+     const ax=across-sn*right,ay=along+cs*right;
+     buf[at]=ray.plainArt?floorSample(ray.plainArt,t,viewX+t*ax,viewY+t*ay):floorPixel(cell,idx,t,ax,ay)
     }
    }
   }
@@ -7058,10 +7113,15 @@ let statusStrip,statusKey,panel;
 // meters, expression and counters still show the same pixels.
 let statusFrame;
 statusCanvas.addEventListener('contextrestored',()=>{statusFrame=null});
-function drawStatus(p,showHeat){
- if(statusCanvas.width!==statusWidth){
-  statusCanvas.width=statusWidth;statusCanvas.height=round(statusWidth*201/2111);
-  statusStrip=statusFrame=statusKey=null
+function drawStatus(p,showHeat,prepareOnly=false){
+ const height=round(statusWidth*201/2111);
+ if(!prepareOnly&&statusCanvas.width!==statusWidth){
+  statusCanvas.width=statusWidth;statusCanvas.height=height;
+  statusFrame=null
+ }
+ if(statusStrip?.canvas.width!==statusWidth){
+  statusStrip=uiSurface(2111,201,statusWidth,height);
+  statusKey=statusFrame=null
  }
  const capacity=p.spawnHealth??(100+2*round(25*crowdPressure(32)));
  const key=[mapId,p.gun,p.ammo,p.mag?.[p.gun],boosted(p),p.owned,p.hp,capacity,p.armor,p.kills,streak].join('|');
@@ -7076,10 +7136,14 @@ function drawStatus(p,showHeat){
   statusFrame.heat===showHeat&&statusFrame.hook===p.hookReady)return;
  const previous=g;
  if(key!==statusKey){
-  statusStrip??=uiSurface(2111,201,statusCanvas.width,statusCanvas.height);
   g=statusStrip;
   panel.paintStatus(g,p,capacity,streak,collectibles.ammo);
-  statusKey=key
+  statusKey=key;g=previous
+ }
+ if(prepareOnly){
+  statusFrame=null;
+  pilotRow?.(palette(p),avatar);
+  return
  }
  g=statusCanvas.getContext('2d');
  g.clearRect(0,0,statusCanvas.width,statusCanvas.height);
@@ -7810,6 +7874,13 @@ async function prepareView(level,cells,sprites){
  }
  await yieldPaint();
  if(activeLevel!==level)return;
+ if(room?.ready&&!nextIn){
+  // Prime the offscreen counters and portrait without showing a stale
+  // bar or advancing the live portrait while the connection view is up.
+  drawStatus(me,false,true);
+  await yieldPaint();
+  if(activeLevel!==level)return
+ }
  const theme=layouts[level.id].theme;
  if(room?.ready){
   let began=performance.now();
@@ -7822,9 +7893,33 @@ async function prepareView(level,cells,sprites){
    }
   }
  }else if(offline){
-  // The solo roster is rolled only after loading.
-  const actor={x:0,y:0,angle:0,anim:0,burst:-1,immune:0};
-  drawFighter.prepare(sprites.enemy(actor,{x:1,y:0},1),theme)
+  // Build the reverse walking graph before the opening swarm is placed.
+  walkCosts(level.starts[0],true);
+  await yieldPaint();
+  if(activeLevel!==level)return;
+  // The solo suit is rolled after loading. Prepare each possible portrait
+  // and starting weapon without consuming a random number.
+  for(let id=0;id<4;id++){
+   pilotRow?.(colors[id],id);
+   drawWeapon.prepare(1,colors[id]);
+   await yieldPaint();
+   if(activeLevel!==level)return
+  }
+  // The starting counters are independent of suit. The first draw still
+  // checks the live inventory against the strip key before reusing it.
+  drawStatus({id:0,gun:1,ammo:[0,capacities[1],0,0,0,0],mag:[,arsenal[1].magazine],
+   owned:2,hp:100,spawnHealth:100,armor:25,kills:0},false,true);
+  // The first wave uses tier one. Mirrored angles share the same nine
+  // lit views, including the rear of the monster just ahead of the player.
+  const actor={x:0,y:0,anim:0,burst:-1,immune:0};
+  for(let turn=0;turn<=8;turn++){
+   if(turn%3===0){
+    await yieldPaint();
+    if(activeLevel!==level)return
+   }
+   actor.angle=turn*Math.PI/8;
+   drawFighter.prepare(sprites.enemy(actor,{x:1,y:0},1),theme)
+  }
  }
 }
 async function prepareScenery(level){
@@ -7918,7 +8013,11 @@ const match=matchLoader(async()=>{
  if(body)suitArt={blood:bloodFor,body:tintedSprites(body,surface,128,160,40),base:tintedSprites(body,surface,40,320,0,0,1),
   faces:(paint,i,mask)=>headPage.peek(i>>3).faces(paint,i%8,mask),
   turns:(paint,id,mask)=>id<4?turns(paint,id,mask):headPage.peek((id-4)>>3).turns(paint,(id-4)%8,mask)};
- if(offline)await prepareScene(prepareMap(openingMap));
+ if(offline){
+  // A map chosen by URL needs the same projection warmup as map zero.
+  activateMap(openingMap);
+  await prepareScene(activeLevel)
+ }
  if(ac&&effects&&!soundBank.has('begin')){
   await yieldPaint();
   loadEffects(effects)
@@ -8450,7 +8549,11 @@ document.addEventListener('keydown',e=>{
  if(k==='Space')requestJump();if(k==='KeyJ')held=true;if(k==='KeyQ')look=0;
  if(/^Digit[0-6]$/.test(k))selectGun(slots[+k.slice(-1)])
 });
-document.addEventListener('keyup',e=>{keys[e.code]=false});
+document.addEventListener('keyup',e=>{
+ const firing=e.code==='KeyJ'&&keys.KeyJ;
+ keys[e.code]=false;
+ if(firing)releaseRail()
+});
 document.addEventListener('mousemove',e=>{
  if(pad.blocked||loading.open||inviteDialog.open||joinDialog.open)return;
  if(mode==='menu'){
@@ -8519,7 +8622,7 @@ screenEl.addEventListener('mousedown',e=>{
 });
 screenEl.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault()});
 document.addEventListener('mouseup',e=>{
- if(e.button===0)mouse=false;
+ if(e.button===0&&mouse){mouse=false;releaseRail()}
  if(e.button===1)wheelBlocked=e.timeStamp+250
 });
 screenEl.addEventListener('pointercancel',e=>{if(e.pointerType==='mouse'){mouse=false;cancelTrigger()}});
@@ -8553,7 +8656,7 @@ pad=touchControls(document.getElementById('stage'),{
   const scale=(1.15+.35*opts.sens)/screenEl.clientHeight;
   aimBy(dx,dy,scale)
  },
- fire(down,cancel){keys.KeyJ=down;if(cancel)cancelTrigger();else if(down)held=true},
+ fire(down,cancel){keys.KeyJ=down;if(cancel)cancelTrigger();else if(down)held=true;else releaseRail()},
  jump:requestJump,dash:requestDash,fang:quickFang,hook:clickHook,cancelHook:()=>hook(false),
  swap(){cycleWeapon(1)},
  toggleMap,mapVisible:()=>showMap
@@ -8630,7 +8733,7 @@ function loop(time){
  else{
   const drawn=world();
   if(invitePending)updateInviteBanner();
-  if(drawn&&!arenaWaiting())resolution.sample(performance.now()-began,interval)
+  if(drawn&&!arenaWaiting())resolution.sample(performance.now()-began,interval,look===0&&!me.finish)
  }
  requestAnimationFrame(loop)
 }

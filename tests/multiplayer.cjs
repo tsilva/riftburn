@@ -560,6 +560,43 @@ require('./simulation.cjs')(`
 require('./simulation.cjs')(`
  startMatch();room={ready:true};
  arena.roster('self',[['other',{suit:2,nickname:'RUBY'}]]);
+ const shooter=players.find(q=>q.peer==='other');
+ players=[me,shooter];
+ spawn(me,{x:6.5,y:1.5});takeWeapon(me,3);
+ const ready=()=>{
+  spawn(shooter,{x:3.5,y:1.5});takeWeapon(shooter,3);
+  shooter.cool=0;shooter.ammo[3]=3;rails=[];
+ };
+ ready();
+ // A tap between samples still sends down then up, with the original aim.
+ mouse=held=true;me.angle=.25;look=.1;mouse=false;releaseRail();
+ me.angle=-1;look=-.2;
+ const down=arena.controls(),up=arena.controls();
+ assert.equal(down[6],1);assert.equal(up[6],0);
+ assert.deepEqual(up.slice(3,5),[.25,.1]);
+ assert(!arena.railEdge(up));
+ arena.input('other',down);arena.input('other',up);
+ arena.input('other',[0,0,0,-1,-.2,3,1,0]);
+ remote(shooter,.01);
+ assert.equal(rails.length,1);assert.equal(rails[0].slope,.1);
+ assert.equal(rails[0].dx,cos(.25));assert.equal(shooter.angle,-1);
+ remote(shooter,.01);assert(shooter.charge>0);
+ // Let the client see a second press before it samples the first release.
+ mouse=held=true;arena.controls();mouse=false;releaseRail();mouse=held=true;
+ assert.equal(arena.controls()[6],0);assert.equal(arena.controls()[6],1);
+ mouse=false;releaseRail();cancelTrigger();
+ assert.equal(arena.controls()[6],-1);
+ for(const cancel of [[0,0,0,0,0,3,-1,0],[0,0,4,0,0,3,0,0],[0,0,0,0,0,1,0,0]]){
+  ready();arena.input('other',down);remote(shooter,.01);
+  arena.input('other',up);arena.input('other',cancel);remote(shooter,.01);
+  assert.equal(rails.length,0);assert(!shooter.railRelease)
+ }
+ console.log('Rail release survives a fast re-press and clears on cancel, pause or weapon change')
+`);
+
+require('./simulation.cjs')(`
+ startMatch();room={ready:true};
+ arena.roster('self',[['other',{suit:2,nickname:'RUBY'}]]);
  const snap=arena.snapshot();
  assert(arena.receive('self',{...snap,steepAim:undefined}));
  look=-maxSlope;assert.equal(arena.controls()[4],-.52);

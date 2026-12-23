@@ -643,6 +643,26 @@ test('all action edges and held-fire aim use the current 50 ms sample',t=>{
   assert.deepEqual(sent.at(-1),state);
 });
 
+test('rail edges bypass the normal sample interval but respect socket spacing',t=>{
+  const state=[0,0,0,0,0,3,0,0];
+  let samples=0;
+  const {link,sent}=controlsLink(()=>{samples++;return state.slice()},
+    {railEdge:previous=>previous[6]!==state[6]});
+  t.after(()=>link.leave());
+  link.update(0);
+  state[6]=1;
+  link.update(8);link.update(17);
+  assert.equal(samples,1);
+  link.update(25);
+  state[3]=.23;state[4]=.1;
+  link.update(46);
+  assert.equal(samples,2,'held aim keeps its normal cadence');
+  state[6]=0;
+  link.update(47);
+  assert.deepEqual(sent.map(row=>row[6]),[0,1,0]);
+  assert.deepEqual(sent.at(-1),state)
+});
+
 test('small turns coalesce across the yaw wrap, flicks and shots use exact aim',t=>{
   const state=[1,0,0,3.14,0,1,0,0];
   const {link,sent}=controlsLink(()=>state.slice());

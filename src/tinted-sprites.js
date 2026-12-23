@@ -18,6 +18,22 @@ function tintRamp(palette){
  return tones
 }
 
+// Keep the enamel loop separate from canvas allocation and wound painting.
+// Both solid and partly dyed pixels round only on the final channel write.
+function enamel(data,original,tones,indices){
+ const count=indices?indices.length:original.length/4;
+ for(let n=0;n<count;n++){
+  const i=(indices?indices[n]:n)*4;
+  const red=original[i],green=original[i+1],blue=original[i+2];
+  const chroma=blue-Math.max(red,green);
+  if(chroma<=6)continue;
+  const mix=Math.min(1,chroma/32),base=blue*3;
+  data[i]=red+(tones[base]-red)*mix;
+  data[i+1]=green+(tones[base+1]-green)*mix;
+  data[i+2]=blue+(tones[base+2]-blue)*mix
+ }
+}
+
 // Tint just the requested expression strip or body tile, never the full
 // player sheet for every color in a crowded match.
 export function tintedSprites(image,surface,height=image.height,width=image.width,top=0,left=0,columns=image.width/width){
@@ -25,18 +41,36 @@ export function tintedSprites(image,surface,height=image.height,width=image.widt
  // A body tile has 20,480 pixels. Store pixel indices rather than byte
  // offsets so each fits in 16 bits, including the bottom rows.
  const Index=width*height<=65536?Uint16Array:Uint32Array;
- const scratch=height===128?new Index(width*height):null;
+ const body=height===128;
+ // The four original helmets share one strip across all 32 pilot colors.
+ const helmets=height===40&&(width===320||width===120||width===80);
+ const scratch=body||helmets?new Index(width*height):null;
+ const capacity=body?96:helmets&&(width===320||image.width===120)?32:16;
  let output;
  return (palette,index=0,overlay)=>{
   const key=index+'/'+palette[0]+'/'+palette[1]+(overlay?'/'+overlay.key:'');
-  if(sheets.has(key))return sheets.get(key);
-  const row=surface(width,height);
+  const hit=sheets.get(key);
+  if(hit){
+   sheets.delete(key);sheets.set(key,hit);
+   return hit.canvas
+  }
+  // Suit tiles are copied into a finished pose or badge immediately.
+  // Keep active strides hot and reuse the oldest backing store.
+  let row;
+  if(sheets.size>=capacity){
+   const oldest=sheets.keys().next().value;
+   if(body||helmets)row=sheets.get(oldest);
+   sheets.delete(oldest)
+  }
+  const recycled=!!row;
+  row??=surface(width,height);
   // Multiple players can use the same stride in different colors. Reuse
   // the source pixels and dye mask, never the previous player's tint.
   let mask=masks.get(index);
   if(mask){
    masks.delete(index);masks.set(index,mask)
   }else{
+   if(recycled)row.clearRect(0,0,width,height);
    row.drawImage(image,left+index%columns*width,top+Math.floor(index/columns)*height,width,height,0,0,width,height);
    const pixels=row.getImageData(0,0,width,height),data=pixels.data;
    mask={pixels,original:data};
@@ -56,20 +90,11 @@ export function tintedSprites(image,surface,height=image.height,width=image.widt
   }
   const {pixels,indices,original}=mask,data=pixels.data;
   if(indices)data.set(original);
-  const tones=tintRamp(palette);
-  const count=indices?indices.length:data.length/4;
-  for(let n=0;n<count;n++){
-   const i=(indices?indices[n]:n)*4;
-   const blue=original[i+2],chroma=blue-Math.max(original[i],original[i+1]);
-   if(chroma<=6)continue;
-   const mix=Math.min(1,chroma/32),base=blue*3;
-   for(let j=0;j<3;j++)data[i+j]=original[i+j]+(tones[base+j]-original[i+j])*mix
-  }
+  enamel(data,original,tintRamp(palette),indices);
   // Mask the tinted copy only. The original stays clean for other pilots.
   overlay?.draw(pixels,index);
   row.putImageData(pixels,0,0);
-  if(sheets.size>=(height===128?96:16))sheets.delete(sheets.keys().next().value);
-  sheets.set(key,row.canvas);
+  sheets.set(key,row);
   return row.canvas
  }
 }

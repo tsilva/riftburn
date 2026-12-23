@@ -40,7 +40,7 @@ test('all chambers reuse the same hands, profiles, reloads and rocket',()=>{
  }
 });
 
-test('opening weapon and glove tints are reused on the first frame and follow the player color',()=>{
+test('all four starting suits can draw the pistol and railgun without a live pixel readback',()=>{
  testMap(0);
  let reads=0;
  const draw=createWeaponView((width,height)=>({
@@ -49,14 +49,21 @@ test('opening weapon and glove tints are reused on the first frame and follow th
  }),{});
  const g=new Proxy({},{get:()=>()=>{}});
  const player={gun:1,ammo:[0,20],burst:-1,immune:1};
- for(const color of ['#bf2200','#1594ee']){
-  const paint=[color,'#ffffff','#333333'];
-  const before=reads;
-  draw.prepare(1,paint);
-  assert.equal(reads,before+2);
+ const suits=['#bf2200','#1594ee','#aa0123','#9900ff'].map(color=>[color,'#ffffff','#333333']);
+ for(const paint of suits)draw.prepare(1,paint);
+ assert.equal(reads,20);
+ for(const paint of suits){
+  player.gun=1;
   draw(g,player,paint,158,0,320,313,1,()=>{});
-  assert.equal(reads,before+2)
+  player.gun=3;
+  draw(g,player,paint,158,0,320,313,1,()=>{});
+  draw(g,{...player,mag:[,,,0],cool:.5},paint,158,0,320,313,1,()=>{},3,undefined,1.5);
+  assert.equal(reads,20)
  }
+ draw.prepare(1,['#bf2200','#ffccee','#885555']);
+ assert.equal(reads,25);
+ draw.prepare(1,suits[0]);
+ assert.equal(reads,30)
 });
 
 test('each map ships transparent sprites for all poses, gear and projectiles',()=>{
@@ -1243,6 +1250,63 @@ test('a one-pixel armor seam keeps its contrast under blood without a silhouette
  assert.equal(sample(128,0x00ffffff),flat)
 });
 
+test('body tiles recycle cold canvases without bleeding into fresh crops or evicting active poses',()=>{
+ let created=0,cleared=0;
+ const tile=tintedSprites({width:800},()=>{
+  created++;
+  return {
+   canvas:{},clearRect(){cleared++;this.used=false},
+   drawImage(){assert(!this.used);this.used=true},
+   createImageData:()=>({data:new Uint8ClampedArray(4)}),
+   getImageData:()=>({data:new Uint8ClampedArray([10,30,145,255])}),
+   putImageData(){this.used=true}
+  }
+ },128,160,40);
+ const first=tile(suit,0);
+ for(let i=1;i<200;i++){
+  tile(suit,1+i%79,{key:i,draw(){}});
+  assert.equal(tile(suit,0),first)
+ }
+ assert.equal(created,96);
+ assert(cleared>0)
+});
+
+test('the original helmet strip reuses clean pixels across all pilot colors',()=>{
+ let reads=0;
+ const tile=tintedSprites({width:320},()=>({
+  canvas:{},drawImage(){},createImageData:()=>({data:new Uint8ClampedArray(4)}),
+  getImageData(){reads++;return {data:new Uint8ClampedArray([0,0,145,255])}},
+  putImageData({data}){this.canvas.red=data[0]}
+ }),40);
+ const colors=Array.from({length:32},(_,i)=>['#'+(16+i).toString(16)+'0000','#ffffff']);
+ const strips=colors.map(paint=>tile(paint));
+ for(const [i,strip] of strips.entries()){
+  assert.equal(strip.red,16+i);
+  assert.equal(tile(colors[i]),strip)
+ }
+ assert.equal(reads,1)
+});
+
+test('turn and profile strips reuse source rows and clear damage when a canvas is recycled',()=>{
+ for(const width of [80,120]){
+  let reads=0,created=0;
+  const tile=tintedSprites({width:200},()=>{
+   created++;
+   return {canvas:{},drawImage(){},clearRect(){},
+    getImageData(){reads++;return {data:new Uint8ClampedArray([0,0,145,255])}},
+    createImageData:()=>({data:new Uint8ClampedArray(4)}),
+    putImageData({data}){this.canvas.red=data[0]}
+   }
+  },40,width,0,width===120?80:0,1);
+  for(let i=0;i<32;i++){
+   const paint=['#'+(16+i).toString(16)+'0000','#ffffff'];
+   const damage=i<16?{key:1,draw({data}){data[0]=255}}:null;
+   assert.equal(tile(paint,i%8,damage).red,damage?255:16+i)
+  }
+  assert.equal(reads,8);assert.equal(created,16)
+ }
+});
+
 test('pilot masks preserve the silhouette and share clean source pixels across stages and arenas',t=>{
  const blood=createBlood(1,()=>0);
  let theme=0,reads=0;
@@ -1252,7 +1316,7 @@ test('pilot masks preserve the silhouette and share clean source pixels across s
  // Leave transparent gaps across every plate.
  for(let i=0;i<source.length;i+=3)source[i]=0;
  const tile=tintedSprites({width:800},()=>({
-  canvas:{},drawImage(){},
+  canvas:{},drawImage(){},clearRect(){},
   getImageData(){reads++;return {data:new Uint8ClampedArray(source.buffer.slice(0))}},
   createImageData(){return {data:new Uint8ClampedArray(source.byteLength)}},
   putImageData({data}){this.canvas.pixels=new Uint32Array(data.buffer.slice(0))}

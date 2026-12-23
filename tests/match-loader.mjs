@@ -123,7 +123,10 @@ test('opening preview uses the latest live camera and never publishes partial ce
  const run=new Function('assert','leave',`
   const level={id:0,starts:[{x:1,y:2}]},cells=[],me={peer:'local'},players=[me],layouts=[{theme:0}];
   const canvas={},ground=()=>0,spawnAngle=()=>0,look=.15,visibleGun=()=>1,palette=()=>[];
-  let g=canvas,activeLevel=level,probes=0,previews=0,framed=false,nextIn=0;
+  let g=canvas,activeLevel=level,probes=0,previews=0,framed=false,nextIn=0,primed=false;
+  function drawStatus(p,heat,prepareOnly){
+   assert.equal(p,me);assert(prepareOnly);assert(!level.cells);primed=true
+  }
   const resolution={value:.4,warmup(times){assert.equal(times.length,3)}};
   const room={ready:true,motion:{frame(){framed=true}}};
   const standings=()=>players,leaderboard=()=>{},drawWeapon={prepare(){}};
@@ -137,11 +140,34 @@ test('opening preview uses the latest live camera and never publishes partial ce
   }
   ${prepare}
   return prepareView(level,cells,{}).then(()=>{
-   assert.equal(g,canvas);assert.equal(probes,3);assert.equal(previews,leave?0:1)
+   assert.equal(g,canvas);assert.equal(probes,3);assert.equal(previews,leave?0:1);assert.equal(primed,!leave)
   })
  `);
  await run(assert,false);
  await run(assert,true)
+});
+
+test('solo warmup prepares spawn routes, portraits and weapons only for the active level',async()=>{
+ const source=readFileSync('src/game.js','utf8');
+ const prepare=source.slice(source.indexOf('async function prepareView('),source.indexOf('async function prepareScenery('));
+ const run=new Function('leave',`
+  const level={id:4,starts:['start']},layouts={4:{theme:4}},room=null,offline=true,viewPrepared=true;
+  const colors=['a','b','c','d'],prepared=[];
+  let activeLevel=level;
+  const pilotRow=(color,id)=>prepared.push([color,id]);
+  const walkCosts=(spawn,reverse)=>prepared.push([spawn,reverse]);
+  const capacities=[0,50],arsenal=[null,{magazine:10}];
+  const drawStatus=(p,heat,warm)=>prepared.push([p.ammo[1],p.mag[1],heat,warm]);
+  const drawWeapon={prepare(gun,color){prepared.push([gun,color])}};
+  const yieldPaint=async()=>{if(leave&&prepared.length===5)activeLevel=null};
+  const drawFighter={prepare(sprite,theme){prepared.push([sprite,theme])}};
+  ${prepare}
+  return prepareView(level,[],{enemy:p=>p.angle}).then(()=>prepared)
+ `);
+ const first=[['start',true],['a',0],[1,'a'],['b',1],[1,'b']];
+ const views=Array.from({length:9},(_,i)=>[i*Math.PI/8,4]);
+ assert.deepEqual(await run(false),[...first,['c',2],[1,'c'],['d',3],[1,'d'],[50,10,false,true],...views]);
+ assert.deepEqual(await run(true),first)
 });
 
 test('only three slow startup probes lower the initial floor to 25%',async()=>{
@@ -368,6 +394,61 @@ test('spare a missed refresh on fast displays without downscaling idle tabs',asy
  assert.equal(scale.value,.4,'A nearly doubled pixel count would miss the next refresh');
  run(12,3,120);
  assert.equal(scale.value,.55)
+});
+
+test('a short burst of expensive tilted frames at 60 Hz lowers only the larger scene sizes',async()=>{
+ const {renderScale}=await import('../src/render-scale.js');
+ const scale=renderScale();
+ function turn(frames){
+  for(let i=0;i<12;i++){
+   const tilted=i>=12-frames;
+   scale.forView(tilted);
+   scale.sample(tilted?18:6,1000/60,!tilted)
+  }
+ }
+ turn(2);assert.equal(scale.value,2/3);
+ turn(3);assert.equal(scale.value,.55);
+ turn(3);assert.equal(scale.value,.4);
+ turn(3);assert.equal(scale.value,.4)
+});
+
+test('high refresh detail leaves room for bursts without reacting to a single slow pose',async()=>{
+ const {renderScale}=await import('../src/render-scale.js');
+ const scale=renderScale();
+ const run=ms=>{for(let i=0;i<12;i++)scale.sample(ms(i),1000/120)};
+ run(i=>i===6?11:6);
+ assert.equal(scale.value,2/3);
+ run(i=>i%4===2?9:6);
+ assert.equal(scale.value,.55);
+ run(i=>i%4===2?9:6);
+ assert.equal(scale.value,.4);
+ run(()=>3.8);
+ assert.equal(scale.value,.4);
+ run(()=>3);
+ assert.equal(scale.value,.55)
+});
+
+test('level play reserves time for the very first tilted view without degrading fast cameras',async()=>{
+ const {renderScale}=await import('../src/render-scale.js');
+ const scale=renderScale();
+ function level(n,ms){
+  for(let i=0;i<n;i++){scale.forView(false);scale.sample(ms,8.33,true)}
+ }
+ level(12,5.6);
+ assert.equal(scale.value,2/3);
+ assert.equal(scale.forView(true),.55);
+ for(let i=0;i<20;i++){
+  scale.sample(5.6,8.33);
+  level(1,5.6);
+  assert.equal(scale.forView(true),.55)
+ }
+ level(144,1);
+ const promoted=scale.value;
+ assert(promoted>.55);
+ assert.equal(scale.forView(true),promoted);
+ const fast=renderScale();
+ for(let i=0;i<60;i++)fast.sample(2,8.33,true);
+ assert.equal(fast.forView(true),1)
 });
 
 test('a missed refresh stays in the fast display budget for the rest of the window',async()=>{

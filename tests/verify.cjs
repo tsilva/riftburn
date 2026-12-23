@@ -363,13 +363,18 @@ require('./simulation.cjs')(`
  const statusCanvas={width:2111,height:201,addEventListener(type,fn){assert.equal(type,'contextrestored');restore=fn},getContext:()=>bar};
  const statusHeight=()=>50,collectibles={},rect=()=>{},glow=()=>{},scenery={drawMeters(){}};
  ${source.slice(source.indexOf('let statusStrip,'),source.indexOf('function drawResults('))}
- panel={paintStatus(){},portrait(){},grapnel:[]};
+ let strips=0,portraits=0;
+ const pilotRow=()=>{portraits++};
+ panel={paintStatus(){strips++},portrait(){},grapnel:[]};
  const draws=(expected=1,showHeat=true)=>{
   const before=frames;drawStatus(me,showHeat);
   assert.equal(frames-before,expected)
  };
- Object.assign(me,{suit:0,burst:0,angle:0,gun:1,mag:[0,5]});
- draws();draws(0);
+ Object.assign(me,{peer:'local',suit:0,burst:0,angle:0,gun:1,mag:[0,5]});
+ const previous=g;
+ drawStatus(me,false,true);
+ assert.equal(g,previous);assert.equal(frames,0);assert.equal(portraits,1);
+ draws();draws(0);assert.equal(strips,1);
  statusWidth=3024;draws();draws(0);
  assert.deepEqual(statusStrip.canvas,{width:3024,height:288});
  statusWidth=2111;draws();draws(0);
@@ -1066,7 +1071,16 @@ require('./simulation.cjs')(`
  const surface=()=>({}),scenery={depthLookup:()=>null};
  ${lightingSource}
  ${source.slice(source.indexOf('let frame,depth'),source.indexOf('// Art follows activation'))}
- resolution={value:.4};
+ resolution={forView:()=>.4};
+ // Enter every sky row from both directions, including exact boundaries.
+ // Cached neighbours must round identically to a fresh projection.
+ for(const sign of [-1,1])for(let i=0;i<256;i++){
+  const edge=Math.tan((216-i)/138);
+  for(const delta of [-.0001,-1e-13,0,1e-13,.0001]){
+   const altitude=edge+sign*delta;
+   assert.equal(skyRow(altitude),clamp(floor(216-138*Math.atan(altitude)),0,255))
+  }
+ }
  ${source.slice(source.indexOf('const testColor='),source.indexOf('function drawBadges'))}
  ${source.slice(source.indexOf('let lavaSea,'),source.indexOf(' g=scene;'))}
  }

@@ -737,13 +737,17 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
  return {x,y}
 }
 export function createWeaponView(surface,collectibles,bronze,slamFlame){
- let active,color,tinted,firing=false;
+ let active,firing=false;
+ // Solo can start in any of four suits. Bound the cache across online matches.
+ const suits=new Map();
  const advanceArrival=createArrivalMotion(),advancePickup=createPowerMotion(surface);
  const advanceSupply=createSupplyMotion(collectibles);
  const advance=createStride(),advanceFlight=createAirMotion(),advanceSwitch=createSwitchMotion();
  function painter(weapon,palette){
-  if(color!==palette[0]){
-   color=palette[0];tinted=new WeakMap()
+  let tinted=suits.get(palette);
+  if(!tinted){
+   if(suits.size===4)suits.delete(suits.keys().next().value);
+   suits.set(palette,tinted=new WeakMap())
   }
   return function paint(source){
    if(source===equipment[3].hand)return source;
@@ -894,9 +898,13 @@ export function createWeaponView(surface,collectibles,bronze,slamFlame){
   const weapon=equipment[gun],paint=painter(weapon,palette);
   if(bronze)prepareSleeve();
   paint(weapon.hand);
-  if(gun===3)paint(weapon.reload[5]);
-  if(gun===5)paint(weapon.leftHand);
-  if(gun===1||weapon.blade)paint(weapon.reload[0])
+  // Both grips are shared by weapon switches and the railgun. Its barrel
+  // is untinted, but the first reload also needs the hand holding a cell.
+  paint(weapon.reload[5]);
+  paint(weapon.reload[0]);
+  paint(weapon.reload[ammoHands[3]]);
+  if(!weapon.blade)paint(weapon.reload[ammoHands[gun]]);
+  if(gun===5)paint(weapon.leftHand)
  };
  return drawWeapon
 }

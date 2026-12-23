@@ -185,8 +185,11 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,f
         retryOnReturn=false;open();return;
       }
       if(!ready||socket.readyState!==1||socket.bufferedAmount>4096)return;
-      // The tab may stop getting animation frames as soon as it hides.
-      if(time-last<50&&!api.hidden())return;
+      // Sample rail trigger edges early, without consuming other latched
+      // controls on every frame. Leave room for the arena's 15 ms guard.
+      // A hidden tab may not get another animation frame to cancel fire.
+      if(time-last<50&&!api.hidden()&&
+         (time-sent<20||!api.railEdge?.(previous)))return;
       last=time;
       const input=api.controls();
       // Consume taps during death or intermission, but never replay them.
