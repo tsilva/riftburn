@@ -191,8 +191,8 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
  // Barrel tips in the Meridian atlas, in windup, contact, recoil and hurt order.
  // In the rear view the rifle is hidden behind the coat.
  const rifle=[
-  [null,null,null,[107,62]],[[107,70],[108,38],[110,55],[110,58]],
-  [[107,71],[111,39],[110,58],[110,60]],[[102,70],[108,42],[105,58],[104,58]]
+  [null,null,null,[82,68]],[[129,71],[128,55],[129,60],[128,57]],
+  [[125,70],[124,55],[125,60],[124,57]],[[127,67],[125,56],[126,59],[125,57]]
  ];
  // Match the sprite's half-turn, mirror and pitch in the camera plane.
  function laserOrigin(p,img,height,{cs,sn,c,s},tip=img.muzzle){

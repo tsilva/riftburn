@@ -27,7 +27,25 @@ test('all newer enemies have 59 distinct silhouettes in the shipped WebPs',t=>{
  for(const sheet of ['mint','orchard','meridian']){
   const {enemies}=arenas.find(arena=>arena.sheet===sheet);
   const pixels=execFileSync(decoder,['src/'+sheet+'-enemies.webp','-depth','8','rgba:-'],{maxBuffer:32e6});
-  checkSilhouettes(pixels,enemies)
+  checkSilhouettes(pixels,enemies);
+  // Check the actual focus on every painted front pose before rendering
+  // a flash. A synthetic marker alone wouldn't catch a shifted drawing.
+  const id=arenas.findIndex(arena=>arena.sheet===sheet);
+  const {enemy}=mapSprites(id,{}, {},surface);
+  for(const tier of [3,5])for(const state of [
+   ...Array.from({length:8},(_,i)=>({anim:i/2})),{windup:.2},{burst:.095},{burst:-.05},{hurt:.1}
+  ]){
+   const img=enemy({angle:0,x:0,y:0,anim:0,burst:-1,immune:0,...state},{x:1,y:0},tier);
+   if(!img.muzzle)continue;
+   const [x,y]=img.muzzle;
+   const pixel=(u,v)=>((img.y+v)*3200+img.x+u)*4;
+   assert.equal(pixels[pixel(x,y)+3],255, sheet+' muzzle outside body');
+   if(img.frame===11){
+    const i=pixel(x,y);
+    assert(pixels[i+1]>175,sheet+' flash misses highlight');
+    for(let u=135;u<160;u++)assert.equal(pixels[pixel(u,y)+3],0,'side barrel in frontal pose')
+   }
+  }
  }
 });
 
@@ -61,7 +79,7 @@ test('Parallax sights follow the painted rifle and converge on the simulated sho
  const tracking=shot(Math.PI,.75),locked=shot(Math.PI,.3);
  const muzzle=tracking.lights[0];
  assert.equal(muzzle.frame,0);
- assert(Math.abs(muzzle.y+.005)<1e-6&&Math.abs(muzzle.z-.785)<1e-6);
+ assert(Math.abs(muzzle.y-.025)<1e-6&&Math.abs(muzzle.z-.595)<1e-6);
  assert.equal(locked.lights[0].frame,7);
  assert(locked.lines[0].alpha>tracking.lines[0].alpha);
  assert(locked.lines.some((line,i)=>i&&line.last!==locked.lines[i-1].pt));
@@ -70,13 +88,13 @@ test('Parallax sights follow the painted rifle and converge on the simulated sho
   assert(Math.hypot(pt.X-last.X,pt.Y-last.Y)<=5.001)
  }
  const hit=shot(Math.PI,-.04);
- assert(Math.abs(hit.lights[0].y+.045)<1e-6&&Math.abs(hit.lights[0].z-.795)<1e-6);
+ assert(Math.abs(hit.lights[0].y-.045)<1e-6&&Math.abs(hit.lights[0].z-.575)<1e-6);
  assert.equal(hit.lights.length,1,'no impact sprite on the camera');
  assert(hit.lines.every((line,i)=>!i||line.last===hit.lines[i-1].pt));
  assert(Math.abs(hit.lines.at(-1).x-.28)<1e-6);
  for(const sign of [-1,1]){
   const side=shot(sign*Math.PI/2,-.04);
-  assert(Math.abs(side.lights[0].y-sign*.315)<1e-6);
+  assert(Math.abs(side.lights[0].y-sign*.445)<1e-6);
   const end=side.lines.at(-1);
   assert(Math.abs(end.x-2)<1e-6&&end.y===sign*2&&end.z===.54)
  }
@@ -129,7 +147,8 @@ test('frontal gun flashes end at the bore and leave the side views alone',()=>{
   const pixels=new Uint32Array(160*128);
   pixels[y*160+tail]=0xff112233;
   poseEnemy(img,id,pixels,scratch);
-  assert.equal(pixels[y*160+tail],0);
+  // The new front-facing paintings need no erasure around the barrel.
+  assert.equal(pixels[y*160+tail],id>=3?0xff112233:0);
   assert.equal(pixels[y*160+x],0xffedffff);
   for(const side of [-1,1]){
    const profile=enemy(actor,{x:0,y:side},tier);
@@ -156,10 +175,11 @@ test('front barrels stay foreshortened from approach through recovery, including
    assert.equal(img.frame,frame);
    assert.equal(img.flip,turn>0);
    const [x,y]=img.muzzle;
-   assert(Math.abs(x-80)<=(tier===3?11:26),'bore stays at the grip');
+   assert(Math.abs(x-80)<=(tier===3?11:id===3?29:26),'bore stays at the grip');
    const pixels=new Uint32Array(160*128),tail=0xff112233;
    const edge=id===0?122:id===5?102:115;
-   pixels.fill(tail,y*160+edge,y*160+140);
+   if(id<3)pixels.fill(tail,y*160+edge,y*160+140);
+   else for(let j=y-2;j<=y+2;j++)pixels.fill(0xffaa9933,j*160+x-2,j*160+x+3);
    const project=poseEnemy(img,id,pixels,scratch);
    const [u,v]=project(x,y);
    assert(pixels[v*160+Math.round(u)]>>>24);

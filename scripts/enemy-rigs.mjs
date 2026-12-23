@@ -1,25 +1,11 @@
 import {chestDrop} from '../src/enemy-motion.js';
 
-// Each part is a hard cut from a painting. The hip line separates the
-// planted and swinging feet. The other cuts start at the shoulder and
-// follow the inside edges of the two arms, tools or wings in each view.
-// [hip, shoulder, left edges, right edges, lower limit of the sleeve]
-const cuts={
- clink:           [107,94,[60,62,63,59,61],[100,112,118,101,99],122],
- striker:         [84,44,[65,70,72,61,58],[102,111,113,99,99],94],
- scrivener:       [91,53,[57,63,62,58,56],[88,90,90,89,93],79],
- tally:           [75,58,[64,74,78,72,64],[96,108,106,94,96],68],
- mintmaster:      [96,46,[53,62,67,61,56],[94,96,98,93,97],89],
- pip:             [108,99,[61,66,72,65,63],[99,101,99,99,97],122],
- tine:            [86,67,[63,65,64,60,62],[98,103,103,105,98],123],
- grafter:         [91,59,[64,63,67,66,63],[94,94,94,94,96],86],
- vesper:          [83,56,[76,78,84,86,76],[84,92,102,104,84],83],
- 'the-widow':     [92,48,[59,60,63,60,59],[94,98,98,96,99],89],
- tick:            [104,90,[64,67,65,65,65],[100,109,115,98,98],122],
- pendulum:        [79,42,[60,73,81,62,57],[108,108,106,97,96],76],
- parallax:        [94,56,[64,64,67,65,65],[81,83,83,84,85],74],
- orrery:          [80,62,[60,60,60,60,60],[100,100,100,100,100],90],
- 'the-astronomer':[90,53,[61,62,63,63,62],[97,99,97,99,98],87]
+// Start of the moving feet or hem. Keep the heavy tools and weapons
+// with their hands above this line, including in the side views.
+const hips={
+ clink:101,striker:94,scrivener:94,tally:75,mintmaster:100,
+ pip:103,tine:89,grafter:96,vesper:83,'the-widow':96,
+ tick:100,pendulum:85,parallax:96,orrery:80,'the-astronomer':94
 };
 const W=160,H=128;
 const {sin,cos,round,min,max,abs}=Math;
@@ -64,12 +50,33 @@ function satellites(dst,phase,col){
  }
 }
 
+// A cut through an overlapping limb can leave a few disconnected
+// texels. Only walking bodies are contiguous. Keep satellites, impact
+// effects and fragments from the separate attack and death drawings.
+function connectedBody(dst){
+ const seen=new Uint8Array(dst.length);
+ let body=[];
+ for(let i=0;i<dst.length;i++){
+  if(!visible(dst[i])||seen[i])continue;
+  const part=[i];
+  seen[i]=1;
+  for(const p of part)for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
+   const j=p+x+y*W;
+   if(!seen[j]&&visible(dst[j])){part.push(j);seen[j]=1}
+  }
+  if(part.length>body.length)body=part
+ }
+ const result=blank();
+ for(const p of body)result[p]=dst[p];
+ return result
+}
+
 function pose(cells,name,col,key){
- const [hip,shoulder,left,right,end]=cuts[name];
+ const hip=hips[name];
  const wind=key===(col?4:6),strike=key===(col?5:7),recoil=!col&&key===8;
  if(!col&&(wind||strike))return cells[strike?6:5];
  const src=cells[recoil?6:col],dst=blank();
- const flight=name==='tally'||name==='vesper',crawl=hip>=104;
+ const flight=name==='tally'||name==='vesper',crawl=hip>=100&&name!=='mintmaster';
  const walk=key<4,beat=[0,1,0,-1][key];
  // Pass, plant, pass, plant. In profile the far leg travels behind
  // the cloak. In front the raised boot breaks the line of the hem.
@@ -80,63 +87,67 @@ function pose(cells,name,col,key){
   satellites(dst,[0,.49,1.04,1.57,1.86,.24,.83,1.31,1.73,.74][key],col);
   return dst
  }
- const chain=name==='pendulum'?[47,55,71,113,116][col]:0;
- const wing=flight?(walk?[-.24,-.65,.18,.62][key]:swing*.77):0;
- const split=col===2&&name==='parallax'?77:80;
- const rear=col===2||col===3;
- const sleeve=rear&&!flight&&!crawl&&name!=='tine';
- const armL=sleeve?left[col]-12:left[col],armR=right[col];
- const rifle=name==='parallax'||name==='scrivener';
- const start=flight?20:rifle?45:shoulder;
- const robe=hip>=90&&!crawl;
- function part(x,y){
-  if(chain&&col===2&&x<74&&y>=88)return 3;
-  if(chain&&((x-chain)**2+(y-104)**2<=14**2||y>69&&y<=94&&abs(x-chain)<5))return 3;
-  if(y>=start&&y<end){
-   if(x<armL)return -1;
-   if(x>armR)return 1
-  }
-  if(y>=hip)return x<split?-2:2;
-  return 0
- }
- const side=col===2?1:col%2?.67:0;
  const crouch=chestDrop(col,key);
- // Leave an overlap at the joints. The chest covers the tops of the
- // boots and the sleeves cover their attachment to the chest.
+ if(flight){
+  // Separate the wing roots from the eye and the hanging scales.
+  // In profile both moth wings sweep behind the same shoulder.
+  const scales=name==='tally';
+  const pivot=(scales?[80,87,97,82,80]:[80,94,112,112,80])[col];
+  const shoulder=scales?51:45;
+  const flap=walk?[-.16,-.51,.12,.43][key]:swing*.49;
+  function wing(x,y){
+   if(scales)return y<58&&abs(x-pivot)>18;
+   const near=col===2||col===3;
+   if(!near&&y<39&&abs(x-pivot)<=23)return false;
+   if(near)return x<pivot-5&&y<65-.7*(x-70);
+   return y<83&&abs(x-pivot)>(y<35?15:7+max(0,y-54)*.35)
+  }
+  for(const sign of [-1,1]){
+   const root=pivot+sign*(scales?19:8);
+   stamp(dst,src,(x,y)=>wing(x,y)&&(x-pivot)*sign>0,root,shoulder,sign*flap,0,crouch)
+  }
+  stamp(dst,src,(x,y)=>!wing(x,y)||abs(x-pivot)<(scales?22:11),0,0,0,0,crouch);
+  return connectedBody(dst)
+ }
+ // The ball follows the wrist. Its radius and attachment point change
+ // as the foreshortened chain passes in front of the near leg.
+ const chain=name==='pendulum'&&!recoil&&[
+  [43,105,17,75],[56,105,18,74],[75,105,19,74],[119,101,15,76],[124,103,15,77]
+ ][col];
+ function weight(x,y){
+  if(!chain)return false;
+  const [u,v,r,top]=chain;
+  return (x-u)**2+(y-v)**2<=r*r||y>=top&&y<v&&abs(x-u)<=6
+ }
+ // Turn the visible weapon as one piece with the grip, leaving an
+ // overlap at the wrist. The rear view hides the tip under the cloak.
+ const rifle=col>0&&col<4&&(name==='parallax'||name==='scrivener');
+ const grip=name==='parallax'?[0,86,87,99][col]:[0,95,96,98][col];
+ const tool=(x,y)=>rifle&&x>grip&&y>=48&&y<=78;
+ const split=col===2&&name==='parallax'?77:80;
+ const robe=hip>=94&&!crawl&&name!=='striker';
+ const side=col===2?1:col%2?.67:0;
+ // Overlap the two halves under the belt. Keep a bridge of cloth
+ // between the feet so a long robe never opens into a transparent slit.
  for(const sign of [-1,1]){
   const lead=sign*swing,up=walk&&lead>0;
-  const lift=up?(beat?3:8):0;
-  const dx=flight?sign*open*5:sign*(open*3+side*swing*4)*(robe?.56:1);
-  stamp(dst,src,(x,y)=>part(x,max(y,hip))===2*sign&&part(x,y)!==3&&y>=hip-7,split+sign*16,hip,
-   flight?sign*swing*.26:-sign*open*.13,dx,flight?-4+lead*4:-lift)
+  const lift=up?(beat?3:crawl?4:7):0;
+  const dx=sign*(open*2+side*swing*3)*(robe?.5:1);
+  stamp(dst,src,(x,y)=>!weight(x,y)&&y>=hip-6&&(x-split)*sign>=-4,
+   split+sign*16,hip,-sign*open*(crawl?.28:.12),dx,-lift)
  }
- // Keep a backing layer under the moving joints. Take the apron,
- // shoulder caps and inner sleeves from the same unmodified drawing.
- stamp(dst,src,(x,y)=>{
-  if(chain&&part(x,y)===3&&y>78)return false;
-  if(y>=hip+7)return robe&&y<111&&abs(x-80)<13;
-  if(y<start||y>=end||part(x,y)===0)return true;
-  if(rifle&&x>armR)return x<=armR+4;
-  if(flight)return x>armL-4&&x<armR+4;
-  return y<start+6||y>=end-4||x>armL-10&&x<armR+10
- },0,0,0,0,crouch);
- for(const sign of [-1,1]){
-  const pivot=sign<0?armL:armR,lead=sign*swing;
-  const angle=flight?sign*wing:crawl?-sign*(open*.32+lead*.21):
-   -sign*(open*.16+lead*.17);
-  const lift=flight?0:crawl?max(0,lead)*6:lead*3+open*3;
-  stamp(dst,src,(x,y)=>part(x,y)===sign,pivot,shoulder,angle,
-   -sign*2+side*(strike?3:wind?-3:0),crouch-lift)
+ stamp(dst,src,(x,y)=>!weight(x,y)&&(!tool(x,y)||x<=grip+4)&&(y<hip+(crawl?0:5)||robe&&y<113&&abs(x-80)<12),0,0,0,0,crouch);
+ if(rifle){
+  const pitch=wind?.13:strike?-.13:swing*.07;
+  stamp(dst,src,tool,grip,67,pitch,0,crouch)
  }
- // Vesper folds both wings behind its narrow thorax. Preserve the
- // antennae and face even when the tips meet above the head.
- if(name==='vesper')stamp(dst,src,(x,y)=>x>=armL&&x<=armR&&y<hip,0,0,0,0,crouch);
  if(chain){
-  // The weight hides part of the near shin in profile.
-  if(col===2)stamp(dst,src,(x,y)=>x>=86&&y>=78,0,0,0,-12,0);
-  stamp(dst,src,(x,y)=>part(x,y)===3,chain,69,-.59*swing,0,crouch)
+  const [u,,,top]=chain;
+  // Continue the hidden boot behind the swinging weight.
+  if(col===1||col===2)stamp(dst,src,(x,y)=>x>=86&&y>=84&&weight(x-25,y),0,0,0,-25,0);
+  stamp(dst,src,weight,u,top,-.53*swing,0,crouch)
  }
- return dst
+ return connectedBody(dst)
 }
 
 // Knees give way, the upper body drops behind the wreck, then chunks
@@ -144,7 +155,7 @@ function pose(cells,name,col,key){
 function collapse(cells,name,col,stage){
  const body=cells[col],wreck=cells[7],dst=blank();
  if(stage===4)return wreck;
- const hip=cuts[name][0],height=122-hip;
+ const hip=hips[name],height=122-hip;
  const offset=[0,5,9,-6,-3][col];
  if(stage===0){
   stamp(dst,body,(x,y)=>y>=hip,0,0,0,0,0);
