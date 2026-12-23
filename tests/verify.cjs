@@ -1051,6 +1051,9 @@ require('./simulation.cjs')(`
  const point=starts[0],angle=spawnAngle(point);
  spawn(me,{x:point.x+2*cos(angle),y:point.y+2*sin(angle)});
  me.angle=angle+Math.PI+.18;
+ const arrivals=Array.from({length:13},(_,i)=>riftSurface({rift:{point,remaining:riftTime*(1-i/12)}}));
+ assert.deepEqual(arrivals.map(r=>r.anim),[0,0,0,0,.5,1,1.5,2,2.5,3,3.5,4,4]);
+ assert.equal(arrivals.at(-1).open,0);
  const foe=players[1];foe.dead=riftTime/2;
  for(const [height,pitch] of [[0,0],[1.3,-.82],[4,-2.1]]){
   cameraZ=ground(point.x,point.y)+height;look=pitch;

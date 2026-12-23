@@ -19,7 +19,7 @@ function pickupPose(gun,side,age,kind,weight){
  const gain=1.1-.29*weight;
  const t=age-(dual&&side<0?lag[kind]:0);
  const p=(a,b,c,d)=>motionRamp(t,a,b,c,d);
- let x=0,y=0,roll=0,depth=1,hand=0,fist=0,gx=0,gy=0,tilt=0,size=1,power=0;
+ let x=0,y=0,roll=0,depth=1,hand=0,fist=0,gx=0,gy=0,tilt=0,power=0;
  if(kind==='BERSERK'){
   // Fingers close before the heavy downward punch.
   const pull=p(0,.14,.18,.27),hit=p(.18,.265,.27,.46),bounce=p(.28,.39,.39,.59);
@@ -27,7 +27,7 @@ function pickupPose(gun,side,age,kind,weight){
   roll=.29*pull-.19*hit+.055*bounce;depth+=.084*pull-.15*hit+.045*bounce;
   hand=p(.005,.15,.29,.51);fist=motionRise(t,.135,.18);
   gx=-124+38*pull+62*hit;gy=73-150*hand+62*hit;tilt=.12*pull+.65*hit-.33*(1-hand);
-  size=1.02+.22*fist;power=.56*pull+hit+.37*bounce;
+  power=.56*pull+hit+.37*bounce;
   if(dual)x=side*(38*pull-15*hit+7*bounce);
  }else if(kind==='OVERDRIVE'){
   // Ratchet twice, transferring the force from glove to receiver.
@@ -45,7 +45,7 @@ function pickupPose(gun,side,age,kind,weight){
   x=47*lift+16*draw;y=15*lift-17*draw;roll=.5*lift-.12*draw;depth+=-.13*lift+.1*draw;
   hand=p(.005,.21,.4,.66);fist=close;
   gx=-165+52*lift+100*draw;gy=66-119*hand-21*lift+41*draw;tilt=-.37*lift+.61*draw;
-  size=.91+.34*draw;power=.36*lift+.9*draw;
+  power=.36*lift+.9*draw;
   if(dual){x=side*(61*lift-9*draw);roll*=side}
  }else if(kind==='PHANTOM'){
   // Open, disappear in bands and reform from the wrist.
@@ -61,7 +61,7 @@ function pickupPose(gun,side,age,kind,weight){
   x=-34*flick+87*run-16*snap;y=-8*flick+34*run-10*snap;
   roll=-.28*flick+.57*run-.17*snap;depth+=.06*flick-.24*run+.06*snap;
   hand=p(.055,.175,.184,.366);fist=1;
-  gx=-182+113*hand-31*snap;gy=65-117*hand;tilt=.37*hand-.48*snap;size=1.09;
+  gx=-182+113*hand-31*snap;gy=65-117*hand;tilt=.37*hand-.48*snap;
   power=.36*flick+.88*run+.35*snap;
   if(dual){x=side*(-10*flick+69*run-7*snap);roll*=side}
  }else{
@@ -80,7 +80,7 @@ function pickupPose(gun,side,age,kind,weight){
   if(kind==='BERSERK')roll*=side;
  }
  if(blade){x*=.79;roll*=.72;gx+=hand*(kind==='OVERDRIVE'?53:kind==='FROSTBITE'?61:-10)}
- return {x:x*gain,y:y*gain,roll:roll*gain,depth:1+(depth-1)*gain,hand,fist,gx,gy,tilt,size,power:Math.min(1,power)}
+ return {x:x*gain,y:y*gain,roll:roll*gain,depth:1+(depth-1)*gain,hand,fist,gx,gy,tilt,power:Math.min(1,power)}
 }
 
 // Reuse one transparent layer for the hands. Tinting and refraction must
@@ -137,6 +137,16 @@ export function createPowerMotion(surface){
  }
 }
 
+// Crystal growth, a split face, then two chips and a scattering of frost.
+// Coordinates are fixed to the screen so the lit edge always faces up.
+const frostChips=[
+ [[-3,1,0,-5,1,2],[0,-5,4,0,1,2]],
+ [[-5,2,-2,-11,1,4],[-2,-11,5,-2,1,4]],
+ [[-5,2,2,-18,0,5],[2,-18,6,-3,0,5],[-5,2,-9,-4,-4,-2]],
+ [[-6,1,-2,-8,0,4],[2,-15,6,-4,1,1],[-4,-10,2,-19,0,-11]],
+ [[-8,3,-4,-5,-3,4],[4,-11,9,-6,4,-3],[-4,-10,0,-14,-1,-9]],
+ [[-9,5,-6,0,-5,5],[7,-6,11,-4,8,-2],[1,-10,4,-12,2,-9]]
+];
 // All particle paths use the gesture clock, never simulation randomness.
 function pickupEffects(g,kind,color,t,gun,pose,tips){
  const {sin,cos,PI}=Math,dual=gun===5;
@@ -215,12 +225,17 @@ function pickupEffects(g,kind,color,t,gun,pose,tips){
    if(!hold||u===1)continue;
    for(let i=0;i<18;i++){
     const a=i*2.4,r=12+(i*11%23)+u*(95+i*7%61);
-    const length=hold*(8+i%6*4)*(1-u),w=5*(1-u);
-    g.save();g.translate(tip.x+cos(a)*r,tip.y+50+sin(a)*r+u*u*86);
-    g.rotate(a+u*5);g.globalAlpha=hold*(1-u*u);
-    for(const side of [-1,1]){
-     g.fillStyle=side<0?'#1987ee':'#cdf9ff';
-     g.beginPath();g.moveTo(0,0);g.lineTo(0,w*side);g.lineTo(length,0);g.fill()
+    const frame=u?Math.min(5,3+Math.floor(u*3)):Math.floor(hold*2);
+    const x=Math.round(tip.x+cos(a)*r),y=Math.round(tip.y+50+sin(a)*r+u*u*86);
+    g.save();g.translate(x,y);g.globalAlpha=hold*(1-u*u);
+    const dir=i%2?1:-1;
+    for(const [j,[x1,y1,x2,y2,x3,y3]] of frostChips[frame].entries()){
+     g.fillStyle=j===0?'#1987ee':j===1?'#cdf9ff':'#6bcfff';
+     g.beginPath();g.moveTo(dir*x1,y1);g.lineTo(dir*x2,y2);g.lineTo(dir*x3,y3);g.fill()
+    }
+    if(frame>=3){
+     g.fillStyle='#eefeff';
+     g.fillRect(dir*(frame+3),frame*2-10,2,2);g.fillRect(-dir*frame,-frame*3,2,2)
     }
     g.restore()
    }

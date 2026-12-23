@@ -24,7 +24,7 @@ Sometimes you’re the only pilot in a public arena. You can still fight monster
 
 AI pilots compete with the same weapons, movement and pickups as you. Both scoreboards show each pilot by nickname.
 
-Online, the game draws other players and AI pilots about 60 milliseconds behind the latest arena timeline to smooth movement, turns and running strides between updates. Your own movement responds immediately. During a network stall, pilots hold their last known position until updates resume.
+Online, the game draws other players and AI pilots about 60 milliseconds behind the latest arena timeline to smooth movement, turns and running strides between updates. Your own movement responds immediately. The camera eases small position corrections over 120 milliseconds. Teleports, respawns and large corrections take effect immediately. During a network stall, other pilots hold their last known position until updates resume.
 
 **High Scores** on the title screen shows the five best rounds across all public arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. Only frags count. On a tie, the existing record keeps its place. Players who tie in the same round appear in roster order. Only human players can post High Scores. Nicknames are shared, so anyone using the same name can improve its record.
 
@@ -291,7 +291,7 @@ The crosshair flashes blue on armor hits, red on flesh and gold on kills.
 
 Press **E** or tap **Melee** for a quick slash in any mode. Press **0** to draw your melee weapon at any time. Face an opponent at arm’s length and press fire to slash. Each swing deals 45 damage before armor to the nearest opponent in front of you. Hold fire to keep swinging. Melee attacks never need ammo.
 
-Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. A small number on a nearby gun shows its weapon slot. A fresh map has six **Spite & Malice** pickups. Each new stage adds one guaranteed pickup, even if nobody has collected the earlier guns.
+Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. A fresh map has six **Spite & Malice** pickups. Each new stage adds one guaranteed pickup, even if nobody has collected the earlier guns.
 
 | Weapon | First location | Time into round | Offline shortcut |
 | --- | --- | ---: | ---: |

@@ -1,5 +1,5 @@
 import {actorFacings,actorFacing,strideFrame,fallFrame,fallTicks} from './actor-frames.js';
-import {equipment,sideWeapon,swing,bladeFrame} from './armory.js';
+import {equipment,sideWeapon,swing,bladeFrame,drawCasing} from './armory.js';
 // Leave space outside the 160 x 128 body tile for barrels and muzzle flashes.
 const poseWidth=192,poseHeight=128;
 export const modelAspect=poseWidth/poseHeight;
@@ -131,9 +131,10 @@ function drawHead(g,armor,suit,palette,row,column,turn){
   g.closePath();g.clip()
  }
  const side=column>0&&column<4;
- if(row===14)g.rotate(-.43);
- else if(side&&bowed)g.rotate(.45);
- else if(side&&leanedBack)g.rotate(-.4);
+ // Tuck the chin into the collar or lift it with the recoil pose.
+ if(row===14)g.translate(-2,1);
+ else if(bowed)g.translate(side?2:0,2);
+ else if(leanedBack)g.translate(side?-2:0,-1);
  // All head sheets face left while the unmirrored body faces right.
  if(side)g.scale(-1,1);
  const w=turn.offset?24:26;
@@ -388,8 +389,7 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor,
     const t=frame-8-j;
     if(t<0)continue;
     part(at(4,8+t*4,-3-t*(8-j*2)+.98*t*t),()=>{
-     g.rotate(t*.85+j);rect(-4,-2,8,4,ink);rect(-3,-1,6,2,'#ff4120');
-     rect(-4,-1,2,2,'#ffe173')
+     drawCasing(g,t+2*j,gun,1)
     },4)
    }
   }

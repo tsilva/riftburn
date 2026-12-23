@@ -145,3 +145,30 @@ export function pickupFrames(gun,tier,surface){
   return frame.canvas
  })
 }
+
+// End-over-end exposures, from the brass primer to the dark open mouth.
+// The world model uses one pixel per cell and the close-up uses two.
+const casings=[
+ ['########','#G++++c#','#Gccccd#','########'],
+ ['  ######',' #G+++c#','#G+cccd#','#Gccd##',' ####'],
+ [' ### ','#G++#','#GdG#','#dGG#',' ### '],
+ ['######','#c+++G#','#dcc+GG#',' ##ccdG#','   ####'],
+ ['########','#c++++G#','#dccccG#','########'],
+ ['  #####',' #d++G#','#c+ccG#','#ddcd#',' ####'],
+ [' ### ','#c++#','#d#c#','#dcc#',' ### '],
+ ['#####','#G++c#','#Gccc+#',' ##cdd#','   ###']
+];
+export function drawCasing(g,frame,gun,pixel){
+ const rows=casings[frame&7];
+ const body=gun===0?'#d3371d':gun===1?'#53bdf9':'#cb7d28';
+ const shadow=gun===0?'#771a0c':gun===1?'#2762ac':'#87471e';
+ for(let y=0;y<rows.length;y++){
+  const row=rows[y];
+  for(let x=0;x<row.length;x++){
+   const cell=row[x];
+   if(cell===' ')continue;
+   g.fillStyle=cell==='#'?'#1b1017':cell==='+'?'#fff2b8':cell==='G'?'#ffbb48':cell==='c'?body:shadow;
+   g.fillRect((x-(rows.length===4?4:3))*pixel,(y-2)*pixel,pixel,pixel)
+  }
+ }
+}

@@ -50,7 +50,7 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
  age=cutFrames.findLast(t=>t<=elapsed)??0;
  const rise=(a,b)=>motionRise(age,a,b);
  const rush=motionRamp(age,0,.05,.14,.23),grab=rise(.09,.225);
- const pull=rise(.19,.29),release=rise(.44,.595);
+ const release=rise(.44,.595);
  // A larger body holds the edge for up to 40 ms longer. Take that time
  // from the follow-through so the player regains control on the same frame.
  const bulk=resistance[tier-1],delay=.04*bulk;
@@ -69,9 +69,12 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
  const penetration=bite-.75*pressure;
  const targetY=-14*(wind-drive);
  // Pull back enough to keep both pieces in view as they separate.
- const size=(swarm?2.85:flying?2:2.45)*(.68+.32*grab)*(1+.12*pull-.21*follow);
+ const size=swarm?2.85:flying?2:2.45;
  const width=w*310/h;
- const tile=art.hurt(tier);
+ // Brace and recoil before contact. Split the exact hurt painting used
+ // for the remains, keeping its pixels at the same scale on release.
+ const tile=landed||age>=.315?art.hurt(tier):
+  art.enemy({x:0,y:0,angle:0,anim:0,windup:age>=.24?.06:0},{x:1,y:0},tier);
  // All strike anchors and clips stay in the original 160 x 128 space.
  const drawPart=()=>g.drawImage(tile.sheet,tile.x,tile.y,160,tile.height,-cx,-cy,160,128);
  g.save();g.translate(w/2,h/2);g.scale(h/310,h/310);
@@ -148,7 +151,7 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
   const closed=age>.207&&age<.45;
   const gripX=reach+142*clear+(1-grab)*125+release*138;
   const gripY=targetY+(armor?58:flying?0:38)+97*clear+(1-grab)*235+release*240;
-  arm(paint(art.reload[closed?5:0]),-gripX,gripY,closed?108:114,.16+.08*pull,true);
+  arm(paint(art.reload[closed?5:0]),-gripX,gripY,closed?108:114,closed?.24:.16,true);
   // Keep the edge on the cut plane until it clears the far side.
   const travel=158+92*wind-198*drive-30*penetration-189*through;
   const recover=rise(.505+.5*delay,.595);

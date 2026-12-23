@@ -3,7 +3,52 @@
 const delay=.06;
 export function createPilotMotion(){
  let tracks=new Map(),offset,lastTime,lastArrival,shown;
+ // Prediction moves the local player between packets. Cancel only the
+ // jump introduced by replacing that player, then let the view catch up.
+ const settle=.12;
+ let pilot,dx=0,dy=0,dz=0,until=0;
+ function resetCamera(){pilot=null;until=0}
+ function correct(p,reset,now){
+  const old=pilot;
+  pilot=p;
+  const end=until;
+  until=0;
+  if(reset||!p||!old||old===p||p.slot!==old.slot||p.peer!==old.peer||
+     p.dead||old.dead||p.deaths!==old.deaths||p.finish||old.finish||
+     p.pound||old.pound||p.lift!==old.lift)return;
+  const x=old.x-p.x,y=old.y-p.y,z=old.z-p.z;
+  if(Math.hypot(x,y)>=1.1||Math.abs(z)>.5)return;
+  // An update that agrees with prediction must not restart the timer.
+  if(!x&&!y&&(!p.air||!old.air||!z)){
+   if(!p.air||!old.air)dz=0;
+   until=end;
+   return
+  }
+  const left=Math.max(0,(end-now)/settle);
+  // Packets can arrive together. Carry the unspent correction forward
+  // once and bound the total, even if the connection keeps stalling.
+  dx=x+dx*left;dy=y+dy*left;
+  dz=p.air&&old.air?z+dz*left:0;
+  const length=Math.hypot(dx,dy,dz);
+  if(length<.0001)return;
+  if(length>.45){
+   const scale=.45/length;
+   dx*=scale;dy*=scale;dz*=scale
+  }
+  until=now+settle
+ }
+ function camera(p,clear,now=performance.now()/1000){
+  if(p!==pilot||now>=until)return p;
+  const left=(until-now)/settle;
+  const x=p.x+dx*left,y=p.y+dy*left,z=p.z+(p.air?dz*left:0);
+  if(p.dead||p.finish||p.pound||!clear(x,y,z)){
+   until=0;
+   return p
+  }
+  return {x,y,z}
+ }
  function receive(players,local,time,reset,now=performance.now()/1000){
+  correct(local,reset,now);
   const gap=time-lastTime;
   if(reset||lastTime==null||gap<=0||gap>.2||now-lastArrival>.2){
    tracks.clear();
@@ -71,5 +116,5 @@ export function createPilotMotion(){
   const track=tracks.get(p.slot);
   return track?.player===p?track.pose.anim??p.anim:p.anim
  }
- return {receive,frame,pose,phase}
+ return {receive,frame,pose,phase,camera,resetCamera}
 }

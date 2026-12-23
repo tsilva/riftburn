@@ -3,7 +3,7 @@ export {model,modelAspect} from './models.js';
 export {mapSprites} from './map-art.js';
 export {createPilotMotion} from './pilot-motion.js';
 export {pickupFrames,equipArt,collectibleArt} from './armory.js';
-import {equipment,pumpTravel,bladeFrame} from './armory.js';
+import {equipment,pumpTravel,bladeFrame,drawCasing} from './armory.js';
 import {createAirMotion,airPose,airEffects} from './air-motion.js';
 import {motionRise,motionRamp,poseTime,createPowerMotion} from './power-motion.js';
 import {ammoHands,createSupplyMotion} from './supply-motion.js';
@@ -245,11 +245,8 @@ function eject(g,gun,age){
   const t=age-(shell?5:1)-j*.6;
   if(t<0||t>12)continue;
   g.save();g.translate((gun===5?64:16)+t*(10+j*3),-68-t*(15-j*3)+1.62*t*t);
-  g.rotate(.77*t);
-  if(!shell)g.scale(.67,.67);
-  g.fillStyle='#1b1017';g.fillRect(-1,-4,16,8);
-  g.fillStyle=gun===1?'#53bdf9':shell?'#bb301b':'#cb7d28';g.fillRect(0,-3,13,6);
-  g.fillStyle='#ffdc92';g.fillRect(0,-2,13,1);g.fillRect(0,-3,3,6);g.restore()
+  drawCasing(g,Math.floor(t)+2*j,gun,shell?2:1);
+  g.restore()
  }
 }
 // Strike, counter-swing and settle. The wrist follows the arm by 16 ms.
@@ -311,8 +308,7 @@ function slamFire(g,frame,glow,slamFlame){
    const h=(18+18*strike+9*Math.sin(i*4+frame*3))*u;
    g.save();
    g.translate(x+(143-x)*t*t,y*u*u-332*u*t-245*t*t);
-   g.rotate(-.8+.6*t);
-   g.drawImage(slamFlame(frame*.08,i),-h*.39,-h*.92,h*.78,h);
+   g.drawImage(slamFlame(frame*.08,i),-h*.4,-h*.92,h*.8,h);
    g.restore()
   }
   for(const [width,color] of [[35,'#3326ff66'],[19,'#155fffcc'],[10,'#22cfff'],[4,'#eaffff']]){
@@ -336,13 +332,12 @@ function slamFire(g,frame,glow,slamFlame){
   for(const bank of [-1,1])for(let i=0;i<16;i++){
    const a=(i+.5)*Math.PI/16,dx=Math.cos(a),dy=bank*Math.sin(a);
    const index=bank<0?i:i+16;
-   const h=(46+16*Math.sin(index*7+age*1.3)+10*Math.cos(index*4))*
+   const h=(46+16*Math.sin(index*7)+10*Math.cos(index*4))*
     (1-.32*dy)*(.65+.35*Math.abs(dx))*fade;
-   const w=Math.min(r*.48,22+h*.34);
+   const w=h*.8;
    g.save();
    g.translate(center+r*dx,y+r*.18*dy);
-   g.rotate(dx*(.26+age*.058));
-   g.drawImage(slamFlame(age*.04,index),-w/2,-h*.92,w,h);
+   g.drawImage(slamFlame(age/18,index),-w/2,-h*.92,w,h);
    g.restore()
   }
   weaponSparks(g,x,y,age,52,29,'#4fcfff','#eaffff',fade)
@@ -481,7 +476,7 @@ function applySwitch(g,weapon,gun,side,carry,{from,to,t,out},paint){
  const pull=motionRise(age,0,draw),close=motionRise(age,-.028,draw*.36);
  const x=-132+reach*(44+(long?48:0)*close);
  const y=62-reach*(long?65:85)-pull*reach*15+(long?19*close:0);
- reachGrip(g,paint(weapon.reload[0]),x*gloveScale,y*gloveScale,(102-9*close)*gloveScale,
+ reachGrip(g,paint(weapon.reload[0]),x*gloveScale,y*gloveScale,98*gloveScale,
   -.45+.53*reach+.15*pull)
 }
 function breech(g,gun,width,gap,fire,inserted,glow){
@@ -826,7 +821,7 @@ export function createWeaponView(surface,collectibles,bronze,slamFlame){
     layer.save();layer.translate(0,3);layer.scale(side*viewScale,viewScale);
     const grip=()=>{
      if(!weaponOnly&&pose.hand)reachGrip(layer,paint(weapon.reload[pose.fist>=.55?5:0]),
-      pose.gx/viewScale,(pose.gy-3)/viewScale,110*pose.size/viewScale,pose.tilt)
+      pose.gx/viewScale,(pose.gy-3)/viewScale,110/viewScale,pose.tilt)
     };
     const behind=weapon.blade||power&&pickup.kind==='PHANTOM';
     if(behind)grip();
@@ -863,7 +858,7 @@ export function createWeaponView(surface,collectibles,bronze,slamFlame){
      const {respawn}=arrival,cross=gun===1?hand*(respawn?43:53)+14*lock:0;
      const width=equipment[5].leftHand?107:117;
      reachGrip(g,paint(weapon.reload[0]),(-164+54*hand+cross+(respawn?10:0))/viewScale,
-      (69-(respawn?118:133)*hand)/viewScale,width*(.94+.06*hand)/viewScale,
+      (69-(respawn?118:133)*hand)/viewScale,width/viewScale,
       -.58+hand*(respawn?.48:.76)-.2*lock)
     }
    }else if(fatal)applyBreathing(carry,gun,side,motion.now,.82*(1-motionRise(fatal.age,0,.09)),aim);
@@ -877,7 +872,7 @@ export function createWeaponView(surface,collectibles,bronze,slamFlame){
      const {sweep=0,turn=0}=shock;
      const drop=fatal?1290*Math.max(0,shock.age-.255+.052*right)**2:0;
      reachGrip(g,paint(weapon.reload[0]),(-143+42*brace-24*hit*right-(42+52*right)*sweep-28*turn)/viewScale,
-      (71-111*brace+6*hit*front-14*sweep+drop)/viewScale,119*(fatal?1+.07*hit*front:1)/viewScale,
+      (71-111*brace+6*hit*front-14*sweep+drop)/viewScale,119/viewScale,
       -.42+.52*brace-.26*hit*right-(.83+.41*right)*turn)
     }
    }

@@ -2176,3 +2176,44 @@ test('a fragment PIN is exchanged once and only the session authorizes subsequen
   await assert.rejects(session.request(new URL('https://other.example/stats')),/Invalid session/);
   assert.deepEqual(calls,['/stats/session','/stats','/stats/history'])
 });
+
+test('local corrections preserve input and stop at walls, teleports and life or arena changes',()=>{
+ const motion=createPilotMotion();
+ const clear=()=>true;
+ const start={x:3,y:5,z:0,slot:1,peer:'self',deaths:1};
+ function receive(p,t,reset=false){motion.receive([p],p,t,reset,t)}
+ receive(start,0,true);
+ const p={...start,x:2.7};
+ receive(p,.05);
+ assert.equal(motion.camera(p,clear,.05).x,3);
+ p.x+=.08;
+ assert.equal(motion.camera(p,clear,.05).x,3.08);
+ assert.equal(motion.camera(p,()=>false,.06),p);
+ assert.equal(motion.camera(p,clear,.07),p);
+ receive(start,0,true);
+ receive(p,.05);
+ const confirmed={...p};
+ receive(confirmed,.1);
+ assert.equal(motion.camera(confirmed,clear,.171),confirmed);
+ for(const change of [{x:15},{z:2},{dead:1},{deaths:2},{peer:'new'},{lift:3},{finish:{}},{pound:true}]){
+  receive(start,0,true);
+  const after={...start,x:2.7,...change};
+  receive(after,.05);
+  assert.equal(motion.camera(after,clear,.05),after)
+ }
+ receive(start,0,true);
+ receive(p,.05,true);
+ assert.equal(motion.camera(p,clear,.05),p);
+ receive(start,.1);
+ motion.resetCamera();
+ assert.equal(motion.camera(start,clear,.1),start);
+ const jump={...start,air:true,z:1};
+ receive(jump,.15,true);
+ const airborne={...jump,z:.8};
+ receive(airborne,.2);
+ assert.equal(motion.camera(airborne,clear,.2).z,1);
+ const late={...airborne,x:2.1};
+ receive(late,.25);
+ const view=motion.camera(late,clear,.25);
+ assert(Math.hypot(view.x-late.x,view.z-late.z)<=.450001)
+});

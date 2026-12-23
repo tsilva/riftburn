@@ -1218,3 +1218,39 @@ require('./simulation.cjs')(`
  }
  console.log('Ravine and Crown heights, cover and weapon access survive multiplayer snapshots')
 `);
+
+require('./simulation.cjs')(`
+ ${require('node:fs').readFileSync('src/pilot-motion.js','utf8').replace('export ','')}
+ startMatch();
+ let now=0;
+ const performance={now:()=>now},motion=createPilotMotion();
+ room={ready:true,motion};
+ arena.roster('self',[]);
+ const packet=JSON.parse(JSON.stringify(arena.snapshot()));
+ assert(arena.receive('self',packet));
+ const start={x:me.x,y:me.y};
+ keys.KeyW=true;
+ for(let i=0;i<15;i++){now+=10;predict(.01)}
+ keys.KeyW=false;
+ const predicted={x:me.x,y:me.y};
+ assert(dist(start,predicted)>.4);
+ // Simulate a 150 ms stall followed by three public-room snapshots
+ // that haven't seen the forward input yet.
+ ${require('node:fs').readFileSync('src/game.js','utf8').match(/function chargeClear[\s\S]*?\n}/)[0]}
+ const camera=()=>motion.camera(me,chargeClear);
+ for(let i=0;i<3;i++){
+  packet.t+=.05;assert(arena.receive('self',packet));
+  assert(dist(camera(),predicted)<1e-8);
+  assert.equal(renderPose(me),me)
+ }
+ const correction=dist(me,predicted);
+ assert(correction>.35&&correction<.36);
+ const position={x:me.x,y:me.y};
+ for(let i=1;i<=12;i++){
+  now+=10;
+  assert(Math.abs(dist(me,camera())-correction*(1-i/12))<1e-8);
+  assert.equal(dist(me,position),0)
+ }
+ now++;assert.equal(camera(),me);
+ console.log('Bunched snapshots correct the simulation immediately and the camera over 120 ms')
+`);

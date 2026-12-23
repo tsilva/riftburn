@@ -8,7 +8,7 @@ import {createSupplyMotion} from '../src/supply-motion.js';
 import {createAirMotion} from '../src/air-motion.js';
 
 import {model as playerModel,modelAspect,tintedSprites} from '../src/models.js';
-import {equipArt,sideWeapon,pickupFrames,pumpTravel,collectibleArt} from '../src/armory.js';
+import {equipArt,sideWeapon,pickupFrames,pumpTravel,collectibleArt,drawCasing} from '../src/armory.js';
 
 import {mapSprites,regions,motionRegions} from '../src/map-art.js';
 import {weaponTiers,weapons} from '../src/combat-catalog.js';
@@ -241,7 +241,10 @@ test('Chainbreaker stays in front of the pound trail, flames and sparks',()=>{
  }),null,null,()=>flame);
  const layers=[];
  const g=new Proxy({
-  drawImage(image){layers.push(image===flame?flame:image.source)},
+  drawImage(image,x,y,w,h){
+   if(image===flame)assert(Math.abs(w-h*.8)<1e-6);
+   layers.push(image===flame?flame:image.source)
+  },
   stroke(){layers.push('stroke')},fill(){layers.push('fill')}
  },{get:(target,key)=>target[key]??(()=>{})});
  const player={gun:6,ammo:[],pound:true,air:true,burst:-1};
@@ -330,7 +333,7 @@ test('first-person weapon poses follow map, suit, hand, shot and recovery',()=>{
 });
 
 test('timed magazines and legacy reloads animate on every map',()=>{
- for(const map of [0,1,2]){
+ for(const map of arenas.keys()){
   const art=testMap(map),layers=[];
   const draw=createWeaponView(()=>({
    canvas:{},drawImage(image){this.canvas.source=image},
@@ -489,7 +492,7 @@ test('larger guns stay below the reticle through recoil and reload',()=>{
   canvas:{},drawImage(){},getImageData(){return {data:[]}},putImageData(){}
  }));
  const g=new Proxy({},{get:()=>()=>{}});
- for(const map of [0,1,2]){
+ for(const map of arenas.keys()){
   testMap(map);
   for(const gun of slots.slice(1)){
    const player={gun,ammo:Array(6).fill(2)};
@@ -528,8 +531,8 @@ function strideAt(now,speed){
 function flightAt(now,round=1){
  return Object.freeze({now,round,walk:0,speed:0,dashDuration:.16,w:640,h:310})
 }
-test('idle poses across all three maps breathe over four seconds and settle more gently with heavy weapons',()=>{
- for(const map of [0,1,2]){
+test('idle poses across all maps breathe over four seconds and settle more gently with heavy weapons',()=>{
+ for(const map of arenas.keys()){
   testMap(map);
   const travel=[];
   for(const gun of slots){
@@ -561,7 +564,7 @@ test('breathing keeps every sight on target and staggers the two wrists',()=>{
  }));
  const angles=[];
  const g=new Proxy({rotate(angle){angles.push(angle)}},{get:(target,key)=>target[key]??(()=>{})});
- for(const map of [0,1,2])for(const gun of slots.slice(1)){
+ for(const map of arenas.keys())for(const gun of slots.slice(1)){
   testMap(map);
   const player={gun,ammo:Array(6).fill(2),burst:-4};
   for(const scale of [.75,1,2.4])for(let i=0;i<80;i++){
@@ -594,7 +597,7 @@ function switchView(){
  }
 }
 test('opening draws and quicker respawns settle into the existing pose for every weapon',()=>{
- for(const map of [0,1,2]){
+ for(const map of arenas.keys()){
   const art=testMap(map);
   for(const gun of slots){
    const peaks=[];
@@ -630,7 +633,7 @@ test('a shot, switch, jump, charge, hit or reduced motion cancels the draw for t
  }
 });
 test('all seven weapons on each map brace, rebound and settle for eight directions without delaying a shot',()=>{
- for(const map of [0,1,2]){
+ for(const map of arenas.keys()){
   const art=testMap(map);
   for(const gun of slots){
    const render=switchView(),rest=render(1,gun);
@@ -657,7 +660,7 @@ test('all seven weapons on each map brace, rebound and settle for eight directio
  }
 });
 test('all 21 weapons fall in eight directions, release the grip and reset on respawn',()=>{
- for(const map of [0,1,2]){
+ for(const map of arenas.keys()){
   const art=testMap(map);
   for(const gun of slots){
    const render=switchView(),rest=render(1,gun);
@@ -685,7 +688,7 @@ test('all 21 weapons fall in eight directions, release the grip and reset on res
  }
 });
 test('all 126 switches lower the old sprite, clear the view and settle at the original aim',()=>{
- for(const map of [0,1,2]){
+ for(const map of arenas.keys()){
   const art=testMap(map);
   const sprite=k=>k===6?art.cuts[0]:art.hands[slots.indexOf(k)];
   for(const a of slots)for(const b of slots){
@@ -773,7 +776,7 @@ test('flight survives fresh snapshots, a second jump and a refunded dash without
 });
 
 test('every weapon dips, banks in four directions, lands and settles without moving a shot',()=>{
- for(const map of [0,1,2]){
+ for(const map of arenas.keys()){
   const art=testMap(map);
   for(const gun of slots){
    const layers=[];
@@ -829,7 +832,7 @@ test('every weapon dips, banks in four directions, lands and settles without mov
 });
 
 test('all seven weapons on each map sway more at a sprint and settle when ground travel stops',()=>{
- for(const map of [0,1,2]){
+ for(const map of arenas.keys()){
   testMap(map);
   for(const gun of slots){
    const render=movementView(gun),still=render(null);
@@ -1084,7 +1087,7 @@ function playerCanvas(t){
   const canvas={width,height,layers:[],positions:[],getContext:()=>context};
   const rotations=[];
   const context=new Proxy({
-   save(){rotations.push(this.angle)},
+   angle:0,save(){rotations.push(this.angle)},
    restore(){this.angle=rotations.pop()},
    clearRect(x,y,w,h){
     assert.deepEqual([x,y,w,h],[0,0,canvas.width,canvas.height]);
@@ -1097,6 +1100,7 @@ function playerCanvas(t){
    rotate(angle){this.angle=angle},
    drawImage(image,x,y,...crop){
     if(Number.isInteger(image.index)){
+     assert.equal(this.angle??0,0,'Keep the helmet aligned to its painted view');
      canvas.face??=[image.index,x,y];
      (canvas.headParts??=[]).push([image.index,x,y,...crop]);
      canvas.headScale=this.scaleX;
@@ -1516,7 +1520,7 @@ function powerView(gun,kind){
  }
 }
 test('six distinct pickup gestures settle on every weapon and map without an extra dual hand',()=>{
- for(const map of [0,1,2]){
+ for(const map of arenas.keys()){
   const art=testMap(map);
   for(const gun of slots){
    const signatures=new Set();
@@ -1566,7 +1570,7 @@ test('a late pickup starts partway through and cannot replay after Shake is re-e
 });
 
 test('supply gestures show the collected item across every map and loadout, then settle',()=>{
- for(const map of [0,1,2]){
+ for(const map of arenas.keys()){
   const art=testMap(map);
   for(const gun of slots){
    const signatures=new Set();
@@ -1613,7 +1617,7 @@ test('grappling reuses the tinted open hand and fist without rendering a third h
  });
  const layers=[];
  const g=new Proxy({drawImage(image){layers.push(image.source)}},{get:(target,key)=>target[key]??(()=>{})});
- for(const id of [0,1,2]){
+ for(const id of arenas.keys()){
   const art=testMap(id);
   for(const gun of slots)for(const age of [.12,.45]){
    const player={gun,ammo:Array(6).fill(1),air:true,hook:{fixed:true},cable:{age,cast:.24},burst:-1};
@@ -1719,6 +1723,8 @@ test('both Glory Kill cuts split the frontal sprite on every map and tier',()=>{
     assert.notDeepEqual(impact.poses,render(tier,.5,move).poses);
     assert.equal(impact.layers.includes(art.cuts[1]),move==='cleave');
     assert.equal(impact.layers.includes(art.cuts[2]),move==='slice');
+    const approach=[.18,.28,.34].map(age=>render(tier,age,move).tiles[0][0]);
+    assert.deepEqual(approach,[0,6*160,9*160]);
     assert.equal(impact.tiles.length,2);
     for(const tile of impact.tiles){
      assert.equal(tile[0],9*160);
@@ -1764,4 +1770,19 @@ test('reserve ammo drops into the belt at a fixed size without turning',()=>{
  for(let i=0;i<8;i++)motion(cue,{now:i/20},false,1).pack(g,320,313,1);
  assert.equal(new Set(widths).size,1);assert.equal(new Set(positions.map(String)).size,8);
  assert(marks.length>0);assert.equal(motion(cue,{now:.39},false,1),null)
+});
+
+test('ejected shells cycle through eight distinct pixel drawings in both views',()=>{
+ for(const gun of [0,1,5])for(const pixel of [1,2]){
+  const frames=Array.from({length:9},(_,frame)=>{
+   const cells=[];
+   drawCasing({fillRect(x,y,w,h){
+    assert.equal(w,pixel);assert.equal(h,pixel);
+    cells.push([x,y,this.fillStyle])
+   }},frame,gun,pixel);
+   return JSON.stringify(cells)
+  });
+  assert.equal(new Set(frames).size,8);
+  assert.equal(frames[0],frames[8])
+ }
 });

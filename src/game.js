@@ -1435,7 +1435,7 @@ function traverse(p,tile,dx=p.vx,dy=p.vy){
   if(p===me){sound('jump');notify(lift.name)}
  }else if(tile.exit){
   p.x=tile.exit.x;p.y=tile.exit.y;p.z=ground(p.x,p.y);
-  if(p===me){cameraZ=p.z;flash=.2;sound('respawn');notify('RIFT CROSSING')}
+  if(p===me){room?.motion?.resetCamera();cameraZ=p.z;flash=.2;sound('respawn');notify('RIFT CROSSING')}
  }else{
   // Mint ramps cross the court. Orchard ramps land on the raised deck.
   const theme=layouts[mapId].theme,launch=theme===5?13.5:theme===4?16.9:theme===3?17:7.4;
@@ -5013,10 +5013,10 @@ function railDischarge(r,ox,muzzle,tipX,tipY,scale){
 }
 // Keep the bolt rooted in the first-person orb. Project other endpoints
 // from the fighters, including the last position of a lethal hit.
-function drawLightning(camera,m,cs,sn,eye,ox,muzzle,size){
+function drawLightning(camera,m,cs,sn,eye,ox,muzzle,size,view=m){
  function endpoint(p){
   if(p===m)return {X:ox,Y:muzzle};
-  const point=camera.arcPoint(m,renderPose(p),cs,sn,eye);
+  const point=camera.arcPoint(view,renderPose(p),cs,sn,eye);
   if(point&&depthAt(floor(point.X),floor(point.Y))+.08>=point.d)return point
  }
  for(const p of players){
@@ -5069,6 +5069,24 @@ function portalPixels(sheet){
  if(sheet.width!==portalStride||sheet.height!==portalHeight*4)throw Error('Invalid travel portal sheet');
  const art=surface(sheet.width,sheet.height);
  art.drawImage(sheet,0,0);
+ // Bake sparks into the vortex once. Each flare breaks into a trail
+ // and falls into the aperture independently of the swirling light.
+ for(let frame=0;frame<24;frame++){
+  const cx=frame%portalColumns*portalWidth+64,cy=floor(frame/portalColumns)*portalHeight+92;
+  for(let i=0;i<12;i++){
+   const age=(frame+2*i)%12,angle=i*2.4;
+   if(age>9)continue;
+   const r=1-age*age/100,x=cx+round(34*r*cos(angle)),y=cy+round(51*r*sin(angle));
+   const reach=[1,3,5,3,1,1,1,1,0,0][age];
+   art.fillStyle=age<4?'#b0fcff':'#65dfff';
+   art.fillRect(x-reach,y,reach*2+1,2);art.fillRect(x,y-reach,2,reach*2+1);
+   art.fillStyle='#ffffff';art.fillRect(x,y,2,2);
+   if(age>=4){
+    art.fillStyle='#94edff';
+    for(let j=1;j<4;j++)art.fillRect(x+round(3*j*cos(angle)),y+round(4*j*sin(angle)),2,2)
+   }
+  }
+ }
  return new Uint32Array(art.getImageData(0,0,sheet.width,sheet.height).data.buffer)
 }
 function portalOffset(time){
@@ -5473,9 +5491,11 @@ function chargeClear(x,y,z){
  return free(x,y)&&standingZ(x,y,activeLevel,playerRadius,z+.181)<=z+.181&&headroom(x,y,z)>=z
 }
 function riftSurface(p){
- const {point,remaining=p.dead}=p.rift,t=clamp(1-remaining/riftTime);
+ const {point,remaining=p.dead}=p.rift;
+ const frame=round(clamp(1-remaining/riftTime)*12),t=frame/12;
  const open=min(1,.15+t*4,(1-t)*6);
- return {point,t,open,radius:.48*open}
+ // Climb through one stride and land on the spawn pose.
+ return {point,t,open,radius:.48*open,anim:.5*clamp(frame-3,0,8)}
 }
 function riftPixel(rift,x,y){
  const {point,t,radius}=rift,dx=x-point.x,dy=y-point.y;
@@ -5706,12 +5726,16 @@ function renderView(m,look,quality,preparedCells,preview=false){
   bearingKeys=new Uint16Array(rw*rh);skyRows=new Uint8Array(rw*rh);cachedPitch=null;
   rises=new Float64Array(rh);slopes=new Float64Array(rh)
  }
+ // Keep simulation queries on m. Only the scene projection uses the
+ // corrected camera, including wall rays, sprites and weapon trails.
+ const view=preparedCells?m:room?.motion?.camera(m,chargeClear)??m;
+ const viewX=view.x,viewY=view.y;
  const fall=opts.shake&&m.dead&&m.flinch?m.flinch.age:.75;
  const buf=pixels,a=facing,cs=cos(a),sn=sin(a),
  velocity=walkSpeed(m),bob=sin(walk*2)*velocity*.0026,
- eye=warmCells?m.z+.55:cameraZ+.55-(m.dead?.33*deathFade(fall,.14,.66):0)+bob-(opts.shake?land:0);
+ eye=warmCells?m.z+.55:cameraZ+(view.z-m.z)+.55-(m.dead?.33*deathFade(fall,.14,.66):0)+bob-(opts.shake?land:0);
  const stamp=++viewId,floorArt=tex.f,grateArt=tex.d;
- const viewX=m.x,viewY=m.y;
+
  function background(ray,rise,elevation,ax,ay,at){
   if(!meridian&&eye>2&&rise<0){
    const t=-(eye+3)/rise,u=viewX+t*ax,v=viewY+t*ay;
@@ -5997,7 +6021,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
    for(let x=0;x<rw;x++){
     const right=(x+.5)*dx-w/2,v=round(right*bins/f)/bins;
     const ray=viewProfiles[x]??=rayProfile();
-    traceProfile(ray,m,eye,cs-v*sn,sn+v*cs,cells,activeLevel.highest);
+    traceProfile(ray,view,eye,cs-v*sn,sn+v*cs,cells,activeLevel.highest);
     const ax=cs*f-sn*right,ay=sn*f+cs*right;
     let y=rh-1,at=y*rw+x;
     for(let n=0;y>=0;n++){
@@ -6079,7 +6103,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
       const sector=floor(key/stride),minor=(key-sector*stride-bins)/bins;
       const sign=sector&1?-1:1;
       const u=sideways?minor:sign,v=sideways?sign:minor;
-      traceProfile(ray,m,eye,u*cs-v*sn,u*sn+v*cs,cells,activeLevel.highest);
+      traceProfile(ray,view,eye,u*cs-v*sn,u*sn+v*cs,cells,activeLevel.highest);
       ray.stamp=stamp
      }
      const elevation=sideways?rise/abs(right):rowSlope;
@@ -6150,7 +6174,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  let close=false;
  let discharge;
  function project(p,z,size,img,extra={}){
- const x=p.x-m.x,y=p.y-m.y,forward=x*cs+y*sn,right=y*cs-x*sn;
+ const x=p.x-viewX,y=p.y-viewY,forward=x*cs+y*sn,right=y*cs-x*sn;
  const point=camera.project(forward,right,z-eye);
  if(!point)return;
  const {X,Y,d}=point,s=extra.fragment?min(h*.046,f*size/d):extra.jet?min(h*.38,f*size/d):extra.threat?max(8,f*size/d):f*size/d;
@@ -6196,9 +6220,9 @@ function renderView(m,look,quality,preparedCells,preview=false){
   if(q===victim&&age>=.16)continue;
   if(q.rift){
    const {point,id}=q.rift,tier=botRoles[id].tier,height=heights[tier];
-   const actor={...point,angle:spawnAngle(point),anim:0};
-   const img=currentArt.enemy(actor,m,tier,clock);
    const rift=floorRifts[floor(point.x)+floor(point.y)*N],{t,open,radius}=rift;
+   const actor={...point,angle:spawnAngle(point),anim:rift.anim};
+   const img=currentArt.enemy(actor,view,tier,clock);
    const z=ground(point.x,point.y),hover=tier===4?.09*clamp((t-.8)*5):0;
    project(point,z+height*.5+hover,height,img,{rift,shadow:true,aspect:1.4});
    for(let i=0;i<14&&open>0;i++){
@@ -6214,7 +6238,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   const height=heights[tier];
   const phase=tier&&room?.motion?room.motion.phase(q):q.anim;
   const hover=tier===4?.09+.035*sin(floor(phase*2)/2):0;
-  const sprite=q.peer?null:currentArt.enemy(q,m,tier,clock,phase);
+  const sprite=q.peer?null:currentArt.enemy(q,view,tier,clock,phase);
   const blast=charged&&inBlast(m,q);
   if(blast)close=true;
   const pose=renderPose(q);
@@ -6243,14 +6267,13 @@ function renderView(m,look,quality,preparedCells,preview=false){
   const tier=p.peer?0:botRoles[p.id].tier,height=heights[tier],age=p.lifetime-p.t;
   const lift=max(0,p.startZ-p.z+(tier===4?.09:0)-12*age*age);
   if(p.peer)project(p,p.z+lift+height*.5,height,null,{corpse:p,aspect:modelAspect,shadow:true});
-  else project(p,p.z+lift+height*.5,height,currentArt.enemy(p,m,tier),{shadow:true})
+  else project(p,p.z+lift+height*.5,height,currentArt.enemy(p,view,tier),{shadow:true})
  }
  for(const group of [drops,enemyDrops])for(const d of group)if(d.t<=0&&dist(m,d)>(d.k==='w'?.35:.44)){
   if(d.until&&d.until-clock<2&&floor(clock*6)%2)continue;
   const z=d.z??ground(d.x,d.y);
   if(d.k==='w'){
-   const weaponSlot=rank(d.gun);
-   project(d,z+.41+.045*sin(beatTime*3+d.x),.56,pickupSprites[d.gun][floor(clock*10+d.x)&7],{pickup:tierColors[weaponSlot-1],weaponSlot,shadow:true});
+   project(d,z+.41+.045*sin(beatTime*3+d.x),.56,pickupSprites[d.gun][floor(clock*10+d.x)&7],{pickup:tierColors[rank(d.gun)-1],shadow:true});
    continue
   }
   const ammo=d.k==='i',image=ammo?collectibles.ammo[d.gun]:collectibles[d.k];
@@ -6269,7 +6292,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
     fieldArt[tier].frames[launchFrame],{lift:true,light:lifts[tier].color+'44',aspect:altar?.72:undefined})
  }
  function segment(last,x,y,z,tint,width,alpha,core='#fff5ff',warning=false){
-  const point=camera.project((x-m.x)*cs+(y-m.y)*sn,(y-m.y)*cs-(x-m.x)*sn,z-eye);
+  const point=camera.project((x-viewX)*cs+(y-viewY)*sn,(y-viewY)*cs-(x-viewX)*sn,z-eye);
   if(last&&point){
    const {X,Y,d}=point,px=floor((X+last.X)/2),py=floor((Y+last.Y)/2);
    // Test the depth at the screen midpoint. The far endpoint of a
@@ -6301,7 +6324,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   if(travel>=r.range+length)continue;
   const height=d=>r.z+r.slope*d;
   if(r.owner===m&&visibleGun(m)===3&&dist(m,r)<1.6){
-   const dx=r.x+r.dx*head-m.x,dy=r.y+r.dy*head-m.y;
+   const dx=r.x+r.dx*head-viewX,dy=r.y+r.dy*head-viewY;
    const tip=camera.project(dx*cs+dy*sn,dy*cs-dx*sn,height(head)-eye);
    if(tip){
     const {X,Y,d}=tip;
@@ -6330,7 +6353,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  if(quality>=.4){
   const vents=mill?torches:layout.art.vents;
   for(let i=0;i<vents.length;i++){
-   const p=vents[i],d=(p.x-m.x)**2+(p.y-m.y)**2;
+   const p=vents[i],d=(p.x-viewX)**2+(p.y-viewY)**2;
    if(d<2||d>(quality<=.4?25:64))continue;
    const size=ice?.6:mill?1.12:.45;
    project(p,ground(p.x,p.y)+size*.5,size,layout.art.plumes[(beat+i)&7],{decoration:true,aspect:ice?3:1.33})
@@ -6339,7 +6362,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  // Keep weather specks out of the near field where they resemble shots.
  for(let i=0;i<(mint?0:ice?210:orchard?100:120);i+=quality<=.4?3:1){
   const x=1+(i*79.34)%(N-2),y=1+(i*21.127)%(N-2);
-  if(abs(m.x-x)>=7||abs(m.y-y)>=7||(m.x-x)**2+(m.y-y)**2<4)continue;
+  if(abs(viewX-x)>=7||abs(viewY-y)>=7||(viewX-x)**2+(viewY-y)**2<4)continue;
   const z=orchard?5-(i*.478+clock*.61)%5:ice?4-(i*.478+clock*.79)%4:(i*.478+clock*.33)%3;
   const color=meridian?'#ffcd6888':orchard?i%2?'#ea69478c':'#b30a288c':ice?'#d7faff88':i%2?'#ff8b3880':'#ff421c70';
   project({x:x+(ice?.38:.14)*sin(clock+i),y},z,orchard?.024:ice?.017:.012,null,{color})
@@ -6353,7 +6376,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  }
  list.sort((a,b)=>a.landmark?-1:b.landmark?1:b.d-a.d);
  g.save();g.beginPath();g.rect(0,0,w,H);g.clip();
- for(let {X,Y,s,d,img,q,corpse,half,light,pickup,lift,decoration,orb,weaponSlot,icon,useful,landmark,pillar,shadow,color,blood,aspect,baseY,plasma,stroke,rocket,rift,blast,threat,trail} of list){
+ for(let {X,Y,s,d,img,q,corpse,half,light,pickup,lift,decoration,orb,icon,useful,landmark,pillar,shadow,color,blood,aspect,baseY,plasma,stroke,rocket,rift,blast,threat,trail} of list){
  if(stroke){
   const {last,tint,alpha,core}=stroke,size=clamp(s,.7,5);
   g.globalAlpha=alpha;
@@ -6417,7 +6440,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   const resting=corpse||q.immune>0||q.lastGun!=null&&q.burst<=0&&!showingSlash(q);
   const shot=q?.pound?(q.vz>0?0:2):resting?-1:firingFrame(gun,q.burst-(q.slam?.1:0));
   const pose=corpse??renderPose(q);
-  const angle=pose.angle-atan2(m.y-pose.y,m.x-pose.x);
+  const angle=pose.angle-atan2(viewY-pose.y,viewX-pose.x);
   const left=q?.discharge?.left??(q?.mag?.[5]??q?.ammo[5])%2;
   img=model(suitArt,visibleSuit(actor),angle,pose.anim??0,pose.air,shot,paint,gun,left?-1:1,actor,pose)
  }
@@ -6464,14 +6487,6 @@ function renderView(m,look,quality,preparedCells,preview=false){
  else if(rocket)items.drawRocket(g,img,X,Y,s,rocket,threat,scenery.traceSprite,floor(viewTime*16)&7);
  else drawSprite(img,X,Y,wide,s);
  if(pickup&&useful!==false&&s>=13)collectibles.sparkle(g,X,Y,wide,s,pickup,orb,clock);
- if(weaponSlot&&s>22){
-  // Keep the number attached to the gun and out of a fighter's way.
-  const x=round(X+wide*.31),y=round(Y+s*.25);
-  g.globalAlpha=clamp((s-22)/10)*clamp((opacity-.6)/.4);
-  rect(x-5,y-6,11,13,ink);
-  rect(x-4,y+5,9,1,pickup);
-  txt(weaponSlot,x,y-4,1,bone,'center',1)
- }
  if(powerKind)powerArt.aura(g,img,powerKind,X,Y,wide,s,viewTime);
  if(q&&!room){
   // Damage accumulates on the visible sprite, inside the wall mask.
@@ -6551,11 +6566,11 @@ function renderView(m,look,quality,preparedCells,preview=false){
  const muzzle=drawWeapon(g,m,palette(m),h*.51,m.burst>0?0:swap,w/2,bottom+recoil+brace+h*lower,size,glow,slashing?fang:visibleGun(m),motion,reloadTime(m),
   holdsPower(m)?powerDrop.pickup:null);
  pickupAge=muzzle.pickupAge;
- if(players.some(p=>p.arc))drawLightning(camera,m,cs,sn,eye,muzzle.x,muzzle.y,size);
+ if(players.some(p=>p.arc))drawLightning(camera,m,cs,sn,eye,muzzle.x,muzzle.y,size,view);
  if(discharge)railDischarge(discharge.r,muzzle.x,muzzle.y,discharge.X,discharge.Y,size);
  if(!swap)chargeDisplay(m,muzzle.x,bottom,size,muzzle.y);
  if(m.hook&&m.cable){
-  const {x,y,z}=m.hook.pin||renderPose(m.hook),dx=x-m.x,dy=y-m.y;
+  const {x,y,z}=m.hook.pin||renderPose(m.hook),dx=x-viewX,dy=y-viewY;
   const target=camera.project(dx*cs+dy*sn,dy*cs-dx*sn,z+(m.hook.fixed?0:.54)-eye);
   scenery.drawCable(g,w,h,target,m.cable,glow,muzzle.glove)
  }
