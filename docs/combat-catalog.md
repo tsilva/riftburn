@@ -110,7 +110,7 @@ Windup and contact each use up to five poses, recoil up to three and settling up
 
 Check a circle around a stationary enemy, then watch a strafing enemy fire. It should face its target even when moving sideways. Check the planted foot, wing tips and attack lights around the full cycle.
 
-For frontal paintings with a sideways barrel or a fixed beam, keep the grip coordinates in `frontMuzzles` in [map-art.js](../src/map-art.js) aligned with `frontWeapon` in [enemy-motion.js](../src/enemy-motion.js). The muzzle, light and sight share the same projection. Verify the windup, flash and recoil from the target and from both sides.
+For frontal paintings with a sideways barrel or a fixed beam, keep the grip coordinates in `frontMuzzles` in [map-art.js](../src/map-art.js) aligned with `frontWeapon` in [enemy-motion.js](../src/enemy-motion.js). The Scrivener and Mintmaster use `mintMuzzles` indexed by painted pose so their weapons also face forward during approach and recovery. The Mintmaster raises the cannon when the projectile warning starts. The muzzle, light and sight share the same projection. Verify the windup, flash and recoil from the target and from both sides.
 
 Human and AI pilots face 16 directions. The [player renderer](../src/models.js) rounds the pilot’s heading relative to the viewer to the nearest 22.5° and uses that angle for the armor, helmet and weapon. The [multiplayer suit sheet](../src/suits.webp) starts with a 40-pixel strip of four front and four profile heads. Below it, 16 rows each contain five 160 × 128 body sprites facing front, front right, right, back right and back. Blue enamel takes the player's color. The [additional characters](../image-assets/avatars/README.md) share the body frames and supply their own heads.
 

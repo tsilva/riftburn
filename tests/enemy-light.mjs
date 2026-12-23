@@ -120,7 +120,7 @@ test('Mirror and Scrivener fire from the visible focus along the locked ray',()=
 
 test('frontal gun flashes end at the bore and leave the side views alone',()=>{
  const scratch={source:new Uint32Array(160*128)};
- for(const [id,tier,tail] of [[0,5,138],[1,5,138],[2,5,24],[3,3,131],[5,3,120]]){
+ for(const [id,tier,tail] of [[0,5,138],[1,5,138],[2,5,24],[3,3,131],[3,5,132],[5,3,120]]){
   const {enemy}=mapSprites(id,{}, {},surface);
   const actor={x:0,y:0,angle:0,anim:0,burst:.095,immune:0};
   const img=enemy(actor,{x:1,y:0},tier);
@@ -135,6 +135,52 @@ test('frontal gun flashes end at the bore and leave the side views alone',()=>{
    assert.equal(profile.muzzle,undefined);
    assert.equal(profile.flip,side<0)
   }
+ }
+});
+
+test('Mint weapons face forward from approach through recovery, including both half turns',()=>{
+ const {enemy}=mapSprites(3,{}, {},surface);
+ const scratch={source:new Uint32Array(160*128)};
+ for(const tier of [3,5])for(const turn of [-1,0,1]){
+  const angle=turn*Math.PI/8,viewer={x:1,y:0};
+  const p={x:0,y:0,angle,anim:0,burst:-1,immune:0};
+  const wind=tier===3?{laser:{at:1,dx:Math.cos(angle),dy:Math.sin(angle)}}:{intent:{kind:'shot',at:1}};
+  const stages=[
+   ...Array.from({length:8},(_,i)=>[i,{anim:i/2}]),
+   [10,wind],[11,{angle:Math.PI,shotAngle:angle,burst:.095}],
+   [12,{angle:Math.PI,shotAngle:angle,burst:-.05}],[8,{burst:-.16}]
+  ];
+  for(const [frame,state] of stages){
+   const img=enemy({...p,...state},viewer,tier,.9);
+   assert.equal(img.frame,frame);
+   assert.equal(img.flip,turn>0);
+   const [x,y]=img.muzzle;
+   assert(x>=80&&x<=(tier===3?91:100),'bore stays at the grip');
+   const pixels=new Uint32Array(160*128),tail=0xff112233;
+   pixels.fill(tail,y*160+115,y*160+140);
+   const project=poseEnemy(img,3,pixels,scratch);
+   const [u,v]=project(x,y);
+   assert(pixels[v*160+Math.round(u)]>>>24);
+   assert(!pixels.includes(tail),'no painted side barrel remains');
+  }
+  const body=enemy({...p,lifetime:1,t:.5},viewer,tier);
+  assert.equal(body.muzzle,undefined)
+ }
+});
+
+test('Mintmaster raises the cannon for either projectile warning and releases on the shot',()=>{
+ const {enemy}=mapSprites(3,{}, {},surface);
+ for(const [kind,duration] of [['shot',.32],['heavy',.42]]){
+  const p={x:0,y:0,angle:0,anim:0,burst:-1,immune:0,intent:{kind,at:1,age:0}};
+  const pose=clock=>enemy(p,{x:1,y:0},5,clock);
+  assert.equal(pose(1-duration).motion,0);
+  assert.equal(pose(.99).motion,4);
+  p.intent.age=duration-.01;
+  assert.equal(pose(1-duration),pose(.99));
+  p.burst=.095;
+  assert.equal(pose(1).frame,11);
+  p.strike={kind:'mintmaster',age:-.45};
+  assert(pose(.55).transition,'the press attack still opens with its own ready pose')
  }
 });
 

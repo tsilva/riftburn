@@ -31,9 +31,10 @@ const brows=[
 ];
 
 function strikeTime(tier){return tier>=4?.075:tier===2?.16:.11}
-function enemyFrame(actor,tier,clock,phase){
+function enemyFrame(actor,tier,clock,phase,lock){
  if(actor.strike)return actor.strike.age<0?10:11;
  if(actor.torch)return actor.torch.phase==='prime'?10:actor.torch.phase==='burn'?11:12;
+ if(lock)return 10;
  // A flinch must not substitute a lowered weapon for a live shot.
  const aiming=actor.laser||actor.shotAngle!=null&&actor.burst>0;
  if(actor.stagger>clock||!aiming&&actor.hurt>0)return 13;
@@ -71,11 +72,17 @@ const frontMuzzles=[
  {5:[[99,51],[98,47],[110,68]]}, // High Judge
  {3:[[110,38],[110,38],[108,38]],5:[[109,76],[103,60],[111,68]]}, // Mirror, Whiteout
  {5:[[39,91],[42,75],[42,83]]}, // Foreman
- {3:[[97,59],[97,59],[94,67]]}, // Scrivener
+ {},
  {},
  {3:[[79,49],[75,48],[75,53]]} // Parallax
 ];
-function motionSample(actor,id,tier,frame,clock){
+// The Mint also paints the weapons in profile on the approach. Follow
+// the hands through the ten live front tiles, including the ready pose.
+const mintMuzzles={
+ 3:[[89,61],[90,61],[89,61],[89,66],[90,60],[88,68],[88,63],[88,63],[87,68],[89,62]],
+ 5:[[98,65],[98,62],[98,65],[97,70],[98,62],[97,71],[97,57],[97,55],[97,60],[98,65]]
+};
+function motionSample(actor,id,tier,frame,clock,lock){
  if(samples[frame]===1)return 0;
  let t,duration,minimum=1;
  if(actor.strike){
@@ -91,6 +98,9 @@ function motionSample(actor,id,tier,frame,clock){
   const age=clock-actor.torch.at;
   duration=frame===10?.5:frame===11?1.2:.85;
   t=(frame===10?age+.5:frame===11?age:age-1.2)/duration
+ }else if(lock){
+  duration=lock.kind==='heavy'?.42:.32;
+  t=1-(lock.at-clock-(lock.age??0))/duration
  }else if(frame===10){
   const left=actor.windup||((actor.laser?.at??actor.charging)-clock);
   duration=actor.windup?.3:chargeTimes[id];
@@ -118,7 +128,7 @@ function enemyViews(sheet,id){
     const sample=index%count;
     const key=frame>>1;
     const pose=frame<8?(id<3&&column?paintedSteps[key]:key):keys[frame-8]+(index>=count?1:0);
-    const muzzle=column?undefined:frontMuzzles[id][row+1]?.[frame-10];
+    const muzzle=column?undefined:id===3?mintMuzzles[row+1]?.[pose]:frontMuzzles[id][row+1]?.[frame-10];
     const tile=row*60+(column?15+(column-1)*11+pose:pose);
     const brow=row===4&&frame<14&&brows[id][column];
     return {sheet,tier:row+1,column,pose,frame,view,yaw,flip,brow,muzzle,sample:index,
@@ -154,9 +164,12 @@ function enemyViews(sheet,id){
   const {turn}=actorFacing(angle-bearing);
   const {views,falls,brace,release}=poses[tier-1][turn];
   if(actor.lifetime!=null)return falls[fallFrame(actor.lifetime-actor.t)];
-  const frame=enemyFrame(actor,tier,clock,phase);
+  // The Mintmaster's projectile lock has no laser or charge timer.
+  // Use the warning shared by the simulation and arena snapshots.
+  const lock=id===3&&tier===5&&actor.intent?.at>clock&&actor.intent;
+  const frame=enemyFrame(actor,tier,clock,phase,lock);
   const variants=views[frame];
-  const sample=motionSample(actor,id,tier,frame,clock);
+  const sample=motionSample(actor,id,tier,frame,clock,lock);
   if(actor.strike){
    const [wind,hit,repeat]=strikeWindows[actor.strike.kind];
    if(frame===10&&sample===0&&wind>=.32)return brace;

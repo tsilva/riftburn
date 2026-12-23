@@ -82,6 +82,42 @@ function frontWeapon(img,id,out){
  }
  const brass=0xff2365ad,gold=0xff92deff,bronze=0xff142e5b;
  const blue=0xffffb33c,ice=0xfffff6ab;
+ if(id===3){
+  if(img.tier===3){
+   // Keep the quill directly below the mask, between the two hands.
+   trim(98,44,w,y+5);
+   trim(94,y-10,98,y+4);
+   const raised=img.frame>=10&&img.frame<=12;
+   rim(x,y,raised?8:6,bronze,brass,gold);
+   disk(x,y,hit?5:raised?3:2,0xff16bcff);
+   disk(x,y,hit?4:1,white)
+  }else{
+   // Shorten the cannon back to the shoulder. The flared brass lip
+   // surrounds a dark bore until the blade leaves the barrel.
+   const raised=img.pose>=6&&img.pose<=8,r=hit?21:raised?18:15;
+   // Follow the flare of the coat below the cannon.
+   for(let j=raised?28:42;j<98;j++){
+    const edge=raised?Math.max(100,j+25):Math.max(100,Math.floor(j*.6)+51);
+    trim(edge,j,w,j+1)
+   }
+   const amber=0xff389bf1;
+   disk(x,y,r,ink);disk(x,y,r-1,bronze);
+   disk(x-1,y-2,r-2,gold);disk(x,y,r-2,brass);
+   disk(x,y+1,r-4,amber);disk(x,y,r-4,bronze);
+   disk(x,y+1,r-5,gold);disk(x,y,r-5,ink);
+   disk(x,y+1,r-7,bronze);disk(x,y,r-8,ink);
+   for(let i=0;i<8;i++){
+    const a=x+Math.round(Math.cos(i*Math.PI/4)*(r-3)),b=y+Math.round(Math.sin(i*Math.PI/4)*(r-3));
+    disk(a,b,2,bronze);disk(a,b-1,1,i>4?white:gold)
+   }
+   if(hit||img.frame===10){
+    const glow=hit?r-6:4+img.motion*2;
+    disk(x,y,glow,0xff116dff);disk(x,y,glow-2,0xff16dcff);
+    disk(x,y,glow-4,hit?white:gold)
+   }else{disk(x,y,4,brass);disk(x,y,2,0xff16dcff)}
+  }
+  return
+ }
  if(img.tier===3){
   if(id===1){
    // The mirror is already circular. Brighten its face on discharge.
