@@ -16,7 +16,7 @@ export function createPilotMotion(){
   pending.push({sequence,at:now,forward,strafe,sprint:flags&1,yaw});
   if(pending.length>16)pending.shift()
  }
- function replay(ack,time,player,step,actors,now=performance.now()/1000){
+ function replay(ack,time,player,step,now=performance.now()/1000){
   if(!Number.isSafeInteger(ack)||ack<0)return;
   while(pending.length&&pending[0].sequence<=ack){
    confirmed=pending.shift();
@@ -35,7 +35,7 @@ export function createPilotMotion(){
    const end=pending[i]?.at??now;
    while(command&&end-at>1e-8){
     const dt=Math.min(end-at,1/90);
-    if(!step(pose,dt,command,actors))return;
+    if(!step(pose,dt,command))return;
     at+=dt
    }
    at=Math.max(at,end);command=pending[i]

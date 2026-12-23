@@ -1076,12 +1076,12 @@ test('armor ramps retain fractional tones until the final enamel blend',()=>{
  }
 });
 
-function playerCanvas(t){
+function playerCanvas(t,blood=()=>createBlood(1,()=>0).palette(0)){
  const old=globalThis.document;
  t.after(()=>{if(old)globalThis.document=old;else delete globalThis.document});
  // Record canvas composition without a DOM or a native graphics dependency.
- const sheets={body:(paint,tile)=>({tile}),base:()=>({index:-1}),faces:(paint,index)=>({index}),
-  turns:(paint,index)=>({index,turn:true,paint})};
+ const sheets={blood,body:(paint,tile,mask)=>({tile,mask}),base:(paint,i,mask)=>({index:-1,mask}),
+  faces:(paint,index,mask)=>({index,mask}),turns:(paint,index,mask)=>({index,turn:true,paint,mask})};
  const model=(...args)=>playerModel(sheets,...args);
  function surface(width,height){
   const canvas={width,height,layers:[],positions:[],getContext:()=>context};
@@ -1092,16 +1092,20 @@ function playerCanvas(t){
    clearRect(x,y,w,h){
     assert.deepEqual([x,y,w,h],[0,0,canvas.width,canvas.height]);
     canvas.layers=[];canvas.positions=[];canvas.transforms=[];canvas.heights=[];
-    for(const k of ['bodyParts','headParts','face','turnPaint','tile','headScale'])delete canvas[k];
+    for(const k of ['bodyParts','bodyMasks','headParts','face','turnPaint','tile','headScale','flashX'])delete canvas[k];
     this.angle=0;this.scaleX=1
    },
    canvas,translate(x,y){this.x=x;this.y=y},scale(x){this.scaleX=x},
+   beginPath(){this.radius=0},
+   arc(x,y,r){this.radius=r},
+   fill(){if(this.radius===5&&this.fillStyle==='#fff3c9')canvas.flashX=this.x},
    transform(...args){(canvas.transforms??=[]).push(args)},
    rotate(angle){this.angle=angle},
    drawImage(image,x,y,...crop){
     if(Number.isInteger(image.index)){
      assert.equal(this.angle??0,0,'Keep the helmet aligned to its painted view');
      canvas.face??=[image.index,x,y];
+     canvas.headMask=image.mask;
      (canvas.headParts??=[]).push([image.index,x,y,...crop]);
      canvas.headScale=this.scaleX;
      if(image.turn)canvas.turnPaint=image.paint;
@@ -1109,7 +1113,8 @@ function playerCanvas(t){
     }
     if(Number.isInteger(image.tile)){
      (canvas.bodyParts??=[]).push([image.tile,this.angle,x,y,...crop]);
-     canvas.tile=image.tile;canvas.flip=this.scaleX<0;
+     (canvas.bodyMasks??=[]).push(image.mask);
+     canvas.tile=image.tile;canvas.mask=image.mask;canvas.flip=this.scaleX<0;
      return
     }
     canvas.layers.push(image);canvas.positions.push(this.x);(canvas.heights??=[]).push(this.y)
@@ -1122,6 +1127,149 @@ function playerCanvas(t){
  globalThis.document={createElement:()=>surface().canvas};
  return {model,surface}
 }
+
+test('pilot damage follows current health across poses, healing and collapse',t=>{
+ const {model}=playerCanvas(t);
+ testMap(0);
+ const pose=(hp,actor={},shot=-1)=>model(3,0,.5,false,shot,suit,1,1,{hp,...actor});
+ const clean=pose(126),cut=pose(99),hit=pose(64),critical=pose(29);
+ assert.equal(new Set([clean,cut,hit,critical]).size,4);
+ assert.equal(pose(100),clean);
+ assert.equal(pose(65),cut);
+ assert.equal(pose(30),hit);
+ assert.ok(!clean.mask);
+ assert.equal(new Set([cut.mask.key,hit.mask.key,critical.mask.key]).size,3);
+ for(const frame of [pose(10,{vx:4,vy:0}),pose(10,{vx:4,vy:0},1),pose(10,{hurt:.1}),
+  pose(undefined,{lifetime:2,t:1})]){
+  assert.equal(frame.mask.key,critical.mask.key)
+ }
+ assert.equal(pose(100,{immune:2}),clean)
+});
+
+test('pilot blood reaches the jaw only in views showing the face and clears on healing',t=>{
+ const {model}=playerCanvas(t);
+ testMap(0);
+ for(const id of [1,4])for(let i=0;i<5;i++){
+  const pose=hp=>model(id,i*Math.PI/4,0,false,-1,suit,1,1,{hp});
+  const width=i===0||i===2?(id<4?320:80):120;
+  const offset=pose(100).face[1];
+  const chin=offset+20-i*4,jaw=[];
+  let last=0;
+  for(const hp of [90,50,10]){
+   const {mask,headMask}=pose(hp);
+   assert.equal(headMask.key,mask.key);
+   const pixels=new Uint32Array(width*40).fill(0xff777777);
+   pixels[9*width+offset+12]=0;
+   headMask.draw({width,data:new Uint8ClampedArray(pixels.buffer)});
+   assert.equal(pixels[9*width+offset+12],0);
+   let count=0,drops=0;
+   for(let y=0;y<40;y++)for(let x=offset;x<offset+40;x++){
+    const color=pixels[y*width+x];
+    if(!color||color===0xff777777)continue;
+    count++;
+    if(y>=30&&y<=36&&Math.abs(x-chin)<=4)drops++
+   }
+   assert.ok(count>last);
+   jaw.push(drops);
+   last=count
+  }
+  if(i<3)assert.ok(jaw[0]===0&&jaw[1]>0&&jaw[2]>jaw[1]);
+  else assert.deepEqual(jaw,[0,0,0]);
+  assert.ok(!pose(100).headMask)
+ }
+});
+
+test('translucent runoff follows both legs from front and back, including running shots',t=>{
+ const {model}=playerCanvas(t);
+ testMap(0);
+ for(const angle of [0,Math.PI]){
+  const pose=(hp,step=0,shot=-1,vx=0)=>model(2,angle,step,false,shot,suit,1,1,{hp,vx,vy:0});
+  function lowerBody(hp){
+   const {mask,tile}=pose(hp);
+   const pixels=new Uint32Array(160*128).fill(0xff000000);
+   const shaded=new Uint32Array(pixels.length).fill(0xffffffff);
+   for(const source of [pixels,shaded])mask.draw({data:new Uint8ClampedArray(source.buffer)},tile);
+   // Even the intersections of two streaks retain some of the armor lighting.
+   for(let i=0;i<pixels.length;i++)assert.notEqual(pixels[i],shaded[i]);
+   return [-1,1].map(dir=>{
+    let count=0;
+    for(let y=72;y<115;y++)for(let x=1;x<50;x++){
+     if(pixels[y*160+80+x*dir]!==0xff000000)count++
+    }
+    return count
+   })
+  }
+  assert.deepEqual(lowerBody(80),[0,0]);
+  const [left,right]=lowerBody(50);
+  assert.ok(angle?left>0&&right===0:right>0&&left===0);
+  assert.ok(lowerBody(15).every(count=>count>60));
+  for(let i=0;i<8;i++){
+   const frame=pose(15,i/2,1,4);
+   assert.ok(frame.bodyMasks.length>=2);
+   assert.ok(frame.bodyMasks.every(mask=>mask&&mask===frame.mask))
+  }
+ }
+});
+
+test('a one-pixel armor seam keeps its contrast under blood without a silhouette halo',t=>{
+ const {model}=playerCanvas(t);
+ testMap(0);
+ const {mask,tile}=model(2,0,0,false,-1,suit,1,1,{hp:15});
+ const center=38*160+91;
+ function sample(value,neighbor=0xff808080){
+  const pixels=new Uint32Array(160*128).fill(0xff808080);
+  pixels[center]=0xff000000+value*0x10101;
+  pixels[center+1]=neighbor;
+  mask.draw({data:new Uint8ClampedArray(pixels.buffer)},tile);
+  assert.equal(pixels[center]>>>24,255);
+  return pixels[center]&255
+ }
+ const flat=sample(128);
+ assert.notEqual(flat,128);
+ assert.ok(flat-sample(108)>=16);
+ assert.ok(sample(148)-flat>=16);
+ assert.equal(sample(128,0),flat);
+ assert.equal(sample(128,0x00ffffff),flat)
+});
+
+test('pilot masks preserve the silhouette and share clean source pixels across stages and arenas',t=>{
+ const blood=createBlood(1,()=>0);
+ let theme=0,reads=0;
+ const {model}=playerCanvas(t,()=>blood.palette(theme));
+ const mask=hp=>model(1,Math.PI,0,false,-1,suit,1,1,{hp}).mask;
+ const source=new Uint32Array(160*128).fill(0x80111111);
+ // Leave transparent gaps across every plate.
+ for(let i=0;i<source.length;i+=3)source[i]=0;
+ const tile=tintedSprites({width:800},()=>({
+  canvas:{},drawImage(){},
+  getImageData(){reads++;return {data:new Uint8ClampedArray(source.buffer.slice(0))}},
+  createImageData(){return {data:new Uint8ClampedArray(source.byteLength)}},
+  putImageData({data}){this.canvas.pixels=new Uint32Array(data.buffer.slice(0))}
+ }),128,160,40);
+ testMap(0);
+ const levels=[85,50,10].map(mask);
+ for(let i=0;i<80;i++){
+  let count=0;
+  for(const overlay of levels){
+   const {pixels}=tile(suit,i,overlay);
+   let changed=0;
+   for(let j=0;j<pixels.length;j++)if(pixels[j]!==source[j]){
+    assert.equal(pixels[j]>>>24,128);
+    assert.ok(source[j]);
+    changed++
+   }
+   assert.ok(changed>count,'Additional damage on tile '+i);
+   count=changed
+  }
+  assert.deepEqual(tile(suit,i).pixels,source)
+ }
+ assert.equal(reads,80);
+ const red=tile(suit,79,mask(10));
+ testMap(++theme);
+ const blue=tile(suit,79,mask(10));
+ assert.notDeepEqual(blue.pixels,red.pixels);
+ assert.equal(reads,80)
+});
 
 test('crowded fights reuse a bounded pool of pose canvases and retain a frequently drawn pilot',t=>{
  const {model}=playerCanvas(t);
@@ -1233,6 +1381,18 @@ test('running shots preserve the stride below the firing chest and never skew th
    assert.equal(Math.floor(shot.tile/5),4);
    assert.equal(shot.bodyParts[0][0],walk.bodyParts[0][0]);
    assert.equal(shot.transforms?.length??0,0)
+  }
+ }
+});
+
+test('head-on pilot flashes line up with the grip and profile shots point to the correct side',t=>{
+ const {model}=playerCanvas(t);
+ testMap(0);
+ for(const gun of slots.filter(k=>k!==6))for(const hand of gun===5?[-1,1]:[1]){
+  for(const turn of [-4,-1,0,1,4]){
+   const pose=model(0,turn*Math.PI/8,1,false,1,suit,gun,hand,{vx:2,vy:0});
+   const grip=pose.positions[pose.layers.indexOf(sideWeapon(gun,1,0,hand))];
+   assert.equal(Math.sign(pose.flashX-grip),turn===0?0:-Math.sign(turn))
   }
  }
 });

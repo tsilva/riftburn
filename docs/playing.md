@@ -176,7 +176,7 @@ In solo and online play, enemies go after a visible player whose spawn shield is
 - **Gunship (4)** follows you over walls. Fly or run underneath to make it back off before its next attack.
   - **Thurible** lobs a burning incense bomb. Leave the orange circle before impact and stay clear of the flames for about 2.5 seconds.
   - **Manta** launches a crystal blade from each wing. They curve together where you were standing. Move through the gap toward Manta before they meet.
-  - **Bellows** rises, dives and blasts a cone of hot exhaust that knocks you back. Move sideways during the dive and keep away from ledges.
+  - **Bellows** rises, dives and blasts a cone of hot exhaust. Move sideways during the dive to avoid taking damage.
   - **Tally** drops iron presses on two marked circles across your path. Run toward or away from it to clear both. The second strike lands 0.4 seconds after the first.
   - **Vesper** marks a ring beneath you. Stay inside the small circle or sprint past the outer edge before the thorns rise.
   - **Orrery** fires three bolts at 0.22-second intervals. Keep strafing past the two outside shots.
@@ -199,6 +199,8 @@ Your spawn shield lasts 2.5 seconds or until you fire or swing your melee weapon
 In online rooms above eight players, **Guard** reduces incoming damage for five seconds after the shield ends, even if you ended it by attacking. You can hit each other immediately. The starting reduction scales with the room size, from 50% at 16 players to 75% at 20 or more. It fades steadily to zero. In a full room, Guard still absorbs 15% after four seconds. Firing again never restarts it. Your green meter shows the current reduction. A green bar under a rival's name shows theirs. Guard reduces Berserk damage too. Your own rocket splash bypasses Guard.
 
 You normally start with 100 health and 25 armor. In online rooms with more than eight players, each new life starts with extra health and armor to help you survive crossfire. The bonus grows with the player count, reaching **126 health and 38 armor** in a full arena. Players joining or leaving won't change your current health or armor.
+
+Look for blood on the heads and bodies of wounded pilots and monsters. As health drops, blood runs from the brow down the cheeks and reaches the jaw. Armor and skin show through the blood. Below 65 health, blood streaks down the front and back of a pilot’s suit to one knee. Below 30, it spreads across the belt and down both legs. Blood runs down wounded monsters’ bodies and spreads to both sides below 30% of their starting health. Swarm enemies show these heavier stains at half health, when one more Ghostlight shot can kill them. The stains keep their color when a stunned monster flashes orange. Healing reduces the marks and respawning clears them.
 
 **Second Wind** activates in online rooms with 20 or more players. The orange bar above your health fills as you damage other players. Deal 200 damage in one life to recover health once. You can spread the damage across several opponents. Armor damage counts, and you don't need the final hit. Self-damage, Berserk hits, excess damage beyond a kill and shots from a previous life don't count.
 
@@ -348,11 +350,11 @@ The **slot 5 railgun** fires on release. Even a tap kills every exposed monster 
 
 The bronze HUD sits along the bottom edge of the screen. Ammo appears in gold on the left and frags in ivory on the right. The red health and cyan armor bars run straight across either side of your portrait and empty toward the center. The highlighted number in the row below your ammo shows your equipped weapon slot, from 0 to 6. The pilot in the center of your HUD wears your helmet and armor color. Look for the same face on High Scores. Your pilot grins after a frag, flinches when hit and shows more wounds as health falls. Health packs heal the portrait too. Watch for sweat at low health, glowing eyes on revenge and a grin during a streak.
 
-Shots can leave marks on walls. Look for scattered brass, broken armor, ice chips and rocket burns. These effects are local to your view and reset between rounds.
+Bullet holes, scattered brass, broken armor, ice chips and rocket burns stay visible at full strength for four seconds, then fade over the next two. These effects are local to your view and reset between rounds.
 
-Each arena uses one blood color for monsters and pilots. The Crucible uses crimson, Frost Vault uses ice blue, Cinder Spire uses green coolant, The Drowned Mint uses copper red, The Widow’s Orchard uses pomegranate red and The Last Meridian uses amber. Kills near a wall can splatter it. A pool spreads beneath each body or piece where it comes to rest. On bridges, the blood stays on the deck where it lands. Floor and wall stains last until the round ends. Online, you see stains from kills that happen while you’re connected.
+Each arena uses one blood color for monsters and pilots. The Crucible uses crimson, Frost Vault uses ice blue, Cinder Spire uses green coolant, The Drowned Mint uses copper red, The Widow’s Orchard uses pomegranate red and The Last Meridian uses amber. Kills near a wall can splatter it. A pool spreads beneath each body or piece where it comes to rest. On bridges, the blood stays on the deck where it lands. Online, you see stains from kills that happen while you’re connected.
 
-A Glory Kill sends the two halves of the monster tumbling apart. They fade away ten seconds after the strike, leaving the blood behind.
+Fallen pilots and monsters start fading one second after the kill and disappear after two seconds. The two halves of a monster tumble apart after a Glory Kill and fade on the same schedule. Bloodstains on floors and walls stay visible at full strength for two seconds, then fade away over the next two.
 
 ## Movement and kill rewards
 

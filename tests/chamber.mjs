@@ -180,7 +180,7 @@ test('impact textures belong to one face, evict at 48 and clear with floor debri
  const level={id:0,cells:Array(width*width).fill({kind:'#',solid:true,base:0,top:2}),spans:[]};
  const art={tex:{'#':tile}},marks=createBlood(width,x=>x>=1?2:0);
  marks.shot({x:.5,y:.5,z:0},level,art,0,0,1,8);
- assert(marks.tiles.some(Boolean));
+ assert(marks.debrisTiles.some(Boolean));
  assert.equal(marks.walls.size,1);
  const patch=marks.walls.get(4);
  assert(patch.some(Boolean));assert.equal(patch[0],0);
@@ -188,7 +188,59 @@ test('impact textures belong to one face, evict at 48 and clear with floor debri
  for(let i=0;i<60;i++)marks.mark(level,art,i%12+.5,1.05+Math.floor(i/12),1,0,.1,2);
  assert.equal(marks.walls.size,48);assert(!marks.walls.has(4));assert([...marks.walls.values()].includes(patch));
  assert(tile.every(value=>value===0xff112233));
- marks.clear();assert.equal(marks.walls.size,0);assert(!marks.tiles.some(Boolean))
+ marks.clear();assert.equal(marks.walls.size,0);assert(!marks.debrisTiles.some(Boolean))
+});
+
+test('wall hits and scattered debris fade independently of newer impacts',()=>{
+ const level={spans:[],cells:Array(64).fill({solid:true,base:0,top:2})};
+ const marks=createBlood(8,()=>0),art={theme:0};
+ const hit=y=>marks.mark(level,art,1.01,y,1,.1,0,1);
+ const hole=y=>marks.walls.get(4)[64*64+Math.floor(y*64)];
+ const brightness=pixel=>marks.blendDebris(0xff000000,0xffffffff,pixel)&255;
+ for(const kind of ['brass','armor','ice','blast']){
+  marks.debris({x:2,y:2,z:0},level,kind);
+  const debris=()=>marks.debrisTiles.find(Boolean)?.find(Boolean);
+  hit(.25);
+  const initial=marks.revision;
+  marks.advance(4,level,2);
+  assert.equal(marks.revision,initial);
+  assert.equal(brightness(hole(.25)),255);assert.equal(brightness(debris()),255);
+  hit(.75);
+  marks.advance(1,level,2);
+  assert.equal(brightness(hole(.25)),128);assert.equal(brightness(debris()),128);
+  assert.equal(brightness(hole(.75)),255);
+  marks.advance(1,level,2);
+  assert.equal(hole(.25),0);assert(hole(.75));assert(!marks.debrisTiles.some(Boolean));
+  marks.advance(4,level,2);
+  assert.equal(marks.walls.size,0)
+ }
+});
+
+test('fresh blood only renews the floor and wall pixels it covers',()=>{
+ const level={spans:[],cells:Array(64).fill({solid:true,base:0,top:2})};
+ const marks=createBlood(8,()=>0),art={theme:0},ink=marks.palette(0);
+ const splash=y=>{
+  marks.stain({x:.25,y,z:0},level,ink);
+  marks.mark(level,art,1.01,y,1,.1,0,'blood')
+ };
+ const wall=y=>marks.wallBlood.get(4)[64*64+Math.floor(y*64)];
+ const floor=y=>marks.tiles[0][4+Math.floor(y*16)*8];
+ splash(.0625);
+ marks.advance(2,level,2);
+ splash(.4375);
+ marks.advance(1,level,2);
+ const half=age=>marks.blend(0xff000000,0xffffffff,age)>>>0;
+ assert.equal(half(wall(.0625)>>2),0xff808080);
+ assert.equal(half(floor(.0625)>>>24),0xff808080);
+ assert.equal(half(wall(.4375)>>2),0xffffffff);
+ assert.equal(half(floor(.4375)>>>24),0xffffffff);
+ marks.advance(1,level,2);
+ assert.equal(wall(.0625),0);assert.equal(floor(.0625),0);
+ assert(wall(.4375)&&floor(.4375));
+ marks.advance(2,level,2);
+ assert(!marks.wallBlood.size&&!marks.tiles.some(Boolean));
+ const revision=marks.revision;
+ marks.advance(1,level,2);assert.equal(marks.revision,revision)
 });
 
 test('split bodies fade independently of floor and wall blood, including after wall damage eviction',()=>{
@@ -203,18 +255,23 @@ test('split bodies fade independently of floor and wall blood, including after w
  assert(marks.wallBlood.get(key)?.some(Boolean));
  assert(!marks.wallBlood.has(key+1));
  // The landing adds low splashes, closer to the floor than the blade strike.
- const bottom=()=>Math.max(...Array.from(marks.wallBlood.values(),pixels=>pixels.findLastIndex(Boolean)>>4));
+ const bottom=()=>Math.max(...Array.from(marks.wallBlood.values(),pixels=>pixels.findLastIndex(Boolean)>>6));
  const strike=bottom();
- marks.advance(2,level);
+ const remainsLife=2;
+ marks.advance(1.5,level,remainsLife);
  assert(bottom()>strike);
+ const floor=()=>marks.tiles.map(p=>p?.map(color=>color&0xffffff)),fresh=floor();
+ assert.equal(marks.halves.length,2);
+ marks.advance(.5,level,remainsLife);assert.equal(marks.halves.length,0);
+ assert.deepEqual(floor(),fresh);
  const walls=Array.from(marks.wallBlood,([face,pixels])=>[face,pixels.slice()]);
- const floor=marks.tiles.map(p=>p?.slice());
- marks.advance(7.5,level);assert.equal(marks.halves.length,2);
- marks.advance(.5,level);assert.equal(marks.halves.length,0);
- assert.deepEqual(marks.tiles.map(p=>p?.slice()),floor);
  for(let i=0;i<60;i++)marks.mark(level,art,i%12+.5,1.05+Math.floor(i/12),1,0,.1,2);
  assert.deepEqual([...marks.wallBlood],walls);
- marks.clear();assert(!marks.wallBlood.size&&!marks.tiles.some(Boolean))
+ marks.advance(4,level,remainsLife);
+ assert(!marks.wallBlood.size&&!marks.tiles.some(Boolean));
+ assert.equal(marks.walls.size,48);assert(marks.debrisTiles.some(Boolean));
+ marks.advance(2,level,remainsLife);
+ assert(!marks.walls.size&&!marks.debrisTiles.some(Boolean))
 });
 
 test('match preparation shares pickup icons with the minimap and draws the lower floor',()=>{

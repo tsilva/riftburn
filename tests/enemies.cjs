@@ -1,3 +1,21 @@
+require('./simulation.cjs')(`
+ startMatch();
+ const monster=players[1];
+ for(const online of [false,true]){
+  if(online){room={ready:true};arena.roster('host',[['other',{suit:1}]])}
+  const pilot=online?players.find(p=>p.peer==='other'):me;
+  players=[pilot,monster];
+  spawn(pilot,{x:4.5,y:2.5});spawn(monster,{x:4.8,y:2.5});
+  drive(pilot,.01,0,0,false);
+  assert.equal(pilot.x,4.5,'Contact must not move an idle player');
+  move(pilot,.1,0);
+  assert.equal(pilot.x,4.6,'Contact must not fight player input');
+  move(monster,0,0);
+  assert(monster.x>4.8,'Monsters still make room for players')
+ }
+ console.log('Close contact preserves solo and online player movement')
+`);
+
 // Both ends of these moves are open. A point-only test misses the wall.
 require('./simulation.cjs')(`
  for(let id=0;id<layouts.length;id++){
@@ -1398,13 +1416,15 @@ require('./simulation.cjs')(`
   run(25);assert(orbs[0].y<2.8&&orbs[1].y>4.2);
   if(dodge)me.y-=1.3;
   run(42);assert.equal(health()===125,dodge);
-  const ship=duel(2,4,4),base=ship.z,initial=me.x;
+  const ship=duel(2,4,4),base=ship.z;
   run(31);assert(ship.z>base+.4);assert.equal(health(),125);
   if(dodge)me.x+=2;
+  const initial={x:me.x,y:me.y};
   run(50);assert.equal(health()===125,dodge);
-  if(!dodge)assert(me.x>initial+1&&ship.z<base+.25)
+  assert.equal(dist(me,initial),0,'Bellows exhaust must not displace the player');
+  if(!dodge)assert(ship.z<base+.25)
  }
- console.log('Charger and swarm commitments, wall stun, jump, burning pool, wing convergence and exhaust knockback passed');
+ console.log('Charger and swarm commitments, wall stun, jump, burning pool, wing convergence and exhaust damage passed');
 
  const judge=duel(0,5,4);
  assert.equal(orbs[0].shape,'high-judge');run(52);assert.equal(judge.ammo[1],44);

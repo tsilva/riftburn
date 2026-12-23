@@ -34,8 +34,10 @@ function strikeTime(tier){return tier>=4?.075:tier===2?.16:.11}
 function enemyFrame(actor,tier,clock,phase){
  if(actor.strike)return actor.strike.age<0?10:11;
  if(actor.torch)return actor.torch.phase==='prime'?10:actor.torch.phase==='burn'?11:12;
- if(actor.hurt>0||actor.stagger>clock)return 13;
- if(actor.hurt<0&&actor.hurt>-.06&&actor.burst<=0)return 9;
+ // A flinch must not substitute a lowered weapon for a live shot.
+ const aiming=actor.laser||actor.shotAngle!=null&&actor.burst>0;
+ if(actor.stagger>clock||!aiming&&actor.hurt>0)return 13;
+ if(!aiming&&actor.hurt<0&&actor.hurt>-.06&&actor.burst<=0)return 9;
  if(actor.windup>0||actor.charging>clock||actor.laser?.at>clock)return 10;
  const age=.095-actor.burst;
  if(actor.immune<=0&&age>=0){
@@ -62,6 +64,17 @@ const strikeWindows={
 };
 const samples=[1,1,1,1,1,1,1,1,2,1,5,5,3,1,1,1,1,1,1];
 const chargeTimes=[.7,.7,.7,.65,.6,.75];
+// Front tiles with a sideways weapon or a painted beam. Anchor the
+// foreshortened muzzle, light and sight to the same grip in each pose.
+// Entries are windup, contact and recoil in native tile coordinates.
+const frontMuzzles=[
+ {5:[[99,51],[98,47],[110,68]]}, // High Judge
+ {3:[[110,38],[110,38],[108,38]],5:[[109,76],[103,60],[111,68]]}, // Mirror, Whiteout
+ {5:[[39,91],[42,75],[42,83]]}, // Foreman
+ {3:[[97,59],[97,59],[94,67]]}, // Scrivener
+ {},
+ {3:[[79,49],[75,48],[75,53]]} // Parallax
+];
 function motionSample(actor,id,tier,frame,clock){
  if(samples[frame]===1)return 0;
  let t,duration,minimum=1;
@@ -105,19 +118,26 @@ function enemyViews(sheet,id){
     const sample=index%count;
     const key=frame>>1;
     const pose=frame<8?(id<3&&column?paintedSteps[key]:key):keys[frame-8]+(index>=count?1:0);
+    const muzzle=column?undefined:frontMuzzles[id][row+1]?.[frame-10];
     const tile=row*60+(column?15+(column-1)*11+pose:pose);
     const brow=row===4&&frame<14&&brows[id][column];
-    return {sheet,tier:row+1,column,pose,frame,view,yaw,flip,brow,sample:index,
+    return {sheet,tier:row+1,column,pose,frame,view,yaw,flip,brow,muzzle,sample:index,
      motion:sample,
      x:tile%20*cellWidth,y:Math.floor(tile/20)*cellHeight,
      width:cellWidth,height:cellHeight}
    })
   })
+  // Use the clean mirror without the painted diagonal beam, and
+  // level Scrivener's quill early. Keep the source tiles for close-ups.
+  if(!column&&row===2){
+   if(id===1)for(const img of views[11])img.aimPose=views[10][0];
+   if(id===3)for(const img of views[10])img.aimPose=views[11][0]
+  }
   // Lead into a long windup from ready, and release a sustained
   // attack into recoil. Keep short strikes on their contact painting.
   function transition(frame,from,to){
    const {x,y,pose}=views[to][0];
-   return {...views[frame][from],x,y,pose,sample:10,transition:true}
+   return {...views[frame][from],x,y,pose,muzzle:views[to][0].muzzle,sample:10,transition:true}
   }
   const brace=transition(10,0,8),release=transition(11,4,12);
   // Alternate a painted stage with its follow-through.
@@ -128,7 +148,10 @@ function enemyViews(sheet,id){
  }));
  return (actor,viewer,tier,clock=0,phase=actor.anim)=>{
   const bearing=Math.atan2(viewer.y-actor.y,viewer.x-actor.x);
-  const {turn}=actorFacing(actor.angle-bearing);
+  const firing=actor.lifetime==null&&!actor.strike&&!actor.torch&&actor.burst>-.07;
+  const angle=actor.laser?.dx!=null?Math.atan2(actor.laser.dy,actor.laser.dx):
+   firing?actor.shotAngle??actor.angle:actor.angle;
+  const {turn}=actorFacing(angle-bearing);
   const {views,falls,brace,release}=poses[tier-1][turn];
   if(actor.lifetime!=null)return falls[fallFrame(actor.lifetime-actor.t)];
   const frame=enemyFrame(actor,tier,clock,phase);

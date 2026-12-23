@@ -191,24 +191,25 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
  // Barrel tips in the Meridian atlas, in windup, contact, recoil and hurt order.
  // In the rear view the rifle is hidden behind the coat.
  const rifle=[
-  [[114,45],[106,46],[105,52],[107,62]],[[107,70],[108,38],[110,55],[110,58]],
+  [null,null,null,[107,62]],[[107,70],[108,38],[110,55],[110,58]],
   [[107,71],[111,39],[110,58],[110,60]],[[102,70],[108,42],[105,58],[104,58]]
  ];
- function projectParallax(p,segment,project,clock,pose,img,height,{viewX,viewY,eye,cs,sn,c,s}){
+ // Match the sprite's half-turn, mirror and pitch in the camera plane.
+ function laserOrigin(p,img,height,{cs,sn,c,s},tip=img.muzzle){
+  const scale=height/img.height;
+  const right=((tip[0]-79.5)*cos(img.yaw*PI/8)+img.yaw*5)*(img.flip?-scale:scale);
+  const up=(63.5-tip[1])*scale;
+  return {x:p.x-sn*right-cs*s*up,y:p.y+cs*right-sn*s*up,z:p.z+height*.5+c*up}
+ }
+ function projectParallax(p,segment,project,clock,pose,img,height,camera){
+  const {viewX,viewY,eye,cs,sn,c,s}=camera;
   const {dx,dy,slope,range,at}=p.laser,left=at-clock,hot=left<=0;
   const fade=hot?clamp(1+left/laserFade):1;
   if(!fade||range<=0)return;
-  const {column,frame,yaw,flip}=img;
-  const tip=rifle[column]?.[frame-10];
+  const tip=img.muzzle??rifle[img.column]?.[img.frame-10];
   let x=p.x,y=p.y,z=p.z+.54;
   if(tip){
-   // Match the sprite's half-turn, mirror and pitch in the camera plane.
-   const scale=height/img.height;
-   const right=((tip[0]-79.5)*cos(yaw*PI/8)+yaw*5)*(flip?-scale:scale);
-   const up=(63.5-tip[1])*scale;
-   x=pose.x-sn*right-cs*s*up;
-   y=pose.y+cs*right-sn*s*up;
-   z=pose.z+height*.5+c*up;
+   ({x,y,z}=laserOrigin(pose,img,height,camera,tip));
    const stage=Math.floor(7*clamp((.75-left)/.4));
    project({x,y},z,hot?.49*fade:.32,parallaxSight[stage])
   }
@@ -234,11 +235,11 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
   }
   if(hot&&depth-approach*range>.55)project({x:endX,y:endY},endZ,.24*fade,parallaxSight[7])
  }
- function projectLaser(p,segment,project,clock,tint='#ac38ff',shears=false){
+ function projectLaser(p,segment,project,clock,tint='#ac38ff',shears=false,origin){
   const {dx,dy,slope,range,at}=p.laser,left=at-clock;
   const hot=left<=0,charge=clamp(1-left/skirmisherCharge),fade=hot?clamp(1+left/laserFade):1;
   const unit=1/hypot(1,slope);
-  const x=p.x+dx*.08*unit,y=p.y+dy*.08*unit,z=p.z+.54+slope*.08*unit;
+  const {x,y,z}=origin??{x:p.x+dx*.08*unit,y:p.y+dy*.08*unit,z:p.z+.54+slope*.08*unit};
   const frame=Math.floor(clock*16)&7;
   project({x,y},z,hot?1.12*fade:.24+.46*charge,prism[frame]);
   if(!hot)attackRing(x,y,z,dx*unit,dy*unit,slope*unit,.36-.26*charge,32,
@@ -257,8 +258,9 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
   const steps=max(1,Math.ceil(range/(unit*.09)));
   let last;
   for(let i=0;i<=steps;i++){
-   const t=range*i/steps;
-   last=segment(hot||i%3?last:null,p.x+dx*t,p.y+dy*t,p.z+.54+slope*t,tint,
+   const t=range*i/steps,offset=origin?1-clamp(t/min(.6,range||1)):0;
+   last=segment(hot||i%3?last:null,p.x+dx*t+(x-p.x)*offset,p.y+dy*t+(y-p.y)*offset,
+    p.z+.54+slope*t+(z-p.z-.54)*offset,tint,
     hot?.047*fade:.012,hot?fade:.65+.35*charge,'#fff5ff',!hot)
   }
   if(hot)project({x:p.x+dx*range,y:p.y+dy*range},p.z+.54+slope*range,.64*fade,prism[(frame+3)&7])
@@ -613,6 +615,6 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
    }
   }
  }
- return {groundWarnings,warningPixel,groundAlert,marks,aura,cloak,overlay,windup,shotTrail,drawTrail,projectWave,projectParallax,projectLaser,projectFire,projectStomp,cinder,slamFlame,
+ return {groundWarnings,warningPixel,groundAlert,marks,aura,cloak,overlay,windup,shotTrail,drawTrail,projectWave,projectParallax,laserOrigin,projectLaser,projectFire,projectStomp,cinder,slamFlame,
   plasmaFrame,filaments,plasmaBurst}
 }

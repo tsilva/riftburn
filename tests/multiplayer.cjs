@@ -856,7 +856,7 @@ require('./simulation.cjs')(`
  assert.equal(me.color,0);assert.equal(me.id,3);assert.equal(me.suit,35);
  const other=players.find(p=>p.peer==='other');
  assert.equal(palette(other),humanColors[17]);
- leaveRemains(other,1);assert.equal(palette(corpses.at(-1)),humanColors[17]);
+ leaveRemains(other);assert.equal(palette(corpses.at(-1)),humanColors[17]);
  assert.equal(corpses.at(-1).suit,34);
  for(const avatars of [[],null,{},snap.avatars.map(()=>avatarCount),snap.avatars.map(()=>-1),snap.avatars.map(()=>1)]){
   assert(!arena.receive('self',{...snap,avatars}))
@@ -967,7 +967,9 @@ require('./simulation.cjs')(`
  assert.equal(body.z,surfaceZ(body.x,body.y));
  predict(.25);assert(arena.receive('self',killed));
  assert.equal(corpses.length,1);assert.equal(body.lifetime-body.t,.25);
- predict(8);assert.equal(corpses.length,0);
+ predict(1.25);assert.equal(corpses.length,1);
+ assert.equal(remainsOpacity(body.lifetime-body.t),.5);
+ predict(.5);assert.equal(corpses.length,0);
  assert(arena.receive('self',initial));assert.equal(observerView().hitAngle,undefined);
  assert(arena.receive('self',{...struck,incoming:undefined}));
  assert(arena.receive('self',{...recovery,incoming:undefined}));
@@ -1040,8 +1042,10 @@ require('./simulation.cjs')(`
   const snapshot=()=>JSON.parse(JSON.stringify(arena.snapshot()));
   const initial=snapshot();
   clock=1;
+  const bearing=p.angle;
   if(k==='quick')quickStrike(p);
-  else shoot(p,p.angle);
+  else shoot(p,bearing);
+  p.angle=wrap(bearing+Math.PI/2);
   // Miss both initial updates. The raw flash and the outgoing gun may be gone.
   clock+=.12;p.burst-=.12;p.cool-=.12;
   const late=snapshot();
@@ -1051,11 +1055,23 @@ require('./simulation.cjs')(`
   heard.length=0;
   const [row]=late.discharges;
   assert.equal(row[2],gun);
+  assert.equal(row.length,4);
+  if(gun!==fang){
+   assert.deepEqual(late.shotAngles,[[p.slot,quant(wrap(bearing))]]);
+   for(const invalid of [[[p.slot,4]],[[p.slot,0],[p.slot,1]],[[p.slot,null]],[[99,0]]])
+    assert(!arena.receive('watch',{...late,shotAngles:invalid}))
+  }
   for(const malformed of [[row,row],[[p.slot,1,7,0]],[[p.slot,2,gun,0]],[[p.slot,1,gun,2]]])
    assert(!arena.receive('watch',{...late,discharges:malformed}));
   assert(arena.receive('watch',late));
   assert.equal(heldWeapon(remotePilot()),gun);
   assert.equal(remotePilot().burst,flashTime(gun));
+  if(gun!==fang){
+   const pose={angle:bearing-Math.PI/2};
+   for(const frame of [0,1,2])assert.equal(pilotFacing(remotePilot(),pose,gun,frame),quant(wrap(bearing)));
+   assert.equal(pilotFacing(remotePilot(),pose,gun,3),pose.angle);
+   assert.equal(pilotFacing({...remotePilot(),shotAngle:undefined},pose,gun,0),remotePilot().angle)
+  }
   predict(.03);
   const afterPrediction=remotePilot().burst;
   assert(arena.receive('watch',late));

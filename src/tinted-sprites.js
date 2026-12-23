@@ -27,8 +27,8 @@ export function tintedSprites(image,surface,height=image.height,width=image.widt
  const Index=width*height<=65536?Uint16Array:Uint32Array;
  const scratch=height===128?new Index(width*height):null;
  let output;
- return (palette,index=0)=>{
-  const key=index+'/'+palette[0]+'/'+palette[1];
+ return (palette,index=0,overlay)=>{
+  const key=index+'/'+palette[0]+'/'+palette[1]+(overlay?'/'+overlay.key:'');
   if(sheets.has(key))return sheets.get(key);
   const row=surface(width,height);
   // Multiple players can use the same stride in different colors. Reuse
@@ -65,6 +65,8 @@ export function tintedSprites(image,surface,height=image.height,width=image.widt
    const mix=Math.min(1,chroma/32),base=blue*3;
    for(let j=0;j<3;j++)data[i+j]=original[i+j]+(tones[base+j]-original[i+j])*mix
   }
+  // Mask the tinted copy only. The original stays clean for other pilots.
+  overlay?.draw(pixels,index);
   row.putImageData(pixels,0,0);
   if(sheets.size>=(height===128?96:16))sheets.delete(sheets.keys().next().value);
   sheets.set(key,row.canvas);

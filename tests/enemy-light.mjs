@@ -6,6 +6,7 @@ import {checkSilhouettes} from '../scripts/silhouettes.mjs';
 import arenas from '../src/arenas.json' with {type:'json'};
 import assert from 'node:assert/strict';
 import {createEnemyLighting} from '../src/enemy-light.js';
+import {createBlood} from '../src/blood.js';
 import {poseEnemy} from '../src/enemy-motion.js';
 import {actorFacings,fallTicks} from '../src/actor-frames.js';
 import {mapSprites} from '../src/map-art.js';
@@ -59,7 +60,7 @@ test('Parallax sights follow the painted rifle and converge on the simulated sho
  const tracking=shot(Math.PI,.75),locked=shot(Math.PI,.3);
  const muzzle=tracking.lights[0];
  assert.equal(muzzle.frame,0);
- assert(Math.abs(muzzle.y-.345)<1e-6&&Math.abs(muzzle.z-.825)<1e-6);
+ assert(Math.abs(muzzle.y+.005)<1e-6&&Math.abs(muzzle.z-.785)<1e-6);
  assert.equal(locked.lights[0].frame,7);
  assert(locked.lines[0].alpha>tracking.lines[0].alpha);
  assert(locked.lines.some((line,i)=>i&&line.last!==locked.lines[i-1].pt));
@@ -68,6 +69,7 @@ test('Parallax sights follow the painted rifle and converge on the simulated sho
   assert(Math.hypot(pt.X-last.X,pt.Y-last.Y)<=5.001)
  }
  const hit=shot(Math.PI,-.04);
+ assert(Math.abs(hit.lights[0].y+.045)<1e-6&&Math.abs(hit.lights[0].z-.795)<1e-6);
  assert.equal(hit.lights.length,1,'no impact sprite on the camera');
  assert(hit.lines.every((line,i)=>!i||line.last===hit.lines[i-1].pt));
  assert(Math.abs(hit.lines.at(-1).x-.28)<1e-6);
@@ -78,6 +80,62 @@ test('Parallax sights follow the painted rifle and converge on the simulated sho
   assert(Math.abs(end.x-2)<1e-6&&end.y===sign*2&&end.z===.54)
  }
  assert.deepEqual(shot(Math.PI,-.19),{lines:[],lights:[]})
+});
+
+test('a turn after firing preserves the shot facing for every observer',()=>{
+ for(let id=0;id<6;id++){
+  const {enemy}=mapSprites(id,{}, {},surface);
+  for(const tier of [3,4,5])for(const facing of actorFacings){
+   const a=.7,view=a-facing.turn*Math.PI/8;
+   const actor={x:0,y:0,angle:a+Math.PI/2,shotAngle:a,burst:.095,immune:0,anim:0};
+   const viewer={x:Math.cos(view),y:Math.sin(view)};
+   const pose=enemy(actor,viewer,tier);
+   assert.equal(pose.view,facing.view);
+   assert.equal(pose.flip,facing.flip);
+   assert.equal(pose.frame,11);
+   assert.equal(enemy({...actor,hurt:.1},viewer,tier),pose);
+   if(!facing.turn)assert.equal(enemy({...actor,burst:-1},viewer,tier).column,2)
+  }
+ }
+});
+
+test('Mirror and Scrivener fire from the visible focus along the locked ray',()=>{
+ const powers=Object.fromEntries(['OVERDRIVE','VAMPIRE','PHANTOM','HASTE','FROSTBITE'].map(k=>[k,{}]));
+ const effects=createPowerEffects((w,h)=>({...surface(w,h),fillRect(){}}),powers,
+  {prism:[],laserFade:.18,skirmisherCharge:.7});
+ for(const id of [1,3]){
+  const {enemy}=mapSprites(id,{}, {},surface);
+  const laser={dx:-1,dy:0,slope:0,range:2,at:1};
+  const p={x:3,y:0,z:0,angle:Math.PI/2,laser,burst:.095,immune:0,hurt:.1};
+  const img=enemy(p,{x:0,y:0},3,1);
+  assert.equal(img.view,0);
+  assert.equal((img.aimPose??img).pose,id===1?6:7);
+  const origin=effects.laserOrigin(p,img,1.28,{cs:1,sn:0,c:1,s:0});
+  const line=[];
+  effects.projectLaser(p,(_,x,y,z)=>line.push({x,y,z}),()=>{},1,undefined,false,origin);
+  assert.deepEqual(line[0],origin);
+  assert.deepEqual(line.at(-1),{x:1,y:0,z:.54})
+ }
+});
+
+test('frontal gun flashes end at the bore and leave the side views alone',()=>{
+ const scratch={source:new Uint32Array(160*128)};
+ for(const [id,tier,tail] of [[0,5,138],[1,5,138],[2,5,24],[3,3,131],[5,3,120]]){
+  const {enemy}=mapSprites(id,{}, {},surface);
+  const actor={x:0,y:0,angle:0,anim:0,burst:.095,immune:0};
+  const img=enemy(actor,{x:1,y:0},tier);
+  const [x,y]=img.muzzle;
+  const pixels=new Uint32Array(160*128);
+  pixels[y*160+tail]=0xff112233;
+  poseEnemy(img,id,pixels,scratch);
+  assert.equal(pixels[y*160+tail],0);
+  assert.equal(pixels[y*160+x],0xffedffff);
+  for(const side of [-1,1]){
+   const profile=enemy(actor,{x:0,y:side},tier);
+   assert.equal(profile.muzzle,undefined);
+   assert.equal(profile.flip,side<0)
+  }
+ }
 });
 
 test('all 30 enemies brighten their own features before an attack',()=>{
@@ -136,6 +194,171 @@ test('fighter auras follow a single sprite draw and leave feature lights unchang
   [pilot,'transparent',0]
  ]);
  assert.equal(stack.length,0)
+});
+
+test('wounds follow enemy health without leaking into fresh spawns, gaps or stun flashes',()=>{
+ const {palette}=createBlood(1,()=>0);
+ let reads=0;
+ const draw=createEnemyLighting((w,h)=>{
+  const c=surface(w,h);
+  c.canvas.getContext=()=>c;
+  c.getImageData=()=>{
+   if(c.canvas.data)return {data:c.canvas.data.slice()};
+   reads++;
+   const pixels=c.createImageData(),out=new Uint32Array(pixels.data.buffer);
+   // Low, asymmetric body with gaps and translucent edges.
+   for(let y=68;y<125;y++)for(let x=29;x<103;x++){
+    if(x%9)out[y*w+x]=x%5?0xff444444:0x88444444
+   }
+   return pixels
+  };
+  c.putImageData=({data})=>{c.canvas.data=data};
+  return c
+ },palette);
+ for(let id=0;id<6;id++){
+  const art=mapSprites(id,{width:3200},{},surface);
+  for(let tier=1;tier<=5;tier++){
+   const img=art.hurt(tier),spawnHealth=tier===1?28:100;
+   const frame=hp=>draw.prepare(img,id,{hp,spawnHealth});
+   const fresh=frame(spawnHealth),light=frame(spawnHealth-1),medium=frame(spawnHealth*.6),critical=frame(1);
+   assert.equal(frame(spawnHealth),fresh);
+   assert.equal(frame(spawnHealth*.5),tier===1?critical:medium);
+   const base=new Uint32Array(fresh.data.buffer);
+   const ink=palette(id),opaque=new Set([ink.edge,ink.pool,ink.trail,ink.wet,ink.shine]);
+   function changed(canvas){
+    const data=new Uint32Array(canvas.data.buffer);
+    let count=0;
+    for(let i=0;i<data.length;i++)if(data[i]!==base[i]){
+     assert.ok(base[i]>>>24);
+     assert.equal(data[i]>>>24,base[i]>>>24);
+     assert.ok(!opaque.has(data[i]&0xffffff));
+     count++
+    }
+    return count
+   }
+   const first=changed(light),second=changed(medium);
+   assert.ok(first>0&&second>first&&changed(critical)>second*3);
+   const layers=[],g={drawImage(c){layers.push(c)},save(){},restore(){},fillRect(){}};
+   draw(g,img,id,{slot:0,hp:1,spawnHealth},0,80,64,160,128,()=>{},0,1);
+   assert.equal(layers[0],critical);
+   const orange=new Uint32Array(layers[1].data.buffer),normal=new Uint32Array(critical.data.buffer);
+   assert.ok(orange.some((color,i)=>color!==normal[i]));
+   for(let i=0;i<normal.length;i++)if(normal[i]!==base[i])assert.equal(orange[i],normal[i])
+  }
+ }
+ assert.equal(reads,30)
+});
+
+test('enemy blood runs from forehead to jaw and stays on the crown in rear views',()=>{
+ const draw=createEnemyLighting((w,h)=>{
+  const c=surface(w,h);
+  c.getImageData=()=>{
+   const pixels=c.createImageData(),out=new Uint32Array(pixels.data.buffer);
+   for(let y=12;y<120;y++){
+    const r=y<52?14:38;
+    out.fill(0xff777777,y*w+80-r,y*w+80+r)
+   }
+   return pixels
+  };
+  c.putImageData=({data})=>{c.canvas.data=data};
+  return c
+ },createBlood(1,()=>0).palette);
+ const art=mapSprites(0,{width:3200},{},surface);
+ for(const angle of [0,Math.PI]){
+  const img=art.enemy({x:0,y:0,angle,anim:0,burst:-1},{x:1,y:0},5);
+  const frame=hp=>new Uint32Array(draw.prepare(img,0,{hp,spawnHealth:100}).data.buffer);
+  const clean=frame(100);
+  const jaw=[];
+  let last=0;
+  for(const hp of [95,50,10]){
+   const pixels=frame(hp);
+   let count=0;
+   for(let i=0;i<160*40;i++)if(pixels[i]!==clean[i]){
+    assert.ok(clean[i]);
+    count++
+   }
+   assert.ok(count>last);
+   last=count
+   let drops=0;
+   for(let y=41;y<48;y++)for(let x=76;x<=84;x++){
+    if(pixels[y*160+x]!==clean[y*160+x])drops++
+   }
+   jaw.push(drops)
+  }
+  if(angle)assert.deepEqual(jaw,[0,0,0]);
+  else assert.ok(jaw[0]===0&&jaw[1]>0&&jaw[2]>jaw[1]);
+  assert.deepEqual(frame(100),clean)
+ }
+});
+
+test('enemy runoff reaches both legs at critical health and follows the painted stance',()=>{
+ const draw=createEnemyLighting((w,h)=>{
+  const c=surface(w,h);
+  c.getImageData=()=>{
+   const pixels=c.createImageData(),out=new Uint32Array(pixels.data.buffer);
+   for(let y=18;y<120;y++){
+    const row=y*w;
+    if(y<76)out.fill(0xff777777,row+44,row+116);
+    else{
+     const bend=Math.round((y-76)*.45);
+     out.fill(0xff777777,row+54-bend,row+74-bend);
+     if(y<112)out.fill(0xff777777,row+86+bend,row+106+bend)
+    }
+   }
+   return pixels
+  };
+  c.putImageData=({data})=>{c.canvas.data=data};
+  return c
+ },createBlood(1,()=>0).palette);
+ const art=mapSprites(0,{width:3200},{},surface);
+ for(const angle of [0,Math.PI]){
+  const img=art.enemy({x:0,y:0,angle,anim:0,burst:-1},{x:1,y:0},2);
+  const frame=hp=>new Uint32Array(draw.prepare(img,0,{hp,spawnHealth:100}).data.buffer);
+  const clean=frame(100);
+  function legs(hp){
+   const pixels=frame(hp),counts=[0,0];
+   for(let i=160*96;i<pixels.length;i++)if(pixels[i]!==clean[i]){
+    assert.ok(clean[i]);
+    counts[i%160<80?0:1]++
+   }
+   return counts
+  }
+  assert.deepEqual(legs(90),[0,0]);
+  assert.ok(legs(10).every(n=>n>20))
+ }
+});
+
+test('critical wounds retain lighting and one-pixel texture on an angled stride',()=>{
+ const art=mapSprites(0,{width:3200},{},surface);
+ const img=art.enemy({x:0,y:0,angle:Math.PI/8,anim:.5,burst:-1},{x:1,y:0},2);
+ assert.ok(img.yaw&&img.frame===1);
+ const {palette}=createBlood(1,()=>0);
+ function sample(gray,texture=0){
+  const draw=createEnemyLighting((w,h)=>{
+   const c=surface(w,h);
+   c.getImageData=()=>{
+    const pixels=c.createImageData(),out=new Uint32Array(pixels.data.buffer);
+    for(let i=0;i<out.length;i++){
+     const value=gray+((i+Math.floor(i/w))%2?texture:-texture);
+     out[i]=0xff000000+value*0x10101
+    }
+    return pixels
+   };
+   c.putImageData=({data})=>{c.canvas.data=data};
+   return c
+  },palette);
+  const frame=hp=>draw.prepare(img,0,{hp,spawnHealth:100}).data;
+  return [frame(100),frame(1)]
+ }
+ const [clean,flat]=sample(110),[,bright]=sample(150),[pattern,stained]=sample(110,6);
+ let checked=0;
+ for(let i=0;i<flat.length;i+=4)if(flat[i]!==clean[i]){
+  assert.ok(bright[i]>flat[i]);
+  const contrast=pattern[i]-clean[i];
+  assert.ok((stained[i]-flat[i])/contrast>.75);
+  checked++
+ }
+ assert.ok(checked>500)
 });
 
 test('stun pulses reuse an orange pose without recoloring the normal sprite',()=>{

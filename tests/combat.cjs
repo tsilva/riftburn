@@ -5,7 +5,7 @@ simulate(`
  bloodArt=createBlood(D,surfaceZ);
  const marks=[],g={fillRect(...box){marks.push(box)}};
  bloodArt.portrait(g,100);assert(!marks.length);
- bloodArt.portrait(g,10);bloodArt.wounds(g,26.8,73.4,86.2,.3);
+ bloodArt.portrait(g,10);
  bloodArt.drop(g,31.2,15.7,7.2,'#e32812');bloodArt.hit(g,551,363,1.1);
  assert(marks.length>100&&marks.every(([x,y,w,h])=>[x,y,w,h].every(Number.isInteger)&&w>0&&h>0));
  startMatch();clock=4;
@@ -16,9 +16,14 @@ simulate(`
  damage(q,me,14);assert(q.dead&&!q.executed);
  const mark=bloodArt.tiles[indexAt(q.x,q.y)];
  assert(mark&&mark.some(Boolean));
- predict(11);assert(!corpses.length&&bloodArt.tiles.includes(mark));
- startMatch();assert(bloodArt.tiles.every(p=>!p));
- console.log('Pixel wounds, hit spray and persistent kill stains passed')
+ const [body]=corpses;
+ const opacity=()=>remainsOpacity(body.lifetime-body.t);
+ assert.equal(opacity(),1);
+ predict(1);assert.equal(opacity(),1);
+ predict(.5);assert.equal(opacity(),.5);assert.equal(corpses.length,1);
+ predict(.5);assert.equal(opacity(),0);assert(!corpses.length&&bloodArt.tiles.includes(mark));
+ predict(2);assert(bloodArt.tiles.every(p=>!p)&&!bloodArt.wallBlood.size);
+ console.log('Pixel wounds, hit spray and fading kill stains passed')
 `);
 simulate(`
  ${bloodSource}
@@ -40,8 +45,16 @@ simulate(`
    assert(particles.every(p=>p.blood===ink));
    assert(bloodArt.tiles.some(patch=>patch?.includes(ink.pool)));
    const colors=new Set(),g={fillRect(){colors.add(this.fillStyle)}};
-   bloodArt.wounds(g,0,0,80,.2,ink);bloodArt.drop(g,0,0,6,ink.body,ink);
-   assert.deepEqual(colors,new Set([ink.rim,ink.bright,ink.body,ink.glint]))
+   bloodArt.drop(g,0,0,6,ink.body,ink);
+   assert.deepEqual(colors,new Set([ink.rim,ink.body,ink.glint]));
+   const pixels=new Uint32Array(160*128).fill(0xff000000);
+   ink.wounds({data:new Uint8ClampedArray(pixels.buffer)},3,[50,40,80,60,110,40]);
+   const bloodOnly=new Set([0xff000000]);
+   for(const [color,opacity] of [[ink.edge,.75],[ink.pool,.6],[ink.trail,.6],[ink.wet,.85],[ink.shine,.85]]){
+    const tint=new Uint8ClampedArray([0,8,16].map(shift=>((color>>shift)&255)*opacity).concat(255));
+    bloodOnly.add(new Uint32Array(tint.buffer)[0])
+   }
+   assert.deepEqual(new Set(pixels),bloodOnly)
   }
  }
  assert.equal(shades.size,layouts.length);
@@ -82,13 +95,16 @@ simulate(`
   for(const h of halves){
    assert.equal(h.lift,0);assert.equal(h.radius,7);
    const patch=bloodArt.tiles[indexAt(h.x,h.y)];
-   const pixel=patch[(floor(h.x*16)&7)+8*(floor(h.y*16)&7)];
+   const pixel=patch[(floor(h.x*16)&7)+8*(floor(h.y*16)&7)]&0xffffff;
    assert([ink.pool,ink.wet].includes(pixel))
   }
-  const revision=bloodArt.revision,paint=bloodArt.tiles.map(p=>p?.slice());
-  predict(8);assert.equal(halves.length,2);
-  predict(1);assert.equal(halves.length,0);assert.equal(bloodArt.revision,revision);
-  assert.deepEqual(bloodArt.tiles.map(p=>p?.slice()),paint)
+  const paint=()=>bloodArt.tiles.map(p=>p?.map(color=>color&0xffffff));
+  const revision=bloodArt.revision,colors=paint();
+  predict(.4);assert.equal(halves.length,2);
+  assert(halves.every(h=>remainsOpacity(h.age)>0&&remainsOpacity(h.age)<.2));
+  predict(.2);assert.equal(halves.length,0);assert.equal(bloodArt.revision,revision);
+  assert.deepEqual(paint(),colors);
+  predict(4);assert(!bloodArt.tiles.some(Boolean)&&!bloodArt.wallBlood.size)
  }
  console.log('Both cuts split every monster on every map and leave two pools after the halves fade')
 `);
@@ -106,7 +122,7 @@ simulate(`
    bloodArt.clear();
    const pilot={x:x-.85,y,finish:{angle:.3}};
    bloodArt.finish({x,y,z,slot:1},activeLevel,bloodArt.palette(0),pilot,1,0);
-   bloodArt.advance(1.5,activeLevel);
+   advanceRemains(1.5);
    for(const half of bloodArt.halves){
     assert.equal(surfaceZ(half.x,half.y,activeLevel,z),z);
     const at=indexAt(half.x,half.y);

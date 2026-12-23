@@ -129,7 +129,107 @@ strikeLights.push({
 // rotating hot spot belongs on the barrel, separate from the launch tubes.
 const rotaryMuzzle=[[[40,91],[65,97],[139,65]],[[43,75],[74,79],[120,73]]];
 
-export function createEnemyLighting(surface){
+// Find the bulk of the painted body before adding sparks or projecting a
+// half turn. Short crawlers, hovering enemies and collapsed poses can occupy
+// very different parts of a tile. Ignore outlying wings and long barrels.
+function woundSpots(pixels){
+ const data=pixels.data;
+ let n=0,sx=0,sy=0,xx=0,yy=0;
+ for(let y=1;y<128;y+=3)for(let x=32;x<128;x+=3){
+  if(data[4*(y*160+x)+3]<180)continue;
+  n++;sx+=x;sy+=y;xx+=x*x;yy+=y*y
+ }
+ if(!n)return;
+ const cx=sx/n,cy=sy/n;
+ const dx=Math.round(Math.min(24,Math.sqrt(xx/n-cx*cx)));
+ const dy=Math.round(Math.min(13,Math.sqrt(yy/n-cy*cy)*.48));
+ const x=Math.round(cx),y=Math.round(cy);
+ return [x-dx,y-dy,x,y+dy,x+dx,y-dy+3]
+}
+
+// Use the painted brow or eyes before the half-turn projection. Rear
+// views and obscured faces have no lights, so find the crown between
+// the shoulders, skipping isolated sparks and narrow horn tips.
+function stainHead({data,head},stage,img,id,coords,pose,drop,cx){
+ const {tier,column,frame,brow}=img;
+ const r=tier===1?5:7;
+ if(brow)return head(brow[0],brow[1]+drop+(id===2?9:0),stage,r);
+ if(frame<14&&coords?.[pose*2]){
+  let x=coords[pose*2],y=coords[pose*2+1]+drop-6;
+  // The flier lamps sit on the lantern and abdomen. The sniper's
+  // profile lens projects beyond the brim of its helmet.
+  if(tier===4&&id===0)y-=19;
+  if(tier===4&&id===4){x+=column*6;y-=17}
+  if(id===1&&tier===2&&!column)y-=7;
+  if(id===5&&tier===3&&column===2){x-=11;y-=6}
+  return head(x,y,stage,r)
+ }
+ const x=column===3?cx+7:cx;
+ // Skip the flame rising above the Crucible crawler.
+ const top=!id&&tier===1&&frame<14?60:0;
+ for(let y=top;y<123;y++){
+  let count=0,sum=0;
+  for(let u=x-10;u<=x+10;u++){
+   if((data[y*160+u]>>>24)>=180){count++;sum+=u}
+  }
+  if(count>=10){
+   const crown=Math.round(sum/count);
+   return head(crown,y+7,stage,Math.min(r,Math.floor(count/3)),column<3?crown:null)
+  }
+ }
+}
+
+// Follow the lower silhouette on each side. A leg, a cloak hem and a
+// hovering body can all end at different heights in the same atlas row.
+function enemyRunoff({data,streak,splash},stage,[x,y,u,v,a,b],tier,id){
+ const dx=u-x,dy=Math.round((v-y)/2),wide=stage===3;
+ const small=tier===1,jets=id===2&&tier===4;
+ streak(x,y,x-3,y+Math.min(16,dy*2),1,-1);
+ if(stage===1)return;
+ if(!jets)streak(u,v,u+3,v+dy+4,wide?3:2,1);
+ const reach=Math.round(dx*2.2);
+ for(const side of [-1,1]){
+  if(side===1&&!wide)continue;
+  const sx=side<0?x:a,sy=side<0?y:b;
+  const width=wide&&!small?(side<0?4:3):2;
+  if(wide){
+   // Stain the shoulder and split off an outer drip.
+   const top=sy-dy-(side<0?5:0),outer=sx+side*Math.round(dx*.65);
+   streak(sx-side*3,top,sx,sy,width,side);
+   streak(sx,sy,outer,v,width-1,side);
+   if(!jets)streak(outer,v,outer-side*2,v+dy,2,side);
+   if(side<0&&!small)splash(sx+3,top,side)
+  }
+  // The gunship's lowest painted pixels are exhaust flames.
+  if(jets)continue;
+  // Ignore stray flecks. Aim for the middle of the lowest substantial
+  // strip of pixels, so a moving foot pulls the stream along with it.
+  function center(py){
+   let total=0,n=0;
+   for(let d=3;d<=reach;d++){
+    const px=u+side*d;
+    if(px<0||px>=160)break;
+    if((data[py*160+px]>>>24)>=180){total+=px;n++}
+   }
+   if(n>=5)return Math.round(total/n)
+  }
+  for(let py=Math.min(126,v+4*dy);py>v;py--){
+   const foot=center(py);
+   if(foot==null)continue;
+   const knee=Math.round(v+(py-v)*(side<0 ? .55 : .4));
+   const mid=center(knee)??Math.round((sx+foot)/2);
+   streak(sx,sy,mid,knee,width,side);
+   if(wide){
+    if(side>0)streak(u,v,mid,knee,width-1,side);
+    if(side<0&&!small&&knee-v>9)splash(mid,knee,side);
+    streak(mid,knee,foot,Math.max(knee,py-(side<0?2:6)),width-1,side)
+   }
+   break
+  }
+ }
+}
+
+export function createEnemyLighting(surface,palette){
  // Cache at native resolution, independent of distance and mirror direction.
  // Keep 64 final poses and at most 12 lit source tiles for one arena.
  let sheet;
@@ -168,17 +268,33 @@ export function createEnemyLighting(surface){
   litTiles.set(key,a.slice());
   return pixels
  }
- function shade(img,id){
+ function shade(img,id,actor){
+  // A half-health swarm enemy is already one Ghostlight hit from death.
+  const hp=img.frame>=14?0:actor?.hp/actor?.spawnHealth;
+  return bake(img,id,hp<.3||img.tier===1&&hp<=.5?3:hp<.65?2:hp<1?1:0)
+ }
+ function bake(img,id,damage){
   if(img.sheet!==sheet){cache.clear();litTiles.clear();sheet=img.sheet}
-  const {tier,column,pose,view,frame}=img;
-  const key=((tier*9+view)*19+frame)*32+img.sample;
+  const {tier,column,view,frame}=img,source=img.aimPose??img,{pose}=source;
+  const key=(((tier*9+view)*19+frame)*32+img.sample)*4+damage;
   if(cache.has(key))return cache.get(key);
-  const c=surface(img.width,img.height),pixels=lightTile(c,img,id);
-  const project=poseEnemy(img,id,pixels.data,scratch);
+  const c=surface(img.width,img.height),pixels=lightTile(c,source,id);
   const coords=lamps[id][tier-1][column],points=[];
   const drop=id<3||id===5&&tier===4?0:chestDrop(column,pose);
+  const ink=damage&&palette?.(id);
+  if(ink){
+   const spots=woundSpots(pixels);
+   // Keep the small swarm silhouettes recognizable under the heavy stains.
+   if(spots)ink.wounds(pixels,damage,spots,tier===1?1.5:2,brush=>{
+    enemyRunoff(brush,damage,spots,tier,id);
+    stainHead(brush,damage,img,id,coords,pose,drop,spots[2])
+   })
+  }
+  const project=poseEnemy(img,id,pixels.data,scratch);
   if(frame<14&&coords?.[pose*2]){
-   const u=coords[pose*2],v=coords[pose*2+1]+drop,spacing=features[id][tier-1][2];
+   // Whiteout's primary lamp lives inside the ice cannon.
+   const [u,v]=id===1&&tier===5&&img.muzzle?img.muzzle:[coords[pose*2],coords[pose*2+1]+drop];
+   const spacing=features[id][tier-1][2];
    if(spacing&&!column)points.push(project(u-spacing,v),project(u+spacing,v));
    else points.push(project(u,v));
    if(!id&&tier===1&&!column&&pose<4)points.push([...project(u,v-25),7,1,.65])
@@ -189,11 +305,11 @@ export function createEnemyLighting(surface){
   let muzzle;
   if(light&&!img.transition&&frame>=10&&frame<=12){
    const wind=frame===10;
-   const coords=light[wind?2:3][column];
-   if(id===2&&tier===5&&coords)muzzle=project(...rotaryMuzzle[wind?0:1][column]);
+   const coords=id!==2&&img.muzzle||light[wind?2:3][column];
+   if(id===2&&tier===5&&coords)muzzle=project(...(img.muzzle??rotaryMuzzle[wind?0:1][column]));
    if(coords)for(let i=0;i<coords.length;i+=2)glints.push(project(coords[i],coords[i+1]))
   }
-  const result={canvas:c.canvas,points,brow,glints,muzzle};
+  const result={canvas:c.canvas,points,brow,glints,muzzle,wounded:!!ink};
   c.putImageData(pixels,0,0);
   if(cache.size>=64)cache.delete(cache.keys().next().value);
   cache.set(key,result);
@@ -202,11 +318,15 @@ export function createEnemyLighting(surface){
 
  // Bake the orange palette once per stunned pose. Preserve transparent edges
  // and map the painted shadows and highlights onto the same ramp on every map.
- function stunSprite(canvas){
+ function stunSprite(canvas,clean){
   const {width:w,height:h}=canvas,c=surface(w,h);
   const pixels=canvas.getContext('2d').getImageData(0,0,w,h),a=pixels.data;
+  // Blended wounds have no fixed RGB. Compare the same projected pose
+  // without damage, once per flash sprite, to keep just the stains intact.
+  const base=clean&&new Uint32Array(clean.getContext('2d').getImageData(0,0,w,h).data.buffer);
+  const normal=new Uint32Array(a.buffer);
   for(let i=0;i<a.length;i+=4){
-   if(!a[i+3])continue;
+   if(!a[i+3]||base&&normal[i>>2]!==base[i>>2])continue;
    const l=a[i]*.29+a[i+1]*.6+a[i+2]*.11;
    a[i]=165+l*1.6;
    a[i+1]=39+l*.7;
@@ -220,7 +340,7 @@ export function createEnemyLighting(surface){
  function draw(g,img,id,actor,time,X,Y,wide,size,glow,blur=0,stunAlpha=0){
   const w=Math.max(1,Math.round(wide)),h=Math.max(1,Math.round(size));
   const left=Math.round(X-wide*.5),top=Math.round(Y-size*.5);
-  const pose=actor.peer?null:shade(img,id);
+  const pose=actor.peer?null:shade(img,id,actor);
   // Cast from the final pose once. Keep the paint, eye lights and hit effects sharp.
   if(blur){
    g.save();
@@ -233,7 +353,7 @@ export function createEnemyLighting(surface){
   if(stunAlpha){
    g.save();
    g.globalAlpha=stunAlpha;
-   g.drawImage(pose.stun??=stunSprite(pose.canvas),left,top,w,h);
+   g.drawImage(pose.stun??=stunSprite(pose.canvas,pose.wounded&&bake(img,id,0).canvas),left,top,w,h);
    g.restore()
   }
   const {points,brow,glints,muzzle}=pose;
@@ -302,6 +422,6 @@ export function createEnemyLighting(surface){
   g.restore();
   return brow
  }
- draw.prepare=(img,id)=>shade(img,id).canvas;
+ draw.prepare=(img,id,actor)=>shade(img,id,actor).canvas;
  return draw
 }

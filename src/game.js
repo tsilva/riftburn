@@ -1826,6 +1826,11 @@ const arena={
     // with its original weapon and hand, even after an automatic switch.
     discharges:players.filter(p=>p.peer&&p.discharge&&clock-p.discharge.at<.24)
      .map(({slot,discharge:d})=>[slot,d.at,d.gun,d.left]),
+    // Preserve the four-field rows for older clients. A pilot can turn
+    // before the first snapshot of a shot, or a monster can retarget.
+    shotAngles:players.filter(p=>p.shotAngle!=null&&(p.peer?
+     p.discharge&&p.discharge.gun!==fang&&clock-p.discharge.at<.24:p.burst>-.07))
+     .map(p=>[p.slot,quant(wrap(p.shotAngle))]),
     meleeLocks:players.filter(p=>p.peer&&!p.dead&&(p.finish||p.pound||p.ready?.[fang]>clock||p.meleeLocked)).map(p=>p.slot),
     campers:players.filter(p=>p.peer&&!p.dead&&camping(p)).map(p=>p.slot),
     finishes:players.filter(p=>p.peer&&p.finish&&(p.finish.landed||!p.finish.target.dead))
@@ -2040,6 +2045,15 @@ const arena={
    if(!p?.peer||p.discharge||at<0||at>s.t||s.t-at>.241||!slots.includes(gun)||
       !(left===0||left===1&&gun===5))return false;
    p.discharge={at,gun,left}
+  }
+  const shotAngles=s.shotAngles??[];
+  if(!Array.isArray(shotAngles)||shotAngles.length>next.length)return false;
+  for(const row of shotAngles){
+   if(!finiteList(row,2))return false;
+   const [slot,angle]=row,p=bySlot(slot);
+   if(!p||p.shotAngle!=null||abs(angle)>3.142||
+      (p.peer?(!p.discharge||p.discharge.gun===fang):p.burst<-.07))return false;
+   p.shotAngle=angle
   }
   // Each optional cue names distinct, eligible slots in this snapshot.
   function cue(slots,key,valid){
@@ -2306,7 +2320,7 @@ const arena={
    if(local.markerLeft)hit=local.markerLeft;
    if(Array.isArray(s.ack)&&!wait&&!ended&&local.deaths===me.deaths&&!raised.has(local.slot)&&
       ordinaryWalk(local,s.t)&&ordinaryWalk(me,clock)&&event?.holder!==local&&!holdsPower(me)){
-    room?.motion?.replay(s.ack[next.indexOf(local)],s.t,local,replayWalk,next)
+    room?.motion?.replay(s.ack[next.indexOf(local)],s.t,local,replayWalk)
    }
    if(!local.finish&&!local.pound&&!raised.has(local.slot)&&free(me.x,me.y)&&local.lift!==3&&me.lift!==3&&dist(me,local)<1.1){
     const x=local.x+.55*(me.x-local.x),y=local.y+.55*(me.y-local.y);
@@ -2350,7 +2364,7 @@ const arena={
    }
    if(p.stagger>s.t&&!(old.stagger>clock))monsterSound(p,local,true);
    if(!old.dead&&p.dead&&(!p.rift||p.deaths>old.deaths)){
-    leaveRemains(p,8);
+    leaveRemains(p);
     killSpray(p,local);
     if(p.peer)sound('fall',.42,p,local);
     else monsterSound(p,local,false)
@@ -2381,7 +2395,7 @@ const arena={
    }
    if(fired!=null){
     if(fired!==2&&fired!==fang&&p.peer&&dist(p,local)<12)
-     bloodArt?.shot(p,activeLevel,activeLevel.art,p.angle,p===local?look:p.pitch||0,fired,weaponRange[fired]);
+     bloodArt?.shot(p,activeLevel,activeLevel.art,p.shotAngle??p.angle,p===local?look:p.pitch||0,fired,weaponRange[fired]);
     shotSound(p,local,d?.left,fired);
     if(p.slam)slamEffect(p,local);
     if(p===local&&fired!==fang){
@@ -2543,6 +2557,11 @@ function renderPose(p){
  // A straight interpolation between two legal snapshots can cross a corner.
  return pose!==p&&!wallPath(p,pose.x,pose.y,min(p.z,pose.z)+.001)?p:pose
 }
+function pilotFacing(p,pose,gun,shot){
+ // Only pin the visible flash. Resume interpolating during recovery.
+ if(gun!==fang&&shot>=0&&shot<3)return p.shotAngle??p.angle;
+ return pose.angle
+}
 function arenaWaiting(){
  return !!room&&(!room.ready||nextIn>0)
 }
@@ -2558,13 +2577,12 @@ function ordinaryWalk(p,time){
  return !p.dead&&!p.air&&!p.lift&&!p.boost&&!p.dash&&!p.hook&&!p.finish&&!p.pound&&!p.grappleExit&&
   !(p.glide>time||p.carryUntil>time||p.frostUntil>time||p.speedUntil>time)&&hypot(p.vx,p.vy)<8
 }
-// Replay only the horizontal part of drive against the incoming roster.
+// Replay only the horizontal part of drive.
 // Leave stairs, portals, jumps, impacts and pickups to normal prediction.
-function replayWalk(p,dt,command,actors){
+function replayWalk(p,dt,command){
  p.angle=command.yaw;
  steer(p,dt,command.forward,command.strafe,command.sprint);
- // The copy stands in for the local seat during collision checks.
- move(p,p.vx*dt,p.vy*dt,false,actors);
+ move(p,p.vx*dt,p.vy*dt);
  return !travel[floor(p.x)+N*floor(p.y)]&&abs(standingZ(p.x,p.y,activeLevel,playerRadius,p.z+.181)-p.z)<.002
 }
 function predict(dt){
@@ -2586,8 +2604,8 @@ function predict(dt){
   if(p.rift)p.rift.remaining=max(0,p.rift.remaining-dt)
  }
  for(const h of particles){h.t-=dt;h.x+=h.vx*dt;h.y+=h.vy*dt;h.z+=h.vz*dt}
- particles=particles.filter(h=>h.t>0);corpses=corpses.filter(h=>(h.t-=dt)>0);
- bloodArt?.advance(dt,activeLevel);
+ particles=particles.filter(h=>h.t>0);
+ advanceRemains(dt);
  advanceFlinch(dt);
  ouch=max(0,ouch-dt);kick=max(0,kick-3.8*dt);hit-=dt;noteTime-=dt;swap=max(0,swap-dt);flash=max(0,flash-dt)
 }
@@ -2791,7 +2809,7 @@ function resetCombat(p){
 }
 function spawn(p,start,population=populationSize()){
  p.slam=p.executed=p.hunting=false;p.shove=p.finish=p.pound=p.post=p.lane=null;
- p.frostUntil=0;p.airFrag=p.arc=p.discharge=p.marker=p.laser=p.torch=p.strike=null;p.specialAt=0;
+ p.frostUntil=0;p.airFrag=p.arc=p.discharge=p.shotAngle=p.marker=p.laser=p.torch=p.strike=null;p.specialAt=0;
  Object.assign(p,{stagger:0,fired:false,rushLine:null,grounded:0,exposed:0,broken:false,charging:0,previousHit:null,regen:0});
  if(human(p))resetCombat(p);
  resetTrigger(p);
@@ -3295,11 +3313,8 @@ function wallPath(p,x,y,feet=-Infinity){
 function ramClear(p,x,y){
  return wallPath(p,x,y)&&standingZ(x,y,activeLevel,playerRadius,p.z+.181)<=p.z+.181&&headroom(x,y,p.z)>=p.z
 }
-function move(p,dx,dy,guardEdge=false,actors=players){
+function move(p,dx,dy,guardEdge=false){
  if(!p.finish&&chilled(p)){dx*=frostSpeed;dy*=frostSpeed}
- for(let q of actors)if(p.slot!==q.slot&&!q.dead&&abs(p.z-q.z)<.87){
- let d=dist(q,p);if(d>0&&d<.62){let f=(.62-d)*.13/d;dx+=(p.x-q.x)*f;dy+=(p.y-q.y)*f}
- }
  const ceiling=p.z+(p.air?.001:.181);
  function fits(x,y){
   const floorZ=standingZ(x,y,activeLevel,playerRadius,ceiling);
@@ -3315,6 +3330,14 @@ function move(p,dx,dy,guardEdge=false,actors=players){
   if(fits(x,p.y))p.x=x;
   if(fits(p.x,y))p.y=y;
   return
+ }
+ // Only monsters and AI pilots yield to nearby fighters.
+ for(const q of players)if(p.slot!==q.slot&&!q.dead&&abs(p.z-q.z)<.87){
+  const d=dist(q,p);
+  if(d>0&&d<.62){
+   const f=(.62-d)*.13/d;
+   dx+=(p.x-q.x)*f;dy+=(p.y-q.y)*f
+  }
  }
  // Keep the walkable half-tile surfaces in the path even on a long tick.
  // Slide on one axis when taking both would cut across masonry.
@@ -3626,7 +3649,6 @@ function advanceStrike(p,dt){
    const d=dist(q,p),h=p.z-q.z;
    if(d>5.8||h<-.18||h>2.3||(q.x-p.x)*dx+(q.y-p.y)*dy<d*.86||!sight(p,q))continue;
    s.hit.add(q);damage(q,p,32);
-   if(!q.dead&&!q.finish)q.shove={x:(q.x-p.x)/max(.1,d),y:(q.y-p.y)/max(.1,d),t:.23}
   }
  }else if(kind==='the-astronomer'){
   if(first&&t&&!t.dead&&!cloaked(t)&&dist(p,t)<=12)markTarget(p,t,kind)
@@ -4282,9 +4304,16 @@ function boltImpact({x,y,z,wave}){
 }
 // Notices are either status text or a control prompt with an action.
 function notify(s){notice=s;noteTime=1.5}
-function leaveRemains(p,t){
+// Leave the fall fully visible, then fade the body and shadow together.
+const remainsLife=2;
+function remainsOpacity(age){return clamp(remainsLife-age)}
+function advanceRemains(dt){
+ corpses=corpses.filter(h=>(h.t-=dt)>0);
+ bloodArt?.advance(dt,activeLevel,remainsLife)
+}
+function leaveRemains(p){
  if(p.executed)return;
- corpses.push({x:p.x,y:p.y,z:surfaceZ(p.x,p.y,activeLevel,p.z),startZ:p.z,lifetime:t,angle:p.angle,id:p.id,suit:p.suit,peer:p.peer,slot:p.slot,color:p.color,gun:p.gun,hitAngle:p.hitAngle,broken:p.broken,t})
+ corpses.push({x:p.x,y:p.y,z:surfaceZ(p.x,p.y,activeLevel,p.z),startZ:p.z,lifetime:remainsLife,angle:p.angle,id:p.id,suit:p.suit,peer:p.peer,slot:p.slot,color:p.color,gun:p.gun,hitAngle:p.hitAngle,broken:p.broken,t:remainsLife})
 }
 function earnRecovery(p,q,shot,amount){
  // Only credit actual damage from this life. A delayed rocket can outlive
@@ -4428,7 +4457,7 @@ function damage(q,p,value,berserkShot=empowered(p),shot=p){
  if(!room)killSpray(q,p);
  const gear=eligible&&!upgrade&&!human(q)&&q.id!==impId;
  dropFromEnemy(p,q,{gear,supplies:gun!==fang,glory});
- leaveRemains(q,10);
+ leaveRemains(q);
  if(human(q))sound(gun===2?'gib':'fall',1,q);
  else if(!room)monsterSound(q,me,false);
  if(!room&&p.kills>=limit){
@@ -4607,6 +4636,7 @@ function shoot(p,a,charge=0,quick){
   return
  }
  p.burst=flashTime(k);
+ p.shotAngle=k===fang?null:a;
  const left=k===5?(loaded(p,k)-1)%2:0;
  p.slam=false;
  if(p.peer)p.discharge={at:quant(clock),gun:k,left};
@@ -4773,7 +4803,10 @@ function fireGun(p,a,k,charge){
   // away from every fighter behind it. Assist only an otherwise empty ray.
   const muzzle={x:p.x,y:p.y,z:p.z+.54},dx=cos(a),dy=sin(a);
   const assist=!p.aimLock&&aim&&(!human(p)||!targets.some(q=>plasmaDistance(muzzle,dx,dy,pitch,q,charge)<Infinity));
-  if(assist)launchRail(p,atan2(aim.y-p.y,aim.x-p.x),(aim.z-p.z)/max(.3,dist(p,aim)),charge);
+  if(assist){
+   p.shotAngle=atan2(aim.y-p.y,aim.x-p.x);
+   launchRail(p,p.shotAngle,(aim.z-p.z)/max(.3,dist(p,aim)),charge)
+  }
   else launchRail(p,a,pitch,charge);
   return
  }
@@ -4874,6 +4907,7 @@ function tick(dt){
   continue
  }
  p.cool-=dt;p.burst-=dt;p.hurt-=dt;p.immune-=dt;
+ if(!p.peer&&p.burst<=-.07)p.shotAngle=null;
  if(p.mag)for(const k of ranks){
   if(p.mag[k]===0&&p.ready[k]<=clock)fillMagazine(p,k)
  }
@@ -4955,8 +4989,8 @@ function tick(dt){
   h.x+=(me.x-h.x)*k;h.y+=(me.y-h.y)*k;h.z+=(me.z+.45-h.z)*k;continue
  }
  h.x+=h.vx*dt;h.y+=h.vy*dt;h.z+=h.vz*dt;h.vz-=dt*6}
- particles=particles.filter(h=>h.t>0&&!blocksShot(h.x,h.y,h.z));corpses=corpses.filter(h=>(h.t-=dt)>0);
- bloodArt?.advance(dt,activeLevel);feed=feed.filter(h=>(h.t-=dt)>0);
+ particles=particles.filter(h=>h.t>0&&!blocksShot(h.x,h.y,h.z));
+ advanceRemains(dt);feed=feed.filter(h=>(h.t-=dt)>0);
 }
 
 let frame,depth,pixels,rises,slopes,fw,fh,viewId=0;
@@ -5889,9 +5923,12 @@ function renderView(m,look,quality,preparedCells,preview=false){
   }
   const row=clamp(floor((cell.top-z)*cell.texScale),0,127);
   const at=(row<<6)+ray.u;
-  let c=ray.col[at];
-  if(ray.damage)c=ray.damage[at]||c;
-  if(ray.blood)c=bloodTints[(ray.blood[at>>2]>>((at&3)*2))&3]||c;
+  const mark=ray.damage?.[at],blood=ray.blood?.[at];
+  let base=wallColor(ray,cell,ray.col[at],v);
+  if(mark)base=stains.blendDebris(base,wallColor(ray,cell,mark|0xff000000,v),mark);
+  return blood?stains.blend(base,wallColor(ray,cell,bloodTints[blood&3],v),blood>>2):base
+ }
+ function wallColor(ray,cell,c,v){
   if(cell.emissive&&(ice?((c>>8)&255)>210:(c&255)>178&&((c>>16)&255)<94)){
    // Keep the windows self-lit but below the highlights on living actors.
    // Portal pixels above retain their full brightness.
@@ -5952,7 +5989,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   return marks?.length?powerArt.warningPixel(marks,x,y,color):color
  }
  function surfacePixel(cell,idx,t,x,y){
-  const {kind,top,plateArt}=cell;
+  const {top}=cell;
   const rift=floorRifts[cell.tileIndex];
   if(lanes&&!cell.ceiling)for(let i=0;i<lanes.length;i++){
    const pixel=lanes[i](x,y,top);
@@ -5963,14 +6000,22 @@ function renderView(m,look,quality,preparedCells,preview=false){
    if(pixel)return pixel
   }
   // The profile index identifies the exact floor, including lower spans.
-  const patch=stains?.tiles[idx];
-  if(patch){
-   const color=patch[(floor(x*16)&7)+((floor(y*16)&7)<<3)];
-   if(color){
+  const patch=stains?.tiles[idx],debris=stains?.debrisTiles[idx];
+  if(patch||debris){
+   const at=(floor(x*16)&7)+((floor(y*16)&7)<<3);
+   const blood=patch?.[at],mark=debris?.[at];
+   if(blood||mark){
     const k=floor(x*lightScale)+floor(y*lightScale)*lightSize;
-    return shade(color,1/(1+t*f*.113)/128,floorLight[k]+flashes[k])
+    const v=1/(1+t*f*.113)/128,l=floorLight[k]+flashes[k];
+    let base=floorColor(cell,idx,t,x,y);
+    if(mark)base=stains.blendDebris(base,shade(mark,v,l),mark);
+    return blood?stains.blend(base,shade(blood,v,l),blood>>>24):base
    }
   }
+  return floorColor(cell,idx,t,x,y)
+ }
+ function floorColor(cell,idx,t,x,y){
+  const {kind,top,plateArt}=cell;
   if(plateArt){
    backdrop.plate=launchFrame>>1;
    return plateArt[launchFrame>>1][(floor(x*128)&127)+((floor(y*128)&127)<<7)]
@@ -6113,7 +6158,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
       const height=cell.top-eye;
       // Resolve the texture once per run only when no overlay can
       // replace it. Stains, portals and attack lanes keep their full pass.
-      const bare=cell.plain&&!lanes&&!danger?.marked[idx]?.length&&!floorRifts[cell.tileIndex]&&!stains?.tiles[idx];
+      const bare=cell.plain&&!lanes&&!danger?.marked[idx]?.length&&!floorRifts[cell.tileIndex]&&!stains?.tiles[idx]&&!stains?.debrisTiles[idx];
       const art=cell.floorArt??(cell.grate?grateArt:floorArt);
       do{
        const t=height/rises[y];
@@ -6297,7 +6342,13 @@ function renderView(m,look,quality,preparedCells,preview=false){
   if(blast)close=true;
   const pose=renderPose(q);
   project(pose,pose.z+height*.5+hover,height,sprite,{q,blast,aspect:q.peer?modelAspect:undefined,shadow:true});
-  if(meridian&&q.laser)powerArt.projectParallax(q,segment,project,clock,pose,sprite,height,{viewX,viewY,eye,cs,sn,c,s})
+  if(q.laser){
+   if(meridian)powerArt.projectParallax(q,segment,project,clock,pose,sprite,height,{viewX,viewY,eye,cs,sn,c,s});
+   else{
+    const origin=sprite.muzzle&&powerArt.laserOrigin(pose,sprite,height,{cs,sn,c,s});
+    powerArt.projectLaser(q,segment,project,clock,orchard?'#d8ff3b':mint?'#ffe442':undefined,orchard,origin)
+   }
+  }
  }
  const beatTime=floor(clock*12)/12;
  if(powerDrop?.x!=null){
@@ -6313,16 +6364,17 @@ function renderView(m,look,quality,preparedCells,preview=false){
   }
   const img=part.img??part.frame(part.progress);
   const unit=heights[part.tier]/128;
-  const alpha=clamp((part.age-.125)/.065)*clamp(10-part.age);
-  project(part,part.z+part.lift+img.height*unit/2,img.height*unit,img,{shadow:true,half:alpha})
+  const bodyAlpha=clamp((part.age-.125)/.065)*remainsOpacity(part.age);
+  project(part,part.z+part.lift+img.height*unit/2,img.height*unit,img,{shadow:true,bodyAlpha})
  }
  for(const p of corpses){
   // Keep the living scale throughout the collapse. Airborne bodies
   // descend to the local floor independently of the pose timer.
   const tier=p.peer?0:botRoles[p.id].tier,height=heights[tier],age=p.lifetime-p.t;
   const lift=max(0,p.startZ-p.z+(tier===4?.09:0)-12*age*age);
-  if(p.peer)project(p,p.z+lift+height*.5,height,null,{corpse:p,aspect:modelAspect,shadow:true});
-  else project(p,p.z+lift+height*.5,height,currentArt.enemy(p,view,tier),{shadow:true})
+  const bodyAlpha=remainsOpacity(age);
+  if(p.peer)project(p,p.z+lift+height*.5,height,null,{corpse:p,aspect:modelAspect,shadow:true,bodyAlpha});
+  else project(p,p.z+lift+height*.5,height,currentArt.enemy(p,view,tier),{shadow:true,bodyAlpha})
  }
  for(const group of [drops,enemyDrops])for(const d of group)if(d.t<=0&&dist(m,d)>(d.k==='w'?.35:.44)){
   if(d.until&&d.until-clock<2&&floor(clock*6)%2)continue;
@@ -6363,7 +6415,6 @@ function renderView(m,look,quality,preparedCells,preview=false){
   return segment(last,x,y,z,tint,width,alpha,core,true)
  }
  for(const p of players)if(!p.dead){
-  if(p.laser&&!meridian)powerArt.projectLaser(p,segment,project,clock,orchard?'#d8ff3b':mint?'#ffe442':undefined,orchard);
   if(p.torch)projectTorch(p,segment,project,quality<.4);
   if(p.strike)projectStrike(p,warningLine,project,quality<.4)
  }
@@ -6431,7 +6482,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  }
  list.sort((a,b)=>a.landmark?-1:b.landmark?1:b.d-a.d);
  g.save();g.beginPath();g.rect(0,0,w,H);g.clip();
- for(let {X,Y,s,d,img,q,corpse,half,light,pickup,lift,decoration,orb,icon,useful,landmark,pillar,shadow,color,blood,aspect,baseY,plasma,stroke,rocket,rift,blast,threat,trail} of list){
+ for(let {X,Y,s,d,img,q,corpse,bodyAlpha,light,pickup,lift,decoration,orb,icon,useful,landmark,pillar,shadow,color,blood,aspect,baseY,plasma,stroke,rocket,rift,blast,threat,trail} of list){
  if(stroke){
   const {last,tint,alpha,core}=stroke,size=clamp(s,.7,5);
   g.globalAlpha=alpha;
@@ -6496,7 +6547,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   const resting=corpse||q.immune>0||q.lastGun!=null&&q.burst<=0&&!showingSlash(q);
   const shot=q?.pound?(q.vz>0?0:2):resting?-1:firingFrame(gun,q.burst-(q.slam?.1:0));
   const pose=corpse??renderPose(q);
-  const angle=pose.angle-atan2(viewY-pose.y,viewX-pose.x);
+  const angle=pilotFacing(actor,pose,gun,shot)-atan2(viewY-pose.y,viewX-pose.x);
   const left=q?.discharge?.left??(q?.mag?.[5]??q?.ammo[5])%2;
   img=model(suitArt,visibleSuit(actor),angle,pose.anim??0,pose.air,shot,paint,gun,left?-1:1,actor,pose)
  }
@@ -6517,7 +6568,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  if(threat&&!rocket)scenery.traceSprite(g,img,X,Y,wide,s,shotRim);
  if(img.flip){g.translate(2*X,0);g.scale(-1,1)}
  if(rift!=null){drawRift(img,X,Y,s,baseY,rift);g.restore();continue}
- if(half!=null)g.globalAlpha=half;
+ if(bodyAlpha!=null)g.globalAlpha=bodyAlpha;
  if(shadow){g.beginPath();g.ellipse(X,baseY,wide*.45,wide*.1,0,0,TAU);g.fillStyle='#10091496';g.fill()}
  if(q&&q.immune>0)g.globalAlpha=.5+sin(clock*24)*.25;
  let stunAlpha=0;
@@ -6530,7 +6581,8 @@ function renderView(m,look,quality,preparedCells,preview=false){
   if(icon&&s<13)img=icon;
   else if(s<img.height){g.imageSmoothingEnabled=true;g.imageSmoothingQuality='medium'}
  }else if(blast||stunned){
-  stunAlpha=scenery.highlightEnemy(g,glow,drawSprite,img,X,Y,wide,s,viewTime,blast,stunned,q===focus);
+  const highlighted=img.sheet?drawFighter.prepare(img,layout.theme,q):img;
+  stunAlpha=scenery.highlightEnemy(g,glow,drawSprite,highlighted,X,Y,wide,s,viewTime,blast,stunned,q===focus);
   if(!stunned)g.filter='brightness(123%) saturate(135%)';
  }
  if(!blast&&!stunned){
@@ -6545,9 +6597,6 @@ function renderView(m,look,quality,preparedCells,preview=false){
  if(pickup&&useful!==false&&s>=13)collectibles.sparkle(g,X,Y,wide,s,pickup,orb,clock);
  if(powerKind)powerArt.aura(g,img,powerKind,X,Y,wide,s,viewTime);
  if(q&&!room){
-  // Damage accumulates on the visible sprite, inside the wall mask.
-  const wear=q.hp/q.spawnHealth;
-  if(wear<.72)bloodArt.wounds(g,X,Y,s,wear,bloodFor());
   if(crowned(q)&&brow){
    // The canvas mirror also reflects the illustrated weak point.
    const [u,v]=brow;
@@ -7592,7 +7641,7 @@ async function prepareView(level,cells,sprites){
  if(room?.ready){
   let began=performance.now();
   for(const p of players)if(!p.peer&&!p.dead){
-   drawFighter.prepare(sprites.enemy(p,me,botRoles[p.id].tier,clock),theme);
+   drawFighter.prepare(sprites.enemy(p,me,botRoles[p.id].tier,clock),theme,p);
    if(performance.now()-began>4){
     await yieldPaint();
     if(activeLevel!==level||!room?.ready)return;
@@ -7681,7 +7730,7 @@ const match=matchLoader(async()=>{
   portrait:(id,color)=>pilotRow?.(humanColors[color],id,true),loadPortal:()=>playerImage(media('reconnect'))});
  drawRecap=scenery.createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire,recapArt,breakSeconds,landmarks,
   previewPage:offline?null:previewPage,portraitPage});
- drawFighter=scenery.createEnemyLighting(surface);
+ drawFighter=scenery.createEnemyLighting(surface,bloodArt.palette);
  combatHint=scenery.combatHints(learnedMoves);
  portals=gatePixels;
  items.grapple=hookSheet;
@@ -7692,9 +7741,10 @@ const match=matchLoader(async()=>{
  collectibles=renderer.collectibleArt(surface,sheet,ammoColors,powers,supplyColors);
  drawWeapon=renderer.createWeaponView(surface,collectibles,bronze,powerArt.slamFlame);
  ({model,modelAspect,firingFrame,createPilotMotion,mapSprites}=renderer);
- if(body)suitArt={body:tintedSprites(body,surface,128,160,40),base:tintedSprites(body,surface,40),
-  faces:(paint,i)=>headPage.peek(i>>3).faces(paint,i%8),
-  turns:(paint,id)=>id<4?turns(paint,id):headPage.peek((id-4)>>3).turns(paint,(id-4)%8)};
+ // The first row holds four front helmets and four profiles, then padding.
+ if(body)suitArt={blood:bloodFor,body:tintedSprites(body,surface,128,160,40),base:tintedSprites(body,surface,40,320,0,0,1),
+  faces:(paint,i,mask)=>headPage.peek(i>>3).faces(paint,i%8,mask),
+  turns:(paint,id,mask)=>id<4?turns(paint,id,mask):headPage.peek((id-4)>>3).turns(paint,(id-4)%8,mask)};
  if(offline)await prepareScene(prepareMap(openingMap));
  if(ac&&effects&&!soundBank.has('begin')){
   await yieldPaint();

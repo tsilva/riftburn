@@ -1008,7 +1008,35 @@ require('./simulation.cjs')(`
     count++
    }
    assert(count>30,'The floor texture updates even with a stationary camera');
-   bloodArt.clear();world();assert.deepEqual(pixels,bare)
+   function checkFade(background,hold){
+    const fresh=pixels.slice();
+    assert.notDeepEqual(fresh,background);
+    advanceRemains(hold);world();assert.deepEqual(pixels,fresh);
+    advanceRemains(1);world();
+    assert.notDeepEqual(pixels,fresh);assert.notDeepEqual(pixels,background);
+    for(let i=0;i<background.length;i++)if(fresh[i]!==background[i]){
+     for(const shift of [0,8,16]){
+      const expected=((fresh[i]>>shift&255)+(background[i]>>shift&255))/2;
+      assert(Math.abs((pixels[i]>>shift&255)-expected)<=.5)
+     }
+    }
+    advanceRemains(1);world();assert.deepEqual(pixels,background)
+   }
+   checkFade(bare,2);
+   if(id===0&&!pitch){
+    bloodArt.debris(site,activeLevel,'blast');world();
+    const burn=pixels.slice();
+    assert.notDeepEqual(burn,bare);
+    bloodArt.stain(site,activeLevel);world();
+    checkFade(burn,2);
+    checkFade(bare,0);
+    me.angle=-Math.PI/2;world();
+    const wall=pixels.slice();
+    bloodArt.mark(activeLevel,layouts[id].art,lane,.99,.54,0,-.1,1);world();
+    checkFade(wall,4);
+    me.angle=0;world()
+   }
+   assert.deepEqual(depth,distances)
   }
   const spanIndex=activeLevel.spans.findIndex(Boolean);
   if(spanIndex>=0){

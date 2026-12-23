@@ -61,14 +61,83 @@ export function chestDrop(column,pose){
  return (column?[0,3,0,3,5,0,0]:[0,3,0,3,1,5,0,0,4,0])[pose]??0
 }
 
+// Some frontal paintings still show the side of the barrel and a jet
+// leaving the tile. Finish the shortened weapon at the hand before the
+// ordinary half-turn and mirror. Colors use native RGBA byte order.
+function frontWeapon(img,id,out){
+ const [x,y]=img.muzzle,w=img.width,hit=img.frame===11;
+ const ink=0xff160b10,white=0xffedffff;
+ function trim(left,top,right,bottom){
+  for(let j=top;j<bottom;j++)out.fill(0,j*w+left,j*w+right)
+ }
+ function disk(cx,cy,r,color){
+  for(let j=-r;j<=r;j++){
+   const half=Math.floor(Math.sqrt(r*r-j*j)),i=(cy+j)*w+cx;
+   out.fill(color,i-half,i+half+1)
+  }
+ }
+ function rim(cx,cy,r,dark,metal,edge){
+  disk(cx,cy,r,ink);disk(cx,cy,r-1,dark);
+  disk(cx,cy-1,r-2,edge);disk(cx,cy,r-2,metal);disk(cx,cy,r-4,ink)
+ }
+ const brass=0xff2365ad,gold=0xff92deff,bronze=0xff142e5b;
+ const blue=0xffffb33c,ice=0xfffff6ab;
+ if(img.tier===3){
+  if(id===1){
+   // The mirror is already circular. Brighten its face on discharge.
+   if(hit){disk(x,y,9,0xffff64de);disk(x,y,6,white)}
+   return
+  }
+  if(id===5){
+   trim(91,24,w,71);
+   trim(x+3,y-6,91,y+6)
+  }else trim(x+4,43,w,y+9);
+  rim(x,y,id===5?8:6,bronze,brass,gold);
+  disk(x,y,id===5?3:2,id===5?blue:gold);
+  disk(x,y,hit?3:1,white);
+  return
+ }
+ if(id===1){
+  // Keep the fur behind the shortened ice cannon.
+  if(hit){
+   for(let j=41;j<=75;j++)for(let i=108;i<w;i++)out[j*w+i]=out[j*w+w-1-i];
+  }else trim(x+10,y-12,w,y+12);
+  rim(x,y,16,0xff451d13,0xffae6947,ice);
+  disk(x,y,10,0xffbe4b17);disk(x,y,8,blue);disk(x,y,hit?7:5,ice)
+ }else{
+  const rotary=id===2;
+  if(rotary){
+   trim(0,y-14,x-6,y+17);
+   if(hit)trim(0,91,30,96)
+  }
+  else if(hit){
+   trim(109,24,w,65);
+   trim(119,65,w,68);
+   trim(x+5,32,w,61)
+  }else trim(x+6,y-16,w,y+15);
+  rim(x,y,15,bronze,rotary?0xff746475:brass,gold);
+  disk(x,y,11,bronze);
+  const ports=rotary?[[0,-8],[8,-2],[5,7],[-5,7],[-8,-2]]:[[0,-8],[8,0],[0,8],[-8,0]];
+  for(const [u,v] of ports){
+   disk(x+u,y+v,5,rotary?0xffaa9a9a:gold);
+   disk(x+u,y+v+1,4,bronze);disk(x+u,y+v,3,ink)
+  }
+ }
+ if(hit){
+  const fire=id===1?blue:0xff116dff,hot=id===1?ice:gold;
+  for(let i=-15;i<=15;i++){
+   const r=Math.floor((15-Math.abs(i))*.33);
+   disk(x+i,y,r,fire);disk(x,y+i,r,fire);
+   if(Math.abs(i)<10){disk(x+i,y+i,r>>1,hot);disk(x+i,y-i,r>>1,hot)}
+  }
+  disk(x,y,7,hot);disk(x,y,4,white)
+ }
+}
+
 export function poseEnemy(img,id,pixels,scratch){
  const {width:w,height:h,tier,yaw,frame}=img;
  const out=new Uint32Array(pixels.buffer,pixels.byteOffset,w*h),src=scratch.source;
- // Parallax's frontal paintings include a sideways gold muzzle flash.
- // Stop at the barrel so the projected shot supplies the only flash.
- if(id===5&&tier===3&&!img.column&&(frame===11||frame===12)){
-  for(let y=22;y<73;y++)out.fill(0,y*w+106,(y+1)*w)
- }
+ if(img.muzzle)frontWeapon(img,id,out);
  const flying=tier===4||id===1&&tier===3;
  // The four stride drawings alternate with a boot or claw lifting
  // in front of the ankle. Hold the opposite sole on its painted row.
