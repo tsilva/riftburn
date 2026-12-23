@@ -153,7 +153,7 @@ jobs:
     permissions:
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/refresh-riftburn.yml@51f64c0c26d7a588b6c3835c15c20b4d02d363fd
+    uses: tsilva/.github/.github/workflows/refresh-riftburn.yml@1f0d2cb9dfc3910f73a2607d6ccdfaf5d2f6839a
 
   verify-pages:
     needs: [stage, promote, refresh-pages]
