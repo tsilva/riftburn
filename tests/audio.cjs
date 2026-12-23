@@ -791,4 +791,36 @@ async function verifyPackedAudio(){
  }
  console.log('Web audio preserves every shared PCM sample and each arena can play its full roster independently')
 }
-verifyPackedAudio().catch(error=>{console.error(error);process.exitCode=1});
+
+async function verifyBatchedEffects(){
+ const {bakeSpatialSounds}=await import('../src/spatial-audio.js');
+ const {forgeShot}=await import('../src/weapon-audio.js');
+ const {createEnemyAudio}=await import('../src/enemy-audio.js');
+ const {weapons}=await import('../src/combat-catalog.js');
+ const layouts=require('../src/arenas.json'),names=Object.values(weapons).map(w=>w.sound);
+ const effects={bakeSpatialSounds,forgeShot,createEnemyAudio,calls:{},samples,recordings:{}};
+ const prepare=new Function('layouts','weaponSounds','soundBank',`
+  const {max,sin}=Math,TAU=2*Math.PI,botRoles=[],sound=()=>{};
+  let time=0;
+  const performance={now:()=>time+=4};
+  const ac={createBuffer(ch,n,sampleRate){
+   const data=new Float32Array(n);
+   return {sampleRate,duration:n/sampleRate,getChannelData:()=>data}
+  }};
+  ${source.slice(source.indexOf('function loadSamples('),begin)}
+  return loadEffects
+ `);
+ const direct=new Map(),sliced=new Map();
+ assert.equal(prepare(layouts,names,direct)(effects),undefined);
+ let pauses=0;
+ const pending=prepare(layouts,names,sliced)(effects,async()=>{pauses++});
+ assert(!sliced.has('thump'));
+ await pending;
+ assert(pauses>names.length);
+ assert.deepEqual([...sliced.keys()],[...direct.keys()]);
+ for(const [name,clip] of direct){
+  assert.deepEqual(sliced.get(name).buffer.getChannelData(0),clip.buffer.getChannelData(0),name)
+ }
+ console.log('Cooperative match audio preserves every sample and finishes before play')
+}
+verifyPackedAudio().then(verifyBatchedEffects).catch(error=>{console.error(error);process.exitCode=1});

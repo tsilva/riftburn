@@ -1081,7 +1081,7 @@ const renderFixture=`
  const horizon=Uint32Array.from({length:1536*256},(_,i)=>0xff000000+i);
  for(const layout of layouts)layout.art={tex,horizon,paintTrees(){}};
  let uploads=0;
- const surface=()=>({putImageData(){uploads++}}),scenery={depthLookup:()=>null};
+ const surface=()=>({putImageData(){uploads++}}),scenery={depthLookup:${require('../src/render-scale.js').depthLookup}};
  ${lightingSource}
  ${source.slice(source.indexOf('let frame,depth'),source.indexOf('// Art follows activation'))}
  resolution={forView:()=>.4};
@@ -1093,6 +1093,45 @@ const renderFixture=`
  lavaSea=()=>0xff553311;
 `;
 const webgpu=require('node:fs').readFileSync('src/webgpu.js','utf8');
+// Read the upload with the same unsigned texel bounds as the shader.
+// Check the unpainted rows too, including a face recycled for another wall.
+{
+ const assert=require('node:assert/strict');
+ const {createBlood}=require('../src/blood.js');
+ const width=16,count=width*width,level={cells:Array(count).fill({solid:true,base:0,top:2}),spans:[]};
+ const stains=createBlood(width,()=>0),theme=0;
+ let atlas;
+ const paint=new Function('map','theme','queue',`
+  const marks={},patches=new Uint32Array(2*1024*1024);
+  ${webgpu.slice(webgpu.indexOf(' let revision=-1;'),webgpu.indexOf(' // Each half-tile'))}
+  return paint
+ `)(level.cells,theme,{writeBuffer(_,offset,data,start,length){atlas=data.slice(start,start+length)}});
+ function check(){
+  paint(stains);
+  for(const [layer,faces] of [[4,stains.walls],[5,stains.wallBlood]]){
+   for(const [face,pixels] of faces){
+    const offset=atlas[layer*count+face],span=atlas[offset];
+    assert(offset&&span);
+    for(let i=0;i<pixels.length;i++){
+     const j=(i-(span&65535))>>>0,u=pixels[i];
+     const expected=layer===4||!u?u:(stains.palette(theme).wall[u&3]&0xffffff)|((u>>2)<<24);
+     assert.equal(j<(span>>>16)?atlas[offset+1+j]:0,expected>>>0)
+    }
+   }
+  }
+ }
+ const hit=(x,y,z,kind)=>stains.mark(level,{theme},x,y,z,.1,0,kind);
+ hit(1.01,.5,1,1);hit(1.01,.5,1,'blood');check();
+ assert(atlas.length<6*count+64*40);
+ stains.advance(1,level,2);
+ hit(1.01,.02,0,2);hit(1.01,.99,2,'blood');check();
+ for(let i=0;i<49;i++)hit(i%7+.01,Math.floor(i/7)+1.5,1,1);
+ check();
+ assert.equal(stains.walls.size,48);
+ assert([...stains.walls.values()].every(p=>stains.wallSpan(p).length===9*64));
+ stains.advance(6,level,2);check();
+ assert.equal(atlas.length,6*count);assert(!atlas.some(Boolean))
+}
 require('./simulation.cjs')(`
  ${renderFixture}
  ${webgpu.slice(webgpu.indexOf('function visibility('))}
@@ -1102,7 +1141,7 @@ require('./simulation.cjs')(`
  let overflow=false;
  gpu={
   draw(input){draws.push(input);return overflow?null:{}},
-  visibility(input){masks.push(input.s);visibility(input)}
+  visibility(input){masks.push(input.s);return visibility(input)}
  };
  opts.scenery=5;
  renderView(me,.25,.3,cells);
@@ -1121,16 +1160,20 @@ require('./simulation.cjs')(`
  assert.deepEqual(depth,opening);
  look=.12;world();
  assert.equal(masks.length,3);
+ depthAt.prepare(0,0,fw-1,fh-1);
  assert.notDeepEqual(depth,opening);
  me.angle+=.01;world();
  me.x+=.01;world();
  cameraZ+=.01;world();
  assert.equal(masks.length,6);
+ depthAt.prepare(0,0,fw-1,fh-1);
  const tilted=depth.slice();
  overflow=true;world();
  assert.equal(uploads,1);
+ assert(!depthAt.prepare,'Canvas fallback must not consult the previous camera');
  overflow=false;world();
  assert.equal(masks.length,7,'Canvas fallback invalidates the GPU mask');
+ depthAt.prepare(0,0,fw-1,fh-1);
  assert.deepEqual(depth,tilted);
  opts.scenery=0;world();
  assert.equal(masks.length,8);
@@ -1155,6 +1198,15 @@ require('./simulation.cjs')(`
    depth.fill(NaN);world();
    assert.equal(request.cells,cells);
    assert.equal(request.scale,.5);
+   if(pitch){
+    // Sample out of order, including the final partial tile. The sky and
+    // empty floor stay untouched until a sprite needs their depth.
+    assert(depth.every(Number.isNaN));
+    assert(Number.isFinite(depthAt(W-1,H-1)));
+    assert(Number.isFinite(depthAt(0,0)));
+    assert(Number.isNaN(depth[fw*(fh>>1)+(fw>>1)]));
+    depthAt.clipActor({save(){},beginPath(){},rect(){}},0,W,0,H,1)
+   }
    assert(depth.every((d,i)=>abs(d-expected[i])<.002));
    gpu=null
   }
@@ -1195,7 +1247,11 @@ require('./simulation.cjs')(`
    assert.deepEqual([look,walk,cameraZ,clock,seed,me.angle,me.x,me.y],initial)
   }
   const before=uploads;
-  renderView(me,0,.4,cells,'spawn');
+  // The chosen scenery cap can be below the adaptive startup scale.
+  const capped=id===4;
+  if(capped){opts.scenery=5;resolution.forView=()=>2/3}
+  renderView(me,0,capped?2/3:.4,cells,'spawn');
+  if(capped)assert.equal(fw,round(W*.5));
   assert.equal(uploads,before+1);
   assert.equal(activeLevel.cells,undefined);
   const opening=pixels.slice(),openingDepth=depth.slice();
@@ -1209,6 +1265,7 @@ require('./simulation.cjs')(`
   const drawn=uploads;
   me.angle+=.2;world();
   assert.equal(uploads,drawn+1,'An immediate turn replaces the prepared scenery');
+  if(capped)resolution.forView=()=>.4;
   if(id===2){
    // The Cinder spawn faces a bank of glowing windows during this turn.
    // A transparent damage layer forces the full wall sampler on those faces.

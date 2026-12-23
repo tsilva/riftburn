@@ -117,6 +117,27 @@ test('match preparation yields to the browser or a timer between batches',async(
  }
 });
 
+test('solo starts at spawn even with two queued timestamps from loading',()=>{
+ const source=readFileSync('src/game.js','utf8');
+ const start=source.slice(source.indexOf('function startPrepared('),source.indexOf('const inviteDialog='));
+ const loop=source.slice(source.indexOf('function loop(time)'),source.indexOf(' if(pad.blocked){',source.indexOf('function loop(time)')));
+ const run=new Function('offline',`
+  let last=100,tNow,now=230;
+  const performance={now:()=>now},ac=null,match={start:play=>play()};
+  const density=1,devicePixelRatio=1,stepWheel=()=>{},min=Math.min;
+  ${start}
+  ${loop}
+   return delta
+  }
+  startPrepared(()=>{now=240});
+  now=242;const first=loop(120);
+  now=249;const second=loop(235);
+  now=262;return [first,second,loop(260)]
+ `);
+ assert.deepEqual(run(true),[.002,.007,.011]);
+ assert.deepEqual(run(false),[.02,.09,.025])
+});
+
 test('opening preview uses the latest live camera and never publishes partial cells',async()=>{
  const source=readFileSync('src/game.js','utf8');
  const prepare=source.slice(source.indexOf('let viewPrepared='),source.indexOf('async function prepareScenery('));
@@ -145,6 +166,33 @@ test('opening preview uses the latest live camera and never publishes partial ce
  `);
  await run(assert,false);
  await run(assert,true)
+});
+
+test('GPU uploads use the loading arena or the announced intermission destination',async()=>{
+ const source=readFileSync('src/game.js','utf8');
+ const bake=source.slice(source.indexOf('async function bakeScene('),source.indexOf('// Run both projection loops'));
+ const run=new Function('assert','active','nextIn','destination',`
+  const offline=true,level={id:1,steps:[2],lighting:{}},layouts=[null,{art:{}}];
+  const activeLevel=active?level:{},nextMap=()=>destination,residentMaps=new Set([1]);
+  const cells=[],portals=[],powerArt={trackArt:{}},lavaSea={},uploads=[];
+  const loadRoster=()=>({}),prepareScenery=()=>{},renderCells=()=>cells,showArt=()=>{};
+  const upload=input=>{
+   assert.equal(level.cells,undefined);
+   assert.equal(input.steps,level.steps);
+   assert.equal(input.lighting,level.lighting);
+   assert.equal(input.cells,cells);
+   uploads.push(input)
+  };
+  // The device becomes available during the Canvas preview.
+  let prepareGPU=active?undefined:upload;
+  const prepareView=async()=>{prepareGPU=upload};
+  ${bake}
+  return bakeScene(level).then(()=>{assert.equal(level.cells,cells);return uploads.length})
+ `);
+ assert.equal(await run(assert,true,0,2),1);
+ assert.equal(await run(assert,false,0,1),0);
+ assert.equal(await run(assert,false,3,2),0);
+ assert.equal(await run(assert,false,3,1),1)
 });
 
 test('solo warmup prepares spawn routes, portraits and weapons only for the active level',async()=>{

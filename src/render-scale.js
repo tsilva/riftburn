@@ -88,7 +88,14 @@ export function renderScale(touch=false){
 export function depthLookup(buffer,width,height,w,h){
  const xs=Uint32Array.from({length:w},(_,x)=>Math.floor((x+.5)*width/w));
  const ys=Uint32Array.from({length:h},(_,y)=>Math.floor((y+.5)*height/h)*width);
- const get=width===w&&height===h?(x,y)=>buffer[y*w+x]:(x,y)=>buffer[ys[y]+xs[x]];
+ // A tilted GPU view supplies depth on demand. Queries cover the first
+ // and last sampled texels, including both endpoints at fractional scales.
+ const get=(x,y)=>{
+  const col=xs[x],row=ys[y];
+  if(get.prepare&&col!==undefined&&row!==undefined)get.prepare(col,row/width,col,row/width);
+  return buffer[row+col]
+ };
+ get.prepare=null;
  // Consecutive screen columns often see exactly the same depth samples.
  // Test the column once and extend its clip rectangle across those pixels.
  const ends=new Uint32Array(w);
@@ -99,6 +106,7 @@ export function depthLookup(buffer,width,height,w,h){
  const rows=new Uint32Array(h);
  for(let y=h-1;y>=0;y--)rows[y]=ys[y]===ys[y+1]?rows[y+1]:y+1;
  get.clipActor=(g,left,right,top,bottom,d)=>{
+  get.prepare?.(xs[left],ys[top]/width,xs[right-1],ys[bottom-1]/width);
   let visible=false,from=left,lo=top,hi=top;
   function flush(x){
    if(hi<=lo)return;
@@ -126,6 +134,7 @@ export function depthLookup(buffer,width,height,w,h){
  };
  get.bottom=(x,top,bottom,d)=>{
   const col=xs[x];
+  get.prepare?.(col,ys[top]/width,col,ys[bottom-1]/width);
   while(top<bottom){
    const y=(top+bottom)>>1;
    if(buffer[ys[y]+col]+.002>=d)top=y+1;

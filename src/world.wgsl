@@ -43,7 +43,12 @@ fn shade(u:u32,v:f32,l:u32)->vec3f {
 fn layer(base:vec3f,slot:i32,j:i32,v:f32,l:u32,life:f32)->vec3f {
  let offset=marks[slot];
  if(offset==0u){return base;}
- let ink=marks[offset+u32(j)];
+ // The low half is the first texel on the original face, the high half
+ // is the number uploaded. Earlier texels wrap outside the unsigned range.
+ let span=marks[offset];
+ let at=u32(j)-(span&65535u);
+ if(at>=(span>>16u)){return base;}
+ let ink=marks[offset+1u+at];
  if(ink==0u){return base;}
  return round(mix(base,shade(ink,v,l),min(1.,(life-f32(ink>>24u))/30.)));
 }

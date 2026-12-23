@@ -1,5 +1,5 @@
 // Synthesized once alongside the other match effects, after the menu.
-export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
+export function* bakeSpatialSounds(ac,soundBank,mapCount,sound){
  const {round,floor,sin,min,max,hypot}=Math,TAU=Math.PI*2;
  // Loop whole teeth at 30 clicks per second. The spool tone also completes
  // an integer number of cycles per tooth, so the seam keeps the same beat.
@@ -21,6 +21,7 @@ export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
   return buffer
  }
  const spool=makeReelSound();
+ yield;
  let winding;
  function reel(cable,volume,bus){
   const elapsed=cable?cable.age-cable.cast:-1;
@@ -241,8 +242,10 @@ export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
   samples[i]=min(1,u*22,(1-u)*30)*(.4*sin(phase)+.22*sin(phase*3)+.19*sin(phase*8)*sin(phase*.1))
  }
  soundBank.set('spin',{buffer:motor,level:.95,tail:.57,last:-1});
+ yield;
  soundBank.set('wave',skirmisherShot(true));
  soundBank.set('laser',skirmisherShot(false));
+ yield;
  function torchNoise(phase){
   const rate=22050,burn=phase==='burn',prime=phase==='prime';
   const buffer=ac.createBuffer(1,round(rate*(burn?.24:prime?.5:.65)),rate);
@@ -260,7 +263,10 @@ export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
   }
   return {buffer,level:burn?1.18:.97,tail:buffer.duration,last:-1}
  }
- for(const phase of ['prime','burn','vent'])soundBank.set('torch-'+phase,torchNoise(phase));
+ for(const phase of ['prime','burn','vent']){
+  soundBank.set('torch-'+phase,torchNoise(phase));
+  yield
+ }
  // Low descending knock for a lunge, rising whistle for a shot, and
  // two metallic notes a fifth apart for heavy weapons and floor attacks.
  for(const kind of ['close','shot','heavy']){
@@ -275,11 +281,15 @@ export function bakeSpatialSounds(ac,soundBank,mapCount,sound){
   soundBank.set('warn-'+kind,{buffer,level:.68,tail:buffer.duration,last:-1})
  }
  soundBank.set('crush',crush());
+ yield;
  soundBank.set('rift',makeRiftSound(ac,false));
+ yield;
  soundBank.set('riftRear',makeRiftSound(ac,true));
+ yield;
  soundBank.set('boots',makeMovementSound(ac,0));
  if(mapCount>3)soundBank.set('splash',makeMovementSound(ac,0,3));
  for(let id=0;id<mapCount;id++)for(let tier=1;tier<movementProfiles.length;tier++){
+  yield;
   soundBank.set('move'+id+'-'+tier,makeMovementSound(ac,tier,id))
  }
  return {update,reset,mix,reel,foreground:time=>time<foregroundUntil}

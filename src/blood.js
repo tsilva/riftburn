@@ -143,29 +143,43 @@ function paintHeads({data:bytes,width=bytes.length/(40*4)},stage,ink){
  }
  blendStains(bytes,data,width,ink)
 }
+// The same three wound stamps are used by every armor color and monster.
+// Store only painted dots, in row order, at the three drawing scales.
+function woundStamp(rows,scale){
+ const dots=[];
+ for(let y=0;y<rows.length*scale;y++){
+  const row=rows[Math.floor(y/scale)];
+  for(let x=0;x<row.length*scale;x++){
+   const tone='.:oO*'.indexOf(row[Math.floor(x/scale)]);
+   if(tone>=0)dots.push(y,x,tone)
+  }
+ }
+ return {center:Math.round((rows[0].length>>1)*scale),dots:Uint8Array.from(dots)}
+}
+function woundPatterns(scale){
+ return {spill:woundStamp(spill,scale),smear:woundStamp(smear,scale),splatter:woundStamp(splatter,scale)}
+}
+const woundStamps=new Map([1,1.5,2].map(scale=>[scale,woundPatterns(scale)]));
 function paintWounds({data:bytes},stage,[x,y,u,v,a,b],colors,ink,criticalScale=2,runoff){
  const data=new Uint32Array(bytes.buffer,bytes.byteOffset,cleanPixels.length);
  cleanTile.set(bytes);
  if(runoff)runoff(runoffBrush(data,ink));
  const scale=stage===3?criticalScale:1;
- function stamp(rows,x,y,dir,height){
-  const left=x-dir*Math.round((rows[0].length>>1)*scale),top=y-Math.round(5*scale);
-  for(let j=0;j<height*scale;j++){
-   if(top+j<0||top+j>=128)continue;
-   const row=rows[Math.floor(j/scale)],start=(top+j)*160;
-   for(let i=0;i<row.length*scale;i++){
-    const color=colors[row[Math.floor(i/scale)]],px=left+dir*i;
-    if(color==null||px<0||px>=160)continue;
-    const at=start+px,alpha=data[at]&0xff000000;
-    if(alpha)data[at]=alpha|color
-   }
+ const patterns=woundStamps.get(scale)??woundPatterns(scale);
+ function stamp({center,dots},x,y,dir,height){
+  const left=x-dir*center,top=y-Math.round(5*scale);
+  for(let i=0;i<dots.length&&dots[i]<height*scale;i+=3){
+   const py=top+dots[i],px=left+dir*dots[i+1];
+   if(py<0||py>=128||px<0||px>=160)continue;
+   const at=py*160+px,alpha=data[at]&0xff000000;
+   if(alpha)data[at]=alpha|colors[dots[i+2]]
   }
  }
- if(stage===3)stamp(spill,x,y,1,spill.length);
- if(stage>=2)stamp(spill,u,v,-1,spill.length);
- stamp(smear,x,y,1,8+stage*3);
- if(stage>=2)stamp(splatter,u,v,1,stage===2?13:17);
- if(stage===3)stamp(smear,a,b,-1,15);
+ if(stage===3)stamp(patterns.spill,x,y,1,spill.length);
+ if(stage>=2)stamp(patterns.spill,u,v,-1,spill.length);
+ stamp(patterns.smear,x,y,1,8+stage*3);
+ if(stage>=2)stamp(patterns.splatter,u,v,1,stage===2?13:17);
+ if(stage===3)stamp(patterns.smear,a,b,-1,15);
  blendStains(bytes,data,160,ink)
 }
 function blendStains(bytes,data,width,ink){
@@ -194,8 +208,9 @@ function fluid(rim,dark,body,bright,glint){
   const rgb=parseInt(hex.slice(1),16);
   return ((rgb&255)<<16)|(rgb&0xff00)|(rgb>>16)
  }
- const colors={'.':bgr(rim),':':bgr(dark),o:bgr(body),O:bgr(bright),'*':bgr(glint)};
- const ink={rim,dark,body,bright,glint,edge:colors['.'],pool:colors[':'],trail:colors.o,wet:colors.O,shine:colors['*'],
+ const colors=[rim,dark,body,bright,glint].map(bgr);
+ const [edge,pool,trail,wet,shine]=colors;
+ const ink={rim,dark,body,bright,glint,edge,pool,trail,wet,shine,
   wall:[0,dark,body,bright].map(c=>c?0xff000000+bgr(c):0),
   heads:(pixels,stage)=>paintHeads(pixels,stage,ink),
   wounds:(pixels,stage,spots,scale,runoff)=>paintWounds(pixels,stage,spots,colors,ink,scale,runoff)}
@@ -217,6 +232,10 @@ export function createBlood(width,surfaceZ){
  const {abs,cos,sin,floor,round,min,max}=Math;
  const area=width*width,tiles=Array(2*area).fill(null),debrisTiles=tiles.slice(),halves=[];
  const markedTiles=new Set(),wallBlood=new Map(),walls=new Map();
+ // Keep full faces for direct Canvas lookups. Aging and GPU uploads only
+ // need the rows that could contain impacts, including older strikes.
+ const wallRows=new WeakMap();
+ const wallSpan=pixels=>wallRows.get(pixels)??pixels;
  // Hits refresh only the pixels they touch. Wall blood uses six age bits
  // above its two tint bits. Other marks use the high byte above the RGB.
  const rate=15,fadeTime=2*rate,bloodLife=4*rate,debrisLife=6*rate;
@@ -255,8 +274,8 @@ export function createBlood(width,surfaceZ){
    if(debrisTiles[index]&&!agePatch(debrisTiles[index],24,debrisLife))debrisTiles[index]=null;
    if(!tiles[index]&&!debrisTiles[index])markedTiles.delete(index)
   }
-  for(const [face,pixels] of wallBlood)if(!agePatch(pixels,2,bloodLife))wallBlood.delete(face);
-  for(const [face,pixels] of walls)if(!agePatch(pixels,24,debrisLife))walls.delete(face);
+  for(const [face,pixels] of wallBlood)if(!agePatch(wallSpan(pixels),2,bloodLife))wallBlood.delete(face);
+  for(const [face,pixels] of walls)if(!agePatch(wallSpan(pixels),24,debrisLife))walls.delete(face);
   if(changed)this.revision++
  }
  function blend(base,color,age,life=bloodLife){
@@ -352,14 +371,22 @@ export function createBlood(width,surfaceZ){
     const oldest=walls.keys().next().value;
     const pixels=walls.get(oldest);
     walls.delete(oldest);
+    wallRows.delete(pixels);
     walls.set(key,pixels.fill(0))
    }else walls.set(key,new Uint32Array(64*128))
   }
   const pixels=(blood?wallBlood:walls).get(key),u=floor((across?x:y)*64)&63;
   const cx=(across?!back:back)?63-u:u,cy=floor((cell.top-z)*128/(cell.top-cell.base));
   const radius=blood?10:blast?14:kind===3?7:kind===0?9:kind===4?5:4;
+  const bottom=blood?12:radius,previous=wallRows.get(pixels);
+  let start=max(0,cy-radius)*64,end=min(128,cy+bottom+1)*64;
+  if(previous){
+   const offset=previous.byteOffset/previous.BYTES_PER_ELEMENT;
+   start=min(start,offset);end=max(end,offset+previous.length)
+  }
+  wallRows.set(pixels,pixels.subarray(start,end));
   const turn=cx*.47+cy*1.7;
-  for(let j=-radius;j<=(blood?12:radius);j++)for(let i=-radius;i<=radius;i++){
+  for(let j=-radius;j<=bottom;j++)for(let i=-radius;i<=radius;i++){
    if(cx+i<0||cx+i>=64||cy+j<0||cy+j>=128)continue;
    const at=(cy+j)*64+cx+i;
    const a=Math.atan2(j,i)+turn,d=Math.hypot(i,j),noise=sin(i*37+j*14+i*j*6+turn);
@@ -546,7 +573,7 @@ export function createBlood(width,surfaceZ){
    if(i%3===0)g.fillRect(x+unit,y+size,unit,unit*(2+i%7))
   }
  }
- return {palette:theme=>fluids[theme]??red,wallBlood,halves,finish,advance,walls,mark,debris,shot,tiles,debrisTiles,blend,blendDebris,revision:0,clear,stain,drop,portrait,hit,
+ return {palette:theme=>fluids[theme]??red,wallBlood,wallSpan,halves,finish,advance,walls,mark,debris,shot,tiles,debrisTiles,blend,blendDebris,revision:0,clear,stain,drop,portrait,hit,
   // Clearing an already clean map leaves the scenery unchanged.
   get surfaceRevision(){return clean()?0:this.revision}
  }

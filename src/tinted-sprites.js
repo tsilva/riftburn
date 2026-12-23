@@ -44,10 +44,26 @@ export function tintedSprites(image,surface,height=image.height,width=image.widt
  const body=height===128;
  // The four original helmets share one strip across all 32 pilot colors.
  const helmets=height===40&&(width===320||width===120||width===80);
- const scratch=body||helmets?new Index(width*height):null;
+ let scratch=body||helmets?new Index(width*height):null;
  const capacity=body?96:helmets&&(width===320||image.width===120)?32:16;
  let output;
- return (palette,index=0,overlay)=>{
+ function readMask(row,index){
+  row.drawImage(image,left+index%columns*width,top+Math.floor(index/columns)*height,width,height,0,0,width,height);
+  const pixels=row.getImageData(0,0,width,height),data=pixels.data;
+  const mask={pixels,original:data};
+  if(scratch){
+   let used=0;
+   for(let i=0;i<data.length;i+=4){
+    if(data[i+2]-Math.max(data[i],data[i+1])>6)scratch[used++]=i>>2
+   }
+   // putImageData copies the result. Share one output across poses.
+   output??=row.createImageData(width,height);
+   mask.pixels=output;
+   mask.indices=scratch.slice(0,used);
+  }
+  return mask
+ }
+ function tint(palette,index=0,overlay){
   const key=index+'/'+palette[0]+'/'+palette[1]+(overlay?'/'+overlay.key:'');
   const hit=sheets.get(key);
   if(hit){
@@ -64,29 +80,16 @@ export function tintedSprites(image,surface,height=image.height,width=image.widt
   }
   const recycled=!!row;
   row??=surface(width,height);
-  // Multiple players can use the same stride in different colors. Reuse
-  // the source pixels and dye mask, never the previous player's tint.
   let mask=masks.get(index);
-  if(mask){
-   masks.delete(index);masks.set(index,mask)
-  }else{
+  if(!mask){
    if(recycled)row.clearRect(0,0,width,height);
-   row.drawImage(image,left+index%columns*width,top+Math.floor(index/columns)*height,width,height,0,0,width,height);
-   const pixels=row.getImageData(0,0,width,height),data=pixels.data;
-   mask={pixels,original:data};
+   mask=readMask(row,index);
    if(scratch){
-    let used=0;
-    for(let i=0;i<data.length;i+=4){
-     if(data[i+2]-Math.max(data[i],data[i+1])>6)scratch[used++]=i>>2
-    }
-    // putImageData copies the result. Share one output across poses
-    // so 30 source masks fit in the former 16-mask memory budget.
-    output??=row.createImageData(width,height);
-    mask.pixels=output;
-    mask.indices=scratch.slice(0,used);
     if(masks.size>=30)masks.delete(masks.keys().next().value);
     masks.set(index,mask)
    }
+  }else if(image){
+   masks.delete(index);masks.set(index,mask)
   }
   const {pixels,indices,original}=mask,data=pixels.data;
   if(indices)data.set(original);
@@ -97,4 +100,20 @@ export function tintedSprites(image,surface,height=image.height,width=image.widt
   sheets.set(key,row);
   return row.canvas
  }
+ // The shared suit atlas can be released once both its body and helmet
+ // tiles are decoded. Only the neutral source is shared across pilots.
+ if(scratch)tint.prepare=async(count,yieldPaint)=>{
+  const row=surface(width,height);
+  let began=performance.now();
+  for(let i=0;i<count;i++){
+   if(i)row.clearRect(0,0,width,height);
+   masks.set(i,readMask(row,i));
+   if(performance.now()-began>3){
+    await yieldPaint();
+    began=performance.now()
+   }
+  }
+  image=scratch=null
+ };
+ return tint
 }

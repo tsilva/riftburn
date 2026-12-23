@@ -1052,6 +1052,40 @@ test('body masks keep recent strides and reuse one output without carrying over 
  assert.equal(outputs,1)
 });
 
+test('a prepared suit keeps all neutral poses after releasing the atlas and recycling tinted tiles',async()=>{
+ for(const [height,width,count] of [[128,160,80],[40,320,1]]){
+  const image={width:800};
+  let reads=0,paints=0,outputs=0,closed=false;
+  const tile=tintedSprites(image,()=>({
+   canvas:{},clearRect(){this.occupied=false},
+   drawImage(sheet,x,y){
+    assert(!closed&&!this.occupied);
+    this.occupied=true;
+    this.index=height===128?(y-40)/128*5+x/160:0;
+    assert.equal(this.index,reads)
+   },
+   getImageData(){
+    reads++;
+    return {data:Uint8ClampedArray.of(this.index,2,0,255,0,0,145,255)}
+   },
+   createImageData(){outputs++;return {data:new Uint8ClampedArray(8)}},
+   putImageData({data}){paints++;this.canvas.pixels=[...data]}
+  }),height,width,height===128?40:0);
+  await tile.prepare(count,async()=>{});
+  closed=true;
+  assert.equal(reads,count);
+  assert.equal(outputs,1);
+  assert.equal(paints,0);
+  for(let i=0;i<200;i++){
+   const index=i%count;
+   const wound={key:i,draw({data}){data[0]=255}};
+   assert.equal(tile(suit,index,wound).pixels[0],255);
+   assert.deepEqual(tile(['#112233','#ffffff'],index).pixels,[index,2,0,255,17,34,51,255])
+  }
+  assert.equal(reads,count)
+ }
+});
+
 test('tinting restores the entire tile when switching poses, including the last pixel',()=>{
  const size=160*128*4;
  const tile=tintedSprites({width:800},()=>({

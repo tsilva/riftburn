@@ -5137,10 +5137,10 @@ function tick(dt){
 }
 
 let frame,depth,pixels,rises,slopes,fw,fh,viewId=0;
-let gpu,gpuLoad;
+let gpu,gpuLoad,prepareGPU;
 function disableGPU(error){
  gpu?.close();
- gpu=null;
+ gpu=prepareGPU=null;
  console.warn('Using Canvas for scenery',error)
 }
 // The per-frame stamp invalidates old bearings even when a scale change
@@ -5934,7 +5934,9 @@ function renderView(m,look,quality,preparedCells,preview){
  // build the GPU atlas and sprite mask during the offscreen preview at
  // the selected play resolution, without waiting for shader compilation.
  const useGPU=gpu&&!probe;
- if(useGPU&&preview)quality=sceneryScale();
+ // Match the live cap on Canvas too. Otherwise the first frame discards
+ // both prepared buffers when the adaptive scale exceeds the setting.
+ if(preview)quality=useGPU?sceneryScale():min(quality,sceneryScale());
  const stains=warmCells||arenaWaiting()?null:bloodArt;
  const blood=stains?.surfaceRevision??0;
  const layout=layouts[mapId],{floor:floorLight,walls,horizon:shadowLine,heights:surfaceHeights,torches}=activeLevel.lighting;
@@ -6324,9 +6326,10 @@ function renderView(m,look,quality,preparedCells,preview){
      // loading too, then restore the real view before clipping any actors.
      if(preview&&!s){
       const tilt=lens(w,h,.25);
-      gpu.visibility({...input,c:tilt.c,s:tilt.s,stamp:-stamp})
+      const warmMask=gpu.visibility({...input,c:tilt.c,s:tilt.s,stamp:-stamp});
+      warmMask(0,0,rw-1,rh-1)
      }
-     gpu.visibility(input);
+     depthAt.prepare=gpu.visibility(input);
      Object.assign(maskView,{depth,cells,x:viewX,y:viewY,eye,angle:a,pitch:look,f,mid})
     }
     backdrop.frame=null
@@ -6336,6 +6339,7 @@ function renderView(m,look,quality,preparedCells,preview){
  // If an attack buffer overflows, render this frame in full on Canvas.
  if(!gpuCanvas&&!cached){
   maskView.depth=maskView.cells=null;
+  depthAt.prepare=null;
   backdrop.portal=backdrop.plate=backdrop.flow=-1;
   const reuse=cachedPitch===look&&cachedMid===mid&&cachedF===f;
   if(!reuse)skyRows.fill(0);
@@ -7513,15 +7517,31 @@ function loadVoices(calls){
   ac.decodeAudioData(bytes.buffer).then(clip=>voices.set(title,clip)).catch(()=>{})
  }
 }
-function loadEffects({bakeSpatialSounds,createEnemyAudio,recordings=arenaSamples,calls,samples,forgeShot}){
+// Let loading paint between clips. A late audio unlock on an already
+// prepared match still needs the bank synchronously in the input handler.
+function loadEffects(effects,pause){
+ const clips=effectClips(effects);
+ function batch(){
+  const start=pause&&performance.now();
+  while(!clips.next().done){
+   if(pause&&performance.now()-start>=3)return pause().then(batch)
+  }
+ }
+ return batch()
+}
+function* effectClips({bakeSpatialSounds,createEnemyAudio,recordings=arenaSamples,calls,samples,forgeShot}){
  loadVoices(calls);
  loadSamples(samples);
+ yield;
  const themes=1+max(...layouts.map(layout=>layout.theme));
- spatialAudio=bakeSpatialSounds(ac,soundBank,themes,sound);
+ spatialAudio=yield* bakeSpatialSounds(ac,soundBank,themes,sound);
  enemyAudio=createEnemyAudio(ac,recordings);
  enemyAudio.warm(botRoles);
  soundBank.set('shatter',soundBank.get('blast'));
- for(const name of weaponSounds)soundBank.set(name,forgeShot(ac,name,soundBank.get(name)));
+ for(const name of weaponSounds){
+  yield;
+  soundBank.set(name,forgeShot(ac,name,soundBank.get(name)))
+ }
  for(const name of ['fracture','thump']){
   const clip=ac.createBuffer(1,3969,22050),out=clip.getChannelData(0);
   let phase=0;
@@ -7900,6 +7920,12 @@ async function bakeScene(level){
   showArt(sprites);
   await prepareView(level,cells,sprites)
  }
+ // The preview may have used Canvas while the GPU pipeline compiled.
+ // Only replace the current arena during loading or its intermission.
+ if(prepareGPU&&(activeLevel===level||nextIn&&id===nextMap())){
+  prepareGPU({cells,lighting:level.lighting,art:layout.art,steps:level.steps,
+   portals,track:powerArt.trackArt,lava:lavaSea})
+ }
  level.cells=cells
 }
 // Run both projection loops at low resolution during the first load.
@@ -8019,7 +8045,8 @@ const openingMap=offline?Math.max(0,layouts.findIndex(layout=>location.hash==='#
 let drawRecap,drawConnection,connectRoom;
 const match=matchLoader(async()=>{
  // Never block a match on the optional adapter or shader compilation.
- if(navigator.gpu)gpuLoad??=import('./webgpu.js').then(m=>m.createRenderer()).then(renderer=>{gpu=renderer}).catch(disableGPU);
+ if(navigator.gpu)gpuLoad??=import('./webgpu.js').then(m=>m.createRenderer(prepare=>{prepareGPU=prepare}))
+  .then(renderer=>{gpu=renderer}).catch(disableGPU);
  const view=import('./weapon-view.js');
  // Warm the address book in parallel with shared art, before matchmaking.
  const index=offline?null:import('./media.js');
@@ -8037,9 +8064,20 @@ const match=matchLoader(async()=>{
  const loot=playerImage(import('./collectibles.webp?inline'));
  const launch=playerImage(import('./launch.webp?inline'));
  const gates=playerImage(import('./portals.webp?inline')).then(portalPixels);
- const suits=offline?null:import('./suits-play.webp?inline').then(m=>decodeSheet(m.default));
+ const suits=offline?null:import('./suits-play.webp?inline').then(async m=>{
+  const sheet=await decodeSheet(m.default);
+  try{
+   // The top strip holds the original helmets. Below it are 16 poses
+   // with five views each. Keep canvas readbacks out of live combat.
+   const base=tintedSprites(sheet,surface,40,320,0,0,1);
+   const body=tintedSprites(sheet,surface,128,160,40);
+   await base.prepare(1,yieldPaint);
+   await body.prepare(16*5,yieldPaint);
+   return {base,body}
+  }finally{sheet.close?.()}
+ });
  const angles=offline?null:playerSheet(import('./avatars/originals.webp?inline'),40);
- const [effects,body,turns,renderer,visuals,sheet,gatePixels,launchSheet,environmentArt,relicSheet,bronze,transport,hookSheet]=await Promise.all([
+ const [effects,armor,turns,renderer,visuals,sheet,gatePixels,launchSheet,environmentArt,relicSheet,bronze,transport,hookSheet]=await Promise.all([
   audio,suits,angles,view,powerEffects,loot,gates,launch,import('./environments.js'),relics,bronzeArt,network,
   playerImage(import('./grapple.webp?inline')),loadPilots(),loadRoster.arsenal(),index
  ]);
@@ -8077,8 +8115,7 @@ const match=matchLoader(async()=>{
  collectibles=renderer.collectibleArt(surface,sheet,ammoColors,powers,supplyColors);
  drawWeapon=renderer.createWeaponView(surface,collectibles,bronze,powerArt.slamFlame);
  ({model,modelAspect,firingFrame,createPilotMotion,mapSprites}=renderer);
- // The first row holds four front helmets and four profiles, then padding.
- if(body)suitArt={blood:bloodFor,body:tintedSprites(body,surface,128,160,40),base:tintedSprites(body,surface,40,320,0,0,1),
+ if(armor)suitArt={blood:bloodFor,...armor,
   faces:(paint,i,mask)=>headPage.peek(i>>3).faces(paint,i%8,mask),
   turns:(paint,id,mask)=>id<4?turns(paint,id,mask):headPage.peek((id-4)>>3).turns(paint,(id-4)%8,mask)};
  if(offline){
@@ -8088,14 +8125,17 @@ const match=matchLoader(async()=>{
  }
  if(ac&&effects&&!soundBank.has('begin')){
   await yieldPaint();
-  loadEffects(effects)
+  await loadEffects(effects,yieldPaint)
  }
  return effects
 },loading);
 function startPrepared(play){
  match.start(effects=>{
   if(ac&&effects&&!soundBank.has('begin'))loadEffects(effects);
-  play()
+  play();
+  // Solo simulation starts at spawn. The last menu frame may predate
+  // a long loading task, including the final audio and scenery batches.
+  if(offline)last=performance.now()
  })
 }
 const inviteDialog=document.getElementById('invite');
@@ -8791,7 +8831,11 @@ if(!offline){
 let last=0,lastMenu=-99,viewTime=0;
 function loop(time){
  if(density!==devicePixelRatio)resize();
- const began=performance.now(),interval=time-last;
+ const began=performance.now();
+ // A queued animation timestamp can itself predate spawn. Use actual
+ // elapsed time until the display clock catches up, so input stays live.
+ if(time<last)time=began;
+ const interval=time-last;
  stepWheel(time);
  let delta=min(.09,interval/1000);last=time;tNow=time/1000;
  if(pad.blocked){

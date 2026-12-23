@@ -2,15 +2,15 @@ import shader from './world.wgsl?raw';
 
 // Only the active arena holds GPU buffers. Canvas draws actors, weapons
 // and menus over the result without reading back GPU pixels.
-export async function createRenderer(){
+export async function createRenderer(onPrepare){
  const adapter=await navigator.gpu?.requestAdapter();
  if(!adapter||adapter.info?.isFallbackAdapter)return null;
  const device=await adapter.requestDevice();
- try{return await renderer(device)}
+ try{return await renderer(device,onPrepare)}
  catch(error){device.destroy();throw error}
 }
 
-async function renderer(device){
+async function renderer(device,onPrepare){
  const canvas=document.createElement('canvas'),context=canvas.getContext('webgpu');
  const format=navigator.gpu.getPreferredCanvasFormat();
  const queue=device.queue;
@@ -19,19 +19,13 @@ async function renderer(device){
  device.lost.then(e=>{failure=Error(e.message||'Device lost')});
  context.configure({device,format,alphaMode:'opaque'});
  const module=device.createShaderModule({code:shader});
- const errors=(await module.getCompilationInfo()).messages.filter(m=>m.type==='error');
- if(errors.length)throw Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'));
- const pipeline=await device.createRenderPipelineAsync({
-  layout:'auto',vertex:{module,entryPoint:'vertex'},
-  fragment:{module,entryPoint:'pixel',targets:[{format}]}
- });
  function buffer(data,usage=GPUBufferUsage.STORAGE){
   const b=device.createBuffer({size:data.byteLength,usage:usage|GPUBufferUsage.COPY_DST});
   queue.writeBuffer(b,0,data);
   return b
  }
  const camera=new Float32Array(44),uniform=buffer(camera,GPUBufferUsage.UNIFORM);
- let theme,map,bindings,flash,treeBuffer,treeList,treeData;
+ let theme,map,bindings,buffers,flash,treeBuffer,treeList,treeData;
  // Pack only occupied stain tiles and damaged faces. The first six
  // sections store offsets for two floor layers and the four wall faces.
  const patches=new Uint32Array(2*1024*1024);
@@ -49,8 +43,11 @@ async function renderer(device){
   let cursor=6*count;
   patches.fill(0,0,cursor);
   function put(slot,data,tints){
-   if(cursor+data.length>patches.length)throw Error('Mark atlas capacity exceeded');
+   if(cursor+1+data.length>patches.length)throw Error('Mark atlas capacity exceeded');
    patches[slot]=cursor;
+   // Each patch starts with its original texel offset and stored length.
+   // Floors start at zero. Wall spans are views into the full face.
+   patches[cursor++]=(data.length<<16)|(data.byteOffset/data.BYTES_PER_ELEMENT);
    if(!tints)patches.set(data,cursor);
    else for(let j=0;j<data.length;j++){
     const u=data[j];
@@ -62,8 +59,8 @@ async function renderer(device){
    if(stains.tiles[i])put(i,stains.tiles[i]);
    if(stains.debrisTiles[i])put(2*count+i,stains.debrisTiles[i])
   }
-  for(const [key,data] of stains.walls)put(4*count+key,data);
-  for(const [key,data] of stains.wallBlood)put(5*count+key,data,stains.palette(theme).wall);
+  for(const [key,data] of stains.walls)put(4*count+key,stains.wallSpan(data));
+  for(const [key,data] of stains.wallBlood)put(5*count+key,stains.wallSpan(data),stains.palette(theme).wall);
   queue.writeBuffer(marks,0,patches,0,cursor)
  }
  // Each half-tile has a bit mask of visible attacks on each floor.
@@ -189,9 +186,8 @@ async function renderer(device){
   lights=resident(field);
   flash=resident(new Uint32Array(size));
   camera.set([...id,Math.sqrt(cells.length),Math.sqrt(size)],12);
-  bindings=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),
-   entries:[uniform,resident(grid),atlas,lights,flash,treeBuffer,marks,effectBuffer]
-    .map((buffer,binding)=>({binding,resource:{buffer}}))});
+  buffers=[uniform,resident(grid),atlas,lights,flash,treeBuffer,marks,effectBuffer];
+  bindings=null;
   // Refresh only the moving parts of the atlas at the game's animation tick.
   function upload(original,frame){
    if(offsets.has(original))queue.writeBuffer(atlas,4*offsets.get(original),frame)
@@ -208,9 +204,24 @@ async function renderer(device){
    queue.writeBuffer(lights,size*4,lighting.walls)
   }
  }
+ // Map uploads only need the device. Let the loader do that work even
+ // when the first shader is still compiling. Canvas stays available.
+ onPrepare?.(input=>{
+  if(failure||map===input.cells)return;
+  try{prepare(input)}catch(error){failure=error}
+ });
+ const errors=(await module.getCompilationInfo()).messages.filter(m=>m.type==='error');
+ if(errors.length)throw Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'));
+ const pipeline=await device.createRenderPipelineAsync({
+  layout:'auto',vertex:{module,entryPoint:'vertex'},
+  fragment:{module,entryPoint:'pixel',targets:[{format}]}
+ });
+ if(failure)throw failure;
  function draw(input){
   if(failure)throw failure;
   if(map!==input.cells)prepare(input);
+  bindings??=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),
+   entries:buffers.map((buffer,binding)=>({binding,resource:{buffer}}))});
   const {w,h,x,y,eye,f,mid,c,s,cs,sn,flow,portal,plate,flashes,beat,clock,scale}=input;
   if(!writeEffects(input))return null;
   if(lastBeat!==beat){animate(beat);lastBeat=beat}
@@ -266,34 +277,52 @@ function visibility({rw,rh,dx,dy,w,c,s,f,mid,cs,sn,eye,view,cells,highest,
   }
   return
  }
- for(let y=rh-1;y>=0;y--){
-  const forward=f/scales[y],major=Math.abs(forward);
-  const origin=(forward<0?stride:0)+bins;
-  for(let x=0;x<rw;x++){
-   const right=(x+.5)*dx-w/2,sideways=Math.abs(right)>major;
-   const key=sideways?(right<0?3:2)*stride+bins+Math.round(forward*bins/Math.abs(right)):
-    origin+Math.round(right*bins/major);
-   const ray=profiles[key]??=create();
-   if(ray.stamp!==stamp){
-    const sector=Math.floor(key/stride),minor=(key-sector*stride-bins)/bins;
-    const sign=sector&1?-1:1;
-    const u=sideways?minor:sign,v=sideways?sign:minor;
-    trace(ray,view,eye,u*cs-v*sn,u*sn+v*cs,cells,highest);
-    ray.stamp=stamp
+ // The GPU already draws the world. Only sample CPU depth where a
+ // sprite, label or shot touches it. Nearby queries share 16 by 8 tiles.
+ const columns=Math.ceil(rw/16),ready=new Uint8Array(columns*Math.ceil(rh/8));
+ return (left,top,right,bottom)=>{
+  const firstRow=top>>3,lastColumn=right>>4;
+  for(let y=bottom>>3;y>=firstRow;y--){
+   const offset=y*columns;
+   let x=left>>4;
+   while(x<=lastColumn){
+    if(ready[offset+x]){x++;continue}
+    const first=x;
+    do{ready[offset+x++]=1}while(x<=lastColumn&&!ready[offset+x]);
+    draw(first*16,y*8,Math.min(x*16,rw),Math.min(y*8+8,rh))
    }
-   const scale=sideways?f/Math.abs(right):Math.abs(scales[y]),elevation=slopes[y]*scale;
-   if(elevation>ray.high||elevation<=ray.low){
-    let n=ray.cursor;
-    while(elevation>ray.slope[n])n++;
-    while(n&&elevation<=ray.slope[n-1])n--;
-    ray.cursor=n;
-    ray.low=n?ray.slope[n-1]:-Infinity;
-    ray.high=ray.slope[n];
-    ray.index=ray.cell[n];
-    ray.faceDepth=Math.abs(ray.front[n]);
-    if(ray.index>=0&&!ray.faceDepth)ray.surface=resolve(cells,ray.index)
+  }
+ };
+ function draw(left,top,rightEdge,bottom){
+  for(let y=bottom-1;y>=top;y--){
+   const forward=f/scales[y],major=Math.abs(forward);
+   const origin=(forward<0?stride:0)+bins;
+   for(let x=left;x<rightEdge;x++){
+    const right=(x+.5)*dx-w/2,sideways=Math.abs(right)>major;
+    const key=sideways?(right<0?3:2)*stride+bins+Math.round(forward*bins/Math.abs(right)):
+     origin+Math.round(right*bins/major);
+    const ray=profiles[key]??=create();
+    if(ray.stamp!==stamp){
+     const sector=Math.floor(key/stride),minor=(key-sector*stride-bins)/bins;
+     const sign=sector&1?-1:1;
+     const u=sideways?minor:sign,v=sideways?sign:minor;
+     trace(ray,view,eye,u*cs-v*sn,u*sn+v*cs,cells,highest);
+     ray.stamp=stamp
+    }
+    const scale=sideways?f/Math.abs(right):Math.abs(scales[y]),elevation=slopes[y]*scale;
+    if(elevation>ray.high||elevation<=ray.low){
+     let n=ray.cursor;
+     while(elevation>ray.slope[n])n++;
+     while(n&&elevation<=ray.slope[n-1])n--;
+     ray.cursor=n;
+     ray.low=n?ray.slope[n-1]:-Infinity;
+     ray.high=ray.slope[n];
+     ray.index=ray.cell[n];
+     ray.faceDepth=Math.abs(ray.front[n]);
+     if(ray.index>=0&&!ray.faceDepth)ray.surface=resolve(cells,ray.index)
+    }
+    depth[y*rw+x]=ray.index<0?100:ray.faceDepth?ray.faceDepth*scale:(ray.surface.top-eye)/slopes[y]
    }
-   depth[y*rw+x]=ray.index<0?100:ray.faceDepth?ray.faceDepth*scale:(ray.surface.top-eye)/slopes[y]
   }
  }
 }
