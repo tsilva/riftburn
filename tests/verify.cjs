@@ -105,7 +105,7 @@ require('./simulation.cjs')(`
 require('./simulation.cjs')(`
  const saved=new Map([['riftburn.tooltips','0']]);
  const localStorage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value)};
- const defaults={...opts,tooltips:1,scenery:5},speaking=null;
+ const defaults={...opts,tooltips:1,scenery:15},speaking=null;
  pad={sync(){}};
  function load(offline){
   Object.assign(opts,defaults);showMap=true;
@@ -113,9 +113,14 @@ require('./simulation.cjs')(`
   ${settings}
   return {settings,change,toggleMap}
  }
+ load(false);
+ assert.equal(25+opts.scenery*5,100,'Public matches start at full resolution');
+ saved.set('riftburn.scenery','5');load(false);
+ assert.equal(opts.scenery,5,'Keep an explicitly saved 50% setting');
+ saved.delete('riftburn.scenery');
  const first=load(true);
  assert.equal(opts.crt,1,'Subtle is the default');
- assert.equal(25+opts.scenery*5,50,'Scenery starts at half resolution');
+ assert.equal(25+opts.scenery*5,100,'Solo matches start at full resolution');
  assert.deepEqual(opts,{...defaults,tooltips:0});
  const expected={skill:2,sens:0,sound:0,music:0,shake:0,voice:0,autoEquip:0,tooltips:1,crt:1,scenery:12};
  for(const [i,[key]] of first.settings.entries()){
@@ -1143,14 +1148,14 @@ require('./simulation.cjs')(`
   draw(input){draws.push(input);return overflow?null:{}},
   visibility(input){masks.push(input.s);return visibility(input)}
  };
- opts.scenery=5;
+ delete opts.scenery;
  renderView(me,.25,.3,cells);
  assert.equal(draws.length,0,'Calibration keeps the Canvas fallback available');
  renderView(me,0,.3,cells,'spawn');
  assert.equal(activeLevel.cells,undefined);
  assert.equal(draws.length,1);
  assert.equal(draws[0].cells,cells);
- assert.equal(draws[0].scale,.5);
+ assert.equal(draws[0].scale,1,'The GPU preview defaults to full resolution');
  assert(masks[0]>0);assert.equal(masks[1],0);
  const opening=depth.slice();
  activeLevel.cells=cells;

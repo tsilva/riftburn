@@ -466,7 +466,7 @@ Your browser remembers all **Options** settings, including CRT Scanlines, aim se
 
 Walls, rooftops and steps cast pixelated shadows. Torches, ice, furnaces and lift pads tint nearby surfaces. Shots and explosions briefly light the scenery. Up to six nearby weapon lights can appear at once.
 
-Open **Options → Resolution** to change how pixelated the scenery looks on all six maps. Drag the slider or use the left and right arrows. The default **50%** draws the world at half the width and height of the game view, then scales it up with sharp pixel edges. Choose from 25% to 100% in five-point steps. During a match, select this row from the pause menu to see the effect beside the menu.
+Open **Options → Resolution** to change how pixelated the scenery looks on all six maps. The default **100%** draws the scenery at the full size of the game view. Drag the slider or use the left and right arrows to choose from 25% to 100% in five-point steps. The game remembers your choice. During a match, select this row from the pause menu to see the effect beside the menu.
 
 WebGPU draws the scenery when available. The pause menu's Options screen shows the active renderer. If WebGPU is unavailable or stops working, Canvas takes over automatically. On Canvas the slider sets the maximum resolution. Busy fights can temporarily lower scenery detail, weather particles, projectile trails and glow.
 

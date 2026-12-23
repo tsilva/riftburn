@@ -5897,7 +5897,7 @@ function reticle(w,h,marked){
  g.restore()
 }
 function sceneryScale(){
- return (25+5*(opts.scenery??5))/100
+ return (25+5*(opts.scenery??15))/100
 }
 function world(){
  g=ctx;
@@ -7676,7 +7676,7 @@ function saveSetting(key,value){
  try{localStorage.setItem('riftburn.'+key,String(value))}catch{}
 }
 opts.tooltips=1;
-opts.scenery=5; // 25% + five 5-point steps
+opts.scenery=15; // 100% on the 25% to 100% slider
 for(const [key,,count] of settings)opts[key]=savedSetting(key,count,opts[key]);
 screenEl.setAttribute('data-crt',opts.crt);
 showMap=!!savedSetting('showMap',2,1);
