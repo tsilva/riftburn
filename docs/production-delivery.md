@@ -75,6 +75,9 @@ eight layouts. Both transfers start together. The client waits for a
 fresh snapshot before applying the new layout. It decodes the enemy
 sheet while preparing textures, lighting, the minimap and cells.
 Glory Kills reuse each monster's front hurt frame from that sheet.
+Each arena loads its own scene sheet during match preparation. The Crucible
+uses `crucible-scene` for the skyline, stained glass, banners, carved masonry
+and the carpet that turns at the top of the western stairs.
 Frost Vault, Cinder Spire, The Drowned Mint, The Widow’s Orchard and The Last Meridian load their texture generators from
 `rotation-art.js` when preparing the first of those maps. Frost Vault loads
 `frost-scene` for the panorama, frozen warriors, ice, snow and masonry. Cinder Spire loads

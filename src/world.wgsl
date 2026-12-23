@@ -128,11 +128,6 @@ fn floorColor(cell:Cell,tile:vec2i,depth:f32,xy:vec2f,lower:bool,ceiling:bool)->
     ((flags&65536)!=0 && block.x==23 && uv.x<12)){
   color=select(0x12111au,0x1d9df0u,((uv.x+uv.y)&15)<8);
  }
- if((flags&2048)!=0){
-  let across=select(coord.x-768,coord.y-832,block.y<=14);
-  let edge=min(across,127-across);
-  if(edge>13){color=select(((color&0xfefefeu)>>2u)|0x101075u,0x4c9de1u,edge<18);}
- }
  if((flags&32)!=0){
   let mask=select(31,63,(flags&128)!=0);
   let edge=select(along&mask,mask-(along&mask),(flags&256)!=0);
@@ -141,7 +136,7 @@ fn floorColor(cell:Cell,tile:vec2i,depth:f32,xy:vec2f,lower:bool,ceiling:bool)->
   if(select(uv.x,uv.y,(flags&64)!=0)<3){color=0x2b2630u;}
  }else if(theme!=4 && (flags&1024)!=0 && select(min(uv.x,uv.y)<4,block.x==25 && uv.x<7,theme==3)){
   color=0x1eabffu;
- }else if(theme==0 && cell.top>1.08 && (flags&2048)==0){color=(color&0xfefefeu)+0x180c00u;}
+ }
  return shade(color,v,l);
 }
 fn riser(cell:Cell,lip:f32,z:f32,u:i32,v:f32,l:u32,column:i32,side:bool,xy:vec2f,lower:bool)->vec3f {
@@ -178,7 +173,7 @@ fn riser(cell:Cell,lip:f32,z:f32,u:i32,v:f32,l:u32,column:i32,side:bool,xy:vec2f
  }
  if(j<6){return rgb(0x151015u);}
  if(cell.cliff>0.){
-  let row=clamp(i32(drop*128./2.88),0,127);
+  let row=clamp(i32(drop*128./select(1.44,2.88,theme==1)),0,127);
   return shade(tex[i32(cell.cliff)+row*64+u],v*.76,l);
  }
  if(j>7 && (u<4||u>=60)){return shade(tex[i32(cam.stone)+j*64+u],v,l);}
@@ -197,7 +192,7 @@ fn wall(cell:Cell,tile:vec2i,dir:vec2f,d:f32,z:f32,side:bool,lower:bool)->vec3f 
  let base=cells[(k.x/4)+(k.y/4)*i32(cam.side)].surface;
  let shadow=select(bitcast<f32>(light[index+2*size]),base,facing<0.);
  let gap=z-base;
- let detailed=cam.theme>=2.;
+ let detailed=cam.theme!=1.;
  let slope=select(select(select(1.04,.82,side),.59,facing<0.),select(select(1.15,1.04,side),.95,facing<0.),detailed);
  var v=slope/(1.+d*select(.092,.079,detailed))*cell.gain
        *select(1.,.55,z<shadow)*select(select(1.,.8,gap<.24),.58,gap<.1);

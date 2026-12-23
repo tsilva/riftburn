@@ -160,7 +160,7 @@ async function renderer(device,onPrepare){
    const flags=+solid+2*tile.grate+4*tile.emissive+8*(kind==='~')+
     16*(span?.kind==='bridge')+32*!!tile.tread+64*(steps[i]===2)+
     128*!!tile.longTread+256*!!tile.reverse+512*!!tile.ramp+
-    1024*(kind==='=')+2048*tile.runner+4096*(span?.kind==='crypt')+
+    1024*(kind==='=')+4096*(span?.kind==='crypt')+
     8192*(span?.kind==='balcony')+16384*(span?.kind==='knife')+
     32768*(span?.kind==='crane')+65536*(span?.kind==='crown')+131072*tile.plain;
    grid.set([span?.low??tile.top,span?.bottom??1000,tile.top,tile.base,

@@ -10,16 +10,12 @@ assert.equal(Object.keys({...menuSound,...sounds}).length, 21);
 const arenas=JSON.parse(read('src/arenas.json'));
 const media={'iron-vespers':'data:audio/mpeg;base64,'+readFileSync('src/iron-vespers.mp3','base64')};
 for(const {sheet,track} of arenas){
+  media[sheet+'-scene']??='data:image/webp;base64,'+readFileSync('src/'+sheet+'-scene.webp','base64');
   media[sheet+'-gate']??='data:image/webp;base64,'+readFileSync('src/'+sheet+'-gate.webp','base64');
   media[sheet+'-art']??='data:image/webp;base64,'+readFileSync('src/'+sheet+'-enemies.webp','base64');
   media[track]??='data:audio/mpeg;base64,'+readFileSync('src/'+track+'.mp3','base64')
 }
 media['portraits-0']='data:image/webp;base64,'+readFileSync('src/avatars/portraits-0.webp','base64');
-media['orchard-scene']='data:image/webp;base64,'+readFileSync('src/orchard-scene.webp','base64');
-media['meridian-scene']='data:image/webp;base64,'+readFileSync('src/meridian-scene.webp','base64');
-media['cinder-scene']='data:image/webp;base64,'+readFileSync('src/cinder-scene.webp','base64');
-media['frost-scene']='data:image/webp;base64,'+readFileSync('src/frost-scene.webp','base64');
-media['mint-scene']='data:image/webp;base64,'+readFileSync('src/mint-scene.webp','base64');
 const art = read('src/match-art.js').replaceAll('export ', '')
   .replace("import {pageCache} from './page-cache.js';",'')
   .replace("import('./kings-arsenal.webp?inline')", () =>

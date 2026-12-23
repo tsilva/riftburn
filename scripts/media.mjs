@@ -29,16 +29,12 @@ export function mediaPacks(){
   files.set(name,{path,file:name+'-'+digest.slice(0,12)+'.js',type})
  }
  for(const {sheet,track} of arenas){
+  add(sheet+'-scene','src/'+sheet+'-scene.webp');
   add(sheet+'-gate','src/'+sheet+'-gate.webp');
   add(sheet+'-art','src/'+sheet+'-enemies.webp');
   add(track,'src/'+track+'.mp3','audio/mpeg')
  }
  add('reconnect','src/reconnect.webp');
- add('orchard-scene','src/orchard-scene.webp');
- add('meridian-scene','src/meridian-scene.webp');
- add('cinder-scene','src/cinder-scene.webp');
- add('frost-scene','src/frost-scene.webp');
- add('mint-scene','src/mint-scene.webp');
  // Append after the arena songs to preserve their numbered cache slots.
  add('iron-vespers','src/iron-vespers.mp3','audio/mpeg');
  for(const kind of ['portraits','faces','preview']){

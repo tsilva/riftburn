@@ -660,25 +660,17 @@ function bevel(x,y,w,h,top,body,bot){
  rect(x,y,w,h,bot);rect(x,y,w-1,h-1,top);rect(x+1,y+1,w-2,h-2,body)
 }
 function stud(x,y){rect(x-1,y-1,3,3,'#140f12');rect(x-1,y-1,2,2,'#766962');rect(x-1,y-1,1,1,'#dfba91')}
-// Build the first map only when a player heads into a match. Keep the
-// original texture seed independent of menu animations and other sprites.
-const cathedralSeed=seed;
 let scenery,combatHint,landmarks;
 function environment(theme,rotation,sheet){
- const previous=g,previousSeed=seed;
- seed=theme===0?cathedralSeed:theme===1?81729:43176;
- function paint(w,h,draw,noise){
-  g=surface(w,h);draw();return grain(g,noise)
- }
+ const previous=g;
  try{
-  const draw={paint,rect,poly,gradient,line,bevel,glow,circ,stud,txt,rng,skull,rgb,clamp};
-  const art=theme===0?scenery.createCathedral(draw):theme===1?rotation.createFrost(sheet,surface):rotation.createFoundry(sheet,surface);
+  const art=theme===0?scenery.createCathedral(sheet,surface):theme===1?rotation.createFrost(sheet,surface):rotation.createFoundry(sheet,surface);
   art.theme=theme;
   art.cycle=scenery.animateChamber(art,theme);
   art.relic=scenery.relicFrames(theme,landmarks,surface);
-  art.plumes=scenery.plumeFrames(theme,draw,sprite);
+  art.plumes=scenery.plumeFrames(theme,{rect,circ},sprite);
   return art
- }finally{g=previous;seed=previousSeed}
+ }finally{g=previous}
 }
 // Only the renderer needs a light field. Bake it once per visited map.
 
@@ -5402,10 +5394,9 @@ function renderCells(level){
   const plateArt=tile?.tier?fieldArt[tile.tier].pixels:tile&&!tile.exit?plates[tile.dx===1?0:tile.dy===1?1:tile.dx===-1?2:3]:null;
   const grate=theme===5?!!span:theme===4?!solid&&top>=2.16:theme===3?!solid&&top>1.08:ice?top>.36:mill?top>.36&&(bx===inset+17||by===inset+3||top<1):!solid&&((abs(bx-centerTile)<2&&abs(by-centerTile)<2)||(abs(by-centerTile)<2&&abs(bx-centerTile)===4));
   // Classify static trim once per map. Live effects still get first pass on every tile.
-  const runner=!theme&&((by>=13&&by<=14&&bx>=4&&bx<=13)||(by>=15&&by<=17&&bx>=12&&bx<=13));
-  const plain=!(theme===5&&bx===18)&&!(theme===3&&base===0)&&!plateArt&&kind!=='~'&&!span&&!runner&&!steps[idx]&&kind!=='='&&(!!theme||top<=1.08);
+  const plain=!(theme===5&&bx===18)&&!(theme===3&&base===0)&&!plateArt&&kind!=='~'&&!span&&!steps[idx]&&kind!=='=';
   // Give every tile the same fields before the renderer starts sampling it.
-  const cell={bx,by,kind,solid,base,top,runner,plain,texScale:solid?128/(top-base):0,tileIndex:bx+by*N,span,
+  const cell={bx,by,kind,solid,base,top,plain,texScale:solid?128/(top-base):0,tileIndex:bx+by*N,span,
    emissive:ice?kind==='T'||kind==='B':kind==='T'||kind==='W',gate:gates.get(bx+by*N),plateArt,ramp:!!plateArt&&!tile.tier,grate,tread:steps[idx]&&!solid,
    wallArt:null,riserArt:null,floorArt:null,under:false,ceiling:false,longTread:false,reverse:false,lower:null,soffit:null}
   if(cell.tread){
@@ -5990,7 +5981,7 @@ function renderView(m,look,quality,preparedCells,preview){
   floorRifts[floor(x)+floor(y)*N]=rift
  }
  const ice=layout.theme===1,mill=layout.theme===2,mint=layout.theme===3,orchard=layout.theme===4,meridian=layout.theme===5;
- const detailed=mill||mint||orchard||meridian;
+ const detailed=!ice;
  let lanes;
  if(ice&&!warmCells&&!arenaWaiting())for(const p of players){
   if(p.dead||p.strike?.kind!=='tusk'||p.strike.age>=0)continue;
@@ -6214,8 +6205,8 @@ function renderView(m,look,quality,preparedCells,preview){
   }
   if(j<6)return 0xff151015;
   if(riserArt){
-   // A single face covers the full 2.88 m drop from ridge to ravine.
-   const row=clamp(floor(drop*128/2.88),0,127);
+   // Fit one panel to the crypt foundation or the full ravine drop.
+   const row=clamp(floor(drop*128/(ice?2.88:1.44)),0,127);
    return shade(riserArt[(row<<6)+u],v*.76,lt)
   }
   if(!ice&&j>7&&(u<4||u>=60))return shade(tex.P[(j<<6)+u],v,lt);
@@ -6324,12 +6315,6 @@ function renderView(m,look,quality,preparedCells,preview){
     c=((u+r)&15)<8?0x001d9df0:0x0012111a
    }
   }
-  const runner=cell.runner;
-  if(runner){
-   const across=cell.by<=14?(r-13*64):(u-12*64);
-   const edge=min(across,127-across);
-   if(edge>13)c=edge<18?0x004c9de1:(c&0xfefefe)>>2|0x00101075
-  }
   if(cell.tread){
    const horizontal=steps[idx]===2,along=horizontal?u:r;
    const mask=cell.longTread?63:31;
@@ -6337,7 +6322,6 @@ function renderView(m,look,quality,preparedCells,preview){
    if(edge<3)c=ice?0x00ffffce:mill?0x0021a2ed:0x007eaddc;else if(edge<5)c=0x0015151d;
    if(((horizontal?r:u)&63)<3)c=0x002b2630
   }else if(!orchard&&kind==='='&&(mint?cell.bx===25&&(u&63)<7:(u&63)<4||(r&63)<4))c=0x001eabff;
-  else if(!layout.theme&&top>1.08&&!runner)c=(c&0xfefefe)+0x00180c00;
   return shade(c,v,l)
  }
  // Reuse scenery and depth together when only the actors or HUD change.
@@ -6762,7 +6746,7 @@ function renderView(m,look,quality,preparedCells,preview){
    }
   }
  }
- if(!ice&&!detailed)for(let p of torches)project(p,(p.z??ground(p.x,p.y))+(p.z<0?.65:.96),.65,flames[floor(clock*9+p.y)%6],{decoration:true,light:'#ff68164a'});
+ if(!layout.theme)for(let p of torches)project(p,(p.z??ground(p.x,p.y))+(p.z<0?.65:.96),.65,flames[floor(clock*9+p.y)%6],{decoration:true,light:'#ff68164a'});
  if(quality>=.4){
   const vents=mill?torches:layout.art.vents;
   for(let i=0;i<vents.length;i++){
@@ -8058,7 +8042,7 @@ async function prepareScenery(level){
  await yieldPaint();
  if(!layout.art){
   const rotation=layout.theme?await import('./rotation-art.js'):null;
-  const sheet=layout.theme?await decodeSheet((await media(layout.sheet+'-scene')).default):null;
+  const sheet=await decodeSheet((await media(layout.sheet+'-scene')).default);
   if(!residentMaps.has(id))return;
   layout.art=layout.theme===5?rotation.createMeridian(sheet,surface):layout.theme===4?rotation.createOrchard(sheet,surface):layout.theme===3?rotation.createMint(sheet,surface):environment(layout.theme,rotation,sheet);
   const vents=layout.art.vents=[];

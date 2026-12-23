@@ -5,10 +5,11 @@ import {animateChamber,king,relicFrames,plumeFrames} from '../src/relics.js';
 import {matchPanel} from '../src/match-panel.js';
 import {attackArt} from '../src/attack-art.js';
 import {createMint,createFrost,createFoundry,orchardCanopy} from '../src/rotation-art.js';
+import {createCathedral} from '../src/environments.js';
 
-test('Cinder Spire separates the twin stacks, moving pistons, lava and walkable decks',()=>{
+function sceneAtlas(create){
  const sheet={width:1536,height:384};
- const {tex,horizon,dressCell}=createFoundry(sheet,(w,h)=>({
+ const {tex,horizon,dressCell}=create(sheet,(w,h)=>({
   drawImage(src){assert.equal(src,sheet)},
   getImageData(x,y,width,height){
    assert(x+width<=w&&y+height<=h);
@@ -22,6 +23,31 @@ test('Cinder Spire separates the twin stacks, moving pistons, lava and walkable 
   dressCell(tile);
   return tile
  };
+ return {cell,tex,sheet}
+}
+
+test('The Crucible uses separate altar carvings, a turning stair runner and recessed crypt walls',()=>{
+ const {cell,tex,sheet}=sceneAtlas(createCathedral);
+ const wall=(kind,bx,by)=>cell({solid:true,kind,bx,by}).wallArt??tex[kind];
+ assert.equal(wall('T',17,12),tex.T);
+ assert.notEqual(wall('T',6,12),tex.T);
+ assert.notEqual(wall('B',16,12),tex.B);
+ assert.equal(wall('B',2,21),tex.B);
+ assert.equal(cell({kind:'~'}).floorArt,undefined);
+ assert.equal(cell({grate:true}).floorArt,tex.d);
+ const floor=(bx,by)=>cell({bx,by}).floorArt[0];
+ assert.equal(floor(11,14),floor(10,13)+64*sheet.width+64);
+ assert.notEqual(floor(12,13),floor(10,13));
+ assert.notEqual(floor(12,15),floor(12,13));
+ assert.equal(floor(12,15),floor(12,17));
+ const crypt={bx:16,by:16,span:{kind:'crypt'}};
+ assert.notEqual(cell({...crypt,under:true}).floorArt,cell(crypt).floorArt);
+ assert.equal(cell({bx:18,by:17}).riserArt.length,64*128);
+ assert.equal(cell(crypt).riserArt,undefined)
+});
+
+test('Cinder Spire separates the twin stacks, moving pistons, lava and walkable decks',()=>{
+ const {cell,tex,sheet}=sceneAtlas(createFoundry);
  const tower=top=>cell({kind:'T',solid:true,top}).wallArt??tex.T;
  assert.notEqual(tower(5.76),tower(3.85));
  assert.equal(cell({kind:'P',solid:true}).wallArt,undefined);
