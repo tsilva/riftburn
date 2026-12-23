@@ -7400,10 +7400,12 @@ roundEvent=event=>{
 };
 const sparks=Array.from({length:94},()=>[rng(),rng(),rng(),rng()]);
 let tNow=0,from='home',buttons=[];
+// The first two indices preserve the original off/on preference.
+const crtModes=['OFF','SUBTLE','’90S CRT','SPLIT'];
 const settings=[
  ...(offline?[['skill','BOT SKILL',3]]:[]),
  ['sens','MOUSE SPEED',6],['sound','SOUND FX',6],['music','MUSIC',6],
- ['shake','SHAKE',2],['voice','ANNOUNCER',2],['autoEquip','AUTO EQUIP',2],['tooltips','TOOLTIPS',2],['crt','CRT SCANLINES',2]
+ ['shake','SHAKE',2],['voice','ANNOUNCER',2],['autoEquip','AUTO EQUIP',2],['tooltips','TOOLTIPS',2],['crt','CRT SCANLINES',crtModes.length]
 ];
 // Keep the original Tooltips key and save each preference independently.
 function savedSetting(key,count,fallback){
@@ -8278,7 +8280,7 @@ function drawMenu(){
  }else{
  txt('SOUND FX / FREEDOOM 0.13.0',41,73-extra,1,dim);
  const vals={skill:['EASY','NORMAL','HARD'][opts.skill],sens:opts.sens+1,sound:opts.sound||'OFF',music:opts.music||'OFF',
-  crt:opts.crt?'ON':'OFF',shake:opts.shake?'ON':'OFF',voice:opts.voice?'ON':'OFF',autoEquip:opts.autoEquip?'ON':'OFF',tooltips:opts.tooltips?'ON':'OFF'};
+  crt:crtModes[opts.crt],shake:opts.shake?'ON':'OFF',voice:opts.voice?'ON':'OFF',autoEquip:opts.autoEquip?'ON':'OFF',tooltips:opts.tooltips?'ON':'OFF'};
  names.options.forEach((s,i)=>{
   const y=85-extra+i*29,key=settings[i]?.[0];
   row(i,31,y,284,pad.enabled&&key==='sens'?'AIM SPEED':s,key?1:2);

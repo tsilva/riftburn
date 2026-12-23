@@ -72,7 +72,7 @@ const source=require('node:fs').readFileSync('src/game.js','utf8');
   assert.deepEqual(labels({search},rows),['ACE','OWL','ACE','OWL'])
  }
 }
-const menus=source.slice(source.indexOf('const settings='),source.indexOf('// Native touch'));
+const menus=source.slice(source.indexOf('const crtModes='),source.indexOf('// Native touch'));
 const settings=source.slice(source.indexOf('function change(delta)'),source.indexOf('const joinDialog='));
 const actions=source.slice(source.indexOf('function action()'),source.indexOf('function art()'));
 require('./simulation.cjs')(`
@@ -124,6 +124,16 @@ require('./simulation.cjs')(`
  const publicMenu=load(false);
  assert.deepEqual(opts,{...expected,skill:defaults.skill});
  assert(!publicMenu.settings.some(([key])=>key==='skill'));
+ sel=publicMenu.settings.findIndex(([key])=>key==='crt');
+ let display;
+ screenEl.setAttribute=(key,value)=>{if(key==='data-crt')display=value};
+ for(const [delta,mode] of [[1,2],[1,3],[1,0],[-1,3]]){
+  publicMenu.change(delta);
+  assert.equal(display,mode);assert.equal(saved.get('riftburn.crt'),String(mode));
+ }
+ display=null;load(true);assert.equal(display,3);
+ saved.set('riftburn.crt','4');load(false);assert.equal(display,0);
+ saved.set('riftburn.crt','1');
  publicMenu.toggleMap();
  saved.set('riftburn.sens','6');saved.set('riftburn.sound','-1');
  saved.set('riftburn.music','');saved.set('riftburn.voice','0.5');

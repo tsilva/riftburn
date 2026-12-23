@@ -456,7 +456,9 @@ Rotating to portrait blocks input and freezes solo play. Online rounds continue 
 
 Each map has its own looping heavy metal track. The Crucible plays **Black Foundry**, Frost Vault plays **Whiteout**, Cinder Spire plays **Slagstorm**, The Drowned Mint plays **Short Change**, The Widow’s Orchard plays **Five Seconds of Spring** and The Last Meridian plays **Borrowed Noon**. Music stays at the selected volume through firefights and respawns. Opening the pause menu silences the track until you resume.
 
-Turn on **CRT Scanlines** in **Options** for a subtle striped display. It starts off. Your browser remembers all **Options** settings, including aim sensitivity, sound effects, music, screen shake, announcer, Auto Equip, Tooltips and offline Bot Skill. It also remembers whether you left the minimap visible. If local storage is blocked, changes last until you reload the game.
+Open **Options → CRT Scanlines** from the main or pause menu. Use the left and right arrows to switch modes immediately. **Off** is the default. **Subtle** keeps the original faint lines. **’90s CRT** adds stronger scanlines, a soft glow and darker corners. **Split** shows the original picture on the left and ’90s CRT on the right.
+
+Your browser remembers all **Options** settings, including CRT Scanlines, aim sensitivity, sound effects, music, screen shake, announcer, Auto Equip, Tooltips and offline Bot Skill. It also remembers whether you left the minimap visible. If local storage is blocked, changes last until you reload the game.
 
 Walls, rooftops and steps cast pixelated shadows. Torches, ice, furnaces and lift pads tint nearby surfaces. Shots and explosions briefly light the scenery. Up to six nearby weapon lights can appear at once.
 
