@@ -1,0 +1,78 @@
+body.showcase{
+ overflow:auto;user-select:text;background:#0d080a;color:#fff0d6;
+ font:16px/1.45 system-ui,sans-serif;color-scheme:dark;
+ padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)
+}
+.showcase main{max-width:680px;margin:auto}
+.showcase :is(h1,h2,p){margin:0}
+.showcase header{
+ position:relative;isolation:isolate;text-align:center;padding:clamp(170px,47vw,315px) 0 0;
+ background:#0d080a
+}
+.showcase header img,.showcase header::before{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:78% 20%;z-index:-2
+}
+.showcase header::before{
+ content:"";z-index:-1;
+ background:linear-gradient(transparent 35%,#0d080a4d 55%,#0d080a 94%),
+ repeating-linear-gradient(transparent 0 2px,#1604113d 2px 3px)
+}
+.showcase h1{width:min(82%,385px);margin:auto;filter:drop-shadow(0 5px 5px #080305)}
+.showcase h1 canvas{height:auto}
+.showcase header p,.showcase .intro span,.showcase .watch span{
+ text-transform:uppercase;font:bold clamp(11px,3.2vw,15px)/1.4 ui-monospace,monospace;letter-spacing:.12em
+}
+.showcase header p{letter-spacing:.18em;color:#ffca81}
+.showcase .feature{padding:clamp(24px,6vw,36px) 5% 32px}
+.showcase .intro{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.showcase h2{font-size:clamp(20px,5.5vw,25px);letter-spacing:-.03em;line-height:1.2}
+.showcase .intro span{color:#ffac68;font-size:11px}
+.showcase .film{
+ position:relative;aspect-ratio:16/9;background:#080407;box-shadow:0 0 0 1px #ae6038,0 8px 26px #0008
+}
+.showcase button{cursor:pointer;color:inherit;font:inherit;border:0;padding:0}
+.showcase :is(button,video,input,a):focus-visible{outline:3px solid white;outline-offset:4px}
+.showcase :is(.watch,.watch img,video){position:absolute;inset:0;width:100%;height:100%;background:#000}
+.showcase .watch img{opacity:.83;object-fit:cover}
+.showcase .watch svg{
+ position:absolute;inset:0;margin:auto;width:clamp(54px,14vw,76px);border:2px solid #fff2cc;
+ border-radius:50%;background:#220c08da;fill:#fff0ce;box-shadow:0 2px 20px #000a
+}
+.showcase .watch span{position:absolute;right:9px;bottom:9px;background:#0e0507ed;padding:2px 6px;letter-spacing:0}
+.showcase .watch:disabled{cursor:progress}
+.showcase .watch:disabled svg{border-color:#ffb05855;border-top-color:#ffb058;animation:buffer 1s linear infinite}
+.showcase .watch:disabled path{display:none}
+@keyframes buffer{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.showcase .watch:disabled svg{animation:none}}
+.showcase button:active{filter:brightness(.85)}
+.showcase .notice:not(:empty),.showcase a,.showcase .address{margin-top:14px;color:#ffbf84;text-align:center}
+.showcase a{display:block}
+.showcase .desktop{display:flex;gap:15px;margin:26px 0 18px;align-items:flex-start}
+.showcase .desktop p{margin-top:4px;color:#d4c0af;font-size:15px}
+.showcase :is(.desktop,.copy) svg{width:34px;flex:none;stroke:currentColor;fill:none;stroke-width:2}
+.showcase .desktop svg{color:#ff9557;margin-top:3px}
+.showcase .copy{
+ width:100%;min-height:52px;display:flex;justify-content:center;align-items:center;gap:9px;
+ background:linear-gradient(#ffb058,#ff7538);color:#260d05;font-weight:800;
+ box-shadow:inset 0 2px #ffd992,inset 0 -4px #a93513;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)
+}
+.showcase .copy svg{width:21px}
+.showcase .copy:focus-visible{clip-path:none}
+.showcase .address{
+ width:100%;padding:12px 4px;user-select:all;-webkit-user-select:all;
+ border:1px solid #ae6038;background:#180d0a;font:16px/1.4 ui-monospace,monospace
+}
+@media(min-width:630px) and (orientation:landscape){
+ .showcase main{display:grid;grid-template-columns:42% 58%;align-items:center;max-width:1130px;min-height:100svh}
+ .showcase header{padding:clamp(180px,30vw,420px) 0 20px}
+ .showcase header img{object-position:85% top}
+ .showcase .feature{padding:20px 6%}
+}
+@media(min-width:630px) and (max-height:480px) and (orientation:landscape){
+ .showcase .feature{padding-block:12px}
+ .showcase .intro{margin-bottom:6px}
+ .showcase h2{font-size:19px}
+ .showcase .desktop{margin:14px 0 12px;gap:10px}
+ .showcase .desktop p{font-size:14px;line-height:1.3}
+ .showcase .copy{min-height:44px}
+}

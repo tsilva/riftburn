@@ -49,7 +49,7 @@ const layouts=[];
 for(let i=1;i<arenas.length;i+=8)layouts.push('virtual_riftburn-layouts-'+i);
 const shared=['pilots','suits-play','kings-arsenal','collectibles','portals','grapple','launch','landmarks','bronze-hud'];
 const voices=arenas.map((_,i)=>'virtual_riftburn-voices-'+i);
-const lazy=[...voices,'stats','room','map-picker','media','menu',...shared,...players,...sheets,...tracks,...layouts,'weapon-view','webgpu','match-audio','countdown','rotation-art','power-effects','environments','prod'];
+const lazy=['showcase','crucible-run',...voices,'stats','room','map-picker','media','menu',...shared,...players,...sheets,...tracks,...layouts,'weapon-view','webgpu','match-audio','countdown','rotation-art','power-effects','environments','prod'];
 const assetCount=5+lazy.length;
 for (const n of [assetCount,0]){
  const receipt=await publishSiteAssets(pub,project,digest,fake,async()=>'fixture',{mode:'storage'});
@@ -88,6 +88,17 @@ for(const name of lazy){
  assert(!tags.some(tag=>tag.includes(chunk.url)),name+' must stay lazy');
  assert((code+addresses).includes(chunk.key.split('/').pop()));
  if(voices.includes(name)){
+ if(name==='crucible-run'){
+  const movie=await readFile(join(pub,chunk.key),'utf8');
+  assert(movie.includes('data:video/mp4;base64,'+await readFile('src/crucible-run.mp4','base64')));
+  assert(Buffer.byteLength(movie)<16*1024*1024,'Keep the solo video within the publisher limit');
+  assert(!code.includes('data:video/mp4;'));
+ }
+ if(name==='showcase'){
+  const preview=await readFile(join(pub,chunk.key),'utf8');
+  assert(preview.includes('data:image/jpeg;base64,'+await readFile('src/solo-poster.jpg','base64')));
+  assert(!preview.includes('data:video/mp4;'),'Wait for play before loading the video');
+ }
   const {createEnemyAudio}=await import('../src/enemy-audio.js');
   const bank=JSON.parse(await readFile('src/enemy-samples.json','utf8'));
   const needed=createEnemyAudio().required(arenas[voices.indexOf(name)].enemies);

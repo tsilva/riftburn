@@ -403,3 +403,9 @@ Run `node tests/live-room.mjs` concurrently on two machines with Node 22 or newe
 Keep the public asset origin in the HTML response’s preconnect `Link` header.
 Cloudflare can send it in an HTTP 103 response while the page loads. A cached
 response may arrive first.
+
+## Mobile preview
+
+The public site routes phones and tablets to a preview before starting the game loop, matchmaking, score reads or optional game monitoring. The stats route stays separate. Desktop browsers enter the normal menu, including narrow windows. The offline file displays a desktop requirement on mobile and contains no video.
+
+The preview uses the existing cover and wordmark. The poster lives in the lazy showcase module. Only pressing play requests the separate, inline MP4 module through the versioned Vite graph. Keep it below the publisher’s 16 MiB object cap including base64 overhead. Check the fixture, asset receipt and actual mobile playback before releasing. The recording is a scripted offline bot match with a mix of game music and sampled effects. Set the playlist ID in `src/showcase.js` only after verifying all six approved YouTube videos are public. Until then the page makes no YouTube request.

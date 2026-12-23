@@ -180,7 +180,7 @@ require('./simulation.cjs')(`
  back();assert.equal(page,'pause');
  console.log('Saved tooltip setting and pause menu preserve grapple aim cues')
 `);
-const resize=source.slice(source.indexOf('let g=ctx,'),source.indexOf('resize();addEventListener'));
+const resize=source.slice(source.indexOf('let g=ctx,'),source.indexOf('if(!showcase){resize();addEventListener'));
 const point=source.slice(source.indexOf('function point(e)'),source.indexOf('function locate(e)'));
 require('./simulation.cjs')(`
  const ctx={scale(x,y){this.detail=x;this.sy=y}};

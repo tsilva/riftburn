@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {touchControls} from '../src/touch.js';
+import {touchControls,mobileDevice} from '../src/touch.js';
 
 function setup(coarse=true,vertical=false,fullscreen=true){
  const view=new EventTarget(),stage=new EventTarget(),rotate=new EventTarget();
@@ -226,4 +226,18 @@ test('one tap grapples, a second releases and touch cancellation stops a new cas
  assert.equal(state.hooking,false);
  pointer('pointerdown',5,'hook');assert(state.hooking);
  pointer('pointercancel',5);assert.equal(state.hooking,false)
+});
+
+test('mobile preview follows device type, independent of orientation or viewport width',()=>{
+ const mobile=(navigator,coarse=false,fine=false)=>mobileDevice({
+  navigator,matchMedia:query=>({matches:query==='(pointer: coarse)'?coarse:fine})
+ });
+ assert.equal(mobile({userAgent:'Mozilla/5.0 (Android 16)'}),true);
+ assert.equal(mobile({userAgent:'Mozilla/5.0 (iPhone)'}),true);
+ assert.equal(mobile({platform:'MacIntel',maxTouchPoints:5},false,true),true);
+ assert.equal(mobile({userAgentData:{mobile:true}}),true);
+ assert.equal(mobile({},true),true);
+ assert.equal(mobile({platform:'MacIntel',maxTouchPoints:0},false,true),false);
+ assert.equal(mobile({platform:'Win32',maxTouchPoints:10},true,true),false);
+ assert.equal(mobile({}),false)
 });

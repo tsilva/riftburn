@@ -1,3 +1,12 @@
+// Do not reroute a desktop when its window is narrow or a laptop has touch.
+// iPadOS can present a Mac user agent even with a trackpad connected.
+export function mobileDevice(view){
+ const {userAgent='',userAgentData,platform,maxTouchPoints=0}=view.navigator;
+ return !!userAgentData?.mobile||/Android|iPhone|iPad|iPod|Mobile|Silk\//i.test(userAgent)||
+  (platform==='MacIntel'&&maxTouchPoints>1)||
+  (view.matchMedia('(pointer: coarse)').matches&&!view.matchMedia('(any-pointer: fine)').matches)
+}
+
 // Each contact owns its action until release, even if it crosses another button.
 export function touchControls(stage,actions){
  const pad=stage.querySelector('#pad'),stick=pad.querySelector('[data-pad=stick]');

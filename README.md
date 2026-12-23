@@ -12,16 +12,15 @@
   <a href="https://github.com/tsilva/riftburn/blob/main/docs/playing.md"><img src="https://img.shields.io/badge/Node.js-24%2B-blue" alt="Node.js 24+" /></a>
 </p>
 
-[Play Riftburn](https://riftburn.tsilva.eu/) with your keyboard and mouse or rotate your phone to landscape. No account or installation needed. Play across six rotating maps with up to 20 people in public arenas.
+[Play Riftburn](https://riftburn.tsilva.eu/) on a computer with a keyboard and mouse. Phones and tablets show a solo playthrough and a link to copy for desktop. No account or installation needed. Play across six rotating maps with up to 20 people in public arenas.
 
 ## Play
 
 Choose **Join Arena** and pick a public nickname, character and armor color, or select the die to reroll all three. Press **Enter** to play. Your browser remembers your picks. Each elimination earns a frag. Watch the leaderboard in the upper right to see who leads. The pilot with the most frags wins. Fewer deaths break a tie.
 
 - **Desktop** Move with WASD, aim with the mouse and left-click to fire. Press Space to jump and again in midair to reach rooftops. Hold Shift to sprint and scroll to switch weapons.
-- **Touch** Move with the left stick. Drag the target button to aim. Tap the up arrow to jump, then tap again in midair for extra height. Use the paired arrows to switch weapons.
 
-All six maps share [the same seven weapons](docs/playing.md#finding-weapons). Each has [its own enemies](docs/playing.md#enemy-tiers). You start with **Ghostlight** and 48 rounds. One hit stuns a swarm enemy. Shoot again to finish it, or move close and press **E** or tap **Melee**. Follow the gun icons on the minimap for dual pistols. Stronger weapons unlock as the round progresses.
+All six maps share [the same seven weapons](docs/playing.md#finding-weapons). Each has [its own enemies](docs/playing.md#enemy-tiers). You start with **Ghostlight** and 48 rounds. One hit stuns a swarm enemy. Shoot again to finish it, or move close and press **E**. Follow the gun icons on the minimap for dual pistols. Stronger weapons unlock as the round progresses.
 
 Tap **Kingslayer**, the violet slot 5 railgun, to kill every exposed monster in its path. Hold fire to widen the shot. Ride the violet Sky Lift, then tap **Shift** with **A** or **D** to dash sideways. Full charge doubles damage against pilots. Line up three gold diamonds for a chance at [Triple Kill and Death From Above](docs/playing.md#streaks-and-revenge).
 

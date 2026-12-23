@@ -1,6 +1,6 @@
 # Riftburn player guide
 
-[Play Riftburn](https://riftburn.tsilva.eu/) with a keyboard and mouse or rotate a touch device to landscape.
+[Play Riftburn](https://riftburn.tsilva.eu/) on a computer with a keyboard and mouse. On phones and tablets, watch a solo run through The Crucible and copy the game link to play on desktop. The standalone game also requires a computer.
 
 Select **Join Arena**. The first time, Riftburn rolls a public nickname, a character and an armor color. Keep the suggestions, change any of them or select the die for a fresh set. Pick one of 36 characters and eight colors. Scroll the portraits, use the paging buttons or focus a portrait and press the arrow keys. The selected character’s name appears above the grid. Names take one to eight letters (A to Z) or digits. If the nickname filter rejects a name, choose another or use the die. The random deck includes over 5,800 names like **MADTOFU** and **SIRGOOSE**.
 
@@ -74,7 +74,7 @@ In public and private matches, the announcer calls 40, 30 and 20 seconds left, t
 
 At zero, the announcer calls “Time’s up!”, “Match over!”, “Round complete!” or “Cease fire!” Your game shuffles the four lines and plays each once before repeating any.
 
-The pilot with the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
+The pilot with the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** and choose **End Match** to leave. Opening the menu keeps the online match running.
 
 **Connecting** shows your chosen pilot. Once the server confirms the arena, **Joining Arena** shows its name and gate while the map loads. If the connection drops, **Reconnecting** shows the attempt number. Full public arenas retry automatically.
 
@@ -108,7 +108,7 @@ Press **C** or select **Copy link** on the **Invite Friends** banner, then paste
 
 After you copy, the game checks that the clipboard contains the full arena link. The browser may ask for clipboard access. The banner disappears when the game confirms the link. If the check fails, you can retry or share the full address from your browser, including the part beginning with `#room/`.
 
-Anyone in the arena can press **Esc** or tap pause and choose **Invite Friends** to copy the link again. The match continues if its creator leaves. Once everyone leaves, the link expires. Anyone with the dashboard PIN can see the map, player count and invite code for each active private arena and can use the code to join.
+Anyone in the arena can press **Esc** and choose **Invite Friends** to copy the link again. The match continues if its creator leaves. Once everyone leaves, the link expires. Anyone with the dashboard PIN can see the map, player count and invite code for each active private arena and can use the code to join.
 
 You can try to start a private arena three times per minute from the same IP address. If you see **Rate Limited**, wait a minute or join a friend’s arena with their link. People on the same network may share this limit.
 
@@ -247,11 +247,11 @@ Land consecutive frags within three seconds of each other for **Double Kill**, *
 
 ## Learning the maps
 
-Press **Space** or tap the **up arrow** to jump. Press again in midair to **double jump**. Time the second press near the top of the first jump to reach the tallest towers, or save it to recover from a fall. Steer toward the rooftop and ease off as you land. Touching down restores your midair jump.
+Press **Space** to jump. Press again in midair to **double jump**. Time the second press near the top of the first jump to reach the tallest towers, or save it to recover from a fall. Steer toward the rooftop and ease off as you land. Touching down restores your midair jump.
 
 Move the mouse or drag the view to aim up or down by about 80 degrees. From a pillar, step to the edge so the roof clears your shot. You can fire back from below or shoot midair. Jumping keeps your aim angle steady. Press **Q** to look level again.
 
-Tap **Shift** while airborne to **air dash** or tap **Dash**. An airborne kill restores a spent dash once per flight. Hold a movement key to dash in that direction or release the movement keys to dash forward. You can still double jump before or after a dash. If you're already sprinting, release Shift and press it again in the air.
+Tap **Shift** while airborne to **air dash**. An airborne kill restores a spent dash once per flight. Hold a movement key to dash in that direction or release the movement keys to dash forward. You can still double jump before or after a dash. If you're already sprinting, release Shift and press it again in the air.
 
 Each map has two **gold jump ramps** and a pair of **cyan wall portals**. Run onto a ramp to launch in the arrow's direction, then steer in the air. Walk into the glowing opening in the wall to emerge at its partner with your heading and speed intact. You can walk past an opening safely. To return, turn around and walk back into the wall. The minimap marks both routes.
 
@@ -299,7 +299,7 @@ Each weapon recovers independently. Switch to a ready weapon for a faster follow
 
 The crosshair flashes blue on armor hits, red on flesh and gold on kills.
 
-Press **E** or tap **Melee** for a quick slash in any mode. Press **0** to draw your melee weapon at any time. Face an opponent at arm’s length and press fire to slash. Each swing deals 45 damage before armor to the nearest opponent in front of you. Hold fire to keep swinging. Melee attacks never need ammo.
+Press **E** for a quick slash in any mode. Press **0** to draw your melee weapon at any time. Face an opponent at arm’s length and press fire to slash. Each swing deals 45 damage before armor to the nearest opponent in front of you. Hold fire to keep swinging. Melee attacks never need ammo.
 
 Follow the colored gun icons on the minimap to floating weapons. The glowing outline matches the map marker. A fresh map has six **Spite & Malice** pickups. Each new stage adds one guaranteed pickup, even if nobody has collected the earlier guns.
 
@@ -370,7 +370,7 @@ Red marks beside your portrait warn you when enemies have you lined up or you’
 
 Turn off **Options → Tooltips** from the main or pause menu to hide gameplay hints. The aiming brackets, target highlights and status messages stay visible.
 
-Combat hints show the key or touch button first, then the action. **OR** means either control works. **Hold** applies only to the button beside it.
+Combat hints show the key first, then the action. **OR** means either control works. **Hold** applies only to the button beside it.
 
 The **Glory Kill** prompt returns whenever you can land one. Other hints disappear once you perform the move. Respawning and changing maps keep that progress. Leaving and rejoining starts a new session. Target glows and the Heat meter stay visible even after you know the controls.
 
@@ -378,13 +378,13 @@ The same movement and kill bonuses work offline, in public arenas and in private
 
 - Keep moving through a gun kill to recover up to **5 health**. An airborne shot that kills while you’re moving restores up to **9 health** instead and instantly recharges an enemy grapple. Kills do not refill a terrain grapple. Airborne gun hits while moving deal **25% more damage**. For delayed hits, your movement at impact counts.
 - With **Ghostlight** or **Spite & Malice**, each moving kill returns a round directly to the magazine. You can keep firing through the last round if it kills. Overdrive already supplies unlimited ammo.
-- Press **E** or tap **Melee** within arm’s reach to slash and return to your gun. A melee kill refills your most depleted owned gun.
+- Press **E** within arm’s reach to slash and return to your gun. A melee kill refills your most depleted owned gun.
 - If a hit takes a monster to zero health after armor, it dies immediately. Survivors can be stunned **once per life**. Swarm enemies stun at 50% health or less, tougher monsters at 25% or less. A stunned monster freezes and pulses orange for **1.6 seconds**. Stop firing to take the Glory Kill or keep attacking for a normal kill.
-- For a **Glory Kill**, face a stunned monster within **7 meters** on the same level with a clear path to it. When white brackets close around it, press **E** or tap **Melee**. You rush in and grab it, keeping your charged blast. Firing the equipped blade can trigger a charged pound but never a Glory Kill. Players cannot be executed.
+- For a **Glory Kill**, face a stunned monster within **7 meters** on the same level with a clear path to it. When white brackets close around it, press **E**. You rush in and grab it, keeping your charged blast. Firing the equipped blade can trigger a charged pound but never a Glory Kill. Players cannot be executed.
 - Chainbreaker slices through every monster, alternating between a cross-body cut and a steep cleave. Your approach and timing change the angle of each swing. The blade catches longer on bigger monsters before breaking through. Pixelated blood sprays along the strike and splatters the edges of your view. Turn off **Shake** in Options to disable the camera jolt on impact.
 - You’re invulnerable for the 0.62-second execution. Each Glory Kill restores up to 25 health and drops ammo for your current gun or a medkit. Turn off **Shake** to disable the rush’s speed lines and field-of-view change.
 - Finish an enemy at close range with a **shotgun** for up to 15 armor. Try a blast followed by a quick slash if the enemy survives.
-- After a double jump, press **Space** or tap the **up arrow** again next to a wall to kick up and away. You get one wall kick per flight. Jump again just after a fast landing to carry speed.
+- After a double jump, press **Space** again next to a wall to kick up and away. You get one wall kick per flight. Jump again just after a fast landing to carry speed.
 - Sidestep a **charger** rush for a speed boost and a chance to deal extra damage.
 
 If you still have only your starting weapons, finish a charger with **Ghostlight** to earn **Gravebell** (**Spite & Malice** before the shotgun unlocks) or finish a skirmisher with it to earn **Spite & Malice**. The gun follows your Auto Equip setting. Picking up another gun first ends this opportunity until your next life.
@@ -393,15 +393,15 @@ In offline play, interrupt a **skirmisher** with your starter pistol when its ch
 
 ### Grappling
 
-Aim and **press R**, **middle-click**, or **tap Hook** once. The hook reaches its target in about 0.15 to 0.20 seconds, depending on distance. The hook’s blades snap open on contact and a gold pulse runs back down the cable as the pull starts. The reel clicks steadily until the pull ends. Use any of those controls again to release early and coast. Small wheel movements around a middle-click are ignored to prevent accidental weapon swaps.
+Aim and **press R** or **middle-click** once. The hook reaches its target in about 0.15 to 0.20 seconds, depending on distance. The hook’s blades snap open on contact and a gold pulse runs back down the cable as the pull starts. The reel clicks steadily until the pull ends. Use any of those controls again to release early and coast. Small wheel movements around a middle-click are ignored to prevent accidental weapon swaps.
 
 - **Cyan brackets** mark a reachable surface within 20 meters or an enemy within 14 meters. Enemies take priority. Aim at or just above an edge to land on top automatically.
 - **Gold brackets** mean the hook can pull you toward the surface but the climb is blocked.
 - **No brackets** means there’s no grapple target. A miss leaves your movement and recharge unchanged.
 
-The **Grapple** hint shows **R** or a mouse icon with the wheel highlighted. On touch it shows **Hook**. Your first successful grapple to any target hides the hint for the rest of the session. A miss shows no message.
+The **Grapple** hint shows **R** or a mouse icon with the wheel highlighted. Your first successful grapple to any target hides the hint for the rest of the session. A miss shows no message.
 
-Keep moving to run through a landing. Let go of movement to settle on a narrow platform, or pull back to brake. **Press Space or tap the up arrow during the pull onto a platform or within 0.22 seconds of landing** to jump with your approach speed. You keep your double jump and the remaining recharge drops to 0.38 seconds, so you can grapple again in midair.
+Keep moving to run through a landing. Let go of movement to settle on a narrow platform, or pull back to brake. **Press Space during the pull onto a platform or within 0.22 seconds of landing** to jump with your approach speed. You keep your double jump and the remaining recharge drops to 0.38 seconds, so you can grapple again in midair.
 
 The upright grapple icon between armor and frags turns gray while the four-part meter fills with amber. When the hook and meter turn gold, you can grapple again. A grapple takes 2.5 seconds to recharge.
 
@@ -413,7 +413,7 @@ Heat fills the border around your portrait from the bottom up. Your expression c
 
 **Heated** at 25 brightens the muzzle glow. **Burning** at 50 boosts movement by 14% and **Quickdraw** at 75 speeds up weapon swaps. At 100, you bank one **Chainbreaker Blast** and start **Riftburn**. The combat bonuses, including faster fire, last six seconds. The blast has no time limit. Once you spend the blast, your next Glory Kill fills the first quarter of the meter, even if Riftburn is still active.
 
-Get close to a group. **Gold glow** marks enemies in blast range. Press **E**, tap **Melee** or fire the equipped Chainbreaker to jump and pound the ground. If you’re already airborne, you dive straight down. A ring of blue fire spreads out on landing if the blast hits. If white arrows pick out a stunned monster, aim away from it to use the blast first. The shockwave hits in every direction and pushes survivors back. Face an enemy within arm’s reach for 180 base damage. Other enemies within 3.6 meters take 95 base damage. Walls block the blast. If everyone gets clear before you land, you keep the charge.
+Get close to a group. **Gold glow** marks enemies in blast range. Press **E** or fire the equipped Chainbreaker to jump and pound the ground. If you’re already airborne, you dive straight down. A ring of blue fire spreads out on landing if the blast hits. If white arrows pick out a stunned monster, aim away from it to use the blast first. The shockwave hits in every direction and pushes survivors back. Face an enemy within arm’s reach for 180 base damage. Other enemies within 3.6 meters take 95 base damage. Walls block the blast. If everyone gets clear before you land, you keep the charge.
 
 Turn off Shake to disable the brief pause on heavy solo kills.
 
@@ -430,12 +430,6 @@ Open `offline/Riftburn.html` in a browser and select **Play** to race seven bots
 All seven bots start as swarm enemies. Shoot once with Ghostlight to stun, then press **E** in range for a Glory Kill or fire again to finish them. Once the leader reaches five frags, some enemies return as chargers. At eight frags, tougher settings also bring back skirmishers. Three bots always return as swarm enemies, so you can still chain quick kills and recover health with glory kills. Watch for an incoming gunship on Normal or a hunter on Hard once the leader reaches seven frags.
 
 ## Controls
-
-On a phone or tablet, you can browse the menu in either orientation. If you choose a match in portrait, turn to landscape to continue or tap **Back to menu** to cancel. Starting a match requests fullscreen. Use the corners icon beside the timer to exit or re-enter fullscreen on supported browsers.
-
-Hold either side of **TURN** to rotate in place. Slide across the control to change direction. Drag the left stick to move or strafe, and push it to the edge to sprint. Drag the view to aim, or hold and drag the target button to aim while firing. Tap the up arrow to jump and the paired arrows to cycle through loaded guns and your melee weapon. Tap the minimap to hide it and the map icon to bring it back.
-
-Rotating to portrait blocks input and freezes solo play. Online rounds continue while the rotation prompt is visible.
 
 ### Keyboard and mouse
 

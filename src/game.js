@@ -2,7 +2,7 @@ import {validName,allowedName} from './nicknames.js';
 import {loadLayout,loadEnemySamples} from 'virtual:riftburn-maps';
 import {pageCache} from './page-cache.js';
 import {enemyTiers,weaponTiers,combatRoster,collection} from './combat-catalog.js';
-import {touchControls} from './touch.js';
+import {mobileDevice,touchControls} from './touch.js';
 import {drawControlPrompt} from './control-prompt.js';
 import {readHighScores,inviteCode} from './lobby.js';
 import {tintedSprites} from './tinted-sprites.js';
@@ -23,12 +23,13 @@ if(!offline&&location.pathname==='/stats')import('./stats.js');
 else startGame();
 
 function startGame(){
+const showcase=mobileDevice(window);
 const media=async name=>(await import('./media.js')).media(name);
 const screenEl=document.getElementById('screen'),ctx=screenEl.getContext('2d',{alpha:false});
 const cover=document.querySelector('#join img');
 const coverArt=matchMedia('(max-width: 800px)').matches
  ?import('./cover-small.webp?inline'):import('./cover.webp?inline');
-coverArt.then(art=>{cover.src=document.querySelector('#invite img').src=art.default}).catch(()=>{});
+coverArt.then(art=>{cover.src=art.default;if(!showcase)document.querySelector('#invite img').src=art.default}).catch(()=>{});
 const TAU=Math.PI*2,{sin,cos,abs,min,max,floor,round,sqrt,hypot,atan2,pow}=Math;
 const clamp=(n,l=0,h=1)=>max(l,min(n,h)),wrap=a=>atan2(sin(a),cos(a)),dist=(a,b)=>hypot(a.x-b.x,a.y-b.y);
 let seed=5583;function rng(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -101,7 +102,7 @@ function resize(){
  menuTransform=null;
  ctx.imageSmoothingEnabled=false;ctx.lineJoin='round';
 }
-resize();addEventListener('resize',resize);
+if(!showcase){resize();addEventListener('resize',resize)}
 function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(round(x),round(y),round(w),round(h))}
 function poly(c,...p){g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fillStyle=c;g.fill()}
 function line(x,y,u,v,c,t=1){g.strokeStyle=c;g.lineWidth=t;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke()}
@@ -166,6 +167,14 @@ function forge(){
  g=ctx;
 }
 forge();
+if(showcase){
+ const message=document.createElement('p');
+ message.textContent='Open Riftburn on a computer with a keyboard and mouse to play.';
+ document.body.replaceChildren(message);
+ if(!offline)import('./showcase.js').then(({show})=>show(logo.canvas,cover,
+  ()=>import('./crucible-run.mp4?inline'))).catch(()=>{message.textContent+=' Reload to try the preview again.'});
+ return
+}
 function skull(x,y,s,c=bone,eye='#29100a'){
  g.save();g.translate(x,y);g.scale(s,s);
  for(let i of [-1,1]){g.save();g.scale(i,1);
