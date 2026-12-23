@@ -56,7 +56,8 @@ for (const n of [assetCount,0]){
  console.log(receipt.uploaded,receipt.reused,receipt.uploadedBytes);assert.equal(receipt.uploaded,n);
 }
 assert.equal(objects.size,assetCount+1); // Includes the publication manifest.
-const html=await readFile(root+'/index.html','utf8');
+const htmlBytes=await readFile(root+'/index.html');
+const html=htmlBytes.toString('utf8');
 assert(html.includes(digest));
 const inventory=JSON.parse(publication).objects;
 const imports=JSON.parse(html.match(/<script type="importmap">(.*?)<\/script>/)[1]).imports;
@@ -87,7 +88,6 @@ for(const name of lazy){
  checkModule(name,chunk);
  assert(!tags.some(tag=>tag.includes(chunk.url)),name+' must stay lazy');
  assert((code+addresses).includes(chunk.key.split('/').pop()));
- if(voices.includes(name)){
  if(name==='crucible-run'){
   const movie=await readFile(join(pub,chunk.key),'utf8');
   assert(movie.includes('data:video/mp4;base64,'+await readFile('src/crucible-run.mp4','base64')));
@@ -99,6 +99,7 @@ for(const name of lazy){
   assert(preview.includes('data:image/jpeg;base64,'+await readFile('src/solo-poster.jpg','base64')));
   assert(!preview.includes('data:video/mp4;'),'Wait for play before loading the video');
  }
+ if(voices.includes(name)){
   const {createEnemyAudio}=await import('../src/enemy-audio.js');
   const bank=JSON.parse(await readFile('src/enemy-samples.json','utf8'));
   const needed=createEnemyAudio().required(arenas[voices.indexOf(name)].enemies);
@@ -154,12 +155,17 @@ console.log('Shared match bytes',matchBytes);
 assert(!/user-scalable=no|maximum-scale=1/.test(html));
 assert(html.indexOf('rel="stylesheet"')<html.indexOf('rel="preload"'));
 const asset=file=>inventory.find(item=>item.key==='site-assets/'+item.sha256+'/'+file);
-const meta=Object.fromEntries([...html.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]+)"/g)]
+// Slack can stop after the first 32 KiB. Count bytes after packaging, including
+// the import map and embedded icons, and only accept complete tags.
+const preview=htmlBytes.subarray(0,32*1024).toString('utf8');
+const meta=Object.fromEntries([...preview.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]+)"\s*\/?>/g)]
   .map(([,key,value])=>[key,value]));
+assert(meta['og:image'],'Keep the complete og:image tag within the first 32 KiB of packaged HTML');
+assert.match(preview,/<title>[^<]+<\/title>/,'Keep the page title within the first 32 KiB');
 const game=JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/)[1]);
 assert.equal(game['@type'],'VideoGame');
 assert.equal(game.url,project.site+'/');
-assert(html.includes('rel="canonical" href="'+game.url+'"'));
+assert(preview.includes('<link rel="canonical" href="'+game.url+'">'));
 assert((await readFile(root+'/robots.txt','utf8')).includes('Sitemap: '+game.url+'sitemap.xml'));
 assert((await readFile(root+'/sitemap.xml','utf8')).includes('<loc>'+game.url+'</loc>'));
 assert.equal(game.url,meta['og:url']);

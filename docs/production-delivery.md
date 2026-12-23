@@ -38,6 +38,11 @@ Use **Production delivery** with `cache_audit` for the same read-only
 check that runs daily. This checks the last real promotion and does not
 publish, synchronize settings or purge. Lighthouse scoring remains separate.
 
+Run **Production Lighthouse** after promotion to measure the live desktop
+game. The pinned action collects the three reports, redacted traces and
+`summary.json` from `.internal/evidence/lighthouse-ci/` on GitHub Actions.
+Local runs keep their output in `.local/evidence/lighthouse-ci/`.
+
 Promotion requires the current attempt's successful policy check and a
 warm HIT for the existing release. After the targeted purge, prefer a
 HIT for the promoted version at the same edge before the old entry expires.
@@ -213,8 +218,12 @@ crawlers a stable, fetchable URL. Browsers can reuse both icons and
 `/site.webmanifest` for one day before revalidation. Allow this much time
 for icon updates. The homepage still revalidates on every browser visit.
 
-CI checks the packaged references in `tests/package.mjs`. After promotion,
-fetch the canonical homepage as Twitterbot and check that `twitter:image`
+Keep the canonical link, title, description and social tags before the
+embedded favicon. Slack can stop reading after the first 32 KiB of HTML.
+CI checks that byte range in `tests/package.mjs` after the packager adds
+the import map and rewrites asset URLs.
+
+After promotion, fetch the canonical homepage as Twitterbot and check that `twitter:image`
 and `og:image` resolve to the same public PNG. Verify its digest against the
 release inventory before sharing the link.
 

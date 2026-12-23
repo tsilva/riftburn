@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
-import {summarize,redactAuditData} from '../scripts/lighthouse-ci.mjs';
+import path from 'node:path';
+import {auditDirectory,summarize,redactAuditData} from '../scripts/lighthouse-ci.mjs';
+
+assert.equal(auditDirectory({GITHUB_ACTIONS:'true'}),path.resolve('.internal/evidence/lighthouse-ci'));
+assert.equal(auditDirectory({}),path.resolve('.local/evidence/lighthouse-ci'));
+assert.equal(auditDirectory({GITHUB_ACTIONS:'false'}),path.resolve('.local/evidence/lighthouse-ci'));
 
 const release = 'gha-1-1';
 const reports = [1,2,3].map(n=>({
