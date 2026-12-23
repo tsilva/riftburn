@@ -2,7 +2,7 @@
 
 [Play Riftburn](https://riftburn.tsilva.eu/) with a keyboard and mouse or rotate a touch device to landscape.
 
-Select **Join Public Arena**. The first time, Riftburn rolls a public nickname, a character and an armor color. Keep the suggestions, change any of them or select the die for a fresh set. Pick one of 36 characters and eight colors. Scroll the portraits, use the paging buttons or focus a portrait and press the arrow keys. The selected character’s name appears above the grid. Names take one to eight letters (A to Z) or digits. If the nickname filter rejects a name, choose another or use the die. The random deck includes over 5,800 names like **MADTOFU** and **SIRGOOSE**.
+Select **Join Arena**. The first time, Riftburn rolls a public nickname, a character and an armor color. Keep the suggestions, change any of them or select the die for a fresh set. Pick one of 36 characters and eight colors. Scroll the portraits, use the paging buttons or focus a portrait and press the arrow keys. The selected character’s name appears above the grid. Names take one to eight letters (A to Z) or digits. If the nickname filter rejects a name, choose another or use the die. The random deck includes over 5,800 names like **MADTOFU** and **SIRGOOSE**.
 
 Press **Enter** or choose **Enter arena** to play. This browser remembers your choices in local storage for next time. The **X** in the upper left discards your edits. If someone already wears your color, the arena assigns the closest free shade and keeps your original preference for future matches.
 
@@ -92,7 +92,9 @@ Personal records stay in this browser and are shared across nicknames. They have
 
 ## Play with friends
 
-Choose **Start Private Arena**. The default setup shuffles all maps in two-minute rounds. Select **Map rotation** to change the list. Check the maps you want, then select **Done**. **Cancel** restores your previous selection.
+This version hides **Start Private Arena** from the main menu. If you have an active invite link, open it, pick a nickname and select **Join private arena**.
+
+In versions with **Start Private Arena**, the default setup shuffles all maps in two-minute rounds. Select **Map rotation** to change the list. Check the maps you want, then select **Done**. **Cancel** restores your previous selection.
 
 For more than six maps, scroll or search by name or number. Select **Selected** to see just your picks. **Clear** and **Select all** apply to the entire list and reset the filters.
 
@@ -106,11 +108,11 @@ Press **C** or select **Copy link** on the **Invite Friends** banner, then paste
 
 After you copy, the game checks that the clipboard contains the full arena link. The browser may ask for clipboard access. The banner disappears when the game confirms the link. If the check fails, you can retry or share the full address from your browser, including the part beginning with `#room/`.
 
-Open the link, pick a nickname and select **Join private arena** to enter the same match. Anyone in the arena can press **Esc** or tap pause and choose **Invite Friends** to copy the link again. The match continues if its creator leaves. Once everyone leaves, the link expires. Anyone with the dashboard PIN can see the map, player count and invite code for each active private arena and can use the code to join.
+Anyone in the arena can press **Esc** or tap pause and choose **Invite Friends** to copy the link again. The match continues if its creator leaves. Once everyone leaves, the link expires. Anyone with the dashboard PIN can see the map, player count and invite code for each active private arena and can use the code to join.
 
 You can try to start a private arena three times per minute from the same IP address. If you see **Rate Limited**, wait a minute or join a friend’s arena with their link. People on the same network may share this limit.
 
-A private arena closes after five minutes without gameplay, including time spent waiting for friends. Playing keeps the arena open for everyone. Staying in the menu or watching does not. If you see **Arena Idle**, return to the main menu and start a new arena to get a fresh link.
+A private arena closes after five minutes without gameplay, including time spent waiting for friends. Playing keeps the arena open for everyone. Staying in the menu or watching does not. If you see **Arena Idle**, you need a fresh invite link.
 
 Private arenas are for human players only. With two or three players, respawns favor cover six to eleven meters from the nearest opponent so you can get back into the fight quickly. No monsters or AI pilots spawn, even if you play alone. Up to 32 people can play privately across 20 arenas. All 32 can play in one arena. Private matches never post High Scores. If the arena is full, wait for a spot and choose **Try Again**. If the link has expired, ask for a new one.
 
@@ -472,7 +474,7 @@ Run `node tests/balance.cjs` for focused checks of sightlines, shortcuts, enemy 
 
 Run `npm run dev -- --port auto` to try the game locally. Use a synthetic preview for local design checks. Open `/stats` for the lock screen or try `/stats?preview=partial`, `/stats?preview=full`, `/stats?preview=empty` or `/stats?preview=error`. These fixtures are excluded from release builds.
 
-Open the printed address to check the **Join Public Arena** nickname prompt. Run `node tests/combat.cjs` to check combat rewards and multiplayer compatibility. For a live multiplayer check, join from the public site on two devices. If both players land in the same arena, their scoreboards should show the same names in matching colors.
+Open the printed address to check the **Join Arena** nickname prompt. Run `node tests/combat.cjs` to check combat rewards and multiplayer compatibility. For a live multiplayer check, join from the public site on two devices. If both players land in the same arena, their scoreboards should show the same names in matching colors.
 
 ## Online privacy
 

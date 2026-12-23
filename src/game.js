@@ -7288,7 +7288,7 @@ function toggleMap(){
  pad.sync()
 }
 const names={
- home:offline?['PLAY','CONTROLS','OPTIONS']:['JOIN PUBLIC ARENA','START PRIVATE ARENA','CONTROLS','OPTIONS'],
+ home:[offline?'PLAY':'JOIN ARENA','CONTROLS','OPTIONS'],
  get pause(){return ['RESUME',...(room?.code?['INVITE FRIENDS']:[]),'CONTROLS','OPTIONS','END MATCH']},
  get unavailable(){return ['INVITE EXPIRED','ARENA IDLE'].includes(unavailableReason)?['MAIN MENU']:['TRY AGAIN','MAIN MENU']},
  options:[...settings.map(([,label])=>label),'BACK'],
@@ -7303,7 +7303,7 @@ mobileHome.querySelector('header').prepend(logo.canvas);
 names.home.forEach((label,i)=>{
  const button=document.createElement('button');
  button.textContent=label;
- if(label==='JOIN PUBLIC ARENA'){
+ if(label==='JOIN ARENA'){
   const detail=document.createElement('small');
   detail.textContent='Auto match · '+layouts.length+' maps · 2 min each';
   button.append(detail)
@@ -7840,8 +7840,7 @@ function action(){
  audioInit();const s=names[page][sel];
  if(s!=='PLAY'&&page!=='options')sound('menu');
  if(s==='RESUME')play();
- else if(s==='JOIN PUBLIC ARENA')pad.inLandscape(()=>askName());
- else if(s==='START PRIVATE ARENA')pad.inLandscape(()=>askName('create'));
+ else if(s==='JOIN ARENA')pad.inLandscape(()=>askName());
  else if(s==='INVITE FRIENDS')showInvite();
  else if(s==='TRY AGAIN')pad.inLandscape(()=>askName(invitation));
  else if(offline&&s==='PLAY'){
