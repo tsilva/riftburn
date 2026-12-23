@@ -1,6 +1,7 @@
 import test from 'node:test';
 import {crc32} from 'node:zlib';
 import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
 import {paintCell} from '../scripts/enemy-rigs.mjs';
 import {checkSilhouettes} from '../scripts/silhouettes.mjs';
 import arenas from '../src/arenas.json' with {type:'json'};
@@ -138,10 +139,10 @@ test('frontal gun flashes end at the bore and leave the side views alone',()=>{
  }
 });
 
-test('Mint weapons face forward from approach through recovery, including both half turns',()=>{
- const {enemy}=mapSprites(3,{}, {},surface);
+test('front barrels stay foreshortened from approach through recovery, including both half turns',()=>{
  const scratch={source:new Uint32Array(160*128)};
- for(const tier of [3,5])for(const turn of [-1,0,1]){
+ for(const [id,tier] of [[0,5],[3,3],[3,5],[5,3]])for(const turn of [-1,0,1]){
+  const {enemy}=mapSprites(id,{}, {},surface);
   const angle=turn*Math.PI/8,viewer={x:1,y:0};
   const p={x:0,y:0,angle,anim:0,burst:-1,immune:0};
   const wind=tier===3?{laser:{at:1,dx:Math.cos(angle),dy:Math.sin(angle)}}:{intent:{kind:'shot',at:1}};
@@ -155,10 +156,11 @@ test('Mint weapons face forward from approach through recovery, including both h
    assert.equal(img.frame,frame);
    assert.equal(img.flip,turn>0);
    const [x,y]=img.muzzle;
-   assert(x>=80&&x<=(tier===3?91:100),'bore stays at the grip');
+   assert(Math.abs(x-80)<=(tier===3?11:26),'bore stays at the grip');
    const pixels=new Uint32Array(160*128),tail=0xff112233;
-   pixels.fill(tail,y*160+115,y*160+140);
-   const project=poseEnemy(img,3,pixels,scratch);
+   const edge=id===0?122:id===5?102:115;
+   pixels.fill(tail,y*160+edge,y*160+140);
+   const project=poseEnemy(img,id,pixels,scratch);
    const [u,v]=project(x,y);
    assert(pixels[v*160+Math.round(u)]>>>24);
    assert(!pixels.includes(tail),'no painted side barrel remains');
@@ -168,10 +170,10 @@ test('Mint weapons face forward from approach through recovery, including both h
  }
 });
 
-test('Mintmaster raises the cannon for either projectile warning and releases on the shot',()=>{
- const {enemy}=mapSprites(3,{}, {},surface);
- for(const [kind,duration] of [['shot',.32],['heavy',.42]]){
-  const p={x:0,y:0,angle:0,anim:0,burst:-1,immune:0,intent:{kind,at:1,age:0}};
+test('cannons rise for a projectile warning without hiding the High Judge volley',()=>{
+ for(const id of [0,3])for(const [gun,duration] of [[1,.32],[2,.42]]){
+  const {enemy}=mapSprites(id,{}, {},surface);
+  const p={x:0,y:0,angle:0,anim:0,burst:-1,immune:0,gun,intent:{kind:'heavy',at:1,age:0}};
   const pose=clock=>enemy(p,{x:1,y:0},5,clock);
   assert.equal(pose(1-duration).motion,0);
   assert.equal(pose(.99).motion,4);
@@ -179,8 +181,67 @@ test('Mintmaster raises the cannon for either projectile warning and releases on
   assert.equal(pose(1-duration),pose(.99));
   p.burst=.095;
   assert.equal(pose(1).frame,11);
-  p.strike={kind:'mintmaster',age:-.45};
-  assert(pose(.55).transition,'the press attack still opens with its own ready pose')
+  if(id===0){
+   p.intent={kind:'heavy',at:1.115,age:0};
+   p.shotAngle=0;
+   assert.equal(pose(1).frame,11);
+   p.burst=-.005;
+   assert.equal(pose(1.1).frame,12)
+  }else{
+   p.strike={kind:'mintmaster',age:-.45};
+   assert(pose(.55).transition,'the press attack still opens with its own ready pose')
+  }
+ }
+});
+
+const game=readFileSync(new URL('../src/game.js',import.meta.url),'utf8');
+test('Parallax shows the bore to a close target and keeps the profile for a miss',()=>{
+ const art=mapSprites(5,{}, {},surface);
+ const render=new Function('currentArt','q','m',`
+  const {abs}=Math,meridian=true,view=m,victim=null,tier=3,clock=1,phase=0;
+  ${game.slice(game.indexOf('function railDistance('),game.indexOf('function plasmaDistance('))}
+  ${game.slice(game.indexOf('  const ray=meridian'),game.indexOf('  const blast=charged&&inBlast(m,q);'))}
+  return sprite
+ `);
+ for(const side of [-1,1])for(const at of [1.2,1,.86]){
+  const angle=Math.PI+side*34*Math.PI/180;
+  const laser={at,dx:Math.cos(angle),dy:Math.sin(angle),slope:0,range:4};
+  const q={x:.55,y:0,z:0,angle:0,laser,burst:.095+at-1,immune:0};
+  const m={x:0,y:0,z:0},hit=render(art,q,m);
+  assert(hit.muzzle);
+  assert.equal(hit.flip,side>0);
+  assert.equal(render(art,q,{...m,x:-2}).column,1);
+  assert.equal(render(art,q,{...m,z:1}).column,1);
+  laser.range=.2;
+  assert.equal(render(art,q,m).column,1)
+ }
+});
+
+test('Welder jet starts at the mirrored spark and ends on the true ray even near a wall',()=>{
+ const {enemy}=mapSprites(2,{}, {},surface);
+ const powers=Object.fromEntries(['OVERDRIVE','VAMPIRE','PHANTOM','HASTE','FROSTBITE'].map(k=>[k,{}]));
+ const effects=createPowerEffects((w,h)=>({...surface(w,h),fillRect(){}}),powers);
+ const torch=new Function('powerArt',`
+  const {min,max,cos,sin,hypot,floor}=Math,clock=.9,viewTime=.9,items={torch:[]};
+  const clamp=x=>max(0,min(1,x));
+  ${game.slice(game.indexOf('const torchRadius='),game.indexOf('function sweepTorch('))}
+  ${game.slice(game.indexOf('const torchTips='),game.indexOf('function projectOrb('))}
+  return projectTorch
+ `)(effects);
+ for(const degrees of [-15,0,15])for(const range of [.4,4]){
+  const angle=Math.PI+degrees*Math.PI/180,slope=.1;
+  const p={x:1.25,y:0,z:0,angle,anim:0,torch:{at:0,phase:'burn',range,slope}};
+  const img=enemy(p,{x:0,y:0},3,.9),pose={...p,y:.02},points=[];
+  const pixels=new Uint32Array(160*128);
+  pixels[87*160+99]=0xffffffff;
+  const project=poseEnemy(img,2,pixels,{source:new Uint32Array(160*128)});
+  const [u,v]=project(79,87);
+  assert.equal(pixels[v*160+Math.round(u)],0xffffffff);
+  torch(p,()=>{},({x,y},z)=>points.push({x,y,z}),true,pose,img,1.144,{cs:1,sn:0,c:1,s:0});
+  const first=points[0],last=points.at(-1),scale=1.144/128;
+  assert(Math.abs((first.y-pose.y)/scale-(u-79.5)*(img.flip?-1:1))<=.51);
+  assert(Math.abs(first.z-(127.5-v)*scale)<1e-8);
+  assert.deepEqual(last,{x:p.x+range*Math.cos(angle),y:range*Math.sin(angle),z:.54+slope*range})
  }
 });
 

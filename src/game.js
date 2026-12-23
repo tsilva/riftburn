@@ -5503,18 +5503,26 @@ function projectStrike(p,segment,project,compact){
   }
  }
 }
-function projectTorch(p,segment,project,compact){
+// Painted nozzle in prime, burn and vent order. The backpack hides
+// the last two tips from directly behind.
+const torchTips=[
+ [[113,95],[79.5,87],[99,92]],[[120,85],[126,76],[121,80]],
+ [[123,79],[130,75],[125,75]],[[125,66],[133,73],[125,77]],[[114,94]]
+];
+function projectTorch(p,segment,project,compact,pose,img,height,camera){
  const {at,phase,slope,range}=p.torch,age=clock-at;
  const dx=cos(p.angle),dy=sin(p.angle),z=p.z+.54;
  // Start on the painted nozzle, then converge on the damaging axis.
  const frame=floor(viewTime*20)&7;
- const muzzle={x:p.x+.35*dx+.15*dy,y:p.y+.35*dy-.15*dx};
+ const tip=torchTips[img.column][img.frame-10];
+ const muzzle=tip?powerArt.laserOrigin(pose,img,height,camera,tip):
+  {x:p.x+.35*dx+.15*dy,y:p.y+.35*dy-.15*dx,z:z-.14};
  if(phase==='prime'){
   const heat=clamp(1+age/torchPrime);
-  project(muzzle,z-.14,.24+.4*heat,items.torch[frame]);
+  project(muzzle,muzzle.z,.24+.4*heat,items.torch[frame]);
   for(let i=0;i<9;i++){
    const t=(viewTime*4+i*.38)%1,a=i*2.4,r=t*(.18+.26*heat);
-   const x=muzzle.x+r*cos(a),y=muzzle.y+r*sin(a),h=z-.14+r*(i%3)-t*t*.29;
+   const x=muzzle.x+r*cos(a),y=muzzle.y+r*sin(a),h=muzzle.z+r*(i%3)-t*t*.29;
    const tail=segment(null,x-.07*cos(a),y-.07*sin(a),h-.08*(1-t),null,0,0);
    segment(tail,x,y,h,'#ff9b1d',.015,1-t*t)
   }
@@ -5522,12 +5530,12 @@ function projectTorch(p,segment,project,compact){
  }
  if(phase==='vent'){
   const t=(age-torchBurn)/torchVent;
-  project(muzzle,z-.16,.44*(1-t),items.nozzle[frame]);
+  project(muzzle,muzzle.z,.44*(1-t),items.nozzle[frame]);
   for(let i=0;i<7;i++){
    const rise=t*1.6-i*.12;
    if(rise<0||rise>1)continue;
    const drift=rise*.14*sin(i*7+rise*4);
-   project({x:muzzle.x+drift,y:muzzle.y+rise*.08},z-.13+rise*.72,
+   project({x:muzzle.x+drift,y:muzzle.y+rise*.08},muzzle.z+rise*.72,
     (.16+rise*.34)*(1-t*t),items.steam[(frame+i)&7])
   }
   return
@@ -5536,10 +5544,10 @@ function projectTorch(p,segment,project,compact){
  const steps=Math.ceil(range*hypot(1,slope)/(compact?.13:.075));
  let last;
  for(let i=0;i<=steps;i++){
-  const d=range*i/steps,r=torchRadius(d),base=clamp(1-d/.85);
+  const d=range*i/steps,r=torchRadius(d),base=clamp(1-d/min(.85,range));
   const pulse=8*d-floor(viewTime*20)*1.8;
   const x=p.x+dx*d+base*(muzzle.x-p.x),y=p.y+dy*d+base*(muzzle.y-p.y);
-  const h=z+slope*d-.14*base;
+  const h=z+slope*d+(muzzle.z-z)*base;
   project({x,y},h,r*2,items.torch[(frame+i)&7],{jet:true});
   last=segment(last,x,y,h,'#5aefff',r*.52,.96);
   // Moving wisps soften the edge of the white core without changing its path.
@@ -6383,11 +6391,14 @@ function renderView(m,look,quality,preparedCells,preview=false){
   const height=heights[tier];
   const phase=tier&&room?.motion?room.motion.phase(q):q.anim;
   const hover=tier===4?.09+(q===victim?0:.035*sin(floor(phase*2)/2)):0;
-  const sprite=q.peer?null:q===victim?currentArt.hurt(tier):currentArt.enemy(q,view,tier,clock,phase);
+  const ray=meridian&&q.laser;
+  const onRay=ray&&railDistance({x:q.x,y:q.y,z:q.z+.54},ray.dx,ray.dy,ray.slope,m)<=ray.range+.002;
+  const sprite=q.peer?null:q===victim?currentArt.hurt(tier):currentArt.enemy(q,view,tier,clock,phase,onRay);
   const blast=charged&&inBlast(m,q);
   if(blast)close=true;
   const pose=renderPose(q);
   project(pose,pose.z+height*.5+hover,height,sprite,{q,blast,aspect:q.peer?modelAspect:undefined,shadow:true});
+  if(q.torch)projectTorch(q,segment,project,quality<.4,pose,sprite,height,{cs,sn,c,s});
   if(q.laser){
    if(meridian)powerArt.projectParallax(q,segment,project,clock,pose,sprite,height,{viewX,viewY,eye,cs,sn,c,s});
    else{
@@ -6461,7 +6472,6 @@ function renderView(m,look,quality,preparedCells,preview=false){
   return segment(last,x,y,z,tint,width,alpha,core,true)
  }
  for(const p of players)if(!p.dead){
-  if(p.torch)projectTorch(p,segment,project,quality<.4);
   if(p.strike)projectStrike(p,warningLine,project,quality<.4)
  }
  for(const o of zones)projectZone(o,warningLine,project,quality<.4);

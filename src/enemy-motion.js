@@ -124,7 +124,11 @@ function frontWeapon(img,id,out){
    if(hit){disk(x,y,9,0xffff64de);disk(x,y,6,white)}
    return
   }
-  if(id===5){
+  if(id===5&&img.pose<6){
+   // Lower the rifle into the palms without cutting the pointed hood.
+   trim(86,44,w,78);
+   for(let j=55;j<78;j++)for(let i=82;i<98;i++)out[j*w+i]=out[j*w+150-i]
+  }else if(id===5){
    trim(91,24,w,71);
    trim(x+3,y-6,91,y+6)
   }else trim(x+4,43,w,y+9);
@@ -150,6 +154,9 @@ function frontWeapon(img,id,out){
    trim(109,24,w,65);
    trim(119,65,w,68);
    trim(x+5,32,w,61)
+  }else if(img.pose<6){
+   trim(x+5,35,w,y+13);
+   for(let j=y+13;j<=y+23;j++)trim(x+5+j-y-13,j,w,j+1)
   }else trim(x+6,y-16,w,y+15);
   rim(x,y,15,bronze,rotary?0xff746475:brass,gold);
   disk(x,y,11,bronze);
@@ -174,6 +181,23 @@ export function poseEnemy(img,id,pixels,scratch){
  const {width:w,height:h,tier,yaw,frame}=img;
  const out=new Uint32Array(pixels.buffer,pixels.byteOffset,w*h),src=scratch.source;
  if(img.muzzle)frontWeapon(img,id,out);
+ if(id===2&&tier===3&&!img.column&&frame===11){
+  // Brace the torch between the gauntlets so the spark stays centered
+  // as the sweep crosses the two mirrored front views.
+  const spark=p=>(p>>>16&255)>Math.max(90,(p&255)+32);
+  src.set(out);
+  for(let y=69;y<=112;y++){
+   for(let x=80;x<137;x++){
+    const i=y*w+x;
+    if(spark(src[i])||y>75&&y<100&&x<110)out[i]=src[y*w+159-x]
+   }
+   // Retain the painted white core and the fine blue rays around it.
+   for(let x=66;x<136;x++){
+    const p=src[y*w+x];
+    if(spark(p)||y>78&&y<95&&x>89&&x<110)out[y*w+x-20]=p
+   }
+  }
+ }
  const flying=tier===4||id===1&&tier===3;
  // The four stride drawings alternate with a boot or claw lifting
  // in front of the ankle. Hold the opposite sole on its painted row.

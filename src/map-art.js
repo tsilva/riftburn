@@ -67,20 +67,17 @@ const samples=[1,1,1,1,1,1,1,1,2,1,5,5,3,1,1,1,1,1,1];
 const chargeTimes=[.7,.7,.7,.65,.6,.75];
 // Front tiles with a sideways weapon or a painted beam. Anchor the
 // foreshortened muzzle, light and sight to the same grip in each pose.
-// Entries are windup, contact and recoil in native tile coordinates.
-const frontMuzzles=[
- {5:[[99,51],[98,47],[110,68]]}, // High Judge
- {3:[[110,38],[110,38],[108,38]],5:[[109,76],[103,60],[111,68]]}, // Mirror, Whiteout
- {5:[[39,91],[42,75],[42,83]]}, // Foreman
- {},
- {},
- {3:[[79,49],[75,48],[75,53]]} // Parallax
-];
-// The Mint also paints the weapons in profile on the approach. Follow
-// the hands through the ten live front tiles, including the ready pose.
-const mintMuzzles={
- 3:[[89,61],[90,61],[89,61],[89,66],[90,60],[88,68],[88,63],[88,63],[87,68],[89,62]],
- 5:[[98,65],[98,62],[98,65],[97,70],[98,62],[97,71],[97,57],[97,55],[97,60],[98,65]]
+// Index by theme, tier and painted tile. Tiles 6–8 are windup, contact
+// and recoil. Extend across the stride when the resting barrel points out.
+const frontMuzzles={
+ 0:{5:[[103,53],[105,56],[103,54],[103,55],[103,56],[104,55],[99,51],[98,47],[106,68]]}, // High Judge
+ 1:{3:{6:[110,38],7:[110,38],8:[108,38]},5:{6:[109,76],7:[103,60],8:[111,68]}}, // Mirror, Whiteout
+ 2:{5:{6:[39,91],7:[42,75],8:[42,83]}}, // Foreman
+ 3:{
+  3:[[89,61],[90,61],[89,61],[89,66],[90,60],[88,68],[88,63],[88,63],[87,68],[89,62]],
+  5:[[98,65],[98,62],[98,65],[97,70],[98,62],[97,71],[97,57],[97,55],[97,60],[98,65]]
+ },
+ 5:{3:[[76,68],[76,68],[76,68],[76,73],[76,67],[76,75],[79,49],[75,48],[75,53]]} // Parallax
 };
 function motionSample(actor,id,tier,frame,clock,lock){
  if(samples[frame]===1)return 0;
@@ -99,7 +96,7 @@ function motionSample(actor,id,tier,frame,clock,lock){
   duration=frame===10?.5:frame===11?1.2:.85;
   t=(frame===10?age+.5:frame===11?age:age-1.2)/duration
  }else if(lock){
-  duration=lock.kind==='heavy'?.42:.32;
+  duration=actor.gun===2?.42:.32;
   t=1-(lock.at-clock-(lock.age??0))/duration
  }else if(frame===10){
   const left=actor.windup||((actor.laser?.at??actor.charging)-clock);
@@ -128,7 +125,7 @@ function enemyViews(sheet,id){
     const sample=index%count;
     const key=frame>>1;
     const pose=frame<8?(id<3&&column?paintedSteps[key]:key):keys[frame-8]+(index>=count?1:0);
-    const muzzle=column?undefined:id===3?mintMuzzles[row+1]?.[pose]:frontMuzzles[id][row+1]?.[frame-10];
+    const muzzle=column?undefined:frontMuzzles[id]?.[row+1]?.[pose];
     const tile=row*60+(column?15+(column-1)*11+pose:pose);
     const brow=row===4&&frame<14&&brows[id][column];
     return {sheet,tier:row+1,column,pose,frame,view,yaw,flip,brow,muzzle,sample:index,
@@ -156,17 +153,20 @@ function enemyViews(sheet,id){
   }));
   return {views,falls,brace,release}
  }));
- return (actor,viewer,tier,clock=0,phase=actor.anim)=>{
+ return (actor,viewer,tier,clock=0,phase=actor.anim,onRay=false)=>{
   const bearing=Math.atan2(viewer.y-actor.y,viewer.x-actor.x);
   const firing=actor.lifetime==null&&!actor.strike&&!actor.torch&&actor.burst>-.07;
   const angle=actor.laser?.dx!=null?Math.atan2(actor.laser.dy,actor.laser.dx):
    firing?actor.shotAngle??actor.angle:actor.angle;
-  const {turn}=actorFacing(angle-bearing);
+  const facing=actorFacing(angle-bearing);
+  // At arm's length the locked ray can clip the viewer even from the
+  // three-quarter view. Show the nearer frontal bore on that side only.
+  const turn=onRay&&facing.view>1?(facing.flip?1:15):facing.turn;
   const {views,falls,brace,release}=poses[tier-1][turn];
   if(actor.lifetime!=null)return falls[fallFrame(actor.lifetime-actor.t)];
-  // The Mintmaster's projectile lock has no laser or charge timer.
-  // Use the warning shared by the simulation and arena snapshots.
-  const lock=id===3&&tier===5&&actor.intent?.at>clock&&actor.intent;
+  // The High Judge and Mintmaster lock without a charge timer. The
+  // next bolt's warning must not cover the previous flash or recoil.
+  const lock=(id===0||id===3)&&tier===5&&!firing&&actor.intent?.at>clock&&actor.intent;
   const frame=enemyFrame(actor,tier,clock,phase,lock);
   const variants=views[frame];
   const sample=motionSample(actor,id,tier,frame,clock,lock);
