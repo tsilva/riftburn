@@ -618,10 +618,18 @@ require('./simulation.cjs')(`
  let visits=0;
  const field=lights.paint(heights,()=>++visits);
  assert.equal(visits,6);assert(field[32*64+32]>0);assert.equal(field[0],0);
+ assert(lights.active);
  lights.add(4,4,.5,[1,1,1],100,1);
  assert(!lights.paint(heights,()=>false).some(Boolean));
+ assert(!lights.active,'Occluded lights leave the scenery cache available');
  lights.add(4,4,8,[1,1,1],100,1);
  assert(!lights.paint(heights,()=>true).some(Boolean));
+ assert(!lights.active,'A light out of vertical range has no effect');
+ lights.add(4,4,.5,[1,1,1],100,1);
+ assert(lights.paint(heights,()=>true).some(Boolean));
+ assert(lights.active,'A visible light after a hidden one invalidates the cache');
+ assert(!lights.paint(heights).some(Boolean));
+ assert(!lights.active);
  startMatch(0);players=[me];me.burst=0;
  const terrainLight=lighting(activeLevel);
  const combat=()=>lightCombat(me,terrainLight.heights);
@@ -925,7 +933,7 @@ require('./simulation.cjs')(`
  ${source.slice(source.indexOf('function renderCells('),source.indexOf('function traceProfile('))}
  const plates=[1,2,3,4],fieldArt=[0,1,2,3].map(pixels=>({pixels}));
  const current=activeLevel,originalSeed=seed;
- for(let id=0;id<layouts.length;id++){
+ function checkBakedMap(id){
   for(const crowded of layouts[id].pillars?[false,true]:[false]){
    const level=prepareMap(id,crowded);
    const baked=lighting(level),cells=renderCells(level);
@@ -941,6 +949,7 @@ require('./simulation.cjs')(`
    activateMap(current.id,current.crowded)
   }
  }
+`, ...require('../src/arenas.json').map((_,id)=>`checkBakedMap(${id})`), `
  console.log('Preparing future maps preserves active geometry, lighting and RNG')
 `);
 
@@ -1071,7 +1080,8 @@ const renderFixture=`
  const tex=new Proxy({}, {get:()=>tile});
  const horizon=Uint32Array.from({length:1536*256},(_,i)=>0xff000000+i);
  for(const layout of layouts)layout.art={tex,horizon,paintTrees(){}};
- const surface=()=>({}),scenery={depthLookup:()=>null};
+ let uploads=0;
+ const surface=()=>({putImageData(){uploads++}}),scenery={depthLookup:()=>null};
  ${lightingSource}
  ${source.slice(source.indexOf('let frame,depth'),source.indexOf('// Art follows activation'))}
  resolution={forView:()=>.4};
@@ -1083,6 +1093,50 @@ const renderFixture=`
  lavaSea=()=>0xff553311;
 `;
 const webgpu=require('node:fs').readFileSync('src/webgpu.js','utf8');
+require('./simulation.cjs')(`
+ ${renderFixture}
+ ${webgpu.slice(webgpu.indexOf('function visibility('))}
+ startMatch(4);
+ activeLevel.lighting=lighting(activeLevel);
+ const cells=renderCells(activeLevel),draws=[],masks=[];
+ let overflow=false;
+ gpu={
+  draw(input){draws.push(input);return overflow?null:{}},
+  visibility(input){masks.push(input.s);visibility(input)}
+ };
+ opts.scenery=5;
+ renderView(me,.25,.3,cells);
+ assert.equal(draws.length,0,'Calibration keeps the Canvas fallback available');
+ renderView(me,0,.3,cells,'spawn');
+ assert.equal(activeLevel.cells,undefined);
+ assert.equal(draws.length,1);
+ assert.equal(draws[0].cells,cells);
+ assert.equal(draws[0].scale,.5);
+ assert(masks[0]>0);assert.equal(masks[1],0);
+ const opening=depth.slice();
+ activeLevel.cells=cells;
+ clock+=.25;world();
+ assert.equal(draws.length,2,'Animated textures still refresh');
+ assert.equal(masks.length,2,'The prepared mask matches the stationary camera');
+ assert.deepEqual(depth,opening);
+ look=.12;world();
+ assert.equal(masks.length,3);
+ assert.notDeepEqual(depth,opening);
+ me.angle+=.01;world();
+ me.x+=.01;world();
+ cameraZ+=.01;world();
+ assert.equal(masks.length,6);
+ const tilted=depth.slice();
+ overflow=true;world();
+ assert.equal(uploads,1);
+ overflow=false;world();
+ assert.equal(masks.length,7,'Canvas fallback invalidates the GPU mask');
+ assert.deepEqual(depth,tilted);
+ opts.scenery=0;world();
+ assert.equal(masks.length,8);
+ assert.equal(fw,round(W*.25));
+ console.log('GPU preview, camera changes, fallback and resized actor masks passed')
+`);
 require('./simulation.cjs')(`
  ${renderFixture}
  ${webgpu.slice(webgpu.indexOf('function visibility('))}
@@ -1126,7 +1180,9 @@ require('./simulation.cjs')(`
   assert.equal(portalOffset(i/16),start);
   assert.equal(portalOffset((i+24)/16),start)
  }
- for(let id=0;id<layouts.length;id++){
+ // Time each arena independently, keeping the previous arena's caches
+ // so a stale frame or depth buffer can still fail the transition.
+ function checkView(id){
   startMatch(id);
   activeLevel.lighting=lighting(activeLevel);
   const cells=renderCells(activeLevel);
@@ -1138,7 +1194,41 @@ require('./simulation.cjs')(`
    assert.equal(cachedPitch,pitch);
    assert.deepEqual([look,walk,cameraZ,clock,seed,me.angle,me.x,me.y],initial)
   }
+  const before=uploads;
+  renderView(me,0,.4,cells,'spawn');
+  assert.equal(uploads,before+1);
+  assert.equal(activeLevel.cells,undefined);
+  const opening=pixels.slice(),openingDepth=depth.slice();
+  bloodArt.clear();
   activeLevel.cells=cells;
+  world();
+  if(id===4)assert.equal(uploads,before+1,'Orchard reuses the clean spawn view');
+  backdrop.frame=null;world();
+  assert.deepEqual(pixels,opening);
+  assert.deepEqual(depth,openingDepth);
+  const drawn=uploads;
+  me.angle+=.2;world();
+  assert.equal(uploads,drawn+1,'An immediate turn replaces the prepared scenery');
+  if(id===2){
+   // The Cinder spawn faces a bank of glowing windows during this turn.
+   // A transparent damage layer forces the full wall sampler on those faces.
+   Object.assign(me,{x:12.5,y:20.5,z:.72,angle:-.903});cameraZ=me.z;
+   const marks=new Uint32Array(64*128);
+   for(const pitch of [0,.117]){
+    look=pitch;world();
+    const clean=pixels.slice(),distances=depth.slice();
+    for(const cell of cells)if(cell.emissive){
+     for(let side=0;side<4;side++)bloodArt.walls.set(cell.tileIndex*4+side,marks)
+    }
+    backdrop.frame=null;world();
+    assert.deepEqual(pixels,clean);
+    assert.deepEqual(depth,distances);
+    marks.fill(0x00112233);backdrop.frame=null;world();
+    assert.notDeepEqual(pixels,clean);
+    assert.deepEqual(depth,distances);
+    marks.fill(0);bloodArt.clear()
+   }
+  }
   assert(bloodArt.tiles.every(p=>!p),'A fresh match has no old blood');
   const lane=id===1?11.5:3.5;
   const site={x:lane+2,y:1.5,z:ground(lane+2,1.5)};
@@ -1146,6 +1236,21 @@ require('./simulation.cjs')(`
   for(const pitch of [0,-.24]){
    look=pitch;world();
    const bare=pixels.slice(),distances=depth.slice(),beforeSeed=seed;
+   if(!id&&pitch){
+    const cover=locations.find(q=>dist(me,q)<11&&!sight(me,q));
+    assert(cover);
+    orbs=[{x:cover.x,y:cover.y,z:ground(cover.x,cover.y)+.54,gun:2}];
+    world();
+    assert(!viewProfiles.some(ray=>ray?.stamp===viewId),'A hidden projectile preserves the cached view');
+    assert.deepEqual(pixels,bare);
+    orbs=[{x:me.x,y:me.y,z:me.z+.54,gun:2}];
+    world();
+    assert(viewProfiles.some(ray=>ray?.stamp===viewId),'A visible projectile relights the scene immediately');
+    assert.notDeepEqual(pixels,bare);
+    orbs=[];world();
+    assert.deepEqual(pixels,bare);
+    assert.deepEqual(depth,distances)
+   }
    zones=[{...site,kind:'the-widow',age:-.3}];
    world();
    assert.notDeepEqual(pixels,bare);
@@ -1237,9 +1342,10 @@ require('./simulation.cjs')(`
   // Travel portals change only the pixels on the chosen wall plane.
   for(const [x,y,dx,dy] of layouts[id].portals){
    const gate=travel[x+y*N],z=ground(gate.x,gate.y);
-   for(const [pitch,offset] of [[0,0],[.12,.34]]){
+   // Cross the portal's upper edge on the first downward look from a jump.
+   for(const [pitch,offset,lift] of [[0,0,0],[.12,.34,0],[-.65,.18,1.6]]){
     spawn(me,{x:gate.x-dx+dy*offset,y:gate.y-dy+dx*offset});
-    me.angle=atan2(dy,dx);cameraZ=z;look=pitch;
+    me.angle=atan2(dy,dx);cameraZ=z+lift;look=pitch;
     clock=1.5;portals.fill(0);world();
     const bare=pixels.slice(),distances=depth.slice();
     // Paint only the last tile. A wrong stride or adjacent frame leaks wall pixels.
@@ -1253,7 +1359,7 @@ require('./simulation.cjs')(`
     for(let i=0;i<pixels.length;i++)if(pixels[i]!==bare[i]){
      const down=((floor(i/fw)+.5)*H/fh-mid)/f;
      assert(abs(depth[i]*(c+down*s)-1.5)<.001);
-     const height=.55+depth[i]*(s-down*c);
+     const height=lift+.55+depth[i]*(s-down*c);
      assert(height>=0&&height<=1.44);
      assert.equal(pixels[i],0xff00fe77);visible++
     }
@@ -1288,6 +1394,7 @@ require('./simulation.cjs')(`
    assert(!travel[floor(x)+N*floor(y)])
   }
  }
+`, ...require('../src/arenas.json').map((_,id)=>`checkView(${id})`), `
  // Compare the rendered opening to a world-space circle, including an
  // off-axis view. The floor depth buffer must be identical with it open.
  const point=starts[0],angle=spawnAngle(point);

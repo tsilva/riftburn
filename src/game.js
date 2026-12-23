@@ -5149,7 +5149,7 @@ const viewProfiles=[];
 let resolution;
 let reduced,depthAt,displayWidth,displayHeight;
 let bearingKeys,skyRows,cachedPitch,cachedMid,cachedF;
-const backdrop={};
+const backdrop={},maskView={};
 // Neighbouring sky pixels usually sample the same panorama row. Invert
 // the row boundaries once and keep the original rounding near each edge.
 const skyLimits=Float64Array.from({length:257},(_,i)=>
@@ -5342,7 +5342,7 @@ function portalOffset(time){
 function rayProfile(){
  const length=D*4+2;
  return {dx:0,dy:0,cursor:0,low:0,high:0,faceDepth:0,index:0,
-  top:0,masonryBase:Infinity,texScale:0,sky:0,scale:0,stamp:0,u:0,portal:-1,riser:0,
+  masonryBase:Infinity,sky:0,scale:0,stamp:0,u:0,portal:-1,riser:0,
   lt:0,base:0,shadow:0,v:0,col:null,damage:null,blood:null,fade:0,overlays:[],
   surface:null,plainArt:null,
   slope:new Float64Array(length),cell:new Int16Array(length),
@@ -5896,6 +5896,9 @@ function reticle(w,h,marked){
  }
  g.restore()
 }
+function sceneryScale(){
+ return (25+5*(opts.scenery??5))/100
+}
 function world(){
  g=ctx;
  if(overlay!==ctx)overlay.clearRect(0,0,W,H);
@@ -5920,16 +5923,23 @@ function world(){
   return false
  }
  room?.motion?.frame();
- const scale=(25+5*(opts.scenery??5))/100;
+ const scale=sceneryScale();
  return renderView(me,look,gpu?scale:min(scale,resolution.forView(look!==0||!!me.finish)))
 }
-function renderView(m,look,quality,preparedCells,preview=false){
+function renderView(m,look,quality,preparedCells,preview){
  const w=W,h=H-50,cells=preparedCells??activeLevel.cells;
- const warmCells=preparedCells&&!preview;
+ const probe=preparedCells&&!preview;
+ const warmCells=preparedCells&&preview!=='actors';
+ // Keep calibration on Canvas for fallback. Once the adapter is ready,
+ // build the GPU atlas and sprite mask during the offscreen preview at
+ // the selected play resolution, without waiting for shader compilation.
+ const useGPU=gpu&&!probe;
+ if(useGPU&&preview)quality=sceneryScale();
  const stains=warmCells||arenaWaiting()?null:bloodArt;
+ const blood=stains?.surfaceRevision??0;
  const layout=layouts[mapId],{floor:floorLight,walls,horizon:shadowLine,heights:surfaceHeights,torches}=activeLevel.lighting;
  const flashes=warmCells?combatLights.paint(surfaceHeights):lightCombat(m,surfaceHeights);
- let dynamic=!!warmCells||combatLights.active;
+ let dynamic=!!probe||combatLights.active;
  floorRifts.fill(null);
  if(!warmCells&&!arenaWaiting())for(const p of players)if(p.rift){
   dynamic=true;
@@ -5955,7 +5965,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  const wallBlood=stains?.wallBlood.size?stains.wallBlood:null;
  const bloodTints=wallBlood&&stains.palette(layout.theme).wall;
  const tex=cycle?cycle.frames[beat&7]:layout.art.tex;
- if(cycle&&!warmCells){
+ if(cycle&&!probe){
   cycle.update(beat);
   if(!ice)cycle.flicker(activeLevel.lighting,beat,lightScale)
  }
@@ -5984,7 +5994,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  // floor rows behind the transparent gaps around the bronze HUD.
  // Cap actor occlusion at 40% of the logical view. The smaller
  // CPU grid avoids a GPU readback while retaining the original ray profiles.
- const mask=gpu&&!preparedCells?min(.4,quality):quality;
+ const mask=useGPU?min(.4,quality):quality;
  const rw=round(w*mask),rh=round(H*mask);
  const dx=w/rw,dy=H/rh;
  const bins=Math.ceil(f/dx),stride=2*bins+1;
@@ -6007,19 +6017,19 @@ function renderView(m,look,quality,preparedCells,preview=false){
  eye=warmCells?m.z+.55:cameraZ+(view.z-m.z)+.55-(m.dead?.33*deathFade(fall,.14,.66):0)+bob-(opts.shake?land:0);
  const stamp=++viewId,floorArt=tex.f,grateArt=tex.d;
 
- function background(ray,rise,elevation,ax,ay,at){
-  if(!meridian&&eye>2&&rise<0){
-   const t=-(eye+3)/rise,u=viewX+t*ax,v=viewY+t*ay;
-   if(ice||mint||orchard){
-    const color=pool[((floor(v*9)&63)<<6)+(floor(u*9)&63)];
-    return shade(color,.65/(1+t*f*.055)/128,iceLight)
-   }else{dynamic=true;return lavaSea(u,v,t*f,clock)}
-  }else{
-   // At the same pitch the distance to the horizon depends only on
-   // screen position. Yaw changes the panorama column, never its row.
-   if(!skyRows[at])skyRows[at]=skyRow(elevation*ray.scale);
-   return horizon[skyRows[at]*1536+ray.sky]
+ function belowMap(rise,ax,ay){
+  const t=-(eye+3)/rise,u=viewX+t*ax,v=viewY+t*ay;
+  if(ice||mint||orchard){
+   const color=pool[((floor(v*9)&63)<<6)+(floor(u*9)&63)];
+   return shade(color,.65/(1+t*f*.055)/128,iceLight)
   }
+  dynamic=true;
+  return lavaSea(u,v,t*f,clock)
+ }
+ function skyPixel(ray,elevation,at){
+  // At fixed pitch, yaw changes the panorama column but preserves its row.
+  const row=skyRows[at]||=skyRow(elevation*ray.scale);
+  return horizon[row*1536+ray.sky]
  }
  const portalStart=portalOffset(clock),launchFrame=floor(clock*16)%24;
  function faceLight(ray,face,d,cell){
@@ -6082,26 +6092,37 @@ function renderView(m,look,quality,preparedCells,preview=false){
   const faceKey=cell.tileIndex*4+2*side+Number(facing<0);
   ray.damage=wallMarks&&cell.solid?wallMarks.get(faceKey):null;
   ray.blood=wallBlood&&cell.solid?wallBlood.get(faceKey):null;
-  // Only undecorated walls can use the plain texture above the plinth.
-  ray.masonryBase=cell.solid&&!cell.emissive&&ray.portal<0&&!ray.damage&&!ray.blood&&!ray.fade?cell.base:Infinity;
+  // Self-lit windows can share the masonry pass. Only faces with
+  // overlays or distance fading need the full sampler above the plinth.
+  ray.masonryBase=cell.solid&&ray.portal<0&&!ray.damage&&!ray.blood&&!ray.fade?cell.base:Infinity;
   if(cycle&&!ice&&(kind==='T'||kind==='W'))ray.v*=cycle.pulse[(beat+bx+by)&7];
  }
- // Keep the common masonry path small. Most pixels never sample a
- // portal, a stair riser or a glowing window.
  function wallLight(ray,z){
   const gap=z-ray.base;
   return ray.v*(z<ray.shadow?.55:1)*(gap<.1?.58:gap<.24?.8:1)
  }
- function masonry(ray,z,top,texScale){
-  const row=clamp(floor((top-z)*texScale),0,127);
-  return shade(ray.col[(row<<6)+ray.u],wallLight(ray,z),ray.lt)
+ function windowColor(c){
+  // Only the bright window texels emit light. Zero means normal shading.
+  if(ice?((c>>8)&255)>210:(c&255)>178&&((c>>16)&255)<94)
+   return detailed?c:shade(c,.74/128,neutralLight);
+  return 0
+ }
+ function masonry(ray,z,cell){
+  const row=clamp(floor((cell.top-z)*cell.texScale),0,127);
+  const pixel=ray.col[(row<<6)+ray.u];
+  return (cell.emissive&&windowColor(pixel))||shade(pixel,wallLight(ray,z),ray.lt)
+ }
+ // Keep the first animated portal lookup out of the common wall sampler.
+ function sampleGate(ray,cell,z){
+  if(z>=cell.base+1.44)return 0;
+  const row=portalHeight-1-floor((z-cell.base)*portalHeight/1.44);
+  return portals[ray.portal+row*portalStride]
  }
  function wallPixel(ray,cell,z){
   const v=wallLight(ray,z);
   if(!cell.solid||z<cell.base)return riserPixel(ray,cell,z,v);
-  if(ray.portal>=0&&z<cell.base+1.44){
-   const row=portalHeight-1-floor((z-cell.base)*portalHeight/1.44);
-   const pixel=portals[ray.portal+row*portalStride];
+  if(ray.portal>=0){
+   const pixel=sampleGate(ray,cell,z);
    if(pixel)return pixel
   }
   const row=clamp(floor((cell.top-z)*cell.texScale),0,127);
@@ -6112,10 +6133,9 @@ function renderView(m,look,quality,preparedCells,preview=false){
   return blood?stains.blend(base,wallColor(ray,cell,bloodTints[blood&3],v),blood>>2):base
  }
  function wallColor(ray,cell,c,v){
-  if(cell.emissive&&(ice?((c>>8)&255)>210:(c&255)>178&&((c>>16)&255)<94)){
-   // Keep the windows self-lit but below the highlights on living actors.
-   // Portal pixels above retain their full brightness.
-   return detailed?c:shade(c,.74/128,neutralLight)
+  if(cell.emissive){
+   const lit=windowColor(c);
+   if(lit)return lit
   }
   if(ray.fade){
    const gray=(((c&255)+2*((c>>8)&255)+((c>>16)&255))>>2)*0x010101;
@@ -6281,27 +6301,41 @@ function renderView(m,look,quality,preparedCells,preview=false){
  }
  // Reuse scenery and depth together when only the actors or HUD change.
  // Animated surfaces invalidate the image only if they were in the view.
- const cached=!dynamic&&(!cycle||backdrop.beat===beat)&&backdrop.frame===frame&&backdrop.level===activeLevel&&backdrop.blood===stains?.revision&&
+ const cached=!useGPU&&!dynamic&&(!cycle||backdrop.beat===beat)&&backdrop.frame===frame&&backdrop.level===activeLevel&&backdrop.blood===blood&&
   backdrop.x===viewX&&backdrop.y===viewY&&backdrop.eye===eye&&backdrop.angle===a&&
   backdrop.pitch===look&&backdrop.mid===mid&&backdrop.f===f&&
   (backdrop.portal<0||backdrop.portal===portalStart)&&
   (backdrop.plate<0||backdrop.plate===(launchFrame>>1))&&
   (backdrop.flow<0||backdrop.flow===flow);
  let gpuCanvas;
- if(gpu&&!preparedCells){
+ if(useGPU){
   try{
    gpuCanvas=gpu.draw({w,h:H,scale:quality,x:viewX,y:viewY,eye,f,mid,c,s,cs,sn,flow,clock,beat,
     portal:portalStart,plate:launchFrame>>1,flashes,lighting:activeLevel.lighting,
     art:layout.art,cells,steps,portals,stains,danger,lanes,floorRifts,track:powerArt.trackArt,lava:lavaSea});
    if(gpuCanvas){
-    gpu.visibility({rw,rh,dx,dy,w,c,s,f,mid,cs,sn,eye,view,cells,highest:activeLevel.highest,
-     bins,stride,profiles:viewProfiles,create:rayProfile,trace:traceProfile,resolve:profileCell,depth,stamp});
+    // Lighting, animation and combat marks change color, not terrain
+    // depth. The depth buffer itself changes whenever the grid resizes.
+    if(maskView.depth!==depth||maskView.cells!==cells||maskView.x!==viewX||maskView.y!==viewY||
+       maskView.eye!==eye||maskView.angle!==a||maskView.pitch!==look||maskView.f!==f||maskView.mid!==mid){
+     const input={rw,rh,dx,dy,w,c,s,f,mid,cs,sn,eye,view,cells,highest:activeLevel.highest,
+      bins,stride,profiles:viewProfiles,create:rayProfile,trace:traceProfile,resolve:profileCell,depth,stamp};
+     // Most spawns face straight ahead. Exercise the tilted mask during
+     // loading too, then restore the real view before clipping any actors.
+     if(preview&&!s){
+      const tilt=lens(w,h,.25);
+      gpu.visibility({...input,c:tilt.c,s:tilt.s,stamp:-stamp})
+     }
+     gpu.visibility(input);
+     Object.assign(maskView,{depth,cells,x:viewX,y:viewY,eye,angle:a,pitch:look,f,mid})
+    }
     backdrop.frame=null
    }
   }catch(error){gpuCanvas=null;disableGPU(error)}
  }
  // If an attack buffer overflows, render this frame in full on Canvas.
  if(!gpuCanvas&&!cached){
+  maskView.depth=maskView.cells=null;
   backdrop.portal=backdrop.plate=backdrop.flow=-1;
   const reuse=cachedPitch===look&&cachedMid===mid&&cachedF===f;
   if(!reuse)skyRows.fill(0);
@@ -6332,7 +6366,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
      if(idx<0){
       for(;y>=0&&slopes[y]<=edge;y--,at-=rw){
        depth[at]=100;
-       buf[at]=background(ray,rises[y],slopes[y],ax,ay,at)
+       buf[at]=rises[y]<0&&eye>2&&!meridian?belowMap(rises[y],ax,ay):skyPixel(ray,slopes[y],at)
       }
       continue
      }
@@ -6340,13 +6374,12 @@ function renderView(m,look,quality,preparedCells,preview=false){
      if(face){
       const d=abs(face);
       faceLight(ray,face,d,cell);
-      // The span climbs from the bottom. Once above the plinth, plain
-      // masonry needs only its texture row and the two shadow thresholds.
+      // The span climbs from the bottom. Once above the plinth,
+      // an unmarked wall can skip overlay checks for the entire run.
       if(eye+slopes[y]*d>=ray.masonryBase){
-       const {top,texScale}=cell;
        do{
         depth[at]=d;
-        buf[at]=masonry(ray,eye+slopes[y]*d,top,texScale);
+        buf[at]=masonry(ray,eye+slopes[y]*d,cell);
         y--;at-=rw
        }while(y>=0&&slopes[y]<=edge)
        continue
@@ -6380,7 +6413,10 @@ function renderView(m,look,quality,preparedCells,preview=false){
    // Keep the lookup dense even when the first ray is in a side sector.
    // The much larger profile buffers are still allocated only on demand.
    while(viewProfiles.length<stride*4)viewProfiles.push(null);
-   for(let y=rh-1;y>=0;y--){
+   // A jump can expose the sea or a portal for the first time. Give
+   // the pixel loop a fresh entry point on each row if it deoptimizes.
+   for(let y=rh-1;y>=0;y--)drawRow(y);
+   function drawRow(y){
     const down=(y+.5)*dy-mid,forward=f*c+down*s,rise=f*s-down*c;
     const row=y*rw,straight=abs(forward)>=w/2;
     // Most rows face one sector. Share both projection factors across
@@ -6398,6 +6434,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
       bearingKeys[row+x]=abs(right)>rowScale?(right<0?3:2)*stride+bins+round(forward*bins/abs(right)):origin+round(right*rowBin)
      }
     }
+    const below=rise<0&&eye>2&&!meridian;
     let lastHeight=NaN,t;
     for(let x=0;x<rw;x++){
      const at=row+x,key=bearingKeys[at],right=(x+.5)*dx-w/2;
@@ -6428,7 +6465,6 @@ function renderView(m,look,quality,preparedCells,preview=false){
       const cell=ray.surface=idx<0?null:profileCell(cells,idx);
       if(face){
        faceLight(ray,face,ray.faceDepth,cell);
-       ray.top=cell.top;ray.texScale=cell.texScale
       }else{
        ray.masonryBase=Infinity;
        ray.plainArt=cell&&bareFloor(cell,idx)?cell.floorArt??(cell.grate?grateArt:floorArt):null
@@ -6436,14 +6472,14 @@ function renderView(m,look,quality,preparedCells,preview=false){
      }
      const d=ray.faceDepth,z=eye+elevation*d;
      if(z>=ray.masonryBase){
-      buf[at]=masonry(ray,z,ray.top,ray.texScale);
+      buf[at]=masonry(ray,z,ray.surface);
       depth[at]=sideways?d*f/abs(right):d*rowDepth;
       continue
      }
      const idx=ray.index;
      if(idx<0){
       depth[at]=100;
-      buf[at]=background(ray,rise,elevation,across-sn*right,along+cs*right,at);
+      buf[at]=below?belowMap(rise,across-sn*right,along+cs*right):skyPixel(ray,elevation,at);
       continue
      }
      const cell=ray.surface;
@@ -6461,8 +6497,11 @@ function renderView(m,look,quality,preparedCells,preview=false){
    }
   }
   if(dynamic)backdrop.frame=backdrop.level=null;
-  else Object.assign(backdrop,{frame,beat,level:activeLevel,blood:stains?.revision,x:viewX,y:viewY,eye,angle:a,pitch:look,mid,f});
+  else Object.assign(backdrop,{frame,beat,level:activeLevel,blood,x:viewX,y:viewY,eye,angle:a,pitch:look,mid,f});
  }
+ // Keep the offscreen canvas in sync with the cached depth buffer, even
+ // when the solo spawn is prepared before the first visible frame.
+ if(!gpuCanvas&&!probe&&reduced&&!cached)reduced.putImageData(frame,0,0);
  if(warmCells)return;
  g=scene;
  // At 1x the scene normally draws directly to the screen. Keep the
@@ -6473,10 +6512,8 @@ function renderView(m,look,quality,preparedCells,preview=false){
  if(gpuCanvas){
   g.imageSmoothingEnabled=false;
   g.drawImage(gpuCanvas,0,0,w,H)
- }else if(reduced){
-  if(!cached)reduced.putImageData(frame,0,0);
-  g.drawImage(reduced.canvas,0,0,w,H)
- }else g.putImageData(frame,0,0);
+ }else if(reduced)g.drawImage(reduced.canvas,0,0,w,H);
+ else g.putImageData(frame,0,0);
  // Keep the architecture and status overlay, but never draw stale actors,
  // pickups or shots during a connection retry or the between-map countdown.
  if(arenaWaiting()){presentScene();hud(h);return}
@@ -7887,9 +7924,9 @@ async function prepareView(level,cells,sprites){
    // Keep cells unpublished so another frame cannot enter play mid-load.
    room.motion?.frame();
    const previous=g;
-   try{renderView(me,look,resolution.value,cells,true)}
+   try{renderView(me,look,resolution.value,cells,'actors')}
    finally{g=previous}
-  }else renderView(camera,0,resolution.value,cells);
+  }else renderView(camera,0,resolution.value,cells,offline?'spawn':undefined);
   viewPrepared=true
  }
  // The first atlas readback and armor tint can cost more than a frame.

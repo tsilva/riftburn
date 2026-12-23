@@ -228,8 +228,11 @@ export function createBlood(width,surfaceZ){
   }
   return layer[index]
  }
+ function clean(){
+  return !markedTiles.size&&!wallBlood.size&&!walls.size
+ }
  function fade(dt){
-  if(!markedTiles.size&&!wallBlood.size&&!walls.size){elapsed=0;return}
+  if(clean()){elapsed=0;return}
   elapsed+=dt*rate;
   const ticks=floor(elapsed+1e-8);
   if(!ticks)return;
@@ -543,5 +546,8 @@ export function createBlood(width,surfaceZ){
    if(i%3===0)g.fillRect(x+unit,y+size,unit,unit*(2+i%7))
   }
  }
- return {palette:theme=>fluids[theme]??red,wallBlood,halves,finish,advance,walls,mark,debris,shot,tiles,debrisTiles,blend,blendDebris,revision:0,clear,stain,drop,portrait,hit}
+ return {palette:theme=>fluids[theme]??red,wallBlood,halves,finish,advance,walls,mark,debris,shot,tiles,debrisTiles,blend,blendDebris,revision:0,clear,stain,drop,portrait,hit,
+  // Clearing an already clean map leaves the scenery unchanged.
+  get surfaceRevision(){return clean()?0:this.revision}
+ }
 }

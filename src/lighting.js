@@ -73,7 +73,9 @@ export function weaponLights(size){
  }
  function paint(heights,visible){
   if(dirty){field.fill(0);intensity.fill(0)}
-  dirty=count>0;
+  // An occluded flash or a projectile high above the floor may contribute
+  // no samples. Keep stationary scenery reusable in that case.
+  let painted=false;
   for(let n=0;n<count;n++){
    const light=lights[n];
    if(!visible(light))continue;
@@ -87,11 +89,13 @@ export function weaponLights(size){
      if(d>=1)continue;
      const v=power*(1-d)**2;
      if(v<=intensity[k])continue;
+     painted=true;
      intensity[k]=v;
      field[k]=packLight(v*color[0],v*color[1],v*color[2])
     }
    }
   }
+  dirty=painted;
   count=0;
   return field
  }
