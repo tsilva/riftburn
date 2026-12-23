@@ -5137,6 +5137,12 @@ function tick(dt){
 }
 
 let frame,depth,pixels,rises,slopes,fw,fh,viewId=0;
+let gpu,gpuLoad;
+function disableGPU(error){
+ gpu?.close();
+ gpu=null;
+ console.warn('Using Canvas for scenery',error)
+}
 // The per-frame stamp invalidates old bearings even when a scale change
 // assigns a different ray to a slot. Keep the scratch buffers across resizes.
 const viewProfiles=[];
@@ -5914,7 +5920,8 @@ function world(){
   return false
  }
  room?.motion?.frame();
- return renderView(me,look,resolution.forView(look!==0||!!me.finish))
+ const scale=(25+5*(opts.scenery??5))/100;
+ return renderView(me,look,gpu?scale:min(scale,resolution.forView(look!==0||!!me.finish)))
 }
 function renderView(m,look,quality,preparedCells,preview=false){
  const w=W,h=H-50,cells=preparedCells??activeLevel.cells;
@@ -5975,12 +5982,15 @@ function renderView(m,look,quality,preparedCells,preview=false){
  const {f,mid,c,s}=camera;
  // Keep the original camera projection and reticle. Trace the additional
  // floor rows behind the transparent gaps around the bronze HUD.
- const rw=round(w*quality),rh=round(H*quality);
+ // Cap actor occlusion at 40% of the logical view. The smaller
+ // CPU grid avoids a GPU readback while retaining the original ray profiles.
+ const mask=gpu&&!preparedCells?min(.4,quality):quality;
+ const rw=round(w*mask),rh=round(H*mask);
  const dx=w/rw,dy=H/rh;
  const bins=Math.ceil(f/dx),stride=2*bins+1;
  if(fw!==rw||fh!==rh||displayWidth!==w||displayHeight!==h){
   fw=rw;fh=rh;displayWidth=w;displayHeight=h;
-  reduced=quality===1?null:surface(rw,rh);
+  reduced=mask===1?null:surface(rw,rh);
   frame=ctx.createImageData(rw,rh);depth=new Float32Array(rw*rh);
   depthAt=scenery.depthLookup(depth,rw,rh,w,H);
   pixels=new Uint32Array(frame.data.buffer);
@@ -6277,7 +6287,21 @@ function renderView(m,look,quality,preparedCells,preview=false){
   (backdrop.portal<0||backdrop.portal===portalStart)&&
   (backdrop.plate<0||backdrop.plate===(launchFrame>>1))&&
   (backdrop.flow<0||backdrop.flow===flow);
- if(!cached){
+ let gpuCanvas;
+ if(gpu&&!preparedCells){
+  try{
+   gpuCanvas=gpu.draw({w,h:H,scale:quality,x:viewX,y:viewY,eye,f,mid,c,s,cs,sn,flow,clock,beat,
+    portal:portalStart,plate:launchFrame>>1,flashes,lighting:activeLevel.lighting,
+    art:layout.art,cells,steps,portals,stains,danger,lanes,floorRifts,track:powerArt.trackArt,lava:lavaSea});
+   if(gpuCanvas){
+    gpu.visibility({rw,rh,dx,dy,w,c,s,f,mid,cs,sn,eye,view,cells,highest:activeLevel.highest,
+     bins,stride,profiles:viewProfiles,create:rayProfile,trace:traceProfile,resolve:profileCell,depth,stamp});
+    backdrop.frame=null
+   }
+  }catch(error){gpuCanvas=null;disableGPU(error)}
+ }
+ // If an attack buffer overflows, render this frame in full on Canvas.
+ if(!gpuCanvas&&!cached){
   backdrop.portal=backdrop.plate=backdrop.flow=-1;
   const reuse=cachedPitch===look&&cachedMid===mid&&cachedF===f;
   if(!reuse)skyRows.fill(0);
@@ -6446,7 +6470,10 @@ function renderView(m,look,quality,preparedCells,preview=false){
  if(preview&&scene===ctx){
   g=surface(w,H);g.imageSmoothingEnabled=false
  }
- if(reduced){
+ if(gpuCanvas){
+  g.imageSmoothingEnabled=false;
+  g.drawImage(gpuCanvas,0,0,w,H)
+ }else if(reduced){
   if(!cached)reduced.putImageData(frame,0,0);
   g.drawImage(reduced.canvas,0,0,w,H)
  }else g.putImageData(frame,0,0);
@@ -7577,7 +7604,8 @@ const crtModes=['OFF','SUBTLE','’90S CRT'];
 const settings=[
  ...(offline?[['skill','BOT SKILL',3]]:[]),
  ['sens','MOUSE SPEED',6],['sound','SOUND FX',6],['music','MUSIC',6],
- ['shake','SHAKE',2],['voice','ANNOUNCER',2],['autoEquip','AUTO EQUIP',2],['tooltips','TOOLTIPS',2],['crt','CRT SCANLINES',crtModes.length]
+ ['shake','SHAKE',2],['voice','ANNOUNCER',2],['autoEquip','AUTO EQUIP',2],['tooltips','TOOLTIPS',2],['crt','CRT SCANLINES',crtModes.length],
+ ['scenery','RESOLUTION',16]
 ];
 // Keep the original Tooltips key and save each preference independently.
 function savedSetting(key,count,fallback){
@@ -7591,6 +7619,7 @@ function saveSetting(key,value){
  try{localStorage.setItem('riftburn.'+key,String(value))}catch{}
 }
 opts.tooltips=1;
+opts.scenery=5; // 25% + five 5-point steps
 for(const [key,,count] of settings)opts[key]=savedSetting(key,count,opts[key]);
 screenEl.setAttribute('data-crt',opts.crt);
 showMap=!!savedSetting('showMap',2,1);
@@ -7642,7 +7671,7 @@ function showHome(touch){
 function change(delta){
  if(!settings[sel])return;
  const [key,,n]=settings[sel];
- opts[key]=(opts[key]+delta+n)%n;
+ opts[key]=key==='scenery'?clamp(opts[key]+delta,0,n-1):(opts[key]+delta+n)%n;
  saveSetting(key,opts[key]);
  if(key==='crt')screenEl.setAttribute('data-crt',opts.crt);
  if(!opts.voice||!opts.sound)speaking?.stop()
@@ -7952,6 +7981,8 @@ async function prepareScenery(level){
 const openingMap=offline?Math.max(0,layouts.findIndex(layout=>location.hash==='#'+layout.sheet)):0;
 let drawRecap,drawConnection,connectRoom;
 const match=matchLoader(async()=>{
+ // Never block a match on the optional adapter or shader compilation.
+ if(navigator.gpu)gpuLoad??=import('./webgpu.js').then(m=>m.createRenderer()).then(renderer=>{gpu=renderer}).catch(disableGPU);
  const view=import('./weapon-view.js');
  // Warm the address book in parallel with shared art, before matchmaking.
  const index=offline?null:import('./media.js');
@@ -8228,11 +8259,12 @@ function art(){
  g.globalAlpha=1;
 }
 function row(i,x,y,w,label,size=2){
- buttons.push({i,x,y,w,h:29});let selct=i===sel;
+ const h=page==='options'&&offline?26:29;
+ buttons.push({i,x,y,w,h});let selct=i===sel;
  if(selct){
  let gr=g.createLinearGradient(x,y,x+w,y);gr.addColorStop(0,'#65100d');gr.addColorStop(.24,'#c2260c');gr.addColorStop(.65,'#9b1308');gr.addColorStop(1,'#670a0500');
- rect(x,y,w,28,gr);rect(x,y,2,28,'#ff7024');rect(x+2,y,1,28,'#ffc251');
- for(let i=0;i<w;i+=3){g.globalAlpha=(1-i/w)*.87;rect(x+i,y,3,1,'#ff6921');rect(x+i,y+27,3,1,'#ff310b')}
+ rect(x,y,w,h-1,gr);rect(x,y,2,h-1,'#ff7024');rect(x+2,y,1,h-1,'#ffc251');
+ for(let i=0;i<w;i+=3){g.globalAlpha=(1-i/w)*.87;rect(x+i,y,3,1,'#ff6921');rect(x+i,y+h-2,3,1,'#ff310b')}
  g.globalAlpha=1;skull(x+20,y+15,1.04,'#fff0c1','#76170d')
  }
  heavy(label,x+39,y+round((28-size*7)/2),size,selct?'#fff5d5':'#d7c2a8','left',label.length>15?1:1.5);
@@ -8430,13 +8462,41 @@ function drawHomePanel(){
  buttons=homePanel.buttons;
  g.drawImage(homePanel.layer.canvas,0,0,w,h)
 }
+// Align a native range input to the menu's logical grid, including the
+// portrait transform. Its keyboard and touch targets follow the same row.
+const slider=document.getElementById('scenery-resolution');
+const sliderIndex=settings.findIndex(([key])=>key==='scenery');
+slider.onfocus=()=>moveCursor(sliderIndex);
+slider.oninput=()=>{
+ moveCursor(sliderIndex);
+ change((slider.valueAsNumber-25)/5-opts.scenery);
+ slider.setAttribute('aria-valuetext',slider.value+'%')
+};
+function drawResolution(y){
+ const {a,d,e,f}=g.getTransform();
+ const value=25+opts.scenery*5;
+ slider.hidden=false;
+ if(slider.valueAsNumber!==value)slider.value=value;
+ slider.style.setProperty('--fill',opts.scenery*100/15+'%');
+ slider.setAttribute('aria-valuetext',value+'%');
+ slider.style.left=(e+174*a)*100/screenEl.width+'%';
+ slider.style.top=(f+y*d)*100/screenEl.height+'%';
+ slider.style.width=93*a*100/screenEl.width+'%';
+ slider.style.height=25*d*100/screenEl.height+'%';
+ txt(value+'%',303,y+11,1,gold,'right',1)
+}
 function drawMenu(){
  // A direct invitation can go straight into a private match without ever
  // showing the leaderboard or loading its character portraits.
  if(!offline&&!records&&page==='home'&&!joinDialog.open&&!loading.open)loadRecords();
+ slider.hidden=page!=='options';
  buttons=[];g=ctx;menuTransform=null;
  if(page==='end')return drawResults(max(1,Math.ceil(recapTime)));
- if(page==='pause'||((page==='options'||page==='controls')&&from==='pause')){world();rect(0,0,W,H,'#0e060ade')}
+ if(page==='pause'||((page==='options'||page==='controls')&&from==='pause')){
+  world();
+  // Leave the playfield visible beside Options when tuning resolution.
+  if(page!=='options'||sel!==sliderIndex)rect(0,0,W,H,'#0e060ade')
+ }
  else art();
  if(!mobileHome.hidden)return;
  g.save();g.translate(OX,OY);
@@ -8493,12 +8553,14 @@ function drawMenu(){
  row(0,34,292,200,'BACK')
  }else{
  txt('SOUND FX / FREEDOOM 0.13.0',41,73-extra,1,dim);
+ if(from==='pause')txt(gpu?'WEBGPU':'CANVAS',305,73-extra,1,gold,'right');
  const vals={skill:['EASY','NORMAL','HARD'][opts.skill],sens:opts.sens+1,sound:opts.sound||'OFF',music:opts.music||'OFF',
   crt:crtModes[opts.crt],shake:opts.shake?'ON':'OFF',voice:opts.voice?'ON':'OFF',autoEquip:opts.autoEquip?'ON':'OFF',tooltips:opts.tooltips?'ON':'OFF'};
  names.options.forEach((s,i)=>{
-  const y=85-extra+i*29,key=settings[i]?.[0];
+  const y=85-extra+i*(offline?26:29),key=settings[i]?.[0];
   row(i,31,y,284,pad.enabled&&key==='sens'?'AIM SPEED':s,key?1:2);
-  if(key){
+  if(key==='scenery')drawResolution(y);
+  else if(key){
    txt('<',221,y+11,1,gold,'center',1);
    txt(vals[key],260,y+11,1,gold,'center',1);
    txt('>',299,y+11,1,gold,'center',1)
@@ -8523,6 +8585,17 @@ function locate(e){
 document.addEventListener('keydown',e=>{
  if(pad.blocked||loading.open||inviteDialog.open||joinDialog.open||e.ctrlKey||e.altKey||e.metaKey)return;
  let k=e.code;
+ if(mode==='menu'&&page==='options'&&!slider.hidden){
+  if(k==='Tab'){
+   e.preventDefault();
+   if(e.target===slider)screenEl.focus();else slider.focus();
+   return
+  }
+  if(e.target===slider){
+   if(['ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(k))return;
+   screenEl.focus()
+  }
+ }
  if(!mobileHome.hidden&&(k==='Tab'||(homeButtons.contains(e.target)&&['Enter','Space'].includes(k))))return;
  if(['Space','Tab','ArrowLeft','ArrowUp','ArrowDown','ArrowRight','Enter'].includes(k))e.preventDefault();
  if(e.repeat)return;
@@ -8726,14 +8799,14 @@ function loop(time){
  }
  if(menuCanvas!==(mode==='menu')){
   menuCanvas=mode==='menu';statusCanvas.hidden=menuCanvas;resize();lastMenu=-99
-  if(!menuCanvas)homePanel=null;
+  if(!menuCanvas){homePanel=null;slider.hidden=true}
   if(menuCanvas&&invitePending)inviteBanner.hidden=true
  }
  if(menuCanvas){if(time-lastMenu>=32){drawMenu();lastMenu=time}}
  else{
   const drawn=world();
   if(invitePending)updateInviteBanner();
-  if(drawn&&!arenaWaiting())resolution.sample(performance.now()-began,interval,look===0&&!me.finish)
+  if(!gpu&&drawn&&!arenaWaiting())resolution.sample(performance.now()-began,interval,look===0&&!me.finish)
  }
  requestAnimationFrame(loop)
 }

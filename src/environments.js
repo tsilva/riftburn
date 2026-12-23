@@ -143,11 +143,12 @@ export async function createLava(yieldPaint,now=()=>performance.now()){
   const a=i&255,b=(i+1)&255,c=(j&255)<<8,d=((j+1)&255)<<8;
   return (map[a+c]*(1-u)+map[b+c]*u)*(1-v)+(map[a+d]*(1-u)+map[b+d]*u)*v
  }
- return function lava(x,y,d,time){
+ function lava(x,y,d,time){
   const u=x*14,v=y*14;
   const rock=sample(crust,u+time*1.7,v-time*.9);
   const heat=sample(current,u*.73-time*4,v*.87+time*3);
   const fog=floor(31*d*d/(d*d+1156));
   return palette[(fog<<8)+max(0,min(255,floor(rock+heat-61)))]
  }
+ return Object.assign(lava,{crust,current,palette})
 }

@@ -487,13 +487,14 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
    end=d
   }
   const paint=track('tusk',end,clamp(1+p.strike.age/wind),.18);
-  return (u,v,height,base=0,inside=false)=>{
+  function sample(u,v,height,base=0,inside=false){
    if(Math.abs(height-z)>.66)return 0;
    const d=(u-x)*dx+(v-y)*dy,b=Math.abs((v-y)*dx-(u-x)*dy);
    if(d<paint.start||d>end||b>chargeTrack.half)return 0;
    if(inside)return 1;
    return trackPixel(paint,d,b,base)
   }
+  return Object.assign(sample,{x,y,z,dx,dy,paint})
  }
  // Index only the floor cells touched by an attack. The same coordinates
  // drive both camera angles, including the floor underneath a bridge.
@@ -502,7 +503,7 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
   for(const i of touched)marked[i].length=0;
   touched.length=0;
   let inside=false;
-  function stamp(o,reach,low,high,clearance,heat,contains,lane,ring){
+  function stamp(o,reach,low,high,clearance,heat,contains,lane,ring,shape){
    function exposed(p){
     const h=p.z-o.z;
     return h>=low&&h<=high&&sight(o,p,clearance)
@@ -511,7 +512,7 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
       contains(viewer.x-o.x,viewer.y-o.y)&&exposed(viewer))inside=true;
    const left=max(0,Math.floor((o.x-reach)*2)),right=min(D-1,Math.floor((o.x+reach)*2));
    const top=max(0,Math.floor((o.y-reach)*2)),bottom=min(D-1,Math.floor((o.y+reach)*2));
-   const area={x:o.x,y:o.y,heat,contains,lane,ring,step:Math.floor(heat*10)};
+   const area={x:o.x,y:o.y,heat,contains,lane,ring,shape,step:Math.floor(heat*10)};
    for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
     const i=x+y*D,cell=cells[i];
     for(let layer=0;layer<=(cell.lower?1:0);layer++){
@@ -530,13 +531,13 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
     const outer=age<0,phase=outer?age:age-.55;
     if(phase<-.9||phase>=0)continue;
     stamp(o,r,-.18,.18,.1,clamp(1+phase/(outer?.9:.55)),(x,y)=>
-     Math.abs(x*dx+y*dy)<=3&&Math.abs(Math.abs(x*dy-y*dx)-(outer?1.2:0))<=.25);
+     Math.abs(x*dx+y*dy)<=3&&Math.abs(Math.abs(x*dy-y*dx)-(outer?1.2:0))<=.25,null,null,[1,dx,dy,outer?1.2:0]);
     continue
    }
    if(kind==='piston'){
     const front=r*age/rule.duration;
     stamp(o,min(r,front+.22),-.35,rule.height,.18,1,(x,y)=>
-     Math.abs(Math.sqrt(x*x+y*y)-front)<=.22&&x*x+y*y<=r*r);
+     Math.abs(Math.sqrt(x*x+y*y)-front)<=.22&&x*x+y*y<=r*r,null,null,[2,front,r]);
     continue
    }
    // Only burning ground continues to hurt after a stationary strike lands.
@@ -563,7 +564,7 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
     stamp(p,radius,sweep?-.57:-2.3,sweep?.35:.18,sweep?.35:.54,heat,(x,y)=>{
      const d=x*x+y*y;
      return d<=radius*radius&&x*dx+y*dy>=Math.sqrt(d)*limit
-    },null,{inner:0,r:radius})
+    },null,{inner:0,r:radius},[3,dx,dy,limit])
    }
   }
   return touched.length||inside?{marked,inside}:null
@@ -712,6 +713,6 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
    }
   }
  }
- return {tuskLane,groundWarnings,warningPixel,groundAlert,marks,aura,cloak,overlay,windup,shotTrail,drawTrail,projectWave,projectParallax,laserOrigin,projectLaser,projectFire,projectStomp,cinder,slamFlame,
+ return {trackArt:{chevron,columnsPerMeter,half:chargeTrack?.half},tuskLane,groundWarnings,warningPixel,groundAlert,marks,aura,cloak,overlay,windup,shotTrail,drawTrail,projectWave,projectParallax,laserOrigin,projectLaser,projectFire,projectStomp,cinder,slamFlame,
   plasmaFrame,filaments,plasmaBurst}
 }

@@ -434,7 +434,7 @@ export function createOrchard(sheet,surface){
   const root=planter(roots[side],-.05,2.04,2.14);
   for(const y of [17.12,19.88])root(side?20.84:16.16,y)
  }
- return {theme:4,tex,horizon,paintTrees:orchardCanopy(trees)}
+ return {theme:4,tex,horizon,trees,paintTrees:orchardCanopy(trees)}
 }
 
 // Project the bark and foliage onto fixed vertical planes. The world depth

@@ -1,0 +1,299 @@
+import shader from './world.wgsl?raw';
+
+// Only the active arena holds GPU buffers. Canvas draws actors, weapons
+// and menus over the result without reading back GPU pixels.
+export async function createRenderer(){
+ const adapter=await navigator.gpu?.requestAdapter();
+ if(!adapter||adapter.info?.isFallbackAdapter)return null;
+ const device=await adapter.requestDevice();
+ try{return await renderer(device)}
+ catch(error){device.destroy();throw error}
+}
+
+async function renderer(device){
+ const canvas=document.createElement('canvas'),context=canvas.getContext('webgpu');
+ const format=navigator.gpu.getPreferredCanvasFormat();
+ const queue=device.queue;
+ let failure;
+ device.onuncapturederror=e=>{failure=e.error};
+ device.lost.then(e=>{failure=Error(e.message||'Device lost')});
+ context.configure({device,format,alphaMode:'opaque'});
+ const module=device.createShaderModule({code:shader});
+ const errors=(await module.getCompilationInfo()).messages.filter(m=>m.type==='error');
+ if(errors.length)throw Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'));
+ const pipeline=await device.createRenderPipelineAsync({
+  layout:'auto',vertex:{module,entryPoint:'vertex'},
+  fragment:{module,entryPoint:'pixel',targets:[{format}]}
+ });
+ function buffer(data,usage=GPUBufferUsage.STORAGE){
+  const b=device.createBuffer({size:data.byteLength,usage:usage|GPUBufferUsage.COPY_DST});
+  queue.writeBuffer(b,0,data);
+  return b
+ }
+ const camera=new Float32Array(44),uniform=buffer(camera,GPUBufferUsage.UNIFORM);
+ let theme,map,bindings,flash,treeBuffer,treeList,treeData;
+ // Pack only occupied stain tiles and damaged faces. The first six
+ // sections store offsets for two floor layers and the four wall faces.
+ const patches=new Uint32Array(2*1024*1024);
+ const marks=device.createBuffer({size:patches.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+ let revision=-1;
+ function paint(stains){
+  if(!stains){
+   if(revision!==-1)queue.writeBuffer(marks,0,patches.fill(0,0,6*map.length),0,6*map.length);
+   revision=-1;return
+  }
+  const next=stains.surfaceRevision??stains.revision;
+  if(next===revision)return;
+  revision=next;
+  const count=map.length;
+  let cursor=6*count;
+  patches.fill(0,0,cursor);
+  function put(slot,data,tints){
+   if(cursor+data.length>patches.length)throw Error('Mark atlas capacity exceeded');
+   patches[slot]=cursor;
+   if(!tints)patches.set(data,cursor);
+   else for(let j=0;j<data.length;j++){
+    const u=data[j];
+    patches[cursor+j]=u?(tints[u&3]&0xffffff)|((u>>2)<<24):0
+   }
+   cursor+=data.length
+  }
+  for(let i=0;i<2*count;i++){
+   if(stains.tiles[i])put(i,stains.tiles[i]);
+   if(stains.debrisTiles[i])put(2*count+i,stains.debrisTiles[i])
+  }
+  for(const [key,data] of stains.walls)put(4*count+key,data);
+  for(const [key,data] of stains.wallBlood)put(5*count+key,data,stains.palette(theme).wall);
+  queue.writeBuffer(marks,0,patches,0,cursor)
+ }
+ // Each half-tile has a bit mask of visible attacks on each floor.
+ // Extra records describe ice charges (height tested) and spawn rifts.
+ const capacity=32,record=40;
+ let effects,words,effectBuffer;
+ function writeEffects({danger,lanes=[],floorRifts}){
+  const count=map.length*2,ids=new Map();
+  let end=count;
+  function lane(at,{dx,dy,paint}){
+   effects.set([dx,dy,paint.length,paint.start,paint.slope,paint.rowsPerMeter,paint.offset,paint.crest],at+4);
+   words.set(paint.colors,at+16)
+  }
+  if(danger){
+   words.fill(0,0,count);
+   for(const [key,list] of danger.marked.entries()){
+    if(!list?.length)continue;
+    for(const area of list){
+     if(!ids.has(area)){
+      if(ids.size>=capacity)return false;
+      ids.set(area,ids.size);
+      effects.set([area.x,area.y,area.heat,area.lane?-1:0],end);
+      if(area.lane)lane(end,area.lane);
+      else{
+       effects.set(area.shape??[0],end+3);
+       effects.set([area.ring?.inner??0,area.ring?.r??0,area.step],end+7)
+      }
+      end+=record
+     }
+     words[key]|=1<<ids.get(area)
+    }
+   }
+  }
+  camera[20]=ids.size;
+  camera[35]=lanes.length;
+  if(lanes.length>capacity)return false;
+  for(const sample of lanes){
+   effects.set([sample.x,sample.y,sample.z],end);
+   lane(end,sample);end+=record
+  }
+  camera[34]=0;
+  for(const rift of floorRifts)if(rift){
+   if(camera[34]++>=capacity)return false;
+   effects.set([rift.point.x,rift.point.y,rift.radius,rift.t],end);end+=4
+  }
+  if(end>count)queue.writeBuffer(effectBuffer,0,effects,0,end);
+  return true
+ }
+ const resources=[];
+ let atlas,lights,animate,lastBeat;
+ function resident(data){
+  const b=buffer(data);resources.push(b);return b
+ }
+ function prepare({cells,lighting,art,steps,portals,track,lava}){
+  for(const b of resources)b.destroy();
+  resources.length=0;
+  map=cells;theme=art.theme;revision=-1;lastBeat=-1;
+  queue.writeBuffer(marks,0,patches.fill(0,0,6*cells.length),0,6*cells.length);
+  const {tex,trees=[],horizon,cycle,outlets}=art;
+  const chunks=[],offsets=new Map();
+  let length=0;
+  function pack(pixels){
+   if(!pixels)return 0;
+   if(offsets.has(pixels))return offsets.get(pixels);
+   const offset=length;
+   offsets.set(pixels,offset);
+   for(const chunk of Array.isArray(pixels)?pixels:[pixels]){
+    chunks.push(chunk);length+=chunk.length
+   }
+   return offset
+  }
+  const id=[horizon,tex.f,tex.d,tex['~'],tex.P,portals].map(pack);
+  camera.set([pack(track.chevron),track.half,track.columnsPerMeter],21);
+  camera.set([theme,0,pack(tex['#']),pack(tex.edge),pack(tex.lintel),pack(tex.drain),
+   theme===0||theme===2?pack([lava.crust,lava.current,lava.palette]):0],26);
+  effects=new Float32Array(cells.length*2+capacity*(2*record+4));
+  words=new Uint32Array(effects.buffer);
+  effectBuffer=resident(effects);
+  const grid=new Float32Array(cells.length*16);
+  const floor=cell=>pack(cell?.floorArt??(cell?.grate?tex.d:tex.f));
+  for(const [i,tile] of cells.entries()){
+   const {solid,kind,span,bx,by,gate}=tile;
+   let col=tile.wallArt??tex[kind],gain=1;
+   if(theme===2&&kind==='B'){
+    const bay=(bx+by*3)&3;
+    if(bay)col=bay===2?tex.valve:tex.vent
+   }else if(theme===3&&solid&&((bx===6||bx===12)&&(by===14||by===23)||(bx===13||bx===23)&&by===10)){
+    col=outlets[0]
+   }else if(theme===4&&solid){
+    if(kind==='T'){
+     if((bx+by)%2)col=tex.trunk;
+     gain=.86
+    }else if(bx>=35&&by>=10&&by<=26){
+     col=by%4?tex.harvest:tex.banner;gain=1.6
+    }
+   }else if(theme===5&&solid){
+    if(bx>=30&&bx<=31&&by>=17&&by<=19)col=tex.gear;
+    if(kind==='W'||kind==='T')gain=1.22
+   }
+   const flags=+solid+2*tile.grate+4*tile.emissive+8*(kind==='~')+
+    16*(span?.kind==='bridge')+32*!!tile.tread+64*(steps[i]===2)+
+    128*!!tile.longTread+256*!!tile.reverse+512*!!tile.ramp+
+    1024*(kind==='=')+2048*tile.runner+4096*(span?.kind==='crypt')+
+    8192*(span?.kind==='balcony')+16384*(span?.kind==='knife')+
+    32768*(span?.kind==='crane')+65536*(span?.kind==='crown')+131072*tile.plain;
+   grid.set([span?.low??tile.top,span?.bottom??1000,tile.top,tile.base,
+    solid?pack(col):0,flags,gain,pack(tile.plateArt),
+    gate?.dx??0,gate?.dy??0,lighting.heights[i],pack(tile.riserArt),
+    theme===5&&bx===18&&by>=5&&by<=31?pack(tex.line):floor(tile),
+    floor(tile.lower),floor(tile.soffit),0],16*i)
+  }
+  treeList=trees.map(t=>({...t,offset:pack(t.pixels)}));
+  treeData=new Float32Array(12*Math.max(1,trees.length));
+  treeBuffer=resident(treeData);
+  const pixels=new Uint32Array(length);
+  let start=0;
+  for(const chunk of chunks){pixels.set(chunk,start);start+=chunk.length}
+  atlas=resident(pixels);
+  const size=lighting.floor.length;
+  const field=new Uint32Array(size*3);
+  field.set(lighting.floor);field.set(lighting.walls,size);
+  field.set(new Uint32Array(lighting.horizon.buffer),size*2);
+  lights=resident(field);
+  flash=resident(new Uint32Array(size));
+  camera.set([...id,Math.sqrt(cells.length),Math.sqrt(size)],12);
+  bindings=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),
+   entries:[uniform,resident(grid),atlas,lights,flash,treeBuffer,marks,effectBuffer]
+    .map((buffer,binding)=>({binding,resource:{buffer}}))});
+  // Refresh only the moving parts of the atlas at the game's animation tick.
+  function upload(original,frame){
+   if(offsets.has(original))queue.writeBuffer(atlas,4*offsets.get(original),frame)
+  }
+  animate=beat=>{
+   if(outlets)upload(outlets[0],outlets[beat&7]);
+   if(!cycle)return;
+   upload(horizon,horizon);
+   if(theme===1)return;
+   const frame=cycle.frames[beat&7];
+   for(const key of ['B','P','~'])if(frame[key]!==tex[key])upload(tex[key],frame[key]);
+   camera.set(cycle.pulse,36);
+   queue.writeBuffer(lights,0,lighting.floor);
+   queue.writeBuffer(lights,size*4,lighting.walls)
+  }
+ }
+ function draw(input){
+  if(failure)throw failure;
+  if(map!==input.cells)prepare(input);
+  const {w,h,x,y,eye,f,mid,c,s,cs,sn,flow,portal,plate,flashes,beat,clock,scale}=input;
+  if(!writeEffects(input))return null;
+  if(lastBeat!==beat){animate(beat);lastBeat=beat}
+  const rw=Math.round(w*scale),rh=Math.round(h*scale);
+  if(canvas.width!==rw)canvas.width=rw;
+  if(canvas.height!==rh)canvas.height=rh;
+  camera[24]=w/rw;camera[25]=h/rh;
+  camera[27]=beat&7;camera[33]=clock;
+  paint(input.stains);
+  const distance=t=>(t.x-x)**2+(t.y-y)**2;
+  treeList.sort((a,b)=>distance(b)-distance(a));
+  for(let i=0;i<treeList.length;i++){
+   const t=treeList[i];
+   treeData.set([t.x-x,t.y-y,t.base-eye,t.width,t.height,t.w,t.h,t.offset,
+    t.axis==='y'?1:0,t.axis?1:0,0,0],i*12)
+  }
+  camera.set([x,y,eye,w,f,mid,c,s,cs,sn,portal,plate+16*flow]);
+  queue.writeBuffer(uniform,0,camera);
+  if(treeList.length)queue.writeBuffer(treeBuffer,0,treeData);
+  queue.writeBuffer(flash,0,flashes);
+  const encoder=device.createCommandEncoder();
+  const pass=encoder.beginRenderPass({colorAttachments:[{view:context.getCurrentTexture().createView(),
+   loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]}]});
+  pass.setPipeline(pipeline);pass.setBindGroup(0,bindings);pass.draw(3);pass.end();
+  queue.submit([encoder.finish()]);
+  return canvas
+ }
+ return {draw,visibility,close:()=>device.destroy()}
+}
+
+// Reuse Riftburn's exact profile geometry for the CPU sprite masks.
+// No color sampling here. The GPU does not need to stall for a readback.
+function visibility({rw,rh,dx,dy,w,c,s,f,mid,cs,sn,eye,view,cells,highest,
+ bins,stride,profiles,create,trace,resolve,depth,stamp}){
+ const slopes=new Float64Array(rh),scales=new Float64Array(rh);
+ for(let y=0;y<rh;y++){
+  const down=(y+.5)*dy-mid;
+  slopes[y]=(f*s-down*c)/f;
+  scales[y]=1/(c+down*s/f)
+ }
+ if(!s){
+  for(let x=0;x<rw;x++){
+   const v=Math.round(((x+.5)*dx-w/2)*bins/f)/bins;
+   const ray=profiles[x]??=create();
+   trace(ray,view,eye,cs-v*sn,sn+v*cs,cells,highest);
+   let y=rh-1;
+   for(let n=0;y>=0;n++){
+    const edge=ray.slope[n],idx=ray.cell[n];
+    const d=idx<0?100:Math.abs(ray.front[n]);
+    const height=d?0:resolve(cells,idx).top-eye;
+    for(;y>=0&&slopes[y]<=edge;y--)depth[y*rw+x]=d||height/slopes[y]
+   }
+  }
+  return
+ }
+ for(let y=rh-1;y>=0;y--){
+  const forward=f/scales[y],major=Math.abs(forward);
+  const origin=(forward<0?stride:0)+bins;
+  for(let x=0;x<rw;x++){
+   const right=(x+.5)*dx-w/2,sideways=Math.abs(right)>major;
+   const key=sideways?(right<0?3:2)*stride+bins+Math.round(forward*bins/Math.abs(right)):
+    origin+Math.round(right*bins/major);
+   const ray=profiles[key]??=create();
+   if(ray.stamp!==stamp){
+    const sector=Math.floor(key/stride),minor=(key-sector*stride-bins)/bins;
+    const sign=sector&1?-1:1;
+    const u=sideways?minor:sign,v=sideways?sign:minor;
+    trace(ray,view,eye,u*cs-v*sn,u*sn+v*cs,cells,highest);
+    ray.stamp=stamp
+   }
+   const scale=sideways?f/Math.abs(right):Math.abs(scales[y]),elevation=slopes[y]*scale;
+   if(elevation>ray.high||elevation<=ray.low){
+    let n=ray.cursor;
+    while(elevation>ray.slope[n])n++;
+    while(n&&elevation<=ray.slope[n-1])n--;
+    ray.cursor=n;
+    ray.low=n?ray.slope[n-1]:-Infinity;
+    ray.high=ray.slope[n];
+    ray.index=ray.cell[n];
+    ray.faceDepth=Math.abs(ray.front[n]);
+    if(ray.index>=0&&!ray.faceDepth)ray.surface=resolve(cells,ray.index)
+   }
+   depth[y*rw+x]=ray.index<0?100:ray.faceDepth?ray.faceDepth*scale:(ray.surface.top-eye)/slopes[y]
+  }
+ }
+}

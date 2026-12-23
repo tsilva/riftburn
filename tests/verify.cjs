@@ -105,7 +105,7 @@ require('./simulation.cjs')(`
 require('./simulation.cjs')(`
  const saved=new Map([['riftburn.tooltips','0']]);
  const localStorage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value)};
- const defaults={...opts,tooltips:1},speaking=null;
+ const defaults={...opts,tooltips:1,scenery:5},speaking=null;
  pad={sync(){}};
  function load(offline){
   Object.assign(opts,defaults);showMap=true;
@@ -115,8 +115,9 @@ require('./simulation.cjs')(`
  }
  const first=load(true);
  assert.equal(opts.crt,1,'Subtle is the default');
+ assert.equal(25+opts.scenery*5,50,'Scenery starts at half resolution');
  assert.deepEqual(opts,{...defaults,tooltips:0});
- const expected={skill:2,sens:0,sound:0,music:0,shake:0,voice:0,autoEquip:0,tooltips:1,crt:1};
+ const expected={skill:2,sens:0,sound:0,music:0,shake:0,voice:0,autoEquip:0,tooltips:1,crt:1,scenery:12};
  for(const [i,[key]] of first.settings.entries()){
   sel=i;first.change(expected[key]-opts[key])
  }
@@ -125,6 +126,10 @@ require('./simulation.cjs')(`
  const publicMenu=load(false);
  assert.deepEqual(opts,{...expected,skill:defaults.skill});
  assert(!publicMenu.settings.some(([key])=>key==='skill'));
+ sel=publicMenu.settings.findIndex(([key])=>key==='scenery');
+ publicMenu.change(100);assert.equal(opts.scenery,15);
+ publicMenu.change(-100);assert.equal(opts.scenery,0);
+ publicMenu.change(12);
  sel=publicMenu.settings.findIndex(([key])=>key==='crt');
  let display;
  screenEl.setAttribute=(key,value)=>{if(key==='data-crt')display=value};
@@ -1055,9 +1060,7 @@ require('./simulation.cjs')(`
  console.log('Lightning paths leave the orb, strike each projected target, respect depth and fade')
 `);
 
-// An infinitesimal tilt selects the general projection without moving a
-// sampled texel. Compare both color and occlusion across camera changes.
-require('./simulation.cjs')(`
+const renderFixture=`
  ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
  const powerArt=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers,{chargeTrack});
  const W=550,H=360,ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})};
@@ -1072,6 +1075,43 @@ require('./simulation.cjs')(`
  ${lightingSource}
  ${source.slice(source.indexOf('let frame,depth'),source.indexOf('// Art follows activation'))}
  resolution={forView:()=>.4};
+ ${source.slice(source.indexOf('const testColor='),source.indexOf('function drawBadges'))}
+ ${source.slice(source.indexOf('let lavaSea,'),source.indexOf(' g=scene;'))}
+ }
+ ${require('node:fs').readFileSync('src/blood.js','utf8').replace('export ','')}
+ bloodArt=createBlood(D,surfaceZ);
+ lavaSea=()=>0xff553311;
+`;
+const webgpu=require('node:fs').readFileSync('src/webgpu.js','utf8');
+require('./simulation.cjs')(`
+ ${renderFixture}
+ ${webgpu.slice(webgpu.indexOf('function visibility('))}
+ for(let id=0;id<layouts.length;id++){
+  startMatch(id);
+  activeLevel.lighting=lighting(activeLevel);
+  const cells=activeLevel.cells=renderCells(activeLevel);
+  // A GPU color frame must refresh the Canvas mask at the same camera.
+  // Match the native renderer's depth to within 2 mm on every map.
+  opts.scenery=5;
+  for(const pitch of [0,.28,-.45,2]){
+   look=pitch;world();
+   const expected=depth.slice();
+   let request;
+   gpu={draw(input){request=input;return {}},visibility};
+   depth.fill(NaN);world();
+   assert.equal(request.cells,cells);
+   assert.equal(request.scale,.5);
+   assert(depth.every((d,i)=>abs(d-expected[i])<.002));
+   gpu=null
+  }
+ }
+ console.log('WebGPU sprite occlusion matches Canvas across all maps')
+`);
+
+// An infinitesimal tilt selects the general projection without moving a
+// sampled texel. Compare both color and occlusion across camera changes.
+require('./simulation.cjs')(`
+ ${renderFixture}
  // Enter every sky row from both directions, including exact boundaries.
  // Cached neighbours must round identically to a fresh projection.
  for(const sign of [-1,1])for(let i=0;i<256;i++){
@@ -1081,12 +1121,6 @@ require('./simulation.cjs')(`
    assert.equal(skyRow(altitude),clamp(floor(216-138*Math.atan(altitude)),0,255))
   }
  }
- ${source.slice(source.indexOf('const testColor='),source.indexOf('function drawBadges'))}
- ${source.slice(source.indexOf('let lavaSea,'),source.indexOf(' g=scene;'))}
- }
- ${require('node:fs').readFileSync('src/blood.js','utf8').replace('export ','')}
- bloodArt=createBlood(D,surfaceZ);
- lavaSea=()=>0xff553311;
  for(let i=0;i<24;i++){
   const start=(i%6)*128+floor(i/6)*184*768;
   assert.equal(portalOffset(i/16),start);
