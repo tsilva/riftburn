@@ -35,7 +35,7 @@ require('./simulation.cjs')(`
  const dt=1/120;
  function walkTo(x,y,z,drop=false){
   const start=me.z;
-  for(let i=0;i<500&&dist(me,{x,y})>.021;i++){
+  for(let i=0;i<700&&dist(me,{x,y})>.021;i++){
    const d=dist(me,{x,y}),step=min(.04,d)/d;
    move(me,(x-me.x)*step,(y-me.y)*step);gravity(me,dt);
    assert(drop||!me.air,'unexpected fall at '+me.x+','+me.y);
@@ -113,6 +113,56 @@ require('./simulation.cjs')(`
   assert.deepEqual(route(high,low).at(-1),low)
  }
  console.log('Glacier fork, rear ascent, ice knife, gantry climb, Crown drop, service tunnel and crane dash passed')
+
+ // Cross both locks from the west bank, then follow the flooded U below.
+ for(const crowded of [false,true]){
+  activateMap(3,crowded);
+  for(const y of [13.5,23.5]){
+   spawn(me,{x:1.5,y});
+   walkTo(18.5,y,2.16);walkTo(27.5,y,1.62);walkTo(1.5,y,.54)
+  }
+  spawn(me,{x:18.5,y:9.5});
+  walkTo(18.5,12.5,0);walkTo(9.5,12.5,0);
+  walkTo(9.5,24.5,0);walkTo(18.5,24.5,0);walkTo(18.5,27.5,.54)
+ }
+ // Take either nursery to Heart Bridge or pass under its western branches.
+ activateMap(4);
+ for(const dir of [-1,1]){
+  spawn(me,{x:12.5,y:18.5+dir*12});
+  walkTo(12.5,18.5+dir*7,2.16);walkTo(9.5,18.5+dir*2,2.16);
+  walkTo(9.5,18.5,2.16);walkTo(18.5,18.5,2.16);
+  spawn(me,{x:9.5,y:18.5+dir*6});
+  walkTo(13.5,18.5+dir*6,0)
+ }
+ // Circle the dial without losing height, then cut through all four stairs.
+ activateMap(5);
+ spawn(me,{x:18.5,y:24.5});
+ for(const [x,y] of [[22,24],[24,22],[24,14],[22,12],[14,12],[12,14],
+   [12,22],[14,24],[18,24]])walkTo(x+.5,y+.5,1.08);
+ walkTo(18.5,18.5,0);walkTo(18.5,8.5,2.16);
+ walkTo(18.5,18.5,0);walkTo(12.5,18.5,1.08);
+ walkTo(18.5,18.5,0);walkTo(24.5,18.5,1.08);
+ console.log('Mint bridges and sluice, Orchard boughs and Meridian ring and spokes passed')
+`);
+
+// Standard matches already check each authored tile. Check the other side
+// of playable decks too, plus the lanes around the Mint's extra pillars.
+require('./simulation.cjs')(`
+ for(const [id,crowded] of [[3,false],[3,true],[4,false],[5,false]]){
+  activateMap(id,crowded);
+  const start=starts[0];
+  for(let i=0;i<layerSize;i++){
+   const point=navPoint(i),{x,y}=point;
+   if(wall(x,y))continue;
+   const span=activeLevel.spans[indexAt(x,y)];
+   if(crowded&&dist(start,point))assert(route(start,point).length&&route(point,start).length,
+    'Crowded Mint lane at '+x+','+y);
+   if(span&&span.kind!=='arch'){
+    const other=navPoint(i+layerSize);
+    assert(route(point,other).length&&route(other,point).length,layouts[id].name+' crossing at '+x+','+y)
+   }
+  }
+ }
 `);
 
 require('./simulation.cjs')(`

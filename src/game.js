@@ -234,30 +234,43 @@ function elevations(id,tiles=layouts[id].tiles){
   floorBox(x,y,w,h,lowest,suspended?'flight':null,direction)
  }
  if(id===5){
-  floorBox(10,12,24,13,1.08);
-  floorBox(4,15,6,7,1.08);
-  floorBox(4,16,1,1,0); // Full-height drop off the west side of the gallery.
+  // The brass ring carries the outer walk above a sunken dial. Four
+  // radial flights let runners cut across it instead of circling the rim.
+  for(let y=9;y<=27;y++){
+   const dy=abs(y-18),reach=min(9,13-dy);
+   floorBox(18-reach,y,2*reach+1,1,1.08);
+   if(dy<=5){
+    const inner=min(5,7-dy);
+    floorBox(18-inner,y,2*inner+1,1,0)
+   }
+  }
+  stairs(17,13,3,3,'N',.18);
+  stairs(17,21,3,3,'S',.18);
+  stairs(13,17,3,3,'W',.18);
+  stairs(21,17,3,3,'E',.18);
+  // Raised north sightline and the east telescope spur.
   floorBox(13,5,11,4,2.16);
-  // Leave a full way around the shallow side of each flight. A bot
-  // approaches each staircase through tile centers, not half-treads.
+  stairs(16,9,5,3,'N',1.26);
+  stairs(7,5,6,2,'E',.18);
+  stairs(24,5,6,3,'W',.18);
+  floorBox(27,15,7,7,1.08);
+  stairs(29,12,3,3,'S',.18);
+  stairs(29,22,3,3,'N',.18);
+  stairs(16,28,5,3,'N',.18);
+  for(const x of [11,24]){
+   stairs(x,10,2,3,'S',.18);
+   stairs(x,24,2,3,'N',.18)
+  }
+  // The gallery has a separate stair at each end and a passage below.
+  floorBox(4,15,5,7,1.08);
+  floorBox(4,16,1,1,0);
   floorBox(5,7,4,2,1.08);
-  for(const x of [14,21])floorBox(x,9,2,1,2.16);
   floorBox(4,28,5,3,1.08);
-  stairs(16,9,5,3,'N',1.26)
-  stairs(7,5,6,2,'E',.18)
-  stairs(24,5,6,3,'W',.18)
-  stairs(11,25,3,3,'N',.18)
-  stairs(16,25,5,3,'N',.18)
-  stairs(23,25,3,3,'N',.18)
-  stairs(29,25,3,3,'N',.18)
-  stairs(11,9,3,3,'S',.18)
-  stairs(23,9,3,3,'S',.18)
-  stairs(29,9,3,3,'S',.18)
-  stairs(2,7,3,2,'E',.18)
-  stairs(4,31,5,3,'N',.18)
-  stairs(5,9,4,6,'S',1.26)
-  stairs(5,22,4,6,'N',1.26)
-  stairs(1,17,3,3,'E',.18)
+  stairs(2,7,3,2,'E',.18);
+  stairs(4,31,5,3,'N',.18);
+  stairs(5,9,4,6,'S',1.26);
+  stairs(5,22,4,6,'N',1.26);
+  stairs(1,17,3,3,'E',.18);
   floorBox(5,15,4,7,3.24,'gallery');
   for(const span of spans)if(span)span.bottom=2.94;
   // Author the health pack and shotgun on the passage floor. The rest
@@ -265,17 +278,23 @@ function elevations(id,tiles=layouts[id].tiles){
   floorBox(5,17,1,1,1.08);
   floorBox(6,18,1,1,1.08)
  }else if(id===4){
+  // The western boughs fork around the roots. Each winds up from a
+  // nursery and leaves a second route through the grove underneath.
   for(const y of [4,29]){
-   floorBox(15,y,7,4,1.08);
-   stairs(12,y,3,4,'E',.18);
+   floorBox(11,y,11,4,1.08);
+   stairs(8,y,3,4,'E',.18);
    stairs(22,y,3,4,'W',.18)
   }
   stairs(17,8,3,3,'N',.18);
   stairs(17,26,3,3,'S',.18);
-  for(const x of [8,25]){
-   stairs(x,11,4,6,'S',.18);
-   stairs(x,20,4,6,'N',.18)
+  stairs(11,8,3,3,'S',1.26);
+  stairs(11,26,3,3,'N',1.26);
+  for(let i=0;i<6;i++){
+   const x=11-floor((i+1)/2);
+   for(const y of [11+i,25-i])floorBox(x,y,3,1,2.16,'bough')
   }
+  stairs(25,11,4,6,'S',.18);
+  stairs(25,20,4,6,'N',.18);
   // Loot sits on Heart Bridge. The Graft House stocks the arcade below its roof.
   floorBox(7,17,8,3,2.16);
   floorBox(22,17,8,3,2.16);
@@ -283,28 +302,35 @@ function elevations(id,tiles=layouts[id].tiles){
   floorBox(31,10,5,17,3,'arch');
   for(const span of spans)if(span)span.bottom=span.top-.30
  }else if(id===3){
-  // The same half-tile treads carry both pilots and ground monsters.
+  // A flooded U wraps around the press floor. Two through bridges
+  // connect the west bank to the gallery, above both arms of the sluice.
   floorBox(0,0,N,N,.54);
   floorBox(7,10,5,17,0);
+  floorBox(12,11,13,3,0);
+  floorBox(12,23,13,3,0);
   stairs(7,10,5,2,'N',0);
   stairs(7,25,5,2,'S',0);
   stairs(7,17,1,3,'W',.18);
   stairs(11,17,1,3,'E',.18);
+  stairs(17,10,3,2,'N',0);
+  stairs(17,25,3,2,'S',0);
+  for(const x of [14,20]){
+   stairs(x,14,3,2,'S',0);
+   stairs(x,21,3,2,'N',0)
+  }
   floorBox(25,11,6,15,1.62);
   stairs(26,8,3,3,'S',.72);
   stairs(26,26,3,3,'N',.72);
-  // Keep the passage, pickups and portal spawns below the lintels.
+  for(const y of [12,23]){
+   stairs(2,y,5,2,'E',.54);
+   floorBox(7,y,18,2,2.16,'bridge');
+   stairs(25,y,2,2,'W',1.62)
+  }
+  // The suspended die marks the arched entrance above the north flight.
   floorBox(17,9,3,1,2.88,'arch');
-  for(const y of [14,23])floorBox(7,y,5,1,2.34,'arch');
-  floorBox(25,12,1,5,3.78,'arch');
-  floorBox(25,21,1,4,3.78,'arch');
-  // Step the soffit down toward the piers. Collision, shots and the
-  // rendered arch all use the same half-tile clearance.
-  for(const [i,span] of spans.entries())if(span){
-   const x=(i%D+.5)/2,y=(floor(i/D)+.5)/2;
-   if(y<10)span.bottom-=abs(x-18.5)**2*.31;
-   else if(x<12)span.bottom=max(span.low+1.18,span.bottom-abs(x-9.5)**2*.135);
-   else if(x>25)span.bottom-=abs(y-(y<17?14.5:23))**2*.14
+  for(const [i,span] of spans.entries())if(span?.kind==='arch'){
+   const x=(i%D+.5)/2;
+   span.bottom-=abs(x-18.5)**2*.31
   }
  }else if(id===1){
   // The Fracture. Offset the banks so the entire channel is never in sight.
@@ -410,23 +436,27 @@ function wallHeight(kind,x,y,id=mapId){
  id=layouts[id].theme;
  if(id===5){
   if(kind==='B')return .96;
-  if(kind==='T')return 1.5;
-  if(y>=25&&y<=26&&(x===15||x===21))return .78;
+  // Eight star-faced pillars mark the outside of the ring.
+  if(kind==='T')return 3.78;
   if((x===30||x===31)&&y>=17&&y<=19)return .95;
   if(x===0||x===36||y===0||y===36)return kind==='P'?2.15:kind==='W'?1.85:1.55;
   return kind==='P'?2.54:kind==='W'?2.32:1.86
  }
  if(id===4){
   if(kind==='B')return .96;
-  if(kind==='T')return x===15||x===21?1.52:2.26;
+  if(kind==='T'){
+   // Keep the heart visible above the roots. The outer thickets rise
+   // above the boughs and break up the skyline along the lower paths.
+   if(x===15||x===21)return 1.52;
+   return x<9||y<11||y>25?2.88+.36*((x+y)%3):2.26
+  }
   if(x===29&&y>=10&&y<=26)return .76;
   if(x>=30&&y>=10&&y<=26)return 3;
   return kind==='W'?2.32:kind==='P'?2.08:1.75
  }
  if(id===3){
   if(kind==='B')return 1.12;
-  if(x===25&&y>=12&&y<=24)return 2.16;
-  if(y>=8&&y<=10&&x>=13&&x<=23)return 2.34;
+  if(x>=13&&x<=23&&(y>=8&&y<=10||y>=27&&y<=29))return kind==='P'?3.96:3.24;
   if(x===0||y===0||x===N-1||y===N-1)return 1.8;
   return kind==='T'?1.5:kind==='W'?2.4:kind==='P'?2.08:1.75
  }
@@ -1083,7 +1113,7 @@ function resetLoot(){
   if(room)for(const [i,x,y] of [[3,27,20],[6,6,4],[7,3,29],[8,30,6],[9,31,28]]){
    Object.assign(caches[i],{x:x+.5,y:y+.5,gun:slots[2]})
   }
-  for(const [i,x,y] of [[1,6,18],[2,18,13],[4,32,17],[5,7,19]]){
+  for(const [i,x,y] of [[1,6,18],[2,18,12],[4,32,17],[5,7,19]]){
    Object.assign(caches[i],{x:x+.5,y:y+.5})
   }
  }
@@ -5445,7 +5475,9 @@ function traceProfile(ray,m,eye,dx,dy,cells,highest){
    // Signed distance also encodes which wall was crossed.
    slope[n]=high=height/d;cell[n]=idx;front[n++]=side?-d:d
   }
-  if(height<0&&height>high*end){
+  // A diagonal can graze two equal treads at the same distance. Use
+  // the riser tolerance so rounding cannot append a duplicate slope.
+  if(height<0&&height>high*end+1e-8){
    slope[n]=high=height/end;cell[n]=idx;front[n++]=0
   }
   // Once a rising sightline clears the tallest cell, nothing farther
@@ -6087,7 +6119,7 @@ function renderView(m,look,quality,preparedCells,preview){
    }
   }
   if(mint&&cell.solid&&layout.art.outlets&&
-     ((bx===6||bx===12)&&(by===14||by===23)||(bx===13||bx===23)&&by===10)){
+     ((bx===6||bx===12)&&(by===14||by===22)||(bx===13||bx===23)&&by===10)){
    ray.col=layout.art.outlets[beat&7];
    backdrop.flow=flow
   }
