@@ -68,7 +68,7 @@ jobs:
       github.ref == 'refs/heads/main' && github.repository_id == '1499240245' &&
       github.repository == 'tsilva/riftburn' && github.event_name == 'workflow_dispatch' && !inputs.cache_audit &&
       github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner
-    uses: tsilva/.github/.github/workflows/secret-scanning.yml@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
+    uses: tsilva/.github/.github/workflows/secret-scanning.yml@1f0d2cb9dfc3910f73a2607d6ccdfaf5d2f6839a
     with:
       current_files: true
 
