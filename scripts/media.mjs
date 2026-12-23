@@ -20,6 +20,7 @@ export function mediaPacks(){
   add(sheet+'-art','src/'+sheet+'-enemies.webp');
   add(track,'src/'+track+'.mp3','audio/mpeg')
  }
+ add('reconnect','src/reconnect.webp');
  add('orchard-scene','src/orchard-scene.webp');
  add('meridian-scene','src/meridian-scene.webp');
  add('frost-scene','src/frost-scene.webp');

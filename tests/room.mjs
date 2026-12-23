@@ -346,8 +346,11 @@ test('repeated handshake failures signal unavailability once and stop automatic 
     close(){this.onclose?.()}
   }
   const link=connectRoom({suit:()=>0},{Socket,onUnavailable:()=>fallback++});
+  assert.equal(link.attemptLimit,4);
+  assert.equal(link.attempt,1);
   for(const delay of [750,1500,3000]){
     ws.onerror();t.mock.timers.tick(delay);
+    assert.equal(link.attempt,attempts);
     assert.equal(fallback,0);
   }
   ws.onerror();ws.onclose();t.mock.timers.tick(60000);
@@ -526,8 +529,8 @@ test('client waits for server membership, sends changed controls and reconnects'
   link.update(0);link.update(60);assert.equal(ws.sent.length,1);
   t.mock.timers.tick(5001);assert(!link.ready);assert.equal(link.status,'RECONNECTING');
   t.mock.timers.tick(800);assert.notEqual(first,ws);
-  first.message(state);assert(!link.ready);
-  ws.message({id:'a'});ws.message(state);assert(link.ready);
+  first.message(state);assert(!link.ready);assert.equal(link.attempt,2);
+  ws.message({id:'a'});ws.message(state);assert(link.ready);assert.equal(link.attempt,1);
   link.leave();const last=ws;t.mock.timers.tick(20000);assert.equal(last,ws);
 });
 

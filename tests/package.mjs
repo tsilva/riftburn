@@ -44,7 +44,7 @@ for(let i=0;i<characters.length/8;i++)players.push('faces-'+i);
 for(let i=0;i<(characters.length+4)/4;i++)players.push('portraits-'+i);
 for(let i=0;i<(characters.length+4)/8;i++)players.push('preview-'+i);
 const tracks=[...new Set(arenas.map(a=>a.track)),'iron-vespers'];
-const sheets=[...new Set(arenas.flatMap(a=>[a.sheet+'-art',a.sheet+'-gate'])),'frost-scene','mint-scene','orchard-scene','meridian-scene'];
+const sheets=[...new Set(arenas.flatMap(a=>[a.sheet+'-art',a.sheet+'-gate'])),'reconnect','frost-scene','mint-scene','orchard-scene','meridian-scene'];
 const layouts=[];
 for(let i=1;i<arenas.length;i+=8)layouts.push('virtual_riftburn-layouts-'+i);
 const shared=['pilots','suits-play','kings-arsenal','collectibles','portals','launch','landmarks','bronze-hud'];

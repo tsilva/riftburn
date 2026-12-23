@@ -243,3 +243,38 @@ test('standings keep whole pixels and separate columns at every canvas density',
   }
  }
 });
+
+test('joining uses only the assigned gate and clears it on reconnect',async()=>{
+ const {createConnectionView}=await import('../src/connection-view.js');
+ let loads=0;
+ const portal={width:1280,height:720},images=[],labels=[],cache=new Map();
+ const g={canvas:{width:1280},save:noop,restore:noop,scale:noop,translate:noop,
+  drawImage:image=>images.push(image)};
+ const draw=createConnectionView({
+  art:()=>images.push('cover'),logo:'logo',loadPortal:async()=>{loads++;return portal},
+  portrait:(suit,color)=>{assert.equal(suit,2);assert.equal(color,3)},
+  recapArt:{peek:sheet=>cache.get(sheet)},
+  rect:(...args)=>assert(args.slice(0,4).every(Number.isFinite)),
+  glow:noop,poly:noop,gradient:noop,heavy:text=>labels.push(text),txt:noop
+ });
+ function render(status,destination){
+  images.length=labels.length=0;
+  return draw(g,640,360,{status,nickname:'TEST',color:3,attempt:2,attemptLimit:4},destination,2,false,1)
+ }
+ assert.match(render('CONNECTING'),/PUBLIC ARENA/);
+ assert.deepEqual(images,['cover','logo']);assert(labels.includes('TEST'));assert.equal(loads,0);
+ for(const arena of arenas){
+  // A prior map can still be resident while this one is loading.
+  assert.match(render('',arena),/CONNECTING/);
+  assert.deepEqual(images,['cover','logo']);
+  const gate={width:1024,height:1024,sheet:arena.sheet};
+  await Promise.resolve();
+  cache.set(arena.sheet,gate);
+  assert(render('',arena).includes(arena.name));
+  assert.deepEqual(images,[gate]);
+  assert.match(render('RECONNECTING'),/ATTEMPT 2 OF 4/);
+  assert.deepEqual(images,[portal])
+ }
+ assert.match(render('ALL ARENAS FULL'),/Auto retry/);
+ assert(labels.includes('AUTO RETRY'));assert.equal(loads,1)
+});

@@ -86,6 +86,7 @@ function inputChannel(primary,key,Socket,deferred,hidden,sent){
   };
 }
 
+const attemptLimit=4;
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,fixedMap,mapPool,duration,onInvite,onUnavailable,jitter=Math.random}={}){
   let creating=invite==='create';
@@ -107,7 +108,7 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,f
       failures=0;
       // Spread returning clients over time instead of synchronizing a rush.
       timer=setTimeout(open,10000*2**Math.min(fullAttempts++,2)+5000*jitter());
-    }else if(++failures>=4){
+    }else if(++failures>=attemptLimit){
       closed=true;label='ARENA UNAVAILABLE';
       onUnavailable?.();
     }else timer=setTimeout(open,750*2**(failures-1));
@@ -177,6 +178,8 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,f
     code,
     get ready(){return ready},
     get status(){return label},
+    get attempt(){return Math.min(failures+1,attemptLimit)},
+    attemptLimit,nickname,color,
     update(time){
       if(retryOnReturn&&!closed&&!api.hidden()){
         retryOnReturn=false;open();return;

@@ -367,10 +367,10 @@ html,body{overscroll-behavior:none}
 #pad [data-pad=swap]{bottom:calc(.58 * var(--unit));right:calc(4% + 2.8 * var(--unit))}
 #pad [data-pad=pause],#pad [data-pad=fullscreen],#pad [data-pad=map]{left:calc(50% - min(24vh,15vw));top:var(--gap);transform:translateX(-100%);width:clamp(42px,10vh,54px);border-radius:8px}
 /* Preserve the results lettering when the backing canvas is downscaled. */
-#screen[data-recap]{image-rendering:auto}
+#screen:is([data-recap],[data-connecting]){image-rendering:auto}
 /* Keep pause accessible without covering the standings or countdown. */
-#screen[data-recap] ~ #pad button:not([data-pad=pause]){display:none}
-#screen[data-recap] ~ #pad [data-pad=pause]{left:auto;right:var(--gap);transform:none}
+#screen:is([data-recap],[data-connecting]) ~ #pad button:not([data-pad=pause]){display:none}
+#screen:is([data-recap],[data-connecting]) ~ #pad [data-pad=pause]{left:auto;right:var(--gap);transform:none}
 #pad [data-pad=fullscreen]{left:calc(50% + min(24vh,15vw));transform:none}
 #pad [hidden],#pad [data-pad=fullscreen][aria-pressed=true] svg:first-child,
 #pad [data-pad=fullscreen][aria-pressed=false] svg:last-child{display:none}
@@ -497,7 +497,7 @@ html,body{overscroll-behavior:none}
 /* Keep the strip's layout independent of rounding its backing dimensions. */
 #status{position:absolute;inset:auto 0 0;margin:auto;pointer-events:none;
   width:100%;height:auto;aspect-ratio:2111/201;max-height:19%;object-fit:fill;object-position:bottom;image-rendering:auto}
-#hud[hidden],#status[hidden],#screen[data-recap] ~ #status{display:none}
+#hud[hidden],#status[hidden],#screen:is([data-recap],[data-connecting]) ~ #status{display:none}
 #screen[data-crt="1"] ~ .scanlines {
   position:absolute;inset:0;pointer-events:none;
   background:repeating-linear-gradient(transparent 0 2px,#0b060e30 2px 3px)

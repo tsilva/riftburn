@@ -36,9 +36,36 @@ for(const [ch,data] of Object.entries(arcade)){
  arcade[ch]={face:strips(rows),edge:strips(rows.map((bits,y)=>bits&~rows[y-1]))}
 }
 
+// Work in backing pixels so each block has the same width, even at 2x
+// and 3x detail. Only the space between letters changes with tracking.
+export function arcadeHeading({rect,gradient},g,value,x,y,height,limit,colors,d,center=true){
+ const text=String(value).toUpperCase();
+ const advance=ch=>ch===' '?4:ch==='I'?6:8;
+ let width=-1;
+ for(const ch of text)width+=advance(ch);
+ const unit=Math.max(1,Math.floor(d*Math.min(height/9,limit/width)));
+ const top=Math.round(y*d-4.5*unit),depth=Math.max(1,Math.round(unit*.65));
+ g.save();g.scale(1/d,1/d);
+ const paint=gradient(top,9*unit,...colors);
+ let left=Math.round(x*d-(center?width*unit/2:0));
+ for(const ch of text){
+  const glyph=arcade[ch];
+  if(glyph){
+   const origin=ch==='I'?left-unit:left;
+   for(const [u,v,len] of glyph.face)rect(origin+u*unit,top+v*unit+depth,len*unit,unit,'#260d0a');
+   for(const [u,v,len] of glyph.face)rect(origin+u*unit,top+v*unit,len*unit,unit,paint);
+   for(const [u,v,len] of glyph.edge)rect(origin+u*unit,top+v*unit,len*unit,Math.ceil(unit/4),'#fff9d682')
+  }
+  left+=advance(ch)*unit
+ }
+ g.restore();
+ return width*unit/d
+}
+
 // Each arena supplies one square view. Blend the departing scene over the
 // destination, keeping names, scores and the clock out of the artwork.
 export function createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire,recapArt,breakSeconds,landmarks,previewPage,portraitPage}){
+ const heading=(...args)=>arcadeHeading({rect,gradient},...args,backdrop.scale);
  let backdrop;
  const requested=new Set(),faces=new Map();
  // Cache the downsampled idle frame, independent of snapshot objects and rank.
@@ -95,30 +122,6 @@ export function createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire
   floor.addColorStop(0,'#06040a00');floor.addColorStop(.45,'#06040abf');floor.addColorStop(1,'#06040ae0');
   c.fillStyle=floor;c.fillRect(0,0,w,h);
   return {canvas:c.canvas,w,h,from,to,scale}
- }
- // Work in backing pixels so each block has the same width, even at 2x
- // and 3x detail. Only the space between letters changes with tracking.
- function heading(g,value,x,y,height,limit,colors){
-  const text=String(value).toUpperCase(),d=backdrop.scale;
-  const advance=ch=>ch===' '?4:ch==='I'?6:8;
-  let width=-1;
-  for(const ch of text)width+=advance(ch);
-  const unit=Math.floor(d*Math.min(height/9,limit/width));
-  const top=Math.round(y*d-4.5*unit),depth=Math.max(1,Math.round(unit*.65));
-  g.save();g.scale(1/d,1/d);
-  const paint=gradient(top,9*unit,...colors);
-  let left=Math.round(x*d-width*unit/2);
-  for(const ch of text){
-   const glyph=arcade[ch];
-   if(glyph){
-    const origin=ch==='I'?left-unit:left;
-    for(const [u,v,len] of glyph.face)rect(origin+u*unit,top+v*unit+depth,len*unit,unit,'#260d0a');
-    for(const [u,v,len] of glyph.face)rect(origin+u*unit,top+v*unit,len*unit,unit,paint);
-    for(const [u,v,len] of glyph.edge)rect(origin+u*unit,top+v*unit,len*unit,Math.ceil(unit/4),'#fff9d682')
-   }
-   left+=advance(ch)*unit
-  }
-  g.restore()
  }
  function label(g,value,x,y,size,color,align,width,spacing=0){
   const d=backdrop.scale,n=String(value).length;

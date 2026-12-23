@@ -5671,21 +5671,23 @@ function world(){
   if(keys.Tab)tabScores(H,standings());
   return false
  }
- const w=W,h=H-50,m=me;
- // The server identifies the map in its first snapshot. Never bake or show
- // the previous arena while connecting, or render partly prepared geometry.
- if((room&&!room.ready)||!activeLevel.cells){
-  rect(0,0,w,H,ink);
-  if(room&&!room.ready)hud(h);
-  else{
-   prepareScene(activeLevel);
-   if(room)drawStatus(m,false);
-   heavy('LOADING '+layouts[mapId].name,w/2,h/2,2,gold,'center')
-  }
+ // Only an accepted snapshot can identify the destination. A reconnect
+ // may still have the previous arena's fully prepared cells and artwork.
+ if(room&&(!room.ready||!activeLevel.cells)){
+  const destination=room.ready?layouts[mapId]:null;
+  if(destination)prepareScene(activeLevel);
+  const label=drawConnection(ctx,W,H,room,destination,suit,pad.enabled,tNow);
+  if(mode==='play'&&screenEl.getAttribute('aria-label')!==label)screenEl.setAttribute('aria-label',label);
+  return false
+ }
+ if(!activeLevel.cells){
+  prepareScene(activeLevel);
+  art();
+  heavy('LOADING '+layouts[mapId].name,W/2,H/2,2,gold,'center');
   return false
  }
  room?.motion?.frame();
- return renderView(m,look,resolution.value)
+ return renderView(me,look,resolution.value)
 }
 function renderView(m,look,quality,preparedCells,preview=false){
  const w=W,h=H-50,cells=preparedCells??activeLevel.cells;
@@ -6983,16 +6985,9 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
  if(!arenaWaiting())drawDrop(p,h);
  if(offline&&clock<3.4&&!medal)heavy('FIRST TO '+limit+' FRAGS',W/2,66,1,gold,'center');
  if(room){
-  const label=room.status;
   const phase=timer+' remaining';
-  const status=room.ready?title+'. '+phase+'. You are '+me.name+'. Armor '+me.armor+'. Frags. '+order.map(q=>seatName(q)+' '+q.kills).join(', '):label;
+  const status=title+'. '+phase+'. You are '+me.name+'. Armor '+me.armor+'. Frags. '+order.map(q=>seatName(q)+' '+q.kills).join(', ');
   if(screenEl.getAttribute('aria-label')!==status)screenEl.setAttribute('aria-label',status);
-  if(!room.ready){
-   rect(0,h/2-27,W,53,'#0a0409ed');heavy(label,W/2,h/2-17,2,gold,'center');
-   const inputs=pad.enabled?[{icon:'pause'}]:[{key:'ESC'},{key:'P'}];
-   drawControlPrompt({rect,txt},W/2,round(h/2)+1,[inputs,'MENU']);
-   if(label==='ALL ARENAS FULL')txt('AUTO RETRY',W/2+76,h/2+7,1,gold,'left',1,2)
-  }
  }
  tabScores(h,order)
 }
@@ -7605,14 +7600,14 @@ async function prepareScenery(level){
 }
 // A standalone link can start on a named arena without changing rotation.
 const openingMap=offline?Math.max(0,layouts.findIndex(layout=>location.hash==='#'+layout.sheet)):0;
-let drawRecap,connectRoom;
+let drawRecap,drawConnection,connectRoom;
 const match=matchLoader(async()=>{
  const view=import('./weapon-view.js');
  // Warm the address book in parallel with shared art, before matchmaking.
  const index=offline?null:import('./media.js');
  const network=offline?null:import('./room.js');
  const audio=window.AudioContext?import('./match-audio.js'):null;
- const art=import('./power-effects.js');
+ const powerEffects=import('./power-effects.js');
  // Restore the compact atlas to the mockup's coordinates once, before
  // extracting the strip, meters and wrist with integer source rectangles.
  const bronzeArt=playerImage(import('./bronze-hud.webp?inline')).then(image=>{
@@ -7627,7 +7622,7 @@ const match=matchLoader(async()=>{
  const suits=offline?null:import('./suits-play.webp?inline').then(m=>decodeSheet(m.default));
  const angles=offline?null:playerSheet(import('./avatars/originals.webp?inline'),40);
  const [effects,body,turns,renderer,visuals,sheet,gatePixels,launchSheet,environmentArt,relicSheet,bronze,transport]=await Promise.all([
-  audio,suits,angles,view,art,loot,gates,launch,import('./environments.js'),relics,bronzeArt,network,loadPilots(),loadRoster.arsenal(),index
+  audio,suits,angles,view,powerEffects,loot,gates,launch,import('./environments.js'),relics,bronzeArt,network,loadPilots(),loadRoster.arsenal(),index
  ]);
  connectRoom=transport?.connectRoom;
  scenery=environmentArt;
@@ -7648,6 +7643,8 @@ const match=matchLoader(async()=>{
   needsAmmo,rank,phantom,renderPose,powers,free,poly});
  recap=scenery.createRoundSummary();
  recapArt=pageCache(2,sheet=>playerImage(media(sheet+'-gate')));
+ drawConnection=scenery.createConnectionView?.({art,logo:logo.canvas,recapArt,rect,poly,glow,gradient,heavy,txt,
+  portrait:(id,color)=>pilotRow?.(humanColors[color],id,true),loadPortal:()=>playerImage(media('reconnect'))});
  drawRecap=scenery.createRecapView({surface,rect,txt,trophy,gradient,bone,gold,fire,recapArt,breakSeconds,landmarks,
   previewPage:offline?null:previewPage,portraitPage});
  drawFighter=scenery.createEnemyLighting(surface);
@@ -8358,6 +8355,8 @@ function loop(time){
   if(!layouts[id].tiles)requestLayout(id);
   else prepareScene(prepareMap(id,!!layouts[id].pillars&&players.length>=perimeterAt))
  }
+ const waiting=!!room&&(!room.ready||(!nextIn&&!activeLevel.cells));
+ screenEl.toggleAttribute('data-connecting',waiting);
  const intermission=!!(room?.ready&&nextIn)||(offline&&mode==='menu'&&page==='end');
  if(showingRecap!==intermission){
   showingRecap=intermission;

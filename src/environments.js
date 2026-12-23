@@ -3,6 +3,7 @@ export {attackArt} from './attack-art.js';
 export {matchPanel} from './match-panel.js';
 export {lightScale,bakeLights,weaponLights} from './lighting.js';
 export {relicFrames,king,animateChamber,plumeFrames} from './relics.js';
+export {createConnectionView} from './connection-view.js';
 export {createRecapView} from './recap-view.js';
 export {createRoundSummary} from './round-summary.js';
 export {createBlood} from './blood.js';

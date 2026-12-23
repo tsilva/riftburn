@@ -76,6 +76,8 @@ At zero, the announcer calls “Time’s up!”, “Match over!”, “Round com
 
 The pilot with the most frags wins. Fewer deaths break a tie. Equal frags and deaths mean a draw. After five seconds everyone in your arena starts the next map together with fresh scores and starting gear. Press **Esc** or tap the pause icon and choose **End Match** to leave. Opening the menu keeps the online match running.
 
+**Connecting** shows your chosen pilot. Once the server confirms the arena, **Joining Arena** shows its name and gate while the map loads. If the connection drops, **Reconnecting** shows the attempt number. Full public arenas retry automatically.
+
 If the arena service is unavailable after four connection attempts, choose **Try Again** to retry or **Main Menu** to go back.
 
 ## Personal records and match summary
