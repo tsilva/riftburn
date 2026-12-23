@@ -6448,7 +6448,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  const stunned=q?.stagger>clock;
  const powerKind=holdsPower(q)?powerDrop.kind:null;
  // Leave room for the soft falloff inside the fighter's wall and floor mask.
- const blur=q&&q.immune<=0&&!powerKind&&!blast&&!stunned?clamp(s*.28,9,38):0;
+ const blur=q&&q.immune<=0&&!powerKind&&!blast&&!stunned?clamp(s*.24,8,33):0;
  const aura=threat?2+(trail?.length??0):pickup?s*.72:powerKind?min(32,max(4,s*.2)):blast||stunned?min(26,max(5,s*.16)):blur*1.5;
  let wide=s*(aspect||(img?img.width/img.height:1)),l=max(0,floor(X-wide*.5-aura)),r=min(w,Math.ceil(X+wide*.5+aura));
  if(l>=r)continue;

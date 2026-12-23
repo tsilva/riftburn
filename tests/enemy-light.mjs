@@ -131,8 +131,8 @@ test('fighter auras follow a single sprite draw and leave feature lights unchang
  draw(g,pilot,0,rival,1,80,64,96,64,glow,5);
  draw(g,pilot,0,rival,1,80,64,96,64,glow,0);
  assert.deepEqual(sprites,[
-  [draw.prepare(monster,0),'#ffdbb04d',10],
-  [pilot,'#9aeaff4d',5],
+  [draw.prepare(monster,0),'#ffdbb0e6',10],
+  [pilot,'#9aeaffe6',5],
   [pilot,'transparent',0]
  ]);
  assert.equal(stack.length,0)

@@ -224,7 +224,7 @@ export function createEnemyLighting(surface){
   // Cast from the final pose once. Keep the paint, eye lights and hit effects sharp.
   if(blur){
    g.save();
-   g.shadowColor=actor.peer?'#9aeaff4d':'#ffdbb04d';
+   g.shadowColor=actor.peer?'#9aeaffe6':'#ffdbb0e6';
    g.shadowBlur=blur
   }
   g.drawImage(pose?pose.canvas:img,left,top,w,h);
