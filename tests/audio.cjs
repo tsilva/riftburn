@@ -760,3 +760,35 @@ simulate(mixer+`
  q.x-=10;monsterSound(q,me,'alert');spatialAudio.reset();check(2);
  console.log('Monster calls carry over combat and briefly lower the score without affecting mute or distant sources')
 `);
+
+async function verifyPackedAudio(){
+ const {deltaSamples}=await import('../scripts/media.mjs');
+ const {createEnemyAudio}=await import('../src/enemy-audio.js');
+ const ac={createBuffer(ch,n,hz){
+  const data=new Float32Array(n);
+  return {duration:n/hz,getChannelData:()=>data}
+ }};
+ const soundBank=new Map();
+ const load=new Function('ac','soundBank',source.slice(source.indexOf('function loadSamples('),
+  source.indexOf('let spatialAudio;'))+';return loadSamples')(ac,soundBank);
+ load(deltaSamples());
+ for(const [key,[,hz,,,data]] of Object.entries(samples)){
+  const raw=Buffer.from(data,'base64'),{buffer}=soundBank.get(key);
+  assert.equal(buffer.duration,raw.length/hz);
+  assert.deepEqual(buffer.getChannelData(0),Float32Array.from(raw,v=>(v-128)/128),key)
+ }
+ const full=require('../src/enemy-samples.json');
+ for(const {enemies} of require('../src/arenas.json')){
+  const bank={},voices=createEnemyAudio(ac,bank),roles=enemies.map(key=>({key}));
+  voices.warm(roles);
+  assert.equal(voices.clip(enemies[0],'alert'),undefined);
+  for(const name of voices.required(enemies))bank[name]=full[name];
+  voices.warm(roles);
+  for(const key of enemies)for(const event of ['alert','chase','wounded','recover','wind','release',
+   'impact','armor','crash','pain','stun','death','rupture']){
+   assert(voices.clip(key,event).buffer.duration>0,key+' '+event)
+  }
+ }
+ console.log('Web audio preserves every shared PCM sample and each arena can play its full roster independently')
+}
+verifyPackedAudio().catch(error=>{console.error(error);process.exitCode=1});

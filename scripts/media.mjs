@@ -1,7 +1,20 @@
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import arenas from '../src/arenas.json' with {type:'json'};
+import {createEnemyAudio} from '../src/enemy-audio.js';
+import recordings from '../src/enemy-samples.json' with {type:'json'};
+import sounds from '../src/sounds.json' with {type:'json'};
 import roster from '../image-assets/avatars/roster.json' with {type:'json'};
+
+// Differences between adjacent PCM bytes compress better than absolute values.
+// Keep the original unsigned data for offline builds and source audio checks.
+export function deltaSamples(){
+ return Object.fromEntries(Object.entries(sounds).map(([name,[source,hz,level,tail,data]])=>{
+  const bytes=Buffer.from(data,'base64');
+  for(let i=bytes.length-1;i>0;i--)bytes[i]-=bytes[i-1];
+  return [name,[source,hz,level,tail,bytes.toString('base64'),true]]
+ }))
+}
 
 // The publisher versions every JS chunk through the release import map.
 // Keep large media in individual, addressable modules, with normal source maps.
@@ -67,10 +80,19 @@ export function mediaPacks(){
   },
   load(id){
    if(id.startsWith(prefix))return source(id.slice(prefix.length));
+   if(id==='virtual:riftburn-sounds')return 'export default '+JSON.stringify(deltaSamples());
+   if(id.startsWith('virtual:riftburn-voices-')){
+    const arena=arenas[Number(id.split('-').pop())];
+    const names=createEnemyAudio().required(arena.enemies);
+    const clips=Object.fromEntries(Array.from(names,name=>[name,recordings[name]]));
+    return 'export default '+JSON.stringify(clips)
+   }
    if(id==='virtual:riftburn-maps'){
     const pages=[];
     for(let i=1;i<arenas.length;i+=8)pages.push("()=>import('virtual:riftburn-layouts-"+i+"')");
-    return 'const pages=['+pages.join(',')+'];export const loadLayout=id=>pages[(id-1)>>3]().then(m=>m.default[(id-1)%8])'
+    const voices=arenas.map((_,i)=>"()=>import('virtual:riftburn-voices-"+i+"')");
+    return 'const pages=['+pages.join(',')+'];export const loadLayout=id=>pages[(id-1)>>3]().then(m=>m.default[(id-1)%8]);'+
+     'const voices=['+voices.join(',')+'];export const loadEnemySamples=id=>voices[id]().then(m=>m.default)'
    }
    if(id.startsWith('virtual:riftburn-layouts-')){
     const start=Number(id.split('-').pop());

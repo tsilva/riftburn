@@ -1,5 +1,5 @@
 import {validName,allowedName} from './nicknames.js';
-import {loadLayout} from 'virtual:riftburn-maps';
+import {loadLayout,loadEnemySamples} from 'virtual:riftburn-maps';
 import {pageCache} from './page-cache.js';
 import {enemyTiers,weaponTiers,combatRoster,collection} from './combat-catalog.js';
 import {touchControls} from './touch.js';
@@ -16,6 +16,9 @@ import {createScore} from './soundtrack.js';
 'use strict';
 // The standalone build replaces public matchmaking with a bot race.
 const offline=false;
+// Only the arena Worker and simulation tests manage remote pilots and
+// serialize world state. Keep those handlers out of browser downloads.
+const arenaHost=false;
 if(!offline&&location.pathname==='/stats')import('./stats.js');
 else startGame();
 
@@ -1635,6 +1638,7 @@ const arena={
  paused:()=>mode==='menu',
  suspended:()=>!!(me.dead||nextIn),
  hidden:()=>!!document.hidden,suit:()=>suit,
+ ...(arenaHost?{
  roster(self,peers){
   if(!me)return;
   if(self){
@@ -1682,6 +1686,7 @@ const arena={
    if(p.killedBy&&!players.includes(p.killedBy))p.killedBy=null
   }
  },
+ }:{}),
  sent(sequence,input){room?.motion?.sent(sequence,input)},
  controls(){
   // Older arenas reject the entire movement and fire command above this range.
@@ -1697,6 +1702,7 @@ const arena={
   if(canSendArcView&&me.gun===4)data.push(W,H-50);
   held=cancelFire=dashPressed=fangPressed=false;return data
  },
+ ...(arenaHost?{
  input(peer,data){
   if(!finiteList(data,8)&&!(finiteList(data,10)&&data[8]>0&&data[9]>0))return;
   if(![0,1].every(i=>[-1,0,1].includes(data[i]))||abs(data[3])>3.15||
@@ -1874,6 +1880,7 @@ const arena={
     rails:rails.map(r=>[r.owner.slot,r.x,r.y,r.z,r.dx,r.dy,r.slope,r.range,r.age].map(quant)),
     f:feed.map(h=>[h.p.slot,h.q.slot,quant(h.t)])}
  },
+ }:{}),
  receive(self,s,reconnected=false){
   const id=s?.m??0,duration=s?.duration??roundSeconds,wait=s?.nextIn??0;
   const left=s?.remaining??s?.left??duration;
@@ -7350,13 +7357,18 @@ function speak(words,level,{timed,signature,drop,pendingBolt}){
  }
 }
 function loadSamples(samples){
- for(const [key,[source,hz,level,tail,data]] of Object.entries(samples)){
+ for(const [key,[source,hz,level,tail,data,delta]] of Object.entries(samples)){
   const bytes=atob(data),buffer=ac.createBuffer(1,bytes.length,hz),channel=buffer.getChannelData(0);
-  for(let i=0;i<bytes.length;i++)channel[i]=(bytes.charCodeAt(i)-128)/128;
+  let value=0;
+  for(let i=0;i<bytes.length;i++){
+   value=((delta?value:0)+bytes.charCodeAt(i))&255;
+   channel[i]=(value-128)/128
+  }
   soundBank.set(key,{buffer,level,tail,last:-1})
  }
 }
 let spatialAudio;
+const arenaSamples={};
 let enemyAudio;
 function movementSounds(){
  if(!spatialAudio)return;
@@ -7373,7 +7385,7 @@ function loadVoices(calls){
   ac.decodeAudioData(bytes.buffer).then(clip=>voices.set(title,clip)).catch(()=>{})
  }
 }
-function loadEffects({bakeSpatialSounds,createEnemyAudio,recordings,calls,samples,forgeShot}){
+function loadEffects({bakeSpatialSounds,createEnemyAudio,recordings=arenaSamples,calls,samples,forgeShot}){
  loadVoices(calls);
  loadSamples(samples);
  const themes=1+max(...layouts.map(layout=>layout.theme));
@@ -7436,7 +7448,7 @@ function sound(name,vol=1,where=null,listener=me,pitch=1){
  const enemy=name.startsWith('enemy/');
  if(enemy&&(vol<=.001||!enemyAudio||document.hidden||ac.state!=='running'))return;
  const clip=enemy?enemyAudio.clip(...name.split('/').slice(1)):soundBank.get(name);
- if(name==='hurt'&&t-clip.last<.24)return;
+ if(!clip||name==='hurt'&&t-clip.last<.24)return;
  clip.last=t;
  const src=ac.createBufferSource(),gain=ac.createGain();
  src.buffer=clip.buffer;
@@ -7744,7 +7756,13 @@ function prepareScene(level){
 }
 async function bakeScene(level){
  const {id}=level,layout=layouts[id];
- const [sprites]=await Promise.all([loadRoster(id),prepareScenery(level)]);
+ // Loading next round's voices must not change the active roster. A failed
+ // optional audio request leaves the match and weapon effects playable.
+ const calls=!offline&&window.AudioContext?loadEnemySamples(id).then(samples=>{
+  Object.assign(arenaSamples,samples);
+  if(activeLevel===level)enemyAudio?.warm(botRoles)
+ }).catch(()=>{}):null;
+ const [sprites]=await Promise.all([loadRoster(id),prepareScenery(level),calls]);
  if(!residentMaps.has(id))return;
  layout.sprites=sprites;
  const cells=renderCells(level);

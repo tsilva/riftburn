@@ -85,6 +85,8 @@ The optional `shotAngles` list pairs each shooter's slot with the horizontal fir
 
 The bank contains 36 original effects generated with OpenAI Sound. The animal calls, human exertions and material impacts were trimmed, filtered and levelled before packing. Each value is base64 for mono 16 kHz audio. Encode each sample `x` in the range [−1, 1] as a signed byte using `round(127 * sign(x) * log1p(255 * abs(x)) / log(256))`. Fade the edges before encoding. Keep source recordings and continuation files out of the web bundle.
 
+The browser loads the samples needed by each arena in parallel with its artwork. Include any extra layers used outside a profile in `required` so they travel with that arena. The standalone game embeds the full bank. Shared weapon samples use lossless byte differences in web builds.
+
 Alerts, pursuit calls, windups and releases carry farther than pain and death sounds within the same 14 m cutoff. Audible alerts, pursuit calls and windups briefly lower the music to 72% of its selected gain. Each new cue refreshes the 290 ms window. Music returns smoothly without restarting the track. Muting effects disables the dip.
 
 Play the windup when the attack commits and the release when the attack starts, even if it misses. For marked gunship attacks, play the release at the marked position. Only damage produces a flesh or armor accent. A wall stops Tusk with a separate crash. Use a separate random sequence for calls and pain so the audio never changes the fight.

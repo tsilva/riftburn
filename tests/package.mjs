@@ -48,7 +48,8 @@ const sheets=[...new Set(arenas.flatMap(a=>[a.sheet+'-art',a.sheet+'-gate'])),'r
 const layouts=[];
 for(let i=1;i<arenas.length;i+=8)layouts.push('virtual_riftburn-layouts-'+i);
 const shared=['pilots','suits-play','kings-arsenal','collectibles','portals','grapple','launch','landmarks','bronze-hud'];
-const lazy=['stats','room','map-picker','media','menu',...shared,...players,...sheets,...tracks,...layouts,'weapon-view','match-audio','countdown','rotation-art','power-effects','environments','prod'];
+const voices=arenas.map((_,i)=>'virtual_riftburn-voices-'+i);
+const lazy=[...voices,'stats','room','map-picker','media','menu',...shared,...players,...sheets,...tracks,...layouts,'weapon-view','match-audio','countdown','rotation-art','power-effects','environments','prod'];
 const assetCount=5+lazy.length;
 for (const n of [assetCount,0]){
  const receipt=await publishSiteAssets(pub,project,digest,fake,async()=>'fixture',{mode:'storage'});
@@ -86,6 +87,14 @@ for(const name of lazy){
  checkModule(name,chunk);
  assert(!tags.some(tag=>tag.includes(chunk.url)),name+' must stay lazy');
  assert((code+addresses).includes(chunk.key.split('/').pop()));
+ if(voices.includes(name)){
+  const {createEnemyAudio}=await import('../src/enemy-audio.js');
+  const bank=JSON.parse(await readFile('src/enemy-samples.json','utf8'));
+  const needed=createEnemyAudio().required(arenas[voices.indexOf(name)].enemies);
+  const audio=await readFile(join(pub,chunk.key),'utf8');
+  assert(gzipSync(audio).length<320000,'Keep each arena voice pack below 320 kB');
+  for(const [key,data] of Object.entries(bank))assert.equal(audio.includes(data),needed.has(key),key)
+ }
  if(name==='countdown'){
   const calls=JSON.parse(await readFile('src/countdown.json','utf8'));
   const audio=await readFile(join(pub,chunk.key),'utf8');

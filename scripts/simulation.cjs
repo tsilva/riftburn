@@ -15,6 +15,7 @@ function core(arenas=require('../src/arenas.json'),avatarCount=4+require('../ima
   }
   // Run the simulation without starting the canvas, Web Audio or animation loop.
   return [
+    'const arenaHost=true;',
     fs.readFileSync('src/combat-catalog.js', 'utf8').replaceAll('export ', ''),
     block('const TAU', 'function surface'),
     block('const roundSeconds=', 'const rgb')

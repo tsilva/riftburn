@@ -45,6 +45,18 @@ export function createEnemyAudio(ac,samples){
   const v=i>127?i-256:i;
   return Math.sign(v)*(256**(Math.abs(v)/127)-1)/255
  });
+ // Include universal contact, injury and crash layers in each arena pack.
+ function required(keys){
+  const names=new Set(['snap','thud','crunch','piston','shards','vent','gasp']);
+  for(const key of keys){
+   const profile=profiles[key]??profiles.penitent;
+   for(const name of profile.slice(0,3))names.add(name);
+   if(key==='wick')names.add('growl');
+   if(key==='high-judge')names.add('grunt');
+   if(key==='penitent')names.add('punch')
+  }
+  return names
+ }
  function decode(name){
   if(!pcm.has(name)){
    const raw=atob(samples[name]);
@@ -131,6 +143,7 @@ export function createEnemyAudio(ac,samples){
   return {buffer,level,tail:buffer.duration,last:-1}
  }
  function clip(key,event){
+  if(!available)return;
   const id=key+'/'+event;
   let takes=cache.get(id);
   if(!takes){takes={next:0};cache.set(id,takes)}
@@ -138,15 +151,14 @@ export function createEnemyAudio(ac,samples){
   takes.next=1-take;
   return takes[take]??=render(key,event,take)
  }
- let current;
+ let current,available=false;
  function warm(roles){
-  if(current===roles)return;
+  if(current===roles&&available)return;
   current=roles;
   cache.clear();
-  for(const role of roles){
-   const profile=profiles[role.key];
-   if(profile)for(const name of profile.slice(0,3))decode(name)
-  }
+  const names=required(roles.map(role=>role.key));
+  available=Array.from(names).every(name=>samples[name]);
+  if(available)for(const name of names)decode(name)
  }
- return {clip,warm}
+ return {clip,warm,required}
 }
