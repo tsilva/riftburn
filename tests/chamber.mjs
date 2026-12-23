@@ -327,7 +327,7 @@ test('projectile cycles and explosions have distinct drawings on a fixed grid',(
  }
 });
 
-test('Mint coins reveal a milled edge and a reverse, then throw chips on impact',()=>{
+test('Mint blades keep four exposed tips and falling presses throw sparks on impact',()=>{
  function surface(width,height){
   const canvas={width,height,marks:[]};
   return new Proxy({canvas,
@@ -336,12 +336,21 @@ test('Mint coins reveal a milled edge and a reverse, then throw chips on impact'
    fillRect(...rect){canvas.marks.push([this.fillStyle,...rect])}
   },{get:(g,k)=>g[k]??(()=>{})})
  }
- const {turn,strike}=createMint({},surface).coin;
- for(const frames of [turn,strike]){
+ const {blades,press,strike}=createMint({},surface).attacks;
+ for(const frames of [blades,strike]){
   assert.equal(new Set(frames.map(f=>JSON.stringify(f.marks))).size,frames.length);
   assert(frames.every(f=>f.width===frames[0].width&&f.height===frames[0].height))
  }
- assert.equal(turn.length,8);assert.equal(strike.length,5);
- assert(turn[0].marks.some(mark=>mark.length===8));
- for(const i of [2,4,6])assert(turn[i].marks.every(mark=>mark.length===5))
+ assert.equal(blades.length,8);assert.equal(strike.length,5);
+ for(const frame of blades){
+  const tips=new Set();
+  for(const [,x,y] of frame.marks){
+   const dx=x-31.5,dy=y-31.5;
+   if(Math.hypot(dx,dy)>28)tips.add(Math.floor(Math.atan2(dy,dx)*2/Math.PI+.5)&3)
+  }
+  assert.equal(tips.size,4);
+  assert(frame.marks.length<frame.width*frame.height/2)
+ }
+ assert(press.marks.length>0);
+ for(const frame of strike)assert.deepEqual(frame.marks[0],[(frame.width-press.width)/2,0])
 });

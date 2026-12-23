@@ -234,51 +234,65 @@ export function tuskLane(p,wind,range,clear){
  }
 }
 
-// Alternate the crowned face and a stamped diamond. Leave all eight
-// drawings on the same square so the reticle stays over the shot.
-function mintCoins(surface,face){
- const gold=['#271321','#663323','#a05223','#d69033','#ffcd60','#fff2ab'];
- const turn=Array.from({length:8},(_,i)=>{
-  const g=surface(64,64),reverse=i>=3&&i<=5;
-  const radius=[30,21,0,21,30,21,0,21][i],rim=radius===30?0:radius?9:14;
-  const side=i%4<2?1:-1,cx=32-side*rim/2;
-  for(let y=-30;y<=30;y++){
-   const w=Math.round(radius*Math.sqrt(1-(y/31)**2));
-   const x=Math.round(cx+side*w);
-   if(rim){
-    const u=side>0?x:x-rim;
-    g.fillStyle=gold[0];g.fillRect(u-1,y+32,rim+2,1);
-    g.fillStyle=gold[y%4===0?1:y<0?4:3];g.fillRect(u,y+32,rim,1);
-    g.fillStyle=gold[y%4===0?2:5];g.fillRect(u+(i===6?8:2),y+32,3,1)
-   }
-   if(!radius)continue;
-   if(reverse){
-    for(let dx=-w;dx<w;dx++){
-     const u=dx*30/radius,r=Math.hypot(u,y),diamond=Math.abs(u)+Math.abs(y)*.78;
-     const light=u+y<0?1:0,grain=((dx*19+y*13)&7)<2?1:0;
-     const stud=r>19&&r<22&&Math.cos(Math.atan2(y,u)*16)>.55;
-     const color=r>29?1:r>26?3+light+grain:r>23?1:stud?5:
-      diamond>16?1+grain+light:diamond>12?4+light:diamond>9?1:u<0?3+grain:2+grain;
-     g.fillStyle=gold[color];g.fillRect(Math.floor(cx)+dx,y+32,1,1)
-    }
-   }else g.drawImage(face,0,y+32,64,1,Math.floor(cx)-radius,y+32,2*radius,1)
+function mintAttacks(surface){
+ const heat=['#280f1d','#72202a','#cc3119','#ff651a','#ffb331','#fff18a','#fffde0'];
+ // Four hooked cutters share a white-hot hub. A quarter turn loops seamlessly.
+ const blades=Array.from({length:8},(_,i)=>{
+  const g=surface(64,64),a=i*Math.PI/16,c=Math.cos(a),s=Math.sin(a);
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+   let u=(x-31.5)*c+(y-31.5)*s,v=(y-31.5)*c-(x-31.5)*s;
+   if(Math.abs(v)>Math.abs(u))[u,v]=[v,-u];
+   if(u<0){u=-u;v=-v}
+   const r=Math.hypot(u,v),ridge=v+u*u/84-1;
+   const edge=Math.min(10-u*.32+ridge,14-u*.46-ridge);
+   if(r>31||r>11&&edge<0)continue;
+   const color=u+Math.abs(v)<7?6:r<7?3:r<9?0:r<10?4:
+    edge<1?0:ridge<0?edge<3?6:4:ridge<2?3:edge<3?2:1;
+   g.fillStyle=heat[color];g.fillRect(x,y,1,1)
   }
-  g.globalCompositeOperation='source-atop';
-  g.fillStyle='#ffdd7770';g.fillRect([5,13,28,40,52,43,32,21][i],0,6,64);
   return g.canvas
  });
- // At impact the die hits flat, ejecting two fans of hot metal.
+ // The floor attack drops a toothed iron press onto the marked spot.
+ const ram=surface(48,48);
+ function bar(x,y,w,h,color){
+  ram.fillStyle=color;ram.fillRect(x,y,w,h)
+ }
+ bar(13,0,22,14,heat[0]);
+ bar(16,0,16,12,'#834436');
+ bar(18,0,4,12,'#ffc170');
+ bar(27,0,3,12,'#48202a');
+ bar(2,10,44,22,heat[0]);
+ bar(4,12,40,3,'#ffc170');
+ bar(4,15,40,11,'#834436');
+ bar(4,24,40,2,'#48202a');
+ bar(9,17,30,7,heat[0]);
+ for(const x of [5,40]){
+  bar(x,18,3,5,heat[0]);
+  bar(x,18,3,3,'#ffc170')
+ }
+ for(let x=11;x<39;x+=6){
+  bar(x,18,2,5,heat[3]);
+  bar(x,21,2,2,heat[5])
+ }
+ bar(0,27,48,9,heat[0]);
+ bar(2,29,44,3,heat[3]);
+ bar(2,32,44,2,heat[5]);
+ for(let x=6;x<48;x+=12)for(let y=0;y<12;y++){
+  const w=6-(y>>1);
+  bar(x-w,36+y,w*2,1,heat[2]);
+  bar(x-w,36+y,w,1,heat[5])
+ }
  const strike=Array.from({length:5},(_,i)=>{
   const g=surface(96,64);
-  g.drawImage(face,32,16,32,32);
+  g.drawImage(ram.canvas,24,0);
   for(const side of [-1,1])for(let n=0;n<9;n++){
-   const x=48+side*(13+i*(3+n%4)+n*7%9),y=Math.round(43-(6+n*13%17)*(i+1)*.59+1.6*i*i);
-   g.fillStyle=gold[2+n%3];g.fillRect(x-2,y-2,5,5);
-   g.fillStyle=gold[5];g.fillRect(x-1,y-2,3,2)
+   const x=48+side*(16+i*(3+n%4)+n*7%9),y=Math.round(48-(6+n*13%17)*(i+1)*.59+1.6*i*i);
+   g.fillStyle=heat[2+n%3];g.fillRect(x-2,y-2,5,5);
+   g.fillStyle=heat[6];g.fillRect(x-1,y-2,3,2)
   }
   return g.canvas
  });
- return {turn,strike}
+ return {blades,press:ram.canvas,strike}
 }
 
 // The mint sheet packs a sunset above a three-column material atlas and
@@ -332,9 +346,6 @@ export function createMint(sheet,surface){
  die.bezierCurveTo(59,376,-31,236,48,114);
  die.closePath();die.clip();
  die.drawImage(sheet,384,256,384,384,0,0,384,384);
- const coin=surface(64,64);
- coin.beginPath();coin.arc(32,32,31,0,2*Math.PI);coin.clip();
- coin.drawImage(sheet,258,506,124,128,0,0,64,64);
  // Brass drain mouths over a barred recess and a short loop of falling water.
  const outlets=Array.from({length:8},(_,frame)=>{
   const pixels=tex.P.slice();
@@ -348,7 +359,7 @@ export function createMint(sheet,surface){
   }
   return pixels
  });
- return {theme:3,tex,horizon,outlets,relic:Array(8).fill(die.canvas),coin:mintCoins(surface,coin.canvas)}
+ return {theme:3,tex,horizon,outlets,relic:Array(8).fill(die.canvas),attacks:mintAttacks(surface)}
 }
 
 // The top strip spans one quarter turn. The lower atlas holds the nine

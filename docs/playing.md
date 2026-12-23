@@ -120,7 +120,7 @@ Private arenas are for human players only. With two or three players, respawns f
 
 Monsters have a soft ivory glow. Rival pilots have a pale blue glow and a name badge. Pickups, lift arrows, torches and steam fade when they would hide a fighter. A gold glow marks targets in Chainbreaker Blast range. Pulsing orange marks a stunned monster you can finish with a Glory Kill.
 
-Enemy bolts, blades, coins and rockets have a red-orange edge. A short streak trails each shot as it crosses your view. If the shot grows larger and the streak disappears, it may be heading straight at you. Strafe to dodge.
+Enemy bolts, blades, shards and rockets have a red-orange edge. A short streak trails each shot as it crosses your view. If the shot grows larger and the streak disappears, it may be heading straight at you. Strafe to dodge.
 
 Watch for glowing eyes and flames in The Crucible, pink crystals in Frost Vault, turquoise sensors in Cinder Spire, gold glints in The Drowned Mint, yellow-green eyes in The Widow’s Orchard and cyan lenses in The Last Meridian. These lights brighten as an enemy closes in for a bite, winds up a rush or gets ready to fire. A brighter light can also mean the enemy is attacking another fighter.
 
@@ -131,8 +131,8 @@ In a fresh public round, every monster starts in the map’s tier 1 swarm. The [
 | 1 | Wick | Skitter | Clamp | Clink | Pip | Tick | Bite, leap or jaw snap | Start | 45% | 30% |
 | 2 | Penitent | Tusk | Piston | Striker | Tine | Pendulum | Punch, charge, shockwave, antlers or a chain sweep | 8 seconds | 28% | 26% |
 | 3 | Cantor | Mirror | Welder | Scrivener | Grafter | Parallax | Sound wave, laser or torch sweep within 4 m | 20 seconds | 16% | 23% |
-| 4 | Thurible | Manta | Bellows | Tally | Vesper | Orrery | Bomb, blades, exhaust, seals, ring or three bolts | 40 seconds | 8% | 14% |
-| 5 | High Judge | Whiteout | Foreman | Mintmaster | The Widow | The Astronomer | Bolts, shards, rotary fire, coins or seeds plus a special attack | 60 seconds | 3% | 7% |
+| 4 | Thurible | Manta | Bellows | Tally | Vesper | Orrery | Bomb, blades, exhaust, presses, ring or three bolts | 40 seconds | 8% | 14% |
+| 5 | High Judge | Whiteout | Foreman | Mintmaster | The Widow | The Astronomer | Bolts, shards, rotary fire, blades or seeds plus a special attack | 60 seconds | 3% | 7% |
 
 From 1:00 remaining to 0:10, each new enemy is gradually more likely to be a shooter. Swarm enemies return in 1.25 seconds at the start and 0.75 seconds at the end. Other bots take 2.65 to 1.65 seconds.
 
@@ -177,14 +177,14 @@ In solo and online play, enemies go after a visible player whose spawn shield is
   - **Thurible** lobs a burning incense bomb. Leave the orange circle before impact and stay clear of the flames for about 2.5 seconds.
   - **Manta** launches a crystal blade from each wing. They curve together where you were standing. Move through the gap toward Manta before they meet.
   - **Bellows** rises, dives and blasts a cone of hot exhaust that knocks you back. Move sideways during the dive and keep away from ledges.
-  - **Tally** marks two circles across your path. Run toward or away from it to clear both. The second strike lands 0.4 seconds after the first.
+  - **Tally** drops iron presses on two marked circles across your path. Run toward or away from it to clear both. The second strike lands 0.4 seconds after the first.
   - **Vesper** marks a ring beneath you. Stay inside the small circle or sprint past the outer edge before the thorns rise.
   - **Orrery** fires three bolts at 0.22-second intervals. Keep strafing past the two outside shots.
 - **Hunter (5)** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Hunters can also pick up rockets and aim ahead of you, so change direction when they fire one.
   - **High Judge** fires four golden bolts in quick succession. During **Judgment**, keep moving through all three gold marks. Each erupts into a pillar of fire.
   - **Whiteout** fires a fan of five ice shards that can pass through other fighters. Slip between the shards. Step sideways when **Glacial Rupture** sends a line of ice spikes across the floor.
   - **Foreman** spins up a rotary cannon. Sidestep during the spin or get behind cover. The burst stays on its original line. When **Artillery Barrage** starts, keep moving out of the four red mortar circles.
-  - **Mintmaster** fires a fan of three coins. When two seals appear in front of and behind you, strafe sideways. Both fall at once.
+  - **Mintmaster** fires three red-hot spinning blades in a fan. When circles appear in front of and behind you, strafe sideways. Both iron presses slam down at once.
   - **The Widow** fires two seeds that hook inward. Move off their crossing point. When she marks your feet, keep running. She plants a second mark half a second later and both burst together.
   - **The Astronomer** fires paired bolts. When two gold lines appear, stay between them. The outer strips strike after 0.9 seconds. Cross a spent strip in the next 0.55 seconds to dodge the center strike.
 

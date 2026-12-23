@@ -3525,8 +3525,8 @@ function markTarget(p,t,kind,delay=hazards[kind].delay){
  const z=surfaceZ(t.x,t.y,activeLevel,t.z);
  if(sight(p,{x:t.x,y:t.y,z}))markFloor(p,kind,t.x,t.y,z,delay)
 }
-// Tally tips its scales across the lane. The Mintmaster stamps both
-// seals together along the direction of fire. Never follow the victim.
+// Tally staggers its presses across the lane. The Mintmaster drops both
+// together along the direction of fire. Never follow the victim.
 function mintMarks(p,t,kind,a){
  const pans=kind==='tally',rule=hazards[kind];
  const dx=pans?-sin(a):cos(a),dy=pans?cos(a):sin(a);
@@ -5362,9 +5362,10 @@ function projectZone(o,segment,project,compact){
   const u=clamp(1+age/rule.delay);
   floorArc(o,r,0,TAU,'#ffc01b',.05,segment,n);
   if(age<0&&u>0)floorArc(o,r*(1-u),0,TAU,'#fff797',.014,segment,n);
-  const height=age<0?.21+2.7*(1-u*u):.21;
-  const {turn,strike}=activeLevel.art.coin;
-  project(o,z+height,age<0?.65:1.3,age<0?turn[floor(u*12)&7]:strike[min(4,floor(age*30))]);
+  const {press,strike}=activeLevel.art.attacks;
+  // The impact frame adds room for sparks around the same 48-pixel press.
+  if(age<0)project(o,z+.36+2.7*(1-u*u),.72,press);
+  else project(o,z+.24,.96,strike[min(4,floor(age*30))]);
   return
  }
  if(kind==='whiteout'){
@@ -5489,7 +5490,7 @@ function projectTorch(p,segment,project,compact){
 function projectOrb(o,project,viewer,compact=false){
  const threat=o.owner===viewer?null:o.travel??o,frame=floor(viewTime*16)&7;
  if(o.shape==='mintmaster'){
-  project(o,o.z,.38,layouts[mapId].art.coin.turn[frame],{light:'#ffbe2066',threat});
+  project(o,o.z,.38,layouts[mapId].art.attacks.blades[frame],{light:'#ff521477',threat});
   return
  }
  if(o.shape&&o.shape!=='foreman'){

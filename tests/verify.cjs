@@ -512,13 +512,14 @@ require('./simulation.cjs')(`
   assert.deepEqual(images(1),[frames[1]]);
   assert.deepEqual(images(2),['rocket']);
   assert.deepEqual(images(2,me),['rocket',...items.nozzle.slice(2,6)]);
-  layouts[map].art={coin:{turn:loop('coin')}};
+  layouts[map].art={attacks:{blades:loop('blade')}};
   for(const shape of shotKinds){
    const seen=new Set();
    for(let i=0;i<8;i++){
     viewTime=i/16;
     const shots=images(1,players[1],shape);
     assert.equal(shots.length,1);assert(shots[0]);seen.add(shots[0]);
+    if(shape==='mintmaster')assert.equal(shots[0],'blade'+i);
     if(shape!=='foreman'){
      viewTime+=.06;
      assert.equal(images(1,players[1],shape)[0],shots[0])
@@ -665,6 +666,7 @@ require('./simulation.cjs')(`
 
 require('./simulation.cjs')(`
  ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
+ ${source.slice(source.indexOf('function floorArc('),source.indexOf('function projectRocketBurst('))}
  ${source.slice(source.indexOf('function projectZone('),source.indexOf('function projectStrike('))}
  const powerArt=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers);
  // Verify the visible footprint and the underfoot cue with the same rules.
@@ -726,6 +728,22 @@ require('./simulation.cjs')(`
  }
  assert(!warning([]));
  console.log('Danger zones preserve cover, lower decks, timing, safe centers and gaps')
+ activeLevel={art:{attacks:{press:'press',strike:['hit0','hit1','hit2','hit3','hit4']}}};
+ for(const kind of ['mintmaster','tally']){
+  function drop(age){
+   const shots=[];
+   projectZone(zone(kind,age),()=>{},(p,z,size,img)=>shots.push({z,size,img}),false);
+   assert.equal(shots.length,1);
+   return shots[0]
+  }
+  const before=drop(-1e-10),hit=drop(0);
+  assert.equal(before.img,'press');assert.equal(hit.img,'hit0');
+  assert(drop(-hazards[kind].delay).z>before.z);
+  assert(abs(before.z-before.size/2)<1e-8);
+  assert(abs(hit.z-hit.size/4)<1e-8);
+  assert.equal(before.size,hit.size*48/64);
+  assert.equal(drop(hazards[kind].duration-.001).img,'hit4')
+ }
  const origin={kind:'piston',x:3,y:4,z:0};
  // Block the east half of the wave. No stroke should bridge that gap.
  sight=(o,p,h)=>{assert.equal(h,.18);return p.x<=o.x+1e-8};
