@@ -63,6 +63,36 @@ export function depthLookup(buffer,width,height,w,h){
  const ends=new Uint32Array(w);
  for(let x=w-1;x>=0;x--)ends[x]=xs[x]===xs[x+1]?ends[x+1]:x+1;
  get.ends=ends;
+ // A bridge, a tree or a pitched view can put cover *between* two visible
+ // parts of a fighter. Keep every visible run, sampling each depth texel once.
+ const rows=new Uint32Array(h);
+ for(let y=h-1;y>=0;y--)rows[y]=ys[y]===ys[y+1]?rows[y+1]:y+1;
+ get.clipActor=(g,left,right,top,bottom,d)=>{
+  let visible=false,from=left,lo=top,hi=top;
+  function flush(x){
+   if(hi<=lo)return;
+   if(!visible){g.save();g.beginPath();visible=true}
+   g.rect(from,lo,x-from,hi-lo)
+  }
+  for(let x=left;x<right;x=ends[x]){
+   const col=xs[x];
+   let y=top;
+   do{
+    while(y<bottom&&!(buffer[ys[y]+col]+.002>=d))y=rows[y];
+    const start=y;
+    while(y<bottom&&buffer[ys[y]+col]+.002>=d)y=rows[y];
+    const end=Math.min(y,bottom);
+    if(start!==lo||end!==hi){
+     flush(x);from=x;lo=start;hi=end
+    }
+    if(y<bottom){
+     flush(Math.min(ends[x],right));lo=hi=top
+    }
+   }while(y<bottom)
+  }
+  flush(right);
+  return visible
+ };
  get.bottom=(x,top,bottom,d)=>{
   const col=xs[x];
   while(top<bottom){

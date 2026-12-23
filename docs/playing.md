@@ -164,7 +164,7 @@ In solo and online play, enemies go after a visible player whose spawn shield is
   - **Tusk** lowers its horns. When the tips flare, sidestep beyond the glowing pink edges on the ice. The chevrons point along the charge. If Tusk hits a wall, it stuns itself for just over a second, long enough for a Glory Kill.
   - **Piston** raises both arms and pounds the floor. Jump as the orange ring reaches you.
   - **Striker** punches straight ahead with a heavy die. Sidestep the fist, then fire during recovery.
-  - **Tine** lowers its antlers and draws two red strips. Step into the gap, then fire during its recovery.
+  - **Tine** lowers its antlers and marks two cyan strips with bright edges and moving chevrons. Step into the unmarked gap between them, then fire during its recovery.
   - **Pendulum** swings its chain low across a 120° arc. Jump as the hourglass empties or back out of its 2.4-meter reach.
 - **Skirmisher (3)** closes to within four meters and sidesteps after firing. Each map has a different attack.
   - **Cantor** plays a double note and sends expanding red rings toward you. Strafe as soon as the first ring appears. The whole area inside that ring can hit you once. The smaller rings are echoes.
@@ -172,7 +172,7 @@ In solo and online play, enemies go after a visible player whose spawn shield is
   - **Welder** hisses and spits sparks for half a second, then sweeps a blue-white flame across a 60-degree arc. Jump as the flame reaches you, back out of range or take cover. The longer you stay in the flame, the more damage you take. Attack when the nozzle turns orange and vents steam.
   - **Scrivener** draws a gold line and fires along it after 0.65 seconds. Step across the line before the shot.
   - **Grafter** closes a green pair of shears over a fixed line in 0.6 seconds. Step off the line before the blades meet.
-  - **Parallax** tracks you for 0.4 seconds. When its cyan sight locks, strafe before the shot at 0.75 seconds.
+  - **Parallax** tracks you for 0.4 seconds. When the cyan marks close around the rifle tip and the dotted sight brightens, its aim is locked. Strafe before the shot at 0.75 seconds.
 - **Gunship (4)** follows you over walls. Fly or run underneath to make it back off before its next attack.
   - **Thurible** lobs a burning incense bomb. Leave the orange circle before impact and stay clear of the flames for about 2.5 seconds.
   - **Manta** launches a crystal blade from each wing. They curve together where you were standing. Move through the gap toward Manta before they meet.
@@ -190,7 +190,7 @@ In solo and online play, enemies go after a visible player whose spawn shield is
 
 Swarm patrols climb the upper decks even when they lose sight of you. Watch the ledges. Swarm enemies can jump up 0.72 m, chargers 1.44 m, skirmishers 2.16 m and hunters 3.6 m. They need a clear takeoff and landing. Gunships can fly over cover.
 
-**Watch your footing.** Red shading shows where a ground attack can hit. A thin ring shrinks toward impact inside marked circles. Vesper’s center stays clear. A small warning triangle below the crosshair appears when you’re in the marked area, even if your weapon hides the floor.
+**Watch your footing.** Striped ground and outlined charge lanes show where attacks can hit. The stripes change from light to dark on bright floors. A thin ring shrinks toward impact inside marked circles. Vesper’s center stays clear. A small warning triangle below the crosshair appears when you’re in the marked area, even if your weapon hides the floor.
 
 **Keep moving.** Running or strafing faster than 3 m/s reduces monster damage by 20%, with a brief grace period through turns. Stay within a meter of the same spot for 1.6 seconds and you lose that protection. Enemies close faster and shooters aim more tightly. Jumping straight up in place won’t shake them. This protection applies only to hits from monsters.
 

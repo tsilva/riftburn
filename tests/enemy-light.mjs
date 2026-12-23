@@ -9,6 +9,7 @@ import {createEnemyLighting} from '../src/enemy-light.js';
 import {poseEnemy} from '../src/enemy-motion.js';
 import {actorFacings,fallTicks} from '../src/actor-frames.js';
 import {mapSprites} from '../src/map-art.js';
+import {createPowerEffects} from '../src/power-effects.js';
 
 test('all newer enemies have 59 distinct silhouettes in the shipped WebPs',t=>{
  // The runtime has no native image dependencies. Use the local art tools
@@ -33,6 +34,51 @@ function surface(width,height){
   createImageData(){return {data:new Uint8ClampedArray(width*height*4)}},
   getImageData(){return this.createImageData()}}
 }
+
+test('Parallax sights follow the painted rifle and converge on the simulated shot',()=>{
+ const art=mapSprites(5,{width:3200},{},surface);
+ const powers=Object.fromEntries(['OVERDRIVE','VAMPIRE','PHANTOM','HASTE','FROSTBITE'].map(k=>[k,{}]));
+ const parallaxSight=Array.from({length:8},(_,i)=>i);
+ const effects=createPowerEffects((width,height)=>({...surface(width,height),fillRect(){}}),powers,
+  {parallaxSight,laserFade:.18});
+ const camera={viewX:0,viewY:0,eye:.55,cs:1,sn:0,c:1,s:0};
+ function shot(angle,left,range=2){
+  const laser={at:1,dx:Math.cos(angle),dy:Math.sin(angle),slope:0,range};
+  const p={x:2,y:0,z:0,angle,anim:0,immune:0,burst:.095+left,laser};
+  const img=art.enemy(p,{x:0,y:0},3,1-left);
+  const lines=[],lights=[];
+  function segment(last,x,y,z,tint,width,alpha){
+   const pt={d:x,X:320*y/x,Y:320*(camera.eye-z)/x};
+   if(last)lines.push({last,pt,x,y,z,tint,width,alpha});
+   return pt
+  }
+  effects.projectParallax(p,segment,(pos,z,size,frame)=>lights.push({...pos,z,size,frame}),
+   1-left,p,img,1.28,camera);
+  return {lines,lights}
+ }
+ const tracking=shot(Math.PI,.75),locked=shot(Math.PI,.3);
+ const muzzle=tracking.lights[0];
+ assert.equal(muzzle.frame,0);
+ assert(Math.abs(muzzle.y-.345)<1e-6&&Math.abs(muzzle.z-.825)<1e-6);
+ assert.equal(locked.lights[0].frame,7);
+ assert(locked.lines[0].alpha>tracking.lines[0].alpha);
+ assert(locked.lines.some((line,i)=>i&&line.last!==locked.lines[i-1].pt));
+ for(const {last,pt,tint} of locked.lines){
+  assert.equal(tint,'#4efbff');
+  assert(Math.hypot(pt.X-last.X,pt.Y-last.Y)<=5.001)
+ }
+ const hit=shot(Math.PI,-.04);
+ assert.equal(hit.lights.length,1,'no impact sprite on the camera');
+ assert(hit.lines.every((line,i)=>!i||line.last===hit.lines[i-1].pt));
+ assert(Math.abs(hit.lines.at(-1).x-.28)<1e-6);
+ for(const sign of [-1,1]){
+  const side=shot(sign*Math.PI/2,-.04);
+  assert(Math.abs(side.lights[0].y-sign*.315)<1e-6);
+  const end=side.lines.at(-1);
+  assert(Math.abs(end.x-2)<1e-6&&end.y===sign*2&&end.z===.54)
+ }
+ assert.deepEqual(shot(Math.PI,-.19),{lines:[],lights:[]})
+});
 
 test('all 30 enemies brighten their own features before an attack',()=>{
  const draw=createEnemyLighting(surface);

@@ -701,6 +701,29 @@ require('./simulation.cjs')(`
  assert(!warning([],2,0,[tine]).inside);
  assert(warning([],2,.75,[tine]).inside);
  assert(!warning([],3.1,.75,[tine]).inside);
+ const luminance=c=>{
+  const channel=n=>n<=10?n/3294.6:((n/255+.055)/1.055)**2.4;
+  return .2126*channel(c&255)+.7152*channel(c>>8&255)+.0722*channel(c>>16&255)
+ };
+ const contrast=(a,b)=>(max(a,b)+.05)/(min(a,b)+.05);
+ for(const floorColor of [0xff000000,0xff2712aa,0xff4433ff,0xff857962,0xffffffbb,0xffffffff]){
+  for(const age of [-.65,-.32,-.001]){
+   tine.strike.age=age;
+   const marks=warning([],2,.75,[tine]).marked;
+   const sample=(x,y)=>powerArt.warningPixel(marks[indexAt(x,y)]||[],x,y,floorColor);
+   assert.equal(sample(7,5),floorColor);
+   for(const side of [-1,1]){
+    const edge=luminance(sample(7,5+side*.51)),core=luminance(sample(7,5+side*.57));
+    assert(contrast(edge,core)>10);
+    assert(max(contrast(edge,luminance(floorColor)),contrast(core,luminance(floorColor)))>4);
+    const strip=new Set(Array.from({length:24},(_,k)=>sample(5.1+k*.12,5+side*.75)));
+    assert(strip.size>=3,'Keep the chevrons distinct from the lane')
+   }
+  }
+  const patch=warning([ring]).marked;
+  const band=Array.from({length:20},(_,k)=>powerArt.warningPixel(patch[i],6.15+k*.04,5,floorColor));
+  assert(band.some(c=>contrast(luminance(c),luminance(floorColor))>=3))
+ }
  assert(!warning([]));
  console.log('Danger zones preserve cover, lower decks, timing, safe centers and gaps')
  const origin={kind:'piston',x:3,y:4,z:0};
@@ -1039,6 +1062,26 @@ require('./simulation.cjs')(`
     clock=1.5;world();assert.deepEqual(pixels,bare)
    }
    portals.fill(0)
+  }
+  if(layouts[id].theme===4){
+   // Look down the safe gap on the orchard's north path. The two strips
+   // must survive even the smallest world buffer, without changing depth.
+   Object.assign(me,{x:2.5,y:2.5,z:0,angle:0});cameraZ=0;
+   const stag=players[1];
+   Object.assign(stag,{x:7.5,y:2.5,z:0,angle:Math.PI,id:ravagerId,dead:0});
+   for(const density of [.15,.4,1])for(const pitch of [0,-.15]){
+    stag.strike=null;renderView(me,pitch,density);
+    const bare=pixels.slice(),distances=depth.slice();
+    stag.strike={kind:'tine',age:-.57};renderView(me,pitch,density);
+    assert.deepEqual(depth,distances);
+    const halves=[0,0];
+    for(let k=0;k<pixels.length;k++)if(bare[k]!==pixels[k]){
+     const u=(k%fw+.5)/fw-.5;
+     assert(abs(u)>.025,'Keep the center open');
+     halves[+(u>0)]++
+    }
+    assert(halves.every(n=>n>8),'Both antler lanes must be visible')
+   }
   }
   // Enemy portals still fit on a single level floor tile.
   for(const {x,y} of starts)for(const u of [-.49,.49])for(const v of [-.49,.49]){

@@ -1,5 +1,5 @@
 // Match-only art. All motion is deterministic and independent of simulation RNG.
-export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserFade}={}){
+export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmisherCharge,laserFade}={}){
  const {PI,sin,cos,min,max,hypot}=Math,tau=2*PI;
  const icons={
   OVERDRIVE:['..##.','.##..','#####','..##.','.##..'],
@@ -188,6 +188,52 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
     (last,x,y,z)=>segment(last,x,y,z,'#ff3826',i?.012:.029,i?.7-i*.2:1))
   }
  }
+ // Barrel tips in the Meridian atlas, in windup, contact, recoil and hurt order.
+ // In the rear view the rifle is hidden behind the coat.
+ const rifle=[
+  [[114,45],[106,46],[105,52],[107,62]],[[107,70],[108,38],[110,55],[110,58]],
+  [[107,71],[111,39],[110,58],[110,60]],[[102,70],[108,42],[105,58],[104,58]]
+ ];
+ function projectParallax(p,segment,project,clock,pose,img,height,{viewX,viewY,eye,cs,sn,c,s}){
+  const {dx,dy,slope,range,at}=p.laser,left=at-clock,hot=left<=0;
+  const fade=hot?clamp(1+left/laserFade):1;
+  if(!fade||range<=0)return;
+  const {column,frame,yaw,flip}=img;
+  const tip=rifle[column]?.[frame-10];
+  let x=p.x,y=p.y,z=p.z+.54;
+  if(tip){
+   // Match the sprite's half-turn, mirror and pitch in the camera plane.
+   const scale=height/img.height;
+   const right=((tip[0]-79.5)*cos(yaw*PI/8)+yaw*5)*(flip?-scale:scale);
+   const up=(63.5-tip[1])*scale;
+   x=pose.x-sn*right-cs*s*up;
+   y=pose.y+cs*right-sn*s*up;
+   z=pose.z+height*.5+c*up;
+   const stage=Math.floor(7*clamp((.75-left)/.4));
+   project({x,y},z,hot?.49*fade:.32,parallaxSight[stage])
+  }
+  // Converge on the real ray at its hit or just in front of the eye.
+  // Extending to a point behind the viewer makes a head-on sight diverge.
+  const depth=((p.x-viewX)*cs+(p.y-viewY)*sn)*c+(p.z+.54-eye)*s;
+  const approach=-(dx*cs+dy*sn)*c-slope*s;
+  const reach=approach>0?min(range,max(0,(depth-.28)/approach)):range;
+  if(!reach)return;
+  const endX=p.x+dx*reach,endY=p.y+dy*reach,endZ=p.z+.54+slope*reach;
+  // Even screen spacing keeps the last dash from filling the view.
+  // Fall back to world steps for a ray entering from behind the camera.
+  const start=segment(null,x,y,z),end=segment(null,endX,endY,endZ);
+  const steps=start&&end?min(160,max(1,Math.ceil(hypot(end.X-start.X,end.Y-start.Y)/5))):
+   Math.ceil(hypot(endX-x,endY-y,endZ-z)/.06);
+  const width=hot?.024*fade:.008,alpha=hot?fade:left>.35?.65:1;
+  let last=start;
+  for(let i=1;i<=steps;i++){
+   const u=start&&end?i*start.d/(i*start.d+(steps-i)*end.d):i/steps;
+   const size=start&&end?width*min(1,((1-u)*start.d+u*end.d)*.4):width;
+   last=segment(hot||i%3?last:null,x+(endX-x)*u,y+(endY-y)*u,z+(endZ-z)*u,
+    '#4efbff',size,alpha,'#efffff')
+  }
+  if(hot&&depth-approach*range>.55)project({x:endX,y:endY},endZ,.24*fade,parallaxSight[7])
+ }
  function projectLaser(p,segment,project,clock,tint='#ac38ff',shears=false){
   const {dx,dy,slope,range,at}=p.laser,left=at-clock;
   const hot=left<=0,charge=clamp(1-left/skirmisherCharge),fade=hot?clamp(1+left/laserFade):1;
@@ -371,7 +417,7 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
   for(const i of touched)marked[i].length=0;
   touched.length=0;
   let inside=false;
-  function stamp(o,reach,low,high,clearance,heat,contains){
+  function stamp(o,reach,low,high,clearance,heat,contains,lane){
    function exposed(p){
     const h=p.z-o.z;
     return h>=low&&h<=high&&sight(o,p,clearance)
@@ -380,7 +426,7 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
       contains(viewer.x-o.x,viewer.y-o.y)&&exposed(viewer))inside=true;
    const left=max(0,Math.floor((o.x-reach)*2)),right=min(D-1,Math.floor((o.x+reach)*2));
    const top=max(0,Math.floor((o.y-reach)*2)),bottom=min(D-1,Math.floor((o.y+reach)*2));
-   const area={x:o.x,y:o.y,heat,contains};
+   const area={x:o.x,y:o.y,heat,contains,lane};
    for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
     const i=x+y*D,cell=cells[i];
     for(let layer=0;layer<=(cell.lower?1:0);layer++){
@@ -426,7 +472,7 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
     stamp(p,length+1,-.65,.65,.54,heat,(x,y)=>{
      const along=x*dx+y*dy,side=Math.abs(x*dy-y*dx);
      return along>=0&&along<=length&&(tine?Math.abs(side-.75)<=.25:side<.46)
-    })
+    },{dx,dy,tine,length})
    }else{
     const sweep=kind==='pendulum',blast=kind==='bellows';
     const radius=sweep?2.4:blast?5.8:1.1,limit=sweep?.5:blast?.86:.24;
@@ -438,18 +484,37 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
   }
   return touched.length||inside?{marked,inside}:null
  }
- // Blend once even in overlapping volleys. Keep the floor relief visible
- // and give the nearest deadline priority without pulsing the whole scene.
+ // Compare against the final lit floor, including blood and emissive trim.
+ // The floor buffer stores red in its low byte.
+ const linear=Float32Array.from({length:256},(_,i)=>i<=10?i/3294.6:((i/255+.055)/1.055)**2.4);
  function warningPixel(list,x,y,color){
-  let heat=-1;
+  let mark;
   for(let i=0;i<list.length;i++){
    const a=list[i];
-   if(a.heat>heat&&a.contains(x-a.x,y-a.y))heat=a.heat
+   if((!mark||a.heat>mark.heat)&&a.contains(x-a.x,y-a.y))mark=a
   }
-  if(heat<0)return color;
-  const amount=.24+.19*heat,keep=1-amount;
+  if(!mark)return color;
+  const {heat,lane}=mark;
+  if(lane){
+   // Outline both sides of each prong. A stepped arrow travels inside
+   // the actual hit strip so the safe gap stays completely unpainted.
+   const {dx,dy,tine,length}=lane,u=x-mark.x,v=y-mark.y;
+   const along=u*dx+v*dy,b=Math.abs(Math.abs(u*dy-v*dx)-(tine?.75:0));
+   const edge=min(along,length-along,(tine?.25:.46)-b);
+   if(edge<.045)return 0xff211005;
+   if(edge<.10)return 0xfffeffff;
+   const phase=(along+b*.92)*1.55-Math.floor(heat*10)/5;
+   const stripe=phase-Math.floor(phase);
+   return stripe<.23?0xff3b1706:stripe<.43?0xffbaffff:tine?0xffffed24:0xff37acff
+  }
+  // Alternate broad hot and dark stripes. Flip their contrast against
+  // bright surfaces so the pattern survives both snow and dark stone.
+  const light=.2126*linear[color&255]+.7152*linear[color>>8&255]+.0722*linear[color>>16&255];
+  const stripe=((Math.floor((x+y)*6)+Math.floor(heat*6))&3)===0;
+  if(stripe)return light>.17?0xff170721:0xff9cf6ff;
+  const amount=.39+.22*heat,keep=1-amount;
   return 0xff000000|((color&255)*keep+255*amount)|
-   ((((color>>8)&255)*keep+31*amount)<<8)|((((color>>16)&255)*keep+52*amount)<<16)
+   ((((color>>8)&255)*keep+57*amount)<<8)|((((color>>16)&255)*keep+24*amount)<<16)
  }
  function groundAlert(g,x,y){
   // Keep the underfoot warning distinct from directional hit arrows.
@@ -548,6 +613,6 @@ export function createPowerEffects(surface,powers,{prism,skirmisherCharge,laserF
    }
   }
  }
- return {groundWarnings,warningPixel,groundAlert,marks,aura,cloak,overlay,windup,shotTrail,drawTrail,projectWave,projectLaser,projectFire,projectStomp,cinder,slamFlame,
+ return {groundWarnings,warningPixel,groundAlert,marks,aura,cloak,overlay,windup,shotTrail,drawTrail,projectWave,projectParallax,projectLaser,projectFire,projectStomp,cinder,slamFlame,
   plasmaFrame,filaments,plasmaBurst}
 }

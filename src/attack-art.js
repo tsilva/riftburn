@@ -185,6 +185,16 @@ export function attackArt(surface){
   if(abs(r-9-i*2)<1&&abs(u-v)<4)return '#b396ff';
   return r+grain<14?'#992aff99':r<21?'#8424ff40':null
  }));
+ // Four sight marks close over the rifle lens. Hold the last cel at lock.
+ const parallaxSight=loop(i=>sprite(48,48,(x,y)=>{
+  const r=hypot(x,y),u=max(abs(x),abs(y)),v=min(abs(x),abs(y));
+  const mark=20-i,core=2+i*.45;
+  if(r<core)return '#efffff';
+  if(r<core+2||abs(u-mark)<1.5&&v<3)return '#4efbff';
+  if(abs(u-mark)<2.5&&v<4)return '#06223c';
+  if(i===7&&v<1&&u<20)return '#bfffff';
+  return r<10?'#00cbff99':r<16?'#087aff44':null
+ }));
  const steam=jet(['#536482','#849db9','#accee1','#d1edff','#efffff'],true);
  // The axis follows the shot. Use fixed exposures for the body, with
  // the end cap hiding more of the cylinder as it turns towards us.
@@ -213,5 +223,5 @@ export function attackArt(surface){
  }
  return {iceShard:frost(shard(4),0),spires,
   crescent:crescent.map((blade,i)=>frost(blade,i?-1:1)),sun,fireball,
-  nozzle,torch,steam,prism,rocketNose,rocketMotor,drawRocket}
+  nozzle,torch,steam,prism,parallaxSight,rocketNose,rocketMotor,drawRocket}
 }

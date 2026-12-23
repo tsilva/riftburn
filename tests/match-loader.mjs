@@ -226,6 +226,28 @@ test('touch rendering responds to sustained combat without chasing isolated stal
  assert.equal(fast.value,1)
 });
 
+test('fighter masks preserve holes under bridges without drawing across the slab',async()=>{
+ const {depthLookup}=await import('../src/render-scale.js');
+ const w=89,h=65;
+ for(const scale of [1,.55,.3,.15]){
+  const width=Math.round(w*scale),height=Math.round(h*scale);
+  const depth=Float32Array.from({length:width*height},(_,i)=>{
+   const x=i%width,y=Math.floor(i/width);
+   return x<3||y===3||y>=height-2||x%4===0&&y===6?2:10
+  });
+  const lookup=depthLookup(depth,width,height,w,h);
+  const mask=new Uint8Array(w*h);
+  const g={save(){},beginPath(){},rect(x,y,width,height){
+   for(let i=y;i<y+height;i++)mask.fill(1,i*w+x,i*w+x+width)
+  }};
+  assert(!lookup.clipActor(g,2,w-3,1,h-1,11));
+  assert(lookup.clipActor(g,2,w-3,1,h-1,5));
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   assert.equal(!!mask[y*w+x],x>=2&&x<w-3&&y>=1&&y<h-1&&lookup(x,y)>=5)
+  }
+ }
+});
+
 test('depth follows the visible world through odd sizes and partial cover',async()=>{
  const {depthLookup}=await import('../src/render-scale.js');
  const {badgeAnchor}=await import('../src/badges.js');

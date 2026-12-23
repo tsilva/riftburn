@@ -1,3 +1,46 @@
+// Both ends of these moves are open. A point-only test misses the wall.
+require('./simulation.cjs')(`
+ for(let id=0;id<layouts.length;id++){
+  startMatch(id);
+  const enemy=players[1];players=[enemy];
+  let corners=0,walls=0;
+  for(let i=2;i<N-2;i++)for(let j=2;j<N-2;j++){
+   if(!wall(i,j)||wall(i-1,j))continue;
+   const top=surfaceZ(i+.5,j+.5);
+   if(!wall(i+1,j)&&ground(i-.5,j+.5)===ground(i+1.5,j+.5)){
+    const start={x:i-.5,y:j+.5,z:ground(i-.5,j+.5)};
+    Object.assign(enemy,start,{peer:'',air:false});
+    move(enemy,2,0);
+    assert(enemy.x<i-playerRadius&&free(enemy.x,enemy.y));
+    assert(!wallPath(start,i+1.5,start.y,top-.01));
+    assert(wallPath(start,i+1.5,start.y,top+.01));
+    walls++
+   }
+   if(wall(i-1,j-1)||wall(i,j-1))continue;
+   const x=i-playerRadius,y=j-playerRadius,z=ground(x,y);
+   if(z!==ground(i+.5,j-.5)||z!==ground(i-.5,j+.5)||top<=z+.181)continue;
+   const start={x:x+.13,y:y-.07,z},end={x:x-.07,y:y+.13,z};
+   assert(free(start.x,start.y)&&free(end.x,end.y)&&!free(x+.03,y+.03));
+   assert(!wallPath(start,end.x,end.y)&&!wallPath(end,start.x,start.y));
+   assert(wallPath({x:x+.07,y:y-.13},x-.13,y+.07),'A near miss should stay clear');
+   for(const peer of ['','pilot:0:1']){
+    Object.assign(enemy,start,{peer,air:false});
+    move(enemy,-.2,.2);
+    assert(wallPath(start,enemy.x,enemy.y),'Diagonal corner cut on '+layouts[id].name);
+    assert(enemy.x<start.x,'Keep sliding on the open axis')
+   }
+   if(id===1){
+    Object.assign(enemy,start,{peer:'',id:ravagerId,angle:3*Math.PI/4,strike:{kind:'tusk',age:.1}});
+    advanceStrike(enemy,Math.SQRT2*.2/8);
+    assert(!enemy.strike&&enemy.stagger>clock&&dist(start,enemy)===0)
+   }
+   corners++
+  }
+  assert(corners&&walls,layouts[id].name)
+ }
+ console.log('Monsters, AI pilots and rams respect swept wall corners and roof clearance on every map')
+`);
+
 require('./simulation.cjs')(`
  startMatch();
  const [pilot,ravager,bastion,veil]=players;

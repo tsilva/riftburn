@@ -701,7 +701,10 @@ function lightCombat(m,heights){
    if(d)add({x:p.x+d*cos(p.angle),y:p.y+d*sin(p.angle),z:p.z+.54+d*slope},cyan,155);
    continue
   }
-  if(p.laser&&!p.dead)add(p,violet,65+135*clamp(1-(p.laser.at-clock)/skirmisherCharge),p.z+.54);
+  if(p.laser&&!p.dead){
+   const parallax=layouts[mapId].theme===5;
+   add(p,parallax?cyan:violet,65+135*clamp(1-(p.laser.at-clock)/(parallax?.75:skirmisherCharge)),p.z+.54)
+  }
   if(p.strike&&!p.dead){
    const {kind,age}=p.strike;
    if(kind==='wick'||kind==='bellows'||kind==='piston')add(p,ember,age<0?88:148,p.z+.4)
@@ -2532,7 +2535,11 @@ const arena={
  }
 };
 // Keep targeting, hits and power ownership on the accepted player objects.
-const renderPose=p=>room?.motion?.pose(p)??p;
+function renderPose(p){
+ const pose=room?.motion?.pose(p)??p;
+ // A straight interpolation between two legal snapshots can cross a corner.
+ return pose!==p&&!wallPath(p,pose.x,pose.y,min(p.z,pose.z)+.001)?p:pose
+}
 function arenaWaiting(){
  return !!room&&(!room.ready||nextIn>0)
 }
@@ -3269,6 +3276,22 @@ function sight(a,b,offset=.54){
  return true
 }
 function free(x,y,r=playerRadius,tiles=map){return !(wall(x-r,y-r,tiles)||wall(x+r,y-r,tiles)||wall(x-r,y+r,tiles)||wall(x+r,y+r,tiles))}
+// Sweep the same square footprint used by free(). The bounding box tests
+// both grid axes. The perpendicular separates near misses at tile corners.
+function wallPath(p,x,y,feet=-Infinity){
+ const dx=x-p.x,dy=y-p.y,r=playerRadius;
+ const extent=(.5+r)*(abs(dx)+abs(dy));
+ for(let j=floor(min(p.y,y)-r);j<=floor(max(p.y,y)+r);j++){
+  for(let i=floor(min(p.x,x)-r);i<=floor(max(p.x,x)+r);i++){
+   if(!wall(i,j)||abs((i+.5-p.x)*dy-(j+.5-p.y)*dx)>extent)continue;
+   if(feet===-Infinity||surfaceZ(i+.5,j+.5)>feet)return false
+  }
+ }
+ return true
+}
+function ramClear(p,x,y){
+ return wallPath(p,x,y)&&standingZ(x,y,activeLevel,playerRadius,p.z+.181)<=p.z+.181&&headroom(x,y,p.z)>=p.z
+}
 function move(p,dx,dy,guardEdge=false,actors=players){
  if(!p.finish&&chilled(p)){dx*=frostSpeed;dy*=frostSpeed}
  for(let q of actors)if(p.slot!==q.slot&&!q.dead&&abs(p.z-q.z)<.87){
@@ -3283,14 +3306,22 @@ function move(p,dx,dy,guardEdge=false,actors=players){
   if(p.hook?.fixed&&!p.hook.tow&&roof<p.hook.z&&headroom(p.x,p.y,p.z)>=p.hook.z)return false;
   return floorZ<=ceiling&&max(p.z,floorZ)<=roof+.0001
  }
- if(human(p)){
+ const pilot=human(p);
+ if(pilot&&!aiPilot(p)){
   const x=clamp(p.x+dx,.24,N-.24),y=clamp(p.y+dy,.24,N-.24);
   if(fits(x,p.y))p.x=x;
   if(fits(p.x,y))p.y=y;
   return
  }
- if(free(p.x+dx,p.y)&&fits(p.x+dx,p.y))p.x+=dx;
- if(free(p.x,p.y+dy)&&fits(p.x,p.y+dy))p.y+=dy
+ // Keep the walkable half-tile surfaces in the path even on a long tick.
+ // Slide on one axis when taking both would cut across masonry.
+ const steps=Math.ceil(max(abs(dx),abs(dy))/.24),feet=pilot?ceiling:-Infinity;
+ for(let i=0;i<steps;i++){
+  const x=clamp(p.x+dx/steps,.24,N-.24),y=clamp(p.y+dy/steps,.24,N-.24);
+  const nextX=dx&&(pilot||free(x,p.y))&&fits(x,p.y)?x:p.x;
+  if(dy&&(pilot||free(nextX,y))&&fits(nextX,y)&&(nextX===p.x||wallPath(p,nextX,y,feet)))p.y=y;
+  p.x=nextX
+ }
 }
 // A drop is a one-way edge. Bake directed neighbors once per map and reuse
 // the two search buffers for each bot instead of sampling every tread again.
@@ -3652,7 +3683,7 @@ function advanceStrike(p,dt){
  }else if(kind==='tusk'){
   const stride=step*8*(chilled(p)?frostSpeed:1),x=p.x+stride*dx,y=p.y+stride*dy;
   // A committed ram must never slide along the wall or turn to reacquire.
-  if(!free(x,y)||standingZ(x,y,activeLevel,playerRadius,p.z+.181)>p.z+.181||headroom(x,y,p.z)<p.z){
+  if(!ramClear(p,x,y)){
    p.stagger=clock+1.05;p.strike=null;p.rush=0;finishRush(p);
    sound('crush',.8,p);return
   }
@@ -3791,13 +3822,7 @@ function impBrain(p,dt){
 // Stay above the six-unit clearance plane until the entire approach is
 // clear. The same airborne representation carries Sky Lift players online.
 function clearApproach(p,t,d){
- if(d>10||!free(p.x,p.y))return false;
- const steps=Math.ceil(d*5);
- for(let i=1;i<=steps;i++){
-  const u=i/steps;
-  if(!free(p.x+(t.x-p.x)*u,p.y+(t.y-p.y)*u))return false
- }
- return true
+ return d<=10&&wallPath(p,t.x,t.y)
 }
 // Aim for a firing lane instead of hovering directly over a roof camper.
 // Check the approach side first, then alternate left and right around cover.
@@ -3850,7 +3875,7 @@ function flyBastion(p,dt){
   const groundZ=standingZ(x,y,activeLevel,playerRadius,p.z);
   const height=gap<.25?lane.z:max(6.6,lane.z);
   const z=min(p.z+clamp(height-p.z,-climb,climb),headroom(p.x,p.y,p.z));
-  if(z>=groundZ&&headroom(x,y,p.z)>=height){p.x=x;p.y=y}
+  if(z>=groundZ&&headroom(x,y,p.z)>=height&&wallPath(p,x,y,max(z,p.z))){p.x=x;p.y=y}
   p.z=max(z,standingZ(p.x,p.y,activeLevel,playerRadius,p.z));
   if(gap<.5)gunshipFire(p,t,0);
   return
@@ -3880,11 +3905,12 @@ function flyBastion(p,dt){
  const retreat=step<0;
  const allowed=!retreat||open&&floorZ<=t.z+.7&&sight({x,y,z:p.z,lift:3},t);
  const hover=(allowed?floorZ:standingZ(p.x,p.y,activeLevel,playerRadius,p.z))+.38+.06*sin(p.anim*.6);
- const blockedByDeck=clear&&headroom(x,y,p.z)<t.z+.28;
- const goal=clear&&!blockedByDeck&&(open||!allowed)?max(hover,t.z+.28):max(6.6,t.z);
+ // Climb before crossing a wall and descend only after clearing its rim.
+ const blocked=clear&&(headroom(x,y,p.z)<t.z+.28||!wallPath(p,x,y,max(p.z,hover)));
+ const goal=clear&&!blocked&&(open||!allowed)?max(hover,t.z+.28):max(6.6,t.z);
  const climb=7*dt*speed;
  const z=clamp(p.z+clamp(goal-p.z,-climb,climb),-1.44,min(13.8,headroom(p.x,p.y,p.z)));
- if(allowed&&(z>=6||open&&floorZ<=z&&z<=headroom(x,y,p.z))){p.x=x;p.y=y}
+ if(allowed&&(z>=6||open)&&floorZ<=z&&z<=headroom(x,y,p.z)&&wallPath(p,x,y,max(z,p.z))){p.x=x;p.y=y}
  p.z=max(z,standingZ(p.x,p.y,activeLevel,playerRadius,p.z));
  gunshipFire(p,t,step>0?approach:0)
 }
@@ -5387,8 +5413,9 @@ function projectStrike(p,segment,project,compact){
   let last;
   for(let i=0;i<=30;i++){
    const {x,y}=at(i*.1,edge);
-   if(blocksShot(x,y,z+.12))break;
-   last=segment(last,x,y,z+.025,'#ff3344',age<0?.04:.085,1)
+   const floorZ=surfaceZ(x,y,activeLevel,z+.65);
+   if(abs(floorZ-z)>=.65||!sight(p,{x,y,z:floorZ})){last=null;continue}
+   last=segment(last,x,y,floorZ+.035,'#24edff',age<0?.046:.085,1,'#fffeba')
   }
  }
  // The attack poses already include the claws, jaws, gauntlets and horns.
@@ -5709,7 +5736,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   if(p.dead||p.strike?.kind!=='tusk'||p.strike.age>=0)continue;
   const [wind,duration]=attacks.tusk;
   const slow=clamp((p.frostUntil??0)-clock+p.strike.age,0,duration);
-  (lanes??=[]).push(layout.art.tuskLane(p,wind,8*(duration-slow*(1-frostSpeed)),chargeClear));
+  (lanes??=[]).push(layout.art.tuskLane(p,wind,8*(duration-slow*(1-frostSpeed)),(x,y)=>ramClear(p,x,y)));
   dynamic=true
  }
  const danger=warmCells||arenaWaiting()?null:powerArt.groundWarnings(zones,players,m,hazards,attacks,cells,D,sight);
@@ -6265,7 +6292,8 @@ function renderView(m,look,quality,preparedCells,preview=false){
   const blast=charged&&inBlast(m,q);
   if(blast)close=true;
   const pose=renderPose(q);
-  project(pose,pose.z+height*.5+hover,height,sprite,{q,blast,aspect:q.peer?modelAspect:undefined,shadow:true})
+  project(pose,pose.z+height*.5+hover,height,sprite,{q,blast,aspect:q.peer?modelAspect:undefined,shadow:true});
+  if(meridian&&q.laser)powerArt.projectParallax(q,segment,project,clock,pose,sprite,height,{viewX,viewY,eye,cs,sn,c,s})
  }
  const beatTime=floor(clock*12)/12;
  if(powerDrop?.x!=null){
@@ -6331,7 +6359,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   return segment(last,x,y,z,tint,width,alpha,core,true)
  }
  for(const p of players)if(!p.dead){
-  if(p.laser)powerArt.projectLaser(p,segment,project,clock,meridian?'#4efbff':orchard?'#d8ff3b':mint?'#ffe442':undefined,orchard);
+  if(p.laser&&!meridian)powerArt.projectLaser(p,segment,project,clock,orchard?'#d8ff3b':mint?'#ffe442':undefined,orchard);
   if(p.torch)projectTorch(p,segment,project,quality<.4);
   if(p.strike)projectStrike(p,warningLine,project,quality<.4)
  }
@@ -6404,10 +6432,10 @@ function renderView(m,look,quality,preparedCells,preview=false){
   const {last,tint,alpha,core}=stroke,size=clamp(s,.7,5);
   g.globalAlpha=alpha;
   if(stroke.warning){
-   const width=clamp(s,1.9,3.8);
-   line(X,Y,last.X,last.Y,'#200c19',width+2);
+   const width=clamp(s,2.6,4);
+   line(X,Y,last.X,last.Y,'#120d1d',width+2.5);
    line(X,Y,last.X,last.Y,tint,width);
-   if(width>=2.4)line(X,Y,last.X,last.Y,core,1);
+   line(X,Y,last.X,last.Y,core,1);
    g.globalAlpha=1;
    continue
   }
@@ -6437,8 +6465,9 @@ function renderView(m,look,quality,preparedCells,preview=false){
  if(y0>=y2)continue;
  // Skip hidden sprites before touching the canvas. Adjacent columns
  // sharing a depth texel have the same silhouette even at steep pitch.
- let start=l,last=depthAt.bottom(l,y0,y2,d),visible=false,clip=true;
- for(let i=depthAt.ends[l];;i=depthAt.ends[i]){
+ let visible=false,clip=true;
+ if(q||rift||corpse)visible=depthAt.clipActor(g,l,r,y0,y2,d);
+ else for(let start=l,last=depthAt.bottom(l,y0,y2,d),i=depthAt.ends[l];;i=depthAt.ends[i]){
   const end=i>=r,b=end?y0:depthAt.bottom(i,y0,y2,d);
   if(last!==b){
    if(last>y0){
@@ -6446,7 +6475,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
      g.save();visible=true;
      // A plain image wholly in view needs no extra clipping path. Keep
      // masks for effects, shadows and anything crossing a depth boundary.
-     clip=!(end&&start===l&&last===y2&&!aura&&!shadow&&!q&&!rift&&!img?.flip);
+     clip=!(end&&start===l&&last===y2&&!aura&&!shadow&&!img?.flip);
      if(clip)g.beginPath()
     }
     if(clip)g.rect(start,y0,min(i,r)-start,last-y0)
@@ -7652,7 +7681,7 @@ const match=matchLoader(async()=>{
  portals=gatePixels;
  await yieldPaint();
  ({plates,fieldArt}=scenery.launchArt(launchSheet,surface,lifts));
- powerArt=visuals.createPowerEffects(surface,powers,{prism:items.prism,skirmisherCharge,laserFade});
+ powerArt=visuals.createPowerEffects(surface,powers,{prism:items.prism,parallaxSight:items.parallaxSight,skirmisherCharge,laserFade});
  ({equipArt,pickupFrames}=renderer);
  collectibles=renderer.collectibleArt(surface,sheet,ammoColors,powers,supplyColors);
  drawWeapon=renderer.createWeaponView(surface,collectibles,bronze,powerArt.slamFlame);

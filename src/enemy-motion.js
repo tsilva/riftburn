@@ -64,6 +64,11 @@ export function chestDrop(column,pose){
 export function poseEnemy(img,id,pixels,scratch){
  const {width:w,height:h,tier,yaw,frame}=img;
  const out=new Uint32Array(pixels.buffer,pixels.byteOffset,w*h),src=scratch.source;
+ // Parallax's frontal paintings include a sideways gold muzzle flash.
+ // Stop at the barrel so the projected shot supplies the only flash.
+ if(id===5&&tier===3&&!img.column&&(frame===11||frame===12)){
+  for(let y=22;y<73;y++)out.fill(0,y*w+106,(y+1)*w)
+ }
  const flying=tier===4||id===1&&tier===3;
  // The four stride drawings alternate with a boot or claw lifting
  // in front of the ankle. Hold the opposite sole on its painted row.
