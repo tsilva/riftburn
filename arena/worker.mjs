@@ -232,6 +232,8 @@ async function connect(request,rooms,url){
     query.set('watch',params.get('watch')==='1'?'1':'0');
     query.set('join','1');
   }
+  if(params.get('resume')==='1'&&(!friends||query.get('action')==='join'&&query.get('watch')==='0'))
+    query.set('resume','1');
   const path=friends?'friends':'match';
   return host(rooms).fetch('https://arena.internal/'+path+'?'+query,{headers});
 }
@@ -239,8 +241,10 @@ async function connect(request,rooms,url){
 // The input channel reuses one RPC session. Closing this target must
 // never evict a player or interrupt the room's snapshot stream.
 class Controls extends RpcTarget {
-  constructor(room,id){super();this.room=room;this.id=id}
-  input(data){return this.room.control(this.id,data,true)}
+  constructor(room,id,key){super();this.room=room;this.id=id;this.key=key}
+  input(data){
+    return this.room.clients.get(this.id)?.key===this.key&&this.room.control(this.id,data,true)
+  }
 }
 
 function inputs(rooms){
@@ -488,10 +492,31 @@ export class Crucible extends DurableObject {
     this.floor=floor;
     return floor;
   }
+  // Reclaim before matchmaking, even if the room has since filled up.
+  // Only the original browser gets the capability, in a private frame.
+  resume(params,protocol){
+    const [client,ws]=Object.values(new WebSocketPair());
+    ws.accept();
+    let pending=true;
+    const timer=setTimeout(()=>{pending=false;ws.close(4000)},5000);
+    const cancel=()=>{pending=false;clearTimeout(timer)};
+    ws.addEventListener('close',cancel);
+    ws.addEventListener('error',cancel);
+    ws.addEventListener('message',({data})=>{
+      if(!pending)return;
+      cancel();
+      const room=typeof data==='string'&&data.length===38&&this.rooms.get(data[0]);
+      if(room&&room.resume(data,ws,params,protocol))return;
+      ws.send('{"resume":false}');ws.close(4001)
+    },{once:true});
+    ws.send('{"resume":true}');
+    return new Response(null,{status:101,webSocket:client,headers:protocol?{'Sec-WebSocket-Protocol':protocol}:{}})
+  }
   fetch(request){
     const {pathname,searchParams}=new URL(request.url);
     let seat,protocol;
     if(pathname==='/match'){
+      if(searchParams.get('resume')==='1')return this.resume(searchParams);
       seat=this.publicSeat();
       if(!seat)return full();
     }else if(pathname==='/friends'){
@@ -499,6 +524,7 @@ export class Crucible extends DurableObject {
       const watch=searchParams.get('watch')==='1',action=searchParams.get('action');
       if(!watch&&action!=='join'&&!allowCreate(this.creates,request.headers.get('X-Creator-IP')))
         return full('RATE LIMITED',protocol);
+      if(protocol&&!watch&&action==='join'&&searchParams.get('resume')==='1')return this.resume(searchParams,protocol);
       seat=this.findSeat(protocol,watch,action);
       if(seat.reason)return full(seat.reason,protocol);
     }else return new Response(null,{status:404});
@@ -611,6 +637,7 @@ class Arena {
     const c=this.clients.get(id);
     if(!c||c.ws||Date.now()-c.last>5000)return null;
     c.ws=ws;c.key=c.watch?undefined:c.room+':'+crypto.randomUUID();
+    if(!c.watch)c.resume=c.room+':'+crypto.randomUUID();
     c.pending=pending&&!c.watch;c.suit=suit;c.sequence=0;c.delivered=c.last=Date.now();
     if(!pending)this.admit(c);
     return c.key??true;
@@ -625,9 +652,24 @@ class Arena {
   }
   attachInput(key){
     for(const c of this.clients.values()){
-      if(c.ws&&!c.pending&&c.key&&c.key===key)return new Controls(this,c.id);
+      if(c.ws&&!c.pending&&c.key&&c.key===key)return new Controls(this,c.id,key);
     }
     return null;
+  }
+  resume(token,ws,params,protocol){
+    for(const c of this.clients.values()){
+      if(!c.ws||c.pending||c.watch||!c.resume||c.resume!==token||Date.now()-c.last>22000||
+         (c.privateMatch?this.invite!==protocol:!!protocol))continue;
+      // Retain the player, score and room membership. Fence off both old
+      // channels before closing the previous socket, including its callbacks.
+      const old=c.ws;
+      c.ws=ws;c.key=c.room+':'+crypto.randomUUID();c.sequence=0;
+      c.last=c.delivered=Date.now();
+      try{old.close(1000)}catch{}
+      this.listen(c.id,ws,params,true);
+      return true
+    }
+    return false
   }
   play(id,params,protocol){
     const [client,ws]=Object.values(new WebSocketPair());
@@ -635,8 +677,14 @@ class Arena {
     const key=this.attach(id,ws,params.get('join')==='1',Number.isInteger(suit)&&suit>=0&&suit<avatarCount?suit:0);
     if(!key)return new Response(null,{status:503});
     ws.accept();
+    this.listen(id,ws,params,false);
+    const headers=protocol?{'Sec-WebSocket-Protocol':protocol}:{};
+    return new Response(null,{status:101,webSocket:client,headers});
+  }
+  listen(id,ws,params,resumed){
     let last=-Infinity;
     ws.addEventListener('message',({data})=>{
+      if(this.clients.get(id)?.ws!==ws)return;
       // Only a private creator's first message can include a 100-map pool.
       const seat=this.clients.get(id);
       if(typeof data!=='string'||data.length>(seat?.pending&&seat.creator?512:180))return this.remove(id,4002);
@@ -645,14 +693,15 @@ class Arena {
       if(!seat?.pending)last=now;
       this.control(id,data);
     });
-    for(const event of ['close','error'])ws.addEventListener(event,()=>this.remove(id));
-    const hello={id,input:this.clients.get(id).key};
+    for(const event of ['close','error'])ws.addEventListener(event,()=>{
+      if(this.clients.get(id)?.ws===ws)this.remove(id)
+    });
+    const {key,resume}=this.clients.get(id);
+    const hello={id,input:key,resume,resumed};
     // Compare overlapping connections without exposing the durable ID.
     // This random marker lives only on the current Crucible instance.
     if(params.get('probe')==='host')hello.host=this.host.probeId??=crypto.randomUUID();
     ws.send(JSON.stringify(hello));
-    const headers=protocol?{'Sec-WebSocket-Protocol':protocol}:{};
-    return new Response(null,{status:101,webSocket:client,headers});
   }
   control(id,data,secondary=false){
     const c=this.clients.get(id);

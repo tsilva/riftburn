@@ -24,7 +24,7 @@ Sometimes you’re the only pilot in a public arena. You can still fight monster
 
 AI pilots compete with the same weapons, movement and pickups as you. Both scoreboards show each pilot by nickname.
 
-Online, the game draws other players and AI pilots about 60 milliseconds behind the latest arena timeline to smooth movement, turns and running strides between updates. Your own movement responds immediately. The camera eases small position corrections over 120 milliseconds. Teleports, respawns and large corrections take effect immediately. During a network stall, other pilots hold their last known position until updates resume.
+Online, the game draws other players and AI pilots about 60 milliseconds behind the latest arena timeline to smooth movement, turns and running strides between updates. Your own movement responds immediately. On a delayed connection, the game uses your recent walking inputs to catch up with the arena. The camera eases small position corrections over 120 milliseconds. Teleports, respawns and large corrections take effect immediately. During a network stall, other pilots hold their last known position until updates resume. If the game reconnects automatically while the arena still holds your seat, you keep your place and score.
 
 **High Scores** on the title screen shows the five best rounds across all public arenas. Finish with at least one frag to qualify. Each public nickname keeps its best result. Only frags count. On a tie, the existing record keeps its place. Players who tie in the same round appear in roster order. Only human players can post High Scores. Nicknames are shared, so anyone using the same name can improve its record.
 

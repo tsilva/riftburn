@@ -1254,3 +1254,55 @@ require('./simulation.cjs')(`
  now++;assert.equal(camera(),me);
  console.log('Bunched snapshots correct the simulation immediately and the camera over 120 ms')
 `);
+
+require('./simulation.cjs')(`
+ ${require('node:fs').readFileSync('src/pilot-motion.js','utf8').replace('export ','')}
+ let now=0;
+ const performance={now:()=>now};
+ startMatch();room={ready:true};arena.roster('self',[]);
+ const base=JSON.parse(JSON.stringify(arena.snapshot()));
+ const index=base.p.findIndex(p=>p[1]==='self');
+ const clear=(x,y)=>free(x,y);
+ for(const [latency,bunched,reverse] of [[100],[200],[300],[400],[200,true],[200,true,true]]){
+  const motion=createPilotMotion();room.motion=motion;
+  now=0;
+  const packet=JSON.parse(JSON.stringify(base));
+  const v=packet.p[index][3];v[0]=18;v[1]=2.5;v[2]=0;v[3]=0;
+  const server={...me,peer:'self',x:18,y:2.5,z:0,vx:0,vy:0,angle:0};
+  const at=t=>t>=100&&t<600?1:reverse&&t>=600&&t<900?-1:0;
+  const changes=reverse?[0,100,600,900]:[0,100,600];
+  let seq=0,t=0;
+  packet.ack=packet.p.map(()=>0);
+  me.synced=false;
+  assert(arena.receive('self',packet));
+  // Run the same half-second walk with delayed movement acknowledgments.
+  // The server applies the latest command over the preceding 50 ms tick.
+  const positions=[];
+  for(now=0;now<=1400;now+=10){
+   if(now>0)predict(.01);
+   if(now%50===0){
+    // In the jitter case, delay every third frame until two more queue up.
+    while(t+latency+(bunched&&t%150===0?100:0)<=now){
+     const saved=players;players=[server];
+     for(let i=0;i<5;i++)drive(server,.01,at(t),0,false);
+     players=saved;
+     if(changes.includes(t))seq++;
+     packet.ack[index]=seq;
+     packet.t+=.05;
+     v[0]=quant(server.x);v[15]=quant(server.vx);
+     assert(arena.receive('self',packet));t+=50;
+    }
+    keys.KeyW=at(now)>0;keys.KeyS=at(now)<0;
+    if(changes.includes(now))arena.sent(changes.indexOf(now)+1,arena.controls());
+   }
+   positions.push(motion.camera(me,clear).x-18)
+  }
+  for(let i=11;i<=60;i++)assert(positions[i]>positions[i-1],'Held movement must not reverse or stall');
+  assert(positions[60]>1.95&&positions[60]<2.1);
+  if(reverse){
+   for(let i=68;i<=90;i++)assert(positions[i]<positions[i-1],'Old commands must not undo a reversal');
+  }else assert(Math.abs(positions[80]-2.325)<.04,'Stale movement must not restart a stopped pilot');
+  assert(Math.abs(me.x-server.x)<.01)
+ }
+ console.log('Local walks and stops survive queued updates and 100 to 400 ms command delays')
+`);

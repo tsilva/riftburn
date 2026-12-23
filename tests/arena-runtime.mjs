@@ -154,6 +154,18 @@ try{
   const guest=player(host.created);
   await until(()=>humans(host).includes(guest.id),'Guest missing');
   assert.equal(guest.link.code,host.created);
+  // A network switch can strand the primary while the browser retries.
+  // Suppress its local close so the real host still sees both transports.
+  const abandoned=guest.sockets[0],seat=guest.id;
+  abandoned.close=()=>{};
+  abandoned.onerror();
+  assert(!guest.link.ready);
+  await until(()=>guest.link.ready&&abandoned.readyState===WebSocket.CLOSED,'Seat handoff failed');
+  guest.turn=.42;guest.link.update(1000);
+  await until(()=>host.state.p.some(p=>p[1]===seat&&p[3][3]===.42),'Reclaimed seat ignored input');
+  assert.deepEqual(new Set(humans(host)),new Set([seat,host.id]));
+  assert.equal(guest.id,seat);
+  console.log('Private reconnect replaced the stranded socket and preserved both seats');
   host.link.leave();
   await until(()=>humans(guest).length===1,'Host did not leave');
   const third=player(guest.link.code);

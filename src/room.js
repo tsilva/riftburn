@@ -24,7 +24,7 @@ function needsUpdate(input,previous,elapsed){
 // The primary socket owns the seat and works on its own. Use a separate
 // input session for frequent changes, bounded by work rather than elapsed
 // time. An idle client doesn't need to renew its input connection.
-function inputChannel(primary,key,Socket,deferred,hidden){
+function inputChannel(primary,key,Socket,deferred,hidden,sent){
   let link,active=false,closed=false,retry,handshake,watchdog;
   let count=0,sequence=0,ack=0,latest,failed=0,renewAt=0;
   function reset(){
@@ -65,6 +65,7 @@ function inputChannel(primary,key,Socket,deferred,hidden){
       // on the primary socket until the first gameplay sample.
       if(deferred&&input[2]!==4){deferred=false;open()}
       latest=JSON.stringify([...input,++sequence]);
+      sent?.(sequence,input);
       if(!active||renewAt)return primary.send(latest);
       if(link.readyState!==1||link.bufferedAmount>4096)return fallback();
       try{link.send(latest)}catch{return fallback()}
@@ -91,7 +92,7 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,f
   // Keep the original single-map handshake compatible with older hosts.
   const selection=mapPool?.length===1?{fixedMap:mapPool[0]}:mapPool?{mapPool}:{fixedMap};
   const code=creating?Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>alphabet[b%32]).join(''):invite;
-  let channel;
+  let channel,resume;
   let socket,closed=false,ready=false,label='CONNECTING',failures=0,fullAttempts=0,timer;
   let previous,last=0,sent=0,suspended=false,retryOnReturn=false;
   function retry(ws,reason){
@@ -118,12 +119,12 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,f
     if((failures||fullAttempts)&&api.hidden?.()){retryOnReturn=true;return}
     let ws;
     try{
-      const query='?suit='+api.suit()+(nickname?'&join=1':'');
+      const query='?suit='+api.suit()+(nickname?'&join=1':'')+(resume?'&resume=1':'');
       ws=socket=code?new Socket(endpoint.replace('/ws','/friends')+query+
-        '&action='+(creating?'create':'join'),'riftburn-'+code):new Socket(endpoint+query)
+        '&action='+(creating&&!resume?'create':'join'),'riftburn-'+code):new Socket(endpoint+query)
     }
     catch{return retry(socket,'RECONNECTING')}
-    let self,key;
+    let self,key,resumed,offered=false;
     const timeout=()=>retry(ws,'RECONNECTING');
     timer=setTimeout(timeout,9000);
     ws.onclose=event=>retry(ws,code&&event?.code===4003?'ARENA IDLE':'RECONNECTING');
@@ -138,16 +139,27 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,f
         return retry(ws,code?reason:'ALL ARENAS FULL')
       }
       if(!self){
+        if(resume&&state?.resume===true&&!offered){
+          offered=true;ws.send(resume);return
+        }
+        if(offered&&state?.resume===false){
+          // The old seat was already removed. Follow normal admission.
+          resume=null;socket=null;clearTimeout(timer);
+          try{ws.close()}catch{}
+          open();return
+        }
         if(typeof state?.id!=='string'||!state.id)return timeout();
         self=state.id;
         key=state.input;
-        if(nickname)ws.send(JSON.stringify({nickname,random,color,impSeats:true,...(creating&&{...selection,duration})}));
+        resumed=offered&&state.resumed===true;
+        resume=typeof state.resume==='string'?state.resume:null;
+        if(nickname&&!resumed)ws.send(JSON.stringify({nickname,random,color,impSeats:true,...(creating&&{...selection,duration})}));
         return;
       }
-      if(!api.receive(self,state))return;
+      if(!api.receive(self,state,resumed&&!ready))return;
       if(!ready){
         previous=null;last=sent=-Infinity;suspended=false;
-        if(typeof key==='string')channel=inputChannel(ws,key,Socket,creating,api.hidden);
+        if(typeof key==='string')channel=inputChannel(ws,key,Socket,creating,api.hidden,api.sent);
       }
       if(channel)channel.confirm(state.ack?.[state.p.findIndex(row=>row[1]===self)]);
       ready=true;failures=fullAttempts=0;

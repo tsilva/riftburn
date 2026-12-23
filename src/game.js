@@ -1446,8 +1446,7 @@ function traverse(p,tile,dx=p.vx,dy=p.vy){
 function walkSpeed(p){
  return p.air||p.dead?0:hypot(p.vx,p.vy)
 }
-function drive(p,dt,f,l,sprint){
- if(p.pound)return;
+function steer(p,dt,f,l,sprint){
  const lift=lifts[p.lift];
  const speed=(hasPower(p,'HASTE')?2:1)*(p.speedUntil>clock?1.38:heatBonus(p)>=50?1.14:1)*(lift?(sprint&&p.lift===3?14:lift.carry):sprint?6.6:4.65)/max(1,hypot(f,l));
  // Turning the camera alone does not turn the jump. Coast when released.
@@ -1463,6 +1462,10 @@ function drive(p,dt,f,l,sprint){
  const k=1-Math.exp(-drag*dt);
  p.vx+=(wantX-p.vx)*k;
  p.vy+=(wantY-p.vy)*k;
+}
+function drive(p,dt,f,l,sprint){
+ if(p.pound)return;
+ steer(p,dt,f,l,sprint);
  if(p.hook&&pull(p,dt))return;
  const x=p.x,y=p.y,before=floor(x)+floor(y)*N;
  // Add a short horizontal impulse without changing the existing jump arc.
@@ -1659,6 +1662,7 @@ const arena={
    if(p.killedBy&&!players.includes(p.killedBy))p.killedBy=null
   }
  },
+ sent(sequence,input){room?.motion?.sent(sequence,input)},
  controls(){
   // Older arenas reject the entire movement and fire command above this range.
   const pitch=canAimSteep?look:clamp(look,-.52,.4);
@@ -1839,7 +1843,7 @@ const arena={
     rails:rails.map(r=>[r.owner.slot,r.x,r.y,r.z,r.dx,r.dy,r.slope,r.range,r.age].map(quant)),
     f:feed.map(h=>[h.p.slot,h.q.slot,quant(h.t)])}
  },
- receive(self,s){
+ receive(self,s,reconnected=false){
   const id=s?.m??0,duration=s?.duration??roundSeconds,wait=s?.nextIn??0;
   const left=s?.remaining??s?.left??duration;
   if(!Number.isInteger(id)||id<0||id>=layouts.length||
@@ -2259,7 +2263,7 @@ const arena={
     event={kind,until}
    }
   }
-  const first=me.peer!==self||me.slot!==local.slot||roundId!==s.r||activeLevel!==level||!me.synced;
+  const first=reconnected||me.peer!==self||me.slot!==local.slot||roundId!==s.r||activeLevel!==level||!me.synced;
   if(room){room.fixedMap=s.fixedMap;room.upNext=s.upNext;room.duration=duration}
   if(first){
    lostLife();
@@ -2294,6 +2298,10 @@ const arena={
     else local.dash=me.dash
    }
    if(local.markerLeft)hit=local.markerLeft;
+   if(Array.isArray(s.ack)&&!wait&&!ended&&local.deaths===me.deaths&&!raised.has(local.slot)&&
+      ordinaryWalk(local,s.t)&&ordinaryWalk(me,clock)&&event?.holder!==local&&!holdsPower(me)){
+    room?.motion?.replay(s.ack[next.indexOf(local)],s.t,local,replayWalk,next)
+   }
    if(!local.finish&&!local.pound&&!raised.has(local.slot)&&free(me.x,me.y)&&local.lift!==3&&me.lift!==3&&dist(me,local)<1.1){
     const x=local.x+.55*(me.x-local.x),y=local.y+.55*(me.y-local.y);
     if(local.z<=headroom(x,y,local.z,level)&&standingZ(x,y,level,playerRadius,local.z)<=local.z+.181){
@@ -2535,6 +2543,19 @@ function requestDash(){
  if(arenaWaiting()||winner||!me?.air)return;
  const f=+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown),l=+!!keys.KeyD-!!keys.KeyA;
  if(airDash(me,f,l,me.angle)&&room)dashPressed=true
+}
+function ordinaryWalk(p,time){
+ return !p.dead&&!p.air&&!p.lift&&!p.boost&&!p.dash&&!p.hook&&!p.finish&&!p.pound&&!p.grappleExit&&
+  !(p.glide>time||p.carryUntil>time||p.frostUntil>time||p.speedUntil>time)&&hypot(p.vx,p.vy)<8
+}
+// Replay only the horizontal part of drive against the incoming roster.
+// Leave stairs, portals, jumps, impacts and pickups to normal prediction.
+function replayWalk(p,dt,command,actors){
+ p.angle=command.yaw;
+ steer(p,dt,command.forward,command.strafe,command.sprint);
+ // The copy stands in for the local seat during collision checks.
+ move(p,p.vx*dt,p.vy*dt,false,actors);
+ return !travel[floor(p.x)+N*floor(p.y)]&&abs(standingZ(p.x,p.y,activeLevel,playerRadius,p.z+.181)-p.z)<.002
 }
 function predict(dt){
  advanceRocketBursts(dt);
@@ -3248,9 +3269,9 @@ function sight(a,b,offset=.54){
  return true
 }
 function free(x,y,r=playerRadius,tiles=map){return !(wall(x-r,y-r,tiles)||wall(x+r,y-r,tiles)||wall(x-r,y+r,tiles)||wall(x+r,y+r,tiles))}
-function move(p,dx,dy,guardEdge=false){
+function move(p,dx,dy,guardEdge=false,actors=players){
  if(!p.finish&&chilled(p)){dx*=frostSpeed;dy*=frostSpeed}
- for(let q of players)if(p!==q&&!q.dead&&abs(p.z-q.z)<.87){
+ for(let q of actors)if(p.slot!==q.slot&&!q.dead&&abs(p.z-q.z)<.87){
  let d=dist(q,p);if(d>0&&d<.62){let f=(.62-d)*.13/d;dx+=(p.x-q.x)*f;dy+=(p.y-q.y)*f}
  }
  const ceiling=p.z+(p.air?.001:.181);

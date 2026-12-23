@@ -7,7 +7,42 @@ export function createPilotMotion(){
  // jump introduced by replacing that player, then let the view catch up.
  const settle=.12;
  let pilot,dx=0,dy=0,dz=0,until=0;
- function resetCamera(){pilot=null;until=0}
+ // Match the server's input acknowledgment to the local time of the
+ // command. Reconstruct only ordinary walking, never button actions.
+ const pending=[];
+ let confirmed;
+ function sent(sequence,input,now=performance.now()/1000){
+  const [forward,strafe,flags,yaw]=input;
+  pending.push({sequence,at:now,forward,strafe,sprint:flags&1,yaw});
+  if(pending.length>16)pending.shift()
+ }
+ function replay(ack,time,player,step,actors,now=performance.now()/1000){
+  if(!Number.isSafeInteger(ack)||ack<0)return;
+  while(pending.length&&pending[0].sequence<=ack){
+   confirmed=pending.shift();
+   // The first snapshot already applied this command for one tick.
+   confirmed.through=time-Math.min(.05,Math.max(0,time-lastTime))
+  }
+  if(confirmed&&confirmed.sequence!==ack)return;
+  let at=confirmed?confirmed.at+time-confirmed.through:now;
+  if(pending.length)at=Math.min(at,pending[0].at);
+  if(!(at<now)||now-at>.85)return;
+  // Bound the work without dropping a whole walk on a jitter spike.
+  at=Math.max(at,now-.35);
+  const pose={...player};
+  let command=confirmed;
+  for(let i=0;i<=pending.length;i++){
+   const end=pending[i]?.at??now;
+   while(command&&end-at>1e-8){
+    const dt=Math.min(end-at,1/90);
+    if(!step(pose,dt,command,actors))return;
+    at+=dt
+   }
+   at=Math.max(at,end);command=pending[i]
+  }
+  player.x=pose.x;player.y=pose.y;player.vx=pose.vx;player.vy=pose.vy
+ }
+ function resetCamera(){pilot=null;until=0;pending.length=0;confirmed=null}
  function correct(p,reset,now){
   const old=pilot;
   pilot=p;
@@ -48,6 +83,7 @@ export function createPilotMotion(){
   return {x,y,z}
  }
  function receive(players,local,time,reset,now=performance.now()/1000){
+  if(reset||local?.dead||pilot?.deaths!==local?.deaths)resetCamera();
   correct(local,reset,now);
   const gap=time-lastTime;
   if(reset||lastTime==null||gap<=0||gap>.2||now-lastArrival>.2){
@@ -116,5 +152,5 @@ export function createPilotMotion(){
   const track=tracks.get(p.slot);
   return track?.player===p?track.pose.anim??p.anim:p.anim
  }
- return {receive,frame,pose,phase,camera,resetCamera}
+ return {receive,frame,pose,phase,camera,resetCamera,sent,replay}
 }

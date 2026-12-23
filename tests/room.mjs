@@ -2217,3 +2217,64 @@ test('local corrections preserve input and stop at walls, teleports and life or 
  const view=motion.camera(late,clear,.25);
  assert(Math.hypot(view.x-late.x,view.z-late.z)<=.450001)
 });
+
+test('reclaiming a public seat revokes old controls and ignores late socket events',t=>{
+ const host=new Crucible({waitUntil(){}},{}),room=host.room('0');
+ t.after(()=>room.closeAll());
+ const params=new URLSearchParams();
+ function socket(){
+  const listeners={};
+  return {...receiver(),addEventListener(name,fn){listeners[name]=fn},listeners}
+ }
+ const first=socket(),second=socket(),{id}=room.reservePublic(0);
+ const key=room.attach(id,first,false,1);
+ room.listen(id,first,params,false);
+ const token=first.state.resume,stale=room.attachInput(key);
+ assert(token&&token!==key);
+ const match=room.match,online=host.online;
+ assert(!room.resume(key,second,params));
+ assert(!room.resume(token,second,params,'riftburn-ABCDEFGHJKLMNPQR'));
+ assert(room.resume(token,second,params));
+ assert.equal(second.state.id,id);
+ assert.equal(first.code,1000);
+ assert.equal(room.attachInput(key),null);
+ assert.equal(stale.input('[1,0,0,0,0,1,0,0,4]'),false);
+ first.listeners.message({data:'[1,0,0,0,0,1,0,0,5]'});
+ first.listeners.close();first.listeners.error();
+ assert.equal(room.clients.get(id).sequence,0);
+ assert.equal(room.clients.size,1);
+ assert.equal(host.online,online);
+ assert.equal(room.match,match);
+ assert(room.attachInput(second.state.input).input('[1,0,0,0,0,1,0,0,1]'));
+ room.last-=50;room.frame();
+ assert(!JSON.stringify(second.state).includes(token));
+ assert.equal(second.state.ack[second.state.p.findIndex(row=>row[1]===id)],1)
+});
+
+test('a released seat falls back to one normal join and keeps the resume token out of URLs',t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const sockets=[];
+ class Socket{
+  constructor(url){this.url=url;sockets.push(this)}
+  readyState=1;bufferedAmount=0;sent=[];
+  send(data){this.sent.push(data)}
+  close(){this.onclose?.()}
+  message(data){this.onmessage({data:JSON.stringify(data)})}
+ }
+ const link=connectRoom({suit:()=>1,receive:()=>true},{Socket,nickname:'ACE'});
+ t.after(()=>link.leave());
+ const first=sockets[0],token='0:'+crypto.randomUUID();
+ first.message({id:'old',resume:token});first.message({p:[[0,'old']]});
+ first.onerror();t.mock.timers.tick(750);
+ const retry=sockets[1];
+ assert(retry.url.endsWith('&resume=1'));
+ retry.message({resume:true});assert.deepEqual(retry.sent,[token]);
+ retry.message({resume:false});
+ assert.equal(sockets.length,3);
+ const fresh=sockets[2];
+ assert.equal(fresh.url,first.url);
+ assert(sockets.every(s=>!s.url.includes(token)));
+ fresh.message({id:'new'});fresh.message({p:[[0,'new']]});
+ assert.equal(JSON.parse(fresh.sent[0]).nickname,'ACE');
+ assert(link.ready)
+});
