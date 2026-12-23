@@ -419,7 +419,7 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
   for(const i of touched)marked[i].length=0;
   touched.length=0;
   let inside=false;
-  function stamp(o,reach,low,high,clearance,heat,contains,lane){
+  function stamp(o,reach,low,high,clearance,heat,contains,lane,ring){
    function exposed(p){
     const h=p.z-o.z;
     return h>=low&&h<=high&&sight(o,p,clearance)
@@ -428,7 +428,7 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
       contains(viewer.x-o.x,viewer.y-o.y)&&exposed(viewer))inside=true;
    const left=max(0,Math.floor((o.x-reach)*2)),right=min(D-1,Math.floor((o.x+reach)*2));
    const top=max(0,Math.floor((o.y-reach)*2)),bottom=min(D-1,Math.floor((o.y+reach)*2));
-   const area={x:o.x,y:o.y,heat,contains,lane};
+   const area={x:o.x,y:o.y,heat,contains,lane,ring,step:Math.floor(heat*10)};
    for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
     const i=x+y*D,cell=cells[i];
     for(let layer=0;layer<=(cell.lower?1:0);layer++){
@@ -462,7 +462,7 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
    stamp(o,r,-.35,rule.height,.54,clamp(1+age/rule.delay),(x,y)=>{
     const d=x*x+y*y;
     return d>=inner*inner&&d<=r*r
-   })
+   },null,{inner,r})
   }
   for(const p of players){
    if(p.dead||!p.strike||p.strike.age>=0)continue;
@@ -481,7 +481,7 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
     stamp(p,radius,blast?-2.3:sweep?-.57:-.65,sweep?.35:blast?.18:.65,sweep?.35:.54,heat,(x,y)=>{
      const d=x*x+y*y;
      return d<=radius*radius&&x*dx+y*dy>=Math.sqrt(d)*limit
-    })
+    },null,{inner:0,r:radius})
    }
   }
   return touched.length||inside?{marked,inside}:null
@@ -496,37 +496,64 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
    if((!mark||a.heat>mark.heat)&&a.contains(x-a.x,y-a.y))mark=a
   }
   if(!mark)return color;
-  const {heat,lane}=mark;
+  const {heat,lane,ring,step}=mark,u=x-mark.x,v=y-mark.y;
   if(lane){
-   // Outline both sides of each prong. A stepped arrow travels inside
-   // the actual hit strip so the safe gap stays completely unpainted.
-   const {dx,dy,tine,length}=lane,u=x-mark.x,v=y-mark.y;
+   // A bright rail inside a dark cut keeps both edges readable on
+   // snow. The chevrons move along the attack without filling its gap.
+   const {dx,dy,tine,length}=lane;
    const along=u*dx+v*dy,b=Math.abs(Math.abs(u*dy-v*dx)-(tine?.75:0));
    const edge=min(along,length-along,(tine?.25:.46)-b);
    if(edge<.045)return 0xff211005;
-   if(edge<.10)return 0xfffeffff;
-   const phase=(along+b*.92)*1.55-Math.floor(heat*10)/5;
+   if(edge<.08)return 0xfffeffff;
+   if(edge<.11)return tine?0xffeda124:0xff2b76dd;
+   const phase=(along+b*.92)*1.55-step*.2;
    const stripe=phase-Math.floor(phase);
-   return stripe<.23?0xff3b1706:stripe<.43?0xffbaffff:tine?0xffffed24:0xff37acff
+   if(stripe<.16)return 0xff231108;
+   if(stripe<.25)return tine?0xffa75828:0xff173dab;
+   if(stripe<.39)return 0xffc9ffff;
+   if(stripe<.47||b<.025&&stripe<.79)return tine?0xffffed24:0xff37acff;
+   return tine?stripe<.8?0xff966420:0xff59341d:stripe<.8?0xff1453cc:0xff19216f
   }
-  // Alternate broad hot and dark stripes. Flip their contrast against
-  // bright surfaces so the pattern survives both snow and dark stone.
+  // Heat the engraved outer and inner rims. All details are clipped by
+  // contains above, including the safe center of the Orchard ring.
   const light=.2126*linear[color&255]+.7152*linear[color>>8&255]+.0722*linear[color>>16&255];
-  const stripe=((Math.floor((x+y)*6)+Math.floor(heat*6))&3)===0;
-  if(stripe)return light>.17?0xff170721:0xff9cf6ff;
-  const amount=.39+.22*heat,keep=1-amount;
-  return 0xff000000|((color&255)*keep+255*amount)|
-   ((((color>>8)&255)*keep+57*amount)<<8)|((((color>>16)&255)*keep+24*amount)<<16)
- }
- function groundAlert(g,x,y){
-  // Keep the underfoot warning distinct from directional hit arrows.
-  g.save();g.translate(Math.round(x),Math.round(y)+22);
-  for(const [color,r] of [['#210c17',9],['#ff532d',7.5],['#ffea96',6]]){
-   g.beginPath();g.moveTo(0,-r);g.lineTo(r,r*.68);g.lineTo(-r,r*.68);
-   g.fillStyle=color;g.fill()
+  const high=light>.17?0xff170721:0xff9cf6ff;
+  if(ring){
+   const distance=Math.sqrt(u*u+v*v);
+   const edge=ring.inner?min(ring.r-distance,distance-ring.inner):ring.r-distance;
+   if(edge<.045)return 0xff180f29;
+   if(edge<.08)return high;
+   if(edge<.16){
+    const spoke=min(Math.abs(u),Math.abs(v),Math.abs(Math.abs(u)-Math.abs(v))*.71);
+    if(spoke<.075)return high;
+    return edge<.11?0xff1673ff:0xff27124c
+   }
   }
-  g.fillStyle='#280e1a';g.fillRect(-1,-3,2,4);g.fillRect(-1,2,2,1);
-  g.restore()
+  // World-locked hatching. A narrow bright seam advances across the
+  // grain as the fuse burns, leaving the floor texture visible.
+  const band=(Math.floor((x+y)*48)+step*4)&31;
+  const notch=Math.floor((x-y)*48)&31;
+  if(band<4||band<9&&notch>12&&notch<19)return high;
+  if(band<7)return 0xff136dfb;
+  if(band>28)return 0xff1d123d;
+  const amount=.32+.22*heat+(band<11?.18:0),keep=1-amount;
+  return 0xff000000|((color&255)*keep+255*amount)|
+   ((((color>>8)&255)*keep+49*amount)<<8)|((((color>>16)&255)*keep+22*amount)<<16)
+ }
+ // Pixel-aligned bronze border and black cutout below the reticle.
+ const alert=surface(21,18);
+ for(let y=0;y<18;y++){
+  const half=Math.floor(y*.58);
+  for(let x=-half;x<=half;x++){
+   const cut=min(half-Math.abs(x),17-y);
+   alert.fillStyle=cut<1?'#1e0f21':cut<2?x<0?'#ffcd72':'#ce481b':
+    cut<3?'#7d201a':y<10?'#fffbd1':'#ffb333';
+   alert.fillRect(10+x,y,1,1)
+  }
+ }
+ alert.fillStyle='#280e1a';alert.fillRect(9,6,3,5);alert.fillRect(9,12,3,2);
+ function groundAlert(g,x,y){
+  g.drawImage(alert.canvas,Math.round(x)-10,Math.round(y)+12)
  }
  function projectStomp(o,rule,segment,project,compact,sight){
   const {x,y,z,age}=o,r=rule.radius*clamp(age/rule.duration);

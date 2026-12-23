@@ -470,9 +470,7 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor,
   }
   if(frame>=0&&frame<3&&cs>-.75)part(at(reach+3),()=>{
    const r=[9,12,6][frame]*(dual ? .74 : 1);
-   g.scale(r/10,r/10);
-   poly(fire,-10,0,-4,-3,-5,-11,0,-5,7,-9,4,-2,11,2,3,3,2,10,-3,4);
-   disk(0,0,5,white)
+   g.drawImage(equipment[gun].flash[frame],-r,-r,r*2,r*2)
   },5);
   if(gun===0&&frame>=8){
    for(let j=0;j<2;j++){

@@ -236,6 +236,11 @@ export function tuskLane(p,wind,range,clear){
 
 function mintAttacks(surface){
  const heat=['#280f1d','#72202a','#cc3119','#ff651a','#ffb331','#fff18a','#fffde0'];
+ const brass=['#100d17','#291725','#44252b','#713d32','#a45a36','#d98a42','#ffc46b','#fff5b2'];
+ const iron=['#0f0b18','#201a27','#3f3140','#655360','#907578','#be9988','#ffe3aa','#fffbe1'];
+ const {abs,sin,cos,hypot,round,min,max,floor}=Math;
+ const tone=(metal,k)=>metal[max(0,min(7,floor(k)))];
+ const grain=(x,y)=>((x*43+y*71+x*y*7)%29)/29-.5;
  // Four hooked cutters share a white-hot hub. A quarter turn loops seamlessly.
  const blades=Array.from({length:8},(_,i)=>{
   const g=surface(64,64),a=i*Math.PI/16,c=Math.cos(a),s=Math.sin(a);
@@ -246,49 +251,81 @@ function mintAttacks(surface){
    const r=Math.hypot(u,v),ridge=v+u*u/84-1;
    const edge=Math.min(10-u*.32+ridge,14-u*.46-ridge);
    if(r>31||r>11&&edge<0)continue;
-   const color=u+Math.abs(v)<7?6:r<7?3:r<9?0:r<10?4:
-    edge<1?0:ridge<0?edge<3?6:4:ridge<2?3:edge<3?2:1;
-   g.fillStyle=heat[color];g.fillRect(x,y,1,1)
+   const n=grain(x,y),face=ridge<0;
+   const stud=abs(u-8)<1.4&&abs(v)<1.4;
+   const cut=abs(ridge+1+.12*u)<.65;
+   const color=r<4?heat[6]:r<6?heat[4]:stud?brass[7]:
+    r<10?tone(brass,4+cos(r*2)*2+n*2+(v<0?1:-1)):r<11?iron[0]:
+    edge<1?heat[2]:edge<2?heat[5]:cut?heat[6]:
+    face?tone(brass,5+sin(u*.52)*1.3+n*3):
+    edge<3?heat[3]:tone(iron,2+abs(ridge)*.38+n*2);
+   g.fillStyle=color;g.fillRect(x,y,1,1)
   }
   return g.canvas
  });
- // The floor attack drops a toothed iron press onto the marked spot.
- const ram=surface(48,48);
- function bar(x,y,w,h,color){
-  ram.fillStyle=color;ram.fillRect(x,y,w,h)
- }
- bar(13,0,22,14,heat[0]);
- bar(16,0,16,12,'#834436');
- bar(18,0,4,12,'#ffc170');
- bar(27,0,3,12,'#48202a');
- bar(2,10,44,22,heat[0]);
- bar(4,12,40,3,'#ffc170');
- bar(4,15,40,11,'#834436');
- bar(4,24,40,2,'#48202a');
- bar(9,17,30,7,heat[0]);
- for(const x of [5,40]){
-  bar(x,18,3,5,heat[0]);
-  bar(x,18,3,3,'#ffc170')
- }
- for(let x=11;x<39;x+=6){
-  bar(x,18,2,5,heat[3]);
-  bar(x,21,2,2,heat[5])
- }
- bar(0,27,48,9,heat[0]);
- bar(2,29,44,3,heat[3]);
- bar(2,32,44,2,heat[5]);
- for(let x=6;x<48;x+=12)for(let y=0;y<12;y++){
-  const w=6-(y>>1);
-  bar(x-w,36+y,w*2,1,heat[2]);
-  bar(x-w,36+y,w,1,heat[5])
+ // A fluted piston drives a riveted die. The center carries the
+ // Mint's hot coin, recessed into the housing above four steel teeth.
+ const ram=surface(96,96);
+ for(let y=0;y<96;y++)for(let x=0;x<96;x++){
+  const u=x-47.5,v=y-43,d=abs(u),n=grain(x,y)*1.65;
+  const r=hypot(u,v),light=(-u-v)/max(r,1);
+  let color;
+  if(y<25&&d<21){
+   const flute=d%7;
+   color=tone(iron,2+n+4*cos((flute-2)*.7)-d*.056);
+   if(y%13<4)color=tone(brass,[6,4,2,0][y%13]+n)
+  }
+  if(y>=16&&y<30&&d<32-abs(23-y)*.6){
+   color=tone(brass,1+n+4*max(0,cos((y-19)*.82))+sin(u*.42))
+  }
+  if(y>=23&&y<64&&d<45-max(0,30-y, y-57)){
+   const rim=min(y-23,64-y,45-d);
+   color=tone(iron,2.4+n+sin(u*.52)+cos(y*.31));
+   if(rim<5)color=tone(brass,[0,6,5,3,1][floor(rim)]+n);
+   else if(d>18&&d<34&&abs(v)<12){
+    const slat=(floor(d)+floor(y/5))%6;
+    color=slat<3?tone(brass,slat*2+n):heat[abs(v)<7?4:2]
+   }
+   for(const offset of [-9,9]){
+    const bolt=hypot(d-37,v-offset);
+    if(bolt<4)color=bolt>3?iron[0]:tone(brass,4+n-(v-offset)*1.6)
+   }
+  }
+  if(y>=59&&y<73&&d<48){
+   const band=y-59;
+   color=tone(brass,[0,6,4,3,1,0,1,3,5,6,3,2,1,0][band]+n);
+   if(band>=4&&band<8&&d<45)color=d%12<2?iron[1]:heat[band-1]
+  }
+  if(y>=73){
+   const z=y-73,k=x%24-11.5,w=12-z*.49;
+   if(abs(k)<w){
+    const bevel=w-abs(k);
+    color=bevel<1.6?heat[4]:k<0?tone(iron,4+n+z*.08+cos(k*.45)):
+     tone(iron,1.4+n+z*.1);
+    if(abs(k)<1||z>19)color=heat[5]
+   }
+  }
+  if(r<21){
+   const tooth=cos(Math.atan2(v,u)*16);
+   color=r>19?iron[0]:r>13?tone(brass,3+2*light+n+tooth+2*cos(r*2)):
+    r>11?heat[4]:tone(iron,1.6+light+n);
+   // Embossed pointed crown with a white-hot center.
+   if(abs(v)<8&&d<8&&v>abs(d-3.5)*-2&&v<7-d*.53)color=tone(brass,5+light+n);
+   if(d+abs(v+3)*.51<2.6)color=heat[6]
+  }
+  if(color){ram.fillStyle=color;ram.fillRect(x,y,1,1)}
  }
  const strike=Array.from({length:5},(_,i)=>{
-  const g=surface(96,64);
-  g.drawImage(ram.canvas,24,0);
-  for(const side of [-1,1])for(let n=0;n<9;n++){
-   const x=48+side*(16+i*(3+n%4)+n*7%9),y=Math.round(48-(6+n*13%17)*(i+1)*.59+1.6*i*i);
-   g.fillStyle=heat[2+n%3];g.fillRect(x-2,y-2,5,5);
-   g.fillStyle=heat[6];g.fillRect(x-1,y-2,3,2)
+  const g=surface(192,128);
+  g.drawImage(ram.canvas,48,0);
+  for(const side of [-1,1])for(let n=0;n<27;n++){
+   const t=i+1,vx=6+n%9*1.35,vy=5+n*17%20;
+   const x=96+side*(n*29%48+vx*t*.72),y=94-vy*t*.84+2.9*t*t;
+   for(let j=0;j<6-i;j++){
+    const c=j<1?6:j<3?4:2;
+    g.fillStyle=heat[c];
+    g.fillRect(round(x-side*j*vx*.14),round(y+j*(vy*.84-5.8*t)*.18),j<2?3:2,2)
+   }
   }
   return g.canvas
  });

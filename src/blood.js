@@ -211,7 +211,7 @@ const fluids=[
  fluid('#251746','#38267b','#9e4414','#ff9814','#fff19d') // The Last Meridian
 ];
 
-// One 8 x 8 patch per stained half-tile. The second layer belongs to
+// One 16 x 16 patch per stained half-tile. The second layer belongs to
 // passages beneath bridges. Repeated kills repaint the same bounded map.
 export function createBlood(width,surfaceZ){
  const {abs,cos,sin,floor,round,min,max}=Math;
@@ -224,7 +224,7 @@ export function createBlood(width,surfaceZ){
  function floorPatch(index,layer=tiles){
   if(!layer[index]){
    markedTiles.add(index);
-   layer[index]=new Uint32Array(64)
+   layer[index]=new Uint32Array(256)
   }
   return layer[index]
  }
@@ -271,21 +271,65 @@ export function createBlood(width,surfaceZ){
   tiles.fill(null);debrisTiles.fill(null);this.revision++
  }
  // Keep debris beneath blood so the two layers can fade independently.
+ // All floor brushes sample the landing surface per texel, including
+ // chips crossing a patch boundary. The lower deck has its own layer.
+ function floorBrush(p,level,layer){
+  const z=surfaceZ(p.x,p.y,level,p.z);
+  if(!Number.isFinite(z)||z>p.z+.15)return;
+  const x=floor(p.x*32),y=floor(p.y*32);
+  return (dx,dy,color)=>{
+   const u=x+dx,v=y+dy;
+   if(u<0||v<0||u>=width*16||v>=width*16||surfaceZ((u+.5)/32,(v+.5)/32,level,p.z)!==z)return;
+   const cell=(u>>4)+(v>>4)*width;
+   const index=level.spans[cell]?.top>z?cell+area:cell;
+   floorPatch(index,layer)[(u&15)+((v&15)<<4)]=color
+  }
+ }
  function debris(p,level,kind,ink=red){
   const turn=(p.slot||0)*1.3+p.x+p.y*2+this.revision*.67;
-  const scorch=kind==='blast',trail=kind==='blood',armor=kind==='armor',ice=kind==='ice';
-  const base=surfaceZ(p.x,p.y,level,p.z);
-  if(!Number.isFinite(base)||base>p.z+.15)return;
-  for(let i=0;i<(scorch?90:trail?15:armor||ice?9:2);i++){
-   const a=trail?turn+sin(i)*.2:turn+i*2.4;
-   const r=scorch?Math.sqrt(i)*.9:trail?i:5+sin(i*1.6)*3;
-   const x=floor(p.x*16+r*cos(a)),y=floor(p.y*16+r*sin(a));
-   if(x<0||y<0||x>=width*8||y>=width*8||surfaceZ((x+.5)/16,(y+.5)/16,level,p.z)!==base)continue;
-   const cell=(x>>3)+(y>>3)*width;
-   const idx=level.spans[cell]?.top>base?cell+area:cell;
-   const patch=floorPatch(idx,trail?tiles:debrisTiles),at=(x&7)+(y&7)*8;
-   patch[at]=scorch?(i<36?0x120c10:0x20182b):trail?ink.trail:ice?0xffefb4:armor?0xec9626:0x329beb;
-   if(!scorch&&!trail&&(x&7)<7)patch[at+1]=ice?0xd37427:armor?0x6a371c:0x0c3660
+  const trail=kind==='blood',paint=floorBrush(p,level,trail?tiles:debrisTiles);
+  if(!paint)return;
+  if(kind==='blast'){
+   // Fractured coal, raised lip and short streaks of ash. Break the
+   // outline along the same radii as the hot cracks in the crater.
+   for(let y=-19;y<=19;y++)for(let x=-19;x<=19;x++){
+    const a=Math.atan2(y,x)+turn,r=Math.hypot(x,y);
+    const grit=sin(43*x+17*y+7*x*y+turn);
+    const seam=cos(a*9+2*sin(4*a)+r*.35+grit*.48);
+    const d=r-11-1.6*sin(a*5)-sin(a*13)-grit*1.3;
+    if(d>2+5*seam||d>4&&grit<.35)continue;
+    const c=seam>.93&&d<0&&r>3?grit>.35?0x359eff:0x1745b2:
+     d>1?grit>.4?0x392f36:0x241d24:d>-.7&&y>0?0x455679:
+     d>-3?grit>0?0x2a2331:0x1e1821:grit>.55?0x201923:0x100d14;
+    paint(x,y,c)
+   }
+  }else if(trail){
+   // A narrow jet breaks into beads as it loses momentum.
+   for(let i=0;i<24;i++){
+    const a=turn+sin(i*17)*.047,r=i*1.26;
+    const x=round(cos(a)*r),y=round(sin(a)*r);
+    if(i>12&&i%3===0)continue;
+    if(i<14){paint(x-1,y+1,ink.pool);paint(x-1,y,ink.trail)}
+    paint(x,y+1,ink.edge);paint(x,y,ink.trail);
+    if(i<10||i%5===0){paint(x-1,y,ink.pool);paint(x,y-1,ink.wet)}
+    if(i%4===0)paint(x+round(sin(i)*5),y-3,ink.trail)
+   }
+  }else{
+   const brass=kind==='brass',ice=kind==='ice';
+   // BGR from shadow to specular highlight.
+   const colors=brass?[0x13101b,0x193978,0x257bd2,0x65ceff,0xd3faff]:
+    ice?[0x642d27,0xae522b,0xf69642,0xffe98f,0xfffdf1]:
+    [0x2c1919,0x593721,0xb36a24,0xfabc52,0xfff5cc];
+   for(let i=0;i<(brass?2:8);i++){
+    const a=turn+2.4*i,r=brass?9:10+sin(i*1.6)*6;
+    const x=round(r*cos(a)),y=round(r*sin(a)),side=cos(a)>0?1:-1;
+    const shape=brass?['   340','  4320',' 33210','43210 ','2100  ','00    ']:
+     ice?i%2?['   4','  43',' 421','210 ']:[' 4 ',' 32','431',' 10']:
+     i%3?[' 43 ','3221','100 ']:[' 343 ','32221','21100','100  '];
+    shape.forEach((row,v)=>{
+     for(let u=0;u<row.length;u++)if(row[u]!==' ')paint(x+side*(u-2),y+v-2,colors[row[u]])
+    })
+   }
   }
   this.revision++
  }
@@ -310,24 +354,36 @@ export function createBlood(width,surfaceZ){
   }
   const pixels=(blood?wallBlood:walls).get(key),u=floor((across?x:y)*64)&63;
   const cx=(across?!back:back)?63-u:u,cy=floor((cell.top-z)*128/(cell.top-cell.base));
-  const radius=blood?9:blast?10:kind===3?4:kind===0?5:2;
-  for(let j=-radius;j<=(blood?16:radius);j++)for(let i=-radius;i<=radius;i++){
+  const radius=blood?10:blast?14:kind===3?7:kind===0?9:kind===4?5:4;
+  const turn=cx*.47+cy*1.7;
+  for(let j=-radius;j<=(blood?12:radius);j++)for(let i=-radius;i<=radius;i++){
    if(cx+i<0||cx+i>=64||cy+j<0||cy+j>=128)continue;
-   const d=Math.hypot(i,j);
    const at=(cy+j)*64+cx+i;
+   const a=Math.atan2(j,i)+turn,d=Math.hypot(i,j),noise=sin(i*37+j*14+i*j*6+turn);
    if(blood){
-    // Break the rim into flecks and let a few columns run down the masonry.
-    const fleck=sin(at*31+at*at*.17+cx),drip=sin((cx+i)*47+cy);
-    const run=abs(i)<4&&j>0&&j<5+11*drip**7;
-    if(!run&&d>3&&fleck<d/9)continue;
-    pixels[at]=d<2||run?1:fleck>.94?3:2;
+    const main=round(2*sin(turn)),side=main<=0?3:-3;
+    const run=j>1&&(i===main&&j<=12||i===side&&j<=9||i===main+1&&j===11);
+    const edge=5.1+sin(a*5)+1.4*sin(a*9)+noise-d;
+    if(!run&&edge<0&&(d>10||noise<.88+d*.009))continue;
+    const glint=j<0&&edge>.5&&edge<1.6||noise>.94;
+    pixels[at]=run&&j>4?j===11?3:1:edge>1.8?1:glint?3:2;
     continue
    }
-   const noise=sin(i*37+j*14);
-   if(d>radius*(.86+.25*noise))continue;
-   if(kind===0&&d>1.5&&noise<.37)continue;
-   pixels[at]=ice?j<0?0xffe490:0x6d2915:
-    d<radius*.65?0x130c0e:blast?0x201a31:kind===3?0xb04282:kind===4?0x44bc42:j<0?0x251924:0x677c98
+   const seam=cos(a*7+d*.28+sin(3*a)*1.5+noise*.35);
+   const r=(d+noise*.46)/radius;
+   if(r>.58+.08*sin(a*5)&&seam<.7+r*.29)continue;
+   const lit=j-i*.48>0;
+   // Broken bevel around the dark bore. Ice exposes glassy blue
+   // facets, while energy weapons leave a fused, colored rim.
+   if(ice)pixels[at]=r<.28?0x5e2618:r>.62?0xffefb8:
+    lit?noise>0?0xffffef:0xffdd74:seam>.3?0xffb039:0xb05932;
+   else if(r<.3||d<1)pixels[at]=0x100b10;
+   else if(r>.62)pixels[at]=0x211620;
+   else if(blast)pixels[at]=seam>.79?noise>0?0x44caff:0x1052e8:
+    r<.42?0x241825:lit?noise>.38?0x455a80:0x2e273d:0x1d1521;
+   else if(kind===3)pixels[at]=lit?0xffb7fb:0xaf37a1;
+   else if(kind===4)pixels[at]=lit?0xa4ffaf:0x318038;
+   else pixels[at]=lit?noise>0?0x8394ae:0x535f72:0x28202a
   }
   this.revision++;
   if(ice)this.debris({x:x-dx,y:y-dy,z},level,'ice')
@@ -360,36 +416,28 @@ export function createBlood(width,surfaceZ){
   pool.call(this,p,level,ink,p.executed?8:6)
  }
  function pool(p,level,ink,radius){
-  const z=surfaceZ(p.x,p.y,level,p.z);
-  const x=floor(p.x*16),y=floor(p.y*16);
-  // Keep the pattern independent of the simulation's random stream.
-  const turn=x*1.73+y*.37+(p.slot||0)*2.4;
-  function paint(dx,dy,c){
-   const u=x+dx,v=y+dy;
-   if(u<0||v<0||u>=width*8||v>=width*8)return;
-   const cell=(u>>3)+(v>>3)*width;
-   if(surfaceZ((u+.5)/16,(v+.5)/16,level,p.z)!==z)return;
-   const span=level.spans[cell];
-   const index=span&&z<span.top?cell+area:cell;
-   floorPatch(index)[(u&7)+((v&7)<<3)]=c
-  }
-  // Packed floor colors are in BGR order. A dark rim and a few bright
-  // wet facets give the pool depth under the arena's own lighting.
-  for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
-   const a=Math.atan2(dy,dx)+turn;
-   const edge=radius*(.76+.15*sin(3*a)+.11*cos(7*a));
-   const d=Math.hypot(dx,dy*1.18)/edge;
-   if(d>1)continue;
-   const fleck=sin(turn+dx*35+dy*17);
-   paint(dx,dy,d>.84?ink.edge:fleck>.88?ink.wet:d<.54?ink.pool:ink.trail)
+  const paint=floorBrush(p,level,tiles);
+  if(!paint)return;
+  const turn=floor(p.x*16)*1.73+floor(p.y*16)*.37+(p.slot||0)*2.4;
+  // Keep the original spread in world units. The liquid gathers in
+  // dark lobes with a reflected crescent just inside the wet edge.
+  const extent=radius*2;
+  for(let y=-extent;y<=extent;y++)for(let x=-extent;x<=extent;x++){
+   const a=Math.atan2(y,x)+turn;
+   const edge=extent*(.76+.14*sin(3*a)+.1*cos(7*a)+.045*sin(13*a));
+   const d=edge-Math.hypot(x,y*1.18),fleck=sin(turn+x*35+y*17);
+   if(d<0)continue;
+   const shine=y<0&&d>1.3&&d<2.6&&fleck>-.55;
+   paint(x,y,d<1?ink.edge:shine?fleck>.6?ink.shine:ink.wet:
+    d>extent*.33?ink.pool:fleck>.86?ink.wet:ink.trail)
   }
   if(radius>=6)for(let i=0;i<19;i++){
-   const a=turn+i*2.4,r=radius*(.86+.92*sin(i*31)**2);
-   const dx=round(r*cos(a)),dy=round(r*sin(a));
-   paint(dx,dy,ink.trail);
+   const a=turn+i*2.4,r=extent*(.9+.78*sin(i*31)**2);
+   const x=round(r*cos(a)),y=round(r*sin(a));
+   paint(x,y,ink.trail);
    if(i%3===0){
-    paint(dx,dy+1,ink.edge);
-    paint(dx+1,dy,ink.pool)
+    paint(x,y+1,ink.edge);paint(x+1,y,ink.pool);
+    paint(x-1,y,ink.trail);paint(x,y-1,ink.wet)
    }
   }
   this.revision++
@@ -450,6 +498,14 @@ export function createBlood(width,surfaceZ){
  // Draw on whole display pixels even when the scenery is rendered at a
  // reduced resolution. Small, distant flecks remain a single bright cell.
  function drop(g,x,y,size,color,ink=red){
+  if(size>=5){
+   const u=max(1,round(size/6));
+   x=round(x/u)*u;y=round(y/u)*u;
+   g.fillStyle=ink.rim;g.fillRect(x-u,y-2*u,3*u,5*u);g.fillRect(x-2*u,y-u,5*u,3*u);
+   g.fillStyle=color;g.fillRect(x-u,y-2*u,2*u,4*u);g.fillRect(x-2*u,y-u,4*u,2*u);
+   g.fillStyle=ink.glint;g.fillRect(x-u,y-u,u,u);
+   return
+  }
   const unit=max(1,round(size/3));
   x=round(x/unit)*unit;y=round(y/unit)*unit;
   g.fillStyle=color;

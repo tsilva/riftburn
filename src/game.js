@@ -751,18 +751,34 @@ const colors=[['#c46e1c','#ffdc78','#782917','#ff3300'],['#e42b1b','#ff9763','#8
 let currentArt;
 let rocketNose,rocketMotor;
 const items={};
-function boltArt({halo,rim,edge,body,core,center}){
- const frames=Array.from({length:6},(_,i)=>sprite(32,32,()=>{
+function boltArt({halo,rim,edge,body,core,center},theme){
+ // Keep the white core and the same apparent diameter at range.
+ // At close range each arena has its own moving corona.
+ const colors=[halo+'38',rim,edge,body,core,center];
+ const frames=Array.from({length:6},(_,i)=>sprite(40,40,()=>{
   const phase=i*TAU/6;
-  glow(16,16,16,halo);
-  circ(16,16,11,rim);
-  // Flicker at the rim while keeping the bright center on the shot path.
-  for(let j=0;j<7;j++){
-   const a=j*TAU/7+.14*sin(phase),r=8+sin(phase+j*4);
-   circ(16+r*cos(a),16+r*sin(a),4,edge)
+  for(let y=0;y<40;y++)for(let x=0;x<40;x++){
+   const u=x-19.5,v=y-19.5,r=hypot(u,v);
+   if(r>19.5)continue;
+   const a=atan2(v,u),grain=((x*31+y*73+x*y*7)%29)/29-.5;
+   let crest;
+   switch(theme){
+    case 0:crest=3*sin(5*a+phase-r*.28)+1.4*cos(11*a+phase);break;
+    case 1:crest=6*max(0,cos(6*a+phase))**5-1;break;
+    case 2:crest=4*sin(3*a+phase+r*.54)+sin(9*a-phase);break;
+    case 3:crest=cos(8*a+phase)>.15?2.8:-1.6;break;
+    case 4:crest=3*cos(5*a+phase)+1.1*sin(10*a+2*phase);break;
+    default:crest=5*max(0,cos(4*a+phase))**4+cos(12*a+phase)-1
+   }
+   const d=13+crest+grain*2-r;
+   const heat=1.3+d*.34+grain*1.5+sin(r*.94+phase+2*a)*.78;
+   let k=r<5.5?5:d<0?0:clamp(floor(heat),1,5);
+   if(!k&&d< -2){
+    if(abs(r-17)>.85||cos(3*a-phase)<.38)continue;
+    k=grain>0?4:2
+   }
+   rect(x,y,1,1,colors[k])
   }
-  circ(16,16,9,body);circ(16,16,7,core);
-  circ(16,16,5+sin(phase)*.6,center)
  }));
  return {frames,light:edge+'55'}
 }
@@ -3028,7 +3044,8 @@ function quickFang(){
  }
  quickStrike(me)
 }
-const gloryRange=7,glorySpeed=28,gloryImpact=.38,gloryDuration=.62;
+const gloryRange=7,glorySpeed=28,gloryReach=.86,gloryImpact=.38,gloryDuration=.62;
+const grabbed=q=>players.some(other=>other.finish?.target===q);
 // Prefer the stunned monster closest to the crosshair. Only E can start a
 // lunge, and only the simulation decides which target it can reach.
 function finishTarget(p){
@@ -3038,7 +3055,7 @@ function finishTarget(p){
   const d=dist(p,q),angle=abs(wrap(atan2(q.y-p.y,q.x-p.x)-p.angle));
   if(d>gloryRange||angle>Math.PI/4||angle+d*.08>=score||!sight(p,q))continue;
   if(d>weaponRange[fang]&&!clearPull(p,q.x,q.y,q.z))continue;
-  if(players.some(other=>other.finish?.target===q))continue;
+  if(grabbed(q))continue;
   best=q;score=angle+d*.08
  }
  return best
@@ -3085,7 +3102,7 @@ function advanceFinish(p,dt){
   p.finish=null;return
  }
  // Sweep the normal player collider in short steps, including on slow frames.
- const step=min(glorySpeed*dt,max(0,d-.86)),n=Math.ceil(step/.12);
+ const step=min(glorySpeed*dt,max(0,d-gloryReach)),n=Math.ceil(step/.12);
  if(n){
   const dx=(q.x-p.x)*step/(n*d),dy=(q.y-p.y)*step/(n*d);
   for(let i=0;i<n;i++)move(p,dx,dy)
@@ -4355,7 +4372,7 @@ function damage(q,p,value,berserkShot=empowered(p),shot=p){
  const local=eligible&&solo(p);
  const gun=shot.gun??p.gun,execution=eligible&&shot.execution===true&&p.finish?.target===q&&executable(q);
  // Once a pilot commits to the grab, crossfire cannot steal the victim.
- if(!execution&&q.stagger>clock&&players.some(other=>other.finish?.target===q))return;
+ if(!execution&&q.stagger>clock&&grabbed(q))return;
  if(eligible){
   if(local)counterHit(q,gun,shot);
   if(gun!==fang&&shot.air&&mobile(p))value*=1.25;
@@ -4581,7 +4598,7 @@ const blastRadius=3.6;
 function inBlast(p,q){
  return q!==p&&!q.dead&&!q.finish&&q.immune<=0&&
   dist(p,q)<blastRadius&&abs(q.z-p.z)<2&&sight(p,q)&&
-  !(q.stagger>clock&&players.some(other=>other.finish?.target===q))
+  !(q.stagger>clock&&grabbed(q))
 }
 function slamEffect(p,listener){
  sound('explode',1,p,listener,.73);
@@ -4688,6 +4705,11 @@ function waveTouches(o,q){
 // aim plane used by the raycaster. Keep a single random sample per pellet.
 function pelletOffset(i,jitter){
  return (i%5-2)*.034+(i<5?-.023:.023)+jitter*.016
+}
+// Aim the camera so the close-up's lower edge meets the monster's feet.
+function grabPitch(frame,distance,rise,{mid,f}){
+ const pitch=atan2(rise,max(distance,.35))+atan2(frame.Y+frame.s/2-mid,f);
+ return Math.tan(clamp(pitch,-Math.atan(maxSlope),Math.atan(maxSlope)))
 }
 // The same rotation maps the view rays into the world and points back
 // onto the screen. The lens never changes with the player's pitch.
@@ -4891,7 +4913,8 @@ function tick(dt){
  if(winner)return;
  fadeArc(p,dt);
  if(p.dead){
-  gravity(p,dt);p.dead-=dt;
+  if(!p.executed||!grabbed(p))gravity(p,dt);
+  p.dead-=dt;
   if(!human(p)&&!p.rift&&p.dead<=riftTime)warnOfSpawn(p,reinforcement(p));
   if(p.dead<=0){
    if(p.paused){p.dead=awaitingResume;continue}
@@ -4912,6 +4935,8 @@ function tick(dt){
   if(p.mag[k]===0&&p.ready[k]<=clock)fillMagazine(p,k)
  }
  if(human(p)&&!room?.privateMatch)trackPost(p,dt);
+ // Stun stops the AI, but a grabbed monster must also resist shoves and gravity.
+ if(p.stagger>clock&&grabbed(p))continue;
  if(p.shove){
   // Integrate a fading impulse through normal wall and ledge collision.
   const s=p.shove,step=min(dt,s.t),push=75*step*(s.t-step/2);
@@ -5010,7 +5035,7 @@ function showArt(art){
  if(currentArt===art)return;
  const sameGear=currentArt?.hands===art.hands;
  currentArt=art;
- equipArt(art,slots);
+ equipArt(art,slots,surface);
  if(sameGear)return;
  pickupSprites=capacities.map((_,k)=>k===ranks[0]?null:pickupFrames(k,tierColors[rank(k)-1],surface));
 }
@@ -5793,12 +5818,22 @@ function renderView(m,look,quality,preparedCells,preview=false){
  const finish=!warmCells&&m.finish;
  const age=finish?(finish.age??clock-finish.start):0;
  const victim=finish?.target;
+ const victimTier=finish&&botRoles[victim.id].tier;
+ // Between arena snapshots the cut clock advances ahead of the pilot.
+ // Finish framing even the longest dash before the close-up takes over.
+ const distance=finish&&dist(m,victim);
+ const approach=finish&&max(gloryReach,min(distance,gloryRange-age*glorySpeed));
+ const closeup=finish&&drawWeapon.executionFrame(currentArt,victimTier,w,h,gloryReach/approach);
  // Ease the view toward the grabbed monster without changing the player's aim.
  const lock=finish?clamp(age/.14)*clamp((gloryDuration-age)/.115):0;
  const facing=lock?m.angle+wrap(atan2(victim.y-m.y,victim.x-m.x)-m.angle)*lock:m.angle;
- look*=1-lock;
  const zoom=opts.shake&&finish?1-.19*clamp(age/.07)*clamp((.205-age)/.135):1;
- const camera=lens(w,h,look,opts.shake?kick*9:0,zoom);
+ const shake=opts.shake?kick*9:0;
+ if(lock){
+  const rise=victim.z+(victimTier===4?.09:0)-cameraZ-.55;
+  look+=(grabPitch(closeup,distance,rise,lens(w,h,0,shake,zoom))-look)*lock
+ }
+ const camera=lens(w,h,look,shake,zoom);
  const {f,mid,c,s}=camera;
  // Keep the original camera projection and reticle. Trace the additional
  // floor rows behind the transparent gaps around the bronze HUD.
@@ -6002,7 +6037,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   // The profile index identifies the exact floor, including lower spans.
   const patch=stains?.tiles[idx],debris=stains?.debrisTiles[idx];
   if(patch||debris){
-   const at=(floor(x*16)&7)+((floor(y*16)&7)<<3);
+   const at=(floor(x*32)&15)+((floor(y*32)&15)<<4);
    const blood=patch?.[at],mark=debris?.[at];
    if(blood||mark){
     const k=floor(x*lightScale)+floor(y*lightScale)*lightSize;
@@ -6276,7 +6311,18 @@ function renderView(m,look,quality,preparedCells,preview=false){
  const x=p.x-viewX,y=p.y-viewY,forward=x*cs+y*sn,right=y*cs-x*sn;
  const point=camera.project(forward,right,z-eye);
  if(!point)return;
- const {X,Y,d}=point,s=extra.fragment?min(h*.046,f*size/d):extra.jet?min(h*.38,f*size/d):extra.threat?max(8,f*size/d):f*size/d;
+ const {d}=point;
+ let {X,Y}=point,s=extra.fragment?min(h*.046,f*size/d):extra.jet?min(h*.38,f*size/d):extra.threat?max(8,f*size/d):f*size/d;
+ if(closeup&&extra.q===victim){
+  // Grow around the feet as we approach, even on a full seven-meter dash.
+  X+=(closeup.X-X)*lock;
+  s+=(closeup.s-s)*lock;
+  if(lock===1)Y=closeup.Y;
+  else{
+   const feet=camera.project(forward,right,z-size/2-eye);
+   if(feet)Y=feet.Y-s/2
+  }
+ }
  // Let the player see through the center of Judgment at point blank.
  if(extra.pillar&&d<.65)return;
  if(extra.threat)extra.trail=powerArt.shotTrail(extra.threat,camera,cs,sn,forward,right,z-eye,point,s);
@@ -6316,7 +6362,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
  }
  const heights=actorHeights;
  for(const q of players)if(q!==m){
-  if(q===victim&&age>=.16)continue;
+  if(q===victim&&age>=.24)continue;
   if(q.rift){
    const {point,id}=q.rift,tier=botRoles[id].tier,height=heights[tier];
    const rift=floorRifts[floor(point.x)+floor(point.y)*N],{t,open,radius}=rift;
@@ -6336,8 +6382,8 @@ function renderView(m,look,quality,preparedCells,preview=false){
   // The painted windup already crouches. Keep the feet and claw span fixed.
   const height=heights[tier];
   const phase=tier&&room?.motion?room.motion.phase(q):q.anim;
-  const hover=tier===4?.09+.035*sin(floor(phase*2)/2):0;
-  const sprite=q.peer?null:currentArt.enemy(q,view,tier,clock,phase);
+  const hover=tier===4?.09+(q===victim?0:.035*sin(floor(phase*2)/2)):0;
+  const sprite=q.peer?null:q===victim?currentArt.hurt(tier):currentArt.enemy(q,view,tier,clock,phase);
   const blast=charged&&inBlast(m,q);
   if(blast)close=true;
   const pose=renderPose(q);
@@ -6659,7 +6705,7 @@ function renderView(m,look,quality,preparedCells,preview=false){
   // Wait for the authoritative hit before playing the dismemberment.
   const pose=finish.landed?max(age,gloryImpact):min(age,gloryImpact-.015);
   const ink=bloodFor();
-  drawWeapon.execute(g,currentArt,palette(m),botRoles[victim.id].tier,w,h,pose,finish,opts.shake,glow,ink);
+  drawWeapon.execute(g,currentArt,palette(m),victimTier,w,h,pose,finish,opts.shake,glow,ink);
   if(finish.landed)scenery.bloodSplash(g,w,h,clamp((pose-gloryImpact)/(gloryDuration-gloryImpact)),ink)
  }
  if(!finish||age<.09||finish.landed&&age>.515){

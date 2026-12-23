@@ -8,7 +8,7 @@ import {createSupplyMotion} from '../src/supply-motion.js';
 import {createAirMotion} from '../src/air-motion.js';
 
 import {model as playerModel,modelAspect,tintedSprites} from '../src/models.js';
-import {equipArt,sideWeapon,pickupFrames,pumpTravel,collectibleArt,drawCasing} from '../src/armory.js';
+import {equipment,equipArt,muzzleFrames,sideWeapon,pickupFrames,pumpTravel,collectibleArt,drawCasing} from '../src/armory.js';
 
 import {mapSprites,regions,motionRegions} from '../src/map-art.js';
 import {weaponTiers,weapons} from '../src/combat-catalog.js';
@@ -17,10 +17,10 @@ import {readFileSync} from 'node:fs';
 const slots=weaponTiers.map(t=>t.id);
 function testMap(id){
  const surface=(width,height)=>({
-  canvas:{width,height},drawImage(){},getImageData(){return {data:[]}},putImageData(){}
+  canvas:{width,height},fillRect(){},drawImage(){},getImageData(){return {data:[]}},putImageData(){}
  });
  const art=mapSprites(id,{}, {},surface);
- equipArt(art,slots);
+ equipArt(art,slots,surface);
  return art
 }
 
@@ -924,6 +924,19 @@ test('both pistols converge on the reticle during bob and recoil',()=>{
  }
 });
 
+test('each ranged muzzle has a distinct silhouette and three centered exposures',()=>{
+ const surface=()=>({canvas:new Map(),fillRect(x,y){this.canvas.set(y*64+x,this.fillStyle)}});
+ const shapes=new Set();
+ for(const gun of slots.slice(1)){
+  const frames=muzzleFrames(surface,gun,equipment[gun].fire);
+  assert.equal(frames.length,3);
+  assert.equal(new Set(frames.map(f=>JSON.stringify([...f]))).size,3);
+  for(const frame of frames)assert.equal(frame.get(32*64+32),'#fffdec');
+  shapes.add([...frames[0].keys()].join(','))
+ }
+ assert.equal(shapes.size,6)
+});
+
 test('shot timing follows the arena countdown through the pump stroke',()=>{
  assert.equal(firingFrame(5,.06),0);
  assert.equal(firingFrame(0,.095),0);
@@ -1096,12 +1109,10 @@ function playerCanvas(t,blood=()=>createBlood(1,()=>0).palette(0)){
     this.angle=0;this.scaleX=1
    },
    canvas,translate(x,y){this.x=x;this.y=y},scale(x){this.scaleX=x},
-   beginPath(){this.radius=0},
-   arc(x,y,r){this.radius=r},
-   fill(){if(this.radius===5&&this.fillStyle==='#fff3c9')canvas.flashX=this.x},
    transform(...args){(canvas.transforms??=[]).push(args)},
    rotate(angle){this.angle=angle},
    drawImage(image,x,y,...crop){
+    if(equipment.some(w=>w.flash?.includes(image)))canvas.flashX=this.x;
     if(Number.isInteger(image.index)){
      assert.equal(this.angle??0,0,'Keep the helmet aligned to its painted view');
      canvas.face??=[image.index,x,y];
@@ -1433,7 +1444,8 @@ test('pickups and projected players use the same weapon art and alternate the du
  // Recoil shifts depth order. Compare the projected attachment points.
  for(const pose of [left,right]){
   const side=pose===left?-1:1;
-  assert.equal(pose.layers.length,2);
+  assert.equal(pose.layers.length,3);
+  assert.ok(pose.layers.includes(equipment[5].flash[1]));
   assert.ok(pose.layers.includes(sideWeapon(5,-1,0,-side)));
   assert.ok(pose.layers.includes(sideWeapon(5,1,0,side)))
  }
@@ -1810,13 +1822,14 @@ test('both Glory Kill cuts split the frontal sprite on every map and tier',()=>{
    const ink=blood.palette(arenas[map].theme);
    const rotations=[];
    const layers=[],poses=[],tiles=[],debris=[];let depth=0,rings=0,strokes=0,glows=0;
-   let jolt=false,sleeves=0,blade;
-   const smoothing=[];
+   let jolt=false,sleeves=0,blade,scale=1,tx=0,ty=0,body;
+   const stack=[];
    const g=new Proxy({
     imageSmoothingEnabled:true,
-    save(){smoothing.push(this.imageSmoothingEnabled);depth++},
-    restore(){this.imageSmoothingEnabled=smoothing.pop();depth--;assert(depth>=0)},
-    translate(x,y){assert(Number.isFinite(x+y));poses.push([x,y])},
+    save(){stack.push([this.imageSmoothingEnabled,scale,tx,ty]);depth++},
+    restore(){[this.imageSmoothingEnabled,scale,tx,ty]=stack.pop();depth--;assert(depth>=0)},
+    translate(x,y){assert(Number.isFinite(x+y));poses.push([x,y]);tx+=x*scale;ty+=y*scale},
+    scale(x,y){assert.equal(x,y);scale*=x},
     transform(a,b,c,d,x,y){
      assert([a,b,c,d,x,y].every(Number.isFinite));
      if(a>1)jolt=true
@@ -1849,6 +1862,7 @@ test('both Glory Kill cuts split the frontal sprite on every map and tier',()=>{
      }else{
       assert.equal(image,art.hurt(tier).sheet);
       assert.equal(this.imageSmoothingEnabled,false,'Keep monster pixels sharp during Glory Kills');
+      if(!landed)body=[tx+args[4]*scale,ty+args[5]*scale,args[6]*scale,args[7]*scale];
       tiles.push(args)
      }
     },
@@ -1859,7 +1873,7 @@ test('both Glory Kill cuts split the frontal sprite on every map and tier',()=>{
    assert.equal(depth,0);
    assert.equal(g.imageSmoothingEnabled,true);
    assert.equal(sleeves,layers.length);
-   return {layers,poses,tiles,rings,strokes,glows,debris,jolt,rotations,blade}
+   return {layers,poses,tiles,rings,strokes,glows,debris,jolt,rotations,blade,body}
   }
   for(let tier=1;tier<=5;tier++){
    for(const move of ['slice','cleave']){
@@ -1883,8 +1897,14 @@ test('both Glory Kill cuts split the frontal sprite on every map and tier',()=>{
     assert.notDeepEqual(impact.poses,render(tier,.5,move).poses);
     assert.equal(impact.layers.includes(art.cuts[1]),move==='cleave');
     assert.equal(impact.layers.includes(art.cuts[2]),move==='slice');
-    const approach=[.18,.28,.34].map(age=>render(tier,age,move).tiles[0][0]);
-    assert.deepEqual(approach,[0,6*160,9*160]);
+    const {X,Y,s}=draw.executionFrame(art,tier,640,310);
+    const bounds=[X-s*160/256,Y-s/2,s*160/128,s];
+    for(const age of [.24,.28,.315,.345,.379,.5]){
+     const held=render(tier,age,move,false);
+     assert.equal(held.tiles.length,1);
+     assert.deepEqual(held.tiles[0],impact.tiles[0],'Hold the stunned painting until confirmed impact');
+     assert(held.body.every((v,i)=>Math.abs(v-bounds[i])<1e-8),'Keep the same position and scale through the windup')
+    }
     assert.equal(impact.tiles.length,2);
     for(const tile of impact.tiles){
      assert.equal(tile[0],9*160);

@@ -482,10 +482,17 @@ require('./simulation.cjs')(`
 
 require('./simulation.cjs')(`
  ${source.slice(source.indexOf('function projectOrb('),source.indexOf('function drawSprite('))}
+ let rect;
  ${source.slice(source.indexOf('function boltArt('),source.indexOf('// Fixed silhouettes'))}
- function sprite(w,h,draw){draw();return {w,h}}
- function glow(){}
- function circ(){}
+ function sprite(w,h,draw){
+  const pixels=Array(w*h).fill(null);
+  function paint(x,y,width,height,color){pixels[y*w+x]=color}
+  rect=paint;draw();return {w,h,pixels}
+ }
+ assert.equal(new Set(boltsByTheme.map(({frames})=>JSON.stringify(frames[0].pixels.map(Boolean)))).size,6);
+ for(const {frames} of boltsByTheme){
+  assert.equal(new Set(frames.map(f=>JSON.stringify(f.pixels))).size,6)
+ }
  ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
  const effects=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers);
  const loop=key=>Array.from({length:8},(_,i)=>key+i);

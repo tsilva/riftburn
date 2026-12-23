@@ -19,12 +19,54 @@ const profiles=new Map();
 export function pumpTravel(frame){
  return frame<0?0:[0,0,0,0,0,1,3,6,9,10,10,3,0,0,0,0][frame];
 }
+// Both the view weapon and the pilot rig sample the same three
+// exposures. Keep a white center at the bore even at sprite scale.
+export function muzzleFrames(surface,gun,color){
+ const {abs,atan2,cos,floor,hypot,max,min,sin}=Math;
+ const ramp=[
+  ['#8e1824','#ff5123','#ff9c25','#ffe462'],
+  ['#1735a5','#138eff','#4dfaff','#bdffff'],
+  ['#a31e10','#ff6513','#ffa326','#ffe183'],
+  ['#5315bd','#a849ff','#f18bff','#99ecff'],
+  ['#086052','#10c06c','#63ff92','#c2ffcd'],
+  ['#b7461b','#fc8a0d','#ffcd38','#fff397']
+ ][gun];
+ const shades=[color+'42',...ramp,'#fffdec'];
+ return [0,1,2].map(frame=>{
+  const g=surface(64,64);
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+   const u=x-31.5,v=y-31.5,r=hypot(u,v),a=atan2(v,u);
+   const grit=((x*43+y*71+x*y*13)%31)/31-.5;
+   const wave=sin(a*9+frame+r*.35)+cos(a*13-frame*2);
+   let edge;
+   switch(gun){
+    // Wide scatter, forked electric arc, ragged ignition, rail
+    // cross, split coil ring and a narrow twin-pistol plume.
+    case 0:edge=15+5*wave+7*cos(6*a+frame*.3)-r;break;
+    case 1:edge=9+19*max(0,cos(4*a+frame*.24))**9+2*wave-r;break;
+    case 2:edge=19+5*sin(5*a-r*.34+frame)+3*wave-r;break;
+    case 3:edge=max(13-r,30-abs(u)-abs(v)*6,22-abs(v)-abs(u)*5)+2*wave;break;
+    case 4:edge=max(11-r,4-abs(r-19-frame*3)+wave*2);break;
+    case 5:edge=12+14*max(0,cos(3*a+frame*.28-1.57))**4+wave*2-r;break
+   }
+   const d=edge+grit*4;
+   if(d< -2||r>31)continue;
+   const heat=1+d*.35+grit*2+sin(r*.73+wave+frame);
+   const k=r<6?5:d<0?0:min(5,max(1,floor(heat)));
+   g.fillStyle=shades[k];g.fillRect(x,y,1,1)
+  }
+  return g.canvas
+ })
+}
+
 // Keep the rig's grip and bore coordinates stable across changes of map.
-export function equipArt(art,slots){
+export function equipArt(art,slots,surface){
  if(equipment[5].profile!==art.profiles[2])profiles.clear();
  equipment[5].leftProfile=art.spite;equipment[5].leftHand=art.spiteHand;
  for(const [tier,gun] of slots.entries()){
-  Object.assign(equipment[gun],{theme:art.id,fire:art.flashes[tier],profile:art.profiles[tier],hand:art.hands[tier],
+  const weapon=equipment[gun],fire=art.flashes[tier];
+  if(!weapon.blade&&(!weapon.flash||weapon.fire!==fire))weapon.flash=muzzleFrames(surface,gun,fire);
+  Object.assign(weapon,{theme:art.id,fire,profile:art.profiles[tier],hand:art.hands[tier],
    reload:art.reload,cuts:art.cuts})
  }
 }

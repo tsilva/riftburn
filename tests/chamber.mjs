@@ -191,6 +191,24 @@ test('impact textures belong to one face, evict at 48 and clear with floor debri
  marks.clear();assert.equal(marks.walls.size,0);assert(!marks.debrisTiles.some(Boolean))
 });
 
+test('debris silhouettes differ by material and stop at changes in height',()=>{
+ const level={spans:[]},shapes=new Set();
+ for(const kind of ['blast','brass','armor','ice']){
+  const marks=createBlood(8,x=>x<2?0:1);
+  marks.debris({x:1.98,y:2,z:0},level,kind);
+  const filled=[];
+  marks.debrisTiles.forEach((tile,i)=>{
+   if(!tile)return;
+   assert(i%8<4);
+   assert.equal(tile.length,256);
+   tile.forEach((pixel,j)=>{if(pixel)filled.push(i*256+j)})
+  });
+  assert(filled.length>3);
+  shapes.add(filled.join(','))
+ }
+ assert.equal(shapes.size,4)
+});
+
 test('wall hits and scattered debris fade independently of newer impacts',()=>{
  const level={spans:[],cells:Array(64).fill({solid:true,base:0,top:2})};
  const marks=createBlood(8,()=>0),art={theme:0};
@@ -224,7 +242,7 @@ test('fresh blood only renews the floor and wall pixels it covers',()=>{
   marks.mark(level,art,1.01,y,1,.1,0,'blood')
  };
  const wall=y=>marks.wallBlood.get(4)[64*64+Math.floor(y*64)];
- const floor=y=>marks.tiles[0][4+Math.floor(y*16)*8];
+ const floor=y=>marks.tiles[0][8+Math.floor(y*32)*16];
  splash(.0625);
  marks.advance(2,level,2);
  splash(.4375);

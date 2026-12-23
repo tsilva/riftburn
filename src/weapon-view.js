@@ -1,4 +1,4 @@
-import {drawExecution} from './execution-view.js';
+import {drawExecution,executionFrame} from './execution-view.js';
 export {model,modelAspect} from './models.js';
 export {mapSprites} from './map-art.js';
 export {createPilotMotion} from './pilot-motion.js';
@@ -228,14 +228,8 @@ function fireEffect(g,gun,age,color,distance,glow){
  }
  if(age<3){
   const r=[51,32,48,34,31,28][gun]*[1,.82,.39][Math.floor(age)];
-  glow(0,0,r*2,color+'b0');
-  g.beginPath();
-  for(let i=0;i<24;i++){
-   const a=i*Math.PI/12+age*.3,d=r*(i%2?.19:.74+.26*Math.cos(i*7.9+gun));
-   g.lineTo(d*Math.cos(a),d*Math.sin(a))
-  }
-  g.fillStyle=color;g.fill();
-  g.fillStyle='#fffee4';g.beginPath();g.arc(0,0,r*.26,0,Math.PI*2);g.fill()
+  glow(0,0,r*1.35,color+'85');
+  g.drawImage(equipment[gun].flash[Math.floor(age)],-r,-r,r*2,r*2)
  }
  weaponSparks(g,0,0,age,scatter?22:11,scatter?13:8,color)
 }
@@ -892,6 +886,7 @@ export function createWeaponView(surface,collectibles,bronze,slamFlame){
  let leather;
  function prepareSleeve(){return leather??=makeSleeve(surface,bronze)}
  const sleeve=bronze&&((g,span)=>g.drawImage(prepareSleeve(),-span,-span*.2,span*2.8,span*8.2));
+ drawWeapon.executionFrame=executionFrame;
  drawWeapon.execute=(g,art,palette,tier,w,h,age,finish,shake,glow,ink)=>{
   drawExecution(g,art,painter(equipment[6],palette),tier,w,h,age,finish,shake,glow,ink,sleeve)
  };

@@ -95,7 +95,7 @@ simulate(`
   for(const h of halves){
    assert.equal(h.lift,0);assert.equal(h.radius,7);
    const patch=bloodArt.tiles[indexAt(h.x,h.y)];
-   const pixel=patch[(floor(h.x*16)&7)+8*(floor(h.y*16)&7)]&0xffffff;
+   const pixel=patch[(floor(h.x*32)&15)+16*(floor(h.y*32)&15)]&0xffffff;
    assert([ink.pool,ink.wet].includes(pixel))
   }
   const paint=()=>bloodArt.tiles.map(p=>p?.map(color=>color&0xffffff));
@@ -239,6 +239,35 @@ simulate(`
  me.angle=0;quickFang();assert(me.finish);
  q.dead=1;tick(.02);assert(!me.finish&&!me.cut&&!me.kills);
  console.log('Stunned targets, safe approach, execution rewards, blood and interrupted slashes passed')
+`);
+
+simulate(`
+ // At full camera lock the sprite's bottom edge should stay on its world position.
+ for(const [w,h] of [[640,310],[550,780],[900,310]])for(const zoom of [1,.81]){
+  for(const distance of [.5,gloryReach,3,gloryRange])for(const rise of [-.55,-.17,.1]){
+   const scale=h/310*gloryReach/max(gloryReach,distance);
+   const frame={Y:h/2-31*scale,s:128*scale};
+   const pitch=grabPitch(frame,distance,rise,lens(w,h,0,0,zoom));
+   const feet=lens(w,h,pitch,0,zoom).project(distance,0,rise);
+   assert(abs(feet.Y-frame.Y-frame.s/2)<1e-8)
+  }
+ }
+ for(const id of byDifficulty){
+  startMatch(0);clock=4;drops=[];
+  const q=players[1];players=[me,q];q.id=id;
+  spawn(me,{x:3.5,y:2.5});spawn(q,{x:7.3,y:2.5});
+  me.angle=q.immune=0;
+  Object.assign(q,{stagger:clock+1,air:true,z:.3,vz:3,shove:{x:1,y:0,t:.22}});
+  const pose=()=>[q.x,q.y,q.z,q.angle,q.anim],before=pose();
+  quickStrike(me);assert.equal(me.finish.target,q);
+  for(let i=0;i<30;i++){
+   tick(.02);
+   assert.deepEqual(pose(),before,'A grab holds against knockback, flight and gravity')
+  }
+  assert(me.finish.landed&&q.executed);
+  tick(.04);assert(!me.finish)
+ }
+ console.log('Grabbed monsters stay in place from the rush through release')
 `);
 
 simulate(`

@@ -44,6 +44,13 @@ function impactSpray(g,w,h,t,bearing,ink){
 // Hold the windup longer than the cut. Pin contact and release to the
 // combat clock and leave time for the weight-dependent follow-through.
 const cutFrames=[0,.05,.09,.13,.16,.20,.24,.28,.315,.345,.38,.42,.44,.47,.50,.52,.54,.57,.595];
+// The approaching world sprite and the cut share the same torso anchor.
+const executionScale=tier=>tier===1?2.85:tier===4?2:2.45;
+export function executionFrame(art,tier,w,h,proximity=1){
+ const [cx,cy]=art.torsos[tier-1];
+ const scale=executionScale(tier)*h/310*proximity;
+ return {X:w/2+(80-cx)*scale,Y:h/2+(64-cy)*scale,s:128*scale}
+}
 // Camera space is 310 units high. Center the cut on the torso or hull.
 export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake,glow,ink,sleeve){
  const elapsed=age;
@@ -55,7 +62,7 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
  // from the follow-through so the player regains control on the same frame.
  const bulk=resistance[tier-1],delay=.04*bulk;
  const recoil=rise(.44+delay,.56),burst=landed?1-rise(.44+delay,.6):0;
- const swarm=tier===1,flying=tier===4,armor=tier===5;
+ const flying=tier===4,armor=tier===5;
  const follow=landed?1-(1-recoil)**2:0;
  const slice=move==='slice',[cx,cy]=art.torsos[tier-1];
  const bearing=Math.PI+angle;
@@ -67,14 +74,10 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
  // Less penetration under load, then make up the distance on release.
  const pressure=bulk*bite*(1-through);
  const penetration=bite-.75*pressure;
- const targetY=-14*(wind-drive);
- // Pull back enough to keep both pieces in view as they separate.
- const size=swarm?2.85:flying?2:2.45;
+ const size=executionScale(tier);
  const width=w*310/h;
- // Brace and recoil before contact. Split the exact hurt painting used
- // for the remains, keeping its pixels at the same scale on release.
- const tile=landed||age>=.315?art.hurt(tier):
-  art.enemy({x:0,y:0,angle:0,anim:0,windup:age>=.24?.06:0},{x:1,y:0},tier);
+ // Hold the stunned painting until the confirmed hit splits it.
+ const tile=art.hurt(tier);
  // All strike anchors and clips stay in the original 160 x 128 space.
  const drawPart=()=>g.drawImage(tile.sheet,tile.x,tile.y,160,tile.height,-cx,-cy,160,128);
  g.save();g.translate(w/2,h/2);g.scale(h/310,h/310);
@@ -98,9 +101,9 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
   g.transform(scale,0,0,scale,-9*jolt*Math.cos(bearing),-7*jolt*Math.sin(bearing))
  }
  // The world sprite hands off to the close-up as the dash reaches it.
- if(age>=.16&&age<.57){
+ if(age>=.24&&age<.57){
   g.save();
-  g.translate(0,targetY+30*recoil*recoil);
+  if(landed)g.translate(0,30*recoil*recoil);
   g.globalAlpha=1-rise(.505,.57);
   if(landed){
    // Clip in the blade's coordinate system, then undo the rotation only
@@ -150,7 +153,7 @@ export function drawExecution(g,art,paint,tier,w,h,age,{move,landed,angle},shake
   const reach=armor?82:flying?98:73,clear=rise(.295,.37);
   const closed=age>.207&&age<.45;
   const gripX=reach+142*clear+(1-grab)*125+release*138;
-  const gripY=targetY+(armor?58:flying?0:38)+97*clear+(1-grab)*235+release*240;
+  const gripY=(armor?58:flying?0:38)+97*clear+(1-grab)*235+release*240;
   arm(paint(art.reload[closed?5:0]),-gripX,gripY,closed?108:114,closed?.24:.16,true);
   // Keep the edge on the cut plane until it clears the far side.
   const travel=158+92*wind-198*drive-30*penetration-189*through;

@@ -140,17 +140,52 @@ export function attackArt(surface){
   }
   return g.canvas
  });
- // Short, broken jets for exhaust, venting gas and the blue torch.
- function jet(palette,smoke=false){
-  return loop(i=>sprite(32,32,(x,y,grain)=>{
-   const r=hypot(x,y),a=atan2(y,x);
-   const t=i*Math.PI/4,b=sin(a*5+t+r*.4)+cos(a*3-2*t)+sin(y*.7+t*2);
-   const depth=10+b*1.7-r+grain*2;
-   if(depth<0)return r<15?palette[0]+'26':null;
-   const color=shade(palette,depth*.83+sin(t+y*.46)*2);
-   return smoke?color+'63':color
-  }))
- }
+ // The nozzle is seen from every direction, including on fragments
+ // of a rocket burst. Roll bright knots around an open, torn flame.
+ const nozzle=loop(i=>sprite(48,48,(x,y,grain)=>{
+  const t=i*Math.PI/4,r=hypot(x,y),a=atan2(y,x);
+  const twist=3*a-r*.41+t*2+sin(5*a+t)*.7;
+  const tongue=sin(twist)+.52*cos(7*a+r*.24-t)+.3*sin(13*a+t*3);
+  const edge=13+4*tongue+grain*3-r;
+  if(edge<0){
+   if(r<22&&grain>.42&&sin(a*19+t-r*.45)>.76)return heat[6];
+   return edge>-3?'#ec350237':null
+  }
+  const knot=cos(r*.82+sin(twist)*2-t*3);
+  return shade(heat,1+edge*.53+knot*1.35+grain*2.7+max(0,7-r))
+ }));
+ // Twin tongues of cold fire break into thin blue filaments.
+ const torch=loop(i=>sprite(48,48,(x,y,grain)=>{
+  const t=i*Math.PI/4,h=(y+22)/44;
+  const u=x+sin(y*.23+t)*3*(1-h),v=abs(u);
+  const curl=sin(y*.42+t*2+u*.16)*3;
+  const ridge=abs(v-(1-h)*(7+curl)+sin(t+y*.4));
+  const edge=11-abs(y-4)*.43-ridge*.96+grain*3;
+  const vein=sin(v*1.15+y*.27+curl*.7+t);
+  if(edge<0)return edge>-3&&vein>.5?'#268aff66':null;
+  return shade(ice,1+edge*.67+vein+grain*2+(ridge<1.4?2:0))
+ }));
+ // Light the tops of overlapping vapor curls. The wisps rise at
+ // different rates and dissolve before their cycle wraps.
+ const vapor=['#41507132','#596b8958','#7588a679','#91a6bd92','#b2c7d9a8','#d4e4efbe','#eefaffcb'];
+ const steam=loop(i=>{
+  const t=i*Math.PI/4;
+  const puffs=Array.from({length:8},(_,j)=>{
+   const a=j*2.4+t,r=4+j%4*2;
+   return [cos(a)*r,sin(a)*r-2*sin(t+j),6+2*cos(j+t)+j%3]
+  });
+  return sprite(48,48,(x,y,grain)=>{
+   const u=x+sin(y*.42+t)*1.4,v=y+cos(x*.55-t)*.9;
+   let depth=-30,light=0;
+   for(const [cx,cy,r] of puffs){
+    const dx=u-cx,dy=v-cy,d=r-hypot(dx,dy);
+    if(d>depth){depth=d;light=(-dy-dx*.4)/r}
+   }
+   depth+=grain*1.9+sin(x*.6+y*.71+t*3);
+   if(depth< -2)return;
+   return shade(vapor,min(depth+2.3,2.6+light*3.2+grain*1.8+.65*sin(v*.52+t*2)))
+  })
+ });
  // The end-on views carry the side sprite's bronze fins, riveted collar,
  // scorched steel and the cracks in the tip of the warhead.
  function rocketEnd(motor,i){
@@ -176,7 +211,6 @@ export function attackArt(surface){
   })
  }
  const rocketNose=loop(i=>rocketEnd(false,i)),rocketMotor=loop(i=>rocketEnd(true,i));
- const nozzle=jet(heat),torch=jet(ice);
  const reach=[17,22,18,14,16,19,23,20];
  const prism=loop(i=>sprite(48,48,(x,y,grain)=>{
   const u=abs(x),v=abs(y),r=hypot(x,y);
@@ -195,7 +229,6 @@ export function attackArt(surface){
   if(i===7&&v<1&&u<20)return '#bfffff';
   return r<10?'#00cbff99':r<16?'#087aff44':null
  }));
- const steam=jet(['#536482','#849db9','#accee1','#d1edff','#efffff'],true);
  // The axis follows the shot. Use fixed exposures for the body, with
  // the end cap hiding more of the cylinder as it turns towards us.
  function drawRocket(g,img,x,y,s,view,threat,trace,frame){
