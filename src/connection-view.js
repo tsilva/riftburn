@@ -9,7 +9,7 @@ export function createConnectionView({art,logo,recapArt,rect,poly,glow,gradient,
  function diamond(x,y,r){
   poly(gold,x-r,y,x,y-r,x+r,y,x,y+r)
  }
- return function draw(g,w,h,room,destination,suit,touch,time){
+ return function draw(g,w,h,room,destination,suit,time){
   const center=w/2,margin=Math.round(w*.07),pulse=.5+.5*Math.sin(time*4);
   const retry=room.status==='RECONNECTING';
   const gate=destination&&recapArt.peek(destination.sheet);
@@ -24,7 +24,6 @@ export function createConnectionView({art,logo,recapArt,rect,poly,glow,gradient,
    return arcadeHeading({rect,gradient},g,text,x,y,height,width,colors,detail,centered)
   }
   function menu(x,y){
-   if(touch)return;
    g.save();g.translate(x,y);g.scale(1.34,1.34);
    drawControlPrompt({rect,txt},0,-9,[[{key:'ESC'}],'MENU'],true);
    g.restore()
@@ -38,7 +37,7 @@ export function createConnectionView({art,logo,recapArt,rect,poly,glow,gradient,
    g.drawImage(image,(w-width)/2,(h-height)*focus,width,height);
    g.restore();
   }else art();
-  const hint=touch?'Tap pause for menu.':'Escape for menu.';
+  const hint='Escape for menu.';
   // Keep the cover intact while decoding. Never pair a map title with
   // another arena, even for the frame between an assignment and its art.
   if(gate){
@@ -48,7 +47,7 @@ export function createConnectionView({art,logo,recapArt,rect,poly,glow,gradient,
    glow(center,line,10+4*pulse,'#ff9d40');diamond(center,line,4);
    heavy('JOINING ARENA',margin,line+12,1.6,gold,'left',2);
    for(let i=0;i<3;i++)heavy('>',margin+166+i*11,line+11,1.8,i===Math.floor(time*5)%3?'#fffad6':gold);
-   title(destination.name,margin,line+46,29,w-2*margin-(touch?0:112));
+   title(destination.name,margin,line+46,29,w-2*margin-112);
    menu(w-margin-47,line+46);
    return 'Joining arena. '+destination.name+'. '+hint
   }

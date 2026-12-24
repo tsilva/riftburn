@@ -1,23 +1,8 @@
-// Match the 15px keycaps to the game's bitmap font and the touch controls.
-function drawInputIcon(rect,icon,x,y,ink,accent){
- if(icon==='jump'){
-  for(let i=0;i<5;i++){
-   rect(x-i-1,y+2+i,2,2,ink);rect(x+i,y+2+i,2,2,ink)
-  }
-  rect(x-1,y+3,2,7,ink);rect(x-5,y+11,10,2,ink)
- }else if(icon==='pause'){
-  rect(x-4,y+3,3,9,ink);rect(x+1,y+3,3,9,ink)
- }else if(icon==='swap'){
-  for(const side of [-1,1]){
-   const row=y+7-side*3;
-   rect(x-6,row,12,2,ink);
-   for(let i=0;i<3;i++)rect(x+side*(5-i)-1,row-side*i,2,2,ink)
-  }
- }else if(icon==='middle'){
+// Match the 15px keycaps to the game's bitmap font.
+function drawMouse(rect,x,y,ink,accent){
   rect(x-3,y+1,6,13,ink);rect(x-5,y+2,10,11,ink);rect(x-6,y+4,12,7,ink);
   rect(x-3,y+2,6,10,accent);rect(x-4,y+3,8,8,accent);rect(x-3,y+11,6,2,accent);
   rect(x-5,y+7,10,1,ink);rect(x-2,y+1,4,6,ink);rect(x-1,y+2,2,4,'#ffb549')
- }
 }
 
 const capWidth=input=>input.icon?20:input.key.length*7+10;
@@ -44,7 +29,7 @@ export function drawControlPrompt({rect,txt},x,top,[inputs,action,title],outline
   rect(cursor,top+2,cap,15,outlined?'#d88740':accent);
   if(outlined)rect(cursor+1,top+3,cap-2,13,ink);
   const color=outlined?'#ffe7bc':ink;
-  if(input.icon)drawInputIcon(rect,input.icon,center,top+2,color,accent);
+  if(input.icon==='middle')drawMouse(rect,center,top+2,color,accent);
   else txt(input.key,center,top+6,1,color,'center',1);
   cursor+=cap
  }

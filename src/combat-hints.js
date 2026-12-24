@@ -5,17 +5,12 @@ const keyboard={
  jump:[{key:'SPACE'}],melee:[{key:'E'}],dash:[{key:'SHIFT'}],
  hook:[{key:'R'},{icon:'middle'}]
 };
-const touchscreen={
- jump:[{icon:'jump'}],melee:[{key:'MELEE'}],dash:[{key:'DASH'}],
- hook:[{key:'HOOK'}]
-};
-
 // Track demonstrated actions for this play session independently of hint timers.
 export function combatHints(learned=new Set()){
  const shown=new Map();
  let current,until=0,next=0;
- return function hint(p,now,touch,ready,wall,finish,meleeReady,close=false){
-  const {jump,melee,dash,hook}=touch?touchscreen:keyboard;
+ return function hint(p,now,ready,wall,finish,meleeReady,close=false){
+  const {jump,melee,dash,hook}=keyboard;
   if(p.airJumped)learned.add('jump');
   if(p.dash)learned.add('dash');
   if(p.wallUsed)learned.add('wall');

@@ -55,48 +55,6 @@
 </canvas>
 <canvas id="hud" width="1" height="1" aria-hidden="true" hidden></canvas>
 <canvas id="status" width="2111" height="201" aria-hidden="true" hidden></canvas>
-<section id="mobile-home" hidden aria-label="Riftburn main menu">
-  <div class="home-layout">
-    <div class="home-actions">
-      <header>Deathmatch</header>
-      <div class="home-buttons"></div>
-    </div>
-    <div class="home-info">
-      <p><strong>Two minutes. One arena.</strong>Turn your device to landscape to play.</p>
-      <div class="home-scores"></div>
-    </div>
-  </div>
-</section>
-<div id="pad" hidden role="group" aria-label="Touch controls">
-  <button data-pad="stick" aria-label="Move and sprint"><span></span></button>
-  <button data-pad="turn" aria-label="Hold left or right to turn">
-    <svg viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M4 11h10q6 0 6 8"/></svg>
-    <span>Turn</span>
-    <svg viewBox="0 0 24 24"><path d="m15 5 6 6-6 6m5-6H10q-6 0-6 8"/></svg>
-  </button>
-  <button data-pad="fire" aria-label="Fire and aim">
-    <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="M16 1v10m0 10v10M1 16h10m10 0h10"/><circle cx="16" cy="16" r="1"/></svg>
-  </button>
-  <button data-pad="jump" aria-label="Jump">
-    <svg viewBox="0 0 32 32"><path d="M5 15 16 4l11 11M16 5v17M6 27h20"/></svg>
-  </button>
-  <button data-pad="fang" aria-label="Quick melee">MELEE</button>
-  <button data-pad="hook" aria-label="Grapple or release hook">HOOK</button>
-  <button data-pad="dash" aria-label="Air dash">DASH</button>
-  <button data-pad="swap" aria-label="Switch weapon">
-    <svg viewBox="0 0 32 32"><path d="M4 10h22l-5-5M28 22H6l5 5"/></svg>
-  </button>
-  <button data-pad="pause" aria-label="Pause">
-    <svg viewBox="0 0 32 32"><path stroke-width="6" d="M10 6v20M22 6v20"/></svg>
-  </button>
-  <button data-pad="fullscreen" aria-label="Enter fullscreen" hidden>
-    <svg viewBox="0 0 32 32"><path d="M4 13V4h9m6 0h9v9m0 6v9h-9m-6 0H4v-9"/></svg>
-    <svg viewBox="0 0 32 32"><path d="M4 12h8V4m8 0v8h8m0 8h-8v8m-8 0v-8H4"/></svg>
-  </button>
-  <button data-pad="map" aria-label="Toggle minimap" aria-pressed="true">
-    <svg viewBox="0 0 32 32"><path d="M4 8l8-4 8 4 8-4v20l-8 4-8-4-8 4zM12 4v20M20 8v20"/></svg>
-  </button>
-</div>
 <section id="invite-banner" aria-label="Invite friends" hidden>
   <canvas class="pilot" width="44" height="40" aria-hidden="true"></canvas>
   <canvas class="pilot" width="44" height="40" aria-hidden="true"></canvas>
@@ -128,17 +86,6 @@
 <dialog id="loading" aria-labelledby="loading-title">
   <p id="loading-title" role="status"></p>
   <button type="button">Back to menu</button>
-</dialog>
-<dialog id="rotate" aria-labelledby="turn-title" aria-describedby="turn-hint">
-  <svg viewBox="0 0 120 104" aria-hidden="true">
-    <g transform="rotate(-54 60 52)" fill="#1e0a09" stroke="#ffe0a1" stroke-width="5">
-      <rect x="39" y="12" width="42" height="80" rx="6"/><path d="M54 82h12"/>
-    </g>
-    <path d="M66 5H48Q9 5 9 44m-7-10 7 11 11-7M54 99h18q39 0 39-39m7 10-7-11-11 7" fill="none" stroke="#ff782e" stroke-width="5"/>
-  </svg>
-  <h2 id="turn-title">Rotate your device</h2>
-  <p id="turn-hint">Turn to landscape to play Riftburn.</p>
-  <button hidden>Back to menu</button>
 </dialog>
 <dialog id="join" aria-labelledby="join-title">
   <button type="button" data-cancel aria-label="Close" title="Close">

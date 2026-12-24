@@ -54,7 +54,7 @@ const code = read('src/game.js')
   .replace("import {readHighScores,inviteCode} from './lobby.js';", 'const readHighScores=null;')
   .replace("const network=offline?null:import('./room.js');", "const network=null;")
   .replace("import('./map-picker.js')", "null")
-  .replace("import {mobileDevice,touchControls} from './touch.js';", () => read('src/touch.js').replaceAll('export ', ''))
+  .replace("import {previewMode,toggleFullscreen} from './device.js';", () => read('src/device.js').replaceAll('export ', ''))
   .replace(/ if\(!offline\)import\('\.\/showcase\.js'\)[\s\S]*?\n return\n}/, ' return\n}')
   .replace("import {drawControlPrompt} from './control-prompt.js';", () => read('src/control-prompt.js').replaceAll('export ', ''))
   .replace("import('./weapon-view.js')", () => 'Promise.resolve((()=>{'+read('src/actor-frames.js').replaceAll('export ','')+'\n'+read('src/weapon-view.js')
@@ -111,7 +111,7 @@ assert(code.includes('createScore(offline?media:undefined)'), 'The standalone sc
 assert(code.includes('const offline=true;') && !code.includes('import('));
 new Script(code);
 const page = read('index.html')
-  .replaceAll('Two minutes. One arena.', 'First to 20 frags.')
+  .replace('Play on desktop with a keyboard and mouse, or watch a playthrough on mobile.', 'Play on desktop with a keyboard and mouse.')
   .replace('Join a two-minute multiplayer deathmatch.', 'Race seven bots to 20 frags.')
   .replace('Choose Join Arena to compete', 'Choose Play to compete')
   .replace(/<!-- web-only -->[\s\S]*?<!-- \/web-only -->/, '<link rel="icon" href="data:image/svg+xml;base64,' + readFileSync('src/favicon.svg').toString('base64') + '">')

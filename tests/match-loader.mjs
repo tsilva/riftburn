@@ -120,7 +120,7 @@ test('match preparation yields to the browser or a timer between batches',async(
 test('solo starts at spawn even with two queued timestamps from loading',()=>{
  const source=readFileSync('src/game.js','utf8');
  const start=source.slice(source.indexOf('function startPrepared('),source.indexOf('const inviteDialog='));
- const loop=source.slice(source.indexOf('function loop(time)'),source.indexOf(' if(pad.blocked){',source.indexOf('function loop(time)')));
+ const loop=source.slice(source.indexOf('function loop(time)'),source.indexOf(' smirk=max(0,smirk-delta);',source.indexOf('function loop(time)')));
  const run=new Function('offline',`
   let last=100,tNow,now=230;
   const performance={now:()=>now},ac=null,match={start:play=>play()};

@@ -522,8 +522,6 @@ simulate(`
  assert(arena.receive('second',{...state,cuts:undefined}));quickFang();
  assert.equal(arena.controls()[5],1);
  assert.deepEqual(notice,[[{key:'0'}],'EQUIP '+weaponNames[fang]]);
- pad={enabled:true};quickFang();
- assert.deepEqual(notice,[[{icon:'swap'}],'EQUIP '+weaponNames[fang]]);
  console.log('Server quick melee, recovery, impact markers and legacy controls passed')
 `);
 simulate(`
@@ -989,62 +987,61 @@ simulate(`
   assert(marks.some(([x,y,a,b])=>a===pixel&&b>2*pixel),'Blood drips are one cell wide')
  }
  const {combatHints,drawCombatHud}=require('../src/combat-hints.js');
- for(const touch of [false,true]){
+ {
   const learned=new Set(),hint=combatHints(learned),p={heat:100,blast:true,frenzyUntil:6,hookReady:2.5};
-  const action=hint(p,0,touch,null,true,false,true);
-  const melee=touch?'MELEE':'E';
+  const action=hint(p,0,null,true,false,true);
+  const melee='E';
   assert.deepEqual(action,[[{key:melee}],'GROUND POUND','CHAINBREAKER / GET CLOSER']);
-  assert.equal(hint(p,30,touch,null,false,false,true,true)[2],'CHAINBREAKER / IN RANGE');
+  assert.equal(hint(p,30,null,false,false,true,true)[2],'CHAINBREAKER / IN RANGE');
   const words=[];
   drawCombatHud({rect(){},txt(s){words.push(s)}},p,550,310,0,false,action);
   assert.deepEqual(words,[action[2],melee,action[1]]);
   p.blast=false;
-  assert.equal(hint(p,1,touch,false,false,true,true)[1],'GLORY KILL');
+  assert.equal(hint(p,1,false,false,true,true)[1],'GLORY KILL');
   const ledge={fixed:true,ledge:true};
-  const hook=touch?[{key:'HOOK'}]:[{key:'R'},{icon:'middle'}];
+  const hook=[{key:'R'},{icon:'middle'}];
   const prompt=[hook,'GRAPPLE'];
-  const labels=touch?['HOOK']:['R','OR'];
+  const labels=['R','OR'];
   for(const blast of [false,true]){
-   const both=hint({...p,blast},1.5,touch,ledge,false,!blast,true);
+   const both=hint({...p,blast},1.5,ledge,false,!blast,true);
    const lines=[],boxes=[];
    drawCombatHud({rect(...box){boxes.push(box)},txt(s,x,y){lines.push([s,y])}},p,550,310,3,ledge,both);
    assert.deepEqual(lines.map(([text])=>text),[...(blast?words:[melee,'GLORY KILL']),...labels,prompt[1]]);
    const [,y,width]=boxes.filter(box=>box[4]==='#10050cf2').at(-1);
    assert(width<230);
    const caps=boxes.filter(box=>box[1]===y+2&&box[3]===15);
-   assert.equal(caps.length,touch?1:2);
+   assert.equal(caps.length,2);
    const wheel=boxes.find(box=>box[4]==='#ffb549');
-   if(touch)assert(!wheel);
-   else assert(wheel&&wheel[0]>caps[1][0]&&wheel[0]+wheel[2]<caps[1][0]+caps[1][2],'Highlighted wheel inside mouse cap');
+   assert(wheel&&wheel[0]>caps[1][0]&&wheel[0]+wheel[2]<caps[1][0]+caps[1][2],'Highlighted wheel inside mouse cap');
    assert(lines.at(-1)[1]-lines[0][1]>=19);
   }
   const targets=[ledge,{fixed:true,tow:true},{}];
-  for(const target of targets)assert.deepEqual(hint(p,2,touch,target),prompt);
-  assert(!hint(p,2.1,touch,{fixed:true}),'No prompt on a flat floor');
-  assert(!hint({...p,camped:true},2.2,touch,null));
+  for(const target of targets)assert.deepEqual(hint(p,2,target),prompt);
+  assert(!hint(p,2.1,{fixed:true}),'No prompt on a flat floor');
+  assert(!hint({...p,camped:true},2.2,null));
   for(const first of [...targets,{fixed:true}]){
    const lesson=combatHints();
-   assert(!lesson({...p,hook:first,cable:{age:.4,cast:.24}},3,touch,null));
-   for(const target of targets)assert(!lesson(p,120,touch,target));
+   assert(!lesson({...p,hook:first,cable:{age:.4,cast:.24}},3,null));
+   for(const target of targets)assert(!lesson(p,120,target));
   }
-  assert.deepEqual(hint({...p,air:true},120.5,touch,ledge),prompt);
+  assert.deepEqual(hint({...p,air:true},120.5,ledge),prompt);
   learned.add('grapple');
-  for(const target of targets)assert(!hint(p,151,touch,target));
-  const jump=touch?[{icon:'jump'}]:[{key:'SPACE'}];
-  hint({...p,slam:true,cut:2},152,touch);
-  assert(!hint({...p,blast:true},152.2,touch,ledge,false,false,true),'A used blast keeps the glow only');
-  assert.deepEqual(hint(p,152.4,touch,ledge,false,true,false),[[{key:melee}],'GLORY KILL']);
-  assert.equal(combatHints()({...p,blast:true},0,touch,false,false,true,true)[1],'GLORY KILL');
+  for(const target of targets)assert(!hint(p,151,target));
+  const jump=[{key:'SPACE'}];
+  hint({...p,slam:true,cut:2},152);
+  assert(!hint({...p,blast:true},152.2,ledge,false,false,true),'A used blast keeps the glow only');
+  assert.deepEqual(hint(p,152.4,ledge,false,true,false),[[{key:melee}],'GLORY KILL']);
+  assert.equal(combatHints()({...p,blast:true},0,false,false,true,true)[1],'GLORY KILL');
   p.air=p.airJumped=true;
-  assert.equal(hint(p,153,touch,false,true)[1],'WALL KICK');
-  p.wallUsed=true;assert(!hint(p,154,touch,false,true));
+  assert.equal(hint(p,153,false,true)[1],'WALL KICK');
+  p.wallUsed=true;assert(!hint(p,154,false,true));
   const air=combatHints();
-  assert.deepEqual(air({air:true},1,touch),[jump,'DOUBLE JUMP']);
-  assert.equal(air({air:true,airJumped:true},6,touch)[1],'KICK OFF A WALL');
-  assert.deepEqual(air({air:true,airJumped:true},11,touch),[[{key:touch?'DASH':'SHIFT'}],'AIR DASH']);
-  assert.equal(air({air:true,airJumped:true},11.1,touch,false,true)[1],'WALL KICK');
+  assert.deepEqual(air({air:true},1),[jump,'DOUBLE JUMP']);
+  assert.equal(air({air:true,airJumped:true},6)[1],'KICK OFF A WALL');
+  assert.deepEqual(air({air:true,airJumped:true},11),[[{key:'SHIFT'}],'AIR DASH']);
+  assert.equal(air({air:true,airJumped:true},11.1,false,true)[1],'WALL KICK');
  }
- console.log('Context prompts prioritize melee attacks, follow input type and retire learned moves')
+ console.log('Context prompts prioritize melee attacks, show keyboard and mouse controls and retire learned moves')
 }
 
 simulate(`
@@ -1305,9 +1302,8 @@ simulate(`
  simulate(`
   const handlers={};screenEl.addEventListener=(kind,fn)=>handlers[kind]=fn;
   const addEventListener=document.addEventListener=screenEl.addEventListener;
-  pad={blocked:false,reset(){},sync(){}};
   document.pointerLockElement=screenEl;
-  const loading={},inviteDialog={},joinDialog={},mobileHome={hidden:true};
+  const loading={},inviteDialog={},joinDialog={};
   ${source.slice(source.indexOf("document.addEventListener('keydown'"),source.indexOf("document.addEventListener('mousemove'"))}
   ${source.slice(source.indexOf("let wheelDelta="),source.indexOf("screenEl.addEventListener('pointercancel'"))}
   ${client.slice(client.indexOf('function needsUpdate'),client.indexOf('// The primary socket owns'))}

@@ -2,7 +2,7 @@ import {validName,allowedName} from './nicknames.js';
 import {loadLayout,loadEnemySamples} from 'virtual:riftburn-maps';
 import {pageCache} from './page-cache.js';
 import {enemyTiers,weaponTiers,combatRoster,collection} from './combat-catalog.js';
-import {mobileDevice,touchControls} from './touch.js';
+import {previewMode,toggleFullscreen} from './device.js';
 import {drawControlPrompt} from './control-prompt.js';
 import {readHighScores,inviteCode} from './lobby.js';
 import {tintedSprites} from './tinted-sprites.js';
@@ -23,7 +23,7 @@ if(!offline&&location.pathname==='/stats')import('./stats.js');
 else startGame();
 
 function startGame(){
-const showcase=mobileDevice(window);
+const showcase=previewMode(window);
 const media=async name=>(await import('./media.js')).media(name);
 const screenEl=document.getElementById('screen'),ctx=screenEl.getContext('2d',{alpha:false});
 const cover=document.querySelector('#join img');
@@ -1419,8 +1419,7 @@ function online(nickname,random,avatar,color,motion,settings){
   unavailableReason=reason||'ARENA UNAVAILABLE';
   disconnect();menu('unavailable')
  }});
- room.motion=motion;
- pad?.sync()
+ room.motion=motion
 }
 // Preserve network start IDs. Reserve close, mutually exposed starts for
 // overflow seats, after the more separated positions have been assigned.
@@ -3138,7 +3137,7 @@ function quickFang(){
  if(!me||me.dead||me.finish||me.pound||winner||arenaWaiting())return;
  if(room){
   if(canSlash)fangPressed=true;
-  else notify([[pad?.enabled?{icon:'swap'}:{key:'0'}],'EQUIP '+weaponNames[fang]]);
+  else notify([[{key:'0'}],'EQUIP '+weaponNames[fang]]);
   return
  }
  quickStrike(me)
@@ -3388,7 +3387,7 @@ function warmRecap(id){
  if(!recapArt)return;
  for(const stage of [layouts[id],layouts[nextMap(id)]])recapArt(stage.sheet).catch(()=>{})
 }
-let pad,recapArt,recapTime=0;
+let recapArt,recapTime=0;
 function advanceRecap(elapsed,level){
  if(mode!=='menu'||page!=='end'||document.hidden)return;
  recapTime=max(0,recapTime-elapsed);
@@ -3398,15 +3397,18 @@ function cancelTrigger(){
  if(me){resetTrigger(me);if(room)cancelFire=true}
  held=false
 }
-function release(){hook(false);pad?.reset();keys={};mouse=dashPressed=fangPressed=false;cancelTrigger()}
-function capture(){if(pad?.enabled)return;try{screenEl.requestPointerLock()?.catch(()=>{})}catch{}}
+function release(){hook(false);keys={};mouse=dashPressed=fangPressed=false;cancelTrigger()}
+function capture(){try{screenEl.requestPointerLock()?.catch(()=>{})}catch{}}
 function play(lock=true){
- release();mode='play';pad?.sync();screenEl.style.cursor=lock?'none':'default';
+ release();mode='play';
+ if(!arenaHost&&records)records.hidden=true;
+ screenEl.style.cursor=lock?'none':'default';
  if(lock&&!document.pointerLockElement)capture();
- screenEl.setAttribute('aria-label',pad?.enabled?'In match. Drag to aim. Tap pause for the menu.':'In match. Escape pauses. Hold Tab for scores.')
+ screenEl.setAttribute('aria-label','In match. Escape pauses. Hold Tab for scores.')
 }
 function menu(p='home'){
- mode='menu';page=p;sel=0;release();pad?.sync();
+ mode='menu';page=p;sel=0;release();
+ if(!arenaHost&&records)layoutRecords();
  // Keep mouse capture across automatic transitions. A timer cannot request it again.
  if(p==='end'){
   recapTime=breakSeconds;
@@ -3415,7 +3417,7 @@ function menu(p='home'){
  }
  screenEl.style.cursor='default';if(document.pointerLockElement)document.exitPointerLock();
  const label=p==='unavailable'?unavailableReason:p;
- screenEl.setAttribute('aria-label','Riftburn '+label+(pad?.enabled?'. Tap to select.':'. Arrow keys select. Enter confirms.'))
+ screenEl.setAttribute('aria-label','Riftburn '+label+'. Arrow keys select. Enter confirms.')
 }
 function pause(){if(mode==='play')menu('pause')}
 // Use the rendered wall tops for shots across the arena during a high jump.
@@ -5944,7 +5946,7 @@ function world(){
  if(room&&(!room.ready||!activeLevel.cells)){
   const destination=room.ready?layouts[mapId]:null;
   if(destination)prepareScene(activeLevel);
-  const label=drawConnection(ctx,W,H,room,destination,suit,pad.enabled,tNow);
+  const label=drawConnection(ctx,W,H,room,destination,suit,tNow);
   if(mode==='play'&&screenEl.getAttribute('aria-label')!==label)screenEl.setAttribute('aria-label',label);
   return false
  }
@@ -6095,7 +6097,7 @@ function renderView(m,look,quality,preparedCells,preview){
   ray.shadow=facing<0?ray.base:shadowLine[k];
   ray.v=detailed?(facing<0?.95:side?1.04:1.15)/(1+d*.079)/128:
    (facing<0?.59:side?.82:1.04)/(1+d*.092)/128;
-  // At touch resolution the light bands alone supply distance contrast.
+  // At low resolution the light bands alone supply distance contrast.
   // Reserve the extra color blend for larger scenery buffers.
   ray.fade=!detailed&&d>7&&quality>.4?(d>13?2:1):0;
   if(!detailed&&d>7){
@@ -6532,7 +6534,7 @@ function renderView(m,look,quality,preparedCells,preview){
  if(warmCells)return;
  g=scene;
  // At 1x the scene normally draws directly to the screen. Keep the
- // opening preview offscreen at every density, including on phones.
+ // opening preview offscreen at every density, including at low resolution.
  if(preview&&scene===ctx){
   g=surface(w,H);g.imageSmoothingEnabled=false
  }
@@ -6597,7 +6599,7 @@ function renderView(m,look,quality,preparedCells,preview){
  if(relic){
   const pos=mint?{x:18.5,y:8.8}:ice?{x:23.5,y:16.65}:mill?{x:23.5,y:20.5}:{x:18.5,y:12.5};
   const distance=dist(pos,m);
-  // On wide phones the clock occupies more of the view above the lift.
+  // On wide screens the clock occupies more of the view above the lift.
   // Fit the crown into the opening while retaining its world position.
   const scale=ice||mill?1:clamp(2.06*h/w,.75,1);
   if(distance>2.5)project(pos,mint?9.13:mill?7.44:ice?4.1:.55+2.81*scale,mint?13.2:mill?4.8:3.7*scale,
@@ -7321,7 +7323,7 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
  }else if(noteTime>0&&!p.dead&&Array.isArray(notice)){
   if(opts.tooltips)drawControlPrompt({rect,txt},center,notice[2]?58:42,notice)
  }else if(noteTime>0&&!p.dead){
-  const size=pad.enabled&&notice.length>11?1:2;
+  const size=2;
   const half=Math.ceil(notice.length*(6.5*size+1)/2)+6;
   rect(center-half,42,half*2,7*size+7,'#10090de0');
   heavy(notice,center,45,size,gold,'center')
@@ -7360,7 +7362,7 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
  if(showHeat&&!p.pound){
   const onlineMoves=!room||canGrapple;
   const wall=onlineMoves&&p.airJumped&&kickWall(p);
-  const hint=opts.tooltips&&combatHint(p,viewTime,pad.enabled,ready,wall,focus,meleeReady,close);
+  const hint=opts.tooltips&&combatHint(p,viewTime,ready,wall,focus,meleeReady,close);
   scenery.drawCombatHud({rect,txt},p,W,h,clock,ready,hint)
  }
  if(showMap&&!arenaWaiting())minimap.draw(g,activeLevel,me,players,enemyDrops,powerDrop,powerArt,clock);
@@ -7641,7 +7643,7 @@ function sound(name,vol=1,where=null,listener=me,pitch=1){
 let chargingTone;
 function music(){
  if(!ac)return;
- const audible=!pad.blocked&&!document.hidden&&ac.state==='running';
+ const audible=!document.hidden&&ac.state==='running';
  const active=audible&&mode==='play'&&(!room||room.ready);
  spatialAudio?.reel(active&&!winner&&!nextIn&&!me.dead&&me.hook?me.cable:null,opts.sound,bus);
  const charge=active&&opts.sound&&me.gun===3&&!me.dead?railStrength(me):0;
@@ -7705,8 +7707,7 @@ screenEl.setAttribute('data-crt',opts.crt);
 showMap=!!savedSetting('showMap',2,1);
 function toggleMap(){
  showMap=!showMap;
- saveSetting('showMap',+showMap);
- pad.sync()
+ saveSetting('showMap',+showMap)
 }
 const names={
  home:[offline?'PLAY':'JOIN ARENA','CONTROLS','OPTIONS'],
@@ -7715,24 +7716,6 @@ const names={
  options:[...settings.map(([,label])=>label),'BACK'],
  controls:['BACK']
 };
-// Native touch targets can reflow and scroll independently of the game canvas.
-const mobileHome=document.getElementById('mobile-home');
-const homeButtons=mobileHome.querySelector('.home-buttons');
-const narrowScreen=matchMedia('(max-width: 600px)');
-logo.canvas.setAttribute('aria-label','Riftburn');
-mobileHome.querySelector('header').prepend(logo.canvas);
-names.home.forEach((label,i)=>{
- const button=document.createElement('button');
- button.textContent=label;
- if(label==='JOIN ARENA'){
-  const detail=document.createElement('small');
-  detail.textContent='Auto match · '+layouts.length+' maps · 2 min each';
-  button.append(detail)
- }
- button.onfocus=()=>moveCursor(i);
- button.onclick=()=>{sel=i;action()};
- homeButtons.append(button)
-});
 function browsing(){
  return mode==='menu'&&(page==='home'||(from==='home'&&(page==='controls'||page==='options')))
 }
@@ -7742,12 +7725,6 @@ if(opts.music)audioInit();
 document.addEventListener('click',()=>{
  if(browsing()&&ac?.state!=='running')audioInit()
 },{capture:true});
-function showHome(touch){
- const visible=(touch||narrowScreen.matches)&&mode==='menu'&&page==='home';
- mobileHome.hidden=!visible;
- if(records)layoutRecords();
- screenEl.inert=visible
-}
 function change(delta){
  if(!settings[sel])return;
  const [key,,n]=settings[sel];
@@ -7892,7 +7869,7 @@ function showPlayer(saved){
  drawPreviews();
  revealCharacter();
  updateName();
- if(!pad.enabled){nameInput.focus();nameInput.select()}
+ nameInput.focus();nameInput.select()
 }
 const loading=document.getElementById('loading');
 loading.addEventListener('keydown',event=>event.stopPropagation());
@@ -8286,17 +8263,12 @@ function choosePlayer(restore=false){
  arenaHeading(joinDialog,create?'START ARENA':'JOIN ARENA');
  joinDialog.querySelector('.arena-label').textContent=create?mapBrowser.summary():invitation?'Private arena':'Public arena';
  submitJoin.querySelector('span').textContent=create?'Start private arena':invitation?'Join private arena':'Enter arena';
- if(pad.enabled){
-  nameInput.removeAttribute('autofocus');
-  joinDialog.querySelector('[data-random]').setAttribute('autofocus','')
- }
  setupChoices();
  if(!joinDialog.open)joinDialog.showModal();
  joinForm.scrollTop=0;
  if(restore)revealCharacter();
  else showPlayer(savedPlayer());
- if(pad.enabled)joinForm.querySelector('[data-random]').focus();
- else nameInput.focus();
+ nameInput.focus();
  loadPilots().then(drawPreviews)
 }
 joinDialog.querySelector('[data-random]').onclick=()=>showPlayer();
@@ -8305,7 +8277,6 @@ nameInput.onfocus=()=>nameInput.select();
 nameInput.oninput=updateName;
 joinForm.onsubmit=e=>{
  e.preventDefault();
- if(pad.blocked)return;
  if(!mapPicker.hidden){mapBrowser?.advance();return}
  if(!updateName()){nameInput.focus();return}
  audioInit();
@@ -8313,14 +8284,10 @@ joinForm.onsubmit=e=>{
  const settings=invitation==='create'?mapBrowser.settings():undefined;
  portraitPage(profile.suit>>2).catch(()=>{});
  joinDialog.close();
- // The device may have rotated again while the nickname form was open.
- pad.inLandscape(()=>{
-  if(pad.enabled&&!invitation)pad.fullscreen(true);
-  startPrepared(()=>{
-   savePlayer(profile);
-   online(name,random,profile.suit,profile.color,createPilotMotion(),settings);
-   screenEl.focus()
-  })
+ startPrepared(()=>{
+  savePlayer(profile);
+  online(name,random,profile.suit,profile.color,createPilotMotion(),settings);
+  screenEl.focus()
  })
 };
 function action(){
@@ -8328,15 +8295,10 @@ function action(){
  audioInit();const s=names[page][sel];
  if(s!=='PLAY'&&page!=='options')sound('menu');
  if(s==='RESUME')play();
- else if(s==='JOIN ARENA')pad.inLandscape(()=>askName());
+ else if(s==='JOIN ARENA')askName();
  else if(s==='INVITE FRIENDS')showInvite();
- else if(s==='TRY AGAIN')pad.inLandscape(()=>askName(invitation));
- else if(offline&&s==='PLAY'){
-  pad.inLandscape(()=>{
-   if(pad.enabled)pad.fullscreen(true);
-   startPrepared(()=>startMatch(openingMap))
-  })
- }
+ else if(s==='TRY AGAIN')askName(invitation);
+ else if(offline&&s==='PLAY')startPrepared(()=>startMatch(openingMap));
  else if(s==='END MATCH'||s==='MAIN MENU'){const ranked=room&&!room.code;disconnect();menu();if(ranked)loadRecords()}
  else if(s==='BACK')menu(from);
  else if(s==='CONTROLS'||s==='OPTIONS'){from=page;menu(s.toLowerCase())}
@@ -8369,14 +8331,14 @@ function row(i,x,y,w,label,size=2){
  }
  heavy(label,x+39,y+round((28-size*7)/2),size,selct?'#fff5d5':'#d7c2a8','left',label.length>15?1:1.5);
 }
-function recordPortrait(row,x,y,compact=false){
+function recordPortrait(row,x,y){
  const paint=row&&(humanColors[row.color]??colors[row.suit]);
- const w=compact?34:44,h=compact?30:40;
+ const w=34,h=30;
  bevel(x-w/2-1,y-h/2-1,w+2,h+2,paint?.[1]??'#59372f',ink,paint?.[2]??'#301a19');
  if(paint&&pilotRow){
   const strip=pilotRow(paint,row.avatar??row.suit,true);
   g.drawImage(strip,0,0,44*strip.height/40,strip.height,x-w/2,y-h/2,w,h)
- }else skull(x,y,compact?1:1.4,paint?.[1]??'#533635')
+ }else skull(x,y,1,paint?.[1]??'#533635')
 }
 function trophy(x,y,scale=1){
  // A little two-handled gold cup.
@@ -8410,55 +8372,17 @@ function scoreStrip(rows,message,w,h){
  for(let i=0;i<5;i++){
   const row=rows[i],x=center+(i-2)*60;
   if(i<4)rect(x+30,22,1,51,'#854221');
-  recordPortrait(row,x,35,true);
+  recordPortrait(row,x,35);
   txt(row?.name??'OPEN',x,54,1,row?bone:dim,'center');
   if(row)heavy(row.kills,x,64,2,i===0?'#fff4b8':bone,'center')
  }
 }
-function phoneScores(rows,message,w,h){
- rect(0,0,w,h,'#090407d9');
- bevel(2,2,w-4,h-4,'#e28a40','#281419','#6e2819');
- bevel(5,5,w-10,h-10,'#7f412a','#110a0de8','#974527');
- for(const x of [5,w-6])for(const y of [5,h-6])stud(x,y);
- rect(7,6,w-14,21,gradient(6,21,'#572219','#2c1010','#1b0c0d'));
- for(const side of [1,-1]){
-  g.save();g.translate(w/2,0);g.scale(side,1);
-  rect(101,16,w/2-115,1,'#d56426');
-  poly(gold,99,13,102,16,99,19,96,16);
-  g.restore()
- }
- trophy(w/2-83,6);
- heavy('HIGH SCORES',w/2+11,9,2,gradient(9,14,'#fff9d8','#ffdd8a','#ff8629'),'center');
- rect(7,27,w-14,1,'#995129');
- if(rows?.length){
-  for(let i=0;i<5;i++){
-   const row=rows[i],first=i===0;
-   const metal=row?[gold,'#dce4ee','#ed975b',dim,dim][i]:'#79564b';
-   const nameColor=first?'#fff5b0':bone,scoreColor=first?'#fff39b':'#ffb057';
-   const y=51+i*44;
-   rect(8,y-21,w-16,42,first?gradient(y-21,42,'#71330c','#371809'):'#211418');
-   txt(i+1,23,y-7,2,metal,'center',1);
-   recordPortrait(row,60,y);
-   if(!row){txt('OPEN',94,y-4,1,'#a5816f','left',0,2);continue}
-   txt(row.name,94,y-7,2,nameColor);
-   heavy(row.kills,228,y-7,2,scoreColor,'center')
-  }
- }else{
-  skull(w/2,65,2.1,gold,'#70200c');
-  heavy(message||'SET THE RECORD',w/2,87,2,bone,'center');
-  if(!message)txt('FINISH A ROUND WITH A KILL',w/2,109,1,gold,'center',0,2);
-  rect(7,127,w-14,1,'#883d24');
-  txt('ONLINE  /  ALL-TIME BEST',w/2,132,1,'#ffca73','center',1,1.4);
- }
-}
-const recordScale=phone=>phone?max(2,Math.ceil(360/264*min(density,4))):max(2,uiDetail);
-function recordsPanel(rows,message,phone=false){
- const previous=g,w=phone?264:310,h=phone?(rows?.length?258:150):82;
- const scale=recordScale(phone);
+const recordScale=()=>max(2,uiDetail);
+function recordsPanel(rows,message){
+ const previous=g,w=310,h=82,scale=recordScale();
  g=uiSurface(w,h,w*scale,h*scale);
  g.imageSmoothingEnabled=false;
- if(phone)phoneScores(rows,message,w,h);
- else scoreStrip(rows,message,w,h);
+ scoreStrip(rows,message,w,h);
  const panel=g.canvas;g=previous;
  panel.setAttribute('aria-label',message||'High scores');
  return panel;
@@ -8466,31 +8390,27 @@ function recordsPanel(rows,message,phone=false){
 // Repaint cached scores on density changes without fetching them again.
 let recordData;
 function layoutRecords(){
- records.hidden=mode!=='menu'||page!=='home'||!mobileHome.hidden;
- if(mode==='menu'&&page==='home'&&(recordData.desktop!==recordScale(false)||recordData.phone!==recordScale(true)))
-  return showRecords(recordData.rows,recordData.message);
+ records.hidden=mode!=='menu'||page!=='home';
  if(records.hidden)return;
- const w=records.width/recordData.desktop,h=records.height/recordData.desktop;
+ if(recordData.scale!==recordScale())return showRecords(recordData.rows,recordData.message);
+ const scale=W<=H?min(W/340,H/460):1;
+ const w=records.width/recordData.scale*scale,h=records.height/recordData.scale*scale;
  Object.assign(records.style,{
-  left:100*(620+2*OX-w)/W+'%',top:100*(348+2*OY-h)/H+'%',
+  left:100*(W<=H?(W-w)/2:620+2*OX-w)/W+'%',top:100*(348+2*OY-h)/H+'%',
   width:100*w/W+'%',height:100*h/H+'%'
  })
 }
 function showRecords(rows,message){
- recordData={rows,message,desktop:recordScale(false),phone:recordScale(true)};
+ recordData={rows,message,scale:recordScale()};
  records?.remove();
  records=recordsPanel(rows,message);
  records.id='home-records';
  records.setAttribute('aria-hidden','true');
  layoutRecords();
  screenEl.after(records);
- // Keep phone names readable even when the gallery would be under 300px wide.
- const mobile=recordsPanel(rows,message,true);
- mobileHome.querySelector('.home-scores').replaceChildren(mobile);
  const description=message||'All-time online high scores. '+rows.map((p,i)=>
   (i+1)+'. '+p.name+', '+p.kills+(p.kills===1?' kill.':' kills.')).join(' ');
  screenEl.setAttribute('aria-description',description);
- mobile.setAttribute('aria-description',description);
 }
 async function loadRecords(){
  if(!records)showRecords(null,'LOADING SCORES');
@@ -8563,7 +8483,7 @@ function drawHomePanel(){
  g.drawImage(homePanel.layer.canvas,0,0,w,h)
 }
 // Align a native range input to the menu's logical grid, including the
-// portrait transform. Its keyboard and touch targets follow the same row.
+// portrait transform. Its keyboard and mouse targets follow the same row.
 const slider=document.getElementById('scenery-resolution');
 const sliderIndex=settings.findIndex(([key])=>key==='scenery');
 slider.onfocus=()=>moveCursor(sliderIndex);
@@ -8598,12 +8518,11 @@ function drawMenu(){
   if(page!=='options'||sel!==sliderIndex)rect(0,0,W,H,'#0e060ade')
  }
  else art();
- if(!mobileHome.hidden)return;
  g.save();g.translate(OX,OY);
- if((pad.enabled||narrowScreen.matches)&&browsing()&&W<1.6*H){
-  // Fit the left-hand panel to the screen and leave more room between rows.
-  const scale=min(W/340,H/360);
-  g.translate(320,180);g.scale(scale,min(H/360,scale*1.35));g.translate(-175,-180);
+ if(browsing()&&W<=H){
+  // Stack the desktop menu above the score strip in portrait windows.
+  const scale=min(W/340,H/(offline?360:460));
+  g.translate(320,180-(offline?0:50*scale));g.scale(scale,scale);g.translate(-175,-180);
   menuTransform=g.getTransform().inverse()
  }
  if(page==='home'){
@@ -8637,15 +8556,12 @@ function drawMenu(){
  rect(20,25-extra,310,310+extra*2,'#0f0609e6');rect(20,25-extra,310,1,'#b74317');rect(20,335+extra,310,1,'#862814');
  heavy(page,40,45-extra,3,bone);
  if(page==='controls'){
- let rows=pad.enabled?[
-  ['MOVE / STRAFE','LEFT STICK'],['SPRINT','PUSH TO EDGE'],['TURN','HOLD L / R'],['LOOK','DRAG VIEW'],
-  ['FIRE','TAP / HOLD'],['AIM / FIRE','DRAG TARGET'],['JUMP / DOUBLE','TAP UP ONCE / TWICE'],
-  ['WEAPON','TWO ARROWS'],['MAP','TAP MAP'],['MENU','PAUSE ICON'],['FULLSCREEN','CORNERS ICON']
- ]:[['MOVE','W A S D'],['LOOK','MOUSE / ARROWS'],['CENTER VIEW','Q'],['FIRE','CLICK / J'],['JUMP / DOUBLE','SPACE ONCE / TWICE'],['SPRINT','SHIFT'],['WEAPON','0-6 / WHEEL'],['SCORES','HOLD TAB'],['MAP','M'],['PAUSE','ESC / P'],['FULLSCREEN','F']];
- rows.splice(6,0,['AIR DASH',pad.enabled?'DASH IN AIR':'TAP SHIFT IN AIR']);
- rows.push(['QUICK MELEE',pad.enabled?'MELEE':'E']);
- rows.push(['GRAPPLE / RELEASE',pad.enabled?'TAP HOOK':'R / MIDDLE CLICK']);
- rows.splice(4,0,['SLOT 5','HOLD TO CHARGE']);
+ const rows=[
+  ['MOVE','W A S D'],['LOOK','MOUSE / ARROWS'],['CENTER VIEW','Q'],['FIRE','CLICK / J'],
+  ['SLOT 5','HOLD TO CHARGE'],['JUMP / DOUBLE','SPACE ONCE / TWICE'],['SPRINT','SHIFT'],
+  ['AIR DASH','TAP SHIFT IN AIR'],['WEAPON','0-6 / WHEEL'],['SCORES','HOLD TAB'],['MAP','M'],
+  ['PAUSE','ESC / P'],['FULLSCREEN','F'],['QUICK MELEE','E'],['GRAPPLE / RELEASE','R / MIDDLE CLICK']
+ ];
  rows.forEach(([a,b],i)=>{txt(a,40,78+i*12,1,dim,'left',1,2);txt(b,308,78+i*12,1,bone,'right',1,2)});
  txt('WALL KICK / DOUBLE JUMP THEN JUMP BY A WALL',40,259,1,gold);
  txt('HOOK AN EDGE, SURFACE OR ENEMY',40,270,1,'#7efaff');
@@ -8658,7 +8574,7 @@ function drawMenu(){
   crt:crtModes[opts.crt],shake:opts.shake?'ON':'OFF',voice:opts.voice?'ON':'OFF',autoEquip:opts.autoEquip?'ON':'OFF',tooltips:opts.tooltips?'ON':'OFF'};
  names.options.forEach((s,i)=>{
   const y=85-extra+i*(offline?26:29),key=settings[i]?.[0];
-  row(i,31,y,284,pad.enabled&&key==='sens'?'AIM SPEED':s,key?1:2);
+  row(i,31,y,284,s,key?1:2);
   if(key==='scenery')drawResolution(y);
   else if(key){
    txt('<',221,y+11,1,gold,'center',1);
@@ -8679,11 +8595,10 @@ function point(e){
 }
 function locate(e){
  const [x,y]=point(e);
- const margin=pad.enabled?(page==='home'?5:page==='pause'?3:page==='options'?1:1.5):0;
- return buttons.find(b=>x>=b.x&&x<b.x+b.w&&y>=b.y-margin&&y<b.y+b.h+margin)
+ return buttons.find(b=>x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h)
 }
 document.addEventListener('keydown',e=>{
- if(pad.blocked||loading.open||inviteDialog.open||joinDialog.open||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(loading.open||inviteDialog.open||joinDialog.open||e.ctrlKey||e.altKey||e.metaKey)return;
  let k=e.code;
  if(mode==='menu'&&page==='options'&&!slider.hidden){
   if(k==='Tab'){
@@ -8696,10 +8611,9 @@ document.addEventListener('keydown',e=>{
    screenEl.focus()
   }
  }
- if(!mobileHome.hidden&&(k==='Tab'||(homeButtons.contains(e.target)&&['Enter','Space'].includes(k))))return;
  if(['Space','Tab','ArrowLeft','ArrowUp','ArrowDown','ArrowRight','Enter'].includes(k))e.preventDefault();
  if(e.repeat)return;
- if(k==='KeyF'){pad.fullscreen();return}
+ if(k==='KeyF'){toggleFullscreen(document);return}
  if(k==='Escape'||k==='KeyP'){back();return}
  if(k==='KeyC'&&mode==='play'&&!inviteBanner.hidden){copyInvite();return}
  if(mode==='menu'){
@@ -8710,7 +8624,6 @@ document.addEventListener('keydown',e=>{
   let n=names[page].length;
   if(page==='options'&&sel<settings.length&&['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(k))change(dir);
   else moveCursor((sel+dir+n)%n);
-  if(!mobileHome.hidden)homeButtons.children[sel].focus();
   if(page!=='home'){audioInit();sound('menu')}
  }
  return
@@ -8728,7 +8641,7 @@ document.addEventListener('keyup',e=>{
  if(firing)releaseRail()
 });
 document.addEventListener('mousemove',e=>{
- if(pad.blocked||loading.open||inviteDialog.open||joinDialog.open)return;
+ if(loading.open||inviteDialog.open||joinDialog.open)return;
  if(mode==='menu'){
   const r=locate(e);
   screenEl.style.cursor=r?'pointer':'default';
@@ -8741,7 +8654,7 @@ document.addEventListener('mousemove',e=>{
 });
 function tapMenu(e){
  let r=locate(e);
- if(!pad.enabled&&!r&&page==='home'&&homePanel){
+ if(!r&&page==='home'&&homePanel){
   const [x,y]=point(e);
   const {select,confirm}=homePanel;
   const hits=p=>x>=p.left&&x<p.left+p.width&&y>=p.top&&y<p.top+p.height;
@@ -8754,29 +8667,23 @@ function tapMenu(e){
  }
 }
 screenEl.addEventListener('pointerdown',e=>{
- if(e.button!==0||joinDialog.open||pad.blocked)return;
- if(mode==='menu'){
-  if(e.pointerType==='touch')e.preventDefault();
-  else tapMenu(e)
- }
- else if(e.pointerType==='mouse'){
+ if(e.button!==0||e.pointerType!=='mouse'||joinDialog.open)return;
+ if(mode==='menu')tapMenu(e);
+ else{
   if(!document.pointerLockElement){screenEl.style.cursor='none';capture()}
   mouse=held=true
  }
-});
-screenEl.addEventListener('pointerup',e=>{
- if(e.pointerType==='touch'&&e.isPrimary&&mode==='menu'&&!pad.blocked&&!joinDialog.open)tapMenu(e)
 });
 // The wheel rocks slightly just before and after a middle press. Hold a
 // deliberate scroll briefly so the press can cancel that pending switch.
 let wheelDelta=0,wheelLast=0,wheelBlocked=0,wheelDue=0;
 function stepWheel(time){
  if(!wheelDue||time<wheelDue)return;
- if(mode==='play'&&!pad.blocked&&!me.dead&&time-wheelDue<160)cycleWeapon(Math.sign(wheelDelta));
+ if(mode==='play'&&!me.dead&&time-wheelDue<160)cycleWeapon(Math.sign(wheelDelta));
  wheelDue=wheelDelta=0
 }
 addEventListener('wheel',e=>{
- if(mode!=='play'||pad.blocked||e.ctrlKey||!e.deltaY)return;
+ if(mode!=='play'||e.ctrlKey||!e.deltaY)return;
  e.preventDefault();
  const t=e.timeStamp;
  if((e.buttons&4)||t<wheelBlocked||wheelDue)return;
@@ -8787,7 +8694,7 @@ addEventListener('wheel',e=>{
 },{passive:false});
 // Mouse events still fire when the primary button is held down to shoot.
 screenEl.addEventListener('mousedown',e=>{
- if(e.button!==1||mode!=='play'||pad.blocked)return;
+ if(e.button!==1||mode!=='play')return;
  e.preventDefault();
  wheelDue=wheelDelta=0;wheelBlocked=e.timeStamp+250;
  if(!document.pointerLockElement)capture();
@@ -8818,23 +8725,6 @@ addEventListener('pagehide',()=>{
  spatialAudio?.reel(null);
  if(ac)updateScore(ac,ac.destination,0)
 });
-pad=touchControls(document.getElementById('stage'),{
- playing:()=>mode==='play',browsing,showHome,pause,release,hint:notify,
- turn(dir){keys.ArrowLeft=dir<0;keys.ArrowRight=dir>0},
- move(x,y,run){
-  keys.KeyW=y<0;keys.KeyS=y>0;keys.KeyA=x<0;keys.KeyD=x>0;keys.ShiftLeft=run
- },
- look(dx,dy){
-  if(me.dead)return;
-  const scale=(1.15+.35*opts.sens)/screenEl.clientHeight;
-  aimBy(dx,dy,scale)
- },
- fire(down,cancel){keys.KeyJ=down;if(cancel)cancelTrigger();else if(down)held=true;else releaseRail()},
- jump:requestJump,dash:requestDash,fang:quickFang,hook:clickHook,cancelHook:()=>hook(false),
- swap(){cycleWeapon(1)},
- toggleMap,mapVisible:()=>showMap
-});
-if(pad.enabled)menu();
 function openInvitation(){
  if(room?.code&&room.ready){
   if(inviteCode(location.hash)!==room.code)setRoomAddress(room.code);
@@ -8844,7 +8734,7 @@ function openInvitation(){
  const code=inviteCode(location.hash);
  setRoomAddress(null);
  if(room||page!=='home'||joinDialog.open||loading.open)return;
- if(code)pad.inLandscape(()=>askName(code));
+ if(code)askName(code);
  else{unavailableReason='INVITE EXPIRED';menu('unavailable')}
 }
 if(!offline){
@@ -8861,11 +8751,6 @@ function loop(time){
  const interval=time-last;
  stepWheel(time);
  let delta=min(.09,interval/1000);last=time;tNow=time/1000;
- if(pad.blocked){
-  spatialAudio?.reset();
-  music();room?.update(time);
-  requestAnimationFrame(loop);return
- }
  smirk=max(0,smirk-delta);pain=max(0,pain-delta);
  if(mode==='play'||room){
   while(delta>0&&(mode==='play'||room)){

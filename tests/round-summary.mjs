@@ -259,7 +259,7 @@ test('joining uses only the assigned gate and clears it on reconnect',async()=>{
  });
  function render(status,destination){
   images.length=labels.length=0;
-  return draw(g,640,360,{status,nickname:'TEST',color:3,attempt:2,attemptLimit:4},destination,2,false,1)
+  return draw(g,640,360,{status,nickname:'TEST',color:3,attempt:2,attemptLimit:4},destination,2,1)
  }
  assert.match(render('CONNECTING'),/PUBLIC ARENA/);
  assert.deepEqual(images,['cover','logo']);assert(labels.includes('TEST'));assert.equal(loads,0);

@@ -1,6 +1,6 @@
 # Riftburn player guide
 
-[Play Riftburn](https://riftburn.tsilva.eu/) on a computer with a keyboard and mouse. On phones and tablets, watch a solo run through The Crucible and copy the game link to play on desktop. The standalone game also requires a computer.
+[Play Riftburn](https://riftburn.tsilva.eu/) on a computer with a keyboard and mouse. On phones and tablets, watch a solo run through The Crucible and copy the game link to play on desktop. Rotating a phone or tablet keeps the preview open. The standalone game also requires a computer.
 
 Select **Join Arena**. The first time, Riftburn rolls a public nickname, a character and an armor color. Keep the suggestions, change any of them or select the die for a fresh set. Pick one of 36 characters and eight colors. Scroll the portraits, use the paging buttons or focus a portrait and press the arrow keys. The selected character’s name appears above the grid. Names take one to eight letters (A to Z) or digits. If the nickname filter rejects a name, choose another or use the die. The random deck includes over 5,800 names like **MADTOFU** and **SIRGOOSE**.
 

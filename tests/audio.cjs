@@ -346,7 +346,6 @@ simulate(mixer+`
  ${source.slice(end,source.indexOf('let track=()=>'))}
  function updateScore(){}
  function browsing(){return false}
- pad={blocked:false,reset(){},sync(){}};
  loadEffects({bakeSpatialSounds,createEnemyAudio,recordings,calls:{},samples:{},forgeShot});
  for(const name of ['jump','pick','land'])soundBank.set(name,{level:1,tail:1,buffer:{duration:1}});
  startMatch();players=[me];spawn(me,{x:18.5,y:2.5});me.angle=look=0;clock=2;
@@ -409,10 +408,9 @@ for(const blocked of [false,true])simulate(`
  };
  ${source.slice(source.indexOf('function audioInit()'),source.indexOf('const soundBank='))}
  ${source.slice(source.indexOf('let chargingTone;'),source.indexOf('let track=()=>'))}
- ${source.slice(source.indexOf('function browsing()'),source.indexOf('function showHome('))}
+ ${source.slice(source.indexOf('function browsing()'),source.indexOf('function change(delta)'))}
  function updateScore(context,bus,level,id){last=[level,id]}
  function check(level,id){music();assert.deepEqual(last,[level,id])}
- pad={blocked:false,reset(){},sync(){}};
  opts.sound=0;
  check(${blocked}?0:.8,'iron-vespers');
  music();assert.equal(resumes,${blocked}?1:0);
@@ -422,8 +420,7 @@ for(const blocked of [false,true])simulate(`
  menu('options');opts.music=0;check(0,'iron-vespers');
  opts.music=3;check(3*.4,'iron-vespers');
  document.hidden=true;check(0,'iron-vespers');
- document.hidden=false;pad.blocked=true;check(0,'iron-vespers');
- pad.blocked=false;ac.state='suspended';check(0,'iron-vespers');
+ document.hidden=false;ac.state='suspended';check(0,'iron-vespers');
  ac.state='running';startMatch();activeLevel.cells={};check(3,layouts[0].track);
  pause();check(0,layouts[0].track);
  from='pause';menu('options');check(0,layouts[0].track);
@@ -740,7 +737,6 @@ simulate(mixer+`
  let score;
  function updateScore(context,output,volume,id){score=volume}
  function browsing(){return false}
- pad={blocked:false,reset(){},sync(){}};
  startMatch();loadEffects({bakeSpatialSounds,createEnemyAudio,recordings,calls:{},samples:{},forgeShot});
  activeLevel.cells={};opts.music=2;opts.sound=4;
  const q=players[1];

@@ -72,7 +72,7 @@ const source=require('node:fs').readFileSync('src/game.js','utf8');
   assert.deepEqual(labels({search},rows),['ACE','OWL','ACE','OWL'])
  }
 }
-const menus=source.slice(source.indexOf('const crtModes='),source.indexOf('// Native touch'));
+const menus=source.slice(source.indexOf('const crtModes='),source.indexOf('function browsing()'));
 const settings=source.slice(source.indexOf('function change(delta)'),source.indexOf('const joinDialog='));
 const actions=source.slice(source.indexOf('function action()'),source.indexOf('function art()'));
 require('./simulation.cjs')(`
@@ -80,7 +80,6 @@ require('./simulation.cjs')(`
  let from='home',asked=0;
  function audioInit(){}
  function askName(value=null){invitation=value;asked++}
- pad={inLandscape:fn=>fn(),reset(){},sync(){}};
  ${menus}
  ${settings}
  ${actions}
@@ -106,7 +105,6 @@ require('./simulation.cjs')(`
  const saved=new Map([['riftburn.tooltips','0']]);
  const localStorage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value)};
  const defaults={...opts,tooltips:1,scenery:15},speaking=null;
- pad={sync(){}};
  function load(offline){
   Object.assign(opts,defaults);showMap=true;
   ${menus}
@@ -169,7 +167,6 @@ require('./simulation.cjs')(`
  ${actions}
  startMatch();pause();sel=names.pause.indexOf('OPTIONS');action();
  assert.equal(page,'options');assert.equal(opts.tooltips,0);
- pad={enabled:true,reset(){},sync(){}};
  const ready={fixed:true,ledge:true},h=310,W=640,showHeat=true,p=me,viewTime=0;
  const meleeReady=false,focus=false,close=false,rect=()=>{},txt=()=>{};
  const combatHint=()=> 'tip',shown=[];
@@ -276,34 +273,29 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
- const ctx={},OX=0,OY=0,narrowScreen={matches:false};
- let g=ctx,records,desktop,phonePanel,uiDetail=2,density=1;
- const mobileHome={hidden:true,querySelector:()=>({replaceChildren(c){phonePanel=c}})};
+ const ctx={},OX=0,OY=0;
+ let g=ctx,records,desktop,uiDetail=2;
  screenEl.after=c=>{assert(!desktop);desktop=c};
  function uiSurface(w,h,width,height){
   return {canvas:{width,height,style:{},setAttribute(){},remove(){desktop=null}},sx:width/w,sy:height/h}
  }
  function checkScale(rows,message,w,h){
-  const scale=recordScale(w===264);
+  const scale=recordScale();
   assert.equal(g.sx,scale);assert.equal(g.sy,scale);
   assert.equal(g.canvas.width,w*scale);assert.equal(g.canvas.height,h*scale)
  }
- const scoreStrip=checkScale,phoneScores=checkScale;
- ${source.slice(source.indexOf('function showHome('),source.indexOf('function change(delta)'))}
+ const scoreStrip=checkScale;
  ${source.slice(source.indexOf('const recordScale='),source.indexOf('async function loadRecords('))}
  showRecords(null,'LOADING SCORES');
- page='controls';showHome(false);
+ page='controls';layoutRecords();
  showRecords([{name:'ACE',kills:4}]);
  assert(desktop.hidden);assert.equal(g,ctx);
- page='home';showHome(false);
+ page='home';layoutRecords();
  assert(!desktop.hidden);assert.equal(desktop.width,620);assert.equal(desktop.height,164);
  assert.equal(parseFloat(desktop.style.width)*W/100,310);
- assert.equal(phonePanel.width,528);assert.equal(phonePanel.height,516);
- uiDetail=5;density=2;layoutRecords();
+ uiDetail=5;layoutRecords();
  assert.equal(desktop.width,1550);assert.equal(desktop.height,410);
  assert.equal(parseFloat(desktop.style.width)*W/100,310);
- assert.equal(phonePanel.width,792);assert.equal(phonePanel.height,774);
- showHome(true);assert(desktop.hidden);assert(!mobileHome.hidden)
 `);
 
 require('./simulation.cjs')(`
