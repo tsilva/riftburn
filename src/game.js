@@ -5555,7 +5555,7 @@ function projectZone(o,segment,project,compact){
  const {kind,age,x,y,z}=o,rule=hazards[kind],n=compact?16:32;
  if(kind==='piston')return powerArt.projectStomp(o,rule,segment,project,compact,sight);
  const r=rule.radius;
- // A shared set of eight drawings, with the full spike held during contact.
+ // Thorns and ice spires both hold the full spike during contact.
  const spike=age<.075?max(0,floor(age*40)):max(3,7-floor(max(0,rule.duration-age)*40));
  if(kind==='the-astronomer'){
   const a=meridianAngle(o),dx=cos(a),dy=sin(a);
@@ -5578,12 +5578,13 @@ function projectZone(o,segment,project,compact){
  }
  if(kind==='vesper'||kind==='the-widow'){
   const inner=rule.inner||0,tint=inner?'#ceff38':'#ff2a42';
+  const frames=kind==='vesper'?items.thorns:items.spires;
   if(inner)floorArc(o,inner,0,TAU,tint,.05,segment,n);
   floorArc(o,r,0,TAU,tint,.05,segment,n);
   if(age<0)floorArc(o,inner+(r-inner)*clamp(-age/rule.delay),0,TAU,'#fff797',.014,segment,n);
   if(age>=0)for(let i=0;i<n;i++){
    const a=TAU*i/n,d=inner+(r-inner)*((i*7)%n)/n;
-   project({x:x+d*cos(a),y:y+d*sin(a)},z+.4,.85,items.spires[i%3][spike])
+   project({x:x+d*cos(a),y:y+d*sin(a)},z+.4,.85,frames[i%3][spike])
   }
   return
  }
@@ -5591,8 +5592,8 @@ function projectZone(o,segment,project,compact){
   const u=clamp(1+age/rule.delay);
   floorArc(o,r,0,TAU,'#ffc01b',.05,segment,n);
   if(age<0&&u>0)floorArc(o,r*(1-u),0,TAU,'#fff797',.014,segment,n);
-  const {press,strike}=activeLevel.art.attacks;
-  // The impact frame adds room for sparks around the same 48-pixel press.
+  const {press,strike}=activeLevel.art.attacks[kind];
+  // The impact frame adds room for sparks around the same 96-pixel press.
   if(age<0)project(o,z+.36+2.7*(1-u*u),.72,press);
   else project(o,z+.24,.96,strike[min(4,floor(age*30))]);
   return
@@ -5732,8 +5733,10 @@ function projectOrb(o,project,viewer,compact=false){
   return
  }
  if(o.shape&&o.shape!=='foreman'){
-  const blade=o.shape==='manta'||o.shape==='the-widow',shard=o.shape==='whiteout';
-  project(o,o.z,blade?.59:shard?.38:.46,(blade?items.crescent[+(o.wing<0)]:shard?items.iceShard:items.sun)[frame],{threat});
+  const blades=o.shape==='manta'?items.mantaBlades:o.shape==='the-widow'?items.crescent:null;
+  const shard=o.shape==='whiteout';
+  const frames=blades?blades[+(o.wing<0)]:shard?items.iceShard:items.sun;
+  project(o,o.z,blades?.59:shard?.38:.46,frames[frame],{threat});
   return
  }
  if(o.gun===1){

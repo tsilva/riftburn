@@ -409,11 +409,16 @@ test('HUD expressions use the full source frame and keep the same overlay coordi
 test('projectile cycles and explosions have distinct drawings on a fixed grid',()=>{
  function surface(width,height){
   const canvas={width,height,marks:[]};
-  return {canvas,fillRect(...rect){canvas.marks.push([this.fillStyle,...rect])},
-   drawImage(){canvas.marks.push(['base'])}}
+  return new Proxy({canvas,
+   createLinearGradient(){return {addColorStop(){}}},
+   fillRect(...rect){canvas.marks.push([this.fillStyle,...rect])},
+   drawImage(){canvas.marks.push(['base'])}
+  },{get:(g,k)=>g[k]??((...args)=>canvas.marks.push([k,...args]))})
  }
  const art=attackArt(surface);
- for(const frames of [art.sun,...art.crescent,...art.spires,art.iceShard,art.prism,art.parallaxSight,art.rocketMotor,art.rocketNose,
+ assert.equal(art.mantaBlades.length,2);
+ assert.equal(art.thorns.length,3);
+ for(const frames of [art.sun,...art.mantaBlades,...art.crescent,...art.thorns,...art.spires,art.iceShard,art.prism,art.parallaxSight,art.rocketMotor,art.rocketNose,
    art.torch,art.steam,art.nozzle,art.fireball]){
   assert.equal(frames.length,frames===art.fireball?11:8);
   assert.equal(new Set(frames.map(f=>JSON.stringify(f.marks))).size,frames.length);
@@ -445,16 +450,17 @@ test('Mint blades keep four exposed tips and falling presses throw sparks on imp
   const canvas={width,height,marks:[]};
   return new Proxy({canvas,
    getImageData(){return {data:new Uint8Array(0)}},
-   drawImage(image,...args){canvas.marks.push(args)},
+   createLinearGradient(){return {addColorStop(){}}},
+   drawImage(image,...args){canvas.base=image;canvas.marks.push(args)},
    fillRect(...rect){canvas.marks.push([this.fillStyle,...rect])}
   },{get:(g,k)=>g[k]??(()=>{})})
  }
- const {blades,press,strike}=createMint({},surface).attacks;
- for(const frames of [blades,strike]){
+ const {blades,tally,mintmaster}=createMint({},surface).attacks;
+ for(const frames of [blades,tally.strike,mintmaster.strike]){
   assert.equal(new Set(frames.map(f=>JSON.stringify(f.marks))).size,frames.length);
   assert(frames.every(f=>f.width===frames[0].width&&f.height===frames[0].height))
  }
- assert.equal(blades.length,8);assert.equal(strike.length,5);
+ assert.equal(blades.length,8);
  for(const frame of blades){
   const tips=new Set();
   for(const [,x,y] of frame.marks){
@@ -464,6 +470,13 @@ test('Mint blades keep four exposed tips and falling presses throw sparks on imp
   assert.equal(tips.size,4);
   assert(frame.marks.length<frame.width*frame.height/2)
  }
- assert(press.marks.length>0);
- for(const frame of strike)assert.deepEqual(frame.marks[0],[(frame.width-press.width)/2,0])
+ assert.notDeepEqual(tally.press.marks,mintmaster.press.marks);
+ for(const {press,strike} of [tally,mintmaster]){
+  assert(press.marks.length>0);
+  assert.equal(strike.length,5);
+  for(const frame of strike){
+   assert.equal(frame.base,press);
+   assert.deepEqual(frame.marks[0],[(frame.width-press.width)/2,0])
+  }
+ }
 });

@@ -64,6 +64,77 @@ export function createFoundry(sheet,surface){
  return {tex,horizon,dressCell}
 }
 
+function tallyPress(surface){
+ const g=surface(96,96);
+ const gold=['#481f1c','#c77534','#fff1ad','#ec9b45','#98431f','#592719','#dc8c38','#fff199','#71351c'];
+ const iron=['#180f18','#63403a','#ac7760','#583636','#2d1f24','#160f19','#673a30','#975835','#2e1b21'];
+ const jade=['#071d25','#158283','#43d3ac','#146762','#0b373c','#06171b','#147879','#216d66','#11212c'];
+ function metal(x,w,palette){
+  const grad=g.createLinearGradient(x,0,x+w,0);
+  palette.forEach((v,k)=>grad.addColorStop(k/(palette.length-1),v));return grad
+ }
+ function band(x,y,w,h,palette,b=2){
+  const grad=metal(x,w,palette);
+  g.fillStyle='#190f18';g.fillRect(x-1,y-1,w+2,h+2);
+  g.fillStyle=grad;g.fillRect(x,y,w,h);
+  g.fillStyle='#fff3c199';g.fillRect(x,y,w,1);
+  g.fillStyle='#1f061972';g.fillRect(x,y+h-b,w,b)
+ }
+ function coin(x,y,r,colors){
+  const grad=g.createLinearGradient(x-r*.5,y-r,x+r*.6,y+r);
+  colors.forEach((v,k)=>grad.addColorStop(k/(colors.length-1),v));
+  g.fillStyle=grad;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()
+ }
+ band(30,0,36,22,iron);
+ for(let x=33;x<66;x+=7)band(x,2,4,16,gold);
+ band(26,0,44,5,gold);
+ band(22,14,52,10,gold);
+ band(16,21,64,10,iron);
+ band(9,25,78,50,iron);
+ band(12,32,72,37,jade);
+ for(const x of [6,74]){
+  band(x,29,16,45,gold);
+  band(x+3,33,10,34,iron);
+  band(x+5,35,6,30,gold)
+ }
+ band(5,24,86,8,gold);
+ band(4,68,88,10,gold);
+ band(2,76,92,11,iron);
+ band(0,83,96,7,gold);
+ band(3,90,90,6,iron,1);
+ for(let x=6;x<94;x+=7){
+  g.fillStyle='#180d16';g.fillRect(x,77,4,5);
+  g.fillStyle='#ff5a18';g.fillRect(x+1,78,2,4);
+  g.fillStyle='#ffdc63';g.fillRect(x+1,80,2,2)
+ }
+ for(const x of [10,21,75,86])for(const y of [28,72])coin(x,y,2.4,['#fff9b9','#d58237','#35141a']);
+ coin(48,50,28,['#210d12','#452022','#160e19']);
+ coin(48,50,26,['#fff6b8','#d88934','#87421d','#f4ac52','#63311b']);
+ coin(48,50,23,['#53211c','#983c19','#ffb954']);
+ for(let j=0;j<28;j++){
+  const t=j*Math.PI/14;
+  coin(48+21*Math.cos(t),50+21*Math.sin(t),1,['#ffdb7c','#85441b'])
+ }
+ coin(48,50,19,['#ffc46d','#ec9038','#823414']);
+ coin(48,50,17,['#160f1a','#2e1720','#6c2d22']);
+ // Match Tally's hanging scales.
+ g.beginPath();g.moveTo(48,34);
+ for(const [x,y] of [[52,40],[50,41],[61,44],[62,46],[50,45],[50,57],[56,61],[56,63],
+  [40,63],[40,61],[46,57],[46,45],[34,46],[35,44],[46,41],[44,40]])g.lineTo(x,y);
+ g.closePath();
+ for(const x of [38,58]){
+  g.moveTo(x-5,52);g.lineTo(x+5,52);g.quadraticCurveTo(x,62,x-5,52)
+ }
+ g.fillStyle='#ffe397';g.fill();
+ g.strokeStyle='#ffb849';g.lineWidth=1.2;g.beginPath();
+ for(const x of [38,58]){
+  g.moveTo(x-4,52);g.lineTo(x,45);g.lineTo(x+4,52)
+ }
+ g.stroke();
+ coin(48,43,3.2,['#ffffe0','#64ffba','#045144']);
+ return g.canvas
+}
+
 function mintAttacks(surface){
  const heat=['#280f1d','#72202a','#cc3119','#ff651a','#ffb331','#fff18a','#fffde0'];
  const brass=['#100d17','#291725','#44252b','#713d32','#a45a36','#d98a42','#ffc46b','#fff5b2'];
@@ -145,9 +216,10 @@ function mintAttacks(surface){
   }
   if(color){ram.fillStyle=color;ram.fillRect(x,y,1,1)}
  }
- const strike=Array.from({length:5},(_,i)=>{
+ // Both dies land on the same baseline and throw the same sparks.
+ const impacts=press=>Array.from({length:5},(_,i)=>{
   const g=surface(192,128);
-  g.drawImage(ram.canvas,48,0);
+  g.drawImage(press,48,0);
   for(const side of [-1,1])for(let n=0;n<27;n++){
    const t=i+1,vx=6+n%9*1.35,vy=5+n*17%20;
    const x=96+side*(n*29%48+vx*t*.72),y=94-vy*t*.84+2.9*t*t;
@@ -159,7 +231,8 @@ function mintAttacks(surface){
   }
   return g.canvas
  });
- return {blades,press:ram.canvas,strike}
+ const die=press=>({press,strike:impacts(press)});
+ return {blades,tally:die(tallyPress(surface)),mintmaster:die(ram.canvas)}
 }
 
 // The mint sheet packs a sunset above a three-column material atlas and

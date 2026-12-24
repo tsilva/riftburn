@@ -1,3 +1,103 @@
+// Paint each wing once, then carry a glint across the crystal facets.
+function mantaWing(surface,side){
+ const g=surface(48,64);
+ if(side<0){g.translate(48,0);g.scale(-1,1)}
+ function facet(fill,...coords){
+  g.fillStyle=fill;g.beginPath();
+  g.moveTo(coords[0],coords[1]);
+  for(let j=2;j<coords.length;j+=2)g.lineTo(coords[j],coords[j+1]);
+  g.closePath();g.fill()
+ }
+ const edge='#ceffff',blue='#429eff',night='#201158',sky='#44ebff',violet='#8453ff';
+ g.shadowColor='#228aff';g.shadowBlur=5;
+ facet(edge,3,2,27,13,39,26,43,37,41,49,32,62,33,45,24,34,16,30,19,24);
+ g.shadowBlur=0;
+ facet(blue,5,4,27,15,38,28,41,37,40,47,33,59,35,43,26,33,18,30,21,24);
+ facet(night,6,5,31,24,35,36,33,41,26,34,17,30,20,24);
+ facet(violet,6,5,31,24,21,24);
+ facet('#5624be',6,5,21,24,17,29);
+ facet(sky,5,4,26,15,32,24);
+ facet('#e8faff',7,5,31,24,24,20);
+ facet('#0063ce',26,15,38,28,32,24);
+ facet(sky,38,28,41,37,31,24);
+ facet('#9dfaff',41,37,40,47,36,35,31,24);
+ facet('#0baaff',40,47,33,59,36,39);
+ facet('#4619b0',31,24,36,35,34,52,31,39,17,30);
+ facet(violet,17,30,30,31,35,43);
+ facet(blue,19,29,30,31,31,24);
+ facet(edge,19,29,31,24,22,25);
+ facet('#f684ff',23,28,29,26,31,32);
+ facet('#fffaff',25,28,29,27,30,30);
+ facet('#80faff',8,26,15,31,20,39,13,35);
+ facet('#5944ef',8,26,20,39,13,35);
+ facet('#b8fcff',23,42,29,48,29,55);
+ facet('#5449d6',23,42,29,55,25,51);
+ return Array.from({length:8},(_,i)=>{
+  const frame=surface(48,64),t=i*Math.PI/4;
+  frame.drawImage(g.canvas,0,0);
+  const x=Math.floor(27+13*Math.cos(t)),y=Math.floor(27+12*Math.cos(t)+3*Math.sin(t));
+  if(side<0){frame.translate(48,0);frame.scale(-1,1)}
+  frame.fillStyle='#fff';
+  frame.fillRect(x-3,y,7,1);frame.fillRect(x,y-4,1,9);
+  return frame.canvas
+ })
+}
+
+// Vesper's wing markings rise from the ground on the same clock as the ice spires.
+function vesperThorn(surface,side,i){
+ const g=surface(42,64),h=[13,35,54,64,59,41,22,9][i];
+ g.translate(21,0);g.scale(side<0?-.92:.92,1);g.translate(-21,64-h);
+ if(side===0)g.transform(.86,0,.19,1,-7,0);
+ function petal(colors,draw){
+  const grad=g.createLinearGradient(10,0,30,6);
+  colors.forEach((v,k)=>grad.addColorStop(k/(colors.length-1),v));
+  g.fillStyle=grad;g.strokeStyle='#410e28';g.lineWidth=1.3;
+  g.beginPath();draw();g.closePath();g.stroke();g.fill()
+ }
+ const red=['#771331','#ff344e','#a01334','#570e25','#d52440'],cream=['#fff5cf','#feceb2','#af5657','#ffebb9'];
+ petal(cream,()=>{
+  g.moveTo(8,64);
+  g.quadraticCurveTo(19,52,13,40);g.lineTo(5,32);g.lineTo(14,35);
+  g.quadraticCurveTo(20,18,35,1);
+  g.quadraticCurveTo(26,20,29,32);g.lineTo(37,24);
+  g.quadraticCurveTo(35,40,27,47);g.lineTo(33,64)
+ });
+ petal(red,()=>{
+  g.moveTo(10,64);
+  g.quadraticCurveTo(23,47,15,37);
+  g.quadraticCurveTo(18,24,31,9);
+  g.quadraticCurveTo(22,28,27,35);g.lineTo(34,30);
+  g.quadraticCurveTo(31,42,23,48);g.lineTo(31,64)
+ });
+ petal(cream,()=>{
+  g.moveTo(14,64);
+  g.quadraticCurveTo(5,59,3,43);
+  g.quadraticCurveTo(10,52,19,51);
+  g.quadraticCurveTo(26,58,26,64)
+ });
+ petal(red,()=>{
+  g.moveTo(16,64);
+  g.quadraticCurveTo(8,59,6,49);
+  g.quadraticCurveTo(13,55,18,54);g.lineTo(24,64)
+ });
+ petal(red,()=>{
+  g.moveTo(18,64);
+  g.quadraticCurveTo(26,51,39,44);
+  g.quadraticCurveTo(34,60,29,64)
+ });
+ for(const [x,y,rx,ry,c] of [
+  [21,38,6,9,'#530c27'],[21,38,4.7,6.6,'#edc857'],[21,38,3.8,5.6,'#839517'],
+  [21,37,2.4,4.2,'#d7fc32'],[20,35,1.3,1.8,'#ffffcb'],[22,24,1.2,2,'#ffffd4'],[15,58,1.5,2,'#ffb285']
+ ]){
+  g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,.2,0,Math.PI*2);g.fill()
+ }
+ for(let j=0;j<6;j++){
+  const y=58-((j*17+i*7)%46);
+  g.fillStyle=j%2?'#ffe9b9':'#ff4453';g.fillRect(j%2?34+j:5+j,y,2,3)
+ }
+ return g.canvas
+}
+
 // Bake at native sprite resolution. Every highlight and chip is fixed to a
 // texel, so zooming in cannot smooth the edge or change the grain.
 export function attackArt(surface){
@@ -50,7 +150,7 @@ export function attackArt(surface){
    return g.canvas
   })
  });
- // Manta's wing blades share a sharpened cyan edge over violet facets.
+ // The Widow keeps her hooked projectiles separate from Manta's crystals.
  const crescent=[1,-1].map(side=>sprite(48,64,(x,y,grain)=>{
   const t=abs(y)/31;
   if(t>1)return;
@@ -255,6 +355,8 @@ export function attackArt(surface){
   }
  }
  return {iceShard:frost(shard(4),0),spires,
+  mantaBlades:[1,-1].map(side=>mantaWing(surface,side)),
+  thorns:[-1,0,1].map(side=>loop(i=>vesperThorn(surface,side,i))),
   crescent:crescent.map((blade,i)=>frost(blade,i?-1:1)),sun,fireball,
   nozzle,torch,steam,prism,parallaxSight,rocketNose,rocketMotor,drawRocket}
 }

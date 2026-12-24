@@ -177,8 +177,8 @@ In solo and online play, enemies go after a visible player whose spawn shield is
   - **Thurible** lobs a burning incense bomb. Leave the orange circle before impact and stay clear of the flames for about 2.5 seconds.
   - **Manta** launches a crystal blade from each wing. They curve together where you were standing. Move through the gap toward Manta before they meet.
   - **Bellows** rises, dives and blasts a cone of hot exhaust. Move sideways during the dive to avoid taking damage.
-  - **Tally** drops iron presses on two marked circles across your path. Run toward or away from it to clear both. The second strike lands 0.4 seconds after the first.
-  - **Vesper** marks a ring beneath you. Stay inside the small circle or sprint past the outer edge before the thorns rise.
+  - **Tally** drops bronze presses stamped with scales on two marked circles across your path. Run toward or away from it to clear both. The second strike lands 0.4 seconds after the first.
+  - **Vesper** marks a ring beneath you. Stay inside the small circle or sprint past the outer edge before the red and ivory thorns rise.
   - **Orrery** fires three bolts at 0.22-second intervals. Keep strafing past the two outside shots.
 - **Hunter (5)** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Hunters can also pick up rockets and aim ahead of you, so change direction when they fire one.
   - **High Judge** fires four golden bolts in quick succession. During **Judgment**, keep moving through all three gold marks. Each erupts into a pillar of fire.

@@ -519,11 +519,12 @@ require('./simulation.cjs')(`
  const effects=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers);
  const loop=key=>Array.from({length:8},(_,i)=>key+i);
  const currentArt={rocket:'rocket',flashes:[]};
- const items={nozzle:loop('exhaust'),crescent:[loop('left'),loop('right')],iceShard:loop('ice'),sun:loop('sun')};
+ const items={nozzle:loop('exhaust'),mantaBlades:[loop('crystalL'),loop('crystalR')],
+  crescent:[loop('left'),loop('right')],iceShard:loop('ice'),sun:loop('sun')};
  let viewTime=0;
- function images(gun,owner=players[1],shape){
+ function images(gun,owner=players[1],shape,wing=1){
   const shots=[];
-  projectOrb({gun,owner,shape,x:1,y:2,z:3,vx:7,vy:0,vz:0},(p,z,size,img,extra)=>{
+  projectOrb({gun,owner,shape,wing,x:1,y:2,z:3,vx:7,vy:0,vz:0},(p,z,size,img,extra)=>{
    if(!shots.length){
     assert.equal(!!extra.rocket,gun===2);
     assert.equal(extra.threat,owner===me?null:p)
@@ -549,6 +550,11 @@ require('./simulation.cjs')(`
     const shots=images(1,players[1],shape);
     assert.equal(shots.length,1);assert(shots[0]);seen.add(shots[0]);
     if(shape==='mintmaster')assert.equal(shots[0],'blade'+i);
+    if(shape==='manta'||shape==='the-widow'){
+     const pair=shape==='manta'?items.mantaBlades:items.crescent;
+     assert.equal(shots[0],pair[0][i]);
+     assert.equal(images(1,players[1],shape,-1)[0],pair[1][i])
+    }
     if(shape!=='foreman'){
      viewTime+=.06;
      assert.equal(images(1,players[1],shape)[0],shots[0])
@@ -851,7 +857,28 @@ require('./simulation.cjs')(`
  }
  assert(!warning([]));
  console.log('Danger zones preserve cover, lower decks, timing, safe centers and gaps')
- activeLevel={art:{attacks:{press:'press',strike:['hit0','hit1','hit2','hit3','hit4']}}};
+ const spikes=type=>[0,1,2].map(j=>Array.from({length:8},(_,i)=>type+j+'-'+i));
+ const items={thorns:spikes('thorn'),spires:spikes('ice')};
+ for(const compact of [false,true])for(const kind of ['vesper','the-widow']){
+  const frames=kind==='vesper'?items.thorns:items.spires;
+  const shots=[];
+  projectZone(zone(kind,.08),()=>{},(p,z,size,img)=>shots.push(img),compact);
+  assert.equal(shots.length,compact?16:32);
+  shots.forEach((img,i)=>assert.equal(img,frames[i%3][kind==='vesper'?4:3]))
+ }
+ const die=kind=>({press:kind,strike:Array.from({length:5},(_,i)=>kind+i)});
+ activeLevel={art:{attacks:{tally:die('tally'),mintmaster:die('mintmaster')}}};
+ // At half windup the thin circle is halfway across the marked area.
+ for(const compact of [false,true])for(const kind of ['vesper','tally']){
+  const circles=[];
+  projectZone(zone(kind,-hazards[kind].delay/2),(last,x,y,z,color,width,alpha)=>{
+   if(!last)circles.push([+Math.hypot(x-center.x,y-center.y).toFixed(3),color,width,alpha]);
+   return {x,y,z}
+  },()=>{},compact);
+  assert.deepEqual(circles,kind==='vesper'?
+   [[1,'#ceff38',.05,1],[2.2,'#ceff38',.05,1],[1.6,'#fff797',.014,.72]]:
+   [[1.04,'#ffc01b',.05,1],[.52,'#fff797',.014,.72]])
+ }
  for(const kind of ['mintmaster','tally']){
   function drop(age){
    const shots=[];
@@ -860,12 +887,12 @@ require('./simulation.cjs')(`
    return shots[0]
   }
   const before=drop(-1e-10),hit=drop(0);
-  assert.equal(before.img,'press');assert.equal(hit.img,'hit0');
+  assert.equal(before.img,kind);assert.equal(hit.img,kind+'0');
   assert(drop(-hazards[kind].delay).z>before.z);
   assert(abs(before.z-before.size/2)<1e-8);
   assert(abs(hit.z-hit.size/4)<1e-8);
   assert.equal(before.size,hit.size*48/64);
-  assert.equal(drop(hazards[kind].duration-.001).img,'hit4')
+  assert.equal(drop(hazards[kind].duration-.001).img,kind+'4')
  }
  const origin={kind:'piston',x:3,y:4,z:0};
  // Block the east half of the wave. No stroke should bridge that gap.
