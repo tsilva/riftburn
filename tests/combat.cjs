@@ -33,6 +33,27 @@ simulate(`
   startMatch(map);
   const chamber=bloodArt.palette(layouts[map].theme);
   assert.equal(bloodFor(),chamber);
+  for(let id=0;id<avatarCount;id++){
+   const ink=bloodArt.pilot(id,chamber);
+   const humanFace=![6,9,11,13,14,15,16,17,18,23,30,32,34].includes(id);
+   assert.equal(ink,humanFace?bloodArt.palette(0):chamber);
+   let last=-1;
+   for(const hp of [85,84,64,44,24,100]){
+    const pixels=new Set();
+    bloodArt.portrait({fillRect(x,y,w,h){
+     assert([ink.body+'d9',ink.dark+'d9'].includes(this.fillStyle));
+     for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){
+      assert(i>=0&&i<44&&j>=0&&j<40);
+      const key=j*44+i;
+      assert(!pixels.has(key),'Overlapping cuts must only blend once');
+      pixels.add(key)
+     }
+    }},hp,chamber,id);
+    if(hp>=85)assert.equal(pixels.size,0);
+    else assert(pixels.size>last);
+    last=pixels.size
+   }
+  }
   for(const id of byDifficulty){
    const q={...players[1],id},ink=bloodFor();
    assert.equal(ink,chamber);

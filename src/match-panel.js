@@ -191,7 +191,7 @@ function portrait(g,p,clock,medal,pain,smirk,streak,yawHit,ink){
   }
  }
  // Rebuild wounds from health so healing never leaves marks in the cache.
- bloodArt.portrait(g,p.hp,ink);
+ bloodArt.portrait(g,p.hp,ink,avatar);
  g.restore()
 }
 // The server owns the five-second countdown. Interpolate within each

@@ -7542,15 +7542,20 @@ function loadVoices(calls,save=(title,clip)=>voices.set(title,clip)){
   ac.decodeAudioData(bytes.buffer).then(clip=>save(title,clip)).catch(()=>{})
  }
 }
-function loadPilotGrunts(grunts){
- // Offline rematches can roll any of the four original pilots.
- const profiles=offline?pilotGrunts.slice(0,4):[pilotGrunts[suit]];
- for(const [voice] of profiles){
-  const key='hurt-'+voice;
-  if(!soundBank.has(key))loadVoices({[key]:grunts[voice]},(name,buffer)=>{
+function loadPilotVoices({grunts,deaths}){
+ function prepare(key,encoded){
+  if(!soundBank.has(key))loadVoices({[key]:encoded},(name,buffer)=>{
    soundBank.set(name,{buffer,level:1,tail:buffer.duration,last:-1})
   })
  }
+ // Pain is local. Any online opponent can die within earshot.
+ // Offline rematches can roll any of the four original pilots.
+ const local=offline?pilotVoices.slice(0,4):[pilotVoices[suit]];
+ for(const [voice] of local){
+  prepare('hurt-'+voice,grunts[voice]);
+  if(offline)prepare('death-'+voice,deaths[voice])
+ }
+ if(!offline)for(const voice in deaths)prepare('death-'+voice,deaths[voice])
 }
 // Let loading paint between clips. A late audio unlock on an already
 // prepared match still needs the bank synchronously in the input handler.
@@ -7630,10 +7635,12 @@ function sound(name,vol=1,where=null,listener=me,pitch=1){
  }
  const enemy=name.startsWith('enemy/');
  if(enemy&&(vol<=.001||!enemyAudio||document.hidden||ac.state!=='running'))return;
+ const dying=name==='fall'||name==='gib';
  let key=name;
- if(name==='hurt'){
-  const [voice,rate]=pilotGrunts[listener.suit??listener.id]??pilotGrunts[0];
-  key='hurt-'+voice;
+ if(name==='hurt'||dying){
+  const pilot=where??listener;
+  const [voice,rate]=pilotVoices[pilot.suit??pilot.id]??pilotVoices[0];
+  key=(dying?'death-':'hurt-')+voice;
   pitch=rate
  }
  const clip=enemy?enemyAudio.clip(...name.split('/').slice(1)):soundBank.get(key);
@@ -7657,12 +7664,17 @@ function sound(name,vol=1,where=null,listener=me,pitch=1){
   pan.pan.value=balance;
   gain.connect(pan);pan.connect(output)
  }else gain.connect(output);
- // Play the entire grunt at the portrait's rate. Its buffer ends naturally.
- if(name==='hurt')src.start(t);
- else src.start(t,0,len)
+ // Let the entire cry play at the portrait's rate. A local death
+ // replaces any pain grunt still playing from the preceding hit.
+ if(name==='hurt'||dying){
+  if(name==='hurt')activeGrunt=src;
+  else if(!spatial){activeGrunt?.stop(t);activeGrunt=null}
+  src.start(t)
+ }else src.start(t,0,len)
 }
+let activeGrunt;
 // Voice and playback rate in HUD portrait order, including the four originals.
-const pilotGrunts=[
+const pilotVoices=[
  // Gold stripe, Riveted helm, Silver lens, Winged helm
  ['guard',1],['veteran',.87],['scout',1],['fury',.97],
  // Redwake, Moth, Knuckle, Switch
@@ -8157,7 +8169,7 @@ const match=matchLoader(async()=>{
  collectibles=renderer.collectibleArt(surface,sheet,ammoColors,powers,supplyColors);
  drawWeapon=renderer.createWeaponView(surface,collectibles,bronze,powerArt.slamFlame);
  ({model,modelAspect,firingFrame,createPilotMotion,mapSprites}=renderer);
- if(armor)suitArt={blood:bloodFor,...armor,
+ if(armor)suitArt={blood:id=>bloodArt.pilot(id,bloodFor()),...armor,
   faces:(paint,i,mask)=>headPage.peek(i>>3).faces(paint,i%8,mask),
   turns:(paint,id,mask)=>id<4?turns(paint,id,mask):headPage.peek((id-4)>>3).turns(paint,(id-4)%8,mask)};
  if(offline){
@@ -8175,7 +8187,7 @@ function startPrepared(play){
  match.start(effects=>{
   if(ac&&effects&&!soundBank.has('begin'))loadEffects(effects);
   play();
-  if(ac&&effects)loadPilotGrunts(effects.grunts);
+  if(ac&&effects)loadPilotVoices(effects);
   // Solo simulation starts at spawn. The last menu frame may predate
   // a long loading task, including the final audio and scenery batches.
   if(offline)last=performance.now()

@@ -204,7 +204,7 @@ simulate(mixer+`
  for(const {theme} of layouts)for(let tier=1;tier<=5;tier++){
   assert(soundBank.has('move'+theme+'-'+tier),'Missing movement cue for theme '+theme)
  }
- for(const name of ['jump','land','fall'])soundBank.set(name,{level:1,tail:1,buffer:{duration:1}});
+ for(const name of ['jump','land'])soundBank.set(name,{level:1,tail:1,buffer:{duration:1}});
  const sounds=new Set();
  for(let id=0;id<layouts.length;id++){
   startMatch(id);
@@ -656,6 +656,9 @@ simulate(mixer+`
 simulate(mixer+`
  startMatch();opts.sound=4;
  const grunts=${fs.readFileSync('src/pilot-grunts.json','utf8')};
+ const deaths=${fs.readFileSync('src/pilot-deaths.json','utf8')};
+ assert.deepEqual(Object.keys(deaths).sort(),Object.keys(grunts).sort());
+ assert.equal(new Set([...Object.values(deaths),...Object.values(grunts)]).size,24);
  let decoded=0;
  ac.decodeAudioData=bytes=>{
   decoded++;
@@ -663,11 +666,11 @@ simulate(mixer+`
   return {then(fn){fn(ac.createBuffer(1,6400,16000));return {catch(){}}}}
  };
  let offline=false;
- assert.equal(pilotGrunts.length,avatarCount);
+ assert.equal(pilotVoices.length,avatarCount);
  const profiles=new Set(),voicesUsed=new Set();
  for(suit=0;suit<avatarCount;suit++){
-  loadPilotGrunts(grunts);
-  const [voice,rate]=pilotGrunts[suit],clip=soundBank.get('hurt-'+voice);
+  loadPilotVoices({grunts,deaths});
+  const [voice,rate]=pilotVoices[suit],clip=soundBank.get('hurt-'+voice);
   assert(clip);
   profiles.add(voice+'-'+rate);voicesUsed.add(voice);
   Object.assign(me,{suit,id:suit%4,dead:0,hp:80,angle:0});
@@ -678,21 +681,39 @@ simulate(mixer+`
   assert.equal(events[0].speed,rate);assert.equal(events[0].pan,0);
   ac.currentTime+=.28;reactToHit(me,null);assert.equal(events.length,1);
   ac.currentTime+=.35;reactToHit(me,null);assert.equal(events.length,2);
-  assert.equal(decoded,voicesUsed.size);
+  assert.equal(decoded,voicesUsed.size+Object.keys(deaths).length);
+  const death=soundBank.get('death-'+voice);
+  for(const name of ['fall','gib']){
+   sound(name,1,me);
+   assert.equal(events.at(-1).buffer,death.buffer);
+   assert.equal(events.at(-1).speed,rate);assert.equal(events.at(-1).offset,undefined)
+  }
+  assert.equal(events[1].stop,ac.currentTime);
  }
  assert.equal(profiles.size,avatarCount);assert.equal(voicesUsed.size,Object.keys(grunts).length);
- ac.currentTime++;events.length=0;opts.sound=0;reactToHit(me,null);
+ ac.currentTime++;events.length=0;opts.sound=0;reactToHit(me,null);sound('fall',1,me);
  opts.sound=4;me.hp=0;reactToHit(me,null);assert.equal(events.length,0);
- offline=true;soundBank.clear();loadPilotGrunts(grunts);
- assert.equal(soundBank.size,4);
- for(const [voice] of pilotGrunts.slice(0,4))assert(soundBank.has('hurt-'+voice));
- console.log('Every HUD portrait has a matching pain voice and pitch, with cooldown, mute and lethal hits respected')
+ Object.assign(me,{x:9.5,y:9.5,z:0,angle:-Math.PI/2,suit:0,hp:80});
+ sound('hurt',1,null,me);
+ const peer={...me,suit:34,id:2,x:10.5};
+ sound('fall',.42,peer,me);
+ assert.equal(events.length,2);assert.equal(events[0].stop,undefined);
+ assert.equal(events[1].buffer,soundBank.get('death-wolf').buffer);
+ assert.equal(events[1].speed,.9);assert(events[1].pan>0);
+ sound('fall',.42,{...peer,x:30},me);assert.equal(events.length,2);
+ offline=true;soundBank.clear();loadPilotVoices({grunts,deaths});
+ assert.equal(soundBank.size,8);
+ for(const [voice] of pilotVoices.slice(0,4)){
+  assert(soundBank.has('hurt-'+voice));assert(soundBank.has('death-'+voice))
+ }
+ console.log('All 36 portraits share voice and pitch between pain and death, with mute and cooldown respected')
 `);
 
 simulate(`
  const heard=[];
  function sound(name,volume,source,listener){
-  if(name==='hurt')heard.push(listener.suit)
+  if(name==='hurt')heard.push(listener.suit);
+  if(name==='fall')heard.push('death-'+source.suit)
  }
  startMatch();clock=5;room={ready:true};arena.roster('host',[]);
  const q=players.find(p=>!human(p));q.id=impId;
@@ -703,7 +724,7 @@ simulate(`
  clock+=.6;me.hp=1;damage(me,q,10);assert(me.dead);
  const lethal=snap();heard.length=0;
  for(const frame of [before,hitFrame,hitFrame,lethal,lethal])assert(arena.receive('host',frame));
- assert.deepEqual(heard,[34]);
+ assert.deepEqual(heard,[34,'death-34']);
  console.log('Online damage uses the full avatar once across repeated hits and death snapshots')
 `);
 

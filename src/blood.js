@@ -545,18 +545,35 @@ export function createBlood(width,surfaceZ){
   g.fillStyle=ink.rim;g.fillRect(x,y+unit,unit,unit);
   if(size>=4){g.fillStyle=ink.glint;g.fillRect(x-unit,y,unit,unit)}
  }
- function portrait(g,hp,ink=red){
-  function cut(x,y,w,h){
-   g.fillStyle=ink.dark;g.fillRect(x,y,w,2);
-   g.fillRect(x+1,y+1,w-2,3);
-   g.fillRect(x+w-4,y+3,2,h);
-   g.fillStyle=ink.body;g.fillRect(x+1,y,w-3,1);
-   g.fillRect(x+w-3,y+1,1,h)
+ // Only unmistakably nonhuman suits inherit the chamber fluid.
+ function pilot(suit,chamber){
+  return [6,9,11,13,14,15,16,17,18,23,30,32,34].includes(suit)?chamber:red
+ }
+ // Each pixel belongs to one cut so the 85% tint never stacks.
+ // Follow the brow, cheeks and chin in the HUD's 44 x 40 space.
+ const cuts=[
+  [85,8,18,['     .o','   .oo.',' .ooo.','.oo.',' o.',' .']],
+  [65,24,7,['      .o','    .oo.','  .ooo.','.oooo.',' .oo. .','  .o.','   o.','   .o','    .','    .']],
+  [45,16,30,['.     .','  ..oo..','.oooo.',' .oo.','  .o.','   o','   .','  .o','   .']],
+  [45,18,22,[' .','.o.',' .oo','  .ooo','    .o','     .']],
+  [25,27,17,['      .','   .oo.',' .ooo.','..oo.  .','  .oo','   o.','   .o','    o.','    .','    .','    o','    .']],
+  [25,8,10,['  .   .','   .oo',' .ooo.','.oo.',' .o.',' .o','  .','  o']],
+  [25,24,31,['   ..o',' .ooo.','.oo.',' o.',' .o','  .','  .']]
+ ];
+ function portrait(g,hp,chamber=red,suit){
+  if(hp>=85)return;
+  const ink=pilot(suit,chamber),dark=ink.dark+'d9',body=ink.body+'d9';
+  for(const [threshold,x,y,rows] of cuts){
+   if(hp>=threshold)break;
+   for(let j=0;j<rows.length;j++){
+    const row=rows[j];
+    for(let i=0;i<row.length;i++){
+     if(row[i]===' ')continue;
+     g.fillStyle=row[i]==='o'?body:dark;
+     g.fillRect(x+i,y+j,1,1)
+    }
+   }
   }
-  if(hp<85)cut(8,18,7,3);
-  if(hp<65)cut(25,8,8,11);
-  if(hp<45){cut(16,30,7,6);cut(18,22,5,3)}
-  if(hp<25){cut(27,17,8,10);cut(8,11,6,5);cut(24,31,6,4)}
  }
  // Keep the center and the hit-direction arrow clear. A fixed pattern
  // follows the incoming bearing while the caller fades it out.
@@ -573,7 +590,7 @@ export function createBlood(width,surfaceZ){
    if(i%3===0)g.fillRect(x+unit,y+size,unit,unit*(2+i%7))
   }
  }
- return {palette:theme=>fluids[theme]??red,wallBlood,wallSpan,halves,finish,advance,walls,mark,debris,shot,tiles,debrisTiles,blend,blendDebris,revision:0,clear,stain,drop,portrait,hit,
+ return {pilot,palette:theme=>fluids[theme]??red,wallBlood,wallSpan,halves,finish,advance,walls,mark,debris,shot,tiles,debrisTiles,blend,blendDebris,revision:0,clear,stain,drop,portrait,hit,
   // Clearing an already clean map leaves the scenery unchanged.
   get surfaceRevision(){return clean()?0:this.revision}
  }

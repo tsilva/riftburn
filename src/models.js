@@ -264,7 +264,7 @@ export function model(armor,suit,theta,step,air,shot,palette,gun=1,hand=1,actor,
  g.imageSmoothingEnabled=false;
  const firingRun=run&&!blade&&shot>=0&&shot<4;
  const upper=firingRun?4:row;
- const mask=damage?damageMask(damage,armor.blood()):null;
+ const mask=damage?damageMask(damage,armor.blood(suit)):null;
  const tile=r=>armor.body(palette,r*5+column,mask);
  const [heads,grips]=suitPoses[upper],dir=flip?-1:1;
  // Anchors are x,y pairs spaced 45 degrees apart in the painted sheet.

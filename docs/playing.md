@@ -40,7 +40,7 @@ Watch the arrows around your crosshair. A **yellow chevron** points toward an in
 
 Up to two computer opponents at a time can prepare attacks against you. Their windups start at least 0.16 seconds apart. Other players can still fire freely. Watch for rockets, bolts and plasma crossing your path, including shots aimed at someone else. The arrows show up to three threats. A human pilot’s instant shot can still arrive without warning.
 
-In solo and multiplayer, a red edge flash and arrow show where a hit came from. When you survive a hit, your pilot grunts as the HUD portrait reacts. Each portrait has its own voice and pitch combination. Side hits knock your hands away from the blow. Front hits pull the weapon down toward you and rear hits lift it forward. Stronger hits move it farther. You can aim and fire throughout. Turn off **Shake** to keep the warning without the hand movement.
+In solo and multiplayer, a red edge flash and arrow show where a hit came from. When you survive a hit, your pilot grunts as the HUD portrait reacts. Each portrait has its own combination of voice and pitch for pain and death. You can also hear nearby pilots die in multiplayer. Side hits knock your hands away from the blow. Front hits pull the weapon down toward you and rear hits lift it forward. Stronger hits move it farther. You can aim and fire throughout. Turn off **Shake** to keep the warning without the hand movement.
 
 On a killing hit, your grip slips and the weapon falls out of view. Dual pistols drop separately. The respawn timer starts at the instant of death, including while the animation plays. With **Shake** off, the death screen appears immediately.
 
@@ -356,7 +356,7 @@ The bronze HUD sits along the bottom edge of the screen. Ammo appears in gold on
 
 Bullet holes, scattered brass, broken armor, ice chips and rocket burns stay visible at full strength for four seconds, then fade over the next two. These effects are local to your view and reset between rounds.
 
-Each arena uses one blood color for monsters and pilots. The Crucible uses crimson, Frost Vault uses ice blue, Cinder Spire uses green coolant, The Drowned Mint uses copper red, The Widow’s Orchard uses pomegranate red and The Last Meridian uses amber. Kills near a wall can splatter it. A pool spreads beneath each body or piece where it comes to rest. On bridges, the blood stays on the deck where it lands. Online, you see stains from kills that happen while you’re connected.
+On the HUD portrait and suit, human pilots bleed red in every arena. The wounds are slightly translucent so you can still see the face and armor. Nonhuman pilots, monsters and arena splatter use the arena’s color. The Crucible uses crimson, Frost Vault uses ice blue, Cinder Spire uses green coolant, The Drowned Mint uses copper red, The Widow’s Orchard uses pomegranate red and The Last Meridian uses amber. Kills near a wall can splatter it. A pool spreads beneath each body or piece where it comes to rest. On bridges, the blood stays on the deck where it lands. Online, you see stains from kills that happen while you’re connected.
 
 Fallen pilots and monsters start fading one second after the kill and disappear after two seconds. The two halves of a monster tumble apart after a Glory Kill and fade on the same schedule. Bloodstains on floors and walls stay visible at full strength for two seconds, then fade away over the next two.
 
