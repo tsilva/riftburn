@@ -34,13 +34,13 @@ When you stand still, your hands and weapon rise and fall with a four-second bre
 
 At the start of a match or a new map, your hands lift the pistol through gold sparks. After a death, a blue flash accompanies a quicker draw. Both animations leave the crosshair fixed and give way to your first shot. Turn off **Shake** to skip them in solo and multiplayer.
 
-Watch the arrows around your crosshair. A **yellow chevron** points toward an incoming attack. An **orange double chevron** warns of a heavy attack. An arrow below the crosshair means danger behind you. You can also hear a low knock for a lunge, a rising whistle for a shot or two notes for a heavy attack. Warnings pan left and right and sound lower from behind. They follow the sound effects volume.
+Watch the arrows around your crosshair. A **yellow chevron** points toward an incoming attack. An **orange double chevron** warns of a heavy attack. An arrow below the crosshair means danger behind you. Ordinary shots have a visual warning only. Lunges sound a low knock and heavy attacks sound two notes. These sounds pan left and right and sound lower from behind.
 
 **Dodge when the warning appears.** An AI pilot locks its aim for 0.42 seconds before a normal shot or slash and 0.52 seconds before a heavy attack. Strafe across the firing line or duck behind cover. Against a shotgun or Black Halo, get out of range or break sight. Move clear of marked ground even if you have already dodged the shooter.
 
 Up to two computer opponents at a time can prepare attacks against you. Their windups start at least 0.16 seconds apart. Other players can still fire freely. Watch for rockets, bolts and plasma crossing your path, including shots aimed at someone else. The arrows show up to three threats. A human pilot’s instant shot can still arrive without warning.
 
-In solo and multiplayer, a red edge flash and arrow show where a hit came from. Side hits knock your hands away from the blow. Front hits pull the weapon down toward you and rear hits lift it forward. Stronger hits move it farther. You can aim and fire throughout. Turn off **Shake** to keep the warning without the hand movement.
+In solo and multiplayer, a red edge flash and arrow show where a hit came from. When you survive a hit, your pilot grunts as the HUD portrait reacts. Each portrait has its own voice and pitch combination. Side hits knock your hands away from the blow. Front hits pull the weapon down toward you and rear hits lift it forward. Stronger hits move it farther. You can aim and fire throughout. Turn off **Shake** to keep the warning without the hand movement.
 
 On a killing hit, your grip slips and the weapon falls out of view. Dual pistols drop separately. The respawn timer starts at the instant of death, including while the animation plays. With **Shake** off, the death screen appears immediately.
 

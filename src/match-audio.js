@@ -1,4 +1,5 @@
 export {default as samples} from 'virtual:riftburn-sounds';
+export {default as grunts} from './pilot-grunts.json';
 export {default as calls} from './announcer.json';
 export {forgeShot} from './weapon-audio.js';
 export {bakeSpatialSounds} from './spatial-audio.js';

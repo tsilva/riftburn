@@ -267,14 +267,13 @@ export function* bakeSpatialSounds(ac,soundBank,mapCount,sound){
   soundBank.set('torch-'+phase,torchNoise(phase));
   yield
  }
- // Low descending knock for a lunge, rising whistle for a shot, and
- // two metallic notes a fifth apart for heavy weapons and floor attacks.
- for(const kind of ['close','shot','heavy']){
-  const rate=22050,heavy=kind==='heavy',close=kind==='close';
+ // Lunges and heavy attacks keep their distinct cues. Shots use the HUD alone.
+ for(const kind of ['close','heavy']){
+  const rate=22050,heavy=kind==='heavy';
   const buffer=ac.createBuffer(1,round(rate*(heavy?.18:.12)),rate),out=buffer.getChannelData(0);
   for(let i=0;i<out.length;i++){
    const t=i/rate,second=heavy&&t>=.09,u=second?t-.09:t;
-   const phase=TAU*u*(close?370-960*u:heavy?second?990:660:690+1650*u);
+   const phase=TAU*u*(heavy?(second?990:660):370-960*u);
    const envelope=sin(Math.PI*u/(heavy?.09:.12))**2;
    out[i]=envelope*(.62*sin(phase)+.23*sin(phase*(heavy?2.54:2)))
   }

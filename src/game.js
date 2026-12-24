@@ -2525,9 +2525,7 @@ const arena={
     if(p.deaths===old.deaths&&!!p.dead===!!old.dead)p.flinch=old.flinch;
     if(p.dead)p.angle=old.angle;
     const newHit=p.dead?!old.dead:struck||p.hp<old.hp;
-    if(newHit){
-     reactToHit(p,struck?p.incoming:null,old);sound('hurt')
-    }
+    if(newHit)reactToHit(p,struck?p.incoming:null,old);
     if(p.deaths>old.deaths){
      const killer=p.killer??s.f.find(([,victim])=>victim===p.slot)?.[0];
      lostLife(killer!==p.slot?bySlot(killer):null)
@@ -4489,6 +4487,7 @@ function hitBearing(q,p,shot){
 }
 function reactToHit(p,event,previous=p){
  pain=.32;ouch=.31;
+ if(p.hp>0&&!p.dead)sound('hurt',1,null,p);
  yawHit=event?.yaw??p.angle;
  // Resolve once so turning during recovery never reverses the hands.
  p.flinch=event?{angle:wrap(event.yaw-p.angle),age:0,power:clamp(.4+.03*event.amount,.55,1.3)}:null;
@@ -4549,7 +4548,7 @@ function damage(q,p,value,berserkShot=empowered(p),shot=p){
  if(v>0&&human(q)){
   const event={at:quant(clock),yaw:hitBearing(q,p,shot),amount:v};
   if(q.peer)q.incoming=event;
-  if(q===me){reactToHit(q,event);if(q.hp>0)sound('hurt')}
+  if(q===me)reactToHit(q,event)
  }
  if(p===me&&p!==q){hit=.17;if(q.hp>0)sound('hit')}
  // A swing can miss. Emit contact only after protection and damage checks.
@@ -5859,6 +5858,7 @@ function drawAttackWarnings(m,w,h){
  const cues=attackWarnings(m);
  for(const {angle,kind,remaining,owner,source} of cues){
   scenery.drawAttackChevron(g,poly,w,h,angle,kind,remaining);
+  if(kind==='shot')continue;
   // One warning per attack, including repeated frames and the projectile
   // that follows a windup. A rear threat gets a lower tone in mono.
   const key=owner.slot,previous=warningVoices.get(key);
@@ -7535,11 +7535,21 @@ function movementSounds(){
  }
  spatialAudio.update(players,me,botRoles,layouts[mapId].theme,activeLevel,roundId,clock)
 }
-function loadVoices(calls){
+function loadVoices(calls,save=(title,clip)=>voices.set(title,clip)){
  // Decode once, off the combat path. Visual awards work without audio.
  for(const [title,encoded] of Object.entries(calls)){
   const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(encoded):Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
-  ac.decodeAudioData(bytes.buffer).then(clip=>voices.set(title,clip)).catch(()=>{})
+  ac.decodeAudioData(bytes.buffer).then(clip=>save(title,clip)).catch(()=>{})
+ }
+}
+function loadPilotGrunts(grunts){
+ // Offline rematches can roll any of the four original pilots.
+ const profiles=offline?pilotGrunts.slice(0,4):[pilotGrunts[suit]];
+ for(const [voice] of profiles){
+  const key='hurt-'+voice;
+  if(!soundBank.has(key))loadVoices({[key]:grunts[voice]},(name,buffer)=>{
+   soundBank.set(name,{buffer,level:1,tail:buffer.duration,last:-1})
+  })
  }
 }
 // Let loading paint between clips. A late audio unlock on an already
@@ -7620,13 +7630,22 @@ function sound(name,vol=1,where=null,listener=me,pitch=1){
  }
  const enemy=name.startsWith('enemy/');
  if(enemy&&(vol<=.001||!enemyAudio||document.hidden||ac.state!=='running'))return;
- const clip=enemy?enemyAudio.clip(...name.split('/').slice(1)):soundBank.get(name);
- if(!clip||name==='hurt'&&t-clip.last<.24)return;
+ let key=name;
+ if(name==='hurt'){
+  const [voice,rate]=pilotGrunts[listener.suit??listener.id]??pilotGrunts[0];
+  key='hurt-'+voice;
+  pitch=rate
+ }
+ const clip=enemy?enemyAudio.clip(...name.split('/').slice(1)):soundBank.get(key);
+ if(!clip)return;
+ const len=min(clip.buffer.duration,clip.tail)/pitch;
+ // Repeated damage still moves the portrait, but never stacks the same voice.
+ if(name==='hurt'&&t-clip.last<max(.24,len))return;
  clip.last=t;
  const src=ac.createBufferSource(),gain=ac.createGain();
  src.buffer=clip.buffer;
  if(src.playbackRate)src.playbackRate.value=pitch;
- const len=min(clip.buffer.duration,clip.tail)/pitch,peak=vol*clip.level*opts.sound*.23;
+ const peak=vol*clip.level*opts.sound*.23;
  const fade=min(.09,len*.26);
  gain.gain.setValueAtTime(0,t);
  gain.gain.linearRampToValueAtTime(peak,t+.0015);
@@ -7638,8 +7657,31 @@ function sound(name,vol=1,where=null,listener=me,pitch=1){
   pan.pan.value=balance;
   gain.connect(pan);pan.connect(output)
  }else gain.connect(output);
- src.start(t,0,len)
+ // Play the entire grunt at the portrait's rate. Its buffer ends naturally.
+ if(name==='hurt')src.start(t);
+ else src.start(t,0,len)
 }
+// Voice and playback rate in HUD portrait order, including the four originals.
+const pilotGrunts=[
+ // Gold stripe, Riveted helm, Silver lens, Winged helm
+ ['guard',1],['veteran',.87],['scout',1],['fury',.97],
+ // Redwake, Moth, Knuckle, Switch
+ ['brute',.88],['blade',.96],['brute',.72],['scout',1.08],
+ // Sundial, Graves, Vesper, Brimstone
+ ['veteran',.79],['hollow',.81],['witch',.97],['brute',.78],
+ // Hex, Cinder, Prowl, Rook
+ ['witch',1.05],['brute',.95],['fang',1],['beak',1.08],
+ // Snapjaw, Snowblind, Tusk, Fuse
+ ['fang',.77],['fang',1.17],['brute',.83],['fury',1.08],
+ // Jury, Arc, Boiler, Relay
+ ['steel',.92],['fury',.89],['veteran',.93],['steel',.76],
+ // Koi, Tempest, Thorn, Lionheart
+ ['blade',1.09],['guard',.82],['scout',1.04],['guard',.94],
+ // Rime, Mirage, Spore, Gambit
+ ['guard',.88],['blade',1.02],['hollow',.74],['hollow',1],
+ // Scarab, Nail, Howl, Volt
+ ['steel',1.16],['witch',.88],['wolf',.9],['fury',1.02]
+];
 let chargingTone;
 function music(){
  if(!ac)return;
@@ -8133,6 +8175,7 @@ function startPrepared(play){
  match.start(effects=>{
   if(ac&&effects&&!soundBank.has('begin'))loadEffects(effects);
   play();
+  if(ac&&effects)loadPilotGrunts(effects.grunts);
   // Solo simulation starts at spawn. The last menu frame may predate
   // a long loading task, including the final audio and scenery batches.
   if(offline)last=performance.now()

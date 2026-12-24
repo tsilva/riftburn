@@ -609,8 +609,9 @@ simulate(`
 simulate(mixer+`
  ${source.slice(source.indexOf('const warningVoices='),source.indexOf('function damageCue('))}
  startMatch();loadEffects({bakeSpatialSounds,createEnemyAudio,recordings,calls:{},samples:{},forgeShot});
- const voicesByKind=warningKinds.map(kind=>soundBank.get('warn-'+kind).buffer.getChannelData(0));
- assert.equal(new Set(voicesByKind.map(data=>data.slice(0,512).join())).size,3);
+ assert(!soundBank.has('warn-shot'));
+ const voicesByKind=['close','heavy'].map(kind=>soundBank.get('warn-'+kind).buffer.getChannelData(0));
+ assert.equal(new Set(voicesByKind.map(data=>data.slice(0,512).join())).size,2);
  for(const data of voicesByKind){
   assert(data.every(v=>Number.isFinite(v)&&abs(v)<1));
   assert(data.some(v=>abs(v)>.4))
@@ -634,16 +635,76 @@ simulate(mixer+`
  clock+=.5;viewTime+=.5;draw();assert.equal(rotations.length,2);
  commitAttack(enemy,me,'close',.3);draw();
  assert(events[1].pan>.7);assert.equal(events[1].buffer,soundBank.get('warn-close').buffer);
+ for(const angle of [0,Math.PI]){
+  me.angle=angle;viewTime++;clock++;colors.length=0;
+  assert(commitAttack(enemy,me,'shot',.3));draw();
+  assert(colors.includes('#ffdc52'));assert.equal(events.length,2);
+  assert(warningVoices.get(enemy.slot).last<viewTime)
+ }
  opts.sound=0;viewTime++;clock++;
- commitAttack(enemy,me,'shot',.3);draw();assert.equal(events.length,2);
- assert.equal(rotations.length,4);
+ commitAttack(enemy,me,'heavy',.3);draw();assert.equal(events.length,2);
+ assert.equal(rotations.length,6);
  enemy.intent=null;
  const projectile=launchOrb(enemy,2,0,0,10,16);
  assert.equal(attackWarnings(me)[0].kind,'heavy');
  projectile.vx=-10;assert(!attackWarnings(me).length);
  projectile.vx=10;projectile.owner=me;assert(!attackWarnings(me).length);
  projectile.owner=enemy;me.immune=1;assert(!attackWarnings(me).length);
- console.log('Incoming chevrons rotate with aim, distinguish heavy shots, reject outgoing rockets and pan once per threat')
+ console.log('Shot arrows stay silent in both directions while lunges and heavy attacks keep directional audio')
+`);
+
+simulate(mixer+`
+ startMatch();opts.sound=4;
+ const grunts=${fs.readFileSync('src/pilot-grunts.json','utf8')};
+ let decoded=0;
+ ac.decodeAudioData=bytes=>{
+  decoded++;
+  assert(bytes.byteLength>900);
+  return {then(fn){fn(ac.createBuffer(1,6400,16000));return {catch(){}}}}
+ };
+ let offline=false;
+ assert.equal(pilotGrunts.length,avatarCount);
+ const profiles=new Set(),voicesUsed=new Set();
+ for(suit=0;suit<avatarCount;suit++){
+  loadPilotGrunts(grunts);
+  const [voice,rate]=pilotGrunts[suit],clip=soundBank.get('hurt-'+voice);
+  assert(clip);
+  profiles.add(voice+'-'+rate);voicesUsed.add(voice);
+  Object.assign(me,{suit,id:suit%4,dead:0,hp:80,angle:0});
+  ac.currentTime++;events.length=0;
+  reactToHit(me,{yaw:Math.PI,amount:20});
+  assert.equal(pain,.32);assert.equal(yawHit,Math.PI);
+  assert.equal(events.length,1);assert.equal(events[0].buffer,clip.buffer);
+  assert.equal(events[0].speed,rate);assert.equal(events[0].pan,0);
+  ac.currentTime+=.28;reactToHit(me,null);assert.equal(events.length,1);
+  ac.currentTime+=.35;reactToHit(me,null);assert.equal(events.length,2);
+  assert.equal(decoded,voicesUsed.size);
+ }
+ assert.equal(profiles.size,avatarCount);assert.equal(voicesUsed.size,Object.keys(grunts).length);
+ ac.currentTime++;events.length=0;opts.sound=0;reactToHit(me,null);
+ opts.sound=4;me.hp=0;reactToHit(me,null);assert.equal(events.length,0);
+ offline=true;soundBank.clear();loadPilotGrunts(grunts);
+ assert.equal(soundBank.size,4);
+ for(const [voice] of pilotGrunts.slice(0,4))assert(soundBank.has('hurt-'+voice));
+ console.log('Every HUD portrait has a matching pain voice and pitch, with cooldown, mute and lethal hits respected')
+`);
+
+simulate(`
+ const heard=[];
+ function sound(name,volume,source,listener){
+  if(name==='hurt')heard.push(listener.suit)
+ }
+ startMatch();clock=5;room={ready:true};arena.roster('host',[]);
+ const q=players.find(p=>!human(p));q.id=impId;
+ spawn(me,{x:4.15,y:2.5});spawn(q,{x:3.5,y:2.5});
+ me.suit=34;me.id=2;me.immune=me.armor=q.immune=0;
+ const snap=()=>JSON.parse(JSON.stringify(arena.snapshot()));
+ const before=snap();clock+=.2;damage(me,q,10);const hitFrame=snap();
+ clock+=.6;me.hp=1;damage(me,q,10);assert(me.dead);
+ const lethal=snap();heard.length=0;
+ for(const frame of [before,hitFrame,hitFrame,lethal,lethal])assert(arena.receive('host',frame));
+ assert.deepEqual(heard,[34]);
+ console.log('Online damage uses the full avatar once across repeated hits and death snapshots')
 `);
 
 simulate(`

@@ -64,7 +64,10 @@ character choices need preview canvases. High scores reuse the idle previews
 on separate canvases at a minimum of twice their logical resolution. The menu
 and HUD adapt to display density independently of the scenery. Resizing can
 refresh the cached lettering and scores without another network request.
-The local HUD requests one page of four players on selection. Each player
+The local HUD requests one page of four players on selection. The match
+audio bundle includes short compressed pain sounds. Online play decodes
+only the selected pilot's clip. Offline play prepares the four original
+pilots for random selection on rematches. Each player
 has four 88 × 80 expressions. The browser uses the original 44 × 40 portraits
 until the page arrives. Offline play embeds the first high-resolution page.
 Opponents use their

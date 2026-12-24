@@ -6,7 +6,7 @@ const read = file => readFileSync(file, 'utf8');
 const cover = readFileSync('src/cover.webp').toString('base64');
 const sounds = JSON.parse(read('src/sounds.json'));
 const menuSound = JSON.parse(read('src/menu.json'));
-assert.equal(Object.keys({...menuSound,...sounds}).length, 21);
+assert.equal(Object.keys({...menuSound,...sounds}).length, 20);
 const arenas=JSON.parse(read('src/arenas.json'));
 const media={'iron-vespers':'data:audio/mpeg;base64,'+readFileSync('src/iron-vespers.mp3','base64')};
 for(const {sheet,track} of arenas){
@@ -81,7 +81,7 @@ const code = read('src/game.js')
     .replace("import shader from './world.wgsl?raw';", () => 'const shader='+JSON.stringify(read('src/world.wgsl'))+';')
     .replace('export ', '')+'\nreturn {createRenderer}})())')
   .replace("import('./power-effects.js')", () => 'Promise.resolve({createPowerEffects:'+read('src/power-effects.js').replace('export ', '')+'})')
-  .replace("import('./match-audio.js')", () => 'Promise.resolve({recordings:'+read('src/enemy-samples.json')+',createEnemyAudio:'+read('src/enemy-audio.js').replace('export ', '')+',bakeSpatialSounds:'+read('src/spatial-audio.js').replace('export ', '')+',forgeShot:'+read('src/weapon-audio.js').replace('export ', '')+',calls:'+read('src/announcer.json')+',samples:'+JSON.stringify(sounds)+'})')
+  .replace("import('./match-audio.js')", () => 'Promise.resolve({grunts:'+read('src/pilot-grunts.json')+',recordings:'+read('src/enemy-samples.json')+',createEnemyAudio:'+read('src/enemy-audio.js').replace('export ', '')+',bakeSpatialSounds:'+read('src/spatial-audio.js').replace('export ', '')+',forgeShot:'+read('src/weapon-audio.js').replace('export ', '')+',calls:'+read('src/announcer.json')+',samples:'+JSON.stringify(sounds)+'})')
   .replace("import {tintedSprites} from './tinted-sprites.js';", () => read('src/tinted-sprites.js').replaceAll('export ', ''))
   .replace("import('./rotation-art.js')", () => 'Promise.resolve((()=>{'+read('src/rotation-art.js').replaceAll('export ', '')+'\nreturn {createFrost,createFoundry,createMint,createOrchard,createMeridian}})())')
   .replace("import('./environments.js')", () => 'Promise.resolve((()=>{'+read('src/environments.js')
