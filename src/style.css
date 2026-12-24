@@ -279,6 +279,16 @@ html,body{overscroll-behavior:none}
 #stage{position:fixed;inset:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);-webkit-touch-callout:none;-webkit-user-select:none}
 #home-records{position:absolute;pointer-events:none}
 #home-records[hidden]{display:none}
+#home-github{
+  display:none;position:absolute;top:clamp(12px,2.4vh,24px);right:clamp(12px,1.5vw,24px);
+  width:44px;height:44px;place-items:center;color:#fff0cd;background:#1a0808ed;
+  border:2px solid #b65b25;box-shadow:0 3px #100405,inset 0 0 0 2px #3a130d
+}
+/* The score panel is present only on the public main menu, even when scores are offline. */
+body:not(:has(dialog:modal)) #home-records:not([hidden]) ~ #home-github{display:grid}
+#home-github svg{width:30px;height:30px}
+#home-github:is(:hover,:focus-visible){color:#fff7dc;border-color:#ffc062;background:#691909}
+#home-github:focus-visible{outline:2px solid #fff0cd;outline-offset:3px}
 /* Preserve the results lettering when the backing canvas is downscaled. */
 #screen:is([data-recap],[data-connecting]){image-rendering:auto}
 @media (orientation:landscape) and (max-height:480px){

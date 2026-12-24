@@ -1328,6 +1328,12 @@ simulate(`
   ${source.slice(source.indexOf("document.addEventListener('keydown'"),source.indexOf("document.addEventListener('mousemove'"))}
   ${source.slice(source.indexOf("let wheelDelta="),source.indexOf("screenEl.addEventListener('pointercancel'"))}
   ${client.slice(client.indexOf('function needsUpdate'),client.indexOf('// The primary socket owns'))}
+  // Tab and Enter on the repository link must keep their native behavior.
+  const offline=false,link={id:'home-github'};
+  handlers.keydown({code:'Tab',target:screenEl});
+  handlers.keydown({code:'Enter',target:link});
+  handlers.keydown({code:'ShiftLeft',key:'Shift',target:link});
+  handlers.keydown({code:'Tab',shiftKey:true,target:link});
   startMatch(0);players=[me];spawn(me,{x:3.5,y:2.5});me.angle=look=0;
   let canceled=0;
   const send=(button,kind='mousedown')=>handlers[kind]({button,timeStamp:100,preventDefault(){canceled++}});

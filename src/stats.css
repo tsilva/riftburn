@@ -21,9 +21,7 @@ body.stats{
 .status.live{color:#6be3ab}
 .status:before{content:'';border-radius:50%;width:7px;height:7px;background:currentColor;box-shadow:0 0 9px currentColor}
 .stats .back{border-left:1px solid #3b3941;padding:2px 0 2px 23px;font-weight:600;gap:8px;color:#dedbe1}
-.stats .github{display:grid;place-items:center;flex:none;width:34px;height:34px;color:#dedbe1}
-.stats .github svg{width:24px;height:24px;fill:currentColor;stroke:none}
-.stats :is(.back,.github):hover{color:var(--orange)}
+.stats .back:hover{color:var(--orange)}
 .stats main.wrap{padding:26px 0 46px}
 .stats header{position:relative;overflow:hidden;isolation:isolate;padding:25px 34px 28px;border:1px solid #413035;border-radius:10px;background:#18161c}
 .panorama,.stats header:after{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
@@ -105,15 +103,14 @@ body.stats{
  .stats main.wrap{padding-top:16px}
  .stats ol{max-height:525px}
 }
-@media(max-width:700px){
- .stats nav .wrap{gap:12px}
- .stats .back{border:0;font-size:12px;padding:5px;gap:4px}
-}
 @media(max-width:600px){
+ .stats nav .wrap{gap:12px}
  .brand{gap:5px}
  .brand b{font-size:21px}
  .brand img{width:27px}
  .status{font-size:10px;letter-spacing:0;gap:5px}
+ .stats .back{border:0;font-size:12px;padding:5px;gap:4px}
+ .stats .back svg{width:14px}
  .stats .wrap{width:calc(100% - 32px)}
  .stats header{padding:20px 14px 16px}
  .panorama{height:135px;right:-30px}
@@ -144,12 +141,17 @@ body.stats{
  .message{font-size:13px}
 }
 @media(max-width:374px){
- .map img,.stats dt svg,.stats h2 svg{display:none}
+ .map img,.stats dt svg,.stats h2 svg,.stats .back svg{display:none}
+ .stats .back{font-size:11px;padding:0}
+ .stats nav .wrap{gap:7px}
  .stats select{width:94px;padding-left:6px}
  .stats li time{font-size:10px}
 }
 
 @media(max-width:420px){
+ .stats .back{padding:0;font-size:11px}
+ .stats .back svg{display:none}
+ .stats nav .wrap{gap:9px}
  .stats dt{font-size:10px}
  .stats h2{font-size:17px}
  .stats .toggle button{padding-inline:10px}
@@ -159,7 +161,7 @@ body.stats{
  .stats dl div{padding-left:6px}
  .stats .toolbar{padding-inline:7px;gap:4px}
  .stats h2{font-size:15px}
- .stats .brand img{display:none}
+ .stats .back{font-size:10px}
 }
 
 #history{margin-top:20px;--violet:#b3a3ff}
@@ -261,14 +263,11 @@ body.stats{
 .gate input{font-size:18px;padding:11px 12px;width:100%;border:1px solid #514951;border-radius:5px;letter-spacing:3px;background:#101015}
 .stats .gate button{background:#ff8045;color:#20120c;font-weight:700;border-radius:5px;padding:13px}
 .gate p{font-size:13px;margin:0 0 6px;color:#c5bdce}
-@media(max-width:520px){
- .status ~ .back span{display:none}
- .stats .back{padding:4px}
-}
 @media(max-width:470px){
- .stats #lock,.stats .github{width:26px;height:30px}
+ .stats #lock{width:26px;height:30px}
  .stats nav .wrap{gap:7px}
  .stats .status{font-size:9px}
+ .stats .back{font-size:10px}
  .stats .brand b{font-size:18px}
  .stats .brand img{width:24px}
 }

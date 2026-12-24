@@ -8658,6 +8658,13 @@ function locate(e){
 document.addEventListener('keydown',e=>{
  if(loading.open||inviteDialog.open||joinDialog.open||e.ctrlKey||e.altKey||e.metaKey)return;
  let k=e.code;
+ if(mode==='menu'&&page==='home'&&!offline){
+  if(k==='Tab')return;
+  if(e.target.id==='home-github'){
+   if(k==='Enter'||e.key==='Shift')return;
+   screenEl.focus()
+  }
+ }
  if(mode==='menu'&&page==='options'&&!slider.hidden){
   if(k==='Tab'){
    e.preventDefault();
