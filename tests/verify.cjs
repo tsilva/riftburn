@@ -396,7 +396,7 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
- ${source.slice(source.indexOf('function rayProfile('),source.indexOf('function world()'))}
+ ${source.slice(source.indexOf('function rayProfile('),source.indexOf('function world('))}
  ${source.slice(source.indexOf('function dropBearing('),source.indexOf('function drawDrop('))}
  for(const [w,h] of [[640,310],[550,500],[860,310]]){
   const level=lens(w,h,0);

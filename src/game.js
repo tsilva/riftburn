@@ -5960,7 +5960,7 @@ function reticle(w,h,marked){
 function sceneryScale(){
  return (25+5*(opts.scenery??15))/100
 }
-function world(){
+function world(waiting){
  g=ctx;
  if(overlay!==ctx)overlay.clearRect(0,0,W,H);
  if(room?.ready&&nextIn){
@@ -5970,7 +5970,7 @@ function world(){
  }
  // Only an accepted snapshot can identify the destination. A reconnect
  // may still have the previous arena's fully prepared cells and artwork.
- if(room&&(!room.ready||!activeLevel.cells)){
+ if(waiting){
   const destination=room.ready?layouts[mapId]:null;
   if(destination)prepareScene(activeLevel);
   const label=drawConnection(ctx,W,H,room,destination,suit,tNow);
@@ -7994,7 +7994,17 @@ async function bakeScene(level){
   if(activeLevel===level)enemyAudio?.warm(botRoles)
   if(residentMaps.has(id)&&opts.sound)await enemyAudio?.prepare(level.roster.botRoles,yieldPaint)
  }).catch(()=>{}):null;
- const [sprites]=await Promise.all([loadRoster(id),prepareScenery(level),calls]);
+ // Tint the assigned suit while scenery and voices load. The next map's
+ // speculative load must never replace art in the current arena.
+ const roster=loadRoster(id).then(async sprites=>{
+  if(activeLevel===level&&room?.ready){
+   showArt(sprites);
+   await yieldPaint();
+   while(activeLevel===level&&room?.ready&&!drawWeapon.prepare(palette(me)))await yieldPaint()
+  }
+  return sprites
+ });
+ const [sprites]=await Promise.all([roster,prepareScenery(level),calls]);
  if(!residentMaps.has(id))return;
  layout.sprites=sprites;
  const cells=renderCells(level);
@@ -8045,8 +8055,7 @@ async function prepareView(level,cells,sprites){
  if(room?.ready){
   const order=standings();
   matchClock(clockCenter(order.length),clockTime(secondsLeft),true);
-  leaderboard(order,true);
-  drawWeapon.prepare(visibleGun(me),palette(me))
+  leaderboard(order,true)
  }
  await yieldPaint();
  if(activeLevel!==level)return;
@@ -8075,10 +8084,13 @@ async function prepareView(level,cells,sprites){
   await yieldPaint();
   if(activeLevel!==level)return;
   // The solo suit is rolled after loading. Prepare each possible portrait
-  // and starting weapon without consuming a random number.
+  // and weapon set without consuming a random number.
   for(let id=0;id<4;id++){
    pilotRow?.(colors[id],id);
-   drawWeapon.prepare(1,colors[id]);
+   while(!drawWeapon.prepare(colors[id])){
+    await yieldPaint();
+    if(activeLevel!==level)return
+   }
    await yieldPaint();
    if(activeLevel!==level)return
   }
@@ -8198,7 +8210,7 @@ const match=matchLoader(async()=>{
  powerArt=visuals.createPowerEffects(surface,powers,{prism:items.prism,parallaxSight:items.parallaxSight,skirmisherCharge,laserFade,chargeTrack});
  ({equipArt,pickupFrames}=renderer);
  collectibles=renderer.collectibleArt(surface,sheet,ammoColors,powers,supplyColors);
- drawWeapon=renderer.createWeaponView(surface,collectibles,bronze,powerArt.slamFlame);
+ drawWeapon=renderer.createWeaponView(surface,collectibles,bronze,powerArt.slamFlame,offline?4:1);
  ({model,modelAspect,firingFrame,createPilotMotion,mapSprites}=renderer);
  if(armor){
   suitArt={blood:id=>bloodArt.pilot(id,bloodFor()),...armor,
@@ -8877,7 +8889,9 @@ function loop(time){
   if(!layouts[id].tiles)requestLayout(id);
   else prepareScene(prepareMap(id,!!layouts[id].pillars&&players.length>=perimeterAt))
  }
- const waiting=!!room&&(!room.ready||(!nextIn&&!activeLevel.cells));
+ // A cached arena skips prepareView on rejoin. The server may have
+ // assigned a different suit color, even with the same preference.
+ const waiting=!!room&&(!room.ready||(!nextIn&&(!activeLevel.cells||!drawWeapon.prepare(palette(me)))));
  screenEl.toggleAttribute('data-connecting',waiting);
  const intermission=!!(room?.ready&&nextIn)||(offline&&mode==='menu'&&page==='end');
  if(showingRecap!==intermission){
@@ -8894,7 +8908,7 @@ function loop(time){
  if(meter&&(menuCanvas||waiting||intermission))meter.stop();
  if(menuCanvas){if(time-lastMenu>=32){drawMenu();lastMenu=time}}
  else{
-  const drawn=world();
+  const drawn=world(waiting);
   if(invitePending)updateInviteBanner();
   if(!gpu&&drawn&&!arenaWaiting())resolution.sample(performance.now()-began+snapshotWork,interval,look===0&&!me.finish)
   if(meter&&!waiting&&!intermission)meter.sample(time,began,performance.now()-began,snapshotWork,!!gpu)

@@ -736,19 +736,23 @@ function drawGun(g,weapon,gun,hand,pose,age,reload,side,aim,paint,glow,carry,cha
  if(pump>0)grip(g,paint(weapon.reload[5]),-46,32-pump*48,92*heldScale);
  return {x,y}
 }
-export function createWeaponView(surface,collectibles,bronze,slamFlame){
+export function createWeaponView(surface,collectibles,bronze,slamFlame,suitLimit=4){
  let active,firing=false;
  // Solo can start in any of four suits. Bound the cache across online matches.
  const suits=new Map();
  const advanceArrival=createArrivalMotion(),advancePickup=createPowerMotion(surface);
  const advanceSupply=createSupplyMotion(collectibles);
  const advance=createStride(),advanceFlight=createAirMotion(),advanceSwitch=createSwitchMotion();
- function painter(weapon,palette){
-  let tinted=suits.get(palette);
-  if(!tinted){
-   if(suits.size===4)suits.delete(suits.keys().next().value);
-   suits.set(palette,tinted=new WeakMap())
+ function suit(palette){
+  let entry=suits.get(palette);
+  if(!entry){
+   if(suits.size===suitLimit)suits.delete(suits.keys().next().value);
+   suits.set(palette,entry={tinted:new WeakMap()})
   }
+  return entry
+ }
+ function painter(weapon,palette){
+  const {tinted}=suit(palette);
   return function paint(source){
    if(source===equipment[3].hand)return source;
    if(tinted.has(source))return tinted.get(source);
@@ -894,17 +898,22 @@ export function createWeaponView(surface,collectibles,bronze,slamFlame){
  drawWeapon.execute=(g,art,palette,tier,w,h,age,finish,shake,glow,ink)=>{
   drawExecution(g,art,painter(equipment[6],palette),tier,w,h,age,finish,shake,glow,ink,sleeve)
  };
- drawWeapon.prepare=(gun,palette)=>{
-  const weapon=equipment[gun],paint=painter(weapon,palette);
+ // All weapons share the same reload and cut sheets across maps. Prepare
+ // only the local colors and resume between sprites on slower devices.
+ drawWeapon.prepare=palette=>{
+  const entry=suit(palette),weapon=equipment[1];
+  if(entry.sheet===weapon.reload&&!entry.pending.length)return true;
+  const start=performance.now(),paint=painter(weapon,palette);
   if(bronze)prepareSleeve();
-  paint(weapon.hand);
-  // Both grips are shared by weapon switches and the railgun. Its barrel
-  // is untinted, but the first reload also needs the hand holding a cell.
-  paint(weapon.reload[5]);
-  paint(weapon.reload[0]);
-  paint(weapon.reload[ammoHands[3]]);
-  if(!weapon.blade)paint(weapon.reload[ammoHands[gun]]);
-  if(gun===5)paint(weapon.leftHand)
+  if(entry.sheet!==weapon.reload){
+   entry.sheet=weapon.reload;
+   entry.pending=[...weapon.cuts,...weapon.reload,equipment[5].leftHand,...equipment.map(w=>w.hand)]
+  }
+  while(entry.pending.length){
+   paint(entry.pending.pop());
+   if(entry.pending.length&&performance.now()-start>=3)return false
+  }
+  return true
  };
  return drawWeapon
 }

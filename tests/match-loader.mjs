@@ -150,7 +150,7 @@ test('opening preview uses the latest live camera and never publishes partial ce
   }
   const resolution={value:.4,warmup(times){assert.equal(times.length,3)}};
   const room={ready:true,motion:{frame(){framed=true}}};
-  const standings=()=>players,leaderboard=()=>{},drawWeapon={prepare(){}};
+  const standings=()=>players,leaderboard=()=>{};
   const secondsLeft=120,clockCenter=n=>n,clockTime=t=>t;
   const matchClock=(n,t,warm)=>{assert.deepEqual([n,t,warm],[1,120,true])};
   const yieldPaint=async()=>{if(leave&&probes===3)activeLevel={}};
@@ -170,14 +170,41 @@ test('opening preview uses the latest live camera and never publishes partial ce
  await run(assert,true)
 });
 
+test('online weapon preparation overlaps scenery and stops when the active arena changes',async()=>{
+ const source=readFileSync('src/game.js','utf8');
+ const bake=source.slice(source.indexOf('async function bakeScene('),source.indexOf('// Run both projection loops'));
+ const run=new Function('assert','leave',`
+  const level={id:0},layouts=[{}],residentMaps=new Set([0]),room={ready:true};
+  const offline=false,window={},me={color:7},palette=p=>p.color,prepareGPU=null;
+  const scenery=Promise.withResolvers(),prepareScenery=()=>scenery.promise;
+  const loadRoster=async()=>({}),showArt=()=>{},renderCells=()=>[],prepareView=async()=>{};
+  let activeLevel=level,batches=0;
+  const drawWeapon={prepare(color){
+   assert.equal(color,7);assert.equal(level.cells,undefined);
+   return ++batches===2
+  }};
+  const yieldPaint=async()=>{if(batches&&leave)activeLevel=null};
+  ${bake}
+  const pending=bakeScene(level);
+  return new Promise(resolve=>setImmediate(resolve)).then(async()=>{
+   assert.equal(batches,leave?1:2);
+   assert.equal(level.cells,undefined);
+   scenery.resolve();await pending;
+   assert.deepEqual(level.cells,[])
+  })
+ `);
+ await run(assert,false);
+ await run(assert,true)
+});
+
 test('GPU uploads use the loading arena or the announced intermission destination',async()=>{
  const source=readFileSync('src/game.js','utf8');
  const bake=source.slice(source.indexOf('async function bakeScene('),source.indexOf('// Run both projection loops'));
  const run=new Function('assert','active','nextIn','destination',`
-  const offline=true,level={id:1,steps:[2],lighting:{}},layouts=[null,{art:{}}];
+  const offline=true,room=null,level={id:1,steps:[2],lighting:{}},layouts=[null,{art:{}}];
   const activeLevel=active?level:{},nextMap=()=>destination,residentMaps=new Set([1]);
   const cells=[],portals=[],powerArt={trackArt:{}},lavaSea={},uploads=[];
-  const loadRoster=()=>({}),prepareScenery=()=>{},renderCells=()=>cells,showArt=()=>{};
+  const loadRoster=async()=>({}),prepareScenery=()=>{},renderCells=()=>cells,showArt=()=>{};
   const upload=input=>{
    assert.equal(level.cells,undefined);
    assert.equal(input.steps,level.steps);
@@ -209,15 +236,15 @@ test('solo warmup prepares spawn routes, portraits and weapons only for the acti
   const W=640,clockTime=t=>t,matchClock=(x,t,warm)=>prepared.push([x,t,warm]);
   const capacities=[0,50],arsenal=[null,{magazine:10}];
   const drawStatus=(p,heat,warm)=>prepared.push([p.ammo[1],p.mag[1],heat,warm]);
-  const drawWeapon={prepare(gun,color){prepared.push([gun,color])}};
+  const drawWeapon={prepare(color){prepared.push(["arsenal",color]);return true}};
   const yieldPaint=async()=>{if(leave&&prepared.length===6)activeLevel=null};
   const drawFighter={prepare(sprite,theme){prepared.push([sprite,theme])}};
   ${prepare}
   return prepareView(level,[],{enemy:p=>p.angle}).then(()=>prepared)
  `);
- const first=[['start',true],[320,0,true],['a',0],[1,'a'],['b',1],[1,'b']];
+ const first=[['start',true],[320,0,true],['a',0],['arsenal','a'],['b',1],['arsenal','b']];
  const views=Array.from({length:9},(_,i)=>[i*Math.PI/8,4]);
- assert.deepEqual(await run(false),[...first,['c',2],[1,'c'],['d',3],[1,'d'],[50,10,false,true],...views]);
+ assert.deepEqual(await run(false),[...first,['c',2],['arsenal','c'],['d',3],['arsenal','d'],[50,10,false,true],...views]);
  assert.deepEqual(await run(true),first)
 });
 

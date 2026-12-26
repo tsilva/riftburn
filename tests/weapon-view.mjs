@@ -40,30 +40,61 @@ test('all chambers reuse the same hands, profiles, reloads and rocket',()=>{
  }
 });
 
-test('all four starting suits can draw the pistol and railgun without a live pixel readback',()=>{
- testMap(0);
- let reads=0;
+test('every weapon, reload and melee pose is tinted before play for all four starting suits',()=>{
+ const art=testMap(0);
+ const sources=new Set([...art.hands,art.spiteHand,...art.reload,...art.cuts]);
+ sources.delete(equipment[3].hand); // The rail barrel stays untinted.
+ const reads=[];
  const draw=createWeaponView((width,height)=>({
-  canvas:{width,height},drawImage(){},putImageData(){},
-  getImageData(){reads++;return {data:new Uint8ClampedArray(width*height*4)}}
+  canvas:{width,height},drawImage(source){reads.push(source)},putImageData(){},
+  getImageData(){return {data:new Uint8ClampedArray(width*height*4)}}
  }),{});
  const g=new Proxy({},{get:()=>()=>{}});
- const player={gun:1,ammo:[0,20],burst:-1,immune:1};
  const suits=['#bf2200','#1594ee','#aa0123','#9900ff'].map(color=>[color,'#ffffff','#333333']);
- for(const paint of suits)draw.prepare(1,paint);
- assert.equal(reads,20);
  for(const paint of suits){
-  player.gun=1;
-  draw(g,player,paint,158,0,320,313,1,()=>{});
-  player.gun=3;
-  draw(g,player,paint,158,0,320,313,1,()=>{});
-  draw(g,{...player,mag:[,,,0],cool:.5},paint,158,0,320,313,1,()=>{},3,undefined,1.5);
-  assert.equal(reads,20)
+  while(!draw.prepare(paint)){}
+  assert.deepEqual(new Set(reads),sources);
+  assert.equal(reads.length,sources.size);
+  reads.length=0
  }
- draw.prepare(1,['#bf2200','#ffccee','#885555']);
- assert.equal(reads,25);
- draw.prepare(1,suits[0]);
- assert.equal(reads,30)
+ for(const paint of suits){
+  assert(draw.prepare(paint));
+  for(const gun of slots){
+   const player={gun,ammo:Array(6).fill(20),burst:-1,immune:0};
+   const render=()=>draw(g,player,paint,158,0,320,313,1,()=>{},gun,undefined,1.5);
+   render();
+   player.burst=.095;
+   render();
+   player.burst=-.12;
+   render();
+   player.mag=Array(6).fill(0);
+   player.cool=.65;
+   render()
+  }
+  assert.equal(reads.length,0)
+ }
+});
+
+test('online warmup resumes in slices and keeps only the assigned palette',t=>{
+ testMap(0);
+ let reads=0;
+ t.mock.method(performance,'now',()=>reads*2);
+ const draw=createWeaponView((width,height)=>({
+  canvas:{width,height},drawImage(){},putImageData(){},getImageData(){reads++;return {data:[]}}
+ }),{},null,null,1);
+ const other=['#bf2200','#ffccee','#885555'];
+ assert.equal(draw.prepare(suit),false);
+ assert.equal(reads,2);
+ while(!draw.prepare(suit)){}
+ const total=reads;
+ assert.equal(total,19);
+ assert(draw.prepare(suit));
+ assert.equal(reads,total);
+ for(const paint of [other,suit])while(!draw.prepare(paint)){}
+ assert.equal(reads,3*total);
+ testMap(1);
+ while(!draw.prepare(suit)){}
+ assert.equal(reads,4*total,'a new sheet must replace the old poses')
 });
 
 test('each map ships transparent sprites for all poses, gear and projectiles',()=>{

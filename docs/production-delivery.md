@@ -129,9 +129,14 @@ display.
 The final offscreen pass in a live match draws the
 opening scene through the depth test, including visible poses and badges.
 It stops before advancing weapon animations or combat hints. The client
-also prepares the clock, score panel, current weapon tint and opening
-monster poses, yielding between batches of monster poses after 4 ms of
-work. Solo loading primes the clock at zero and prepares the first
+also prepares the clock, score panel and opening monster poses, yielding
+between batches of monster poses after 4 ms of work. While scenery and
+audio load, it tints every first-person weapon, reload and melee pose for
+the assigned suit color. It yields between sprites after 3 ms of work.
+The shared arsenal stays ready across maps. Rejoining a cached map with
+a different color prepares that color before play and releases the old one.
+The offline game prepares all four possible starting colors.
+Solo loading primes the clock at zero and prepares the first
 wave's walking poses. Healthy monsters skip the hit recovery pose when
 their damage timer first goes below zero.
 
