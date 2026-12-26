@@ -856,16 +856,35 @@ async function verifyPackedAudio(){
   assert.deepEqual(buffer.getChannelData(0),Float32Array.from(raw,v=>(v-128)/128),key)
  }
  const full=require('../src/enemy-samples.json');
+ let allocations=0;
+ const prepared=createEnemyAudio({createBuffer(...args){
+  allocations++;
+  return ac.createBuffer(...args)
+ }},full);
+ let previous,first;
  for(const {enemies} of require('../src/arenas.json')){
   const bank={},voices=createEnemyAudio(ac,bank),roles=enemies.map(key=>({key}));
   voices.warm(roles);
+  await voices.prepare(roles,async()=>assert.fail('Incomplete samples must not start mixing'));
   assert.equal(voices.clip(enemies[0],'alert'),undefined);
   for(const name of voices.required(enemies))bank[name]=full[name];
   voices.warm(roles);
+  if(!previous)prepared.warm(roles);
+  await prepared.prepare(roles,async()=>{});
+  if(previous)assert.equal(prepared.clip(previous,'alert'),first,'Preloading kept the active arena');
+  prepared.warm(roles);
+  const before=allocations;
   for(const key of enemies)for(const event of ['alert','chase','wounded','recover','wind','release',
    'impact','armor','crash','pain','stun','death','rupture']){
-   assert(voices.clip(key,event).buffer.duration>0,key+' '+event)
+   for(let take=0;take<2;take++){
+    const actual=prepared.clip(key,event),expected=voices.clip(key,event);
+    if(!take&&key===enemies[0]&&event==='alert')first=actual;
+    assert(actual.buffer.duration>0,key+' '+event);
+    assert.deepEqual(actual.buffer.getChannelData(0),expected.buffer.getChannelData(0))
+   }
   }
+  assert.equal(allocations,before,'No new audio buffers during combat');
+  previous=enemies[0]
  }
  console.log('Web audio preserves every shared PCM sample and each arena can play its full roster independently')
 }

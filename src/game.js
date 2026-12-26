@@ -8,6 +8,7 @@ import {readHighScores,inviteCode} from './lobby.js';
 import {tintedSprites} from './tinted-sprites.js';
 import {rosterLoader,decodeSheet} from './match-art.js';
 import {matchLoader} from './match-loader.js';
+import {createFrameMeter} from './frame-meter.js';
 import {offerMonitoring} from './monitoring.js';
 import roster from '../image-assets/avatars/roster.json';
 import {createScore} from './soundtrack.js';
@@ -7988,9 +7989,10 @@ async function bakeScene(level){
  const {id}=level,layout=layouts[id];
  // Loading next round's voices must not change the active roster. A failed
  // optional audio request leaves the match and weapon effects playable.
- const calls=!offline&&window.AudioContext?loadEnemySamples(id).then(samples=>{
+ const calls=!offline&&window.AudioContext?loadEnemySamples(id).then(async samples=>{
   Object.assign(arenaSamples,samples);
   if(activeLevel===level)enemyAudio?.warm(botRoles)
+  if(residentMaps.has(id)&&opts.sound)await enemyAudio?.prepare(level.roster.botRoles,yieldPaint)
  }).catch(()=>{}):null;
  const [sprites]=await Promise.all([loadRoster(id),prepareScenery(level),calls]);
  if(!residentMaps.has(id))return;
@@ -8835,6 +8837,7 @@ if(!offline){
  openInvitation();
  addEventListener('hashchange',openInvitation)
 }
+const meter=createFrameMeter(location.search);
 let last=0,lastMenu=-99,viewTime=0;
 function loop(time){
  if(density!==devicePixelRatio)resize();
@@ -8888,11 +8891,13 @@ function loop(time){
   if(!menuCanvas){homePanel=null;slider.hidden=true}
   if(menuCanvas&&invitePending)inviteBanner.hidden=true
  }
+ if(meter&&(menuCanvas||waiting||intermission))meter.stop();
  if(menuCanvas){if(time-lastMenu>=32){drawMenu();lastMenu=time}}
  else{
   const drawn=world();
   if(invitePending)updateInviteBanner();
   if(!gpu&&drawn&&!arenaWaiting())resolution.sample(performance.now()-began+snapshotWork,interval,look===0&&!me.finish)
+  if(meter&&!waiting&&!intermission)meter.sample(time,began,performance.now()-began,snapshotWork,!!gpu)
  }
  requestAnimationFrame(loop)
 }

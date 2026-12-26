@@ -39,7 +39,8 @@ export function createEnemyAudio(ac,samples){
   orrery:         ['caw','ding','double',1.18,.086],
   'the-astronomer':['giant','rattle','exhale',1.03,.185]
  };
- const rate=16000,pcm=new Map(),cache=new Map();
+ const rate=16000,pcm=new Map();
+ let cache=new Map(),upcoming;
  // Signed logarithmic PCM preserves quiet breaths at one byte per sample.
  const linear=Float32Array.from({length:256},(_,i)=>{
   const v=i>127?i-256:i;
@@ -137,16 +138,20 @@ export function createEnemyAudio(ac,samples){
    }
   }
   let energy=0;
-  for(const x of out)energy+=x*x;
+  for(let i=0;i<duration;i++)energy+=out[i]*out[i];
   const gain=.246/Math.max(.05,Math.sqrt(energy/out.length));
   for(let i=0;i<duration;i++)out[i]=.97*Math.tanh(gain*out[i]);
   return {buffer,level,tail:buffer.duration,last:-1}
  }
+ function variants(bank,key,event){
+  const id=key+'/'+event;
+  let takes=bank.get(id);
+  if(!takes){takes={next:0};bank.set(id,takes)}
+  return takes
+ }
  function clip(key,event){
   if(!available)return;
-  const id=key+'/'+event;
-  let takes=cache.get(id);
-  if(!takes){takes={next:0};cache.set(id,takes)}
+  const takes=variants(cache,key,event);
   const take=takes.next;
   takes.next=1-take;
   return takes[take]??=render(key,event,take)
@@ -155,10 +160,34 @@ export function createEnemyAudio(ac,samples){
  function warm(roles){
   if(current===roles&&available)return;
   current=roles;
-  cache.clear();
+  cache=upcoming?.roles===roles?upcoming.bank:new Map();
+  upcoming=null;
   const names=required(roles.map(role=>role.key));
   available=Array.from(names).every(name=>samples[name]);
   if(available)for(const name of names)decode(name)
  }
- return {clip,warm,required}
+ // One snapshot can introduce several voices. Mix both takes during
+ // loading without advancing playback or switching the active arena.
+ async function prepare(roles,pause){
+  const names=required(roles.map(role=>role.key));
+  if(!Array.from(names).every(name=>samples[name]))return;
+  const bank=roles===current?cache:new Map();
+  if(bank!==cache)upcoming={roles,bank};
+  let start=performance.now();
+  for(const {key} of roles){
+   for(const event of ['alert','chase','wounded','recover','wind','release','impact',
+                       'armor','crash','pain','stun','death','rupture']){
+    const takes=variants(bank,key,event);
+    for(let i=0;i<2;i++){
+     takes[i]??=render(key,event,i);
+     if(performance.now()-start>=3){
+      await pause();
+      if(bank!==cache&&bank!==upcoming?.bank)return;
+      start=performance.now()
+     }
+    }
+   }
+  }
+ }
+ return {clip,warm,required,prepare}
 }

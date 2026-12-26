@@ -73,6 +73,12 @@ until the page arrives. Offline play embeds the first high-resolution page.
 Opponents use their
 legacy appearance until their directional heads are ready.
 
+With sound enabled, online arena loading mixes both variations of each
+monster call before play. The mixer yields after about 3 ms of work per
+batch. Each arena uses up to 4 MiB of mixed audio. During a countdown the
+next arena has a separate bank so preparing it leaves the current voices
+and their playback order intact.
+
 The first snapshot selects an enemy sheet and, when needed, a page of
 eight layouts. Both transfers start together. The client waits for a
 fresh snapshot before applying the new layout. It decodes the enemy

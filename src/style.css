@@ -389,6 +389,9 @@ body:not(:has(dialog:modal)) #home-records:not([hidden]) ~ #home-github{display:
   #invite h2{margin:0}
 }
 #hud{position:absolute;inset:0;pointer-events:none;image-rendering:auto}
+#fps{position:absolute;left:8px;bottom:20%;z-index:5;pointer-events:none;
+ padding:4px 7px;background:#100907df;color:#ffe7bc;border-left:2px solid #ffb549;
+ font:600 clamp(10px,1vw,13px)/1.4 monospace;white-space:pre;contain:layout paint}
 /* Keep the strip's layout independent of rounding its backing dimensions. */
 #status{position:absolute;inset:auto 0 0;margin:auto;pointer-events:none;
   width:100%;height:auto;aspect-ratio:2111/201;max-height:19%;object-fit:fill;object-position:bottom;image-rendering:auto}

@@ -2,6 +2,54 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {mobileDevice,previewMode,toggleFullscreen} from '../src/device.js';
+import {createFrameMeter} from '../src/frame-meter.js';
+
+function frameFixture(search){
+ const doc=new EventTarget();
+ doc.createElement=()=>({});
+ doc.getElementById=()=>({append(panel){doc.panel=panel}});
+ return {doc,meter:createFrameMeter(search,doc)}
+}
+
+test('frame readout is opt-in and excludes paused and hidden time',()=>{
+ for(const query of ['','?room=1','?fps=0']){
+  assert.equal(frameFixture(query).doc.panel,undefined)
+ }
+ const {doc,meter}=frameFixture('?fps');
+ assert(doc.panel.hidden);
+ for(const start of [0,5000,10000]){
+  for(let i=0;i<=120;i++){
+   const time=start+i*1000/120;
+   meter.sample(time,time+.5,2,0,true)
+  }
+  assert.equal(doc.panel.textContent,'120 FPS  ·  max gap 8.3 ms');
+  if(start===0)meter.stop();
+  else{
+   doc.hidden=true;
+   doc.dispatchEvent(new Event('visibilitychange'));
+   meter.sample(start+3000,start+3000,70,0,true);
+   doc.hidden=false
+  }
+  assert(doc.panel.hidden)
+ }
+});
+
+test('detailed meter separates draw work, snapshot costs and callback delay',t=>{
+ const {doc,meter}=frameFixture('?fps=detail');
+ t.after(meter.stop);
+ meter.sample(0,1,3,0,false);
+ meter.sample(10,11,4,0,false);
+ meter.sample(20,181,9,2,false);
+ for(let i=19;i<=3000;i++)meter.sample(i*10,i*10+1,2,0,false);
+ const text=doc.panel.textContent;
+ assert.match(text,/max gap 170.0 ms/);
+ assert.match(text,/Canvas .* 2984 frames/);
+ assert.match(text,/Intervals >12\.5 ms  1/);
+ assert.match(text,/Work >8\.33 ms  1 .* peak 11\.0 ms/);
+ assert.match(text,/prior work 4\.0 ms .* updates 2\.0 ms/);
+ assert.match(text,/callback lag 161.0 ms/);
+ assert.match(text,/Opening 99.5 FPS .* 30\/30 seconds >60/)
+});
 
 test('mobile preview follows device type, independent of orientation or viewport width',()=>{
  const mobile=(navigator,coarse=false,fine=false)=>mobileDevice({

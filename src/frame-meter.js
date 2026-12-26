@@ -1,0 +1,86 @@
+// Count animation intervals only within uninterrupted visible gameplay.
+// The display clock and actual callback entry can diverge during a stall.
+export function createFrameMeter(search,doc=document){
+ const option=new URLSearchParams(search).get('fps');
+ if(option===null||option==='0')return;
+ const detail=option==='detail';
+ const panel=doc.createElement('div');
+ panel.id='fps';
+ panel.hidden=true;
+ doc.getElementById('stage').append(panel);
+ let active=false,timer,beat,silence,previous,entry,work,windowStart,count;
+ let elapsed=0,frames=0,late=0,over=0,peak=0,worst=0,report='';
+ const opening=detail?new Uint16Array(30):null;
+ let longest=0,longTask=0,longTaskObserver;
+ if(detail&&globalThis.PerformanceObserver?.supportedEntryTypes?.includes('longtask')){
+  longTaskObserver=new PerformanceObserver(list=>{
+   for(const event of list.getEntries())longTask=Math.max(longTask,event.duration)
+  });
+ }
+ const ms=value=>value.toFixed(1);
+ function stop(){
+  if(!active)return;
+  active=false;
+  clearInterval(timer);
+  longTaskObserver?.disconnect();
+  panel.hidden=true
+ }
+ doc.addEventListener('visibilitychange',stop);
+ function pulse(){
+  const now=performance.now();
+  silence=Math.max(silence,now-beat);
+  beat=now
+ }
+ function sample(time,began,cost,snapshot,gpu){
+  if(doc.hidden)return stop();
+  if(!active){
+   active=true;
+   previous=windowStart=time;
+   entry=beat=began;
+   work=cost;
+   silence=count=0;
+   if(detail)timer=setInterval(pulse,12);
+   longTaskObserver?.observe({type:'longtask'});
+   panel.hidden=false;
+   panel.textContent='… FPS'
+  }else{
+   const interval=time-previous,gap=began-entry;
+   if(opening&&elapsed<30000)opening[Math.floor(elapsed/1000)]++;
+   elapsed+=interval;
+   longest=Math.max(longest,interval);
+   frames++;
+   count++;
+   if(interval>12.5)late++;
+   if(gap>worst){
+    worst=gap;
+    if(detail){
+     // Count only work inside this gap. This callback's draw comes later.
+     report='Gap at '+ms(elapsed/1000)+'s  ·  prior work '+ms(work)+' ms  ·  updates '+ms(snapshot)+' ms'+
+      '\nTimer gap '+ms(Math.max(silence,began-beat))+' ms  ·  callback lag '+ms(began-time)+' ms'
+    }
+   }
+   previous=time;
+   entry=beat=began;
+   work=cost;
+   silence=0
+  }
+  peak=Math.max(peak,cost+snapshot);
+  if(cost+snapshot>1000/120)over++;
+  const span=time-windowStart;
+  if(span<1000)return;
+  const fps=count*1000/span;
+  let text=Math.round(fps)+' FPS  ·  max gap '+ms(worst)+' ms';
+  if(detail){
+   text+='\n'+(gpu?'WebGPU':'Canvas')+'  ·  '+frames+' frames / '+ms(elapsed/1000)+'s  ·  '+ms(frames*1000/elapsed)+' FPS'+
+    '\nIntervals >12.5 ms  '+late+'  ·  max '+ms(longest)+' ms'+
+    '\nWork >8.33 ms  '+over+'  ·  peak '+ms(peak)+' ms\n'+report;
+   if(longTaskObserver)text+='\nLongest task ≥50 ms  ·  '+(longTask?ms(longTask)+' ms':'none');
+   if(elapsed>=30000)text+='\nOpening '+ms(opening.reduce((n,x)=>n+x,0)/30)+' FPS  ·  '+
+    opening.filter(x=>x>60).length+'/30 seconds >60'
+  }
+  panel.textContent=text;
+  count=0;
+  windowStart=time
+ }
+ return {sample,stop}
+}

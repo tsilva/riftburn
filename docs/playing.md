@@ -468,6 +468,14 @@ Your hands and weapons render separately from the scenery, with up to three time
 
 Menus and the HUD adjust automatically to your display's pixel density, including when you move the game between screens. The lettering, scores, aiming reticle and status counters keep their pixel-art style. To limit memory use, the menu and HUD canvases support up to 15 million pixels and 6,144 pixels along either edge.
 
+## Checking frame rate
+
+Open [Riftburn with the FPS counter](https://riftburn.tsilva.eu/?fps) and join an arena. The counter shows the recent animation rate and the longest gap between callbacks. Open the normal game URL to turn it off. Measurements stay in memory in this tab and reset on reload. Menus, hidden tabs, loading and intermissions pause measurement.
+
+[Detailed timing](https://riftburn.tsilva.eu/?fps=detail) adds the renderer, average FPS, first 30 seconds, and counts of animation intervals over 12.5 ms and game work over 8.33 ms. The thresholds target 120 Hz. A 60 Hz display normally exceeds 12.5 ms between frames. Work includes accepted server updates, simulation and drawing commands. The browser may present frames later.
+
+For the worst callback gap, compare the previous frame's work and the updates received during the gap with a 12 ms timer on the same thread. A much shorter timer gap means the browser ran other callbacks while waiting for animation. A delayed timer alone cannot identify the cause. The longest browser task of at least 50 ms, where supported, covers the whole measured session.
+
 ## Development
 
 The [combat catalog guide](combat-catalog.md) lists enemy and weapon classifications and shows how to assign enemy variants to individual maps.
