@@ -38,7 +38,10 @@ function enemyFrame(actor,tier,clock,phase,lock){
  // A flinch must not substitute a lowered weapon for a live shot.
  const aiming=actor.laser||actor.shotAngle!=null&&actor.burst>0;
  if(actor.stagger>clock||!aiming&&actor.hurt>0)return 13;
- if(!aiming&&actor.hurt<0&&actor.hurt>-.06&&actor.burst<=0)return 9;
+ // The first tick also takes the spawn timer from zero to negative.
+ // Healthy monsters stay in the walking pose prepared during loading.
+ if(!aiming&&actor.hurt<0&&actor.hurt>-.06&&actor.burst<=0&&
+    (actor.spawnHealth==null||actor.hp<actor.spawnHealth))return 9;
  if(actor.windup>0||actor.charging>clock||actor.laser?.at>clock)return 10;
  const age=.095-actor.burst;
  if(actor.immune<=0&&age>=0){

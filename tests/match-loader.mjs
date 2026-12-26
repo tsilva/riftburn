@@ -151,6 +151,8 @@ test('opening preview uses the latest live camera and never publishes partial ce
   const resolution={value:.4,warmup(times){assert.equal(times.length,3)}};
   const room={ready:true,motion:{frame(){framed=true}}};
   const standings=()=>players,leaderboard=()=>{},drawWeapon={prepare(){}};
+  const secondsLeft=120,clockCenter=n=>n,clockTime=t=>t;
+  const matchClock=(n,t,warm)=>{assert.deepEqual([n,t,warm],[1,120,true])};
   const yieldPaint=async()=>{if(leave&&probes===3)activeLevel={}};
   function renderView(actor,pitch,scale,geometry,preview){
    assert.equal(level.cells,undefined);
@@ -204,18 +206,33 @@ test('solo warmup prepares spawn routes, portraits and weapons only for the acti
   let activeLevel=level;
   const pilotRow=(color,id)=>prepared.push([color,id]);
   const walkCosts=(spawn,reverse)=>prepared.push([spawn,reverse]);
+  const W=640,clockTime=t=>t,matchClock=(x,t,warm)=>prepared.push([x,t,warm]);
   const capacities=[0,50],arsenal=[null,{magazine:10}];
   const drawStatus=(p,heat,warm)=>prepared.push([p.ammo[1],p.mag[1],heat,warm]);
   const drawWeapon={prepare(gun,color){prepared.push([gun,color])}};
-  const yieldPaint=async()=>{if(leave&&prepared.length===5)activeLevel=null};
+  const yieldPaint=async()=>{if(leave&&prepared.length===6)activeLevel=null};
   const drawFighter={prepare(sprite,theme){prepared.push([sprite,theme])}};
   ${prepare}
   return prepareView(level,[],{enemy:p=>p.angle}).then(()=>prepared)
  `);
- const first=[['start',true],['a',0],[1,'a'],['b',1],[1,'b']];
+ const first=[['start',true],[320,0,true],['a',0],[1,'a'],['b',1],[1,'b']];
  const views=Array.from({length:9},(_,i)=>[i*Math.PI/8,4]);
  assert.deepEqual(await run(false),[...first,['c',2],[1,'c'],['d',3],[1,'d'],[50,10,false,true],...views]);
  assert.deepEqual(await run(true),first)
+});
+
+test('opening scenery reserves half a refresh before the first live sample',async()=>{
+ const {renderScale}=await import('../src/render-scale.js');
+ for(const rapid of [false,true]){
+  const scale=renderScale();
+  const opening=renderScale();
+  opening.warmup([4.1,5,6],rapid);
+  assert.equal(opening.value,rapid?.25:.3);
+  scale.warmup([4,3,18],rapid);
+  assert.equal(scale.value,rapid?.3:.4);
+  scale.warmup([9,11,10],rapid);
+  assert.equal(scale.value,rapid?.25:.3)
+ }
 });
 
 test('only three slow startup probes lower the initial floor to 25%',async()=>{
@@ -247,6 +264,17 @@ test('severe consecutive render stalls trigger an early step even across sample 
  assert.equal(scale.value,.2);
  run(1,45);
  assert.equal(scale.value,.15)
+});
+
+test('sustained misses after a long frame get relief before the window ends',async()=>{
+ const {renderScale}=await import('../src/render-scale.js');
+ const scale=renderScale();
+ for(const work of [39,5,21,19,36,26])scale.sample(work,16.67);
+ assert.equal(scale.value,2/3);
+ scale.sample(21,33);
+ assert.equal(scale.value,.55);
+ for(const work of [20,18,19])scale.sample(work,33);
+ assert.equal(scale.value,.55,'One spike cannot trigger two immediate reductions')
 });
 
 test('scene scale ignores outliers and recovers after sustained headroom',async()=>{
@@ -472,6 +500,8 @@ test('high refresh detail leaves room for bursts without reacting to a single sl
  assert.equal(scale.value,.4);
  run(()=>3.8);
  assert.equal(scale.value,.4);
+ run(i=>i%6===0?6:3);
+ assert.equal(scale.value,.4,'A costly snapshot every six frames leaves no room to double the pixel count');
  run(()=>3);
  assert.equal(scale.value,.55)
 });
@@ -497,6 +527,49 @@ test('level play reserves time for the very first tilted view without degrading 
  const fast=renderScale();
  for(let i=0;i<60;i++)fast.sample(2,8.33,true);
  assert.equal(fast.forView(true),1)
+});
+
+test('a turn keeps room for snapshots even when the first one opens the window',async()=>{
+ const {renderScale}=await import('../src/render-scale.js');
+ for(const bursts of [1,2]){
+  const scale=renderScale();
+  for(let i=0;i<12;i++){
+   scale.forView(false);
+   scale.sample(i%6===0&&i<6*bursts?4:3,1000/120,true)
+  }
+  assert.equal(scale.forView(true),bursts===2?.55:2/3)
+ }
+});
+
+test('a 120 Hz burst gets relief before the third frame at every window alignment',async()=>{
+ const {renderScale}=await import('../src/render-scale.js');
+ for(const touch of [false,true])for(const gap of [8.4,16.67,25])for(let offset=0;offset<12;offset++){
+  const scale=renderScale(touch);
+  scale.warmup([2,2,2],true);
+  for(let i=0;i<12+offset;i++)scale.sample(5,8.33);
+  scale.sample(12.1,8.5);
+  assert.equal(scale.value,.4);
+  scale.sample(9.6,gap);
+  assert.equal(scale.value,.3);
+  scale.sample(15.1,8.4);
+  assert.equal(scale.value,.3,'The previous overrun cannot trigger a second reduction')
+ }
+});
+
+test('the fast burst rule needs expensive work on both frames at high refresh',async()=>{
+ const {renderScale}=await import('../src/render-scale.js');
+ for(const [interval,first,second] of [[16.67,12.1,9.6],[8.33,20,5],[8.33,5,20],[8.33,9,9]]){
+  const scale=renderScale();
+  for(let i=0;i<4;i++)scale.sample(4,interval);
+  scale.sample(first,interval);
+  scale.sample(second,interval);
+  assert.equal(scale.value,2/3)
+ }
+ const switched=renderScale();
+ for(let i=0;i<12;i++)switched.sample(5,8.33);
+ switched.sample(12.1,16.67);
+ switched.sample(9.6,16.67);
+ assert.equal(switched.value,2/3,'Two 60 Hz frames supersede the previous window')
 });
 
 test('a missed refresh stays in the fast display budget for the rest of the window',async()=>{

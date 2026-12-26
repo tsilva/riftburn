@@ -472,6 +472,27 @@ test('a congested primary socket never holds up the room',async t=>{
   assert.equal(room.clients.size,1);
 });
 
+test('only accepted live snapshots charge the next animation frame, once',t=>{
+  let socket,now=0;
+  t.mock.method(performance,'now',()=>now);
+  class Socket {
+    constructor(){socket=this}
+    message(state){this.onmessage({data:JSON.stringify(state)})}
+    close(){}
+  }
+  const link=connectRoom({suit:()=>0,receive(_,state){now+=state.cost;return state.valid}},{Socket});
+  t.after(()=>link.leave());
+  socket.message({id:'player'});
+  socket.message({valid:true,cost:100});
+  assert.equal(link.takeSnapshotWork(),0);
+  socket.message({valid:true,cost:3});
+  now+=40;
+  socket.message({valid:false,cost:7});
+  socket.message({valid:true,cost:2});
+  assert.equal(link.takeSnapshotWork(),5);
+  assert.equal(link.takeSnapshotWork(),0)
+});
+
 test('a silent input session falls back in place, retries and closes with its primary',t=>{
   t.mock.timers.enable({apis:['setTimeout']});
   const sockets=[];

@@ -93,13 +93,13 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,f
   // Keep the original single-map handshake compatible with older hosts.
   const selection=mapPool?.length===1?{fixedMap:mapPool[0]}:mapPool?{mapPool}:{fixedMap};
   const code=creating?Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>alphabet[b%32]).join(''):invite;
-  let channel,resume;
+  let channel,resume,snapshotWork=0;
   let socket,closed=false,ready=false,label='CONNECTING',failures=0,fullAttempts=0,timer;
   let previous,last=0,sent=0,suspended=false,retryOnReturn=false;
   function retry(ws,reason){
     if(closed||ws!==socket)return;
     channel?.close();channel=null;
-    socket=null;ready=false;label=reason;
+    socket=null;ready=false;label=reason;snapshotWork=0;
     clearTimeout(timer);
     try{ws?.close()}catch{}
     if(code&&reason!=='RECONNECTING'){
@@ -132,6 +132,7 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,f
     ws.onerror=timeout;
     ws.onmessage=({data})=>{
       if(closed||ws!==socket)return;
+      const began=performance.now();
       let state;
       try{state=JSON.parse(data)}catch{return timeout()}
       if(state?.full){
@@ -158,6 +159,9 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,f
         return;
       }
       if(!api.receive(self,state,resumed&&!ready))return;
+      // Parsing and reconciliation run between animation callbacks.
+      // Count all accepted updates since the last frame, except the join.
+      if(ready)snapshotWork+=performance.now()-began;
       if(!ready){
         previous=null;last=sent=-Infinity;suspended=false;
         if(typeof key==='string')channel=inputChannel(ws,key,Socket,creating,api.hidden,api.sent);
@@ -180,6 +184,11 @@ export function connectRoom(api,{Socket=WebSocket,nickname,random,color,invite,f
     get status(){return label},
     get attempt(){return Math.min(failures+1,attemptLimit)},
     attemptLimit,nickname,color,
+    takeSnapshotWork(){
+      const work=snapshotWork;
+      snapshotWork=0;
+      return work
+    },
     update(time){
       if(retryOnReturn&&!closed&&!api.hidden()){
         retryOnReturn=false;open();return;

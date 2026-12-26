@@ -114,18 +114,27 @@ The Crucible and Cinder Spire share one lava texture bake. It yields between
 row groups when work exceeds 5 ms. During the first load, the renderer
 draws level, upward and downward views offscreen at 30% of each canvas
 dimension. It estimates scenery cost from the median of those three passes
-and the pixel count at each candidate resolution. It chooses the highest
-scale within an 8 ms scenery budget, starting at 40% on coarse pointers
-and two-thirds elsewhere. The warmup floor is 30%, or 25% when all three
-passes exceed 16.7 ms. The final offscreen pass in a live match draws the
+and the pixel count at each candidate resolution. It starts at 40% on
+coarse pointers and two-thirds elsewhere, stepping down to fit an 8 ms
+scenery budget. Two animation intervals under 13 ms before calibration
+reduce this budget to 4 ms. The warmup floor is 30%, or 25% when all
+three passes exceed 16.7 ms at ordinary refresh rates or 4 ms on a fast
+display.
+The final offscreen pass in a live match draws the
 opening scene through the depth test, including visible poses and badges.
 It stops before advancing weapon animations or combat hints. The client
-also prepares the score panel, current weapon tint and opening monster
-poses, yielding between batches of monster poses after 4 ms of work.
+also prepares the clock, score panel, current weapon tint and opening
+monster poses, yielding between batches of monster poses after 4 ms of
+work. Solo loading primes the clock at zero and prepares the first
+wave's walking poses. Healthy monsters skip the hit recovery pose when
+their damage timer first goes below zero.
 
-Above 20% scale, three consecutive frames taking over 33.3 ms each lower
-scenery resolution immediately. On touch screens, three costly frames in a
-group of twelve also lower the resolution.
+Canvas includes the time spent parsing and applying accepted server
+updates since the previous animation callback. Joining the room and
+waiting for packets do not count. Above 20% scale, a frame taking over
+33.3 ms followed by two more over 16.7 ms lowers scenery resolution
+immediately. A normal frame breaks the sequence. On touch screens, three
+costly frames in a group of twelve also lower the resolution.
 The 10.5 ms work target leaves room for composition and network events.
 The renderer can step down to 30%, 25% and 20% if the fight stays busy.
 If at least five frames in a twelve-frame window still exceed 12 ms of
@@ -136,18 +145,40 @@ Fast devices can restore detail during startup. After a slowdown, touch
 screens require ten groups of spare frame time to raise detail one step.
 After two intervals under 13 ms in a sample window, the renderer uses
 a 7.5 ms work budget above 20% scale for the rest of that window. It
-estimates the cost at the next pixel count before increasing detail.
+also steps down immediately if two consecutive frames each take more
+than a 120 Hz refresh (8.33 ms) and together exceed 2.5 refreshes
+(20.83 ms). The pair can span a sample window boundary. The first pair
+in a new window keeps the previous fast cadence unless both intervals
+are at least 13 ms. A change of scenery resolution clears the previous
+frame's work. The renderer
+estimates the cost at the next pixel count over the whole window before
+increasing detail. At high refresh, moving from 40% to 55% nearly doubles
+the pixel count and requires spare time in at least 11 of 12 frames,
+so two expensive server updates can prevent a premature increase.
 With level aim, the renderer draws consecutive pixels of the same surface
 in a single pass down the column. Looking up or down uses the general
 projection for each pixel. The renderer reuses screen bearings and sky
 rows while pitch and projection stay fixed. Stationary views can reuse
 the scenery and its depth buffer until lighting or visible surfaces change.
-Scenery adjustments leave the actor and HUD resolutions unchanged.
+When detail falls, Canvas reuses the color, depth and projection buffers
+at the largest size reached in that viewport. It redraws the active
+rectangle with the new row width and samples only that rectangle for
+display. Changing the viewport resets the buffer sizes. Scenery
+adjustments leave the actor and HUD resolutions unchanged.
 The renderer checks wall cover before composing multiplayer sprites.
 Adjacent columns with identical depth samples share a visibility test.
-The renderer caches one badge per seat, up to 16 source masks and 96 tinted
-body tiles. It reuses the least recently drawn canvas once the 160 pilot
-poses are full. Monster poses share up to 12 lit source tiles per active
+With WebGPU, the CPU computes sprite depth on demand. A level view shares
+each sampled column and a tilted view shares 16 by 8 tiles until the
+camera, geometry or depth grid changes.
+
+Online loading keeps 80 neutral body masks and one original helmet strip.
+It prepares the existing 96 body and 32 helmet canvas slots in batches,
+reusing the canvases that read the masks. This moves about 9 MiB of pixel
+storage into loading without raising the cache limits. One wounded suit
+and helmet exercise the damage effects before the first hit.
+The renderer caches one badge per seat. Once all 160 pilot poses are in
+use, it recycles the least recently drawn canvas. Monster poses share
+up to 12 lit source tiles per active
 sheet, separate from the 64 final poses. The map title and timer share a
 single cached panel that updates when the displayed text, color or pixel
 alignment changes.

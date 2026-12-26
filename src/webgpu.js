@@ -260,19 +260,24 @@ function visibility({rw,rh,dx,dy,w,c,s,f,mid,cs,sn,eye,view,cells,highest,
   scales[y]=1/(c+down*s/f)
  }
  if(!s){
-  for(let x=0;x<rw;x++){
-   const v=Math.round(((x+.5)*dx-w/2)*bins/f)/bins;
-   const ray=profiles[x]??=create();
-   trace(ray,view,eye,cs-v*sn,sn+v*cs,cells,highest);
-   let y=rh-1;
-   for(let n=0;y>=0;n++){
-    const edge=ray.slope[n],idx=ray.cell[n];
-    const d=idx<0?100:Math.abs(ray.front[n]);
-    const height=d?0:resolve(cells,idx).top-eye;
-    for(;y>=0&&slopes[y]<=edge;y--)depth[y*rw+x]=d||height/slopes[y]
+  // Level rays cover an entire column. Trace each touched column once
+  // and leave empty stretches of sky and floor to the GPU.
+  return (left,top,right)=>{
+   for(let x=left;x<=right;x++){
+    const ray=profiles[x]??=create();
+    if(ray.stamp===stamp)continue;
+    const v=Math.round(((x+.5)*dx-w/2)*bins/f)/bins;
+    trace(ray,view,eye,cs-v*sn,sn+v*cs,cells,highest);
+    ray.stamp=stamp;
+    let y=rh-1;
+    for(let n=0;y>=0;n++){
+     const edge=ray.slope[n],idx=ray.cell[n];
+     const d=idx<0?100:Math.abs(ray.front[n]);
+     const height=d?0:resolve(cells,idx).top-eye;
+     for(;y>=0&&slopes[y]<=edge;y--)depth[y*rw+x]=d||height/slopes[y]
+    }
    }
   }
-  return
  }
  // The GPU already draws the world. Only sample CPU depth where a
  // sprite, label or shot touches it. Nearby queries share 16 by 8 tiles.

@@ -5181,6 +5181,29 @@ const viewProfiles=[];
 let resolution;
 let reduced,depthAt,displayWidth,displayHeight;
 let bearingKeys,skyRows,cachedPitch,cachedMid,cachedF;
+// Adaptive scale changes often reverse a few frames later. Keep one set
+// of backing stores at the largest size used by this viewport. Every
+// resize still gets a fresh frame identity and tightly packed rows.
+function sizeScene(rw,rh,w,h,downscaled){
+ const changed=displayWidth!==w||displayHeight!==h;
+ const count=rw*rh;
+ if(changed||pixels.buffer.byteLength<count*4){
+  frame=ctx.createImageData(rw,rh);
+  depth=new Float32Array(count);
+  bearingKeys=new Uint16Array(count);
+  skyRows=new Uint8Array(count);
+  rises=new Float64Array(rh);slopes=new Float64Array(rh)
+ }else{
+  frame=new ImageData(new Uint8ClampedArray(pixels.buffer,0,count*4),rw,rh);
+  depth=new Float32Array(depth.buffer,0,count)
+ }
+ pixels=new Uint32Array(frame.data.buffer,0,count);
+ if(!downscaled)reduced=null;
+ else if(changed||!reduced||rw>reduced.canvas.width||rh>reduced.canvas.height)reduced=surface(rw,rh);
+ depthAt=scenery.depthLookup(depth,rw,rh,w,H);
+ cachedPitch=null;
+ fw=rw;fh=rh;displayWidth=w;displayHeight=h
+}
 const backdrop={},maskView={};
 // Neighbouring sky pixels usually sample the same panorama row. Invert
 // the row boundaries once and keep the original rounding near each edge.
@@ -5974,7 +5997,9 @@ function renderView(m,look,quality,preparedCells,preview){
  // Match the live cap on Canvas too. Otherwise the first frame discards
  // both prepared buffers when the adaptive scale exceeds the setting.
  if(preview)quality=useGPU?sceneryScale():min(quality,sceneryScale());
- const stains=warmCells||arenaWaiting()?null:bloodArt;
+ // Exercise the same tile lookups in the probes as on the first live
+ // turn. The solo preview still excludes marks from the previous round.
+ const stains=probe||(!warmCells&&!arenaWaiting())?bloodArt:null;
  const blood=stains?.surfaceRevision??0;
  const layout=layouts[mapId],{floor:floorLight,walls,horizon:shadowLine,heights:surfaceHeights,torches}=activeLevel.lighting;
  const flashes=warmCells?combatLights.paint(surfaceHeights):lightCombat(m,surfaceHeights);
@@ -6037,15 +6062,7 @@ function renderView(m,look,quality,preparedCells,preview){
  const rw=round(w*mask),rh=round(H*mask);
  const dx=w/rw,dy=H/rh;
  const bins=Math.ceil(f/dx),stride=2*bins+1;
- if(fw!==rw||fh!==rh||displayWidth!==w||displayHeight!==h){
-  fw=rw;fh=rh;displayWidth=w;displayHeight=h;
-  reduced=mask===1?null:surface(rw,rh);
-  frame=ctx.createImageData(rw,rh);depth=new Float32Array(rw*rh);
-  depthAt=scenery.depthLookup(depth,rw,rh,w,H);
-  pixels=new Uint32Array(frame.data.buffer);
-  bearingKeys=new Uint16Array(rw*rh);skyRows=new Uint8Array(rw*rh);cachedPitch=null;
-  rises=new Float64Array(rh);slopes=new Float64Array(rh)
- }
+ if(fw!==rw||fh!==rh||displayWidth!==w||displayHeight!==h)sizeScene(rw,rh,w,h,mask!==1);
  // Keep simulation queries on m. Only the scene projection uses the
  // corrected camera, including wall rays, sprites and weapon trails.
  const view=preparedCells?m:room?.motion?.camera(m,chargeClear)??m;
@@ -6234,9 +6251,11 @@ function renderView(m,look,quality,preparedCells,preview){
   return marks?.length?powerArt.warningPixel(marks,x,y,color):color
  }
  function surfacePixel(cell,idx,t,x,y){
+  // Soffit indices follow both floor layers, beyond the impact arrays.
+  if(cell.ceiling)return floorColor(cell,idx,t,x,y);
   const {top}=cell;
   const rift=floorRifts[cell.tileIndex];
-  if(rift&&!cell.ceiling&&top===terrain[idx%(D*D)]){
+  if(rift&&top===terrain[idx%(D*D)]){
    const pixel=riftPixel(rift,x,y);
    if(pixel)return pixel
   }
@@ -6544,7 +6563,7 @@ function renderView(m,look,quality,preparedCells,preview){
  if(gpuCanvas){
   g.imageSmoothingEnabled=false;
   g.drawImage(gpuCanvas,0,0,w,H)
- }else if(reduced)g.drawImage(reduced.canvas,0,0,w,H);
+ }else if(reduced)g.drawImage(reduced.canvas,0,0,rw,rh,0,0,w,H);
  else g.putImageData(frame,0,0);
  // Keep the architecture and status overlay, but never draw stale actors,
  // pickups or shots during a connection retry or the between-map countdown.
@@ -7116,7 +7135,16 @@ function paintStandings(order,perColumn,width,columns){
 // The timer and map title change once per second at most. Keep the
 // half-pixel origin when centering glyphs on odd-width canvases.
 let clockPanel,clockKey;
-function drawClock(center,title,timer,accent){
+function clockCenter(count){
+ return count>16?min(W/2,W-scoreInset-2*scoreColumnWidth-84):W/2
+}
+function clockTime(seconds){
+ return floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+}
+function matchClock(center,timer,prepareOnly=false){
+ drawClock(center,layouts[mapId].name,timer,room&&secondsLeft<=10?'#ff583e':gold,prepareOnly)
+}
+function drawClock(center,title,timer,accent,prepareOnly=false){
  const offset=center-floor(center);
  const key=title+'|'+timer+'|'+accent+'|'+offset+'|'+uiDetail;
  if(clockKey!==key){
@@ -7127,7 +7155,7 @@ function drawClock(center,title,timer,accent){
   paintClock(90+offset,title,timer,accent);
   g=previous;clockKey=key
  }
- g.drawImage(clockPanel.canvas,floor(center)-90,0,180,60)
+ if(!prepareOnly)g.drawImage(clockPanel.canvas,floor(center)-90,0,180,60)
 }
 function paintClock(center,title,timer,accent){
  g.save();g.translate(round(center),0);
@@ -7292,15 +7320,10 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
  drawStatus(p,showHeat);
  // Keep the grab clear of combat banners and pickup markers.
  if(p.finish&&!arenaWaiting())return;
- const title=layouts[mapId].name;
- const seconds=room?secondsLeft:floor(clock);
- const timer=floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
- const urgent=room&&seconds<=10;
- const accent=urgent?'#ff583e':gold;
  const order=standings();
- const center=order.length>16?min(W/2,W-scoreInset-2*scoreColumnWidth-84):W/2;
+ const center=clockCenter(order.length),timer=clockTime(room?secondsLeft:floor(clock));
  if(!room||room.ready){
-  drawClock(center,title,timer,accent);
+  matchClock(center,timer);
   const rival=room?null:order.find(q=>q!==me);
   const feedY=leaderboard(rival?order.filter(q=>q===me||q===rival):order);
   if(!room&&alertUntil>clock){
@@ -7373,7 +7396,7 @@ function hud(h,pickupAge,ready,meleeReady,focus,close){
  if(offline&&clock<3.4&&!medal)heavy('FIRST TO '+limit+' FRAGS',W/2,66,1,gold,'center');
  if(room){
   const phase=timer+' remaining';
-  const status=title+'. '+phase+'. You are '+me.name+'. Armor '+me.armor+'. Frags. '+order.map(q=>seatName(q)+' '+q.kills).join(', ');
+  const status=layouts[mapId].name+'. '+phase+'. You are '+me.name+'. Armor '+me.armor+'. Frags. '+order.map(q=>seatName(q)+' '+q.kills).join(', ');
   if(screenEl.getAttribute('aria-label')!==status)screenEl.setAttribute('aria-label',status);
  }
  tabScores(h,order)
@@ -7987,7 +8010,7 @@ async function bakeScene(level){
 }
 // Run both projection loops at low resolution during the first load.
 // Looking up and down exercises the sky and floor before the first turn.
-let viewPrepared=false;
+let viewPrepared=false,rapidFrames=0;
 async function prepareView(level,cells,sprites){
  if(!viewPrepared){
   const start=level.starts[0],times=[];
@@ -7999,7 +8022,7 @@ async function prepareView(level,cells,sprites){
    renderView(camera,pitch,.3,cells);
    times.push(performance.now()-began)
   }
-  resolution.warmup(times);
+  resolution.warmup(times,rapidFrames>=2);
   await yieldPaint();
   if(activeLevel!==level)return;
   if(room?.ready&&!nextIn){
@@ -8018,7 +8041,9 @@ async function prepareView(level,cells,sprites){
  await yieldPaint();
  if(activeLevel!==level)return;
  if(room?.ready){
-  leaderboard(standings(),true);
+  const order=standings();
+  matchClock(clockCenter(order.length),clockTime(secondsLeft),true);
+  leaderboard(order,true);
   drawWeapon.prepare(visibleGun(me),palette(me))
  }
  await yieldPaint();
@@ -8044,6 +8069,7 @@ async function prepareView(level,cells,sprites){
  }else if(offline){
   // Build the reverse walking graph before the opening swarm is placed.
   walkCosts(level.starts[0],true);
+  matchClock(W/2,clockTime(0),true);
   await yieldPaint();
   if(activeLevel!==level)return;
   // The solo suit is rolled after loading. Prepare each possible portrait
@@ -8172,9 +8198,12 @@ const match=matchLoader(async()=>{
  collectibles=renderer.collectibleArt(surface,sheet,ammoColors,powers,supplyColors);
  drawWeapon=renderer.createWeaponView(surface,collectibles,bronze,powerArt.slamFlame);
  ({model,modelAspect,firingFrame,createPilotMotion,mapSprites}=renderer);
- if(armor)suitArt={blood:id=>bloodArt.pilot(id,bloodFor()),...armor,
-  faces:(paint,i,mask)=>headPage.peek(i>>3).faces(paint,i%8,mask),
-  turns:(paint,id,mask)=>id<4?turns(paint,id,mask):headPage.peek((id-4)>>3).turns(paint,(id-4)%8,mask)};
+ if(armor){
+  suitArt={blood:id=>bloodArt.pilot(id,bloodFor()),...armor,
+   faces:(paint,i,mask)=>headPage.peek(i>>3).faces(paint,i%8,mask),
+   turns:(paint,id,mask)=>id<4?turns(paint,id,mask):headPage.peek((id-4)>>3).turns(paint,(id-4)%8,mask)};
+  model.prepareDamage(suitArt,humanColors[0])
+ }
  if(offline){
   // A map chosen by URL needs the same projection warmup as map zero.
   activateMap(openingMap);
@@ -8817,6 +8846,9 @@ function loop(time){
  stepWheel(time);
  let delta=min(.09,interval/1000);last=time;tNow=time/1000;
  smirk=max(0,smirk-delta);pain=max(0,pain-delta);
+ // Learn the display cadence from menu frames before the first probe.
+ if(!viewPrepared&&interval>0&&interval<13)rapidFrames++;
+ const snapshotWork=room?.takeSnapshotWork()??0;
  if(mode==='play'||room){
   while(delta>0&&(mode==='play'||room)){
    let dt=min(1/90,delta);
@@ -8860,7 +8892,7 @@ function loop(time){
  else{
   const drawn=world();
   if(invitePending)updateInviteBanner();
-  if(!gpu&&drawn&&!arenaWaiting())resolution.sample(performance.now()-began,interval,look===0&&!me.finish)
+  if(!gpu&&drawn&&!arenaWaiting())resolution.sample(performance.now()-began+snapshotWork,interval,look===0&&!me.finish)
  }
  requestAnimationFrame(loop)
 }

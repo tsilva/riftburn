@@ -990,6 +990,8 @@ require('./simulation.cjs')(`
  const uiSurface=(w,h)=>({canvas:{width:w*uiDetail,height:h*uiDetail},clearRect(){}});
  ${source.slice(source.indexOf('let clockPanel,clockKey'),source.indexOf('function paintClock('))}
  function paintClock(x){paints++;assert(g!==gScreen);assert(x===90||x===90.5)}
+ drawClock(320,'Arena','1:01','gold',true);
+ assert.equal(paints,1);assert.equal(draws,0);assert.equal(g,gScreen);
  drawClock(320,'Arena','1:01','gold');
  drawClock(300,'Arena','1:01','gold');
  assert.equal(paints,1);
@@ -1099,7 +1101,13 @@ require('./simulation.cjs')(`
 const renderFixture=`
  ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
  const powerArt=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers,{chargeTrack});
- const W=550,H=360,ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})};
+ class ImageData{
+  constructor(data,width,height){
+   assert.equal(data.length,width*height*4);
+   Object.assign(this,{data,width,height})
+  }
+ }
+ const W=550,H=360,ctx={createImageData:(w,h)=>new ImageData(new Uint8ClampedArray(w*h*4),w,h)};
  let g,overlay=ctx;
  const tile=Uint32Array.from({length:8192},(_,i)=>0xff103000+i);
  const plates=Array(4).fill(Array(12).fill(new Uint32Array(128*128).fill(0xff001122))),fieldArt=plates.map(pixels=>({pixels}));
@@ -1108,7 +1116,7 @@ const renderFixture=`
  const horizon=Uint32Array.from({length:1536*256},(_,i)=>0xff000000+i);
  for(const layout of layouts)layout.art={tex,horizon,paintTrees(){}};
  let uploads=0;
- const surface=()=>({putImageData(){uploads++}}),scenery={depthLookup:${require('../src/render-scale.js').depthLookup}};
+ const surface=(width,height)=>({canvas:{width,height},putImageData(){uploads++}}),scenery={depthLookup:${require('../src/render-scale.js').depthLookup}};
  ${lightingSource}
  ${source.slice(source.indexOf('let frame,depth'),source.indexOf('// Art follows activation'))}
  resolution={forView:()=>.4};
@@ -1119,6 +1127,28 @@ const renderFixture=`
  bloodArt=createBlood(D,surfaceZ);
  lavaSea=()=>0xff553311;
 `;
+require('./simulation.cjs')(`
+ ${renderFixture}
+ startMatch(4);
+ activeLevel.lighting=lighting(activeLevel);
+ activeLevel.cells=renderCells(activeLevel);
+ renderView(me,.2,.55);
+ const original=pixels.slice(),distances=depth.slice(),canvas=reduced;
+ const stores=()=>[pixels,depth,bearingKeys,skyRows,rises,slopes].map(a=>a.buffer);
+ const buffers=stores(),large=frame;
+ for(const scale of [.4,.25,.4,.55]){
+  renderView(me,.2,scale);
+  assert.equal(reduced,canvas);
+  assert.equal(pixels.length,fw*fh);
+  assert.equal(depth.length,fw*fh);
+  assert.equal(frame.width,fw);assert.equal(frame.height,fh);
+  stores().forEach((b,i)=>assert.equal(b,buffers[i]))
+ }
+ assert.notEqual(frame,large,'Old scene cache cannot survive a scale change');
+ assert.deepEqual(pixels,original);
+ assert.deepEqual(depth,distances);
+ console.log('Adaptive scale reuses backing stores and redraws matching colors and depths')
+`);
 const webgpu=require('node:fs').readFileSync('src/webgpu.js','utf8');
 // Read the upload with the same unsigned texel bounds as the shader.
 // Check the unpainted rows too, including a face recycled for another wall.
@@ -1179,6 +1209,7 @@ require('./simulation.cjs')(`
  assert.equal(draws[0].cells,cells);
  assert.equal(draws[0].scale,1,'The GPU preview defaults to full resolution');
  assert(masks[0]>0);assert.equal(masks[1],0);
+ depthAt.prepare(0,0,fw-1,fh-1);
  const opening=depth.slice();
  activeLevel.cells=cells;
  clock+=.25;world();
@@ -1225,15 +1256,17 @@ require('./simulation.cjs')(`
    depth.fill(NaN);world();
    assert.equal(request.cells,cells);
    assert.equal(request.scale,.5);
-   if(pitch){
-    // Sample out of order, including the final partial tile. The sky and
-    // empty floor stay untouched until a sprite needs their depth.
-    assert(depth.every(Number.isNaN));
-    assert(Number.isFinite(depthAt(W-1,H-1)));
-    assert(Number.isFinite(depthAt(0,0)));
-    assert(Number.isNaN(depth[fw*(fh>>1)+(fw>>1)]));
-    depthAt.clipActor({save(){},beginPath(){},rect(){}},0,W,0,H,1)
+   // Sample out of order, including the final partial tile. The sky and
+   // empty floor stay untouched until a sprite needs their depth.
+   assert(depth.every(Number.isNaN));
+   assert(Number.isFinite(depthAt(W-1,H-1)));
+   assert(Number.isFinite(depthAt(0,0)));
+   assert(Number.isNaN(depth[fw*(fh>>1)+(fw>>1)]));
+   if(!pitch){
+    assert(Number.isFinite(depth[fw*(fh-1)]),'Level aim shares a whole column');
+    assert(Number.isNaN(depth[1]),'Neighboring columns stay lazy')
    }
+   depthAt.clipActor({save(){},beginPath(){},rect(){}},0,W,0,H,1);
    assert(depth.every((d,i)=>abs(d-expected[i])<.002));
    gpu=null
   }

@@ -114,6 +114,14 @@ function damageMask(stage,ink){
  }}
 }
 
+// The first hit can wound several pilots in the same snapshot. Exercise
+// the runoff, stamps and helmet blend once while loading the shared suit.
+model.prepareDamage=(armor,paint)=>{
+ const mask=damageMask(3,armor.blood(0));
+ armor.body(paint,6*5,mask);
+ armor.base(paint,0,mask.head)
+};
+
 // One cycle is still four units of the server's distance-based phase.
 // Between passing and full extension, articulate the existing armor at
 // push-off and landing. The four extra poses need distinct cache keys.

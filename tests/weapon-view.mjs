@@ -155,6 +155,11 @@ test('movement, hit recovery, windup and volleys use the simulation timeline',()
  assert.equal(frame({stagger:2.2}),hit);
  assert.equal(frame({burst:.095,immune:1}),walk[0]);
  assert.equal(frame({hurt:-.07}),walk[0]);
+ // An uninjured spawn crosses the same timer range as hit recovery.
+ for(const hp of [24,100]){
+  assert.equal(frame({hp,spawnHealth:hp,hurt:-.008}),walk[0]);
+  assert.equal(frame({hp:hp-1,spawnHealth:hp,hurt:-.008}).frame,9)
+ }
  assert.equal(new Set([walk[0],hit,charged,shot,frame({burst:.005}),frame({hurt:-.03})]).size,6);
  assert.equal(frame({burst:.005},2).frame,frame({burst:.095},2).frame);
  assert(frame({burst:.005},2).motion>frame({burst:.095},2).motion);
@@ -1055,11 +1060,13 @@ test('body masks keep recent strides and reuse one output without carrying over 
 test('a prepared suit keeps all neutral poses after releasing the atlas and recycling tinted tiles',async()=>{
  for(const [height,width,count] of [[128,160,80],[40,320,1]]){
   const image={width:800};
+  const prepared=new Set();
   let reads=0,paints=0,outputs=0,closed=false;
   const tile=tintedSprites(image,()=>({
-   canvas:{},clearRect(){this.occupied=false},
+   canvas:{},fillRect(){prepared.add(this.canvas)},clearRect(){this.occupied=false},
    drawImage(sheet,x,y){
     assert(!closed&&!this.occupied);
+    prepared.add(this.canvas);
     this.occupied=true;
     this.index=height===128?(y-40)/128*5+x/160:0;
     assert.equal(this.index,reads)
@@ -1076,14 +1083,39 @@ test('a prepared suit keeps all neutral poses after releasing the atlas and recy
   assert.equal(reads,count);
   assert.equal(outputs,1);
   assert.equal(paints,0);
+  const capacity=height===128?96:32;
+  assert.equal(prepared.size,capacity,'Back the bounded cache before the first hit');
+  const canvases=new Set();
   for(let i=0;i<200;i++){
    const index=i%count;
    const wound={key:i,draw({data}){data[0]=255}};
-   assert.equal(tile(suit,index,wound).pixels[0],255);
-   assert.deepEqual(tile(['#112233','#ffffff'],index).pixels,[index,2,0,255,17,34,51,255])
+   const hit=tile(suit,index,wound);
+   canvases.add(hit);
+   assert.equal(hit.pixels[0],255);
+   const clean=tile(['#112233','#ffffff'],index);
+   canvases.add(clean);
+   assert.deepEqual(clean.pixels,[index,2,0,255,17,34,51,255])
   }
+  assert.equal(canvases.size,capacity);
+  for(const canvas of canvases)assert(prepared.has(canvas),'No fresh canvas during combat');
   assert.equal(reads,count)
  }
+});
+
+test('damage warmup paints a wounded torso and helmet without loading custom avatars',()=>{
+ const ink=createBlood(74,()=>0).palette(0);
+ const parts=[];
+ function draw(part,width,height){
+  return (paint,index,mask)=>{
+   assert.equal(paint,suit);
+   const data=new Uint8ClampedArray(width*height*4).fill(255);
+   mask.draw({width,height,data},index);
+   assert(data.some(value=>value!==255));
+   parts.push(part)
+  }
+ }
+ playerModel.prepareDamage({blood:()=>ink,body:draw('body',160,128),base:draw('helmet',320,40)},suit);
+ assert.deepEqual(parts,['body','helmet'])
 });
 
 test('tinting restores the entire tile when switching poses, including the last pixel',()=>{
@@ -1282,6 +1314,30 @@ test('a one-pixel armor seam keeps its contrast under blood without a silhouette
  assert.ok(sample(148)-flat>=16);
  assert.equal(sample(128,0),flat);
  assert.equal(sample(128,0x00ffffff),flat)
+});
+
+test('overlapping wound strokes blend once across bit boundaries and the last armor pixel',()=>{
+ const ink=createBlood(1,()=>0).palette(0);
+ const pixels=new Uint32Array(160*128);
+ const image={data:new Uint8ClampedArray(pixels.buffer)};
+ const spots=[-50,-50,0,0,0,0];
+ const last=pixels.length-1;
+ const points=[0,31,32,last];
+ for(const i of points)pixels[i]=0x80000000;
+ ink.wounds(image,1,spots,2,({streak})=>{
+  for(let n=0;n<2;n++){
+   for(const x of [0,31,32])streak(x,0,x,0,1,1);
+   streak(158,127,158,127,1,1)
+  }
+ });
+ for(const i of points){
+  const color=i===31?ink.edge:ink.trail;
+  const opacity=i===31?.75:.6;
+  const expected=Uint8ClampedArray.of((color&255)*opacity,(color>>8&255)*opacity,(color>>16&255)*opacity,128);
+  assert.deepEqual(image.data.slice(i*4,i*4+4),expected)
+ }
+ assert.equal(pixels[30],0);
+ assert.equal(pixels[last-1],0)
 });
 
 test('body tiles recycle cold canvases without bleeding into fresh crops or evicting active poses',()=>{

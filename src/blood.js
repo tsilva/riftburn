@@ -64,8 +64,7 @@ const bends=[0,1,0,0,-1,0,1,1];
 function runoffBrush(data,ink,width=160,height=128){
  function dab(x,y,color){
   if(x<0||x>=width||y<0||y>=height)return;
-  const i=y*width+x,alpha=data[i]&0xff000000;
-  if(alpha)data[i]=alpha|color
+  stain(data,y*width+x,color)
  }
  // Follow the surface in whole pixels. Pool along the rims, then split
  // into short rivulets with a dark edge and intermittent wet highlights.
@@ -131,9 +130,22 @@ function runoffBrush(data,ink,width=160,height=128){
 // overlapping stains only once, before projection.
 const cleanTile=new Uint8ClampedArray(160*128*4);
 const cleanPixels=new Uint32Array(cleanTile.buffer);
+// Several pilots can take their first hit on one snapshot. Track the
+// painted pixels in 32-pixel groups instead of scanning each entire tile.
+const stained=new Uint32Array(cleanPixels.length/32);
+function stain(data,i,color){
+ const alpha=data[i]&0xff000000;
+ if(!alpha)return;
+ data[i]=alpha|color;
+ stained[i>>>5]|=1<<(i&31)
+}
+function beginStains(bytes){
+ cleanTile.set(bytes);
+ stained.fill(0)
+}
 function paintHeads({data:bytes,width=bytes.length/(40*4)},stage,ink){
  const data=new Uint32Array(bytes.buffer,bytes.byteOffset,width*40);
- cleanTile.set(bytes);
+ beginStains(bytes);
  const {head}=runoffBrush(data,ink,width,40);
  // Profiles face left in the second half of each front/profile strip.
  // The turn strip holds a three-quarter face followed by two rear views.
@@ -162,7 +174,7 @@ function woundPatterns(scale){
 const woundStamps=new Map([1,1.5,2].map(scale=>[scale,woundPatterns(scale)]));
 function paintWounds({data:bytes},stage,[x,y,u,v,a,b],colors,ink,criticalScale=2,runoff){
  const data=new Uint32Array(bytes.buffer,bytes.byteOffset,cleanPixels.length);
- cleanTile.set(bytes);
+ beginStains(bytes);
  if(runoff)runoff(runoffBrush(data,ink));
  const scale=stage===3?criticalScale:1;
  const patterns=woundStamps.get(scale)??woundPatterns(scale);
@@ -171,8 +183,7 @@ function paintWounds({data:bytes},stage,[x,y,u,v,a,b],colors,ink,criticalScale=2
   for(let i=0;i<dots.length&&dots[i]<height*scale;i+=3){
    const py=top+dots[i],px=left+dir*dots[i+1];
    if(py<0||py>=128||px<0||px>=160)continue;
-   const at=py*160+px,alpha=data[at]&0xff000000;
-   if(alpha)data[at]=alpha|colors[dots[i+2]]
+   stain(data,py*160+px,colors[dots[i+2]])
   }
  }
  if(stage===3)stamp(patterns.spill,x,y,1,spill.length);
@@ -184,7 +195,9 @@ function paintWounds({data:bytes},stage,[x,y,u,v,a,b],colors,ink,criticalScale=2
 }
 function blendStains(bytes,data,width,ink){
  const stride=width*4;
- for(let i=0;i<data.length;i++){
+ // Consume the lowest set bit each time. Overlapping strokes blend once.
+ for(let k=0;k<stained.length;k++)for(let bits=stained[k];bits;bits&=bits-1){
+  const i=k*32+31-Math.clz32(bits&-bits);
   if(data[i]===cleanPixels[i])continue;
   const color=data[i]&0xffffff;
   const wet=color===ink.wet||color===ink.shine;

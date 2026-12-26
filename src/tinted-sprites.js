@@ -37,7 +37,7 @@ function enamel(data,original,tones,indices){
 // Tint just the requested expression strip or body tile, never the full
 // player sheet for every color in a crowded match.
 export function tintedSprites(image,surface,height=image.height,width=image.width,top=0,left=0,columns=image.width/width){
- const sheets=new Map(),masks=new Map();
+ const sheets=new Map(),masks=new Map(),spare=[];
  // A body tile has 20,480 pixels. Store pixel indices rather than byte
  // offsets so each fits in 16 bits, including the bottom rows.
  const Index=width*height<=65536?Uint16Array:Uint32Array;
@@ -78,6 +78,7 @@ export function tintedSprites(image,surface,height=image.height,width=image.widt
    if(body||helmets)row=sheets.get(oldest);
    sheets.delete(oldest)
   }
+  row??=spare.pop();
   const recycled=!!row;
   row??=surface(width,height);
   let mask=masks.get(index);
@@ -103,11 +104,14 @@ export function tintedSprites(image,surface,height=image.height,width=image.widt
  // The shared suit atlas can be released once both its body and helmet
  // tiles are decoded. Only the neutral source is shared across pilots.
  if(scratch)tint.prepare=async(count,yieldPaint)=>{
-  const row=surface(width,height);
   let began=performance.now();
-  for(let i=0;i<count;i++){
-   if(i)row.clearRect(0,0,width,height);
-   masks.set(i,readMask(row,i));
+  // Reuse the readback canvases for tinting. Touch the remaining slots
+  // too, since a new canvas can defer allocation until its first write.
+  for(let i=0;i<count||spare.length+sheets.size<capacity;i++){
+   const row=surface(width,height);
+   if(i<count)masks.set(i,readMask(row,i));
+   else row.fillRect(0,0,1,1);
+   if(spare.length+sheets.size<capacity)spare.push(row);
    if(performance.now()-began>3){
     await yieldPaint();
     began=performance.now()
