@@ -8719,9 +8719,6 @@ function drawMenu(){
   ['PAUSE','ESC / P'],['FULLSCREEN','F'],['QUICK MELEE','E'],['GRAPPLE / RELEASE','R / MIDDLE CLICK']
  ];
  rows.forEach(([a,b],i)=>{txt(a,40,78+i*12,1,dim,'left',1,2);txt(b,308,78+i*12,1,bone,'right',1,2)});
- txt('WALL KICK / DOUBLE JUMP THEN JUMP BY A WALL',40,259,1,gold);
- txt('HOOK AN EDGE, SURFACE OR ENEMY',40,270,1,'#7efaff');
- txt('GOLD RAMP / CYAN PORTAL / SLOT 6 DOWN TO JUMP',40,280,1,bone);
  row(0,34,292,200,'BACK')
  }else{
  txt('SOUND FX / FREEDOOM 0.13.0',41,73-extra,1,dim);
