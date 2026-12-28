@@ -9,31 +9,33 @@
 <p align="center">
   <a href="https://github.com/tsilva/riftburn/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/tsilva/riftburn/ci.yml?branch=main&amp;label=CI" alt="CI workflow status on main" /></a>
   <a href="https://github.com/tsilva/riftburn/actions/workflows/production-delivery.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/tsilva/riftburn/production-delivery.yml?branch=main&amp;label=Deploy" alt="Production delivery workflow status on main" /></a>
-  <a href="https://github.com/tsilva/riftburn/blob/main/docs/playing.md"><img src="https://img.shields.io/badge/Node.js-24%2B-blue" alt="Node.js 24+" /></a>
+  <a href="docs/playing.md#play-offline"><img src="https://img.shields.io/badge/Node.js-24%2B-blue" alt="Node.js 24+ to build the offline game" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="Riftburn code license, MIT" /></a>
+  <a href="public/Freedoom.txt"><img src="https://img.shields.io/badge/FreeDM-BSD--3--Clause-blue" alt="FreeDM sound samples, BSD-3-Clause" /></a>
 </p>
 
-[Play Riftburn](https://riftburn.tsilva.eu/) on a computer with a keyboard and mouse. Phones and tablets show a solo playthrough and a link to copy for desktop. No account or installation needed. Play across six rotating maps with up to 20 people in public arenas.
+[Play Riftburn](https://riftburn.tsilva.eu/) in a desktop browser with a keyboard and mouse. This first-person shooter pits up to 20 players against each other across six rotating maps. No account or installation needed. On phones and tablets, you can watch a solo run and copy the link for desktop.
 
 ## Play
 
-Choose **Join Arena** and pick a public nickname, character and armor color, or select the die to reroll all three. Press **Enter** to play. Your browser remembers your picks. Each elimination earns a frag. Watch the leaderboard in the upper right to see who leads. The pilot with the most frags wins. Fewer deaths break a tie.
+1. Choose **Join Arena**. Keep the suggested nickname, character and armor color, or roll the die for a new set. Your nickname is public and can appear in **High Scores**.
+2. Press **Enter** to join. Find your gold row on the leaderboard in the upper right.
+3. Move with **WASD**, aim with the mouse and left-click to fire. Hold **Shift** to sprint, tap **Space** twice to double jump and scroll to switch weapons.
 
-- **Desktop** Move with WASD, aim with the mouse and left-click to fire. Press Space to jump and again in midair to reach rooftops. Hold Shift to sprint and scroll to switch weapons.
+Earn one frag for each pilot or monster you eliminate. The pilot with the most frags wins the round. Fewer deaths break a tie.
 
-All six maps share [the same seven weapons](docs/playing.md#finding-weapons). Each has [its own enemies](docs/playing.md#enemy-tiers). You start with **Ghostlight** and 48 rounds. One hit stuns a swarm enemy. Shoot again to finish it, or move close and press **E**. Follow the gun icons on the minimap for dual pistols. Stronger weapons unlock as the round progresses.
+**Try a Glory Kill.** Shoot a [swarm monster](docs/playing.md#enemy-tiers) once with your starting pistol, **Ghostlight**. When the monster pulses orange, move close and face it. Press **E** when the white brackets appear to finish it and recover up to 25 health.
 
-Tap **Kingslayer**, the violet slot 5 railgun, to kill every exposed monster in its path. Hold fire to widen the shot. Ride the violet Sky Lift, then tap **Shift** with **A** or **D** to dash sideways. Full charge doubles damage against pilots. Line up three gold diamonds for a chance at [Triple Kill and Death From Above](docs/playing.md#streaks-and-revenge).
+Choose **No thanks** or start playing to leave [analytics and error reporting](docs/playing.md#online-privacy) off.
 
-Your last shot switches you to the next loaded gun. When all guns are empty, you draw the melee weapon in slot **0**.
-
-Your shield lasts 2.5 seconds or until you attack. Pick up health packs and blue vests to stay in the fight.
-
-Other players can see your nickname, and it may appear in **High Scores**. Choose **No thanks** or start playing to leave analytics and error reporting off.
-
-[Maps, weapons and controls](docs/playing.md) · [Offline play](docs/playing.md#play-offline) · [Development](docs/playing.md#development) · [Online privacy](docs/playing.md#online-privacy)
+[Player guide](docs/playing.md) · [Controls](docs/playing.md#controls) · [Weapons](docs/playing.md#finding-weapons) · [Offline play](docs/playing.md#play-offline) · [Development](docs/playing.md#development)
 
 ## Credits
 
-Each weapon has its own synthesized sound layers. The game also uses samples from [FreeDM 0.13.0](https://github.com/freedoom/freedoom/releases/tag/v0.13.0). The [Freedoom copyright and license](public/Freedoom.txt) travel with both builds.
+Riftburn uses synthesized weapon sounds and samples from [FreeDM 0.13.0](https://github.com/freedoom/freedoom/releases/tag/v0.13.0).
 
 Both builds play ten English announcer clips locally. Online matches add 13 countdown calls and four round-ending lines. All clips were rendered offline with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) and processed with FFmpeg.
+
+## License
+
+Riftburn uses the [MIT License](LICENSE). Both builds include the [Freedoom copyright and license](public/Freedoom.txt) for the FreeDM samples.

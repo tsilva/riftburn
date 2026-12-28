@@ -1,18 +1,47 @@
 # Riftburn characters
 
-The first four characters have live IDs 0 through 3. Add four to each index in `roster.json` to get the live ID of an additional character. Append new characters to the roster and all three master sheets in the same order.
+The four original pilots have IDs 0 through 3. For each additional pilot, add four to its zero-based index in [`roster.json`](roster.json) to get its pilot ID.
 
-- `portraits.webp` uses live IDs for rows. Each row has four 88 × 80 frames in idle, frag, hurt and dead order. Crop from full-size source art. The picker and stats feed use the idle column. The HUD draws each expression in a 44 × 40 coordinate system so wounds and hit reactions stay aligned.
-- `heads.webp` covers the additional characters. Each row has two transparent 40 × 40 frames, facing forward and left. Mirror the second frame for the right profile.
-- `turns.webp` uses live IDs for rows. Its three 40 × 40 frames show front left, back left and back. Mirror the first two for right turns.
+For example, Redwake is first in the roster. Its head is on row 0 of `heads.webp`, but its portrait and turns are on row 4 of their sheets.
 
-Run `node scripts/pack-avatars.mjs` with ImageMagick and cwebp installed after changing the master strips or roster. Commit the generated pages under `src/avatars/` alongside the masters.
+## Add a character
 
-- Preview pages hold eight idle portraits. HUD pages hold four expression strips. Both use live IDs and WebP quality 92. Offline play embeds the first HUD page. The online fallback uses `src/pilots.webp`.
-- Lossless face pages combine front, profile and turning views for eight additional characters. The original four have a separate turn page.
+Append the name to `characters` in the roster and add one row to each master sheet. Keep existing rows in place so pilot IDs stay stable. Count rows from zero.
 
-Pass each decoded sheet to `tintedSprites(image, surface, rowHeight)` from `src/models.js`. Use 80 for previews and HUD expressions, and 40 for head views. Call the returned function with the player palette and row index. The blue enamel carries the armor color. Draw a single frame with smoothing disabled.
+| Master sheet | Row | Frame size | Frames from left to right |
+| --- | --- | --- | --- |
+| [`portraits.webp`](portraits.webp) | Pilot ID | 88 × 80 | Idle, frag, hurt, dead |
+| [`heads.webp`](heads.webp) | Roster index | 40 × 40 | Front, left profile |
+| [`turns.webp`](turns.webp) | Pilot ID | 40 × 40 | Front left, back left, back |
 
-The art was generated with OpenAI image generation using the original Riftburn pilot sheet as the style reference. For the first 30 characters, each group of five portraits guided its matching multiplayer heads. Thorn’s head views were regenerated for better color visibility. Howl and Volt were generated with their matching head views in one sheet.
+Crop portraits from full-size art. Keep head views transparent and use blue enamel for areas that take the player's armor color. The renderer mirrors the left-facing views for right turns.
 
-The original front and left views guided the new three-quarter and rear sprites. The generated back views and the original profiles guided the rear three-quarter sprites.
+## Rebuild and check
+
+Install ImageMagick (`magick`) and `cwebp`, then run both commands from the repository root.
+
+```sh
+node scripts/pack-avatars.mjs
+node --test tests/weapon-view.mjs
+```
+
+The [packer](../../scripts/pack-avatars.mjs) writes WebP pages to [`src/avatars/`](../../src/avatars/). The tests check sheet dimensions, roster coverage, tinting and all 16 viewing angles. Commit changed pages with the roster and master sheets.
+
+## Runtime pages
+
+| Pages | Contents | Encoding |
+| --- | --- | --- |
+| `preview-*` | Up to eight idle portraits for the picker and stats feed | Quality 92 |
+| `portraits-*` | Up to four pilots with all four HUD expressions | Quality 92 |
+| `faces-*` | Front, profile and turn frames for up to eight additional pilots | Lossless |
+| `originals` | Turn frames for the four original pilots | Lossless |
+
+Offline play embeds `portraits-0.webp`. Online play falls back to [`src/pilots.webp`](../../src/pilots.webp) while portraits load.
+
+Pass the decoded page to [`tintedSprites(image, surface, rowHeight)`](../../src/tinted-sprites.js). Use 80 for portraits and previews or 40 for heads. Call the returned function with the player palette and the row **within that page**. Draw one frame with smoothing disabled. The HUD uses 44 × 40 coordinates to align wounds and hit reactions.
+
+## Art sources
+
+The art was generated with OpenAI image generation using the original Riftburn pilot sheet as a style reference. For the first 30 roster entries, groups of five portraits guided the matching multiplayer heads. Thorn’s head views were regenerated for clearer armor colors. Howl and Volt were generated with their matching head views in one sheet.
+
+The original front and left views guided the front three-quarter and rear sprites. The new rear views and original profiles guided the rear three-quarter sprites.
