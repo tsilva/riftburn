@@ -121,7 +121,7 @@ test('a turn after firing preserves the shot facing for every observer',()=>{
 test('Mirror and Scrivener fire from the visible focus along the locked ray',()=>{
  const powers=Object.fromEntries(['OVERDRIVE','VAMPIRE','PHANTOM','HASTE','FROSTBITE'].map(k=>[k,{}]));
  const effects=createPowerEffects((w,h)=>({...surface(w,h),fillRect(){}}),powers,
-  {prism:[],laserFade:.18,skirmisherCharge:.7});
+  {foci:[[],[],[]],laserFade:.18,skirmisherCharge:.7});
  for(const id of [1,3]){
   const {enemy}=mapSprites(id,{}, {},surface);
   const laser={dx:-1,dy:0,slope:0,range:2,at:1};
@@ -131,9 +131,34 @@ test('Mirror and Scrivener fire from the visible focus along the locked ray',()=
   assert.equal((img.aimPose??img).pose,id===1?6:7);
   const origin=effects.laserOrigin(p,img,1.28,{cs:1,sn:0,c:1,s:0});
   const line=[];
-  effects.projectLaser(p,(_,x,y,z)=>line.push({x,y,z}),()=>{},1,undefined,false,origin);
+  effects.projectLaser(p,(_,x,y,z)=>line.push({x,y,z}),()=>{},1,origin,id===1?'mirror':'scrivener');
   assert.deepEqual(line[0],origin);
   assert.deepEqual(line.at(-1),{x:1,y:0,z:.54})
+ }
+});
+
+test('laser foci follow their caster and the shears close on the original shot',()=>{
+ const powers=Object.fromEntries(['OVERDRIVE','VAMPIRE','PHANTOM','HASTE','FROSTBITE'].map(k=>[k,{}]));
+ const kinds=['mirror','scrivener','grafter'];
+ const effects=createPowerEffects((w,h)=>({...surface(w,h),fillRect(){}}),powers,
+  {foci:kinds.map(k=>Array(8).fill(k)),laserFade:.18,skirmisherCharge:.7});
+ for(const kind of kinds){
+  const laser={dx:1,dy:0,slope:.2,range:4,at:1};
+  function render(clock){
+   const line=[],shots=[];
+   effects.projectLaser({x:0,y:0,z:0,laser},(_,x,y,z)=>line.push({x,y,z}),
+    (p,z,h,img)=>{assert.equal(img,kind);shots.push({...p,z})},clock,undefined,kind);
+   return {line,shots}
+  }
+  const {line,shots}=render(1);
+  assert(line.every(p=>p.y===0));
+  assert.deepEqual(line.at(-1),{x:4,y:0,z:.54+.2*4});
+  assert.deepEqual(shots[1],line.at(-1));
+  assert(!render(1.19).shots.length);
+  if(kind==='grafter'){
+   const spread=t=>Math.max(...render(t).line.filter(p=>p.x>1).map(p=>Math.abs(p.y)));
+   assert(spread(.45)>.4&&spread(.97)<.1)
+  }
  }
 });
 
@@ -248,7 +273,7 @@ test('Welder jet starts at the mirrored spark and ends on the true ray even near
   ${game.slice(game.indexOf('const torchTips='),game.indexOf('function projectOrb('))}
   return projectTorch
  `)(effects);
- for(const degrees of [-15,0,15])for(const range of [.4,4]){
+ for(const compact of [false,true])for(const degrees of [-15,0,15])for(const range of [.4,4]){
   const angle=Math.PI+degrees*Math.PI/180,slope=.1;
   const p={x:1.25,y:0,z:0,angle,anim:0,torch:{at:0,phase:'burn',range,slope}};
   const img=enemy(p,{x:0,y:0},3,.9),pose={...p,y:.02},points=[];
@@ -257,7 +282,7 @@ test('Welder jet starts at the mirrored spark and ends on the true ray even near
   const project=poseEnemy(img,2,pixels,{source:new Uint32Array(160*128)});
   const [u,v]=project(79,87);
   assert.equal(pixels[v*160+Math.round(u)],0xffffffff);
-  torch(p,()=>{},({x,y},z)=>points.push({x,y,z}),true,pose,img,1.144,{cs:1,sn:0,c:1,s:0});
+  torch(p,()=>{},({x,y},z)=>points.push({x,y,z}),compact,pose,img,1.144,{cs:1,sn:0,c:1,s:0});
   const first=points[0],last=points.at(-1),scale=1.144/128;
   assert(Math.abs((first.y-pose.y)/scale-(u-79.5)*(img.flip?-1:1))<=.51);
   assert(Math.abs(first.z-(127.5-v)*scale)<1e-8);

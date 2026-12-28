@@ -150,27 +150,12 @@ export function attackArt(surface){
    return g.canvas
   })
  });
- // The Widow keeps her hooked projectiles separate from Manta's crystals.
- const crescent=[1,-1].map(side=>sprite(48,64,(x,y,grain)=>{
-  const t=abs(y)/31;
-  if(t>1)return;
-  const edge=21-41*t*t-side*x;
-  const width=23*(1-t*t)-4*abs(sin(t*11));
-  if(edge<0||edge>width)return;
-  if(edge<1.6)return ice[8];
-  if(edge<3.6)return ice[6];
-  if(width-edge<1.3)return ice[2];
-  const facet=abs(y)-edge*.7;
-  if(abs(facet)<.8||abs(facet-12)<.6)return ice[7];
-  return shade(ice,3+1.4*grain+2*cos(facet*.25)+1.4*sin(edge*.58)-edge*.04)
- }));
-
  // The crest lights one facet at a time. Chips split from the trailing
  // edge and disappear before the next wave reaches the tip.
  function loop(draw){
   return Array.from({length:8},(_,i)=>draw(i))
  }
- function frost(base,side){
+ function frost(base){
   const w=base.width;
   return loop(i=>{
    const g=surface(w,64),y=55-i*7;
@@ -181,8 +166,8 @@ export function attackArt(surface){
    g.globalCompositeOperation='source-over';
    for(let j=0;j<4;j++){
     const t=(i+3*j)&7;
-    const x=side?24-side*(2+t*2):18+(j%2?1:-1)*(6+t);
-    const v=side?32+(j%2?1:-1)*(5+t*2):48-j*9+t*2;
+    const x=18+(j%2?1:-1)*(6+t);
+    const v=48-j*9+t*2;
     g.fillStyle=t<5?ice[6]:ice[4];
     g.fillRect(x-1,v-1,3,3);
     if(t<5){
@@ -192,9 +177,166 @@ export function attackArt(surface){
    return g.canvas
   })
  }
+ const bark=['#230b23','#540d30','#911333','#d31b37','#ff4146','#ff8870','#ffddaa','#fff7cc'];
+ // The Widow's seed is a split crimson pod. The lime eye pulses between
+ // the two rows of thorns as the hooks curl in towards each other.
+ const crescent=[1,-1].map(side=>loop(i=>sprite(48,64,(x,y,grain)=>{
+  const t=abs(y)/31,u=side*x,phase=i*Math.PI/4;
+  const edge=19-39*t*t-u,w=23*(1-t*t)-5*abs(sin(t*11));
+  const eye=hypot((u-7)/7,y/11);
+  if(eye<1)return eye<.38+.12*sin(phase)?'#ffffd1':eye<.78?'#dcff3b':'#6c9120';
+  if(edge<0||edge>w){
+   const barb=abs(t-.49)+abs(edge+2)*.012;
+   if(edge<0&&barb<.12)return edge< -4?bark[7]:bark[4];
+   if(t<.67&&abs(u+10+6*cos(y*.24-phase))<1.6&&grain>0)return '#cefc48';
+   return
+  }
+  if(edge<2||t>.76)return bark[7];
+  const vein=sin(t*22-edge*.5+phase);
+  return shade(bark,4.7-edge*.21+1.6*vein+grain*2+(w-edge<2?2:0))
+ })));
+ // A brass armillary with a moon passing behind the blue planet.
+ const orrery=loop(i=>sprite(48,48,(x,y,grain)=>{
+  const t=i*Math.PI/4,u=.89*x-.45*y,v=.45*x+.89*y;
+  const r=hypot(x,y),orbit=hypot(u,v*2.7),moon=hypot(u-19*cos(t),v-7*sin(t));
+  if(v>0||r>13){
+   if(moon<4)return shade(heat,10-2*moon);
+   if(abs(orbit-19)<3.5)return shade(metal,7-abs(orbit-20)+2*grain)
+  }
+  if(r>14)return r<17?'#208cff55':null;
+  const swirl=sin(.7*v+sin(u*.36+t)*2-t);
+  return shade(ice,max(r>12?7:0,10-r*.57+2*swirl+grain*2))
+ }));
+ // The Judge's red seal hangs inside a gilded, four-point reliquary.
+ const judge=loop(i=>sprite(48,48,(x,y,grain)=>{
+  const r=hypot(x,y),a=atan2(y,x),t=i*Math.PI/4;
+  const ray=min(abs(x),abs(y)),leaf=22+sin(t)*1.5-r-ray*2.5;
+  if(r<10)return shade(heat,11-r+2*cos(4*a+t+r*.44)+grain);
+  if(leaf>0)return shade(heat,leaf+3+2*grain);
+  if(abs(r-14)<2.4)return shade(metal,5+2*cos(12*a+t)+grain);
+  return r<19?'#ff8b103e':null
+ }));
+ // A jacketed incendiary round with a spinning copper driving band.
+ const round=loop(i=>sprite(32,32,(x,y,grain)=>{
+  const r=hypot(x,y),a=atan2(y,x),t=i*Math.PI/4;
+  if(r<9)return shade(heat,12-r+grain*2+sin(t+r));
+  if(r<10||r>14&&r<15)return metal[0];
+  if(r<14)return shade(metal,4+2*sin(8*a+t-r*.65)+2*cos(a+2)+grain);
+  if(min(abs(x),abs(y))<1.5)return heat[6]
+ }));
+
+ // One flare stays at contact. Tumbling slivers use the original spray
+ // velocities, so drawing a hit never advances the simulation's RNG.
+ const colors=[
+  ['#ac1609','#ff5808','#ffca37'],['#4d12a0','#bc38ff','#ffb9ff'],
+  ['#005574','#00dfcc','#aaffff'],['#963e14','#ff9d1c','#ffef72'],
+  ['#940531','#ff2338','#ffbd54'],['#9b410d','#ffae28','#ffef91'],
+  ['#8c102e','#ff2640','#ffada1'],['#174f91','#2aeaff','#b5ffff']
+ ];
+ const flashes=colors.map(([rim,body,core])=>loop(i=>sprite(48,48,(x,y,grain)=>{
+  const r=hypot(x,y),a=atan2(y,x),w=cos(a*7+.7)+.62*sin(a*12);
+  const ray=15-i*1.48-r+max(0,w)*7+grain*3;
+  if(r<8-i*.8)return '#ffffff';
+  if(ray>0)return ray>8?'#fffef1':ray>5?core:ray>2?body:rim+'ad';
+  if(abs(r-7-i*2-w)<1&&w>.18)return body;
+  return r<17-i?body+'44':null
+ })));
+ const chips=colors.map(([rim,body,core])=>loop(i=>sprite(16,16,(x,y)=>{
+  const a=i*Math.PI/8,u=x*cos(a)+y*sin(a),v=x*sin(a)-y*cos(a);
+  const edge=7.6-abs(u)-abs(v)*2.5;
+  if(edge>0)return edge>5?'#ffffff':v<0?core:edge>1.5?body:rim;
+  if(edge>-3)return body+'66'
+ })));
+ function projectImpact(p,project){
+  const age=p.life-p.t,fade=min(1,p.t*9),id=p.impact;
+  if(p.origin&&age<.2)project(p.origin,p.origin.z,.38+age,flashes[id][floor(age*40)],{jet:true,bodyAlpha:1-(age*5)**2,light:colors[id][1]+'45'});
+  project(p,p.z,(.09+p.size)*fade,chips[id][(p.chip*3+floor(age*24))&7],{fragment:true,bodyAlpha:fade})
+ }
+ function projectMelee({kind,age},track,at,segment,project,compact){
+  const bite=kind==='tick',horns=kind==='tine',t=age/(bite?.2:.19);
+  if(t<0||t>=1)return;
+  const fade=1-t*t,frame=floor(t*8),reach=track.reach[kind],half=track.half;
+  const draw=(d,b,h,size,img)=>{
+   const q=at(d,b);
+   if(q)project(q,q.z+h,size,img,{jet:true,bodyAlpha:fade})
+  };
+  if(bite){
+   // Two clock hands snap together, leaving a short wake of brass teeth.
+   for(const side of [-1,1]){
+    let last;
+    for(let i=0;i<=10;i++){
+     const u=i/10,q=at(.42*u-.06,side*(.21-.16*u*t-.12*u*u));
+     if(!q){last=null;continue}
+     last=segment(last,q.x,q.y,q.z+.27+side*(1-t)*u*.13,'#13cde9',.034*(1-u),fade,'#eaffff',true)
+    }
+    for(let i=0;i<4;i++)draw(-.14*(i+t),side*(.17+.035*i),.26-.03*i,.12-.018*i,chips[5][(frame+i)&7])
+   }
+   draw(.34,0,.31,.29,flashes[7][frame]);
+   return
+  }
+  if(horns){
+   // A luminous spine runs down the cut. Forks peel away from it and
+   // turn upward at the sides. Break the stroke wherever cover intervenes.
+   const steps=compact?12:24;
+   let last;
+   for(let i=0;i<=steps;i++){
+    const u=i/steps,h=.075+.42*(1-u)**5,q=at(reach*u,0);
+    if(!q){last=null;continue}
+    last=segment(last,q.x,q.y,q.z+h,'#00cadc',.069*(1-.7*u),fade,'#fffae5',true);
+    if(i%(steps/3)||i===steps)continue;
+    for(const side of [-1,1]){
+     let branch=last;
+     for(let j=1;j<=8;j++){
+      const v=j/8,d=reach*(u+v/3),off=half*side*(1-(1-v)**3);
+      const tip=at(d,off);
+      if(!tip)break;
+      const rise=h*(1-v)+.08*v+(.29+.29*t+.12*cos(9*u))*v**3;
+      branch=segment(branch,tip.x,tip.y,tip.z+rise,'#eb2d45',.06*(1-.87*v),fade,'#fff6b8',true);
+      if(j===5||j===8)draw(d,off*.93,rise+.16*t,.18,chips[7][(i+j+frame)&7])
+     }
+    }
+   }
+   draw(reach,0,.12,.43,flashes[7][frame]);
+   return
+  }
+  // The press leaves a glowing coin stamp and throws off brass chips.
+  let last;
+  const count=compact?24:48;
+  for(let i=0;i<=count;i++){
+   const a=2*Math.PI*i/count,r=half*(.55+.45*t)*(i%2?.87:1);
+   const q=at(reach-half+cos(a)*r,sin(a)*r);
+   if(!q){last=null;continue}
+   last=segment(last,q.x,q.y,q.z+.06,'#ff760b',.044,fade,'#fff8a4',true);
+   if(i<count&&i%3===0)draw(reach-half+cos(a)*r,sin(a)*r,.14+t*(.24+.19*sin(i)),.19,chips[3][(i+frame)&7])
+  }
+  draw(reach-half,0,.31,.76,flashes[3][frame])
+ }
+ // Mirror fractures into six beveled shards. Scrivener opens a split
+ // nib. Grafter's red petals burst out around the acid-green seed.
+ const foci=[['#311065','#7413cb','#ab49ff','#edabff','#deedff','#ffffff'],
+  metal,bark].map((palette,k)=>loop(i=>sprite(56,56,(x,y,grain)=>{
+   const a=atan2(y,x),r=hypot(x,y),t=i*Math.PI/4;
+   if(r<5+sin(t))return '#fffff6';
+   if(k===1){
+    const u=.82*x-.57*y,v=.82*y+.57*x,edge=11-abs(u)-abs(v+1)*.52;
+    if(abs(u)<1.45&&v>0&&v<21)return '#fff69c';
+    if(edge>0)return edge<2?'#ffed7d':shade(metal,4-u*.32+grain+sin(t+v*.5))
+   }else if(k===2){
+    if(r<8)return '#d8ff3b';
+    const leaf=sin(5*a+.8+sin(t)*.18+r*.12),edge=12+9*leaf-r;
+    if(edge>0)return edge<2?'#e1ff66':shade(bark,4.6+2*sin(5*a+r*.21)+grain*2);
+    if(abs(r-16)<2&&leaf<-.8)return '#c4ff15'
+   }else{
+    const angle=a-Math.round((a-t/6)*3/Math.PI)*Math.PI/3-t/6;
+    const u=r*sin(angle),v=r*cos(angle),edge=5-abs(u)-abs(v-12)*.41;
+    if(edge>0)return edge<1?'#e5eaff':shade(palette,2.7+u*.72+grain+1.4*cos(v*.43-t))
+   }
+   const glow=k===1?'#ffad18':k?'#b9ff27':'#ad45ff';
+   if(abs(r-22-2*cos(6*a+t))<1.3&&sin(6*a-t)>.64)return glow;
+   return r<16?glow+'85':r<24?glow+'36':null
+  })));
  // The Widow's hooked canes push through the seed coat. Stagger the
  // ivory barbs and the leaves on opposite sides of the stem.
- const bark=['#230b23','#540d30','#911333','#d31b37','#ff4146','#ff8870','#ffddaa','#fff7cc'];
  const briars=[-1,0,1].map(side=>loop(i=>sprite(44,64,(x,y,grain)=>{
   const h=[12,33,53,64,59,42,23,9][i],v=y+h-31.5;
   if(v<0)return;
@@ -287,16 +429,24 @@ export function attackArt(surface){
   const knot=cos(r*.82+sin(twist)*2-t*3);
   return shade(heat,1+edge*.53+knot*1.35+grain*2.7+max(0,7-r))
  }));
- // Twin tongues of cold fire break into thin blue filaments.
+ // Billows roll over the floor and fold back into the jet. Each arc
+ // has a thin hot edge above the darker eddy at its center.
+ const exhaust=loop(i=>sprite(56,40,(x,y,grain)=>{
+  const t=i*Math.PI/4,u=x+2*sin(.36*y+t),v=y+3*cos(.32*u+t*2);
+  const r=hypot(u*.79,v),a=atan2(v,u);
+  const roll=sin(3*a+.48*r-t)+.54*sin(6*a-.36*r+t);
+  const edge=14+3*roll+grain*3-r;
+  if(edge<0)return edge>-3?'#fe4a1255':null;
+  return shade(heat,1.8+edge*.19+2.2*roll+grain*1.9+.13*v)
+ }));
+ // The gas is brightest along the turbulent edge of the jet.
  const torch=loop(i=>sprite(48,48,(x,y,grain)=>{
-  const t=i*Math.PI/4,h=(y+22)/44;
-  const u=x+sin(y*.23+t)*3*(1-h),v=abs(u);
-  const curl=sin(y*.42+t*2+u*.16)*3;
-  const ridge=abs(v-(1-h)*(7+curl)+sin(t+y*.4));
-  const edge=11-abs(y-4)*.43-ridge*.96+grain*3;
-  const vein=sin(v*1.15+y*.27+curl*.7+t);
-  if(edge<0)return edge>-3&&vein>.5?'#268aff66':null;
-  return shade(ice,1+edge*.67+vein+grain*2+(ridge<1.4?2:0))
+  const t=i*Math.PI/4,r=hypot(x,y),a=atan2(y,x);
+  const curl=sin(4*a+t+r*.32)+.6*cos(7*a-2*t)+grain;
+  const edge=15+3.5*curl-r;
+  if(edge<0)return edge>-4?'#294eff28':null;
+  if(edge<4)return edge<2?'#146bff6b':'#22cfffbc';
+  return edge>10?'#f2fffff5':edge>6?'#61eaffcc':'#187aff70'
  }));
  // Light the tops of overlapping vapor curls. The wisps rise at
  // different rates and dissolve before their cycle wraps.
@@ -387,9 +537,9 @@ export function attackArt(surface){
    g.drawImage(cap,offset-s/2,-s/2,s,s)
   }
  }
- return {iceShard:frost(shard(4),0),spires,briars,corona,
+ return {iceShard:frost(shard(4)),spires,briars,corona,
   mantaBlades:[1,-1].map(side=>mantaWing(surface,side)),
   thorns:[-1,0,1].map(side=>loop(i=>vesperThorn(surface,side,i))),
-  crescent:crescent.map((blade,i)=>frost(blade,i?-1:1)),sun,fireball,
-  nozzle,torch,steam,prism,parallaxSight,rocketNose,rocketMotor,drawRocket}
+  crescent,judge,orrery,round,foci,projectImpact,projectMelee,sun,fireball,
+  nozzle,exhaust,torch,steam,prism,parallaxSight,rocketNose,rocketMotor,drawRocket}
 }

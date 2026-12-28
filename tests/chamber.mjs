@@ -418,8 +418,8 @@ test('projectile cycles and explosions have distinct drawings on a fixed grid',(
  const art=attackArt(surface);
  assert.equal(art.mantaBlades.length,2);
  assert.equal(art.thorns.length,3);
- for(const frames of [art.sun,...art.mantaBlades,...art.crescent,...art.thorns,...art.briars,art.corona,...art.spires,art.iceShard,art.prism,art.parallaxSight,art.rocketMotor,art.rocketNose,
-   art.torch,art.steam,art.nozzle,art.fireball]){
+ for(const frames of [art.sun,...art.foci,art.orrery,art.judge,art.round,...art.mantaBlades,...art.crescent,...art.thorns,...art.briars,art.corona,...art.spires,art.iceShard,art.prism,art.parallaxSight,art.rocketMotor,art.rocketNose,
+   art.exhaust,art.torch,art.steam,art.nozzle,art.fireball]){
   assert.equal(frames.length,frames===art.fireball?11:8);
   assert.equal(new Set(frames.map(f=>JSON.stringify(f.marks))).size,frames.length);
   for(const frame of frames){
@@ -427,6 +427,40 @@ test('projectile cycles and explosions have distinct drawings on a fixed grid',(
    assert(frame.marks.length>0)
   }
  }
+ // Both detail modes span the full cut, stop at cover and expire
+ // without adding a second cue during the enemy's recovery.
+ for(const compact of [false,true])for(const kind of ['tick','striker','tine']){
+  function strike(age,wall=Infinity){
+   const points=[],track={half:.6,reach:{striker:1.38,tine:3}};
+   const at=(x,y)=>x<wall?{x,y,z:0}:null;
+   art.projectMelee({kind,age},track,at,(last,x,y,z)=>{
+    const point={x,y,z};points.push(point);return point
+   },(p,z,h,img)=>{
+    assert(img.marks.length&&h>0);points.push({...p,z})
+   },compact);
+   return points
+  }
+  assert(!strike(-.01).length&&!strike(.21).length);
+  assert(strike(.04,.7).every(({x})=>x<.7));
+  const points=strike(.04);
+  assert(points.length&&points.every(({z})=>z>=0&&Number.isFinite(z)));
+  if(kind==='tine'){
+   assert(points.some(({x,y})=>x===3&&y===0));
+   for(const side of [-.6,.6])assert(points.some(({x,y})=>x===3&&y===side))
+  }
+ }
+ const impacts=new Set();
+ for(let impact=0;impact<8;impact++){
+  const origin={x:1,y:2,z:3},p={origin,impact,life:.45,t:.4,chip:0,size:.03,z:3.1};
+  const shots=[],project=(point,z,h,img)=>shots.push({point,img});
+  art.projectImpact(p,project);
+  assert.deepEqual(shots.map(s=>s.point),[origin,p]);
+  impacts.add(JSON.stringify(shots[0].img.marks));
+  shots.length=0;
+  art.projectImpact({...p,t:.1},project);
+  assert.equal(shots.length,1);assert.equal(shots[0].point.z,p.z)
+ }
+ assert.equal(impacts.size,8);
  const area=art.fireball.map(f=>f.marks.length);
  assert(area[3]>area[0]*2&&area[10]<area[3]/3);
  const img={width:354,height:150};

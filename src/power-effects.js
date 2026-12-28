@@ -1,6 +1,6 @@
 import {groundArt} from './ground-art.js';
 // Match-only art. All motion is deterministic and independent of simulation RNG.
-export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmisherCharge,laserFade,chargeTrack}={}){
+export function createPowerEffects(surface,powers,{foci,fireball,steam,parallaxSight,skirmisherCharge,laserFade,chargeTrack}={}){
  const {PI,sin,cos,min,max,hypot}=Math,tau=2*PI;
  const icons={
   OVERDRIVE:['..##.','.##..','#####','..##.','.##..'],
@@ -147,8 +147,9 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
   const flat=hypot(dx,dy),u=flat?dx/flat:1,v=flat?dy/flat:0;
   let last;
   for(let i=0;i<=steps;i++){
-   const a=tau*i/steps,right=cos(a)*radius,up=sin(a)*radius;
-   last=stroke(last,x-v*right-u*dz*up,y+u*right-v*dz*up,z+flat*up)
+   const a=tau*i/steps,r=typeof radius==='function'?radius(a):radius;
+   const right=cos(a)*r,up=sin(a)*r;
+   last=stroke(last,x-v*right-u*dz*up,y+u*right-v*dz*up,z+flat*up,a)
   }
  }
  // Project a short stretch of travel with the same lens as the shot. A
@@ -186,7 +187,15 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
    const back=i*.24;
    if(back>range-o.t*speed)break;
    attackRing(o.x-dx*back,o.y-dy*back,o.z-dz*back,dx,dy,dz,radius*(1-.23*i),compact?20:36,
-    (last,x,y,z)=>segment(last,x,y,z,'#ff3826',i?.012:.029,i?.7-i*.2:1))
+    (last,x,y,z,a)=>{
+     const bright=i&&cos(a*8+o.t*18)>.6;
+     return segment(last,x,y,z,bright?'#ff8b0d':'#ff2029',bright?.024:i?.012:.027,bright||!i?1:.72-i*.16)
+    });
+   if(!i){
+    // A vibrating gold waveform stays inside the leading red rim.
+    attackRing(o.x,o.y,o.z,dx,dy,dz,a=>radius*(.75+.16*cos(a*8-o.t*18)),compact?24:48,
+     (last,x,y,z)=>segment(last,x,y,z,'#ff8b0d',.014,1,'#ffef9f'))
+   }
   }
  }
  // Barrel tips in the Meridian atlas, in windup, contact, recoil and hurt order.
@@ -236,22 +245,30 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
   }
   if(hot&&depth-approach*range>.55)project({x:endX,y:endY},endZ,.24*fade,parallaxSight[7])
  }
- function projectLaser(p,segment,project,clock,tint='#ac38ff',shears=false,origin){
+ function projectLaser(p,segment,project,clock,origin,kind){
   const {dx,dy,slope,range,at}=p.laser,left=at-clock;
-  const hot=left<=0,charge=clamp(1-left/skirmisherCharge),fade=hot?clamp(1+left/laserFade):1;
+  const shears=kind==='grafter',gold=kind==='scrivener';
+  const tint=shears?'#d8ff3b':gold?'#ffe442':'#ac38ff',focus=foci[shears?2:gold?1:0];
+  const hot=left<=0,charge=clamp(1-left/(shears?.6:gold?.65:skirmisherCharge)),fade=hot?clamp(1+left/laserFade):1;
+  if(!fade||range<=0)return;
   const unit=1/hypot(1,slope);
   const {x,y,z}=origin??{x:p.x+dx*.08*unit,y:p.y+dy*.08*unit,z:p.z+.54+slope*.08*unit};
   const frame=Math.floor(clock*16)&7;
-  project({x,y},z,hot?1.12*fade:.24+.46*charge,prism[frame]);
+  project({x,y},z,hot?.76*fade:.22+.36*charge,focus[frame],{jet:true});
   if(!hot)attackRing(x,y,z,dx*unit,dy*unit,slope*unit,.36-.26*charge,32,
    (last,x,y,z)=>segment(last,x,y,z,tint,.009+.01*charge,.7+.3*charge));
   if(shears&&!hot){
-   // The open blades converge on the fixed line of the cut.
+   // Bow the serrated spines apart in depth and height. Both cutting
+   // edges snap back to the same locked ray at the instant of release.
    for(const side of [-1,1]){
-    let tip;
-    for(let i=0;i<=12;i++){
-     const d=range*i/12,b=side*.34*(1-charge)*i/12;
-     tip=segment(tip,p.x+dx*d-dy*b,p.y+dy*d+dx*b,p.z+.54+slope*d,tint,.02,.9)
+    let tip,edge;
+    for(let i=0;i<=24;i++){
+     const u=i/24,d=range*u,base=1-clamp(d/min(.6,range||1));
+     const arc=sin(PI*u),gap=side*((1-charge)*(.61*arc+.64*u-.57*u**6));
+     const width=side*arc*(.066+(i%3?.012:.116))*(1-charge);
+     const px=p.x+dx*d+(x-p.x)*base,py=p.y+dy*d+(y-p.y)*base,h=p.z+.54+slope*d+(z-p.z-.54)*base;
+     tip=segment(tip,px-dy*(gap+width),py+dx*(gap+width),h+.64*(gap+width),'#a91538',.038*arc,fade,'#ffb363');
+     edge=segment(edge,px-dy*gap,py+dx*gap,h+.64*gap,tint,.037*arc,fade,'#ffffd3')
     }
    }
   }
@@ -259,12 +276,22 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
   const steps=max(1,Math.ceil(range/(unit*.09)));
   let last;
   for(let i=0;i<=steps;i++){
-   const t=range*i/steps,offset=origin?1-clamp(t/min(.6,range||1)):0;
+   const t=range*(i/steps),offset=origin?1-clamp(t/min(.6,range||1)):0;
    last=segment(hot||i%3?last:null,p.x+dx*t+(x-p.x)*offset,p.y+dy*t+(y-p.y)*offset,
     p.z+.54+slope*t+(z-p.z-.54)*offset,tint,
     hot?.047*fade:.012,hot?fade:.65+.35*charge,'#fff5ff',!hot)
   }
-  if(hot)project({x:p.x+dx*range,y:p.y+dy*range},p.z+.54+slope*range,.64*fade,prism[(frame+3)&7])
+  if(hot){
+   const end={x:p.x+dx*range,y:p.y+dy*range},height=p.z+.54+slope*range;
+   project(end,height,.77*fade,focus[(frame+3)&7],{jet:true,light:tint+'55'});
+   if(shears){
+    // Leave a short spray of cut petals on the locked seam.
+    for(let i=1;i<=7;i++){
+     const d=range*i/8,h=p.z+.54+slope*d,b=(1-fade)*sin(2.4*i);
+     project({x:p.x+d*dx-dy*b,y:p.y+d*dy+dx*b},h+b*.62,.23*fade,focus[(frame+i)&7],{jet:true})
+    }
+   }
+  }
  }
  // One looping field for the charged core, flying bolt and world-space wake.
  // Distort the radial bands at several scales to break up the silhouette.
@@ -370,7 +397,10 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
    const heat=1.05-h-drift*drift*(1.3+h)+roll+lick+min(0,h)*19;
    const k=min(7,Math.floor(heat*8));
    if(k<0)continue;
-   flame.fillStyle=coal[k];flame.fillRect(x,y,1,1);
+   // Round the root into the ember bed and split the upper tongues.
+   const root=1.1-(min(0,h-.28)*3.35)**2-1.6*u*u+.48*roll;
+   const fireHeat=Math.floor(8*min(root,heat+.11*sin(16*u+t-5*h)));
+   if(fireHeat>=0){flame.fillStyle=coal[min(7,fireHeat)];flame.fillRect(x,y,1,1)}
    pillar.fillStyle=gold[k];pillar.fillRect(x,y,1,1);
    blast.fillStyle=cobalt[k];blast.fillRect(x,y,1,1)
   }
@@ -711,13 +741,35 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
   for(let i=0;i<count;i+=warning?4:2){
    const u=(time*1.65+i*.618)%1,a=tau*i/count+.07*sin(i*7)+.035*sin(i+u*5);
    const h=.05+u*(warning?.42+.28*fuse:holy?2.8:.94);
-   project({x:x+r*cos(a),y:y+r*sin(a)},z+h,.012+.025*sin(PI*u),null,
-    {color:i%3?tint:'#ffeb9c',aspect:.62,fragment:true})
+   const ember={x:x+r*cos(a),y:y+r*sin(a)};
+   if(warning||holy)project(ember,z+h,.012+.025*sin(PI*u),null,{color:i%3?tint:'#ffeb9c',aspect:.62,fragment:true});
+   else project(ember,z+h,.04+.064*sin(PI*u),sparks[i%3],{fragment:true})
   }
   if(warning)return;
   const fade=clamp((rule.duration-age)*6);
+  if(!holy&&!bomb){
+   // A mortar throws a low crown of hot fragments out of the crater,
+   // then leaves smoke hanging above the collapsing fireball.
+   const t=clamp(age/rule.duration),frame=Math.floor(t*10);
+   project(o,z+.55+.48*t,1.9-.76*t,fireball[frame],{jet:true,bodyAlpha:fade});
+   for(let i=0;i<count/2;i++){
+    const a=2.4*i,b=r*(.22+.78*Math.sqrt(t))*(.8+.2*cos(i*9));
+    const h=(.19+.83*sin(i*7)**2)*sin(PI*t);
+    const q={x:x+b*cos(a),y:y+b*sin(a)};
+    if(i%3){
+     const tail=segment(null,x+.77*b*cos(a),y+.77*b*sin(a),z+.12+h*.82);
+     segment(tail,q.x,q.y,z+.15+h,'#ff4811',.013,fade,'#ffef9f',true)
+    }
+    project(q,z+.15+h,.1+.07*sin(i)**2,slag[i%2],{fragment:true,bodyAlpha:fade});
+    if(i%2===0){
+     project(q,z+.28+t*.6,.48+t,steam[(frame+i)&7],{jet:true,bodyAlpha:fade*.63});
+     project({x:x+.66*b*cos(a),y:y+.66*b*sin(a)},z+.22,.95-.5*t,fireball[max(0,frame-i%3)],{jet:true,bodyAlpha:fade})
+    }
+   }
+   return
+  }
   const burst=1-clamp(age/.32);
-  const size=bomb?.62+.92*burst:holy?1.22:1.04+.72*burst;
+  const size=bomb?.58+.84*burst:1.22;
   for(let i=0;i<count/2;i++){
    const a=2.4*i,b=r*Math.sqrt(i/(count/2));
    const point={x:x+cos(a)*b,y:y+sin(a)*b};
@@ -725,8 +777,8 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
     const bed=embers[fireFrame(time,i)];
     project({x:x+.8*cos(a)*b,y:y+.8*sin(a)*b},z+.05,.32*fade,bed,{jet:true,aspect:compact?3.6:3})
    }
-   const h=size*(.87+.16*sin(time*13+i*5)+.12*cos(i*7))*fade;
-   project(point,z+h*.42,h,cinder(time,i,holy),{jet:true,aspect:bomb?1.06:.8})
+   const h=size*(.87+.16*sin(time*13+i*5)+.12*cos(i*7))*fade*(bomb?1.32-.72*b/r+.22*sin(i+time*8):1);
+   project(point,z+h*.42,h,cinder(time,i,holy),{jet:true,aspect:bomb?1.32:.8})
   }
   if(holy){
    const h=rule.height*clamp(age*15)*fade;

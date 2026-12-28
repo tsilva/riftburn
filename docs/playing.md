@@ -158,19 +158,19 @@ In solo and online play, enemies go after a visible player whose spawn shield is
   - **Clamp** opens its metal jaws, then snaps them shut. Step back before the crunch.
   - **Clink** snaps its coin purse shut after a short windup. Back away as the teeth spread.
   - **Pip** hops straight at you. Sidestep as its jaws open.
-  - **Tick** clicks its jaws and dashes 1.1 meters. Sidestep and shoot while it recovers.
+  - **Tick** clicks its jaws and dashes 1.1 meters. A blue flash marks the snap. Sidestep and shoot while it recovers.
 - **Charger (2)** hits hard and leaves a short opening to fight back. Swarms and chargers leave guns and ammo alone.
   - **Penitent** rushes into reach and draws back a glowing fist. Sidestep the red track before the punch lands.
   - **Tusk** lowers its horns. When the tips flare, sidestep beyond the pink track on the ice. If Tusk hits a wall, it stuns itself for just over a second, long enough for a Glory Kill.
   - **Piston** raises both arms and pounds the floor. Jump as the orange ring reaches you.
-  - **Striker** punches straight ahead with a heavy die. Sidestep the gold track, then fire during recovery.
-  - **Tine** lowers its antlers and marks a single cyan track. Sidestep the track before the horns strike, then fire during recovery.
+  - **Striker** punches straight ahead with a heavy die. Sidestep the gold track, then fire when the die stamps a ring of sparks.
+  - **Tine** lowers its antlers and marks a single cyan track. Sidestep the whole track before the horns strike. The branching flash marks the hit.
   - **Pendulum** swings its chain low across a 120° arc. Jump as the hand reaches the end of the brass dial or back out of its 2.4-meter reach. The whole marked area hits when it flashes. The sweeping sparks that follow are harmless.
 - **Skirmisher (3)** closes to within four meters and sidesteps after firing. Each map has a different attack.
-  - **Cantor** plays a double note and sends expanding red rings toward you. Strafe as soon as the first ring appears. The whole area inside that ring can hit you once. The smaller rings are echoes.
+  - **Cantor** plays a double note and sends expanding red rings toward you. Strafe as soon as the first ring appears. The whole area inside that ring can hit you once. The gold ripple and smaller rings are echoes.
   - **Mirror** holds still and aims a dotted purple line. Step sideways while the purple circle shrinks. After 0.7 seconds, the laser fires along the original line.
   - **Welder** hisses and spits sparks for half a second, then sweeps a blue-white flame across a 60-degree arc. Jump as the flame reaches you, back out of range or take cover. The longer you stay in the flame, the more damage you take. Attack when the nozzle turns orange and vents steam.
-  - **Scrivener** draws a gold line and fires along it after 0.65 seconds. Step across the line before the shot.
+  - **Scrivener** draws a gold line and fires along it after 0.65 seconds. A split gold nib flashes at the end of the shot. Step across the line before the shot.
   - **Grafter** closes a green pair of shears over a fixed line in 0.6 seconds. Step off the line before the blades meet.
   - **Parallax** tracks you for 0.4 seconds. When the cyan marks close around the rifle tip and the dotted sight brightens, its aim is locked. Strafe before the shot at 0.75 seconds.
 - **Gunship (4)** follows you over walls. Fly or run underneath to make it back off before its next attack.
@@ -179,13 +179,13 @@ In solo and online play, enemies go after a visible player whose spawn shield is
   - **Bellows** rises, dives and blasts a cone of hot exhaust. Move sideways off the glowing furnace grate during the dive.
   - **Tally** drops bronze presses stamped with scales on two marked circles across your path. Run toward or away from it to clear both. The second strike lands 0.4 seconds after the first.
   - **Vesper** marks a ring of green eyes beneath you. Stay inside the small circle or sprint past the outer edge before the red and ivory thorns rise.
-  - **Orrery** fires three bolts at 0.22-second intervals. Keep strafing past the two outside shots.
+  - **Orrery** fires three blue bolts with brass rings at 0.22-second intervals. Keep strafing past the two outside shots.
 - **Hunter (5)** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Hunters can also pick up rockets and aim ahead of you, so change direction when they fire one.
-  - **High Judge** fires four golden bolts in quick succession. During **Judgment**, keep moving through all three golden sunbursts. Each erupts into a pillar of fire.
+  - **High Judge** fires four cross-shaped golden bolts in quick succession. During **Judgment**, keep moving through all three golden sunbursts. Each erupts into a pillar of fire.
   - **Whiteout** fires a fan of five ice shards that can pass through other fighters. Slip between the shards. Step sideways off the blue crack before **Glacial Rupture** sends ice spikes along it.
   - **Foreman** spins up a rotary cannon. Sidestep during the spin or get behind cover. The burst stays on its original line. When **Artillery Barrage** starts, keep moving out of the four red mortar sights.
   - **Mintmaster** fires three red-hot spinning blades in a fan. When crowned coins appear in front of and behind you, strafe sideways. Both iron presses slam down at once.
-  - **The Widow** fires two seeds that hook inward. Move off their crossing point. When a red flower appears at your feet, keep running. She plants a second flower half a second later and both erupt in briars together.
+  - **The Widow** fires two red seeds with bright green centers that hook inward. Move off their crossing point. When a red flower appears at your feet, keep running. She plants a second flower half a second later and both erupt in briars together.
   - **The Astronomer** fires paired bolts. When two starry gold tracks appear, stay between them. Both outer strips flash with sunfire after 0.9 seconds. Step into either strip as soon as it flashes, even while the flames fade. The center strikes 0.55 seconds later.
 
 Swarm patrols climb the upper decks even when they lose sight of you. Watch the ledges. Swarm enemies can jump up 0.72 m, chargers 1.44 m, skirmishers 2.16 m and hunters 3.6 m. They need a clear takeoff and landing. Gunships can fly over cover.

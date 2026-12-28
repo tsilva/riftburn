@@ -521,7 +521,7 @@ require('./simulation.cjs')(`
  const effects=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers);
  const loop=key=>Array.from({length:8},(_,i)=>key+i);
  const currentArt={rocket:'rocket',flashes:[]};
- const items={nozzle:loop('exhaust'),mantaBlades:[loop('crystalL'),loop('crystalR')],
+ const items={judge:loop('judge'),orrery:loop('orrery'),round:loop('round'),nozzle:loop('exhaust'),mantaBlades:[loop('crystalL'),loop('crystalR')],
   crescent:[loop('left'),loop('right')],iceShard:loop('ice'),sun:loop('sun')};
  let viewTime=0;
  function images(gun,owner=players[1],shape,wing=1){
@@ -557,12 +557,12 @@ require('./simulation.cjs')(`
      assert.equal(shots[0],pair[0][i]);
      assert.equal(images(1,players[1],shape,-1)[0],pair[1][i])
     }
-    if(shape!=='foreman'){
-     viewTime+=.06;
-     assert.equal(images(1,players[1],shape)[0],shots[0])
-    }
+    const head={'high-judge':'judge',orrery:'orrery',foreman:'round','the-astronomer':'sun'}[shape];
+    if(head)assert.equal(shots[0],head+i);
+    viewTime+=.06;
+    assert.equal(images(1,players[1],shape)[0],shots[0])
    }
-   assert.equal(seen.size,shape==='foreman'?6:8)
+   assert.equal(seen.size,8)
   }
  }
  console.log('Each hostile projectile has one head, with separate exhaust only for the viewer')
@@ -713,8 +713,8 @@ require('./simulation.cjs')(`
  ${source.slice(source.indexOf('function floorArc('),source.indexOf('function projectRocketBurst('))}
  ${source.slice(source.indexOf('const laneFlash='),source.indexOf('function projectTorch('))}
  startMatch(5);
- const viewTime=1,items={sun:Array(8).fill('sun'),fireball:Array(11).fill('fire'),corona:Array(8).fill('solar'),nozzle:Array(8).fill('nozzle')};
- const powerArt={cinder:()=> 'exhaust'};
+ const viewTime=1,items={sun:Array(8).fill('sun'),fireball:Array(11).fill('fire'),corona:Array(8).fill('solar'),nozzle:Array(8).fill('nozzle'),exhaust:Array(8).fill('exhaust')};
+
  const actor={x:27.5,y:28.5,z:ground(27.5,28.5),angle:0};
  const mark={...actor,x:31.5,kind:'the-astronomer',fromX:actor.x,fromY:actor.y};
  let shots=[];

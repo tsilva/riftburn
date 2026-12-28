@@ -4452,11 +4452,20 @@ function rocketImpact({x,y,z,vx,vy,vz},at=quant(clock)){
  bloodArt?.debris({x,y,z},activeLevel,'blast');
  if(vx||vy)bloodArt?.shot({x,y,z:z-.54},activeLevel,activeLevel.art,atan2(vy,vx),vz/hypot(vx,vy),2,1.1)
 }
-function boltImpact({x,y,z,wave}){
- if(wave)return spray(x,y,z,'#ff3344',8,2);
- const {edge,body}=boltPalettes[layouts[mapId].theme];
- spray(x,y,z,edge,4,1.6);
- spray(x,y,z,body,2,1.6)
+function boltImpact({x,y,z,wave,shape}){
+ const first=particles.length,theme=layouts[mapId].theme;
+ if(wave)spray(x,y,z,'#ff3344',8,2);
+ else{
+  const {edge,body}=boltPalettes[theme];
+  spray(x,y,z,edge,4,1.6);
+  spray(x,y,z,body,2,1.6)
+ }
+ const impact=wave?6:shape==='foreman'?0:shape==='orrery'?7:theme;
+ for(let i=first;i<particles.length;i++){
+  const bit=particles[i];
+  bit.impact=impact;bit.life=bit.t;bit.chip=i-first;
+  if(i===first)bit.origin={x,y,z}
+ }
 }
 // Notices are either status text or a control prompt with an action.
 function notify(s){notice=s;noteTime=1.5}
@@ -5710,18 +5719,17 @@ function projectStrike(p,segment,project,compact){
   if(sight(p,end,.35))project(end,p.z+.35,.65,items.sun[floor(viewTime*16)&7],{jet:true,bodyAlpha:fade});
   return
  }
- if(kind!=='tine'&&kind!=='piston'&&kind!=='tusk'&&kind!=='bellows')return;
+ const melee=kind==='tine'||kind==='tick'||kind==='striker';
+ if(!melee&&kind!=='piston'&&kind!=='tusk'&&kind!=='bellows')return;
  const a=p.angle,dx=cos(a),dy=sin(a),z=p.z;
  const at=(d,b=0)=>({x:p.x+d*dx-b*dy,y:p.y+d*dy+b*dx});
- // The shared track supplies the outline until the antlers hit.
- if(kind==='tine'&&age>=0&&age<.1)for(const edge of [-chargeTrack.half,chargeTrack.half]){
-  let last;
-  for(let i=0;i<=30;i++){
-   const {x,y}=at(i*.1,edge);
-   const floorZ=surfaceZ(x,y,activeLevel,z+.65);
-   if(abs(floorZ-z)>=.65||!sight(p,{x,y,z:floorZ})){last=null;continue}
-   last=segment(last,x,y,floorZ+.035,'#24edff',.085,1,'#fffeba')
-  }
+ if(melee){
+  if(age>=0)items.projectMelee(p.strike,chargeTrack,(d,b)=>{
+   const q=at(d,b);
+   q.z=surfaceZ(q.x,q.y,activeLevel,z+.65);
+   if(abs(q.z-z)<.65&&sight(p,q))return q
+  },segment,project,compact);
+  return
  }
  // The attack poses already include the claws, jaws, gauntlets and horns.
  // The floor renderer paints the windup. Exhaust follows the moving tusks.
@@ -5740,19 +5748,26 @@ function projectStrike(p,segment,project,compact){
  }else if(kind==='bellows'&&age>=0){
   // Spread the exhaust in radial rows out to both lips of the cone.
   // Keep the fire attached to the floor as the gunship dives over steps.
-  const half=Math.acos(.86),rows=compact?5:8,t=age/attacks.bellows[1];
+  const half=Math.acos(.86),rows=compact?6:8,t=age/attacks.bellows[1];
   for(let i=0;i<=rows;i++){
-   const d=.34+5.32*i/rows,count=1+Math.ceil(i*(compact?.95:1.2));
+   // Tighter spacing under the nozzle keeps the reduced rows connected.
+   const u=i/rows,d=.34+5.32*u*(compact?.82+.18*u:1),count=1+Math.ceil(i*(compact?.8:1.2));
    for(let j=0;j<count;j++){
     const angle=half*((2*j+1)/count-1);
     const reach=d+.13*sin(i*9+j*14-age*32),point=at(reach*cos(angle),reach*sin(angle));
     point.z=surfaceZ(point.x,point.y,activeLevel,z+.18);
     if(z-point.z>2.3||point.z-z>.18||!sight(p,point))continue;
-    const k=i*7+j,roll=.5+.5*cos(i*2.7+j*3.5-age*31);
-    const h=(.69+.095*d+.41*roll)*(1-.24*t);
+    const k=i*7+j*3,roll=.5+.5*cos(i*2.7+j*3.5-age*31);
+    const wave=.5+.5*sin(d*3-age*32+angle*5);
+    const h=(.54+.082*d+.54*roll)*(.7+.5*wave)*(1-.24*t)*(compact?1.14:1);
     const base=point.z+max(0,1-d*.65)*(z+.25-point.z);
-    const img=i<2?items.nozzle[(floor(viewTime*24)+k)&7]:powerArt.cinder(viewTime,k,i===2||roll>.83);
-    project(point,base+h*.42,h,img,{jet:true,aspect:compact?1.39:1.08,bodyAlpha:clamp((1-t)*6)})
+    const img=(i<2||roll>.91?items.nozzle:items.exhaust)[(floor(viewTime*24)+k)&7];
+    if(wave>.55&&i>0){
+     const back=at((reach-.63)*cos(angle),(reach-.63)*sin(angle));
+     const tail=segment(null,back.x,back.y,base+.09);
+     segment(tail,point.x,point.y,base+h*.39,'#ff6308',.018,1-t,'#fffdae',true)
+    }
+    project(point,base+h*.33,h,img,{jet:true,aspect:compact?1.94:1.54,bodyAlpha:clamp((1-t)*6)})
    }
   }
  }
@@ -5795,19 +5810,24 @@ function projectTorch(p,segment,project,compact,pose,img,height,camera){
   return
  }
  if(!range)return;
- const steps=Math.ceil(range*hypot(1,slope)/(compact?.13:.075));
- let last;
+ // Two braided tongues wrap around a tapered core. Keep the first
+ // and last puffs on the painted muzzle and the true end of the ray.
+ const steps=Math.ceil(range*hypot(1,slope)/(compact?.14:.09));
+ let last,left,right;
  for(let i=0;i<=steps;i++){
-  const d=range*i/steps,r=torchRadius(d),base=clamp(1-d/min(.85,range));
-  const pulse=8*d-floor(viewTime*20)*1.8;
+  const d=range*(i/steps),r=torchRadius(d),base=clamp(1-d/min(.85,range));
+  const pulse=6*d-viewTime*25+sin(8*d-viewTime*12);
+  const side=r*.55*sin(pulse),rise=r*(.45*cos(pulse)+.21*sin(pulse*3));
   const x=p.x+dx*d+base*(muzzle.x-p.x),y=p.y+dy*d+base*(muzzle.y-p.y);
   const h=z+slope*d+(muzzle.z-z)*base;
-  project({x,y},h,r*2,items.torch[(frame+i)&7],{jet:true});
-  last=segment(last,x,y,h,'#5aefff',r*.52,.96);
-  // Moving wisps soften the edge of the white core without changing its path.
-  if(!compact){
-   const side=r*sin(pulse)*.55,rise=r*(.2+.49*cos(pulse));
-   project({x:x+dy*side,y:y-dx*side},h+rise,r*1.5,items.torch[(frame+i+3)&7],{jet:true})
+  if(i===steps||i%2===0)project({x,y},h,r*2.6,items.torch[(frame+i)&7],{jet:true,bodyAlpha:.78});
+  left=segment(left,x+dy*side,y-dx*side,h+rise,'#146aff',r*.072,.81,'#83ebff');
+  right=segment(right,x-dy*side,y+dx*side,h-rise,'#08aeff',r*.064,.68,'#bcffff');
+  last=segment(last,x,y,h,'#23bcff',r*.35*(1-.83*(d/range)**4),1,'#ffffff');
+  if(!compact&&i%4===1){
+   const spark=segment(null,x+dy*side,y-dx*side,h+rise);
+   const lead=min(range-d,.24);
+   segment(spark,x+dx*lead+dy*side*1.6,y+dy*lead-dx*side*1.6,h+rise*1.7+slope*lead,'#ff9927',.009,.94,'#fff29a')
   }
  }
 }
@@ -5817,17 +5837,21 @@ function projectOrb(o,project,viewer,compact=false){
   project(o,o.z,.38,layouts[mapId].art.attacks.blades[frame],{light:'#ff521477',threat});
   return
  }
- if(o.shape&&o.shape!=='foreman'){
+ if(o.shape==='foreman'){
+  project(o,o.z,.24,items.round[frame],{light:'#ff891577',threat});
+  return
+ }
+ if(o.shape){
   const blades=o.shape==='manta'?items.mantaBlades:o.shape==='the-widow'?items.crescent:null;
   const shard=o.shape==='whiteout';
-  const frames=blades?blades[+(o.wing<0)]:shard?items.iceShard:items.sun;
+  const frames=blades?blades[+(o.wing<0)]:shard?items.iceShard:
+   o.shape==='high-judge'?items.judge:o.shape==='orrery'?items.orrery:items.sun;
   project(o,o.z,blades?.59:shard?.38:.46,frames[frame],{threat});
   return
  }
  if(o.gun===1){
-  const round=o.shape==='foreman';
-  const {frames,light}=boltsByTheme[round?0:layouts[mapId].theme];
-  project(o,o.z,round?.21:.38,frames[floor(viewTime*16)%frames.length],{light,threat});
+  const {frames,light}=boltsByTheme[layouts[mapId].theme];
+  project(o,o.z,.38,frames[floor(viewTime*16)%frames.length],{light,threat});
   return
  }
  const tint=currentArt.flashes[6];
@@ -6718,7 +6742,7 @@ function renderView(m,look,quality,preparedCells,preview){
    if(meridian)powerArt.projectParallax(q,segment,project,clock,pose,sprite,height,{viewX,viewY,eye,cs,sn,c,s});
    else{
     const origin=sprite.muzzle&&powerArt.laserOrigin(pose,sprite,height,{cs,sn,c,s});
-    powerArt.projectLaser(q,segment,project,clock,orchard?'#d8ff3b':mint?'#ffe442':undefined,orchard,origin)
+    powerArt.projectLaser(q,segment,project,clock,origin,botRoles[q.id].key)
    }
   }
  }
@@ -6849,7 +6873,8 @@ function renderView(m,look,quality,preparedCells,preview){
   if(p.jetIndex!=null){
    const height=(.45+.12*sin(p.jetIndex*7))*clamp(p.t/.12);
    project(p,p.z+height*.24,height,powerArt.slamFlame(viewTime,p.jetIndex),{jet:true})
-  }else project(p,p.z,p.size,null,{color:p.c,fragment:true,blood:p.blood})
+  }else if(p.impact!=null)items.projectImpact(p,project);
+  else project(p,p.z,p.size,null,{color:p.c,fragment:true,blood:p.blood})
  }
  list.sort((a,b)=>a.landmark?-1:b.landmark?1:b.d-a.d);
  g.save();g.beginPath();g.rect(0,0,w,H);g.clip();
@@ -8262,7 +8287,7 @@ const match=matchLoader(async()=>{
  items.grapple=hookSheet;
  await yieldPaint();
  ({plates,fieldArt}=scenery.launchArt(launchSheet,surface,lifts));
- powerArt=visuals.createPowerEffects(surface,powers,{prism:items.prism,parallaxSight:items.parallaxSight,skirmisherCharge,laserFade,chargeTrack});
+ powerArt=visuals.createPowerEffects(surface,powers,{foci:items.foci,fireball:items.fireball,steam:items.steam,parallaxSight:items.parallaxSight,skirmisherCharge,laserFade,chargeTrack});
  ({equipArt,pickupFrames}=renderer);
  collectibles=renderer.collectibleArt(surface,sheet,ammoColors,powers,supplyColors);
  drawWeapon=renderer.createWeaponView(surface,collectibles,bronze,powerArt.slamFlame,offline?4:1);

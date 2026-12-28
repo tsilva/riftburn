@@ -1725,7 +1725,8 @@ test('fallen pilots release each weapon, bounce once and leave it at rest',t=>{
 test('fire warnings keep their radius and elevated cues as the fuse closes',async()=>{
  const {createPowerEffects}=await import('../src/power-effects.js');
  const palette=Object.fromEntries(powers.map(kind=>[kind,{color:'#abcdef'}]));
- const art=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),palette);
+ const fireball=Array.from({length:11},()=>({})),steam=Array.from({length:8},()=>({}));
+ const art=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),palette,{fireball,steam});
  const rule={radius:1.28,delay:.86,duration:2.45,height:1};
  function frame(kind,age,compact){
   const radii=[],sprites=[];
@@ -1744,6 +1745,10 @@ test('fire warnings keep their radius and elevated cues as the fuse closes',asyn
    assert(Math.abs(Math.min(...radii)-rule.radius*remaining)<1e-8);
    assert(sprites.some(s=>s.img&&s.z>.4),'the fuse stays visible above the floor');
   }
+  const mortar=frame('foreman',.15,compact).sprites;
+  assert(mortar.some(s=>fireball.includes(s.img))&&mortar.some(s=>steam.includes(s.img)));
+  assert(mortar.some(s=>s.fragment)&&!mortar.some(s=>s.img===art.cinder(1)));
+  assert(!frame('foreman',-.1,compact).sprites.some(s=>fireball.includes(s.img)));
   const pool=frame('thurible',.6,compact).sprites;
   assert(pool.some(s=>s.img===art.cinder(1)));
   assert(pool.some(s=>s.img===art.cinder(1,1)));
