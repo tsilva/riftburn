@@ -1330,11 +1330,20 @@ simulate(`
   ${client.slice(client.indexOf('function needsUpdate'),client.indexOf('// The primary socket owns'))}
   // Tab and Enter on the repository link must keep their native behavior.
   const offline=false,link={id:'home-github'};
+  let marks=0,exports=0;
+  const trace={bookmark(){marks++},download(){exports++}};
+  handlers.keydown({code:'KeyB',target:screenEl});
+  handlers.keydown({code:'KeyL',target:screenEl});
+  assert.equal(marks,0);assert.equal(exports,1);
   handlers.keydown({code:'Tab',target:screenEl});
   handlers.keydown({code:'Enter',target:link});
   handlers.keydown({code:'ShiftLeft',key:'Shift',target:link});
   handlers.keydown({code:'Tab',shiftKey:true,target:link});
   startMatch(0);players=[me];spawn(me,{x:3.5,y:2.5});me.angle=look=0;
+  handlers.keydown({code:'KeyB'});
+  handlers.keydown({code:'KeyB',repeat:true});
+  handlers.keydown({code:'KeyB',metaKey:true});
+  assert.equal(marks,1);assert(!keys.KeyB);
   let canceled=0;
   const send=(button,kind='mousedown')=>handlers[kind]({button,timeStamp:100,preventDefault(){canceled++}});
   const wheel=(timeStamp,deltaY,deltaMode=0,buttons=0)=>handlers.wheel({timeStamp,deltaY,deltaMode,buttons,preventDefault(){}});

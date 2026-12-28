@@ -49,7 +49,7 @@ const layouts=[];
 for(let i=1;i<arenas.length;i+=8)layouts.push('virtual_riftburn-layouts-'+i);
 const shared=['pilots','suits-play','kings-arsenal','collectibles','portals','grapple','launch','landmarks','bronze-hud'];
 const voices=arenas.map((_,i)=>'virtual_riftburn-voices-'+i);
-const lazy=['showcase','crucible-run',...voices,'stats','room','map-picker','media','menu',...shared,...players,...sheets,...tracks,...layouts,'weapon-view','webgpu','match-audio','countdown','rotation-art','power-effects','environments','prod'];
+const lazy=['frame-meter','showcase','crucible-run',...voices,'stats','room','map-picker','media','menu',...shared,...players,...sheets,...tracks,...layouts,'weapon-view','webgpu','match-audio','countdown','rotation-art','power-effects','environments','prod'];
 const assetCount=5+lazy.length;
 for (const n of [assetCount,0]){
  const receipt=await publishSiteAssets(pub,project,digest,fake,async()=>'fixture',{mode:'storage'});

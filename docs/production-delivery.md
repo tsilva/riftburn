@@ -140,6 +140,12 @@ Solo loading primes the clock at zero and prepares the first
 wave's walking poses. Healthy monsters skip the hit recovery pose when
 their damage timer first goes below zero.
 
+During visible gameplay a 12 ms timer checks for missing animation callbacks.
+After 64 ms without a callback, a focused match can draw from the timer for
+up to 1.5 seconds from the last callback. Each draw waits for outstanding
+WebGPU submissions. The original animation request remains pending.
+The optional frame meter and trace recorder load separately on request.
+
 Canvas includes the time spent parsing and applying accepted server
 updates since the previous animation callback. Joining the room and
 waiting for packets do not count. Above 20% scale, a frame taking over

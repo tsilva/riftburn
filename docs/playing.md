@@ -468,6 +468,8 @@ Your hands and weapons render separately from the scenery, with up to three time
 
 Menus and the HUD adjust automatically to your display's pixel density, including when you move the game between screens. The lettering, scores, aiming reticle and status counters keep their pixel-art style. To limit memory use, the menu and HUD canvases support up to 15 million pixels and 6,144 pixels along either edge.
 
+During active play, if browser animation callbacks stop for at least 64 ms, Riftburn temporarily uses a timer to keep input and gameplay moving. This works only while the game is visible and focused. The timer waits for outstanding WebGPU work and stops filling in after 1.5 seconds. If the browser also stops displaying frames, the game can keep moving briefly while the picture stays frozen.
+
 ## Checking frame rate
 
 Open [Riftburn with the FPS counter](https://riftburn.tsilva.eu/?fps) and join an arena. The counter shows the recent animation rate and the longest gap between callbacks. Open the normal game URL to turn it off. Measurements stay in memory in this tab and reset on reload. Menus, hidden tabs, loading and intermissions pause measurement.
@@ -475,6 +477,22 @@ Open [Riftburn with the FPS counter](https://riftburn.tsilva.eu/?fps) and join a
 [Detailed timing](https://riftburn.tsilva.eu/?fps=detail) adds the renderer, average FPS, first 30 seconds, and counts of animation intervals over 12.5 ms and game work over 8.33 ms. The thresholds target 120 Hz. A 60 Hz display normally exceeds 12.5 ms between frames. Work includes accepted server updates, simulation and drawing commands. The browser may present frames later.
 
 For the worst callback gap, compare the previous frame's work and the updates received during the gap with a 12 ms timer on the same thread. A much shorter timer gap means the browser ran other callbacks while waiting for animation. A delayed timer alone cannot identify the cause. The longest browser task of at least 50 ms, where supported, covers the whole measured session.
+
+### Marking an FPS drop
+
+Run `npm run dev -- --port auto --trace` and open the printed address. For a bot match, build the [offline game](#play-offline) first and use `/offline/Riftburn.html?fps=trace` on the same local server.
+
+1. Press **B** as soon as you feel a hitch. Keep playing. The counter shows the marker number.
+2. Wait for **Saved locally** before marking another drop. Each marker saves up to eight seconds of preceding play and two seconds after the press (4,096 frames maximum). Pausing, hiding the tab or leaving the round finishes a pending capture early.
+3. Note the marker number and what you saw. The local server prints the corresponding JSON path under the ignored `.local/evidence/fps/` directory. It accepts up to 32 captures per server session.
+
+You can also add `?fps=trace` to the game address without the trace server. Press **L** in the game or pause menu to download the last five captures together before reloading. This also works if a local save fails. **L** finishes any pending capture immediately. Only the local trace server saves automatically. Traces exclude player names, room codes, input events and network payloads.
+
+In each report, `atMs` is relative to the marker. For a large `gapMs`, check the **previous** frame’s `workMs` and phase timings alongside the **current** row’s `updatesMs` and `timerGapMs`. A nonzero `reportMs` shows time spent preparing an earlier trace during that gap. The current frame’s drawing follows the gap. `updateAgeMs` measures time since the latest accepted snapshot arrived. `hitPauseMs` records intentional freezes on solo kills. Browser long tasks appear where supported. Rendering times measure work on the main thread, including submitting graphics commands. GPU completion and actual presentation can happen later.
+
+When callbacks stop for at least 64 ms during focused play, the trace checks the WebGPU queue. A `queueState` of `done` means previously submitted GPU work completed before the next sample. `queueWaitMs` measures the time from the check to its completion callback. A pending check alone cannot prove a GPU stall.
+
+Recovery is on by default. Use `?fps=trace&recover=0` for a comparison without timer frames. The counter measures browser callbacks. Look for `timerFrame` and `sinceAnimationMs` in the capture to compare game updates with the actual callback gap.
 
 ## Development
 

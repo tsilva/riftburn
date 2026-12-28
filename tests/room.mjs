@@ -489,8 +489,12 @@ test('only accepted live snapshots charge the next animation frame, once',t=>{
   now+=40;
   socket.message({valid:false,cost:7});
   socket.message({valid:true,cost:2});
-  assert.equal(link.takeSnapshotWork(),5);
-  assert.equal(link.takeSnapshotWork(),0)
+  const timing={atMs:now+8};
+  assert.equal(link.takeSnapshotWork(timing),5);
+  assert.equal(timing.updates,2);
+  assert.equal(timing.updateAgeMs,10);
+  assert.equal(link.takeSnapshotWork(timing),0);
+  assert.equal(timing.updates,0)
 });
 
 test('a silent input session falls back in place, retries and closes with its primary',t=>{

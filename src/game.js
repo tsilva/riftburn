@@ -8,7 +8,7 @@ import {readHighScores,inviteCode} from './lobby.js';
 import {tintedSprites} from './tinted-sprites.js';
 import {rosterLoader,decodeSheet} from './match-art.js';
 import {matchLoader} from './match-loader.js';
-import {createFrameMeter} from './frame-meter.js';
+import {createFrameRecovery} from './frame-recovery.js';
 import {offerMonitoring} from './monitoring.js';
 import roster from '../image-assets/avatars/roster.json';
 import {createScore} from './soundtrack.js';
@@ -6039,7 +6039,7 @@ function reticle(w,h,marked){
 function sceneryScale(){
  return (25+5*(opts.scenery??15))/100
 }
-function world(waiting){
+function world(waiting,timing){
  g=ctx;
  if(overlay!==ctx)overlay.clearRect(0,0,W,H);
  if(room?.ready&&nextIn){
@@ -6064,9 +6064,10 @@ function world(waiting){
  }
  room?.motion?.frame();
  const scale=sceneryScale();
- return renderView(me,look,gpu?scale:min(scale,resolution.forView(look!==0||!!me.finish)))
+ const quality=gpu?scale:min(scale,resolution.forView(look!==0||!!me.finish));
+ return renderView(me,look,quality,undefined,undefined,timing)
 }
-function renderView(m,look,quality,preparedCells,preview){
+function renderView(m,look,quality,preparedCells,preview,timing){
  const w=W,h=H-50,cells=preparedCells??activeLevel.cells;
  const probe=preparedCells&&!preview;
  const warmCells=preparedCells&&preview!=='actors';
@@ -6645,6 +6646,14 @@ function renderView(m,look,quality,preparedCells,preview){
   g.drawImage(gpuCanvas,0,0,w,H)
  }else if(reduced)g.drawImage(reduced.canvas,0,0,rw,rh,0,0,w,H);
  else g.putImageData(frame,0,0);
+ if(timing){
+  timing.sceneryMs=trace.split();
+  timing.renderer=gpuCanvas?'WebGPU':useGPU?'Canvas fallback':'Canvas';
+  timing.cached=cached;
+  timing.tilted=!!s;
+  timing.width=gpuCanvas?gpuCanvas.width:rw;
+  timing.height=gpuCanvas?gpuCanvas.height:rh
+ }
  // Keep the architecture and status overlay, but never draw stale actors,
  // pickups or shots during a connection retry or the between-map countdown.
  if(arenaWaiting()){presentScene();hud(h);return}
@@ -6877,6 +6886,10 @@ function renderView(m,look,quality,preparedCells,preview){
   else project(p,p.z,p.size,null,{color:p.c,fragment:true,blood:p.blood})
  }
  list.sort((a,b)=>a.landmark?-1:b.landmark?1:b.d-a.d);
+ if(timing){
+  timing.projectionMs=trace.split();
+  timing.sprites=list.length
+ }
  g.save();g.beginPath();g.rect(0,0,w,H);g.clip();
  for(let {X,Y,s,d,img,q,corpse,bodyAlpha,light,pickup,lift,decoration,orb,icon,useful,landmark,pillar,shadow,color,blood,aspect,baseY,plasma,stroke,rocket,rift,blast,threat,trail} of list){
  if(stroke){
@@ -7042,6 +7055,7 @@ function renderView(m,look,quality,preparedCells,preview){
  g.restore();
  // Don't advance the weapon draw, combat hints or any visible HUD state.
  if(preview)return;
+ if(timing)timing.actorsMs=trace.split();
  presentScene();
  g.save();
  let pickupAge,ready;
@@ -7100,6 +7114,7 @@ function renderView(m,look,quality,preparedCells,preview){
  }
  }else if(!nextIn)deathView(m,w,h,fall);
  g.restore();
+ if(timing)timing.weaponAndCompositeMs=trace.split();
  // Draw sights and captions above the weapon effects at HUD resolution.
  g=overlay;
  if(!m.dead){
@@ -8798,6 +8813,8 @@ document.addEventListener('keydown',e=>{
  }
  if(['Space','Tab','ArrowLeft','ArrowUp','ArrowDown','ArrowRight','Enter'].includes(k))e.preventDefault();
  if(e.repeat)return;
+ if(k==='KeyB'&&mode==='play'&&trace){trace.bookmark();return}
+ if(k==='KeyL'&&trace){trace.download();return}
  if(k==='KeyF'){toggleFullscreen(document);return}
  if(k==='Escape'||k==='KeyP'){back();return}
  if(k==='KeyC'&&mode==='play'&&!inviteBanner.hidden){copyInvite();return}
@@ -8926,11 +8943,21 @@ if(!offline){
  openInvitation();
  addEventListener('hashchange',openInvitation)
 }
-const meter=createFrameMeter(location.search);
+const params=new URLSearchParams(location.search);
+const recovery=createFrameRecovery(document,{
+ active:()=>mode==='play'&&!arenaWaiting()&&!loading.open&&(!room||room.ready)&&!!activeLevel.cells,
+ submitted:()=>gpu?.submitted(),
+ draw:loop
+},params.get('recover')!=='0');
+let meter,trace;
+if(params.has('fps')&&params.get('fps')!=='0')import('./frame-meter.js').then(({createFrameMeter})=>{
+ meter=createFrameMeter(location.search,document,recovery);
+ trace=meter?.trace
+}).catch(()=>console.warn('Frame diagnostics unavailable'));
 let last=0,lastMenu=-99,viewTime=0;
 function loop(time){
- if(density!==devicePixelRatio)resize();
  const began=performance.now();
+ if(density!==devicePixelRatio)resize();
  // A queued animation timestamp can itself predate spawn. Use actual
  // elapsed time until the display clock catches up, so input stays live.
  if(time<last)time=began;
@@ -8940,21 +8967,28 @@ function loop(time){
  smirk=max(0,smirk-delta);pain=max(0,pain-delta);
  // Learn the display cadence from menu frames before the first probe.
  if(!viewPrepared&&interval>0&&interval<13)rapidFrames++;
- const snapshotWork=room?.takeSnapshotWork()??0;
+ const timing=trace&&mode==='play'?trace.begin(began):null;
+ const snapshotWork=room?.takeSnapshotWork(timing)??0;
  if(mode==='play'||room){
   while(delta>0&&(mode==='play'||room)){
    let dt=min(1/90,delta);
+   if(timing)timing.steps++;
    if(room){if(room.ready){predict(dt);viewTime+=dt}}
    else if(offline&&!winner&&activeLevel.cells){
-    if(me.freeze>0)me.freeze-=dt;else{tick(dt);viewTime+=dt}
+    if(me.freeze>0){
+     if(timing)timing.hitPauseMs+=dt*1000;
+     me.freeze-=dt
+    }else{tick(dt);viewTime+=dt}
    }
    delta-=dt
   }
   room?.update(time);
   if(mode==='play'||page==='end')callAnnouncer();
  }
+ if(timing)timing.simulationMs=trace.split();
  movementSounds();
  music();
+ if(timing)timing.audioMs=trace.split();
  if(offline&&mode==='menu'&&page==='end'){
   const level=prepareMap(nextMap());
   if(!level.cells&&!level.preparing){
@@ -8982,17 +9016,42 @@ function loop(time){
   if(!menuCanvas){homePanel=null;slider.hidden=true}
   if(menuCanvas&&invitePending)inviteBanner.hidden=true
  }
- if(meter&&(menuCanvas||waiting||intermission))meter.stop();
+ const measuring=!menuCanvas&&!waiting&&!intermission&&activeLevel.cells&&(!trace||timing);
+ if(!measuring){recovery.stop();meter?.stop()}
  if(menuCanvas){if(time-lastMenu>=32){drawMenu();lastMenu=time}}
  else{
-  const drawn=world(waiting);
+  const recording=measuring&&timing;
+  if(recording)timing.setupMs=trace.split();
+  const drawn=world(waiting,recording);
+  if(recording){
+   timing.hudMs=trace.split();
+   timing.map=layouts[mapId].name;
+   timing.online=!!room;
+   timing.players=players.length;
+   timing.particles=particles.length;
+   timing.projectiles=orbs.length;
+   timing.rails=rails.length;
+   timing.bursts=rocketBursts.length;
+   timing.zones=zones.length;
+   timing.corpses=corpses.length;
+   timing.gun=me.gun;
+   timing.execution=!!me.finish;
+   timing.minimap=showMap
+  }
   if(invitePending)updateInviteBanner();
   if(!gpu&&drawn&&!arenaWaiting())resolution.sample(performance.now()-began+snapshotWork,interval,look===0&&!me.finish)
-  if(meter&&!waiting&&!intermission)meter.sample(time,began,performance.now()-began,snapshotWork,!!gpu)
+  if(measuring){
+   recovery.sample(began,timing);
+   meter?.sample(time,began,performance.now()-began,snapshotWork,!!gpu)
+  }
  }
- requestAnimationFrame(loop)
 }
-requestAnimationFrame(loop);
+// A diagnostic timer draw must never start another animation chain.
+function animate(time){
+ loop(time);
+ requestAnimationFrame(animate)
+}
+requestAnimationFrame(animate);
 
 if (import.meta.env.PROD) offerMonitoring(send=>{track=send;track('game_open',{kind:'direct'})});
 }

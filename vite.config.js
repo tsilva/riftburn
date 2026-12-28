@@ -32,9 +32,11 @@ export default defineConfig(({mode}) => {
         return html.replace(style, '')
           .replace('<html ', '<html data-dpl-id="' + (live ? release : 'gha-1-1') + '" ')
           .replace('<meta charset="UTF-8">', '$&' + style +
-            '<link rel="preconnect" href="' + scores + '" crossorigin>' +
+            '<link rel="preconnect" href="' + scores + '" crossorigin>')
+          // Keep the full social card inside the first 32 KiB after packaging.
+          .replace('<script type="application/ld+json">',
             preload('cover-small.webp','(max-width: 800px)') +
-            preload('cover.webp','not all and (max-width: 800px)'));
+            preload('cover.webp','not all and (max-width: 800px)') + '$&');
       }
     }]
   };

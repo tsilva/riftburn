@@ -252,7 +252,7 @@ async function renderer(device,onPrepare){
   queue.submit([encoder.finish()]);
   return canvas
  }
- return {draw,visibility,close:()=>device.destroy()}
+ return {draw,visibility,submitted:()=>queue.onSubmittedWorkDone(),close:()=>device.destroy()}
 }
 
 // Reuse Riftburn's exact profile geometry for the CPU sprite masks.
