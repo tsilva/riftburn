@@ -24,6 +24,7 @@ jobs:
         with:
           node-version: '24'
       - run: pnpm test
+      - run: python3 scripts/check-itch.py
       - run: pnpm offline
       - run: pnpm build --mode test
       - name: Check out the registered publisher and packager
@@ -56,6 +57,15 @@ jobs:
           name: riftburn-arena
           path: arena-build/arena.mjs
           retention-days: 1
+          if-no-files-found: error
+      # The downloaded Actions archive is the playable ZIP. Keep index.html at its root.
+      - name: Package the itch.io player
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1499240245'
+        with:
+          name: riftburn-itch
+          path: itch/index.html
+          retention-days: 7
           if-no-files-found: error
   secret-scanning:
     uses: tsilva/.github/.github/workflows/secret-scanning.yml@3b2ee9c0021fe0c947d4c78bfaf6ab15bfd7ddaf

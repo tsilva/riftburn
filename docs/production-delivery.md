@@ -1,5 +1,28 @@
 # Production delivery
 
+## itch.io player
+
+The [HTML wrapper](../itch/index.html) loads the canonical HTTPS homepage in a
+frame. It follows later website promotions and shares the public arena.
+Wrapper-only changes do not need a website or arena deployment.
+
+1. Verify the intended website promotion and public cache checks. Use a
+   successful main push **CI** run for the exact wrapper commit.
+2. Download its **riftburn-itch** artifact as a ZIP from the run page. The
+   Actions archive itself is the game upload. Keep it zipped and check it
+   with `python3 scripts/check-itch.py path/to/riftburn-itch.zip` at that commit.
+   The only entry must be the reviewed root `index.html`.
+3. Keep the itch.io HTML project in Draft during launch preparation. Mark
+   only this archive playable in the browser, choose click to launch in
+   fullscreen and leave mobile support off. Keep the previous ZIP for rollback.
+4. Test desktop input, mouse capture and release, audio, pause, reentry,
+   scores and round changes against a second client on the canonical site.
+   Capture the whole viewport before cropping screenshots of nested frames.
+   Review the warnings, credits, privacy link and listing before publication.
+
+CI only packages the wrapper. Changing visibility or replacing a public
+upload requires separate release authorization.
+
 ## Website release
 
 The pinned broker reads `VERCEL_TOKEN` through GitHub OIDC from the isolated
