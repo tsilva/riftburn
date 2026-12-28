@@ -5607,7 +5607,7 @@ function projectZone(o,segment,project,compact){
   for(const offset of [-1.2,0,1.2]){
    const phase=offset?age:age-.55;
    if(phase<-.9||phase>=laneFlash||!offset&&age<0)continue;
-   const color=phase>=0?'#fffbd9':phase>-.19?'#ff6020':'#ffb52e';
+   const color=phase>-.19?'#ff6020':'#ffb52e';
    const fade=clamp(1-phase/laneFlash);
    for(const edge of phase<0?[-.25,.25]:[0]){
     let last;
@@ -5615,11 +5615,19 @@ function projectZone(o,segment,project,compact){
      const along=i*.25-3,b=offset+edge;
      const pt={x:x+along*dx-b*dy,y:y+along*dy+b*dx,z};
      if(pt.x<0||pt.y<0||pt.x>=N||pt.y>=N||!sight(o,pt,.1)||abs(surfaceZ(pt.x,pt.y,activeLevel,z)-z)>.18){last=null;continue}
-     last=segment(last,pt.x,pt.y,z+.025,color,phase>=0?.16:.04,fade);
-     if(phase>=0&&i%2===0){
-      // The entire strip hits together. Stagger the rising embers only.
-      const frame=min(10,1+floor(phase*23)+(i/2)%2);
-      project(pt,z+.42+.52*phase,1.18,items.fireball[frame],{jet:true,bodyAlpha:min(1,fade*3)})
+     if(phase<0){
+      last=segment(last,pt.x,pt.y,z+.025,color,.04,1);
+      continue
+     }
+     // Lift the beam above the roots of the fire so the core is visible
+     // from the player's eye. Gaps in cover break both beam and corona.
+     const beamZ=z+.84+.12*fade;
+     last=segment(last,pt.x,pt.y,beamZ,'#23cbff',.067,min(1,fade*2),'#ffffee',true);
+     if(i===0||i===24)project(pt,beamZ,.53,items.sun[floor(phase*24)&7],{jet:true,bodyAlpha:fade});
+     if(!compact||i%2===0){
+      const h=(1.16+.42*sin(i*1.93+phase*24)+.26*cos(i*4.4))*min(1,fade*2);
+      const frame=(floor(phase*24)+i*3)&7;
+      project(pt,z+.095+h*.41,h,items.corona[frame],{jet:true,aspect:compact?1:.7,bodyAlpha:min(.9,fade*1.8)})
      }
     }
    }
@@ -5628,13 +5636,14 @@ function projectZone(o,segment,project,compact){
  }
  if(kind==='vesper'||kind==='the-widow'){
   const inner=rule.inner||0,tint=inner?'#ceff38':'#ff2a42';
-  const frames=kind==='vesper'?items.thorns:items.spires;
+  const frames=kind==='vesper'?items.thorns:items.briars;
   if(inner)floorArc(o,inner,0,TAU,tint,.05,segment,n);
   floorArc(o,r,0,TAU,tint,.05,segment,n);
   if(age<0)floorArc(o,inner+(r-inner)*clamp(-age/rule.delay),0,TAU,'#fff797',.014,segment,n);
   if(age>=0)for(let i=0;i<n;i++){
    const a=TAU*i/n,d=inner+(r-inner)*((i*7)%n)/n;
-   project({x:x+d*cos(a),y:y+d*sin(a)},z+.4,.85,frames[i%3][spike])
+   const h=inner?.85:1.28-.52*d/r+.15*sin(i*3.6);
+   project({x:x+d*cos(a),y:y+d*sin(a)},z+h*.47,h,frames[i%3][spike])
   }
   return
  }
@@ -5651,10 +5660,10 @@ function projectZone(o,segment,project,compact){
  if(kind==='whiteout'){
   if(age<0){
    const u=clamp(1+age/rule.delay);
-   floorArc(o,r,0,TAU,'#47dbff',.032,segment,compact?12:20);
-   for(let i=0;i<3;i++){
-    const a=i*TAU/3,X=x+cos(a)*r,Y=y+sin(a)*r;
-    project({x:X,y:Y},z+.29+.11*u,.19+.1*u,items.spires[i][3],{jet:true})
+   // Frost splinters rise along the seam just ahead of the rupture.
+   if(u>0){
+    const h=.09+.32*u;
+    project(o,z+h*.48,h,items.spires[1][3],{jet:true})
    }
   }else{
    for(let i=-1;i<=1;i++){
@@ -5729,10 +5738,22 @@ function projectStrike(p,segment,project,compact){
     segment(tip,p.x+outer*cos(b),p.y+outer*sin(b),z+.05,'#ff4a0b',.024,.9,'#ffda5c')
   }
  }else if(kind==='bellows'&&age>=0){
-  for(let i=0;i<(compact?20:46);i++){
-   const d=.32+5.4*((i*.618+viewTime*2.7)%1),point=at(d,d*.51*sin(2.4*i));
-   const h=z+.38-.085*d;
-   if(!blocksShot(point.x,point.y,h))project(point,h,.4+d*.17,i%3?powerArt.cinder(viewTime,i):items.nozzle[(floor(viewTime*16)+i)&7],{jet:true})
+  // Spread the exhaust in radial rows out to both lips of the cone.
+  // Keep the fire attached to the floor as the gunship dives over steps.
+  const half=Math.acos(.86),rows=compact?5:8,t=age/attacks.bellows[1];
+  for(let i=0;i<=rows;i++){
+   const d=.34+5.32*i/rows,count=1+Math.ceil(i*(compact?.95:1.2));
+   for(let j=0;j<count;j++){
+    const angle=half*((2*j+1)/count-1);
+    const reach=d+.13*sin(i*9+j*14-age*32),point=at(reach*cos(angle),reach*sin(angle));
+    point.z=surfaceZ(point.x,point.y,activeLevel,z+.18);
+    if(z-point.z>2.3||point.z-z>.18||!sight(p,point))continue;
+    const k=i*7+j,roll=.5+.5*cos(i*2.7+j*3.5-age*31);
+    const h=(.69+.095*d+.41*roll)*(1-.24*t);
+    const base=point.z+max(0,1-d*.65)*(z+.25-point.z);
+    const img=i<2?items.nozzle[(floor(viewTime*24)+k)&7]:powerArt.cinder(viewTime,k,i===2||roll>.83);
+    project(point,base+h*.42,h,img,{jet:true,aspect:compact?1.39:1.08,bodyAlpha:clamp((1-t)*6)})
+   }
   }
  }
 }
@@ -5855,13 +5876,7 @@ function riftPixel(rift,x,y){
  const {point,t,radius}=rift,dx=x-point.x,dy=y-point.y;
  const d=dx*dx+dy*dy;
  if(d>=radius*radius)return 0;
- const r=sqrt(d)/radius,angle=atan2(dy,dx);
- const flame=sin(angle*6-t*TAU*4+r*9);
- if(r>.96)return 0xff0814ca;
- if(r>.81)return flame>.2?0xffabfaff:0xff28acff;
- if(r>.72+.035*flame)return 0xff074bff;
- const heat=r*r*(1.15+.62*sin(angle*3+r*16-t*TAU*3));
- return testColor(38+164*heat,4+22*heat,24+9*heat)
+ return powerArt.portalPixel(dx/radius,dy/radius,t)
 }
 // Cut the rising sprite at the projected floor, then release the mask as
 // the rim closes so the last pose matches the living sprite at any pitch.
@@ -6768,8 +6783,8 @@ function renderView(m,look,quality,preparedCells,preview){
   }
   return point
  }
- function warningLine(last,x,y,z,tint,width,alpha,core){
-  return segment(last,x,y,z,tint,width,alpha,core,true)
+ function warningLine(last,x,y,z,tint,width,alpha,core,beam=false){
+  return segment(last,x,y,z,tint,width,alpha,core,!beam)
  }
  for(const p of players)if(!p.dead){
   if(p.strike)projectStrike(p,warningLine,project,quality<.4)

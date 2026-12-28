@@ -41,6 +41,8 @@ The catalog derives `band` from delivery and maximum range. Melee has its own ba
 
 Penitent, Tusk, Striker and Tine mark a single 1.2 m wide lane with translucent chevrons. The track follows the angle of the chevrons to a point at maximum reach. Tusk’s preview accounts for slowing and stops at the first obstacle. The faint corners beside the tip remain part of the damage area.
 
+Canvas and WebGPU sample the same [floor artwork](../src/ground-art.js) inside the attack boundaries. The fan on Pendulum’s dial strikes all at once. Bellows fills its grate with exhaust. Whiteout’s crack joins the individual ice strikes, and Vesper’s eye ring leaves the center clear. The Widow’s two flowers sprout briars simultaneously. The Astronomer ignites the outer tracks together, then the center 0.55 s later. The lingering light deals no additional damage.
+
 When targeting a human, monsters and AI pilots share two attack openings. Space starts by at least 160 ms and check planned release times for a 120 ms gap. Keep each opening through the attack and at least 320 ms after release. These checks happen before the attack begins. Existing projectiles, floor hazards and human inputs continue independently.
 
 AI pilots lock aim 420 ms before a normal attack and 520 ms before a heavy attack. Standard monster projectiles lock yaw and elevation 320 ms before launch, or 420 ms for rockets. Dedicated melee, laser, torch and hazard timings take precedence. Keep the same aim through the High Judge’s four bolts and the Foreman’s rotary burst. A new attack should call `commitAttack` before spending ammo or starting a cooldown.

@@ -418,7 +418,7 @@ test('projectile cycles and explosions have distinct drawings on a fixed grid',(
  const art=attackArt(surface);
  assert.equal(art.mantaBlades.length,2);
  assert.equal(art.thorns.length,3);
- for(const frames of [art.sun,...art.mantaBlades,...art.crescent,...art.thorns,...art.spires,art.iceShard,art.prism,art.parallaxSight,art.rocketMotor,art.rocketNose,
+ for(const frames of [art.sun,...art.mantaBlades,...art.crescent,...art.thorns,...art.briars,art.corona,...art.spires,art.iceShard,art.prism,art.parallaxSight,art.rocketMotor,art.rocketNose,
    art.torch,art.steam,art.nozzle,art.fireball]){
   assert.equal(frames.length,frames===art.fireball?11:8);
   assert.equal(new Set(frames.map(f=>JSON.stringify(f.marks))).size,frames.length);

@@ -1,3 +1,4 @@
+import {groundArt} from './ground-art.js';
 // Match-only art. All motion is deterministic and independent of simulation RNG.
 export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmisherCharge,laserFade,chargeTrack}={}){
  const {PI,sin,cos,min,max,hypot}=Math,tau=2*PI;
@@ -496,6 +497,16 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
   }
   return Object.assign(sample,{x,y,z,dx,dy,paint})
  }
+ const engravings=groundArt(),{pixels,tiles}=engravings;
+ function texel(offset,tileSize,x,y){
+  const u=min(tileSize-1,max(0,Math.floor((x+1)*tileSize*.5)));
+  const v=min(tileSize-1,max(0,Math.floor((y+1)*tileSize*.5)));
+  return pixels[offset+v*tileSize+u]
+ }
+ function portalPixel(x,y,t){
+  const {offset,size}=tiles.rift0;
+  return texel(offset+Math.round(t*12)*size*size,size,x,y)|0xff000000
+ }
  // Index only the floor cells touched by an attack. The same coordinates
  // drive both camera angles, including the floor underneath a bridge.
  const marked=[],touched=[];
@@ -512,7 +523,17 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
       contains(viewer.x-o.x,viewer.y-o.y)&&exposed(viewer))inside=true;
    const left=max(0,Math.floor((o.x-reach)*2)),right=min(D-1,Math.floor((o.x+reach)*2));
    const top=max(0,Math.floor((o.y-reach)*2)),bottom=min(D-1,Math.floor((o.y+reach)*2));
+   const kind=o.strike?.kind??o.kind;
    const area={x:o.x,y:o.y,heat,contains,lane,ring,shape,step:Math.floor(heat*10)};
+   if(!lane&&kind!=='piston'){
+    // Local axes travel with the attacker for fans and with the cast
+    // direction for stationary marks. Only the texture rotates.
+    const a=shape?0:Math.atan2(o.y-o.fromY,o.x-o.fromX)||0;
+    const dx=shape?shape[1]:cos(a),dy=shape?shape[2]:sin(a);
+    const hand=(heat-.5)*tau/3;
+    area.art={...tiles[kind],dx,dy,
+     handX:kind==='pendulum'?cos(hand):0,handY:kind==='pendulum'?sin(hand):0}
+   }
    for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
     const i=x+y*D,cell=cells[i];
     for(let layer=0;layer<=(cell.lower?1:0);layer++){
@@ -585,23 +606,25 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
    const along=u*dx+v*dy,b=Math.abs(u*dy-v*dx);
    return trackPixel(paint,along,b,color)
   }
-  // Heat the engraved outer and inner rims. All details are clipped by
-  // contains above, including the safe center of the Orchard ring.
+  if(mark.art){
+   const {offset,size,dx,dy,handX,handY}=mark.art;
+   let along=u*dx+v*dy,side=v*dx-u*dy;
+   if(mark.shape?.[0]===1){
+    side=(Math.abs(side)-mark.shape[3])*4;
+    along/=3
+   }else{
+    along/=ring.r;side/=ring.r;
+    if((handX||handY)&&along*handX+side*handY>.12){
+     const d=Math.abs(side*handX-along*handY);
+     if(d<.039)return d<.017?0xffbeffff:0xff236cfb
+    }
+   }
+   const ink=texel(offset,size,side,along);
+   return tint(color,ink,min(256,(ink>>>24)+step*4))
+  }
+  // Piston retains its alternating hot and dark shockwave teeth.
   const light=.2126*linear[color&255]+.7152*linear[color>>8&255]+.0722*linear[color>>16&255];
   const high=light>.17?0xff170721:0xff9cf6ff;
-  if(ring){
-   const distance=Math.sqrt(u*u+v*v);
-   const edge=ring.inner?min(ring.r-distance,distance-ring.inner):ring.r-distance;
-   if(edge<.045)return 0xff180f29;
-   if(edge<.08)return high;
-   if(edge<.16){
-    const spoke=min(Math.abs(u),Math.abs(v),Math.abs(Math.abs(u)-Math.abs(v))*.71);
-    if(spoke<.075)return high;
-    return edge<.11?0xff1673ff:0xff27124c
-   }
-  }
-  // World-locked hatching. A narrow bright seam advances across the
-  // grain as the fuse burns, leaving the floor texture visible.
   const band=(Math.floor((x+y)*48)+step*4)&31;
   const notch=Math.floor((x-y)*48)&31;
   if(band<4||band<9&&notch>12&&notch<19)return high;
@@ -713,6 +736,6 @@ export function createPowerEffects(surface,powers,{prism,parallaxSight,skirmishe
    }
   }
  }
- return {trackArt:{chevron,columnsPerMeter,half:chargeTrack?.half},tuskLane,groundWarnings,warningPixel,groundAlert,marks,aura,cloak,overlay,windup,shotTrail,drawTrail,projectWave,projectParallax,laserOrigin,projectLaser,projectFire,projectStomp,cinder,slamFlame,
+ return {portalPixel,trackArt:{engravings,chevron,columnsPerMeter,half:chargeTrack?.half},tuskLane,groundWarnings,warningPixel,groundAlert,marks,aura,cloak,overlay,windup,shotTrail,drawTrail,projectWave,projectParallax,laserOrigin,projectLaser,projectFire,projectStomp,cinder,slamFlame,
   plasmaFrame,filaments,plasmaBurst}
 }

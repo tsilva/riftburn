@@ -10,7 +10,8 @@ struct Camera {
  pixelSize:vec2f, theme:f32, beat:f32,
  brick:f32, edge:f32, lintel:f32, drain:f32,
  lava:f32, clock:f32, rifts:f32, lanes:f32,
- pulse:array<vec4f,2>
+ pulse:array<vec4f,2>,
+ engravings:vec4f
 }
 struct Cell {
  low:f32, bottom:f32, top:f32, base:f32,
@@ -348,23 +349,31 @@ fn trackPixel(base:vec3f,at:i32,along:f32,across:f32)->vec3f {
  let ink=rgb(bitcast<u32>(tracks[at+16+tone]));
  return floor((base*(256.-alpha)+ink*alpha)/256.);
 }
+fn engraving(offset:f32,size:f32,uv:vec2f)->u32 {
+ let p=vec2i(clamp((uv+1.)*(size*.5),vec2f(0),vec2f(size-1.)));
+ return tex[i32(cam.engravings.x+offset)+p.y*i32(size)+p.x];
+}
 fn warning(base:vec3f,at:i32,xy:vec2f,delta:vec2f)->vec3f {
+ let shape=i32(tracks[at+3]);
+ if(shape!=2){
+  let dir=vec2f(tracks[at+11],tracks[at+12]);
+  var uv=vec2f(dot(delta,vec2f(-dir.y,dir.x)),dot(delta,dir));
+  if(shape==1){
+   uv=vec2f((abs(uv.x)-tracks[at+6])*4.,uv.y/3.);
+  }else{
+   uv/=tracks[at+8];
+   let hand=vec2f(tracks[at+13],tracks[at+14]);
+   if(dot(uv.yx,hand)>.12){
+    let d=abs(uv.x*hand.x-uv.y*hand.y);
+    if(d<.039){return rgb(select(0x236cfbu,0xbeffffu,d<.017));}
+   }
+  }
+  let ink=engraving(tracks[at+10],tracks[at+15],uv);
+  return floor(mix(base,rgb(ink),min(1.,(f32(ink>>24u)+tracks[at+9]*4.)/256.)));
+ }
  let c=base/255.;
  let linear=select(pow((c+.055)/1.055,vec3f(2.4)),c/12.92,c<=vec3f(.04045));
  let high=rgb(select(0x9cf6ffu,0x170721u,dot(linear,vec3f(.2126,.7152,.0722))>.17));
- let inner=tracks[at+7];
- let radius=tracks[at+8];
- if(radius>0.){
-  let d=length(delta);
-  let edge=select(radius-d,min(radius-d,d-inner),inner>0.);
-  if(edge<.045){return rgb(0x180f29u);}
-  if(edge<.08){return high;}
-  if(edge<.16){
-   let u=abs(delta);
-   if(min(min(u.x,u.y),abs(u.x-u.y)*.71)<.075){return high;}
-   return rgb(select(0x27124cu,0x1673ffu,edge<.11));
-  }
- }
  let band=(i32(floor((xy.x+xy.y)*48.))+i32(tracks[at+9])*4)&31;
  let notch=i32(floor((xy.x-xy.y)*48.))&31;
  if(band<4 || (band<9 && notch>12 && notch<19)){return high;}
@@ -388,14 +397,8 @@ fn overlaps(i:i32,p:vec2f)->bool {
  }
 }
 fn spawnColor(d:vec2f,radius:f32,time:f32)->vec3f {
- let r=length(d)/radius;
- let a=atan2(d.y,d.x);
- let flame=sin(a*6.-time*25.132741+r*9.);
- if(r>.96){return rgb(0x0814cau);}
- if(r>.81){return rgb(select(0x28acffu,0xabfaffu,flame>.2));}
- if(r>.72+.035*flame){return rgb(0x074bffu);}
- let heat=r*r*(1.15+.62*sin(a*3.+r*16.-time*18.849556));
- return floor(min(vec3f(255),vec3f(38,4,24)+vec3f(164,22,9)*heat));
+ let size=cam.engravings.z;
+ return rgb(engraving(cam.engravings.y+round(time*12.)*size*size,size,d/radius));
 }
 fn overlays(base:vec3f,tile:vec2i,lower:bool,xy:vec2f,z:f32,depth:f32,cell:Cell)->vec3f {
  let area=i32(cam.side*cam.side);

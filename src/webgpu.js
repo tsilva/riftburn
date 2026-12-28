@@ -24,7 +24,7 @@ async function renderer(device,onPrepare){
   queue.writeBuffer(b,0,data);
   return b
  }
- const camera=new Float32Array(44),uniform=buffer(camera,GPUBufferUsage.UNIFORM);
+ const camera=new Float32Array(48),uniform=buffer(camera,GPUBufferUsage.UNIFORM);
  let theme,map,bindings,buffers,flash,treeBuffer,treeList,treeData;
  // Pack only occupied stain tiles and damaged faces. The first six
  // sections store offsets for two floor layers and the four wall faces.
@@ -86,7 +86,11 @@ async function renderer(device,onPrepare){
       if(area.lane)lane(end,area.lane);
       else{
        effects.set(area.shape??[0],end+3);
-       effects.set([area.ring?.inner??0,area.ring?.r??0,area.step],end+7)
+       effects.set([area.ring?.inner??0,area.ring?.r??0,area.step],end+7);
+       if(area.art){
+        const {offset,dx,dy,handX,handY,size}=area.art;
+        effects.set([offset,dx,dy,handX,handY,size],end+10)
+       }
       }
       end+=record
      }
@@ -134,6 +138,8 @@ async function renderer(device,onPrepare){
   }
   const id=[horizon,tex.f,tex.d,tex['~'],tex.P,portals].map(pack);
   camera.set([pack(track.chevron),track.half,track.columnsPerMeter],21);
+  const {pixels:engravings,tiles}=track.engravings;
+  camera.set([pack(engravings),tiles.rift0.offset,tiles.rift0.size,0],44);
   camera.set([theme,0,pack(tex['#']),pack(tex.edge),pack(tex.lintel),pack(tex.drain),
    theme===0||theme===2?pack([lava.crust,lava.current,lava.palette]):0],26);
   effects=new Float32Array(cells.length*2+capacity*(2*record+4));

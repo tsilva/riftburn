@@ -192,6 +192,39 @@ export function attackArt(surface){
    return g.canvas
   })
  }
+ // The Widow's hooked canes push through the seed coat. Stagger the
+ // ivory barbs and the leaves on opposite sides of the stem.
+ const bark=['#230b23','#540d30','#911333','#d31b37','#ff4146','#ff8870','#ffddaa','#fff7cc'];
+ const briars=[-1,0,1].map(side=>loop(i=>sprite(44,64,(x,y,grain)=>{
+  const h=[12,33,53,64,59,42,23,9][i],v=y+h-31.5;
+  if(v<0)return;
+  const t=v/64,bend=side*14*(1-t)*(1-t)-4*sin(t*7+side);
+  const u=x-bend,w=min(18*t,5+4*t);
+  for(const sign of [-1,1]){
+   const barb=v-(sign<0?21:34),tip=sign*u;
+   if(tip>2&&tip<14&&abs(barb-6+.74*tip)<(14-tip)*.52)
+    return shade(bark,barb-6+.74*tip<0?7:4+grain*3);
+   const leaf=sign*x-(63-v)*.68;
+   if(v>40&&abs(leaf)<(v-40)*.47)return abs(leaf)<1?'#e1ff69':leaf>0?'#971438':'#ff414b'
+  }
+  if(abs(u)>w)return;
+  if(abs(u)>w-1)return bark[0];
+  const eye=hypot(u/4,(v-42)/7);
+  if(eye<1)return eye<.36?bark[7]:eye<.74?'#cefa46':bark[1];
+  return shade(bark,(v<14?7:4)+grain*2-2*sin(u*.53+v*.17)-abs(u)*.21)
+ })));
+ // A sheet of sunfire. Neighboring tongues overlap at the roots and
+ // break apart into blue fringe, gold filaments and incandescent flecks.
+ const corona=loop(i=>sprite(40,64,(x,y,grain)=>{
+  const t=i*Math.PI/4,h=(31-y)/63,u=x/20;
+  const drift=u+.14*h*sin(10*h-t)+.05*sin(18*h+3*u+t);
+  const ray=sin(22*drift+3*h+t)*.12+cos(10*drift-5*h-t)*.16;
+  const light=1-1.33*h-abs(drift)*.9+ray+.1*grain-14*max(0,.15-h+u*u*.16);
+  if(light<-.18)return;
+  if(light<-.09)return light>-.13&&grain>.39?'#fffbd1':'#2479ff36';
+  if(light<0)return '#38d9ff99';
+  return shade(heat,3+light*10)
+ }));
  // A new flare breaks through between each pair of long cardinal rays.
  const raysA=[11,10,7,6,9,10,8,7],raysB=[3,6,10,8,5,4,3,2];
  const sun=loop(i=>sprite(48,48,(x,y,grain)=>{
@@ -354,7 +387,7 @@ export function attackArt(surface){
    g.drawImage(cap,offset-s/2,-s/2,s,s)
   }
  }
- return {iceShard:frost(shard(4),0),spires,
+ return {iceShard:frost(shard(4),0),spires,briars,corona,
   mantaBlades:[1,-1].map(side=>mantaWing(surface,side)),
   thorns:[-1,0,1].map(side=>loop(i=>vesperThorn(surface,side,i))),
   crescent:crescent.map((blade,i)=>frost(blade,i?-1:1)),sun,fireball,

@@ -165,7 +165,7 @@ In solo and online play, enemies go after a visible player whose spawn shield is
   - **Piston** raises both arms and pounds the floor. Jump as the orange ring reaches you.
   - **Striker** punches straight ahead with a heavy die. Sidestep the gold track, then fire during recovery.
   - **Tine** lowers its antlers and marks a single cyan track. Sidestep the track before the horns strike, then fire during recovery.
-  - **Pendulum** swings its chain low across a 120° arc. Jump as the hourglass empties or back out of its 2.4-meter reach. The whole marked area hits when it flashes. The sweeping sparks that follow are harmless.
+  - **Pendulum** swings its chain low across a 120° arc. Jump as the hand reaches the end of the brass dial or back out of its 2.4-meter reach. The whole marked area hits when it flashes. The sweeping sparks that follow are harmless.
 - **Skirmisher (3)** closes to within four meters and sidesteps after firing. Each map has a different attack.
   - **Cantor** plays a double note and sends expanding red rings toward you. Strafe as soon as the first ring appears. The whole area inside that ring can hit you once. The smaller rings are echoes.
   - **Mirror** holds still and aims a dotted purple line. Step sideways while the purple circle shrinks. After 0.7 seconds, the laser fires along the original line.
@@ -174,23 +174,23 @@ In solo and online play, enemies go after a visible player whose spawn shield is
   - **Grafter** closes a green pair of shears over a fixed line in 0.6 seconds. Step off the line before the blades meet.
   - **Parallax** tracks you for 0.4 seconds. When the cyan marks close around the rifle tip and the dotted sight brightens, its aim is locked. Strafe before the shot at 0.75 seconds.
 - **Gunship (4)** follows you over walls. Fly or run underneath to make it back off before its next attack.
-  - **Thurible** lobs a burning incense bomb. Leave the orange circle before impact and stay clear of the flames for about 2.5 seconds.
+  - **Thurible** lobs a burning incense bomb. Leave the orange spiral before impact and stay clear of the flames for about 2.5 seconds.
   - **Manta** launches a crystal blade from each wing. They curve together where you were standing. Move through the gap toward Manta before they meet.
-  - **Bellows** rises, dives and blasts a cone of hot exhaust. Move sideways during the dive to avoid taking damage.
+  - **Bellows** rises, dives and blasts a cone of hot exhaust. Move sideways off the glowing furnace grate during the dive.
   - **Tally** drops bronze presses stamped with scales on two marked circles across your path. Run toward or away from it to clear both. The second strike lands 0.4 seconds after the first.
-  - **Vesper** marks a ring beneath you. Stay inside the small circle or sprint past the outer edge before the red and ivory thorns rise.
+  - **Vesper** marks a ring of green eyes beneath you. Stay inside the small circle or sprint past the outer edge before the red and ivory thorns rise.
   - **Orrery** fires three bolts at 0.22-second intervals. Keep strafing past the two outside shots.
 - **Hunter (5)** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Hunters can also pick up rockets and aim ahead of you, so change direction when they fire one.
-  - **High Judge** fires four golden bolts in quick succession. During **Judgment**, keep moving through all three gold marks. Each erupts into a pillar of fire.
-  - **Whiteout** fires a fan of five ice shards that can pass through other fighters. Slip between the shards. Step sideways when **Glacial Rupture** sends a line of ice spikes across the floor.
-  - **Foreman** spins up a rotary cannon. Sidestep during the spin or get behind cover. The burst stays on its original line. When **Artillery Barrage** starts, keep moving out of the four red mortar circles.
-  - **Mintmaster** fires three red-hot spinning blades in a fan. When circles appear in front of and behind you, strafe sideways. Both iron presses slam down at once.
-  - **The Widow** fires two seeds that hook inward. Move off their crossing point. When she marks your feet, keep running. She plants a second mark half a second later and both burst together.
-  - **The Astronomer** fires paired bolts. When two gold lines appear, stay between them. Both outer strips erupt after 0.9 seconds. Step into either strip as soon as it flashes, even while the flames fade. The center strikes 0.55 seconds later.
+  - **High Judge** fires four golden bolts in quick succession. During **Judgment**, keep moving through all three golden sunbursts. Each erupts into a pillar of fire.
+  - **Whiteout** fires a fan of five ice shards that can pass through other fighters. Slip between the shards. Step sideways off the blue crack before **Glacial Rupture** sends ice spikes along it.
+  - **Foreman** spins up a rotary cannon. Sidestep during the spin or get behind cover. The burst stays on its original line. When **Artillery Barrage** starts, keep moving out of the four red mortar sights.
+  - **Mintmaster** fires three red-hot spinning blades in a fan. When crowned coins appear in front of and behind you, strafe sideways. Both iron presses slam down at once.
+  - **The Widow** fires two seeds that hook inward. Move off their crossing point. When a red flower appears at your feet, keep running. She plants a second flower half a second later and both erupt in briars together.
+  - **The Astronomer** fires paired bolts. When two starry gold tracks appear, stay between them. Both outer strips flash with sunfire after 0.9 seconds. Step into either strip as soon as it flashes, even while the flames fade. The center strikes 0.55 seconds later.
 
 Swarm patrols climb the upper decks even when they lose sight of you. Watch the ledges. Swarm enemies can jump up 0.72 m, chargers 1.44 m, skirmishers 2.16 m and hunters 3.6 m. They need a clear takeoff and landing. Gunships can fly over cover.
 
-**Watch your footing.** The moving chevrons show which way the enemy will attack. The pointed end of the track marks how far it can reach. Sidestep the full width of the track, including the faint corners beside the tip. Striped ground also marks danger. The stripes change from light to dark on bright floors. A thin ring shrinks toward impact inside marked circles. Vesper’s center stays clear. A small warning triangle below the crosshair appears when you’re in the marked area, even if your weapon hides the floor.
+**Watch your footing.** The moving chevrons show which way the enemy will attack. The pointed end of the track marks how far it can reach. Sidestep the full width of the track, including the faint corners beside the tip. Glowing fans, circles and cracks also mark danger. Clear the entire shape. A thin ring shrinks toward impact inside marked circles. Vesper’s center stays clear. A small warning triangle below the crosshair appears when you’re in the marked area, even if your weapon hides the floor.
 
 **Keep moving.** Running or strafing faster than 3 m/s reduces monster damage by 20%, with a brief grace period through turns. Stay within a meter of the same spot for 1.6 seconds and you lose that protection. Enemies close faster and shooters aim more tightly. Jumping straight up in place won’t shake them. This protection applies only to hits from monsters.
 

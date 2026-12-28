@@ -1,3 +1,5 @@
+const powerSource=require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')
+ .replace("import {groundArt} from './ground-art.js';",()=>require('node:fs').readFileSync('src/ground-art.js','utf8').replace('export ',''));
 require('./simulation.cjs')(`
  console.log(map.map(s=>s.length))
  startMatch();let reachable=0;for(let x=1;x<N-1;x++)for(let y=1;y<N-1;y++)if(!wall(x,y)){if(x!==floor(me.x)||y!==floor(me.y))assert(route(me,{x,y}).length);reachable++}
@@ -515,7 +517,7 @@ require('./simulation.cjs')(`
  for(const {frames} of boltsByTheme){
   assert.equal(new Set(frames.map(f=>JSON.stringify(f.pixels))).size,6)
  }
- ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
+ ${powerSource}
  const effects=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers);
  const loop=key=>Array.from({length:8},(_,i)=>key+i);
  const currentArt={rocket:'rocket',flashes:[]};
@@ -711,7 +713,8 @@ require('./simulation.cjs')(`
  ${source.slice(source.indexOf('function floorArc('),source.indexOf('function projectRocketBurst('))}
  ${source.slice(source.indexOf('const laneFlash='),source.indexOf('function projectTorch('))}
  startMatch(5);
- const viewTime=1,items={sun:Array(8).fill('sun'),fireball:Array(11).fill('fire')};
+ const viewTime=1,items={sun:Array(8).fill('sun'),fireball:Array(11).fill('fire'),corona:Array(8).fill('solar'),nozzle:Array(8).fill('nozzle')};
+ const powerArt={cinder:()=> 'exhaust'};
  const actor={x:27.5,y:28.5,z:ground(27.5,28.5),angle:0};
  const mark={...actor,x:31.5,kind:'the-astronomer',fromX:actor.x,fromY:actor.y};
  let shots=[];
@@ -736,10 +739,32 @@ require('./simulation.cjs')(`
   sight=(p,q,h)=>{assert.equal(h,.35);return q.x<=p.x+1};
   assert(!sweep(.16));assert(shots.every(q=>q.x<=actor.x+1));
   sight=clear;
+  // Sample a clear deck, then put cover across the outer half.
+  const elevation=surfaceZ;
+  surfaceZ=()=>actor.z;
+  actor.strike={kind:'bellows',age:.08};
+  for(const reach of [6,3]){
+   sight=(p,q)=>dist(p,q)<=reach;
+   shots=[];
+   projectStrike(actor,segment,sprite,compact);
+   assert(shots.every(q=>dist(actor,q)<=min(reach,5.8)&&q.x-actor.x>=.86*dist(actor,q)));
+   if(reach===6){
+    for(const side of [-1,1])assert(shots.some(q=>side*(q.y-actor.y)>2.35));
+    assert(shots.some(q=>abs(q.y-actor.y)<.6&&q.x-actor.x>4))
+   }else assert(shots.length)
+  }
+  surfaceZ=elevation;
+  sight=clear;
   function lanes(age){
    clock=10+age;shots=[];
    zones=age<.65?[{...mark,age}]:[];
-   projectZones(segment,sprite,compact);
+   let links=0;
+   projectZones((last,x,y,z,tint,width,alpha,core,beam)=>{
+    if(last&&beam){assert.equal(y,last.y);assert(abs(x-last.x)<=.251);links++}
+    return segment(last,x,y,z)
+   },sprite,compact);
+   assert(shots.every(q=>q.img==='solar'||q.img==='sun'&&abs(q.x-mark.x)===3));
+   assert.equal(links,24*new Set(shots.map(q=>q.y)).size);
    return [...new Set(shots.map(q=>round((q.y-mark.y)*10)))].sort((a,b)=>a-b)
   }
   assert.deepEqual(lanes(-.01),[]);
@@ -754,7 +779,7 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
- ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
+ ${powerSource}
  ${source.slice(source.indexOf('function floorArc('),source.indexOf('function projectRocketBurst('))}
  ${source.slice(source.indexOf('const laneFlash='),source.indexOf('function projectStrike('))}
  const powerArt=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers,{chargeTrack});
@@ -901,12 +926,24 @@ require('./simulation.cjs')(`
   const band=Array.from({length:20},(_,k)=>powerArt.warningPixel(patch[i],6.15+k*.04,5,floorColor));
   assert(band.some(c=>contrast(luminance(c),luminance(floorColor))>=3))
  }
+ // Every cast has its own artwork. The portal also turns while open.
+ const printed=new Set();
+ for(const kind of ['vesper','the-widow','tally','mintmaster','high-judge','foreman','thurible','whiteout','the-astronomer','pendulum','bellows']){
+  const fan=kind==='pendulum'||kind==='bellows';
+  const marks=fan?warning([],0,0,[{...center,angle:0,strike:{kind,age:-.3}}]):warning([zone(kind)]);
+  const {offset,size}=marks.marked[indexAt(5,5)][0].art;
+  assert(size>0&&offset>=0&&offset+size*size<=powerArt.trackArt.engravings.pixels.length);
+  assert(!printed.has(offset),kind);
+  printed.add(offset)
+ }
+ const portal=t=>Array.from({length:50},(_,i)=>powerArt.portalPixel(i/50,0,t));
+ assert.notDeepEqual(portal(.25),portal(.5));
  assert(!warning([]));
  console.log('Danger zones preserve cover, lower decks, timing, safe centers and gaps')
  const spikes=type=>[0,1,2].map(j=>Array.from({length:8},(_,i)=>type+j+'-'+i));
- const items={thorns:spikes('thorn'),spires:spikes('ice')};
+ const items={thorns:spikes('thorn'),spires:spikes('ice'),briars:spikes('briar')};
  for(const compact of [false,true])for(const kind of ['vesper','the-widow']){
-  const frames=kind==='vesper'?items.thorns:items.spires;
+  const frames=kind==='vesper'?items.thorns:items.briars;
   const shots=[];
   projectZone(zone(kind,.08),()=>{},(p,z,size,img)=>shots.push(img),compact);
   assert.equal(shots.length,compact?16:32);
@@ -1081,7 +1118,7 @@ require('./simulation.cjs')(`
 require('./simulation.cjs')(`
  ${source.slice(source.indexOf('function plasmaBall('),source.indexOf('function drawLightning('))}
  ${source.slice(source.indexOf('function chargeDisplay('),source.indexOf('let lavaSea,'))}
- ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
+ ${powerSource}
  const powerArt=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers,{chargeTrack});
  const viewTime=3,currentArt={flashes:{5:'#c34aff'}},beam={addColorStop(){}};
  assert.notEqual(powerArt.plasmaFrame(0),powerArt.plasmaFrame(.05));
@@ -1145,7 +1182,7 @@ require('./simulation.cjs')(`
 `);
 
 const renderFixture=`
- ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
+ ${powerSource}
  const powerArt=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers,{chargeTrack});
  class ImageData{
   constructor(data,width,height){
