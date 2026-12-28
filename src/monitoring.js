@@ -27,10 +27,10 @@ export function offerMonitoring(ready) {
   panel.addEventListener('keydown', event => {
     event.stopPropagation();
     if (event.isTrusted && event.shiftKey && (event.code === 'Digit8' || event.key === '*') &&
-        Date.now() < expires && platform !== 'embedded') {
+        Date.now() < expires && platform === 'itch') {
       probe = true;
       panel.querySelector('span').textContent =
-        'Test '+platform+' launch with one GA4 test event and one synthetic Sentry error?';
+        'Test '+platform+' launch with one GA4 test event using a partitioned session cookie?';
       accept.textContent = 'Send test';
     }
   });
@@ -41,8 +41,8 @@ export function offerMonitoring(ready) {
     dismiss();
     if (probe && Date.now() >= expires) return;
     const report = document.createElement('output');
-    let ga = 'waiting', error = 'waiting';
-    const show = () => { report.textContent = platform+' / GA4 '+ga+' / Sentry '+error; };
+    let ga = 'waiting';
+    const show = () => { report.textContent = platform+' / GA4 '+ga; };
     if (probe) {
       panel.replaceChildren(report);
       document.body.append(panel);
@@ -56,17 +56,22 @@ export function offerMonitoring(ready) {
     gtag('js', new Date());
     gtag('config', analytics, {allow_google_signals:false,allow_ad_personalization_signals:false,
       page_location:location.origin + '/',cookie_expires:0,platform,
-      ...(probe ? {send_page_view:false} : {})});
+      ...(probe ? {send_page_view:false,cookie_domain:'none',cookie_prefix:'riftburn_itch',
+        cookie_flags:'SameSite=None;Secure;Partitioned'} : {})});
     const send = gameEvents(gtag,platform);
     if (probe) {
       tag.onerror = () => { ga = 'script blocked'; show(); };
-      tag.onload = () => { ga = 'script loaded'; show(); };
+      tag.onload = () => { if (ga === 'waiting') ga = 'script loaded'; show(); };
       send('telemetry_test',{kind:'launch_check'});
       const observer = new PerformanceObserver(list => {
         for (const entry of list.getEntries()) {
           const url = new URL(entry.name);
-          if (url.pathname !== '/g/collect' || url.searchParams.get('tid') !== analytics ||
-              url.searchParams.get('en') !== 'telemetry_test') continue;
+          if (!url.hostname.endsWith('.google-analytics.com') || url.pathname !== '/g/collect') continue;
+          if (url.searchParams.get('tid') !== analytics || url.searchParams.get('en') !== 'telemetry_test') {
+            ga = 'collection request without matching event in URL';
+            show();
+            continue;
+          }
           ga = 'request platform='+(url.searchParams.get('ep.platform') === platform ? platform : 'missing or unexpected');
           if (entry.responseStatus) ga += ' HTTP '+entry.responseStatus;
           show();
@@ -80,26 +85,17 @@ export function offerMonitoring(ready) {
       ready(send);
     }
     document.head.append(tag);
-    import('@sentry/browser').then(({init,captureException}) => {
-      const client = init({
+    if (probe) return;
+    import('@sentry/browser').then(({init}) => init({
       dsn, environment:'production', release:document.documentElement.dataset.dplId,
       initialScope:{tags:{platform}},
-      ...(probe ? {defaultIntegrations:false} : {}),
       sendDefaultPii:false, maxBreadcrumbs:0, tracesSampleRate:0,
       beforeSend(event) {
         delete event.user;
         delete event.request;
         return event;
       }
-      });
-      if (probe) {
-        client.on('afterSendEvent',(event,response) => {
-          error = 'HTTP '+response.statusCode+' platform='+event.tags?.platform;
-          show();
-        });
-        captureException(new Error('Riftburn synthetic launch check'),{tags:{diagnostic:'launch_check'}});
-      }
-    }).catch(() => { if (probe) { error = 'failed'; show(); } });
+    })).catch(() => {});
   };
 }
 
