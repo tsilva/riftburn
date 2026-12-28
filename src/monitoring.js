@@ -23,14 +23,15 @@ export function offerMonitoring(ready) {
   };
   // Temporary release check. Only arm while the opt-in panel has focus.
   const expires = Date.parse('2026-12-28T21:15:00Z');
-  let probe = false;
+  let probe = false, pageId = false;
   panel.addEventListener('keydown', event => {
     event.stopPropagation();
-    if (event.isTrusted && event.shiftKey && (event.code === 'Digit8' || event.key === '*') &&
+    if (event.isTrusted && event.shiftKey && ['Digit8','Digit9'].includes(event.code) &&
         Date.now() < expires && platform === 'itch') {
       probe = true;
+      pageId = event.code === 'Digit8';
       panel.querySelector('span').textContent =
-        'Test '+platform+' launch with one GA4 test event using a partitioned session cookie?';
+        'Test '+platform+' launch with one GA4 test event using '+(pageId ? 'a random per-page ID?' : 'the default ID?');
       accept.textContent = 'Send test';
     }
   });
@@ -41,8 +42,8 @@ export function offerMonitoring(ready) {
     dismiss();
     if (probe && Date.now() >= expires) return;
     const report = document.createElement('output');
-    let ga = 'waiting';
-    const show = () => { report.textContent = platform+' / GA4 '+ga; };
+    let ga = 'waiting', client = 'pending', runtime = 'pending';
+    const show = () => { report.textContent = platform+' / GA4 '+ga+' / client '+client+' / tag '+runtime+' / '+document.visibilityState; };
     if (probe) {
       panel.replaceChildren(report);
       document.body.append(panel);
@@ -56,17 +57,22 @@ export function offerMonitoring(ready) {
     gtag('js', new Date());
     gtag('config', analytics, {allow_google_signals:false,allow_ad_personalization_signals:false,
       page_location:location.origin + '/',cookie_expires:0,platform,
-      ...(probe ? {send_page_view:false,cookie_domain:'none',cookie_prefix:'riftburn_itch',
-        cookie_flags:'SameSite=None;Secure;Partitioned'} : {})});
+      ...(probe ? {send_page_view:false} : {}),
+      ...(pageId ? {client_id:crypto.randomUUID()} : {})});
     const send = gameEvents(gtag,platform);
     if (probe) {
       tag.onerror = () => { ga = 'script blocked'; show(); };
       tag.onload = () => { if (ga === 'waiting') ga = 'script loaded'; show(); };
       send('telemetry_test',{kind:'launch_check'});
+      gtag('get',analytics,'client_id',value=>{ client = value ? 'ready' : 'absent'; show(); });
+      setTimeout(() => {
+        runtime = window.dataLayer.push === Array.prototype.push ? 'queue only' : 'active';
+        show();
+      }, 3500);
       const observer = new PerformanceObserver(list => {
         for (const entry of list.getEntries()) {
           const url = new URL(entry.name);
-          if (!url.hostname.endsWith('.google-analytics.com') || url.pathname !== '/g/collect') continue;
+          if (!url.hostname.endsWith('.google-analytics.com') && !url.hostname.endsWith('.analytics.google.com')) continue;
           if (url.searchParams.get('tid') !== analytics || url.searchParams.get('en') !== 'telemetry_test') {
             ga = 'collection request without matching event in URL';
             show();
