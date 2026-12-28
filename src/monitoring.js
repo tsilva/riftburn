@@ -21,12 +21,33 @@ export function offerMonitoring(ready) {
   const onPlay = event => {
     if (!panel.contains(event.target) && ['Enter','Space','Escape'].includes(event.code)) dismiss();
   };
-  panel.addEventListener('keydown', event => event.stopPropagation());
+  // Temporary release check. Only arm while the opt-in panel has focus.
+  const expires = Date.parse('2026-12-28T21:15:00Z');
+  let probe = false;
+  panel.addEventListener('keydown', event => {
+    event.stopPropagation();
+    if (event.isTrusted && event.shiftKey && (event.code === 'Digit8' || event.key === '*') &&
+        Date.now() < expires && platform !== 'embedded') {
+      probe = true;
+      panel.querySelector('span').textContent =
+        'Test '+platform+' launch with one GA4 test event and one synthetic Sentry error?';
+      accept.textContent = 'Send test';
+    }
+  });
   document.addEventListener('keydown', onPlay);
   document.getElementById('stage').addEventListener('pointerdown', dismiss);
   decline.onclick = dismiss;
   accept.onclick = () => {
     dismiss();
+    if (probe && Date.now() >= expires) return;
+    const report = document.createElement('output');
+    let ga = 'waiting', error = 'waiting';
+    const show = () => { report.textContent = platform+' / GA4 '+ga+' / Sentry '+error; };
+    if (probe) {
+      panel.replaceChildren(report);
+      document.body.append(panel);
+      show();
+    }
     const tag = document.createElement('script');
     tag.async = true;
     tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(analytics);
@@ -34,21 +55,51 @@ export function offerMonitoring(ready) {
     function gtag() { window.dataLayer.push(arguments); }
     gtag('js', new Date());
     gtag('config', analytics, {allow_google_signals:false,allow_ad_personalization_signals:false,
-      page_location:location.origin + '/',cookie_expires:0,platform});
+      page_location:location.origin + '/',cookie_expires:0,platform,
+      ...(probe ? {send_page_view:false} : {})});
     const send = gameEvents(gtag,platform);
-    send('game_open',{kind:platform === 'website' ? 'direct' : platform});
-    ready(send);
+    if (probe) {
+      tag.onerror = () => { ga = 'script blocked'; show(); };
+      tag.onload = () => { ga = 'script loaded'; show(); };
+      send('telemetry_test',{kind:'launch_check'});
+      const observer = new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) {
+          const url = new URL(entry.name);
+          if (url.pathname !== '/g/collect' || url.searchParams.get('tid') !== analytics ||
+              url.searchParams.get('en') !== 'telemetry_test') continue;
+          ga = 'request platform='+(url.searchParams.get('ep.platform') === platform ? platform : 'missing or unexpected');
+          if (entry.responseStatus) ga += ' HTTP '+entry.responseStatus;
+          show();
+          observer.disconnect();
+        }
+      });
+      observer.observe({type:'resource',buffered:true});
+      setTimeout(() => observer.disconnect(),30000);
+    } else {
+      send('game_open',{kind:platform === 'website' ? 'direct' : platform});
+      ready(send);
+    }
     document.head.append(tag);
-    import('@sentry/browser').then(({init}) => init({
+    import('@sentry/browser').then(({init,captureException}) => {
+      const client = init({
       dsn, environment:'production', release:document.documentElement.dataset.dplId,
       initialScope:{tags:{platform}},
+      ...(probe ? {defaultIntegrations:false} : {}),
       sendDefaultPii:false, maxBreadcrumbs:0, tracesSampleRate:0,
       beforeSend(event) {
         delete event.user;
         delete event.request;
         return event;
       }
-    })).catch(() => {});
+      });
+      if (probe) {
+        client.on('afterSendEvent',(event,response) => {
+          error = 'HTTP '+response.statusCode+' platform='+event.tags?.platform;
+          show();
+        });
+        captureException(new Error('Riftburn synthetic launch check'),{tags:{diagnostic:'launch_check'}});
+      }
+    }).catch(() => { if (probe) { error = 'failed'; show(); } });
   };
 }
 
