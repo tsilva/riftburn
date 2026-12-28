@@ -21,34 +21,12 @@ export function offerMonitoring(ready) {
   const onPlay = event => {
     if (!panel.contains(event.target) && ['Enter','Space','Escape'].includes(event.code)) dismiss();
   };
-  // Temporary release check. Only arm while the opt-in panel has focus.
-  const expires = Date.parse('2026-12-28T21:15:00Z');
-  let probe = false, pageId = false;
-  panel.addEventListener('keydown', event => {
-    event.stopPropagation();
-    if (event.isTrusted && event.shiftKey && ['Digit8','Digit9'].includes(event.code) &&
-        Date.now() < expires && platform === 'itch') {
-      probe = true;
-      pageId = event.code === 'Digit8';
-      panel.querySelector('span').textContent =
-        'Test '+platform+' launch with one GA4 test event using '+(pageId ? 'a random per-page ID?' : 'the default ID?');
-      accept.textContent = 'Send test';
-    }
-  });
+  panel.addEventListener('keydown', event => event.stopPropagation());
   document.addEventListener('keydown', onPlay);
   document.getElementById('stage').addEventListener('pointerdown', dismiss);
   decline.onclick = dismiss;
   accept.onclick = () => {
     dismiss();
-    if (probe && Date.now() >= expires) return;
-    const report = document.createElement('output');
-    let ga = 'waiting', client = 'pending', runtime = 'pending';
-    const show = () => { report.textContent = platform+' / GA4 '+ga+' / client '+client+' / tag '+runtime+' / '+document.visibilityState; };
-    if (probe) {
-      panel.replaceChildren(report);
-      document.body.append(panel);
-      show();
-    }
     const tag = document.createElement('script');
     tag.async = true;
     tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(analytics);
@@ -56,42 +34,11 @@ export function offerMonitoring(ready) {
     function gtag() { window.dataLayer.push(arguments); }
     gtag('js', new Date());
     gtag('config', analytics, {allow_google_signals:false,allow_ad_personalization_signals:false,
-      page_location:location.origin + '/',cookie_expires:0,platform,
-      ...(probe ? {send_page_view:false} : {}),
-      ...(pageId ? {client_id:crypto.randomUUID()} : {})});
+      page_location:location.origin + '/',cookie_expires:0,platform});
     const send = gameEvents(gtag,platform);
-    if (probe) {
-      tag.onerror = () => { ga = 'script blocked'; show(); };
-      tag.onload = () => { if (ga === 'waiting') ga = 'script loaded'; show(); };
-      send('telemetry_test',{kind:'launch_check'});
-      gtag('get',analytics,'client_id',value=>{ client = value ? 'ready' : 'absent'; show(); });
-      setTimeout(() => {
-        runtime = window.dataLayer.push === Array.prototype.push ? 'queue only' : 'active';
-        show();
-      }, 3500);
-      const observer = new PerformanceObserver(list => {
-        for (const entry of list.getEntries()) {
-          const url = new URL(entry.name);
-          if (!url.hostname.endsWith('.google-analytics.com') && !url.hostname.endsWith('.analytics.google.com')) continue;
-          if (url.searchParams.get('tid') !== analytics || url.searchParams.get('en') !== 'telemetry_test') {
-            ga = 'collection request without matching event in URL';
-            show();
-            continue;
-          }
-          ga = 'request platform='+(url.searchParams.get('ep.platform') === platform ? platform : 'missing or unexpected');
-          if (entry.responseStatus) ga += ' HTTP '+entry.responseStatus;
-          show();
-          observer.disconnect();
-        }
-      });
-      observer.observe({type:'resource',buffered:true});
-      setTimeout(() => observer.disconnect(),30000);
-    } else {
-      send('game_open',{kind:platform === 'website' ? 'direct' : platform});
-      ready(send);
-    }
+    send('game_open',{kind:platform === 'website' ? 'direct' : platform});
+    ready(send);
     document.head.append(tag);
-    if (probe) return;
     import('@sentry/browser').then(({init}) => init({
       dsn, environment:'production', release:document.documentElement.dataset.dplId,
       initialScope:{tags:{platform}},
