@@ -652,7 +652,7 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
- ${source.slice(source.indexOf('function projectRocketBurst('),source.indexOf('function projectZone('))}
+ ${source.slice(source.indexOf('function projectRocketBurst('),source.indexOf('const laneFlash='))}
  startMatch();
  const items={fireball:Array.from({length:11},()=>({})),nozzle:Array(8).fill({})};
  const origin={x:4.4,y:3.75,z:.54};
@@ -708,9 +708,55 @@ require('./simulation.cjs')(`
 `);
 
 require('./simulation.cjs')(`
+ ${source.slice(source.indexOf('function floorArc('),source.indexOf('function projectRocketBurst('))}
+ ${source.slice(source.indexOf('const laneFlash='),source.indexOf('function projectTorch('))}
+ startMatch(5);
+ const viewTime=1,items={sun:Array(8).fill('sun'),fireball:Array(11).fill('fire')};
+ const actor={x:27.5,y:28.5,z:ground(27.5,28.5),angle:0};
+ const mark={...actor,x:31.5,kind:'the-astronomer',fromX:actor.x,fromY:actor.y};
+ let shots=[];
+ function sprite(p,z,size,img,options){
+  assert(img&&options.jet&&options.bodyAlpha>0&&options.bodyAlpha<=1);
+  shots.push({...p,z,size,img})
+ }
+ const segment=(last,x,y,z)=>({x,y,z});
+ for(const compact of [false,true]){
+  function sweep(age){
+   shots=[];
+   actor.strike={kind:'pendulum',age};
+   projectStrike(actor,segment,sprite,compact);
+   return shots.find(q=>q.img==='sun'&&q.size>.5)
+  }
+  sweep(-.001);assert(!shots.length);
+  assert(sweep(0).y<actor.y-2);
+  assert(shots.some(q=>q.img==='fire'&&q.y>actor.y+2),'Both edges flare on contact');
+  assert(abs(sweep(.16).y-actor.y)<1e-6);
+  assert(sweep(.29).y>actor.y+1.6);
+  const clear=sight;
+  sight=(p,q,h)=>{assert.equal(h,.35);return q.x<=p.x+1};
+  assert(!sweep(.16));assert(shots.every(q=>q.x<=actor.x+1));
+  sight=clear;
+  function lanes(age){
+   clock=10+age;shots=[];
+   zones=age<.65?[{...mark,age}]:[];
+   projectZones(segment,sprite,compact);
+   return [...new Set(shots.map(q=>round((q.y-mark.y)*10)))].sort((a,b)=>a-b)
+  }
+  assert.deepEqual(lanes(-.01),[]);
+  for(const age of [0,.28])assert.deepEqual(lanes(age),[-12,12]);
+  assert.deepEqual(lanes(.52),[]);
+  assert.deepEqual(lanes(.55),[0]);
+  assert.deepEqual(lanes(.83),[0]);
+  assert.deepEqual(lanes(.96),[]);
+  assert(!meridianFlare)
+ }
+ console.log('Meridian impacts match the fan and both lane strikes at full and reduced detail')
+`);
+
+require('./simulation.cjs')(`
  ${require('node:fs').readFileSync('src/power-effects.js','utf8').replace('export ','')}
  ${source.slice(source.indexOf('function floorArc('),source.indexOf('function projectRocketBurst('))}
- ${source.slice(source.indexOf('function projectZone('),source.indexOf('function projectStrike('))}
+ ${source.slice(source.indexOf('const laneFlash='),source.indexOf('function projectStrike('))}
  const powerArt=createPowerEffects((width,height)=>({canvas:{width,height},fillRect(){}}),powers,{chargeTrack});
  {
   // Forward warnings repeat the same moving pattern in four palettes.

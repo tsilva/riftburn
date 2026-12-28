@@ -165,7 +165,7 @@ In solo and online play, enemies go after a visible player whose spawn shield is
   - **Piston** raises both arms and pounds the floor. Jump as the orange ring reaches you.
   - **Striker** punches straight ahead with a heavy die. Sidestep the gold track, then fire during recovery.
   - **Tine** lowers its antlers and marks a single cyan track. Sidestep the track before the horns strike, then fire during recovery.
-  - **Pendulum** swings its chain low across a 120° arc. Jump as the hourglass empties or back out of its 2.4-meter reach.
+  - **Pendulum** swings its chain low across a 120° arc. Jump as the hourglass empties or back out of its 2.4-meter reach. The whole marked area hits when it flashes. The sweeping sparks that follow are harmless.
 - **Skirmisher (3)** closes to within four meters and sidesteps after firing. Each map has a different attack.
   - **Cantor** plays a double note and sends expanding red rings toward you. Strafe as soon as the first ring appears. The whole area inside that ring can hit you once. The smaller rings are echoes.
   - **Mirror** holds still and aims a dotted purple line. Step sideways while the purple circle shrinks. After 0.7 seconds, the laser fires along the original line.
@@ -186,7 +186,7 @@ In solo and online play, enemies go after a visible player whose spawn shield is
   - **Foreman** spins up a rotary cannon. Sidestep during the spin or get behind cover. The burst stays on its original line. When **Artillery Barrage** starts, keep moving out of the four red mortar circles.
   - **Mintmaster** fires three red-hot spinning blades in a fan. When circles appear in front of and behind you, strafe sideways. Both iron presses slam down at once.
   - **The Widow** fires two seeds that hook inward. Move off their crossing point. When she marks your feet, keep running. She plants a second mark half a second later and both burst together.
-  - **The Astronomer** fires paired bolts. When two gold lines appear, stay between them. The outer strips strike after 0.9 seconds. Cross a spent strip in the next 0.55 seconds to dodge the center strike.
+  - **The Astronomer** fires paired bolts. When two gold lines appear, stay between them. Both outer strips erupt after 0.9 seconds. Step into either strip as soon as it flashes, even while the flames fade. The center strikes 0.55 seconds later.
 
 Swarm patrols climb the upper decks even when they lose sight of you. Watch the ledges. Swarm enemies can jump up 0.72 m, chargers 1.44 m, skirmishers 2.16 m and hunters 3.6 m. They need a clear takeoff and landing. Gunships can fly over cover.
 

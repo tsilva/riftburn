@@ -1544,6 +1544,19 @@ require('./simulation.cjs')(`
   assert(arena.receive('pilot',snapshot));
   assert.equal(players[1].strike?.kind,p.strike?.kind);
   assert.equal(zones.length,snapshot.zones.length);
+  if(id===5&&special){
+   // The center has its own release. Repeated snapshots and fading
+   // flames must not replay either sound.
+   const playZone=zoneSound,beats=[];
+   zoneSound=o=>beats.push(o.age);
+   const start=snapshot.t-snapshot.zones[0][2];
+   for(const age of [-.25,-.05,.01,.06,.26,.46,.54,.56,.56,.61]){
+    snapshot.t=quant(start+age);snapshot.zones[0][2]=age;
+    assert(arena.receive('pilot',snapshot))
+   }
+   zoneSound=playZone;
+   assert.deepEqual(beats,[.01,.56])
+  }
   for(const [index,kind,wing] of snapshot.shapes){
    assert.equal(orbs[index].shape,shotKinds[kind]);assert.equal(orbs[index].wing,wing)
   }

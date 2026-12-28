@@ -742,6 +742,7 @@ function lightCombat(m,heights){
   }
   if(p.strike&&!p.dead){
    const {kind,age}=p.strike;
+   if(kind==='pendulum'&&age>=0)add(p,amber,210*(1-age/attacks.pendulum[1]),p.z+.35);
    if(kind==='wick'||kind==='bellows'||kind==='piston')add(p,ember,age<0?88:148,p.z+.4)
   }
   if(!(p.burst>0)||p.dead||melee(p))continue;
@@ -1259,7 +1260,7 @@ let smirk=0,pain=0;
 
 let invitation=null,unavailableReason='ARENA UNAVAILABLE';
 const rocketRadius=2.65,rocketBurstTime=.44;
-let rocketBursts=[];
+let rocketBursts=[],meridianFlare;
 let room=null,suit=0,jumpSeq=0,roundId=0,secondsLeft=roundSeconds,nextIn=0,champion=null;
 let activity=[];
 const signals='ASH ONYX ION ECHO LYNX BOLT NEON DUSK RUNE WOLF MOTH FLUX KITE APEX VEX ROOK ZINC FANG DASH EMBER TIDE DART JET JOLT MOSS JINX HALO GLINT FINCH HAZE VIPER SPARK TALON LUNA FUSE GHOST BLAZE AXIS DRIFT TUSK SLATE VALE OXIDE CIRCA VOLT ORBIT SPIRE FROST'.split(' ');
@@ -2613,12 +2614,14 @@ const arena={
     else d.t=1; // Hide additional pickups until the server sends them.
   }
   if(!first&&!wait&&!ended&&elapsed>0&&elapsed<=.25){
-   for(const o of pending)if(o.age>=0&&o.age<elapsed)zoneSound(o,local)
+   for(const o of pending){
+    if(o.age>=0&&o.age<elapsed||o.kind==='the-astronomer'&&o.age>=.55&&o.age<.55+elapsed)zoneSound(o,local)
+   }
   }
   zones=pending;
   const previousShots=orbs;
   orbs=s.o.map(([i,x,y,z,vx,vy,vz,t],j)=>({gun:bolts.includes(j)?1:2,...styles[j],wave:waves.includes(j),owner:bySlot(i),x,y,z,vx,vy,vz,t})).filter(o=>o.owner);
-  if(first||wait||ended)rocketBursts=[];
+  if(first||wait||ended){rocketBursts=[];meridianFlare=null}
   else if(elapsed>0&&s.rocketBursts){
    for(const [at,x,y,z,vx,vy,vz] of s.rocketBursts){
     if(at>previousTime)rocketImpact({x,y,z,vx,vy,vz},at)
@@ -2956,7 +2959,7 @@ function spawn(p,start,population=populationSize()){
  }
 }
 function preparePlayer(id,avatar){
- lostLife();powerDrop=null;
+ lostLife();powerDrop=null;meridianFlare=null;
  activateMap(id);enemyDrops=[];nextIn=0;champion=null;secondsLeft=roundSeconds;
  suit=avatar??floor(rand()*4);
  clock=0;feed=[];orbs=[];rocketBursts=[];zones=[];rails=[];particles=[];corpses=[];bloodArt?.clear();winner=null;
@@ -5575,6 +5578,24 @@ function projectRocketBurst(o,segment,project,compact){
   if(sight(origin,p,0))project(p,p.z,core*(.34+.055*(i%4)),items.fireball[min(10,frame+i%3)],{jet:true})
  }
 }
+// Let the center fire burn out after the last snapshot of the strike.
+// The arena still retires the damage zone 100 ms after the center hits.
+const laneFlash=.4;
+function projectZones(segment,project,compact){
+ let active;
+ for(const o of zones){
+  if(o.kind==='the-astronomer'&&o.age>=0)active=o;
+  projectZone(o,segment,project,compact)
+ }
+ if(active){
+  if(meridianFlare?.zone!==active)meridianFlare={zone:active,start:clock-active.age};
+  return
+ }
+ if(!meridianFlare)return;
+ const age=clock-meridianFlare.start;
+ if(age<hazards['the-astronomer'].duration-.001||age>=.55+laneFlash)meridianFlare=null;
+ else projectZone({...meridianFlare.zone,age},segment,project,compact)
+}
 function projectZone(o,segment,project,compact){
  const {kind,age,x,y,z}=o,rule=hazards[kind],n=compact?16:32;
  if(kind==='piston')return powerArt.projectStomp(o,rule,segment,project,compact,sight);
@@ -5585,16 +5606,21 @@ function projectZone(o,segment,project,compact){
   const a=meridianAngle(o),dx=cos(a),dy=sin(a);
   for(const offset of [-1.2,0,1.2]){
    const phase=offset?age:age-.55;
-   if(phase<-.9||phase>=.1||!offset&&age<0)continue;
+   if(phase<-.9||phase>=laneFlash||!offset&&age<0)continue;
    const color=phase>=0?'#fffbd9':phase>-.19?'#ff6020':'#ffb52e';
-   for(const edge of phase<0?[-.25,.25]:[-.25,0,.25]){
+   const fade=clamp(1-phase/laneFlash);
+   for(const edge of phase<0?[-.25,.25]:[0]){
     let last;
     for(let i=0;i<=24;i++){
      const along=i*.25-3,b=offset+edge;
      const pt={x:x+along*dx-b*dy,y:y+along*dy+b*dx,z};
      if(pt.x<0||pt.y<0||pt.x>=N||pt.y>=N||!sight(o,pt,.1)||abs(surfaceZ(pt.x,pt.y,activeLevel,z)-z)>.18){last=null;continue}
-     last=segment(last,pt.x,pt.y,z+.025,color,phase>=0?.16:.04,1);
-     if(!edge&&phase>=0&&i%2===0)project(pt,z+.64,1.28,items.fireball[floor(phase*70)+i%3],{jet:true})
+     last=segment(last,pt.x,pt.y,z+.025,color,phase>=0?.16:.04,fade);
+     if(phase>=0&&i%2===0){
+      // The entire strip hits together. Stagger the rising embers only.
+      const frame=min(10,1+floor(phase*23)+(i/2)%2);
+      project(pt,z+.42+.52*phase,1.18,items.fireball[frame],{jet:true,bodyAlpha:min(1,fade*3)})
+     }
     }
    }
   }
@@ -5650,15 +5676,29 @@ function projectZone(o,segment,project,compact){
 function projectStrike(p,segment,project,compact){
  const {kind,age}=p.strike;
  if(kind==='pendulum'){
-  const sweep=TAU/3;
-  floorArc(p,2.4,p.angle-sweep/2,sweep,'#ffb632',.042,segment,24);
-  if(age>=0){
-   const a=p.angle+sweep*(age/attacks.pendulum[1]-.5);
-   const end={x:p.x+2.4*cos(a),y:p.y+2.4*sin(a)};
-   const start=segment(null,p.x,p.y,p.z+.66,'#ffca50',.04,1);
-   segment(start,end.x,end.y,p.z+.35,'#ffca50',.04,1);
-   project(end,p.z+.35,.36,items.sun[floor(viewTime*16)&7])
+  const sweep=TAU/3,start=p.angle-sweep/2;
+  if(age<0){floorArc(p,2.4,start,sweep,'#ffb632',.042,segment,24);return}
+  // The painted chain already swings across the chest. Send a low
+  // flash across the entire fan on contact and follow it with a hot arc.
+  const t=clamp(age/attacks.pendulum[1]),fade=1-t*t;
+  const at=(a,r)=>({x:p.x+r*cos(a),y:p.y+r*sin(a),z:p.z});
+  const steps=compact?16:24,angle=start+sweep*t;
+  for(const r of [.85,1.6,2.4]){
+   let last;
+   for(let i=0;i<=steps;i++){
+    const a=start+sweep*i/steps,q=at(a,r);
+    if(!sight(p,q,.35)){last=null;continue}
+    const arc=max(1-t*2,1-abs(a-angle)*1.6);
+    if(arc<=0){last=null;continue}
+    last=segment(last,q.x,q.y,p.z+.35,'#ff781b',.08,fade*arc,'#fff9a4');
+    if(i%(r===2.4?2:4)===0){
+     const frame=min(10,2+floor(8*t)+(i>>1)%2);
+     project(q,p.z+.31+.16*t,r===2.4?.68:.34,items.fireball[frame],{jet:true,bodyAlpha:fade*arc})
+    }
+   }
   }
+  const end=at(angle,2.4);
+  if(sight(p,end,.35))project(end,p.z+.35,.65,items.sun[floor(viewTime*16)&7],{jet:true,bodyAlpha:fade});
   return
  }
  if(kind!=='tine'&&kind!=='piston'&&kind!=='tusk'&&kind!=='bellows')return;
@@ -6734,7 +6774,7 @@ function renderView(m,look,quality,preparedCells,preview){
  for(const p of players)if(!p.dead){
   if(p.strike)projectStrike(p,warningLine,project,quality<.4)
  }
- for(const o of zones)projectZone(o,warningLine,project,quality<.4);
+ projectZones(warningLine,project,quality<.4);
  for(const o of rocketBursts)projectRocketBurst(o,segment,project,quality<.4);
  for(const o of orbs){
   if(o.wave)powerArt.projectWave(o,segment,quality<.4,botRoles[veilId],waveRadius(o));
