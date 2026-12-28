@@ -9053,5 +9053,5 @@ function animate(time){
 }
 requestAnimationFrame(animate);
 
-if (import.meta.env.PROD) offerMonitoring(send=>{track=send;track('game_open',{kind:'direct'})});
+if (import.meta.env.PROD) offerMonitoring(send=>{track=send});
 }

@@ -23,6 +23,28 @@ Wrapper-only changes do not need a website or arena deployment.
 CI only packages the wrapper. Changing visibility or replacing a public
 upload requires separate release authorization.
 
+### Launch platform
+
+The wrapper loads `https://riftburn.tsilva.eu/#platform=itch`. The fragment
+stays in the browser, so the CDN still receives a request for `/`. Keep the
+no-referrer policy. The game records the launch context once per page,
+before room links can change the fragment. Only players who select **Allow**
+send a `platform` value to GA4 and Sentry.
+
+| Value | Launch |
+| --- | --- |
+| `website` | Direct visit, including a room invitation |
+| `itch` | Embedded game with the exact itch.io marker |
+| `embedded` | Other frames, including the previous unmarked wrapper |
+
+For rollout, promote the website and replace the old itch.io ZIP with the
+matching CI artifact. In GA4, register **Launch platform** as an
+[event-scoped custom dimension](https://support.google.com/analytics/answer/14239696)
+for the parameter `platform`. The built-in Platform dimension reports Web
+for both paths. In Sentry, filter by `tags[platform]:itch` or
+`tags[platform]:website`. The label describes how the page opened and
+must never be used for authorization.
+
 ## Website release
 
 The pinned broker reads `VERCEL_TOKEN` through GitHub OIDC from the isolated

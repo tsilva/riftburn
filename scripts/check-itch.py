@@ -35,8 +35,8 @@ def check(source):
     if len(page.frames) != 1:
         raise ValueError("Expected one game frame")
     frame = page.frames[0]
-    if frame.get("src") != ORIGIN + "/" or "srcdoc" in frame or not frame.get("title"):
-        raise ValueError("Expected a named frame loading the production homepage")
+    if frame.get("src") != ORIGIN + "/#platform=itch" or "srcdoc" in frame or not frame.get("title"):
+        raise ValueError("Expected a named frame loading the production homepage with the itch marker")
     if frame.get("referrerpolicy") != "no-referrer" or "allowfullscreen" not in frame:
         raise ValueError("Missing referrer protection or fullscreen support")
     permissions = {item.strip() for item in frame.get("allow", "").split(";")}

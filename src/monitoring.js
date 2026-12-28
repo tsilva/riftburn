@@ -4,6 +4,9 @@ export function offerMonitoring(ready) {
   const dsn = import.meta.env.VITE_SENTRY_DSN;
   if (location.origin !== 'https://riftburn.tsilva.eu' || !analytics || !dsn ||
       navigator.globalPrivacyControl || navigator.doNotTrack === '1') return;
+  // Capture the launch context once, before a room invite can replace the fragment.
+  const platform = window === window.top ? 'website' :
+    location.hash === '#platform=itch' ? 'itch' : 'embedded';
   const panel = document.createElement('aside');
   panel.setAttribute('aria-label','Optional diagnostics');
   panel.innerHTML = '<span>Allow Google Analytics for play and next-day returns, and Sentry error reports this session?</span>' +
@@ -31,11 +34,14 @@ export function offerMonitoring(ready) {
     function gtag() { window.dataLayer.push(arguments); }
     gtag('js', new Date());
     gtag('config', analytics, {allow_google_signals:false,allow_ad_personalization_signals:false,
-      page_location:location.origin + '/',cookie_expires:0});
-    ready(gameEvents(gtag));
+      page_location:location.origin + '/',cookie_expires:0,platform});
+    const send = gameEvents(gtag,platform);
+    send('game_open',{kind:platform === 'website' ? 'direct' : platform});
+    ready(send);
     document.head.append(tag);
     import('@sentry/browser').then(({init}) => init({
       dsn, environment:'production', release:document.documentElement.dataset.dplId,
+      initialScope:{tags:{platform}},
       sendDefaultPii:false, maxBreadcrumbs:0, tracesSampleRate:0,
       beforeSend(event) {
         delete event.user;
@@ -48,10 +54,10 @@ export function offerMonitoring(ready) {
 
 // Only the opt-in handler wires this to the analytics queue. Never forward
 // arbitrary properties from a game object, URL or share payload.
-export function gameEvents(gtag,now=Date.now){
+export function gameEvents(gtag,platform,now=Date.now){
   let started=false;
   return (event,{mode,kind}={})=>{
-    const params=mode?{mode}:{kind};
+    const params=mode?{mode,platform}:{kind,platform};
     gtag('event',event,params);
     if(event!=='match_start'||started)return;
     started=true;
@@ -60,8 +66,8 @@ export function gameEvents(gtag,now=Date.now){
       const key='riftburn.consentDay';
       const day=Math.floor(now()/86400000);
       const previous=Number(localStorage.getItem(key));
-      if(day-previous===1)gtag('event','next_day_return');
-      if(day!==previous)gtag('event','player_day');
+      if(day-previous===1)gtag('event','next_day_return',{platform});
+      if(day!==previous)gtag('event','player_day',{platform});
       localStorage.setItem(key,String(day))
     }catch{ /* Storage can be disabled. */ }
   }
