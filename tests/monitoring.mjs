@@ -23,23 +23,22 @@ test('only seated players receive the round and completion fires once',()=>{
   `)
 });
 
-// Exercise the real consent handler with local stand-ins for Vite and both SDKs.
+// Exercise the production startup with local stand-ins for Vite and both SDKs.
 const monitoring=readFileSync('src/monitoring.js','utf8').replaceAll('export ','')
   .replaceAll('import.meta.env','env')
   .replace("import('@sentry/browser')","Promise.resolve(sentry)");
-function launch({embedded=false,hash='',navigator={}}={}){
-  const window={},stage=new EventTarget(),panel=new EventTarget(),buttons=[{},{}];
+function launch({embedded=false,hash='',navigator={},origin='https://riftburn.tsilva.eu',showcase=false}={}){
+  const window={};
   window.top=embedded?{}:window;
-  const location={origin:'https://riftburn.tsilva.eu',hash};
-  const result={window,location,stage,buttons};
-  Object.assign(panel,{setAttribute(){},querySelectorAll:()=>buttons,remove(){result.visible=false}});
-  const document=Object.assign(new EventTarget(),{
-    createElement:name=>name==='aside'?panel:{},getElementById:()=>stage,
+  const location={origin,hash};
+  const result={window,location};
+  const document={
+    createElement(name){assert.equal(name,'script');return {}},
     documentElement:{dataset:{dplId:'fixture'}},
-    body:{append(){result.visible=true}},head:{append(tag){result.script=tag}}
-  });
-  runInNewContext(monitoring+'\nofferMonitoring(ready)',{
-    window,location,navigator,document,ready:send=>{result.send=send},
+    head:{append(tag){assert(!result.script);result.script=tag}}
+  };
+  result.send=runInNewContext(monitoring+'\nstartMonitoring(showcase)',{
+    window,location,navigator,document,showcase,
     env:{VITE_GA_MEASUREMENT_ID:'G-TEST',VITE_SENTRY_DSN:'fixture'},
     sentry:{init:options=>{result.sentry=options}}
   });
@@ -55,10 +54,8 @@ test('GA4 and Sentry agree on the launch platform across room changes',async()=>
     [true,'','embedded'],[true,'#platform=itch&code=PRIVATE','embedded']
   ]){
     const page=launch({embedded,hash});
-    assert(page.visible);
-    assert(!page.window.dataLayer&&!page.sentry&&!page.script);
+    assert.equal(page.script.src,'https://www.googletagmanager.com/gtag/js?id=G-TEST');
     page.location.hash='#room/PRIVATE';
-    page.buttons[1].onclick();
     await Promise.resolve();
     page.send('match_start',{mode:'arena',platform:'PRIVATE'});
     page.send('match_complete',{mode:'arena'});
@@ -76,18 +73,32 @@ test('GA4 and Sentry agree on the launch platform across room changes',async()=>
   }
 });
 
-test('embedded play leaves both services off without explicit consent',async()=>{
-  for(const [navigator,action] of [[{globalPrivacyControl:true}],[{doNotTrack:'1'}],[{},'decline'],[{},'play']]){
-    const page=launch({embedded:true,hash:'#platform=itch',navigator});
-    assert.equal(!!page.visible,!!action);
-    if(action==='decline')page.buttons[0].onclick();
-    if(action==='play')page.stage.dispatchEvent(new Event('pointerdown'));
+test('hosted monitoring starts without interaction even with browser privacy signals',async()=>{
+  for(const navigator of [{globalPrivacyControl:true},{doNotTrack:'1'}]){
+    const page=launch({navigator});
     await Promise.resolve();
-    assert(!page.visible&&!page.script&&!page.window.dataLayer&&!page.sentry&&!page.send)
+    assert.equal(page.window.dataLayer[2][1],'game_open');
+    assert.equal(page.sentry.dsn,'fixture');
+    assert.equal(page.sentry.sendDefaultPii,false)
   }
 });
 
-test('opt-in play events omit identifiable fields and count a returning day once',async t=>{
+test('mobile preview initializes both services without counting a game open',async()=>{
+  const page=launch({showcase:true});
+  await Promise.resolve();
+  assert.deepEqual(Array.from(page.window.dataLayer,args=>args[0]),['js','config']);
+  assert(page.script&&page.sentry)
+});
+
+test('other origins never start monitoring',async()=>{
+  for(const origin of ['http://localhost','https://preview.example','null']){
+    const page=launch({origin});
+    await Promise.resolve();
+    assert(!page.script&&!page.window.dataLayer&&!page.sentry&&!page.send)
+  }
+});
+
+test('play events omit identifiable fields and count a returning day once',async t=>{
   const {gameEvents}=await import('../src/monitoring.js');
   const storage=new Map(),events=[];
   const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage');

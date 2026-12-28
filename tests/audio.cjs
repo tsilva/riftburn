@@ -40,7 +40,8 @@ simulate(`
   createGain:()=>({gain:{},connect(){}}),
   createBufferSource:()=>({connect(){},start(){events.push(this)},stop(){this.stopped=true}})};
  ${source.slice(source.indexOf('const voices=new Map()'),source.indexOf('function loadSamples('))}
- ${source.slice(source.indexOf('let track=()=>'),source.indexOf('const sparks=Array.from'))}
+ const track=()=>{};
+ ${source.slice(source.indexOf('let completed=false,countdownAudio;'),source.indexOf('const sparks=Array.from'))}
  countdownAudio=Promise.resolve();
  for(const title of [...endings,'TIME 1'])voices.set(title,{title,duration:1});
  startMatch();room={ready:true};
@@ -343,7 +344,7 @@ simulate(`
 `);
 
 simulate(mixer+`
- ${source.slice(end,source.indexOf('let track=()=>'))}
+ ${source.slice(end,source.indexOf('let completed=false,countdownAudio;'))}
  function updateScore(){}
  function browsing(){return false}
  loadEffects({bakeSpatialSounds,createEnemyAudio,recordings,calls:{},samples:{},forgeShot});
@@ -407,7 +408,7 @@ for(const blocked of [false,true])simulate(`
   if(name==='click'){assert(options.capture);click=fn}
  };
  ${source.slice(source.indexOf('function audioInit()'),source.indexOf('const soundBank='))}
- ${source.slice(source.indexOf('let chargingTone;'),source.indexOf('let track=()=>'))}
+ ${source.slice(source.indexOf('let chargingTone;'),source.indexOf('let completed=false,countdownAudio;'))}
  ${source.slice(source.indexOf('function browsing()'),source.indexOf('function change(delta)'))}
  function updateScore(context,bus,level,id){last=[level,id]}
  function check(level,id){music();assert.deepEqual(last,[level,id])}
@@ -815,7 +816,7 @@ simulate(mixer+`
 `);
 
 simulate(mixer+`
- ${source.slice(end,source.indexOf('let track=()=>'))}
+ ${source.slice(end,source.indexOf('let completed=false,countdownAudio;'))}
  let score;
  function updateScore(context,output,volume,id){score=volume}
  function browsing(){return false}

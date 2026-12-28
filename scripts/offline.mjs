@@ -108,8 +108,8 @@ const code = read('src/game.js')
     .replace("export {badgeAnchor,badgeBoxes,badgeLoadout,markerOpacity,traceSprite} from './badges.js';", () => read('src/badges.js'))
     .replace("export {launchArt} from './launch-art.js';", () => read('src/launch-art.js'))
     .replaceAll('export ', '')+'\nreturn {renderScale,depthLookup,attackArt,plumeFrames,matchPanel,lightScale,bakeLights,weaponLights,king,animateChamber,relicFrames,createRecapView,createRoundSummary,createBlood,createCathedral,createLava,launchArt,drawCable,createEnemyLighting,combatHints,drawAttackChevron,drawCombatHud,drawMeters,highlightEnemy,bloodSplash,badgeAnchor,badgeBoxes,badgeLoadout,markerOpacity,traceSprite}})())')
-  .replace("import {offerMonitoring} from './monitoring.js';", '')
-  .replace(/^if \(import\.meta\.env\.PROD\) offerMonitoring.*$/m, '')
+  .replace("import {startMonitoring} from './monitoring.js';", '')
+  .replace(/^const track=\(import\.meta\.env\.PROD .*startMonitoring.*$/m, 'const track=()=>{};')
   .replace(/const coverArt=[\s\S]*?\.catch\(\(\)=>\{\}\);/, () => 'cover.src="data:image/webp;base64,' + cover + '";')
   .replace("import('./menu.json')", () => '/* ' + read('public/Freedoom.txt') + '*/\nPromise.resolve({default:' + JSON.stringify(menuSound) + '})');
 assert(code.includes('createScore(offline?media:undefined)'), 'The standalone score needs the in-game media loader');

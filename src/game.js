@@ -9,7 +9,7 @@ import {tintedSprites} from './tinted-sprites.js';
 import {rosterLoader,decodeSheet} from './match-art.js';
 import {matchLoader} from './match-loader.js';
 import {createFrameRecovery} from './frame-recovery.js';
-import {offerMonitoring} from './monitoring.js';
+import {startMonitoring} from './monitoring.js';
 import roster from '../image-assets/avatars/roster.json';
 import {createScore} from './soundtrack.js';
 // FreeDM 0.13.0 audio credits and license are in public/Freedoom.txt.
@@ -25,6 +25,7 @@ else startGame();
 
 function startGame(){
 const showcase=previewMode(window);
+const track=(import.meta.env.PROD ? startMonitoring(showcase) : null) ?? (()=>{});
 const media=async name=>(await import('./media.js')).media(name);
 const screenEl=document.getElementById('screen'),ctx=screenEl.getContext('2d',{alpha:false});
 const cover=document.querySelector('#join img');
@@ -7841,7 +7842,7 @@ function music(){
   updateScore(ac,ac.destination,active&&activeLevel.cells?opts.music*duck:0,layouts[mapId].track)
  }
 }
-let track=()=>{},completed=false,countdownAudio;
+let completed=false,countdownAudio;
 roundEvent=event=>{
  if(event==='start'){
   if(ac)countdownAudio??=import('./countdown.json').then(({default:calls})=>loadVoices(calls))
@@ -9052,6 +9053,4 @@ function animate(time){
  requestAnimationFrame(animate)
 }
 requestAnimationFrame(animate);
-
-if (import.meta.env.PROD) offerMonitoring(send=>{track=send});
 }

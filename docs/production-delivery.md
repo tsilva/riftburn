@@ -28,8 +28,8 @@ upload requires separate release authorization.
 The wrapper loads `https://riftburn.tsilva.eu/#platform=itch`. The fragment
 stays in the browser, so the CDN still receives a request for `/`. Keep the
 no-referrer policy. The game records the launch context once per page,
-before room links can change the fragment. Only players who select **Allow**
-send a `platform` value to GA4 and Sentry.
+before room links can change the fragment. GA4 and Sentry receive a `platform`
+value automatically on the production site.
 
 | Value | Launch |
 | --- | --- |
@@ -514,6 +514,6 @@ response may arrive first.
 
 ## Mobile preview
 
-The public site routes phones and tablets to a preview before starting the game loop, matchmaking, score reads or optional game monitoring. The stats route stays separate. Desktop browsers use the keyboard and mouse menu even in narrow windows. The page rechecks device capabilities on resize and pointer changes. It reloads if the device switches between desktop and mobile, including when enabling device emulation after startup. Changing width or orientation alone keeps the current view. The offline file displays a desktop requirement on mobile and contains no video.
+The public site routes phones and tablets to a preview before starting the game loop, matchmaking or score reads. GA4 and Sentry start on both layouts. The preview records a page view without a `game_open` event. The stats route stays separate. Desktop browsers use the keyboard and mouse menu even in narrow windows. The page rechecks device capabilities on resize and pointer changes. It reloads if the device switches between desktop and mobile, including when enabling device emulation after startup. Changing width or orientation alone keeps the current view. The offline file displays a desktop requirement on mobile and contains no video.
 
 The preview uses the existing cover and wordmark. The poster lives in the lazy showcase module. Only pressing play requests the separate, inline MP4 module through the versioned Vite graph. Keep it below the publisher’s 16 MiB object cap including base64 overhead. Check the fixture, asset receipt and actual mobile playback before releasing. The recording is a scripted offline bot match with a mix of game music and sampled effects. Set the playlist ID in `src/showcase.js` only after verifying all six approved YouTube videos are public. Until then the page makes no YouTube request.

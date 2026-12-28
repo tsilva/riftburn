@@ -26,7 +26,7 @@ Earn one frag for each pilot or monster you eliminate. The pilot with the most f
 
 **Try a Glory Kill.** Shoot a [swarm monster](docs/playing.md#enemy-tiers) once with your starting pistol, **Ghostlight**. When the monster pulses orange, move close and face it. Press **E** when the white brackets appear to finish it and recover up to 25 health.
 
-Choose **No thanks** or start playing to leave [analytics and error reporting](docs/playing.md#online-privacy) off.
+The hosted game and mobile preview start [analytics and error reporting](docs/playing.md#online-privacy) automatically. The offline game includes neither.
 
 [Player guide](docs/playing.md) · [Controls](docs/playing.md#controls) · [Weapons](docs/playing.md#finding-weapons) · [Offline play](docs/playing.md#play-offline) · [Development](docs/playing.md#development)
 
