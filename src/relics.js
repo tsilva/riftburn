@@ -77,6 +77,7 @@ export function relicFrames(theme,sheet,surface){
 // Light the cloth folds, drive the foundry pistons and animate the molten
 // surface at texture resolution. Only the changing tiles get extra frames.
 export function animateChamber({tex,horizon},theme){
+ const {width,pixels}=horizon;
  const frames=Array.from({length:8},(_,i)=>{
   const phase=Math.sin(i*Math.PI/4),tiles={...tex};
   if(!theme){
@@ -121,10 +122,13 @@ export function animateChamber({tex,horizon},theme){
  });
  // Index the teal curtains once. Vary only the original green and blue
  // channels, leaving the skyline, stars and bright snow untouched.
+ // The GPU refreshes this band only. Include the lowest wing tips
+ // as well as the lightning bolt when restoring last frame's sky.
+ const skyBand=theme===0?{start:94,end:338}:theme===1?{start:192,end:338}:null;
  const aurora=[];
  if(theme===1){
-  for(let x=0;x<1536;x++)for(let y=96;y<169;y++){
-   const k=y*1536+x,c=horizon[k],r=c&255,g=(c>>8)&255,b=(c>>16)&255;
+  for(let x=0;x<width;x++)for(let y=skyBand.start;y<skyBand.end;y++){
+   const k=y*width+x,c=pixels[k],r=c&255,g=(c>>8)&255,b=(c>>16)&255;
    if(g>50&&g>r*2&&g>b*.66&&g<240&&b<240)aurora.push(k,c)
   }
  }
@@ -135,24 +139,25 @@ export function animateChamber({tex,horizon},theme){
  function update(tick){
   if(last===tick)return;
   last=tick;
-  while(saved.length){const color=saved.pop();horizon[saved.pop()]=color}
+  while(saved.length){const color=saved.pop();pixels[saved.pop()]=color}
   function dot(x,y,c){
-   const k=y*1536+(x+1536)%1536;
-   saved.push(k,horizon[k]);horizon[k]=c
+   const k=y*2*width+(x+width)%width;
+   saved.push(k,pixels[k],k+width,pixels[k+width]);
+   pixels[k]=pixels[k+width]=c
   }
   if(theme===1){
    let column=-1,light=0;
    for(let i=0;i<aurora.length;i+=2){
-    const k=aurora[i],x=k%1536;
+    const k=aurora[i],x=k%width;
     if(column!==x){
      column=x;
-     light=Math.round(10*Math.sin(x*Math.PI/128+tick*.06))
+     light=Math.round(10*Math.sin(x*12*Math.PI/width+tick*.06))
     }
-    horizon[k]=aurora[i+1]+light*0x010100
+    pixels[k]=aurora[i+1]+light*0x010100
    }
   }else if(!theme){
    for(let j=0;j<18;j++){
-    const x=(j*307+tick*2+j%3*13)%1536,y=158-j%3*4+Math.round(7*Math.sin(tick*.12+j));
+    const x=Math.round((j*307+tick*2+j%3*13)*width/1536)%width,y=158-j%3*4+Math.round(7*Math.sin(tick*.12+j));
     const flap=[-1,0,1,0][(tick+j)%4];
     for(let i=-5;i<=5;i++){
      const v=y+Math.round(flap*Math.abs(i)*.67);
@@ -160,7 +165,7 @@ export function animateChamber({tex,horizon},theme){
     }
    }
    if(tick%107===83)for(let y=47;y<166;y++){
-    const x=320+Math.round(6*Math.sin(y*.19)+2*Math.sin(y*1.7));
+    const x=Math.round((320+6*Math.sin(y*.19)+2*Math.sin(y*1.7))*width/1536);
     dot(x,y,0xffccedff);dot(x+1,y,0xff477dff)
    }
   }
@@ -192,7 +197,7 @@ export function animateChamber({tex,horizon},theme){
    floor[k]=a[i+1]+tint;walls[k]=a[i+2]+tint
   }
  }
- return {frames,update,flicker,pulse}
+ return {frames,update,flicker,pulse,skyBand}
 }
 
 // Short loops near vents and channels, drawn through the actor depth mask.

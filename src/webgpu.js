@@ -17,14 +17,17 @@ async function renderer(device,onPrepare){
  let failure;
  device.onuncapturederror=e=>{failure=e.error};
  device.lost.then(e=>{failure=Error(e.message||'Device lost')});
- context.configure({device,format,alphaMode:'opaque'});
+ context.configure({device,format,alphaMode:'premultiplied'});
+ const sky=document.createElement('canvas'),skyContext=sky.getContext('webgpu');
+ skyContext.configure({device,format,alphaMode:'opaque'});
+ const sampler=device.createSampler({addressModeU:'repeat',magFilter:'linear',minFilter:'linear'});
  const module=device.createShaderModule({code:shader});
  function buffer(data,usage=GPUBufferUsage.STORAGE){
   const b=device.createBuffer({size:data.byteLength,usage:usage|GPUBufferUsage.COPY_DST});
   queue.writeBuffer(b,0,data);
   return b
  }
- const camera=new Float32Array(48),uniform=buffer(camera,GPUBufferUsage.UNIFORM);
+ const camera=new Float32Array(52),uniform=buffer(camera,GPUBufferUsage.UNIFORM);
  let theme,map,bindings,buffers,flash,treeBuffer,treeList,treeData;
  // Pack only occupied stain tiles and damaged faces. The first six
  // sections store offsets for two floor layers and the four wall faces.
@@ -114,7 +117,7 @@ async function renderer(device,onPrepare){
   return true
  }
  const resources=[];
- let atlas,lights,animate,lastBeat;
+ let atlas,lights,animate,lastBeat,skyTexture,skyBindings;
  function resident(data){
   const b=buffer(data);resources.push(b);return b
  }
@@ -136,7 +139,17 @@ async function renderer(device,onPrepare){
    }
    return offset
   }
-  const id=[horizon,tex.f,tex.d,tex['~'],tex.P,portals].map(pack);
+  const id=[horizon.repeats,...[tex.f,tex.d,tex['~'],tex.P,portals].map(pack)];
+  const {width,height}=horizon;
+  skyTexture=device.createTexture({size:[width,height],format:'rgba8unorm',
+   usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
+  resources.push(skyTexture);
+  skyBindings=null;
+  function uploadSky(y,rows){
+   queue.writeTexture({texture:skyTexture,origin:[0,y]},horizon.pixels,
+    {offset:y*width*4,bytesPerRow:width*4},[width,rows])
+  }
+  uploadSky(0,height);
   camera.set([pack(track.chevron),track.half,track.columnsPerMeter],21);
   const {pixels:engravings,tiles}=track.engravings;
   camera.set([pack(engravings),tiles.rift0.offset,tiles.rift0.size,0],44);
@@ -198,7 +211,8 @@ async function renderer(device,onPrepare){
   animate=beat=>{
    if(outlets)upload(outlets[0],outlets[beat&7]);
    if(!cycle)return;
-   upload(horizon,horizon);
+   const band=cycle.skyBand;
+   if(band)uploadSky(band.start,band.end-band.start);
    if(theme===1)return;
    const frame=cycle.frames[beat&7];
    for(const key of ['B','P','~'])if(frame[key]!==tex[key])upload(tex[key],frame[key]);
@@ -215,22 +229,29 @@ async function renderer(device,onPrepare){
  });
  const errors=(await module.getCompilationInfo()).messages.filter(m=>m.type==='error');
  if(errors.length)throw Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'));
- const pipeline=await device.createRenderPipelineAsync({
+ const compile=entryPoint=>device.createRenderPipelineAsync({
   layout:'auto',vertex:{module,entryPoint:'vertex'},
-  fragment:{module,entryPoint:'pixel',targets:[{format}]}
+  fragment:{module,entryPoint,targets:[{format}]}
  });
+ const [pipeline,skyPipeline]=await Promise.all([compile('pixel'),compile('skyPixel')]);
  if(failure)throw failure;
  function draw(input){
   if(failure)throw failure;
   if(map!==input.cells)prepare(input);
   bindings??=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),
    entries:buffers.map((buffer,binding)=>({binding,resource:{buffer}}))});
-  const {w,h,x,y,eye,f,mid,c,s,cs,sn,flow,portal,plate,flashes,beat,clock,scale}=input;
+  skyBindings??=device.createBindGroup({layout:skyPipeline.getBindGroupLayout(0),entries:[
+   {binding:0,resource:{buffer:uniform}},{binding:1,resource:skyTexture.createView()},{binding:2,resource:sampler}
+  ]});
+  const {w,h,x,y,eye,f,mid,c,s,cs,sn,flow,portal,plate,flashes,beat,clock,scale,detail}=input;
   if(!writeEffects(input))return null;
   if(lastBeat!==beat){animate(beat);lastBeat=beat}
   const rw=Math.round(w*scale),rh=Math.round(h*scale);
   if(canvas.width!==rw)canvas.width=rw;
   if(canvas.height!==rh)canvas.height=rh;
+  if(sky.width!==w*detail)sky.width=w*detail;
+  if(sky.height!==h*detail)sky.height=h*detail;
+  camera[48]=camera[49]=1/detail;
   camera[24]=w/rw;camera[25]=h/rh;
   camera[27]=beat&7;camera[33]=clock;
   paint(input.stains);
@@ -246,13 +267,17 @@ async function renderer(device,onPrepare){
   if(treeList.length)queue.writeBuffer(treeBuffer,0,treeData);
   queue.writeBuffer(flash,0,flashes);
   const encoder=device.createCommandEncoder();
-  const pass=encoder.beginRenderPass({colorAttachments:[{view:context.getCurrentTexture().createView(),
-   loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]}]});
-  pass.setPipeline(pipeline);pass.setBindGroup(0,bindings);pass.draw(3);pass.end();
+  function render(target,program,group){
+   const pass=encoder.beginRenderPass({colorAttachments:[{view:target.getCurrentTexture().createView(),
+    loadOp:'clear',storeOp:'store',clearValue:[0,0,0,0]}]});
+   pass.setPipeline(program);pass.setBindGroup(0,group);pass.draw(3);pass.end()
+  }
+  render(skyContext,skyPipeline,skyBindings);
+  render(context,pipeline,bindings);
   queue.submit([encoder.finish()]);
   return canvas
  }
- return {draw,visibility,submitted:()=>queue.onSubmittedWorkDone(),close:()=>device.destroy()}
+ return {draw,sky,visibility,submitted:()=>queue.onSubmittedWorkDone(),close:()=>device.destroy()}
 }
 
 // Reuse Riftburn's exact profile geometry for the CPU sprite masks.

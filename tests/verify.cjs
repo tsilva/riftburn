@@ -1190,13 +1190,13 @@ const renderFixture=`
    Object.assign(this,{data,width,height})
   }
  }
- const W=550,H=360,ctx={createImageData:(w,h)=>new ImageData(new Uint8ClampedArray(w*h*4),w,h)};
+ const W=550,H=360,ctx={canvas:{width:W*3},createImageData:(w,h)=>new ImageData(new Uint8ClampedArray(w*h*4),w,h)};
  let g,overlay=ctx;
  const tile=Uint32Array.from({length:8192},(_,i)=>0xff103000+i);
  const plates=Array(4).fill(Array(12).fill(new Uint32Array(128*128).fill(0xff001122))),fieldArt=plates.map(pixels=>({pixels}));
  const portals=new Uint32Array(768*736);
  const tex=new Proxy({}, {get:()=>tile});
- const horizon=Uint32Array.from({length:1536*256},(_,i)=>0xff000000+i);
+ const horizon={width:2048,height:512,repeats:1,pixels:Uint32Array.from({length:2048*512},(_,i)=>0xff000000+i)};
  for(const layout of layouts)layout.art={tex,horizon,paintTrees(){}};
  let uploads=0;
  const surface=(width,height)=>({canvas:{width,height},putImageData(){uploads++}}),scenery={depthLookup:${require('../src/render-scale.js').depthLookup}};
@@ -1290,6 +1290,7 @@ require('./simulation.cjs')(`
  assert.equal(activeLevel.cells,undefined);
  assert.equal(draws.length,1);
  assert.equal(draws[0].cells,cells);
+ assert.equal(draws[0].detail,3);
  assert.equal(draws[0].scale,1,'The GPU preview defaults to full resolution');
  assert(masks[0]>0);assert.equal(masks[1],0);
  depthAt.prepare(0,0,fw-1,fh-1);
@@ -1361,14 +1362,16 @@ require('./simulation.cjs')(`
 // sampled texel. Compare both color and occlusion across camera changes.
 require('./simulation.cjs')(`
  ${renderFixture}
- // Enter every sky row from both directions, including exact boundaries.
- // Cached neighbours must round identically to a fresh projection.
- for(const sign of [-1,1])for(let i=0;i<256;i++){
-  const edge=Math.tan((216-i)/138);
-  for(const delta of [-.0001,-1e-13,0,1e-13,.0001]){
-   const altitude=edge+sign*delta;
-   assert.equal(skyRow(altitude),clamp(floor(216-138*Math.atan(altitude)),0,255))
-  }
+ // Interpolate across the wrap and clamp the poles to the outer rows.
+ const sky={width:2,height:2,repeats:1,pixels:[0xff000000,0xfffc0000,0xff00fc00,0xff0000fc]};
+ assert.equal(sampleSky(sky,.25,-1)>>>0,0xff000000);
+ assert.equal(sampleSky(sky,.75,2)>>>0,0xff0000fc);
+ assert.equal(sampleSky(sky,0,0)>>>0,0xff7e0000);
+ assert.equal(sampleSky(sky,.5,.5)>>>0,0xff3f3f3f);
+ for(const repeats of [1,3,4]){
+  sky.repeats=repeats;
+  assert.equal(sampleSky(sky,-.25/repeats,.25)>>>0,0xfffc0000);
+  assert.equal(sampleSky(sky,1/repeats,0),sampleSky(sky,0,0))
  }
  for(let i=0;i<24;i++){
   const start=(i%6)*128+floor(i/6)*184*768;

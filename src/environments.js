@@ -13,18 +13,18 @@ export {combatHints,drawAttackChevron,drawCombatHud,drawMeters,highlightEnemy,bl
 export {badgeAnchor,badgeBoxes,badgeLoadout,markerOpacity,traceSprite} from './badges.js';
 export {launchArt} from './launch-art.js';
 
-// The panorama fills the upper 256 rows. The last row holds eleven wall
+// The panorama fills the upper 512 rows. The last row holds eleven wall
 // faces, two small tiles and six floor patterns, each covering two meters.
 export function createCathedral(sheet,surface){
- const g=surface(1536,384);
+ const g=surface(2048,640);
  g.drawImage(sheet,0,0);
  const pixels=(x,y,w,h)=>new Uint32Array(g.getImageData(x,y,w,h).data.buffer);
- const horizon=pixels(0,0,1536,256);
+ const horizon={width:2048,height:512,repeats:1,pixels:pixels(0,0,2048,512)};
  const [stone,column,skull,banner,window,rose,crown,chain,judge,bones,arch]=
-  Array.from({length:11},(_,i)=>pixels(i*64,256,64,128));
- const lava=pixels(704,256,64,64),cap=pixels(704,320,64,64);
+  Array.from({length:11},(_,i)=>pixels(i*64,512,64,128));
+ const lava=pixels(704,512,64,64),cap=pixels(704,576,64,64);
  const [flags,grille,inlay,vertical,horizontal,corner]=Array.from({length:6},(_,i)=>
-  Array.from({length:4},(_,q)=>pixels(768+i*128+(q&1)*64,256+(q>>1)*64,64,64)));
+  Array.from({length:4},(_,q)=>pixels(768+i*128+(q&1)*64,512+(q>>1)*64,64,64)));
  const tex={'#':stone,P:column,T:skull,B:banner,W:window,f:flags[0],d:grille[0],'~':lava};
  function dressCell(cell){
   const {bx,by,kind,solid,top,under,span,grate}=cell;

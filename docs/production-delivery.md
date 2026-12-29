@@ -139,6 +139,14 @@ Frost Vault, Cinder Spire, The Drowned Mint, The Widow’s Orchard and The Last 
 `mint-scene` for the sunset, suspended die, water and masonry. The Orchard loads
 `orchard-scene` for the trees, heart, skyline, bark and fruit stalls. The Last Meridian
 loads `meridian-scene` for the sky, masonry, domes, telescope and eclipse.
+The first four sheets reserve the top 2048 × 512 pixels for the sky.
+The Mint repeats its sunset three times per turn. The Orchard and Meridian
+each keep one 1536-pixel-wide quadrant and repeat it four times. Both
+renderers filter across the horizontal seam and clamp the vertical edges.
+WebGPU projects the sky at weapon resolution behind transparent gaps in
+the terrain. Only the animated rows of the aurora, birds and lightning
+need fresh uploads. Canvas samples the panorama on the adaptive scenery grid.
+
 Geometry variants share sprites. The first accepted snapshot of a round
 also starts loading the current and upcoming arena illustrations. Each
 sheet has one reusable 1024 × 1024 gateway image. The results screen blends

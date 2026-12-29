@@ -4,14 +4,15 @@ struct Camera {
  pos:vec2f, eye:f32, width:f32,
  f:f32, mid:f32, c:f32, s:f32,
  yaw:vec2f, portal:f32, animation:f32,
- sky:f32, ground:f32, deck:f32, pool:f32,
+ repeats:f32, ground:f32, deck:f32, pool:f32,
  stone:f32, gates:f32, side:f32, lights:f32,
  count:f32, chevron:f32, halfWidth:f32, columns:f32,
  pixelSize:vec2f, theme:f32, beat:f32,
  brick:f32, edge:f32, lintel:f32, drain:f32,
  lava:f32, clock:f32, rifts:f32, lanes:f32,
  pulse:array<vec4f,2>,
- engravings:vec4f
+ engravings:vec4f,
+ skyPixelSize:vec2f
 }
 struct Cell {
  low:f32, bottom:f32, top:f32, base:f32,
@@ -282,9 +283,23 @@ fn trace(dir:vec2f,slope:f32,raw:vec2f,rise:f32,scale:f32)->vec4f {
   let uv=vec2i(floor((cam.pos+t*raw)*9.))&vec2i(63);
   return vec4f(shade(tex[i32(cam.pool)+uv.x+64*uv.y],.65/(1.+t*cam.f*.055),120u+(146u<<10u)+(152u<<20u)),100);
  }
- let row=clamp(i32(floor(216.-138.*atan(slope/length(dir)))),0,255);
- let col=i32(floor((atan2(dir.y,dir.x)/6.283185307+1.)*1536.))%1536;
- return vec4f(rgb(tex[i32(cam.sky)+row*1536+col]),100);
+ // Negative red marks open sky. Keep normal depth for canopy tests.
+ return vec4f(-1,0,0,100);
+}
+
+// The unquantized camera ray is independent of the terrain sample grid.
+@group(0) @binding(1) var panorama:texture_2d<f32>;
+@group(0) @binding(2) var linearSky:sampler;
+@fragment fn skyPixel(@builtin(position) pos:vec4f)->@location(0) vec4f {
+ let screen=pos.xy*cam.skyPixelSize;
+ let down=screen.y-cam.mid;
+ let forward=cam.f*cam.c+down*cam.s;
+ let right=screen.x-cam.width*.5;
+ let rise=cam.f*cam.s-down*cam.c;
+ let ray=forward*cam.yaw+right*vec2f(-cam.yaw.y,cam.yaw.x);
+ let u=atan2(ray.y,ray.x)*cam.repeats/6.283185307;
+ let v=(216.-138.*atan2(rise,length(ray)))/256.;
+ return vec4f(textureSampleLevel(panorama,linearSky,vec2f(u,v),0.).rgb,1);
 }
 @fragment fn pixel(@builtin(position) pos:vec4f)->@location(0) vec4f {
  // Project the center of the scaled pixel on the original camera plane.
@@ -299,7 +314,8 @@ fn trace(dir:vec2f,slope:f32,raw:vec2f,rise:f32,scale:f32)->vec4f {
  let major=max(max(abs(forward),abs(right)),1e-8);
  let bearing=floor(vec2f(forward,right)*bins/major+.5)/bins;
  let hit=trace(bearing.x*cam.yaw+bearing.y*lateral,rise/major,raw,rise,cam.f/major);
- var color=hit.rgb;
+ var opacity=select(1.,0.,hit.r<0.);
+ var color=hit.rgb*opacity;
  for(var i=0u;cam.theme==4. && i<arrayLength(&trees);i++){
   let t=trees[i];
   let along=t.alongY>0.;
@@ -312,10 +328,13 @@ fn trace(dir:vec2f,slope:f32,raw:vec2f,rise:f32,scale:f32)->vec4f {
   let u=(k*select(raw.x,raw.y,along)-origin+t.width*.5)*t.w/t.width;
   if(u>=0. && u<t.w && v>=0. && v<t.h){
    let p=tex[i32(t.offset)+i32(v)*i32(t.w)+i32(u)];
-   if(p>=0x80000000u){color=mix(color,rgb(p),alpha);}
+   if(p>=0x80000000u){
+    color=mix(color,rgb(p),alpha);
+    opacity=mix(opacity,1.,alpha);
+   }
   }
  }
- return vec4f(color/255.,1);
+ return vec4f(color/255.,opacity);
 }
 
 // Matches the attack records packed by writeEffects.

@@ -8,7 +8,7 @@ import {createMint,createFrost,createFoundry,orchardCanopy} from '../src/rotatio
 import {createCathedral} from '../src/environments.js';
 
 function sceneAtlas(create){
- const sheet={width:1536,height:384};
+ const sheet={width:2048,height:640};
  const {tex,horizon,dressCell}=create(sheet,(w,h)=>({
   drawImage(src){assert.equal(src,sheet)},
   getImageData(x,y,width,height){
@@ -16,7 +16,7 @@ function sceneAtlas(create){
    return {data:new Uint32Array(width*height).fill(y*w+x)}
   }
  }));
- assert.equal(horizon.length,1536*256);
+ assert.equal(horizon.pixels.length,2048*512);
  for(const kind of '#PBWT')assert.equal(tex[kind].length,64*128);
  const cell=extra=>{
   const tile={bx:0,by:0,base:0,kind:'.',...extra};
@@ -61,30 +61,21 @@ test('Cinder Spire separates the twin stacks, moving pistons, lava and walkable 
  assert.equal(cell({bx:1,by:1}).floorArt[0],tex.f[0]+64+64*sheet.width)
 });
 
-test('Frost Vault wraps the panorama and keeps the crossing distinct from the floor underneath',()=>{
- // Tag each texel with its source coordinate in the packed scene.
- const sheet={width:1024,height:512};
+test('Frost Vault keeps the sky separate from the walls and the crossing distinct from the floor underneath',()=>{
+ const sheet={width:2048,height:768};
  function surface(w,h){
-  const buf=new Uint32Array(w*h);
   return {
-   drawImage(src,sx,sy,width,height,dx,dy,dw,dh){
-    assert.equal(src,sheet);
-    assert(width===dw&&height===dh&&sx+width<=src.width&&sy+height<=src.height);
-    for(let y=0;y<height;y++)for(let x=0;x<width;x++)
-     buf[(dy+y)*w+dx+x]=(sy+y)*src.width+sx+x
-   },
+   drawImage(src){assert.equal(src,sheet)},
    getImageData(x,y,width,height){
-    const data=new Uint32Array(width*height);
-    for(let r=0;r<height;r++)data.set(buf.subarray((y+r)*w+x,(y+r)*w+x+width),r*width);
-    return {data}
+    assert(x+width<=w&&y+height<=h);
+    return {data:Uint32Array.from({length:width*height},(_,i)=>
+     (y+Math.floor(i/width))*w+x+i%width)}
    }
   }
  }
  const {tex,horizon,dressCell}=createFrost(sheet,surface);
- assert.equal(horizon.length,1536*256);
- assert.equal(horizon[1023],1023);
- assert.equal(horizon[1024],256*1024);
- assert.equal(horizon.at(-1),511*1024+511);
+ assert.equal(horizon.pixels.at(-1),512*2048-1);
+ assert.equal(tex['#'][0],512*2048);
  for(const key of ['#','P','W','B','T','edge'])assert.equal(tex[key].length,64*128);
  function tile(bx,by,extra){
   const cell={bx,by,kind:'.',top:0,...extra};
@@ -92,9 +83,9 @@ test('Frost Vault wraps the panorama and keeps the crossing distinct from the fl
   assert.equal(cell.floorArt.length,64*64);
   return cell
  }
- const start=384*1024+512;
+ const start=640*2048;
  assert.equal(tile(0,0).floorArt[0],start);
- assert.equal(tile(1,1).floorArt[0],start+64*1024+64);
+ assert.equal(tile(1,1).floorArt[0],start+64*2048+64);
  assert.equal(tile(2,2).floorArt,tex.f);
  assert.equal(tile(2,2,{grate:true}).floorArt,tex.d);
  const bridge={span:{kind:'knife'},grate:true};
@@ -105,9 +96,9 @@ test('Frost Vault wraps the panorama and keeps the crossing distinct from the fl
 });
 
 test('the aurora pulses over teal pixels without tinting stars or accumulating brightness',()=>{
- const horizon=new Uint32Array(1536*256),k=120*1536;
+ const horizon=new Uint32Array(2048*512),k=240*2048;
  horizon[k]=0xffa08018;horizon[k+1]=0xfffcffff;
- const cycle=animateChamber({tex:{},horizon},1);
+ const cycle=animateChamber({tex:{},horizon:{width:2048,pixels:horizon}},1);
  cycle.update(26);
  assert.notEqual(horizon[k],0xffa08018);
  assert.equal(horizon[k+1],0xfffcffff);
@@ -139,7 +130,7 @@ test('all chambers have eight weather frames, isolated animated tiles and revers
  const sprite=(w,h,paint)=>{paint();return {w,h}};
  for(let theme=0;theme<3;theme++){
   const tex=Object.fromEntries([...'BP~'].map(k=>[k,Uint32Array.from({length:8192},(_,i)=>i)]));
-  const horizon=new Uint32Array(1536*256),art={tex,horizon};
+  const horizon=new Uint32Array(2048*512),art={tex,horizon:{width:2048,pixels:horizon}};
   const cycle=animateChamber(art,theme);
   assert.equal(plumeFrames(theme,draw,sprite).length,8);
   if(theme!==1){
@@ -149,7 +140,15 @@ test('all chambers have eight weather frames, isolated animated tiles and revers
    assert.notDeepEqual(cycle.frames[0]['~'],cycle.frames[1]['~'])
   }
   cycle.update(0);const first=horizon.slice();
-  cycle.update(83);cycle.update(0);assert.deepEqual(horizon,first)
+  cycle.update(83);
+  if(!theme){
+   const {start,end}=cycle.skyBand;
+   assert.equal(Math.floor(horizon.findIndex(Boolean)/2048),start);
+   assert(horizon.findLastIndex(Boolean)<end*2048);
+   cycle.update(14);
+   assert.equal(Math.floor(horizon.findLastIndex(Boolean)/2048),end-1)
+  }
+  cycle.update(0);assert.deepEqual(horizon,first)
  }
 });
 
@@ -205,7 +204,7 @@ test('the landmark atlas keeps each chamber within its cell and the ram strikes 
 
 test('torch spill does not accumulate or drift when revisiting an animation frame',()=>{
  const lights={floor:new Uint32Array(1024),walls:new Uint32Array(1024),torches:[{x:2,y:2}]};
- const cycle=animateChamber({tex:{},horizon:[]},1);
+ const cycle=animateChamber({tex:{},horizon:{width:0,pixels:[]}},1);
  cycle.flicker(lights,0,8);
  const first=lights.floor.slice();
  cycle.flicker(lights,2,8);assert.notDeepEqual(lights.floor,first);

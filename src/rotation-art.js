@@ -1,12 +1,15 @@
-// The panorama wraps into the second row of the sheet. The remaining
-// 512 × 256 holds eight wall faces above four two-meter floor patterns.
+// Store just one copy of each repeating panorama. Keep the sky separate
+// from wall and floor samples so filtering never crosses into the tiles.
+function panorama(pixels,width=2048,height=512,repeats=1){
+ return {pixels,width,height,repeats}
+}
+
+// The 512 × 256 block under the sky holds eight wall faces above four floors.
 export function createFrost(sheet,surface){
- const g=surface(1536,256);
- const pixels=(x,y,w,h)=>new Uint32Array(g.getImageData(x,y,w,h).data.buffer);
- g.drawImage(sheet,0,0,1024,256,0,0,1024,256);
- g.drawImage(sheet,0,256,512,256,1024,0,512,256);
- const horizon=pixels(0,0,1536,256);
- g.drawImage(sheet,512,256,512,256,0,0,512,256);
+ const g=surface(2048,768);
+ g.drawImage(sheet,0,0);
+ const horizon=panorama(new Uint32Array(g.getImageData(0,0,2048,512).data.buffer));
+ const pixels=(x,y,w,h)=>new Uint32Array(g.getImageData(x,y+512,w,h).data.buffer);
  const [glacier,fracture,seal,rune,hand,sword,blocks,edge]=
   Array.from({length:8},(_,i)=>pixels(i*64,0,64,128));
  const [ice,snow,glass,stone]=Array.from({length:4},(_,i)=>
@@ -32,18 +35,18 @@ export function createFrost(sheet,surface){
 // The skyline spans the top of the atlas. Below it, 64 × 128 wall faces
 // flank four two-meter floor patterns. The last column holds lava and steel.
 export function createFoundry(sheet,surface){
- const g=surface(1536,384);
+ const g=surface(2048,640);
  g.drawImage(sheet,0,0);
  const pixels=(x,y,w,h)=>new Uint32Array(g.getImageData(x,y,w,h).data.buffer);
- const horizon=pixels(0,0,1536,256);
- const face=i=>pixels(i*64,256,64,128);
+ const horizon=panorama(pixels(0,0,2048,512));
+ const face=i=>pixels(i*64,512,64,128);
  const [brace,piston,kiln,gear,furnace,gauge,vent,plating,pipes,chain,hammer,frame]=
   Array.from({length:12},(_,i)=>face(i));
  const stack=face(20),burner=face(21),duct=face(22);
  const [steel,coals,tread,grid]=Array.from({length:4},(_,i)=>
-  Array.from({length:4},(_,q)=>pixels(768+i*128+(q&1)*64,256+(q>>1)*64,64,64)));
- const roof=pixels(1472,320,64,64);
- const tex={'#':brace,P:piston,T:kiln,B:gear,W:furnace,f:steel[0],d:coals[0],'~':pixels(1472,256,64,64)};
+  Array.from({length:4},(_,q)=>pixels(768+i*128+(q&1)*64,512+(q>>1)*64,64,64)));
+ const roof=pixels(1472,576,64,64);
+ const tex={'#':brace,P:piston,T:kiln,B:gear,W:furnace,f:steel[0],d:coals[0],'~':pixels(1472,512,64,64)};
  const panels=[brace,plating,frame,hammer,plating];
  const bays=[gear,vent,gauge,chain];
  function dressCell(cell){
@@ -245,13 +248,9 @@ export function createMint(sheet,surface){
   draw(g);
   return new Uint32Array(g.getImageData(0,0,w,h).data.buffer)
  }
- const horizon=sample(1536,256,g=>{
-  for(let i=0;i<3;i++)g.drawImage(sheet,0,0,768,256,i*512,58,512,186);
-  g.fillStyle='#1f1437';g.fillRect(0,0,1536,59);
-  g.fillStyle='#211c38';g.fillRect(0,244,1536,12)
- });
+ const horizon=panorama(sample(2048,512,g=>g.drawImage(sheet,0,0)),2048,512,3);
  function tile(x,y,h=64){
-  return sample(64,h,g=>g.drawImage(sheet,x,y,124,118,0,0,64,h))
+  return sample(64,h,g=>g.drawImage(sheet,x,y+256,124,118,0,0,64,h))
  }
  const stone=tile(2,259),salt=tile(130,259);
  const tex={
@@ -285,7 +284,7 @@ export function createMint(sheet,surface){
   die.lineTo(x,y);
  die.bezierCurveTo(59,376,-31,236,48,114);
  die.closePath();die.clip();
- die.drawImage(sheet,384,256,384,384,0,0,384,384);
+ die.drawImage(sheet,384,512,384,384,0,0,384,384);
  // Brass drain mouths over a barred recess and a short loop of falling water.
  const outlets=Array.from({length:8},(_,frame)=>{
   const pixels=tex.P.slice();
@@ -324,10 +323,10 @@ export function createOrchard(sheet,surface){
   draw(g);
   return sceneryPixels(g)
  }
- const horizon=sample(1536,256,g=>{
-  g.fillStyle='#484e19';g.fillRect(0,0,1536,54);
-  for(let i=-1;i<4;i++)g.drawImage(sheet,0,0,1536,384,192+i*384,53,384,203)
- });
+ const horizon=panorama(sample(1536,512,g=>{
+  g.fillStyle='#484e19';g.fillRect(0,0,1536,108);
+  for(const x of [-768,768])g.drawImage(sheet,0,0,1536,384,x,106,1536,406)
+ }),1536,512,4);
  function tile(x,y,h=64){
   return sample(64,h,g=>g.drawImage(sheet,x*128+1,385+y*128,126,126,0,0,64,h))
  }
@@ -445,10 +444,10 @@ export function createMeridian(sheet,surface){
   draw(g);
   return new Uint32Array(g.getImageData(0,0,w,h).data.buffer)
  }
- const horizon=sample(1536,256,g=>{
-  g.fillStyle='#08074c';g.fillRect(0,0,1536,142);
-  for(let i=-1;i<4;i++)g.drawImage(sheet,0,0,1536,384,192+i*384,141,384,102)
- });
+ const horizon=panorama(sample(1536,1024,g=>{
+  g.fillStyle='#08074c';g.fillRect(0,0,1536,568);
+  for(const x of [-768,768])g.drawImage(sheet,0,0,1536,384,x,564,1536,408)
+ }),1536,1024,4);
  function tile(x,y,h=64){
   return sample(64,h,g=>g.drawImage(sheet,x*128+3,387+y*128,122,122,0,0,64,h))
  }

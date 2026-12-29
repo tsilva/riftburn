@@ -96,7 +96,8 @@ function resize(){
  else{
   const layer=document.createElement('canvas');
   layer.width=w;layer.height=h;
-  scene=layer.getContext('2d',{alpha:false});
+  // WebGPU leaves the sky transparent behind the actors and terrain.
+  scene=layer.getContext('2d');
   scene.imageSmoothingEnabled=false;scene.lineJoin='round'
  }
  OX=round((W-640)/2);OY=round((H-360)/2);
@@ -5205,7 +5206,7 @@ function sizeScene(rw,rh,w,h,downscaled){
   frame=ctx.createImageData(rw,rh);
   depth=new Float32Array(count);
   bearingKeys=new Uint16Array(count);
-  skyRows=new Uint8Array(count);
+  skyRows=new Float32Array(count);
   rises=new Float64Array(rh);slopes=new Float64Array(rh)
  }else{
   frame=new ImageData(new Uint8ClampedArray(pixels.buffer,0,count*4),rw,rh);
@@ -5219,14 +5220,20 @@ function sizeScene(rw,rh,w,h,downscaled){
  fw=rw;fh=rh;displayWidth=w;displayHeight=h
 }
 const backdrop={},maskView={};
-// Neighbouring sky pixels usually sample the same panorama row. Invert
-// the row boundaries once and keep the original rounding near each edge.
-const skyLimits=Float64Array.from({length:257},(_,i)=>
- i===0?Infinity:i===256?-Infinity:Math.tan((216-i)/138));
-let skyIndex=0;
-function skyRow(altitude){
- if(altitude>skyLimits[skyIndex+1]+1e-12&&altitude<skyLimits[skyIndex]-1e-12)return skyIndex;
- return skyIndex=clamp(floor(216-138*Math.atan(altitude)),0,255)
+// Match the GPU's linear sampler: wrap at the meridian and clamp the
+// poles. Blend packed red/blue together and green separately.
+function skyMix(a,b,t){
+ const u=256-t;
+ return (((a&0xff00ff)*u+(b&0xff00ff)*t)>>>8&0xff00ff)|
+  (((a&0xff00)*u+(b&0xff00)*t)>>>8&0xff00)
+}
+function sampleSky({pixels,width,height,repeats},turn,v){
+ const u=turn*repeats;
+ const x=(u-floor(u))*width-.5,y=clamp(v*height-.5,0,height-1);
+ const left=floor(x),top=floor(y),a=left<0?width-1:left,b=left+1===width?0:left+1;
+ const row=top*width,next=top===height-1?row:row+width,t=floor((x-left)*256);
+ return 0xff000000|skyMix(skyMix(pixels[row+a],pixels[row+b],t),
+  skyMix(pixels[next+a],pixels[next+b],t),floor((y-top)*256))
 }
 // Art follows activation, never speculative preparation of the next map.
 let drawFighter,model,modelAspect,createPilotMotion,mapSprites;
@@ -5492,7 +5499,7 @@ function traceProfile(ray,m,eye,dx,dy,cells,highest){
  let d=0,side=false,high=-Infinity,n=0,count=0;
  const {slope,cell,front,overlays}=ray;
  ray.dx=dx;ray.dy=dy;ray.cursor=0;ray.low=Infinity;ray.high=-Infinity;
- ray.sky=floor((atan2(dy,dx)/TAU+1)*1536)%1536;
+ ray.sky=atan2(dy,dx)/TAU;
  ray.scale=1/sqrt(dx*dx+dy*dy);
  while(X>=0&&X<D&&Y>=0&&Y<D){
   const pos=X+Y*D,span=cells[pos].span,idx=span?pos+D*D:pos,z=span?span.low:cells[pos].top;
@@ -6166,8 +6173,8 @@ function renderView(m,look,quality,preparedCells,preview,timing){
  }
  function skyPixel(ray,elevation,at){
   // At fixed pitch, yaw changes the panorama column but preserves its row.
-  const row=skyRows[at]||=skyRow(elevation*ray.scale);
-  return horizon[row*1536+ray.sky]
+  const row=skyRows[at]||=Math.fround((216-138*Math.atan(elevation*ray.scale))/256);
+  return sampleSky(horizon,ray.sky,row)
  }
  const portalStart=portalOffset(clock),launchFrame=floor(clock*16)%24;
  function faceLight(ray,face,d,cell){
@@ -6441,7 +6448,8 @@ function renderView(m,look,quality,preparedCells,preview,timing){
  let gpuCanvas;
  if(useGPU){
   try{
-   gpuCanvas=gpu.draw({w,h:H,scale:quality,x:viewX,y:viewY,eye,f,mid,c,s,cs,sn,flow,clock,beat,
+   const detail=clamp(round(ctx.canvas.width/w),1,3);
+   gpuCanvas=gpu.draw({w,h:H,detail,scale:quality,x:viewX,y:viewY,eye,f,mid,c,s,cs,sn,flow,clock,beat,
     portal:portalStart,plate:launchFrame>>1,flashes,lighting:activeLevel.lighting,
     art:layout.art,cells,steps,portals,stains,danger,lanes,floorRifts,track:powerArt.trackArt,lava:lavaSea});
    if(gpuCanvas){
@@ -6643,6 +6651,10 @@ function renderView(m,look,quality,preparedCells,preview,timing){
   g=surface(w,H);g.imageSmoothingEnabled=false
  }
  if(gpuCanvas){
+  // Compose the sky at output density. Terrain, actors and their shared
+  // depth grid retain the game's pixel scale, including at reduced quality.
+  if(g!==ctx)g.clearRect(0,0,w,H);
+  if(!preview)ctx.drawImage(gpu.sky,0,0,w,H);
   g.imageSmoothingEnabled=false;
   g.drawImage(gpuCanvas,0,0,w,H)
  }else if(reduced)g.drawImage(reduced.canvas,0,0,rw,rh,0,0,w,H);

@@ -210,7 +210,11 @@ function throne(g,center,h,W,solo,tNow,recap,roundId,mapId,nextIn,winner,champio
   if(open&&art){
    if(scenePreview?.map!==upcoming.theme){
     const c=surface(480,144),data=c.createImageData(480,144),dest=new Uint32Array(data.data.buffer);
-    for(let i=0;i<144;i++)dest.set(art.horizon.subarray((74+i)*1536,(74+i)*1536+480),i*480);
+    const {pixels,width,height,repeats}=art.horizon;
+    for(let y=0;y<144;y++){
+     const row=Math.floor((74+y)*height/256)*width;
+     for(let x=0;x<480;x++)dest[y*480+x]=pixels[row+Math.floor(x*width*repeats/1536)%width]
+    }
     c.putImageData(data,0,0);
     scenePreview={map:upcoming.theme,canvas:c.canvas}
    }

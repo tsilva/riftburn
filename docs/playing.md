@@ -462,7 +462,7 @@ Walls, rooftops and steps cast pixelated shadows. Torches, ice, furnaces and lif
 
 Open **Options → Resolution** to change how pixelated the scenery looks on all six maps. The default **100%** draws the scenery at the full size of the game view. Drag the slider or use the left and right arrows to choose from 25% to 100% in five-point steps. The game remembers your choice. During a match, select this row from the pause menu to see the effect beside the menu.
 
-WebGPU draws the scenery when available. The pause menu's Options screen shows the active renderer. If WebGPU is unavailable or stops working, Canvas takes over automatically. On Canvas the slider sets the maximum resolution. Busy fights can temporarily lower scenery detail, weather particles, projectile trails and glow.
+WebGPU draws the sky at the same resolution as your weapons, even when you lower the scenery resolution. The pause menu's Options screen shows the active renderer. If WebGPU is unavailable or stops working, Canvas takes over automatically. On Canvas the slider sets the maximum resolution for both the sky and terrain. Busy fights can temporarily lower scenery detail, weather particles, projectile trails and glow.
 
 Your hands and weapons render separately from the scenery, with up to three times the detail along each axis on larger or high-density screens. Glory Kills keep the same pixelated monster artwork as regular play and the same glove proportions as reloads. Changes in scenery detail leave players, names, sights and the HUD unaffected.
 
