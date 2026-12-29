@@ -14,7 +14,7 @@
   <a href="public/Freedoom.txt"><img src="https://img.shields.io/badge/FreeDM-BSD--3--Clause-blue" alt="FreeDM sound samples, BSD-3-Clause" /></a>
 </p>
 
-[Play Riftburn](https://riftburn.tsilva.eu/) in a desktop browser with a keyboard and mouse. This first-person shooter pits up to 20 players against each other across six rotating maps. No account or installation needed. On phones and tablets, you can watch a solo run and copy the link for desktop.
+[Play Riftburn](https://riftburn.tsilva.eu/) in a desktop browser with a keyboard and mouse. This first-person shooter pits up to 20 players against each other across six rotating maps. No account or installation needed. On phones and tablets, you can watch the launch trailer and copy the link for desktop.
 
 ## Play
 

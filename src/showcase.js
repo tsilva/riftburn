@@ -1,4 +1,4 @@
-import poster from './solo-poster.jpg?inline';
+import poster from './trailer-poster.webp?inline';
 import styles from './showcase.css?inline';
 
 // Set only after the six approved videos have a public playlist.
@@ -18,16 +18,16 @@ export function show(logo,art,loadVideo){
   </header>
   <div class="feature">
    <div class="intro">
-    <h2>The Crucible</h2>
-    <span>Solo playthrough</span>
+    <h2>Launch trailer</h2>
+    <span>Six arenas</span>
    </div>
    <div class="film">
-    <button class="watch" type="button" aria-label="Watch The Crucible solo playthrough, 40 seconds">
+    <button class="watch" type="button" aria-label="Watch Riftburn launch trailer, 30 seconds">
      <img alt="" width="800" height="450">
      <svg aria-hidden="true" viewBox="0 0 64 64"><path d="M24 17v30l24-15z"/></svg>
-     <span>0:40</span>
+     <span>0:30</span>
     </button>
-    <video playsinline controls preload="none" aria-label="The Crucible solo playthrough" hidden></video>
+    <video playsinline controls preload="none" aria-label="Riftburn launch trailer" hidden></video>
    </div>
    <p class="notice" role="status"></p>
    <div class="desktop">
@@ -64,7 +64,7 @@ export function show(logo,art,loadVideo){
  video.onerror=failed;
  video.onplaying=()=>{notice.textContent=''};
  watch.onclick=async()=>{
-  watch.disabled=true;notice.textContent='Loading playthrough…';
+  watch.disabled=true;notice.textContent='Loading trailer…';
   try{
    video.src=(await loadVideo()).default;
   }catch{

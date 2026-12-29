@@ -116,7 +116,7 @@ assert(code.includes('createScore(offline?media:undefined)'), 'The standalone sc
 assert(code.includes('const offline=true;') && !code.includes('import('));
 new Script(code);
 const page = read('index.html')
-  .replace('Play on desktop with a keyboard and mouse, or watch a playthrough on mobile.', 'Play on desktop with a keyboard and mouse.')
+  .replace('Play on desktop with a keyboard and mouse, or watch the launch trailer on mobile.', 'Play on desktop with a keyboard and mouse.')
   .replace('Join a two-minute multiplayer deathmatch.', 'Race seven bots to 20 frags.')
   .replace('Choose Join Arena to compete', 'Choose Play to compete')
   .replace(/<!-- web-only -->[\s\S]*?<!-- \/web-only -->/, '<link rel="icon" href="data:image/svg+xml;base64,' + readFileSync('src/favicon.svg').toString('base64') + '">')

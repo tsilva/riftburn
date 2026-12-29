@@ -175,7 +175,7 @@ if(showcase){
  message.textContent='Open Riftburn on a computer with a keyboard and mouse to play.';
  document.body.replaceChildren(message);
  if(!offline)import('./showcase.js').then(({show})=>show(logo.canvas,cover,
-  ()=>import('./crucible-run.mp4?inline'))).catch(()=>{message.textContent+=' Reload to try the preview again.'});
+  ()=>import('./trailer.mp4?inline'))).catch(()=>{message.textContent+=' Reload to try the preview again.'});
  return
 }
 function skull(x,y,s,c=bone,eye='#29100a'){
