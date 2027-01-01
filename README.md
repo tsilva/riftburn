@@ -16,7 +16,7 @@
 
 [Play Riftburn](https://riftburn.tsilva.eu/) in a desktop browser with a keyboard and mouse. This first-person shooter pits up to 20 players against each other across six rotating maps. No account or installation needed. On phones and tablets, you can watch the launch trailer and copy the link for desktop.
 
-https://github.com/user-attachments/assets/44bdc51b-d902-46e8-a74e-c7470602aa11
+https://github.com/user-attachments/assets/0d4f570e-382f-440d-9a90-d26a3bcbc091
 
 [Watch the launch trailer on YouTube (0:30)](https://www.youtube.com/watch?v=p13ET_ypi0s)
 
