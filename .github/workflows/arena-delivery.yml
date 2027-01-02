@@ -25,9 +25,9 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/application-worker.yml@dac0044e011953e8a2c9d7c01c50231c2e47fc62
+    uses: tsilva/.github/.github/workflows/application-worker.yml@8bed28ef65de153043a6386fd179f23bee3b8cdd
     with:
       worker: riftburn-arena
-      revision: dac0044e011953e8a2c9d7c01c50231c2e47fc62
+      revision: 8bed28ef65de153043a6386fd179f23bee3b8cdd
       promote: ${{ inputs.promote }}
       reviewed_sha256: ${{ inputs.reviewed_sha256 }}
