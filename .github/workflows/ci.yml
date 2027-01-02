@@ -23,6 +23,7 @@ jobs:
       - uses: tsilva/.github/.github/actions/setup-node-pnpm@28f2ae357ce4a939337feec443686567e77a7459
         with:
           node-version: '24'
+      - run: python3 -B tests/arena-upload.py
       - run: pnpm test
       - run: python3 scripts/check-itch.py
       - run: pnpm offline

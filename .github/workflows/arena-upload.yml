@@ -8,7 +8,7 @@ jobs:
       github.repository == 'tsilva/riftburn' && github.repository_id == '1499240245' &&
       github.repository_owner_id == '26742' && github.actor_id == '26742' &&
       github.triggering_actor == 'tsilva' && github.event_name == 'workflow_dispatch' &&
-      github.ref == 'refs/heads/main' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
       github.workflow_ref == 'tsilva/riftburn/.github/workflows/arena-delivery.yml@refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -30,18 +30,35 @@ jobs:
           test "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           run=$(gh api "$repo/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&event=push" |
             jq -er --arg sha "$GITHUB_SHA" '.workflow_runs | max_by(.run_number) |
-              select(.head_sha==$sha and .head_branch=="main" and .event=="push" and
+              select(.run_attempt==1 and .head_sha==$sha and .head_branch=="main" and .event=="push" and
                 .repository.id==1499240245 and .head_repository.id==1499240245 and
                 .path==".github/workflows/ci.yml" and .status=="completed" and .conclusion=="success") | .id')
           [[ "$run" =~ ^[0-9]+$ ]]
-          echo "run=$run" >> "$GITHUB_OUTPUT"
+          item=$(gh api "$repo/actions/runs/$run/artifacts?per_page=100" |
+            jq -er --arg sha "$GITHUB_SHA" --argjson run "$run" '
+              select(.total_count<=100) | [.artifacts[] | select(.name=="riftburn-arena")] |
+              select(length==1) | .[0] |
+              select(.expired==false and .size_in_bytes>0 and .size_in_bytes<600000 and
+                .workflow_run.id==$run and .workflow_run.head_sha==$sha and
+                .workflow_run.repository_id==1499240245 and .workflow_run.head_repository_id==1499240245 and
+                .workflow_run.head_branch=="main" and (.digest|test("^sha256:[a-f0-9]{64}$"))) |
+              [.id,.digest] | @tsv')
+          read -r artifact digest <<< "$item"
+          [[ "$artifact" =~ ^[1-9][0-9]*$ && "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf 'run=%s\nartifact=%s\ndigest=%s\n' "$run" "$artifact" "$digest" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           github-token: ${{ github.token }}
           run-id: ${{ steps.verify.outputs.run }}
-          name: riftburn-arena
+          artifact-ids: ${{ steps.verify.outputs.artifact }}
+          digest-mismatch: error
           path: artifact
       - name: Publish only the prebuilt module to the arena Worker
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RUN: ${{ steps.verify.outputs.run }}
+          PACKAGE_ID: ${{ steps.verify.outputs.artifact }}
+          ARCHIVE_DIGEST: ${{ steps.verify.outputs.digest }}
         shell: python3 -I {0}
         run: |
           import base64, hashlib, json, os, pathlib, re, secrets, urllib.error, urllib.parse, urllib.request
@@ -69,6 +86,9 @@ jobs:
               expected = {
                   "iss": "https://token.actions.githubusercontent.com", "aud": audience,
                   "repository": "tsilva/riftburn", "repository_id": "1499240245", "repository_owner_id": "26742",
+                  "actor_id": "26742", "runner_environment": "github-hosted",
+                  "run_id": os.environ["GITHUB_RUN_ID"], "run_attempt": "1",
+                  "workflow_sha": os.environ["GITHUB_SHA"],
                   "event_name": "workflow_dispatch", "ref": "refs/heads/main", "sha": os.environ["GITHUB_SHA"],
                   "environment": "Production", "sub": "repo:tsilva@26742/riftburn@1499240245:environment:Production",
                   "workflow_ref": "tsilva/riftburn/.github/workflows/arena-delivery.yml@refs/heads/main",
@@ -80,11 +100,29 @@ jobs:
 
           phase = "artifact"
           try:
-              path = pathlib.Path("artifact/arena.mjs")
-              if path.is_symlink() or not 0 < path.stat().st_size < 500000:
+              path, = pathlib.Path("artifact").iterdir()
+              if (path.name != "arena.mjs" or path.resolve() != path.absolute() or not path.is_file()
+                      or path.stat().st_nlink != 1 or not 0 < path.stat().st_size < 500000):
                   raise ValueError()
               module = path.read_bytes()
-              print("Arena SHA256", hashlib.sha256(module).hexdigest())
+              digest = hashlib.sha256(module).hexdigest()
+              sha = os.environ["GITHUB_SHA"]
+              def check_source():
+                  repo = "https://api.github.com/repos/tsilva/riftburn"
+                  gh = os.environ["GH_TOKEN"]
+                  if call(repo + "/git/ref/heads/main", gh)["object"]["sha"] != sha:
+                      raise ValueError()
+                  run = call(repo + "/actions/runs/" + os.environ["CI_RUN"], gh)
+                  if (run["head_sha"], run["run_attempt"], run["conclusion"], run["path"]) != (
+                          sha, 1, "success", ".github/workflows/ci.yml"):
+                      raise ValueError()
+                  item = call(repo + "/actions/artifacts/" + os.environ["PACKAGE_ID"], gh)
+                  if (str(item["id"]), item["name"], item["expired"], item["digest"],
+                          str(item["workflow_run"]["id"]), item["workflow_run"]["head_sha"]) != (
+                          os.environ["PACKAGE_ID"], "riftburn-arena", False, os.environ["ARCHIVE_DIGEST"],
+                          os.environ["CI_RUN"], sha):
+                      raise ValueError()
+              check_source()
               phase = "GitHub OIDC"
               url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
               parsed = urllib.parse.urlsplit(url)
@@ -123,21 +161,41 @@ jobs:
                   raise ValueError()
               worker = "https://api.cloudflare.com/client/v4/accounts/83e1ce4a70ea388693e8525a772ccefa/workers/scripts/riftburn-arena"
               phase = "Cloudflare binding check"
-              current = call(worker + "/settings", token)["result"]["bindings"]
+              uuid = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
               binding = dict(name="ROOM", type="durable_object_namespace", class_name="Crucible")
-              existing = {item["name"]: item for item in current}
-              if len(current) != len(existing) or set(existing) - {"ROOM", pin_key}:
-                  raise ValueError()
-              if current and any(existing.get("ROOM", {}).get(k) != v for k,v in binding.items()):
-                  raise ValueError()
-              if pin_key in existing and existing[pin_key].get("type") != "secret_text":
-                  raise ValueError()
+              def cloud(suffix, data=None, mime="application/json"):
+                  result = call(worker + suffix, token, data, "POST" if data else "GET", mime)
+                  if result["success"] is not True:
+                      raise ValueError()
+                  return result["result"]
+              def active():
+                  v, = cloud("/deployments")["deployments"][0]["versions"]
+                  if v["percentage"] != 100 or not re.fullmatch(uuid, v["version_id"]):
+                      raise ValueError()
+                  return v["version_id"]
+              def inspect(uid, expected=None):
+                  if not re.fullmatch(uuid, uid):
+                      raise ValueError()
+                  info = cloud("/versions/" + uid)
+                  runtime = info["resources"]["script_runtime"]
+                  rows = info["resources"]["bindings"]
+                  actual = {b["name"]: b for b in rows}
+                  if (info["id"] != uid or runtime["migration_tag"] != "v1"
+                          or runtime["compatibility_date"] != "2026-10-01" or runtime.get("compatibility_flags")
+                          or len(rows) != 2 or set(actual) != {"ROOM", pin_key}
+                          or any(actual["ROOM"].get(k) != v for k,v in binding.items())
+                          or not actual["ROOM"].get("namespace_id") or actual[pin_key]["type"] != "secret_text"
+                          or (expected and any(info["annotations"].get(k) != v for k,v in expected.items()))):
+                      raise ValueError()
+                  return actual["ROOM"]["namespace_id"]
+              previous = active()
+              namespace = inspect(previous)
+              annotations = {"workers/tag": sha[:12], "workers/message": sha + " sha256:" + digest}
               if pin.encode() in module or token.encode() in module:
                   raise ValueError()
               protected = dict(name=pin_key, type="secret_text", text=pin)
               metadata = dict(main_module="arena.mjs", bindings=[binding, protected], compatibility_date="2026-10-01")
-              if not current:
-                  metadata["migrations"] = dict(new_tag="v1", new_sqlite_classes=["Crucible"])
+              metadata["annotations"] = annotations
               phase = "Cloudflare arena upload"
               boundary = secrets.token_hex(24)
               def part(field, mime, payload):
@@ -145,10 +203,37 @@ jobs:
                           f'Content-Type: {mime}\r\n\r\n').encode() + payload + b'\r\n'
               body = part("metadata", "application/json", json.dumps(metadata).encode())
               body += part("arena.mjs", "application/javascript+module", module) + f"--{boundary}--\r\n".encode()
-              result = call(worker, token, body, "PUT", "multipart/form-data; boundary=" + boundary)
-              if result.get("success") is not True:
+              check_source()
+              version = cloud("/versions", body, "multipart/form-data; boundary=" + boundary)["id"]
+              if version == previous or inspect(version, annotations) != namespace:
                   raise ValueError()
-              print("Published riftburn-arena")
+              phase = "promotion checks"
+              check_source()
+              if active() != previous or inspect(previous) != namespace:
+                  raise ValueError()
+              receipt = dict(commit=sha, run=os.environ["GITHUB_RUN_ID"], attempt=1, ci=os.environ["CI_RUN"],
+                             artifact=os.environ["PACKAGE_ID"], archive=os.environ["ARCHIVE_DIGEST"],
+                             module_sha256=digest, previous=previous, version=version)
+              print("Verified candidate", json.dumps(receipt), flush=True)
+              phase = "promotion and live checks"
+              cloud("/deployments", json.dumps(dict(strategy="percentage",
+                    versions=[dict(version_id=version, percentage=100)])).encode())
+              if active() != version or inspect(version, annotations) != namespace:
+                  raise ValueError()
+              origin = "https://riftburn-arena.eng-tiago-silva.workers.dev"
+              health = call(origin + "/health")
+              if health["protocol"] != 1 or health["transport"] != "split":
+                  raise ValueError()
+              for endpoint in ("/stats", "/stats/history"):
+                  try:
+                      call(origin + endpoint)
+                  except urllib.error.HTTPError as error:
+                      if error.code == 401 and not error.headers.get("cf-mitigated"):
+                          continue
+                  raise ValueError()
+              if active() != version:
+                  raise ValueError()
+              print("Verified live arena", json.dumps(receipt))
           except urllib.error.HTTPError as error:
               if phase.startswith("Infisical OIDC"):
                   kind = "JSON" if error.headers.get_content_type() == "application/json" else "non-JSON"
