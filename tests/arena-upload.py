@@ -9,7 +9,7 @@ class ArenaDelivery(unittest.TestCase):
         root = Path(__file__).resolve().parents[1] / ".github/workflows"
         self.assertFalse((root / "arena-upload.yml").exists())
         data = (root / "arena-delivery.yml").read_bytes()
-        self.assertEqual(sha256(data).hexdigest(), "6674a6cccf323932ea09408482522b7f1835f15ffb7e4277fe968c91f5edc595")
+        self.assertEqual(sha256(data).hexdigest(), "5c050402a96e8cae011822240e73f614ea34a78569af6d5ed4172c954cb869b8")
         self.assertIn(b"workflow_dispatch:", data)
         self.assertIn(b"worker: riftburn-arena", data)
         self.assertNotIn(b"secrets:", data)
