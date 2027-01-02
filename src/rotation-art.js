@@ -238,6 +238,55 @@ function mintAttacks(surface){
  return {blades,tally:die(tallyPress(surface)),mintmaster:die(ram.canvas)}
 }
 
+// Four metres of the sluice just south of the north bridge. Bake the iris
+// once, then move it behind the lids and the same scrolling water as the
+// rest of the channel. Both renderers sample this patch at 64 texels/m.
+export function sluiceEye(pool){
+ const pixels=new Uint32Array(256*192),iris=new Uint32Array(128*128);
+ for(let y=-64;y<64;y++)for(let x=-64;x<64;x++){
+  const r=Math.hypot(x,y),a=Math.atan2(y,x);
+  const fibers=Math.sin(47*a+r*.15)*.1+Math.cos(73*a-r*.08)*.12+Math.sin(121*a-r*.2)*.08;
+  const gold=Math.max(0,Math.min(1,1.21-r/63+fibers));
+  const slit=Math.abs(x)-13*(1-(y/47)**2);
+  const glint=(x+16)**2+(y+21)**2<32||(x+6)**2+(y+25)**2<5;
+  iris[x+64+(y+64)*128]=glint?0xb7faff:slit<0||r>59?0x100806:
+   slit<2?0x4abaff:r>54?0x142954:(45+gold*209)|((27+gold*136)<<8)|((18+gold*21)<<16)
+ }
+ let last,gazeX=0,gazeY=0;
+ function update(tick,x,y){
+  if(tick===last)return;
+  const elapsed=last==null||tick<last?1:tick-last;
+  last=tick;
+  const dx=x-9.5,dy=y-15.5,dist=Math.hypot(dx,dy,2);
+  const ease=1-Math.exp(-elapsed/5);
+  gazeX+=(dx/dist*41-gazeX)*ease;
+  gazeY+=(dy/dist*24-gazeY)*ease;
+  const flow=(tick&63)*64,cx=Math.round(gazeX),cy=Math.round(gazeY);
+  for(let v=0;v<192;v++){
+   const ripple=Math.round(1.6*Math.sin(v*.17+tick*.6)+.6*Math.sin(v*.51-tick*.8));
+   const j=v-96,iy=j-cy;
+   for(let u=0;u<256;u++){
+    const water=pool[((u+32)&63)+((64*v+flow)&4095)];
+    const i=u-128+ripple,lid=68-i*i/193-Math.abs(j);
+    const at=v*256+u;
+    if(lid<=-12){pixels[at]=water;continue}
+    const ix=i-cx;
+    const ink=lid<1?0x251610:lid<4?0x38517b:
+     Math.abs(ix)<64&&Math.abs(iy)<64?iris[64+ix+128*(64+iy)]:0x211412;
+    // Let the brightest surface reflections break across the eye.
+    const alpha=Math.min(1,(lid+12)/12)*(.69-(water&255)/420);
+    let color=0xff000000;
+    for(let shift=0;shift<24;shift+=8){
+     const base=water>>shift&255;
+     color|=(base+alpha*((ink>>shift&255)-base))<<shift
+    }
+    pixels[at]=color
+   }
+  }
+ }
+ return {pixels,update}
+}
+
 // The mint sheet packs a sunset above a three-column material atlas and
 // the chipped die. Decode only on a visit, then keep the native ray textures.
 export function createMint(sheet,surface){
@@ -298,7 +347,7 @@ export function createMint(sheet,surface){
   }
   return pixels
  });
- return {theme:3,tex,horizon,outlets,relic:Array(8).fill(die.canvas),attacks:mintAttacks(surface)}
+ return {theme:3,tex,horizon,outlets,watcher:sluiceEye(tex['~']),relic:Array(8).fill(die.canvas),attacks:mintAttacks(surface)}
 }
 
 // The top strip spans one quarter turn. The lower atlas holds the nine

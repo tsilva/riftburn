@@ -4,7 +4,7 @@ import {createBlood} from '../src/blood.js';
 import {animateChamber,king,relicFrames,plumeFrames} from '../src/relics.js';
 import {matchPanel} from '../src/match-panel.js';
 import {attackArt} from '../src/attack-art.js';
-import {createMint,createFrost,createFoundry,orchardCanopy} from '../src/rotation-art.js';
+import {createMint,createFrost,createFoundry,orchardCanopy,sluiceEye} from '../src/rotation-art.js';
 import {createCathedral} from '../src/environments.js';
 
 function sceneAtlas(create){
@@ -475,6 +475,27 @@ test('projectile cycles and explosions have distinct drawings on a fixed grid',(
   assert.equal(drawn.includes(img),exposure>0);
   assert.equal(drawn.includes(end[3]),exposure<4);
   assert(drawn.some(frame=>frame!==img))
+ }
+});
+
+test('the submerged eye follows the viewer slowly and matches the sluice at every edge',()=>{
+ const pool=Uint32Array.from({length:4096},(_,i)=>0xff000000+i);
+ const {pixels,update}=sluiceEye(pool);
+ const dark=x=>(pixels[96*256+128+x]&255)<60;
+ update(0,9.5,15.5);
+ assert(dark(0)&&!dark(36));
+ const initial=pixels.slice();
+ update(0,15,15.5);
+ assert.deepEqual(pixels,initial);
+ update(1,15,15.5);
+ assert(dark(0)&&!dark(36));
+ update(24,15,15.5);
+ assert(!dark(0)&&dark(36));
+ update(48,4,15.5);
+ assert(!dark(0)&&dark(-36));
+ for(let y=0;y<192;y++)for(let x=0;x<256;x++){
+  if(x===0||x===255||y===0||y===191)
+   assert.equal(pixels[y*256+x],pool[((x+32)&63)+64*((y+48)&63)])
  }
 });
 

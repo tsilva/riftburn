@@ -12,7 +12,7 @@ struct Camera {
  lava:f32, clock:f32, rifts:f32, lanes:f32,
  pulse:array<vec4f,2>,
  engravings:vec4f,
- skyPixelSize:vec2f
+ skyPixelSize:vec2f, watcher:f32
 }
 struct Cell {
  low:f32, bottom:f32, top:f32, base:f32,
@@ -70,6 +70,10 @@ fn floorColor(cell:Cell,tile:vec2i,depth:f32,xy:vec2f,lower:bool,ceiling:bool)->
  let slab=cell.bottom<999.;
  if(theme==3){
   if(select(cell.base,cell.low,lower)==0. && (flags&33)==0 && !ceiling && (!slab||lower)){
+   let local=coord-vec2i(480,896);
+   if(all(local>=vec2i(0)) && all(local<vec2i(256,192))){
+    return rgb(tex[i32(cam.watcher)+local.y*256+local.x]);
+   }
    if(block.x==9 && block.y>=12 && block.y<=24 && uv.x>8 && uv.x<56){return rgb(tex[i32(cam.drain)+j]);}
    return rgb(tex[i32(cam.pool)+((j+(i32(cam.animation)>>4))&4095)]);
   }

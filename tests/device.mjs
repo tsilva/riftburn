@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {mobileDevice,previewMode,toggleFullscreen} from '../src/device.js';
+import {setupInstall} from '../src/install.js';
 import {createFrameMeter} from '../src/frame-meter.js';
 
 function frameFixture(search){
@@ -101,6 +102,55 @@ test('phone rotation keeps the preview, returning to desktop restarts the page',
 test('the game has no mobile play menu, rotation dialog or touch pad',()=>{
  const html=readFileSync('index.html','utf8');
  assert.doesNotMatch(html,/mobile-home|id="(?:rotate|pad)"|data-pad=|landscape to play/i);
+});
+
+function installFixture({embedded=false,standalone=false}={}){
+ const view=new EventTarget(),button=new EventTarget();
+ view.top=embedded?{}:view;
+ view.matchMedia=query=>({matches:standalone&&query==='(display-mode: standalone)'});
+ button.hidden=true;
+ setupInstall(view,button);
+ function offer(prompt){
+  const event=Object.assign(new Event('beforeinstallprompt',{cancelable:true}),{prompt});
+  view.dispatchEvent(event);
+  return event.defaultPrevented
+ }
+ return {view,button,offer,click:()=>button.dispatchEvent(new Event('click'))}
+}
+
+test('install waits for an actionable offer and consumes it once per user choice',async()=>{
+ const {button,offer,click}=installFixture();
+ let calls=0;
+ assert.equal(offer(undefined),false);
+ assert(button.hidden);
+ assert(offer(async()=>{calls++;return {outcome:'dismissed'}}));
+ assert(!button.hidden);
+ assert.equal(calls,0);
+ click();click();
+ await Promise.resolve();
+ assert.equal(calls,1);
+ assert(button.hidden);
+ assert(offer(async()=>{calls++;throw Error('withdrawn')}));
+ click();
+ await Promise.resolve();
+ assert.equal(calls,2);
+ assert(button.hidden)
+});
+
+test('browser installation clears pending offers and embedded or installed games ignore them',()=>{
+ const {view,button,offer,click}=installFixture();
+ let calls=0;
+ const prompt=()=>calls++;
+ assert(offer(prompt));
+ view.dispatchEvent(new Event('appinstalled'));
+ assert(button.hidden);
+ click();
+ assert.equal(calls,0);
+ for(const options of [{embedded:true},{standalone:true}]){
+  const game=installFixture(options);
+  assert.equal(game.offer(prompt),false);
+  assert(game.button.hidden)
+ }
 });
 
 test('keyboard fullscreen supports entry, exit, denied and unavailable requests',async()=>{

@@ -2,6 +2,8 @@
 
 [Play Riftburn](https://riftburn.tsilva.eu/) on a computer with a keyboard and mouse. On phones and tablets, watch the 30-second launch trailer and copy the game link to play on desktop. Rotating a phone or tablet keeps the preview open. The standalone game also requires a computer.
 
+To launch Riftburn in its own window, open the game directly in a desktop browser. If the browser offers installation, select **Install Riftburn** (the down arrow beside GitHub) and confirm in the browser. You can always play in a tab. The installed game still needs an internet connection. For bot matches without a connection, see [Play offline](#play-offline).
+
 Select **Join Arena**. The first time, Riftburn rolls a public nickname, a character and an armor color. Keep the suggestions, change any of them or select the die for a fresh set. Pick one of 36 characters and eight colors. Scroll the portraits, use the paging buttons or focus a portrait and press the arrow keys. The selected character’s name appears above the grid. Names take one to eight letters (A to Z) or digits. If the nickname filter rejects a name, choose another or use the die. The random deck includes over 5,800 names like **MADTOFU** and **SIRGOOSE**.
 
 Press **Enter** or choose **Enter arena** to play. This browser remembers your choices in local storage for next time. The **X** in the upper left discards your edits. If someone already wears your color, the arena assigns the closest free shade and keeps your original preference for future matches.
@@ -156,35 +158,35 @@ In solo and online play, enemies go after a visible player whose spawn shield is
   - **Wick** catches fire and lunges in for a bite. Back up as it ignites.
   - **Skitter** zigzags, crouches and leaps claws first. Sidestep when it crouches.
   - **Clamp** opens its metal jaws, then snaps them shut. Step back before the crunch.
-  - **Clink** snaps its coin purse shut after a short windup. Back away as the teeth spread.
+  - **Clink** scuttles on tentacles and snaps its coin purse shut after a short windup. Back away as the teeth spread.
   - **Pip** hops straight at you. Sidestep as its jaws open.
   - **Tick** clicks its jaws and dashes 1.1 meters. A blue flash marks the snap. Sidestep and shoot while it recovers.
 - **Charger (2)** hits hard and leaves a short opening to fight back. Swarms and chargers leave guns and ammo alone.
   - **Penitent** rushes into reach and draws back a glowing fist. Sidestep the red track before the punch lands.
   - **Tusk** lowers its horns. When the tips flare, sidestep beyond the pink track on the ice. If Tusk hits a wall, it stuns itself for just over a second, long enough for a Glory Kill.
   - **Piston** raises both arms and pounds the floor. Jump as the orange ring reaches you.
-  - **Striker** punches straight ahead with a heavy die. Sidestep the gold track, then fire when the die stamps a ring of sparks.
+  - **Striker** wears a brass diving helmet and punches straight ahead with a heavy die. Sidestep the gold track, then fire when the die stamps a ring of sparks.
   - **Tine** lowers its antlers and marks a single cyan track. Sidestep the whole track before the horns strike. The branching flash marks the hit.
   - **Pendulum** swings its chain low across a 120° arc. Jump as the hand reaches the end of the brass dial or back out of its 2.4-meter reach. The whole marked area hits when it flashes. The sweeping sparks that follow are harmless.
 - **Skirmisher (3)** closes to within four meters and sidesteps after firing. Each map has a different attack.
   - **Cantor** plays a double note and sends expanding red rings toward you. Strafe as soon as the first ring appears. The whole area inside that ring can hit you once. The gold ripple and smaller rings are echoes.
   - **Mirror** holds still and aims a dotted purple line. Step sideways while the purple circle shrinks. After 0.7 seconds, the laser fires along the original line.
   - **Welder** hisses and spits sparks for half a second, then sweeps a blue-white flame across a 60-degree arc. Jump as the flame reaches you, back out of range or take cover. The longer you stay in the flame, the more damage you take. Attack when the nozzle turns orange and vents steam.
-  - **Scrivener** draws a gold line and fires along it after 0.65 seconds. A split gold nib flashes at the end of the shot. Step across the line before the shot.
+  - **Scrivener** peers out from a red hood with five gold eyes. Its quill draws a gold line and fires along it after 0.65 seconds. Step across the line before the shot.
   - **Grafter** closes a green pair of shears over a fixed line in 0.6 seconds. Step off the line before the blades meet.
   - **Parallax** tracks you for 0.4 seconds. When the cyan marks close around the rifle tip and the dotted sight brightens, its aim is locked. Strafe before the shot at 0.75 seconds.
 - **Gunship (4)** follows you over walls. Fly or run underneath to make it back off before its next attack.
   - **Thurible** lobs a burning incense bomb. Leave the orange spiral before impact and stay clear of the flames for about 2.5 seconds.
   - **Manta** launches a crystal blade from each wing. They curve together where you were standing. Move through the gap toward Manta before they meet.
   - **Bellows** rises, dives and blasts a cone of hot exhaust. Move sideways off the glowing furnace grate during the dive.
-  - **Tally** drops bronze presses stamped with scales on two marked circles across your path. Run toward or away from it to clear both. The second strike lands 0.4 seconds after the first.
+  - **Tally** trails blue-green tendrils between its scales. It drops bronze presses on two marked circles across your path. Run toward or away from it to clear both. The second strike lands 0.4 seconds after the first.
   - **Vesper** marks a ring of green eyes beneath you. Stay inside the small circle or sprint past the outer edge before the red and ivory thorns rise.
   - **Orrery** fires three blue bolts with brass rings at 0.22-second intervals. Keep strafing past the two outside shots.
 - **Hunter (5)** starts with 140 armor, dodges incoming fire and hunts wounded fighters. Hunters can also pick up rockets and aim ahead of you, so change direction when they fire one.
   - **High Judge** fires four cross-shaped golden bolts in quick succession. During **Judgment**, keep moving through all three golden sunbursts. Each erupts into a pillar of fire.
   - **Whiteout** fires a fan of five ice shards that can pass through other fighters. Slip between the shards. Step sideways off the blue crack before **Glacial Rupture** sends ice spikes along it.
   - **Foreman** spins up a rotary cannon. Sidestep during the spin or get behind cover. The burst stays on its original line. When **Artillery Barrage** starts, keep moving out of the four red mortar sights.
-  - **Mintmaster** fires three red-hot spinning blades in a fan. When crowned coins appear in front of and behind you, strafe sideways. Both iron presses slam down at once.
+  - **Mintmaster** fires three red-hot spinning blades in a fan from the cannon beneath its tentacles. When crowned coins appear in front of and behind you, strafe sideways. Both iron presses slam down at once.
   - **The Widow** fires two red seeds with bright green centers that hook inward. Move off their crossing point. When a red flower appears at your feet, keep running. She plants a second flower half a second later and both erupt in briars together.
   - **The Astronomer** fires paired bolts. When two starry gold tracks appear, stay between them. Both outer strips flash with sunfire after 0.9 seconds. Step into either strip as soon as it flashes, even while the flames fade. The center strikes 0.55 seconds later.
 
@@ -272,7 +274,7 @@ With stereo audio, turn toward the louder ear to face the source. Movement, gunf
 - **The Crucible** has a cathedral above a crypt. Look for the chained king north of the altar. Follow the red carpet up the west staircase, turn right on the landing and fire down from the pulpit. To flank the altar, take the firelit steps on either side and follow the tunnel around the stone pier beneath the Sky Lift. The minimap shows the bend when you descend. In the north, cross the narrow choir bridge, slip underneath it or cut through the open windows. In the east, drop from the broken balcony and follow the gold-edged passage to the southeast portal.
 - **Frost Vault** splits around a frozen ravine. A violet shard encased in fractured ice marks its eastern side. Cross the narrow Ice Knife from the western ridge, or drop into the channel and go north under the bridge. Beneath the ice shelf, turn west for the hidden staircase behind the ridge, north to reach the outer caves or east to climb into the crystal chamber. Watch for shots through the two openings beside the hidden stairs. Jump onto the suspended prisms in the east for a second route above the cave floor.
 - **Cinder Spire** climbs clockwise around twin furnace stacks. The forge hammer rises above the Crown. From the western loading dock, head north to the freight depot, east to the gantry and south to the Crown. All three flights connect on foot. For a shortcut, follow the striped crane arm from the depot, then jump and air dash east across the gap. The first **Black Halo** appears on the Crown when slot 4 unlocks. Drop off its striped western lip to reach the Sky Lift or turn south into the maintenance passage back to the dock.
-- **The Drowned Mint** has two long bridges from the west bank to the eastern Gallery. Cross high for a clear shot into the Court, or wade through the U-shaped Sluice beneath both bridges. Take the side stairs to ambush players near the Sky Lift. The broken gold die marks the north gate.
+- **The Drowned Mint** has two long bridges from the west bank to the eastern Gallery. Cross high for a clear shot into the Court, or wade through the U-shaped Sluice beneath both bridges. Look south from the west end of the north bridge to see a giant eye following you under the water. It can't hurt you. Take the side stairs to ambush players near the Sky Lift. The broken gold die marks the north gate.
 - **The Widow’s Orchard** grows around a beating red heart. From either nursery, climb the winding western branches to Heart Bridge for the first Black Halo. Slip under the branches to lose a pursuer among the trunks, or head through Root Vault beneath the heart. Kingslayer appears outside the north entrance of the eastern Graft House.
 - **The Last Meridian** surrounds a sunken dial with a raised brass ring. Use the star pillars for cover or take one of four stairways down to the Sky Lift for a shortcut across the dial. Follow the gold line north to the first Black Halo below Noon Court. Go west for Kingslayer on the High Gallery or Gravebell in the passage beneath it. Circle the eastern telescope for Hellmouth.
 

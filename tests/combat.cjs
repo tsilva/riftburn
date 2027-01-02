@@ -1328,7 +1328,7 @@ simulate(`
   ${source.slice(source.indexOf("document.addEventListener('keydown'"),source.indexOf("document.addEventListener('mousemove'"))}
   ${source.slice(source.indexOf("let wheelDelta="),source.indexOf("screenEl.addEventListener('pointercancel'"))}
   ${client.slice(client.indexOf('function needsUpdate'),client.indexOf('// The primary socket owns'))}
-  // Tab and Enter on the repository link must keep their native behavior.
+  // Home actions keep native keyboard activation instead of joining a match.
   const offline=false,link={id:'home-github'};
   let marks=0,exports=0;
   const trace={bookmark(){marks++},download(){exports++}};
@@ -1339,6 +1339,10 @@ simulate(`
   handlers.keydown({code:'Enter',target:link});
   handlers.keydown({code:'ShiftLeft',key:'Shift',target:link});
   handlers.keydown({code:'Tab',shiftKey:true,target:link});
+  const install={id:'home-install'};
+  handlers.keydown({code:'Enter',target:install});
+  handlers.keydown({code:'Space',target:install});
+  handlers.keydown({code:'Tab',target:install});
   startMatch(0);players=[me];spawn(me,{x:3.5,y:2.5});me.angle=look=0;
   handlers.keydown({code:'KeyB'});
   handlers.keydown({code:'KeyB',repeat:true});

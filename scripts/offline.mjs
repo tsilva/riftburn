@@ -109,6 +109,8 @@ const code = read('src/game.js')
     .replace("export {launchArt} from './launch-art.js';", () => read('src/launch-art.js'))
     .replaceAll('export ', '')+'\nreturn {renderScale,depthLookup,attackArt,plumeFrames,matchPanel,lightScale,bakeLights,weaponLights,king,animateChamber,relicFrames,createRecapView,createRoundSummary,createBlood,createCathedral,createLava,launchArt,drawCable,createEnemyLighting,combatHints,drawAttackChevron,drawCombatHud,drawMeters,highlightEnemy,bloodSplash,badgeAnchor,badgeBoxes,badgeLoadout,markerOpacity,traceSprite}})())')
   .replace("import {startMonitoring} from './monitoring.js';", '')
+  .replace("import {setupInstall} from './install.js';", '')
+  .replace(/^if\(!offline&&!showcase\)setupInstall.*$/m, '')
   .replace(/^const track=\(import\.meta\.env\.PROD .*startMonitoring.*$/m, 'const track=()=>{};')
   .replace(/const coverArt=[\s\S]*?\.catch\(\(\)=>\{\}\);/, () => 'cover.src="data:image/webp;base64,' + cover + '";')
   .replace("import('./menu.json')", () => '/* ' + read('public/Freedoom.txt') + '*/\nPromise.resolve({default:' + JSON.stringify(menuSound) + '})');
@@ -116,6 +118,7 @@ assert(code.includes('createScore(offline?media:undefined)'), 'The standalone sc
 assert(code.includes('const offline=true;') && !code.includes('import('));
 new Script(code);
 const page = read('index.html')
+  .replace(/<div id="home-actions">[\s\S]*?<\/div>/, '')
   .replace('Play on desktop with a keyboard and mouse, or watch the launch trailer on mobile.', 'Play on desktop with a keyboard and mouse.')
   .replace('Join a two-minute multiplayer deathmatch.', 'Race seven bots to 20 frags.')
   .replace('Choose Join Arena to compete', 'Choose Play to compete')

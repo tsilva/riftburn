@@ -153,6 +153,7 @@ async function renderer(device,onPrepare){
   camera.set([pack(track.chevron),track.half,track.columnsPerMeter],21);
   const {pixels:engravings,tiles}=track.engravings;
   camera.set([pack(engravings),tiles.rift0.offset,tiles.rift0.size,0],44);
+  camera[50]=pack(art.watcher?.pixels);
   camera.set([theme,0,pack(tex['#']),pack(tex.edge),pack(tex.lintel),pack(tex.drain),
    theme===0||theme===2?pack([lava.crust,lava.current,lava.palette]):0],26);
   effects=new Float32Array(cells.length*2+capacity*(2*record+4));
@@ -209,6 +210,7 @@ async function renderer(device,onPrepare){
    if(offsets.has(original))queue.writeBuffer(atlas,4*offsets.get(original),frame)
   }
   animate=beat=>{
+   if(art.watcher)upload(art.watcher.pixels,art.watcher.pixels);
    if(outlets)upload(outlets[0],outlets[beat&7]);
    if(!cycle)return;
    const band=cycle.skyBand;
@@ -245,7 +247,8 @@ async function renderer(device,onPrepare){
   ]});
   const {w,h,x,y,eye,f,mid,c,s,cs,sn,flow,portal,plate,flashes,beat,clock,scale,detail}=input;
   if(!writeEffects(input))return null;
-  if(lastBeat!==beat){animate(beat);lastBeat=beat}
+  const animationTick=theme===3?Math.floor(clock*8):beat;
+  if(lastBeat!==animationTick){animate(beat);lastBeat=animationTick}
   const rw=Math.round(w*scale),rh=Math.round(h*scale);
   if(canvas.width!==rw)canvas.width=rw;
   if(canvas.height!==rh)canvas.height=rh;

@@ -1198,6 +1198,7 @@ const renderFixture=`
  const tex=new Proxy({}, {get:()=>tile});
  const horizon={width:2048,height:512,repeats:1,pixels:Uint32Array.from({length:2048*512},(_,i)=>0xff000000+i)};
  for(const layout of layouts)layout.art={tex,horizon,paintTrees(){}};
+ layouts[3].art.watcher=(${require('../src/rotation-art.js').sluiceEye})(tile);
  let uploads=0;
  const surface=(width,height)=>({canvas:{width,height},putImageData(){uploads++}}),scenery={depthLookup:${require('../src/render-scale.js').depthLookup}};
  ${lightingSource}

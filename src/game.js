@@ -3,6 +3,7 @@ import {loadLayout,loadEnemySamples} from 'virtual:riftburn-maps';
 import {pageCache} from './page-cache.js';
 import {enemyTiers,weaponTiers,combatRoster,collection} from './combat-catalog.js';
 import {previewMode,toggleFullscreen} from './device.js';
+import {setupInstall} from './install.js';
 import {drawControlPrompt} from './control-prompt.js';
 import {readHighScores,inviteCode} from './lobby.js';
 import {tintedSprites} from './tinted-sprites.js';
@@ -25,6 +26,7 @@ else startGame();
 
 function startGame(){
 const showcase=previewMode(window);
+if(!offline&&!showcase)setupInstall(window,document.getElementById('home-install'));
 const track=(import.meta.env.PROD ? startMonitoring(showcase) : null) ?? (()=>{});
 const media=async name=>(await import('./media.js')).media(name);
 const screenEl=document.getElementById('screen'),ctx=screenEl.getContext('2d',{alpha:false});
@@ -6156,6 +6158,8 @@ function renderView(m,look,quality,preparedCells,preview,timing){
  // corrected camera, including wall rays, sprites and weapon trails.
  const view=preparedCells?m:room?.motion?.camera(m,chargeClear)??m;
  const viewX=view.x,viewY=view.y;
+ const watcher=layout.art.watcher;
+ if(watcher)watcher.update(tick,viewX,viewY);
  const fall=opts.shake&&m.dead&&m.flinch?m.flinch.age:.75;
  const buf=pixels,a=facing,cs=cos(a),sn=sin(a),
  velocity=walkSpeed(m),bob=sin(walk*2)*velocity*.0026,
@@ -6374,8 +6378,9 @@ function renderView(m,look,quality,preparedCells,preview,timing){
   const u=floor(x*64),r=floor(y*64);
   const j=(u&63)+((r&63)<<6);
   if(mint&&cell.base===0&&!cell.solid&&!cell.ceiling&&!cell.tread&&(!cell.span||cell.under)){
-   if(cell.bx===9&&cell.by>=12&&cell.by<=24&&(u&63)>8&&(u&63)<56)return tex.drain[j];
    backdrop.flow=flow;
+   if(u>=480&&u<736&&r>=896&&r<1088)return watcher.pixels[(r-896)*256+u-480];
+   if(cell.bx===9&&cell.by>=12&&cell.by<=24&&(u&63)>8&&(u&63)<56)return tex.drain[j];
    return pool[(j+flow)&4095]
   }
   if(!mint&&kind==='~'&&!cell.ceiling&&(!ice||!cell.span||cell.under)){
@@ -8808,7 +8813,8 @@ document.addEventListener('keydown',e=>{
  let k=e.code;
  if(mode==='menu'&&page==='home'&&!offline){
   if(k==='Tab')return;
-  if(e.target.id==='home-github'){
+  if(e.target.id==='home-install'&&k==='Space')return;
+  if(e.target.id==='home-github'||e.target.id==='home-install'){
    if(k==='Enter'||e.key==='Shift')return;
    screenEl.focus()
   }
