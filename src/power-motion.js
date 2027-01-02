@@ -98,7 +98,9 @@ export function createPowerMotion(surface){
   }
   const age=poseTime(motion.now-start),{kind,color}=event;
   return (g,x,bottom,scale,weight,draw)=>{
-   layer??=surface(640,310);
+   // Keep the 310px aiming origin, but draw through the 50px HUD area.
+   // The lowered health and armor panels leave part of that area exposed.
+   layer??=surface(640,360);
    const dual=gun===5,sides=dual?[-1,1]:[1];
    const pose=(side,t)=>pickupPose(gun,side,t,kind,weight);
    const right=pose(1,age),power=right.power;
@@ -112,13 +114,13 @@ export function createPowerMotion(surface){
     }
     g.restore()
    }
-   layer.clearRect(0,0,640,310);
+   layer.clearRect(0,0,640,360);
    layer.save();layer.translate(320,310);layer.imageSmoothingEnabled=false;
    const tips=sides.map(side=>draw(layer,side,side===1?right:pose(side,age),false));
    if(power){
     layer.globalCompositeOperation='source-atop';
     layer.globalAlpha=power*(phantom?.56:.35);layer.fillStyle=color;
-    layer.fillRect(-320,-310,640,310);
+    layer.fillRect(-320,-310,640,360);
     layer.globalAlpha=power*.34;layer.fillStyle='#fffee7';
     layer.fillRect(-320,-age*390,640,13)
    }

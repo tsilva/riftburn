@@ -367,7 +367,12 @@ function drawCut(g,cuts,frame,paint,glow,carry,player,slamFlame){
  const lift=[8,2,-3,-5,-2,4,8,11,13,16,14,9,4,0,1,0];
  const x=(travel[frame]??66)+carry.x+carry.roll*38;
  const y=23+carry.y+(lift[frame]??0)-76*(carry.depth-1);
- g.drawImage(hand,Math.round(x-w/2),Math.round(Math.max(19,y)-h),w,h);
+ const left=Math.round(x-w/2),top=Math.round(Math.max(19,y)-h);
+ if(carry.pickup){
+  // The blade can lift the right wrist above the lowered armor meter.
+  g.drawImage(hand,0,hand.height-6,hand.width,6,left,top+h-1,w,18)
+ }
+ g.drawImage(hand,left,top,w,h);
  if(frame>=3&&frame<10){
   g.save();g.globalAlpha=(10-frame)/7;
   g.beginPath();g.moveTo(143,-153);
@@ -383,11 +388,11 @@ function grip(g,image,x,y,w){
  g.drawImage(image,x-w/2,y-h/2,w,h)
 }
 // The free hand balances a pistol or blade. Long guns brace at the fore-end.
-function reachGrip(g,image,x,y,w,sweep){
+function reachGrip(g,image,x,y,w,sweep,minEdge=23){
  // Reach with the wrist. The fingers keep their painted silhouette.
  w*=heldScale;
  const h=w*image.height/image.width;
- grip(g,image,Math.round(x+sweep*w*.22),Math.round(Math.max(y,23-h*.47)),w)
+ grip(g,image,Math.round(x+sweep*w*.22),Math.round(Math.max(y,minEdge-h*.47)),w)
 }
 const gloveScale=310/248/viewScale;
 function applyFlight(g,weapon,gun,side,carry,flight,strength,support,paint){
@@ -822,8 +827,9 @@ export function createWeaponView(surface,collectibles,bronze,slamFlame,suitLimit
     carry.roll+=side*pose.roll;carry.depth*=pose.depth;
     layer.save();layer.translate(0,3);layer.scale(side*viewScale,viewScale);
     const grip=()=>{
+     // Keep the cuff below the arm clip even at the minimum HUD width.
      if(!weaponOnly&&pose.hand)reachGrip(layer,paint(weapon.reload[pose.fist>=.55?5:0]),
-      pose.gx/viewScale,(pose.gy-3)/viewScale,110/viewScale,pose.tilt)
+      pose.gx/viewScale,(pose.gy-3)/viewScale,110/viewScale,pose.tilt,31)
     };
     const behind=weapon.blade||power&&pickup.kind==='PHANTOM';
     if(behind)grip();

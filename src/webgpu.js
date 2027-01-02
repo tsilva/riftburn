@@ -54,7 +54,7 @@ async function renderer(device,onPrepare){
    if(!tints)patches.set(data,cursor);
    else for(let j=0;j<data.length;j++){
     const u=data[j];
-    patches[cursor+j]=u?(tints[u&3]&0xffffff)|((u>>2)<<24):0
+    patches[cursor+j]=u?(tints[u&255]&0xffffff)|((u>>8)<<24):0
    }
    cursor+=data.length
   }

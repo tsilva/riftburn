@@ -3,7 +3,6 @@ import {loadLayout,loadEnemySamples} from 'virtual:riftburn-maps';
 import {pageCache} from './page-cache.js';
 import {enemyTiers,weaponTiers,combatRoster,collection} from './combat-catalog.js';
 import {previewMode,toggleFullscreen} from './device.js';
-import {setupInstall} from './install.js';
 import {drawControlPrompt} from './control-prompt.js';
 import {readHighScores,inviteCode} from './lobby.js';
 import {tintedSprites} from './tinted-sprites.js';
@@ -26,7 +25,6 @@ else startGame();
 
 function startGame(){
 const showcase=previewMode(window);
-if(!offline&&!showcase)setupInstall(window,document.getElementById('home-install'));
 const track=(import.meta.env.PROD ? startMonitoring(showcase) : null) ?? (()=>{});
 const media=async name=>(await import('./media.js')).media(name);
 const screenEl=document.getElementById('screen'),ctx=screenEl.getContext('2d',{alpha:false});
@@ -4428,15 +4426,15 @@ function bot(p,dt){
 function spray(x,y,z,c,n,power,blood=false){
  for(let i=0;i<n;i++)particles.push({x,y,z,c,blood,vx:(rand()-.5)*power,vy:(rand()-.5)*power,vz:rand()*power*.8,t:.15+rand()*.35,size:.015+rand()*.04})
 }
-function bloodFor(){
- return bloodArt?.palette(layouts[mapId].theme)
+function bloodFor(actor){
+ return actor&&human(actor)?bloodArt?.pilot():bloodArt?.palette(layouts[mapId].theme)
 }
 function hitSpray(q,count){
- const ink=bloodFor();
+ const ink=bloodFor(q);
  spray(q.x,q.y,q.z+.52,ink?.body,count,1.9,ink)
 }
 function killSpray(q,pilot){
- const ink=bloodFor(),finish=pilot?.finish;
+ const ink=bloodFor(q),finish=pilot?.finish;
  // Only the executing client knows which move landed.
  if(q.executed&&finish?.target===q&&finish.move){
   const age=max(0,(finish.age??gloryImpact)-gloryImpact);
@@ -5989,7 +5987,7 @@ function damageCue(w,h,{age,angle,power}){
  const dy=-cos(angle),x=w/2,y=h*.51;
  const fade=clamp((age-.046)/.264),rear=clamp((dy-.65)/.35);
  g.save();g.globalAlpha=(1-fade*fade*(3-2*fade))*min(1,power);
- bloodArt.hit(g,w,H,angle,bloodFor());
+ bloodArt.hit(g,w,H,angle);
  g.translate(x,y);g.rotate(angle);g.scale(h/310,h/310);
  g.translate(0,22*rear*rear*(3-2*rear));
  poly('#360505',-10,-33,0,-46,10,-33);
@@ -6277,7 +6275,7 @@ function renderView(m,look,quality,preparedCells,preview,timing){
   const mark=ray.damage?.[at],blood=ray.blood?.[at];
   let base=wallColor(ray,cell,ray.col[at],v);
   if(mark)base=stains.blendDebris(base,wallColor(ray,cell,mark|0xff000000,v),mark);
-  return blood?stains.blend(base,wallColor(ray,cell,bloodTints[blood&3],v),blood>>2):base
+  return blood?stains.blend(base,wallColor(ray,cell,bloodTints[blood&255],v),blood>>8):base
  }
  function wallColor(ray,cell,c,v){
   if(cell.emissive){
@@ -6688,6 +6686,9 @@ function renderView(m,look,quality,preparedCells,preview,timing){
  const {d}=point;
  let {X,Y}=point,s=extra.fragment?min(h*.046,f*size/d):extra.jet?min(h*.38,f*size/d):extra.threat?max(8,f*size/d):f*size/d;
  if(closeup&&extra.q===victim){
+  // The grab moves the sprite into camera space. Its floor shadow and
+  // stunned outline must not follow the enlarged close-up.
+  extra.shadow=false;
   // Grow around the feet as we approach, even on a full seven-meter dash.
   X+=(closeup.X-X)*lock;
   s+=(closeup.s-s)*lock;
@@ -6709,7 +6710,7 @@ function renderView(m,look,quality,preparedCells,preview,timing){
  }
  if(X+s<0||X-s>=w||Y+s<0||Y-s>=H)return;
  const base=extra.shadow&&camera.project(forward,right,surfaceZ(p.x,p.y,activeLevel,p.z??ground(p.x,p.y))-eye);
- list.push({X,Y,s,d,img,baseY:base?base.Y:Y,...extra})
+ list.push({X,Y,s,d,img,baseY:base?base.Y:Y,...extra,shadow:base&&extra.shadow})
  }
  // Position the landmark beyond the central lift, above the playing lanes.
  // Draw it before the fighters even when a pilot jumps behind it.
@@ -6788,7 +6789,7 @@ function renderView(m,look,quality,preparedCells,preview,timing){
   const img=part.img??part.frame(part.progress);
   const unit=heights[part.tier]/128;
   const bodyAlpha=clamp((part.age-.125)/.065)*remainsOpacity(part.age);
-  project(part,part.z+part.lift+img.height*unit/2,img.height*unit,img,{shadow:true,bodyAlpha})
+  project(part,part.z+part.lift+img.height*unit/2,img.height*unit,img,{shadow:clamp(1-part.lift/.28),bodyAlpha})
  }
  for(const p of corpses){
   // Keep the living scale throughout the collapse. Airborne bodies
@@ -6927,10 +6928,11 @@ function renderView(m,look,quality,preparedCells,preview,timing){
   g.globalAlpha=1;
   continue
  }
- const stunned=q?.stagger>clock;
+ const inCloseup=q&&q===victim;
+ const stunned=!inCloseup&&q?.stagger>clock;
  const powerKind=holdsPower(q)?powerDrop.kind:null;
  // Leave room for the soft falloff inside the fighter's wall and floor mask.
- const blur=q&&q.immune<=0&&!powerKind&&!blast&&!stunned?clamp(s*.24,8,33):0;
+ const blur=q&&!inCloseup&&q.immune<=0&&!powerKind&&!blast&&!stunned?clamp(s*.24,8,33):0;
  const aura=threat?2+(trail?.length??0):pickup?s*.72:powerKind?min(32,max(4,s*.2)):blast||stunned?min(26,max(5,s*.16)):blur*1.5;
  let wide=s*(aspect||(img?img.width/img.height:1)),l=max(0,floor(X-wide*.5-aura)),r=min(w,Math.ceil(X+wide*.5+aura));
  if(l>=r)continue;
@@ -6981,6 +6983,8 @@ function renderView(m,look,quality,preparedCells,preview,timing){
  if(clip)g.clip();
  const opacity=pickup||lift||decoration?scenery.markerOpacity(X,Y,wide,s,fighters,depthAt,w,H):1;
  if(opacity<1)g.globalAlpha=opacity;
+ // Fade nearby loot with the grab so a fresh drop can't fill the close-up.
+ if(pickup&&lock)g.globalAlpha*=1-lock*clamp(2-d);
  // Fade out near the eye when the camera turns through its own trail.
  if(plasma!=null)g.globalAlpha=plasma*clamp(h/s);
  if(landmark)g.globalAlpha=landmark;
@@ -6996,7 +7000,12 @@ function renderView(m,look,quality,preparedCells,preview,timing){
  if(img.flip){g.translate(2*X,0);g.scale(-1,1)}
  if(rift!=null){drawRift(img,X,Y,s,baseY,rift);g.restore();continue}
  if(bodyAlpha!=null)g.globalAlpha=bodyAlpha;
- if(shadow){g.beginPath();g.ellipse(X,baseY,wide*.45,wide*.1,0,0,TAU);g.fillStyle='#10091496';g.fill()}
+ if(shadow){
+  const alpha=g.globalAlpha;
+  g.globalAlpha=alpha*shadow;
+  g.beginPath();g.ellipse(X,baseY,wide*.45,wide*.1,0,0,TAU);g.fillStyle='#10091496';g.fill();
+  g.globalAlpha=alpha
+ }
  if(q&&q.immune>0)g.globalAlpha=.5+sin(clock*24)*.25;
  let stunAlpha=0;
  if(pickup){
@@ -7046,7 +7055,7 @@ function renderView(m,look,quality,preparedCells,preview,timing){
    glow(X,Y-s*.1,min(s*1.1,h*.54),light);
    g.globalAlpha=1
   }
-  if(q&&(!room||q.stagger>clock||q.exposed>clock)){
+  if(q&&!inCloseup&&(!room||q.stagger>clock||q.exposed>clock)){
    const label=stunned?'STUNNED':q.charging>clock?weaponNames[1]+' TO CANCEL':q.exposed>clock?'EXPOSED':'';
    if(label)heavy(label,X,max(1,Y-s*.6-10),1,gold,'center');
    if(q.hp<q.spawnHealth){
@@ -7086,7 +7095,7 @@ function renderView(m,look,quality,preparedCells,preview,timing){
  if(finish){
   // Wait for the authoritative hit before playing the dismemberment.
   const pose=finish.landed?max(age,gloryImpact):min(age,gloryImpact-.015);
-  const ink=bloodFor();
+  const ink=bloodFor(victim);
   drawWeapon.execute(g,currentArt,palette(m),victimTier,w,h,pose,finish,opts.shake,glow,ink);
   if(finish.landed)scenery.bloodSplash(g,w,h,clamp((pose-gloryImpact)/(gloryDuration-gloryImpact)),ink)
  }
@@ -7114,7 +7123,7 @@ function renderView(m,look,quality,preparedCells,preview,timing){
   if(m.flinch)damageCue(w,h,m.flinch);
   else{
    // Older arenas send health changes without a direction.
-   g.globalAlpha=ouch*1.6;bloodArt.hit(g,w,H,undefined,bloodFor());g.globalAlpha=1
+   g.globalAlpha=ouch*1.6;bloodArt.hit(g,w,H);g.globalAlpha=1
   }
  }
  if(holdsPower(m)&&!empowered(m)){
@@ -7395,7 +7404,7 @@ function drawStatus(p,showHeat,prepareOnly=false){
   rect(827,150,120,5,'#451719');
   rect(827,150,floor(120*p.recovery/recoveryTarget),5,'#ff815e')
  }
- panel.portrait(g,p,clock,medal,pain,smirk,streak,yawHit,bloodFor());
+ panel.portrait(g,p,clock,medal,pain,smirk,streak,yawHit);
  if(showHeat||arenaWaiting()||!activeLevel.cells){
   scenery.drawMeters({rect,glow},p,clock,hookDelay,room?p.danger:underPressure(p),showHeat);
   g.drawImage(panel.grapnel[+((p.hookReady??0)<=clock)],1748,103,46,47)
@@ -8326,7 +8335,7 @@ const match=matchLoader(async()=>{
  drawWeapon=renderer.createWeaponView(surface,collectibles,bronze,powerArt.slamFlame,offline?4:1);
  ({model,modelAspect,firingFrame,createPilotMotion,mapSprites}=renderer);
  if(armor){
-  suitArt={blood:id=>bloodArt.pilot(id,bloodFor()),...armor,
+  suitArt={blood:bloodArt.pilot,...armor,
    faces:(paint,i,mask)=>headPage.peek(i>>3).faces(paint,i%8,mask),
    turns:(paint,id,mask)=>id<4?turns(paint,id,mask):headPage.peek((id-4)>>3).turns(paint,(id-4)%8,mask)};
   model.prepareDamage(suitArt,humanColors[0])
@@ -8813,8 +8822,7 @@ document.addEventListener('keydown',e=>{
  let k=e.code;
  if(mode==='menu'&&page==='home'&&!offline){
   if(k==='Tab')return;
-  if(e.target.id==='home-install'&&k==='Space')return;
-  if(e.target.id==='home-github'||e.target.id==='home-install'){
+  if(e.target.id==='home-github'){
    if(k==='Enter'||e.key==='Shift')return;
    screenEl.focus()
   }

@@ -1,4 +1,4 @@
-// Irregular smears and droplets use only the chamber's blood colors.
+// Irregular smears and droplets follow the wounded actor's palette.
 // Keep highlights broken up so they never outline a hole in the sprite.
 const smear=[
  '          .   o   ',
@@ -214,7 +214,7 @@ function blendStains(bytes,data,width,ink){
  }
 }
 
-// Each chamber has one blood color. Store canvas colors and
+// Store each fluid's canvas colors and
 // their packed floor/wall equivalents together, outside the particle loop.
 function fluid(rim,dark,body,bright,glint){
  function bgr(hex){
@@ -233,11 +233,16 @@ const red=fluid('#530518','#820615','#c40d1a','#ff1b19','#ff5740');
 const fluids=[
  red, // The Crucible
  fluid('#092752','#0b4d91','#128fdb','#46caff','#b5f3ff'), // Frost Vault
- fluid('#073830','#086150','#0daf86','#32f9bb','#b7ffe6'), // Cinder Spire coolant
+ fluid('#050407','#0c0a10','#1b1924','#49465a','#cbc7df'), // Cinder Spire oil
  fluid('#512240','#792744','#ad3846','#f75b47','#ffb96a'), // The Drowned Mint
  fluid('#3b0922','#750c34','#b91634','#fb3835','#ff9772'), // The Widow’s Orchard
  fluid('#251746','#38267b','#9e4414','#ff9814','#fff19d') // The Last Meridian
 ];
+
+// Wall pixels index the chamber shades (1-3) or pilot red (5-7).
+// Keep both on the same face when two actors bleed against one wall.
+const redWall=red.wall;
+for(const ink of fluids)ink.wall=ink.wall.concat(redWall);
 
 // One 16 x 16 patch per stained half-tile. The second layer belongs to
 // passages beneath bridges. Repeated kills repaint the same bounded map.
@@ -249,8 +254,8 @@ export function createBlood(width,surfaceZ){
  // need the rows that could contain impacts, including older strikes.
  const wallRows=new WeakMap();
  const wallSpan=pixels=>wallRows.get(pixels)??pixels;
- // Hits refresh only the pixels they touch. Wall blood uses six age bits
- // above its two tint bits. Other marks use the high byte above the RGB.
+ // Hits refresh only the pixels they touch. Wall blood stores the tint
+ // in the low byte and age in the high byte. Other marks use age + RGB.
  const rate=15,fadeTime=2*rate,bloodLife=4*rate,debrisLife=6*rate;
  let elapsed=0;
  function floorPatch(index,layer=tiles){
@@ -287,7 +292,7 @@ export function createBlood(width,surfaceZ){
    if(debrisTiles[index]&&!agePatch(debrisTiles[index],24,debrisLife))debrisTiles[index]=null;
    if(!tiles[index]&&!debrisTiles[index])markedTiles.delete(index)
   }
-  for(const [face,pixels] of wallBlood)if(!agePatch(wallSpan(pixels),2,bloodLife))wallBlood.delete(face);
+  for(const [face,pixels] of wallBlood)if(!agePatch(wallSpan(pixels),8,bloodLife))wallBlood.delete(face);
   for(const [face,pixels] of walls)if(!agePatch(wallSpan(pixels),24,debrisLife))walls.delete(face);
   if(changed)this.revision++
  }
@@ -368,7 +373,7 @@ export function createBlood(width,surfaceZ){
   }
   this.revision++
  }
- function mark(level,art,x,y,z,dx,dy,kind){
+ function mark(level,art,x,y,z,dx,dy,kind,ink){
   const bx=floor(x),by=floor(y),side=width/2;
   if(!art||bx<0||by<0||bx>=side||by>=side)return;
   const cell=level.cells?.[bx*2+by*2*width];
@@ -377,7 +382,7 @@ export function createBlood(width,surfaceZ){
   const key=(bx+by*side)*4+2*across+Number(back);
   const blood=kind==='blood',blast=kind===2,ice=art.theme===1&&!blood;
   if(blood){
-   if(!wallBlood.has(key))wallBlood.set(key,new Uint8Array(64*128))
+   if(!wallBlood.has(key))wallBlood.set(key,new Uint16Array(64*128))
   }else if(!walls.has(key)){
    // Recycle the oldest face at the 48 x 32 KiB wall damage limit.
    if(walls.size===48){
@@ -409,7 +414,8 @@ export function createBlood(width,surfaceZ){
     const edge=5.1+sin(a*5)+1.4*sin(a*9)+noise-d;
     if(!run&&edge<0&&(d>10||noise<.88+d*.009))continue;
     const glint=j<0&&edge>.5&&edge<1.6||noise>.94;
-    pixels[at]=run&&j>4?j===11?3:1:edge>1.8?1:glint?3:2;
+    const tint=run&&j>4?j===11?3:1:edge>1.8?1:glint?3:2;
+    pixels[at]=ink===red?4+tint:tint;
     continue
    }
    const seam=cos(a*7+d*.28+sin(3*a)*1.5+noise*.35);
@@ -433,14 +439,14 @@ export function createBlood(width,surfaceZ){
  }
  // Cosmetic traces for observed shots, independent of aim assist, damage
  // and the server RNG. Step less than half a terrain cell even at high pitch.
- function shot(p,level,art,a,slope,kind,range,height=.54){
+ function shot(p,level,art,a,slope,kind,range,height=.54,ink){
   if(kind===0||kind===1||kind===5)this.debris(p,level,'brass');
   const step=.12/Math.hypot(1,slope),dx=step*cos(a),dy=step*sin(a);
   const reach=range/Math.hypot(1,slope);
   for(let d=step;d<=reach;d+=step){
    const x=p.x+dx*(d/step),y=p.y+dy*(d/step),z=p.z+height+slope*d;
    if(surfaceZ(x,y,level,z)<z)continue;
-   this.mark(level,art,x,y,z,dx,dy,kind);
+   this.mark(level,art,x,y,z,dx,dy,kind,ink);
    return
   }
  }
@@ -451,7 +457,7 @@ export function createBlood(width,surfaceZ){
   const count=landing?8:16;
   for(let i=0;i<count;i++){
    const slope=(landing?.12:.33)*sin(i*11+p.x+p.y);
-   this.shot(p,level,level.art,i*2*Math.PI/count,slope,'blood',landing?1.05:1.55,landing?.18:.54)
+   this.shot(p,level,level.art,i*2*Math.PI/count,slope,'blood',landing?1.05:1.55,landing?.18:.54,ink)
   }
  }
  function stain(p,level,ink=red){
@@ -558,10 +564,6 @@ export function createBlood(width,surfaceZ){
   g.fillStyle=ink.rim;g.fillRect(x,y+unit,unit,unit);
   if(size>=4){g.fillStyle=ink.glint;g.fillRect(x-unit,y,unit,unit)}
  }
- // Only unmistakably nonhuman suits inherit the chamber fluid.
- function pilot(suit,chamber){
-  return [6,9,11,13,14,15,16,17,18,23,30,32,34].includes(suit)?chamber:red
- }
  // Each pixel belongs to one cut so the 85% tint never stacks.
  // Follow the brow, cheeks and chin in the HUD's 44 x 40 space.
  const cuts=[
@@ -573,9 +575,9 @@ export function createBlood(width,surfaceZ){
   [25,8,10,['  .   .','   .oo',' .ooo.','.oo.',' .o.',' .o','  .','  o']],
   [25,24,31,['   ..o',' .ooo.','.oo.',' o.',' .o','  .','  .']]
  ];
- function portrait(g,hp,chamber=red,suit){
+ function portrait(g,hp){
   if(hp>=85)return;
-  const ink=pilot(suit,chamber),dark=ink.dark+'d9',body=ink.body+'d9';
+  const dark=red.dark+'d9',body=red.body+'d9';
   for(const [threshold,x,y,rows] of cuts){
    if(hp>=threshold)break;
    for(let j=0;j<rows.length;j++){
@@ -590,7 +592,7 @@ export function createBlood(width,surfaceZ){
  }
  // Keep the center and the hit-direction arrow clear. A fixed pattern
  // follows the incoming bearing while the caller fades it out.
- function hit(g,w,h,angle,ink=red){
+ function hit(g,w,h,angle){
   const unit=max(2,round(h/96));
   for(let i=0;i<96;i++){
    const a=angle==null?i*2.4:angle+sin(i*17)*1.12;
@@ -598,12 +600,12 @@ export function createBlood(width,surfaceZ){
    const d=reach*(1-.26*sin(i*23)**4);
    const x=round((w/2+dx*d)/unit)*unit,y=round((h/2+dy*d)/unit)*unit;
    const size=(1+i%4)*unit;
-   g.fillStyle=i%3?ink.dark+'a8':ink.body+'b8';
+   g.fillStyle=i%3?red.dark+'a8':red.body+'b8';
    g.fillRect(x,y,size,size);
    if(i%3===0)g.fillRect(x+unit,y+size,unit,unit*(2+i%7))
   }
  }
- return {pilot,palette:theme=>fluids[theme]??red,wallBlood,wallSpan,halves,finish,advance,walls,mark,debris,shot,tiles,debrisTiles,blend,blendDebris,revision:0,clear,stain,drop,portrait,hit,
+ return {pilot:()=>red,palette:theme=>fluids[theme]??red,wallBlood,wallSpan,halves,finish,advance,walls,mark,debris,shot,tiles,debrisTiles,blend,blendDebris,revision:0,clear,stain,drop,portrait,hit,
   // Clearing an already clean map leaves the scenery unchanged.
   get surfaceRevision(){return clean()?0:this.revision}
  }

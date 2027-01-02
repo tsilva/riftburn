@@ -154,12 +154,13 @@ export function createSupplyMotion(collectibles){
   const px=x+dx,py=y+dy;
   if(hand>0){
    g.save();g.translate(x,y);
-   if(armor){
-    // Layer solid bands behind the painted cuff, with no stretched texels.
-    g.fillStyle='#241c23';g.fillRect(-w*.36,h*.4,w*.58,h);
-    g.fillStyle='#6b4531';g.fillRect(-w*.32,h*.4,w*.49,h);
-    g.fillStyle='#c58846';g.fillRect(-w*.34,h*.51,w*.54,4)
-   }
+   // The painted cuff ends above the lowered meters. Continue the tinted
+   // leather behind its brass rim along the slope of the left forearm.
+   const unit=w/image.width;
+   g.save();
+   g.transform(1,0,-.52,1,-9*unit,h*.5-10*unit);
+   g.drawImage(image,0,image.height-30,image.width,10,-w/2,0,w,60);
+   g.restore();
    g.drawImage(image,-w/2,-h/2,w,h);
    if(health){
     g.save();g.translate(dx,dy);g.rotate(.027);g.drawImage(kit,-37,-30,74,58);g.restore();
@@ -202,7 +203,7 @@ export function createSupplyMotion(collectibles){
     const edge=g.createLinearGradient(0,-198,0,0);
     edge.addColorStop(0,color+'00');edge.addColorStop(1,color+'44');
     g.save();g.globalAlpha=right.power;g.globalCompositeOperation='lighter';
-    g.fillStyle=edge;g.fillRect(-320,-198,640,198);g.restore()
+    g.fillStyle=edge;g.fillRect(-320,-198,640,248);g.restore()
    }
    const left=gun===5?draw(g,-1,supplyPose(gun,-1,age,event.kind,weight),true):null;
    const tip=draw(g,1,right,true),live=left?.live?left:tip;

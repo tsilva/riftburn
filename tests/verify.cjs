@@ -1233,6 +1233,31 @@ require('./simulation.cjs')(`
  assert.deepEqual(depth,distances);
  console.log('Adaptive scale reuses backing stores and redraws matching colors and depths')
 `);
+// The Glory Kill camera scales one actor independently of the floor.
+{
+ const assert=require('node:assert/strict');
+ const project=new Function('victim','q','lock','floorVisible',`
+  const viewX=0,viewY=0,cs=1,sn=0,eye=.55,w=640,h=310,H=360,f=320;
+  const list=[],activeLevel={},surfaceZ=()=>0;
+  const closeup={X:320,Y:155,s:350};
+  const camera={project(x,y,z){
+   if(!floorVisible&&z===-eye)return;
+   return {X:300,Y:150-z*100,d:x}
+  }};
+  ${source.slice(source.indexOf('function project(p,z,size,img,extra='),source.indexOf('// Position the landmark'))}
+  project(q,.6,1,{}, {q,shadow:true});
+  return list[0]
+ `);
+ const target={x:2,y:0,z:0},other={x:3,y:0,z:0};
+ for(const lock of [0,.5,1]){
+  const sprite=project(target,target,lock,true);
+  assert(!sprite.shadow);
+  assert.equal(sprite.s,160+190*lock);
+  assert(project(target,other,lock,true).shadow);
+  assert(!project(target,other,lock,false).shadow)
+ }
+}
+
 const webgpu=require('node:fs').readFileSync('src/webgpu.js','utf8');
 // Read the upload with the same unsigned texel bounds as the shader.
 // Check the unpainted rows too, including a face recycled for another wall.
@@ -1240,7 +1265,7 @@ const webgpu=require('node:fs').readFileSync('src/webgpu.js','utf8');
  const assert=require('node:assert/strict');
  const {createBlood}=require('../src/blood.js');
  const width=16,count=width*width,level={cells:Array(count).fill({solid:true,base:0,top:2}),spans:[]};
- const stains=createBlood(width,()=>0),theme=0;
+ const stains=createBlood(width,()=>0),theme=2;
  let atlas;
  const paint=new Function('map','theme','queue',`
   const marks={},patches=new Uint32Array(2*1024*1024);
@@ -1255,14 +1280,15 @@ const webgpu=require('node:fs').readFileSync('src/webgpu.js','utf8');
     assert(offset&&span);
     for(let i=0;i<pixels.length;i++){
      const j=(i-(span&65535))>>>0,u=pixels[i];
-     const expected=layer===4||!u?u:(stains.palette(theme).wall[u&3]&0xffffff)|((u>>2)<<24);
+     const expected=layer===4||!u?u:(stains.palette(theme).wall[u&255]&0xffffff)|((u>>8)<<24);
      assert.equal(j<(span>>>16)?atlas[offset+1+j]:0,expected>>>0)
     }
    }
   }
  }
  const hit=(x,y,z,kind)=>stains.mark(level,{theme},x,y,z,.1,0,kind);
- hit(1.01,.5,1,1);hit(1.01,.5,1,'blood');check();
+ hit(1.01,.5,1,1);hit(1.01,.5,1,'blood');
+ stains.mark(level,{theme},1.01,.9,1,.1,0,'blood',stains.pilot());check();
  assert(atlas.length<6*count+64*40);
  stains.advance(1,level,2);
  hit(1.01,.02,0,2);hit(1.01,.99,2,'blood');check();

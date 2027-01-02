@@ -4,7 +4,7 @@ import {createWeaponView,tintArmor,firingFrame} from '../src/weapon-view.js';
 import {createBlood} from '../src/blood.js';
 import arenas from '../src/arenas.json' with {type:'json'};
 import {fallTicks} from '../src/actor-frames.js';
-import {createSupplyMotion} from '../src/supply-motion.js';
+import {ammoHands,createSupplyMotion} from '../src/supply-motion.js';
 import {createAirMotion} from '../src/air-motion.js';
 
 import {model as playerModel,modelAspect,tintedSprites} from '../src/models.js';
@@ -1956,6 +1956,54 @@ test('supply gestures show the collected item across every map and loadout, then
   }
  }
 });
+test('raised pickup cuffs extend behind the lowered HUD, including the power-up layer',()=>{
+ const art=testMap(0),clip=360-550*201/2111*.22;
+ const edges=new Map();
+ // Track vertical bounds in the 310px view. The free hand translates
+ // and scales independently of the weapon's rotation.
+ function surface(width,height){
+  let y=0,scale=1;
+  const stack=[];
+  return new Proxy({canvas:{width,height},
+   save(){stack.push([y,scale])},restore(){[y,scale]=stack.pop()},
+   translate(x,dy){y+=scale*dy},scale(x,sy){scale*=sy},
+   transform(a,b,c,d,x,dy){y+=scale*dy;scale*=d},
+   getImageData(){return {data:[]}},
+   createLinearGradient(){return {addColorStop(){}}},
+   createRadialGradient(){return {addColorStop(){}}},
+   drawImage(image,...args){
+    if(args.length===2){this.canvas.source=image;return}
+    const source=image.source;
+    if(!art.reload.includes(source)&&source!==art.cuts[0])return;
+    const [,top,,h]=args.slice(-4);
+    const edge=Math.min(height,y+scale*(top+h));
+    edges.set(source,Math.max(edges.get(source)??0,edge))
+   }
+  },{get:(target,key)=>target[key]??(()=>{})})
+ }
+ const g=surface(550,360);
+ for(const [kind,gun,hand] of [
+  ['health',1,0],['armor',1,5],...ammoHands.map((hand,gun)=>['ammo',gun,hand]),
+  ['VAMPIRE',6,0],['OVERDRIVE',1,5],['BERSERK',6,0],['HASTE',1,5],
+  ['PHANTOM',6,0],['FROSTBITE',1,0]
+ ]){
+  const draw=createWeaponView(surface,handArt);
+  const event={kind,gun,item:gun,elapsed:0,color:'#55caff'},power=powers.includes(kind);
+  const player={gun,burst:-1,ammo:Array(6).fill(2),mag:Array(6).fill(2),supplyPickup:power?null:event};
+  for(let frame=0;frame<=(power?15:10);frame++){
+   const now=frame/20;
+   edges.clear();
+   draw(g,player,suit,158,0,275,313,1,()=>{},gun,{...flightAt(now),w:550},1,power?event:null);
+   if(frame===(gun===5?4:3))assert(edges.has(art.reload[hand]),kind+' hand');
+   for(const [source,edge] of edges){
+    // The railgun's other fist attaches to a separate bronze sleeve.
+    if(gun===3&&source===art.reload[5])continue;
+    assert(edge>=clip,kind+' cuff, gun '+gun+' at '+now)
+   }
+  }
+ }
+});
+
 test('supply motions yield immediately and stay cancelled until a fresh pickup',()=>{
  testMap(0);
  for(const action of ['fire','charge','reload','dash','switch','flinch','dead','disabled']){

@@ -35,8 +35,7 @@ simulate(`
   assert.equal(bloodFor(),chamber);
   for(let id=0;id<avatarCount;id++){
    const ink=bloodArt.pilot(id,chamber);
-   const humanFace=![6,9,11,13,14,15,16,17,18,23,30,32,34].includes(id);
-   assert.equal(ink,humanFace?bloodArt.palette(0):chamber);
+   assert.equal(ink,bloodArt.palette(0));
    let last=-1;
    for(const hp of [85,84,64,44,24,100]){
     const pixels=new Set();
@@ -54,8 +53,15 @@ simulate(`
     last=pixels.size
    }
   }
+  for(const p of [me,{...me,peer:'other',suit:13}]){
+   const ink=bloodArt.palette(0);
+   particles=[];bloodArt.clear();
+   hitSpray(p,1);killSpray(p);
+   assert(particles.length&&particles.every(bit=>bit.blood===ink));
+   assert(bloodArt.tiles.some(patch=>patch?.includes(ink.pool)))
+  }
   for(const id of byDifficulty){
-   const q={...players[1],id},ink=bloodFor();
+   const q={...players[1],id},ink=bloodFor(q);
    assert.equal(ink,chamber);
    shades.add(ink.bright);
    particles=[];bloodArt.clear();
@@ -1328,7 +1334,7 @@ simulate(`
   ${source.slice(source.indexOf("document.addEventListener('keydown'"),source.indexOf("document.addEventListener('mousemove'"))}
   ${source.slice(source.indexOf("let wheelDelta="),source.indexOf("screenEl.addEventListener('pointercancel'"))}
   ${client.slice(client.indexOf('function needsUpdate'),client.indexOf('// The primary socket owns'))}
-  // Home actions keep native keyboard activation instead of joining a match.
+  // Tab and Enter on the repository link must keep their native behavior.
   const offline=false,link={id:'home-github'};
   let marks=0,exports=0;
   const trace={bookmark(){marks++},download(){exports++}};
@@ -1339,10 +1345,6 @@ simulate(`
   handlers.keydown({code:'Enter',target:link});
   handlers.keydown({code:'ShiftLeft',key:'Shift',target:link});
   handlers.keydown({code:'Tab',shiftKey:true,target:link});
-  const install={id:'home-install'};
-  handlers.keydown({code:'Enter',target:install});
-  handlers.keydown({code:'Space',target:install});
-  handlers.keydown({code:'Tab',target:install});
   startMatch(0);players=[me];spawn(me,{x:3.5,y:2.5});me.angle=look=0;
   handlers.keydown({code:'KeyB'});
   handlers.keydown({code:'KeyB',repeat:true});

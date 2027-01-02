@@ -271,6 +271,25 @@ test('wall hits and scattered debris fade independently of newer impacts',()=>{
  }
 });
 
+test('Cinder Spire oil and red pilot blood coexist and fade on the same wall',()=>{
+ const level={art:{theme:2},spans:[],cells:Array(64).fill({solid:true,base:0,top:2})};
+ const marks=createBlood(8,x=>x>=1?2:0),oil=marks.palette(2),red=marks.pilot();
+ assert.equal(oil.body,'#1b1924');
+ assert.equal(red.body,'#c40d1a');
+ const spill=(y,ink)=>marks.stain({x:.5,y,z:0},level,ink);
+ spill(.16,oil);
+ marks.advance(1,level,2);
+ spill(.84,red);
+ const colors=()=>new Set(Array.from(marks.wallBlood.get(4),pixel=>oil.wall[pixel&255]));
+ assert(colors().has(0xff000000+oil.pool));
+ assert(colors().has(0xff000000+red.pool));
+ marks.advance(3,level,2);
+ assert(!colors().has(0xff000000+oil.pool));
+ assert(colors().has(0xff000000+red.pool));
+ marks.advance(1,level,2);
+ assert(!marks.wallBlood.size)
+});
+
 test('fresh blood only renews the floor and wall pixels it covers',()=>{
  const level={spans:[],cells:Array(64).fill({solid:true,base:0,top:2})};
  const marks=createBlood(8,()=>0),art={theme:0},ink=marks.palette(0);
@@ -285,9 +304,9 @@ test('fresh blood only renews the floor and wall pixels it covers',()=>{
  splash(.4375);
  marks.advance(1,level,2);
  const half=age=>marks.blend(0xff000000,0xffffffff,age)>>>0;
- assert.equal(half(wall(.0625)>>2),0xff808080);
+ assert.equal(half(wall(.0625)>>8),0xff808080);
  assert.equal(half(floor(.0625)>>>24),0xff808080);
- assert.equal(half(wall(.4375)>>2),0xffffffff);
+ assert.equal(half(wall(.4375)>>8),0xffffffff);
  assert.equal(half(floor(.4375)>>>24),0xffffffff);
  marks.advance(1,level,2);
  assert.equal(wall(.0625),0);assert.equal(floor(.0625),0);

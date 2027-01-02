@@ -2,7 +2,7 @@
 
 [Play Riftburn](https://riftburn.tsilva.eu/) on a computer with a keyboard and mouse. On phones and tablets, watch the 30-second launch trailer and copy the game link to play on desktop. Rotating a phone or tablet keeps the preview open. The standalone game also requires a computer.
 
-To launch Riftburn in its own window, open the game directly in a desktop browser. If the browser offers installation, select **Install Riftburn** (the down arrow beside GitHub) and confirm in the browser. You can always play in a tab. The installed game still needs an internet connection. For bot matches without a connection, see [Play offline](#play-offline).
+To launch Riftburn in its own window, use your desktop browser’s install option if available. The installed game still needs an internet connection. For bot matches without a connection, see [Play offline](#play-offline).
 
 Select **Join Arena**. The first time, Riftburn rolls a public nickname, a character and an armor color. Keep the suggestions, change any of them or select the die for a fresh set. Pick one of 36 characters and eight colors. Scroll the portraits, use the paging buttons or focus a portrait and press the arrow keys. The selected character’s name appears above the grid. Names take one to eight letters (A to Z) or digits. If the nickname filter rejects a name, choose another or use the die. The random deck includes over 5,800 names like **MADTOFU** and **SIRGOOSE**.
 
@@ -358,7 +358,7 @@ The bronze HUD sits along the bottom edge of the screen. Ammo appears in gold on
 
 Bullet holes, scattered brass, broken armor, ice chips and rocket burns stay visible at full strength for four seconds, then fade over the next two. These effects are local to your view and reset between rounds.
 
-On the HUD portrait and suit, human pilots bleed red in every arena. The wounds are slightly translucent so you can still see the face and armor. Nonhuman pilots, monsters and arena splatter use the arena’s color. The Crucible uses crimson, Frost Vault uses ice blue, Cinder Spire uses green coolant, The Drowned Mint uses copper red, The Widow’s Orchard uses pomegranate red and The Last Meridian uses amber. Kills near a wall can splatter it. A pool spreads beneath each body or piece where it comes to rest. On bridges, the blood stays on the deck where it lands. Online, you see stains from kills that happen while you’re connected.
+All pilots bleed red in every arena, regardless of their character. The wounds are slightly translucent so you can still see the face and armor. Monster blood and splatter follow the arena’s theme. The Crucible uses crimson, Frost Vault uses ice blue, Cinder Spire uses black oil, The Drowned Mint uses copper red, The Widow’s Orchard uses pomegranate red and The Last Meridian uses amber. Kills near a wall can splatter it. A pool spreads beneath each body or piece where it comes to rest. On bridges, the blood stays on the deck where it lands. Online, you see stains from kills that happen while you’re connected.
 
 Fallen pilots and monsters start fading one second after the kill and disappear after two seconds. The two halves of a monster tumble apart after a Glory Kill and fade on the same schedule. Bloodstains on floors and walls stay visible at full strength for two seconds, then fade away over the next two.
 
